@@ -1,0 +1,194 @@
+/** Bottom panel: problems, activity log, project info and debug info, plus the status line. */
+import { ChevronDown, ChevronUp, CircleX, Info, LocateFixed, TriangleAlert } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
+import { getTexture } from '../../assets/builtin';
+import { countBySeverity, type Problem } from '../../project/validate';
+import { SKY } from '../../project/types';
+import { hoverStore } from '../hover';
+import { levelProblems, projectProblems } from '../problems';
+import { store, useEditor } from '../store';
+import type { BottomTab } from '../types';
+
+const SEV_ICON = {
+  error: <CircleX size={15} />,
+  warning: <TriangleAlert size={15} />,
+  info: <Info size={15} />,
+};
+
+export function BottomPanel() {
+  const open = useEditor((s) => s.panels.bottom);
+  const tab = useEditor((s) => s.panels.bottomTab);
+  const project = useEditor((s) => s.project);
+  const levelId = useEditor((s) => s.levelId);
+  const level = project?.levels.find((l) => l.id === levelId) ?? null;
+  const problems = level ? levelProblems(level) : [];
+  const counts = countBySeverity(problems);
+  const tabs: { id: BottomTab; label: string; badge?: number; tone?: string }[] = [
+    { id: 'problems', label: 'Problems', badge: counts.error + counts.warning, tone: counts.error ? 'error' : 'warn' },
+    { id: 'activity', label: 'Activity' },
+    { id: 'info', label: 'Project' },
+    { id: 'debug', label: 'Debug' },
+  ];
+  const select = (id: BottomTab) => store.setPanels({ bottomTab: id, bottom: true });
+
+  return (
+    <section className={`bottom${open ? '' : ' collapsed'}`} data-testid="bottom-panel">
+      <div className="bottom-bar">
+        <div className="bottom-tabs" role="tablist">
+          {tabs.map((t) => (
+            <button key={t.id} role="tab" aria-selected={open && tab === t.id} className={`bottom-tab${open && tab === t.id ? ' on' : ''}`} onClick={() => (open && tab === t.id ? store.setPanels({ bottom: false }) : select(t.id))} data-testid={`bottom-tab-${t.id}`}>
+              {t.label}
+              {!!t.badge && <span className={`badge ${t.tone}`}>{t.badge}</span>}
+            </button>
+          ))}
+        </div>
+        <StatusLine />
+        <button className="icon-btn" data-tip={open ? 'Hide panel' : 'Show panel'} data-tip-side="above" onClick={() => store.setPanels({ bottom: !open })}>
+          {open ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+        </button>
+      </div>
+      {open && (
+        <div className="bottom-body">
+          {tab === 'problems' && <ProblemsList problems={problems} />}
+          {tab === 'activity' && <ActivityList />}
+          {tab === 'info' && <ProjectInfo />}
+          {tab === 'debug' && <DebugInfo />}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ProblemsList({ problems }: { problems: Problem[] }) {
+  const project = useEditor((s) => s.project);
+  const levelId = useEditor((s) => s.levelId);
+  const elsewhere = project ? projectProblems(project).filter((p) => p.levelId !== levelId && p.severity !== 'info') : [];
+  if (!problems.length)
+    return (
+      <div className="empty-note good" data-testid="no-problems">
+        No problems on this map. It is ready to play once the game engine arrives in Phase 2.
+      </div>
+    );
+  return (
+    <ul className="problem-list" data-testid="problem-list">
+      {problems.map((p) => (
+        <li key={p.id} className={`problem ${p.severity}`} data-testid={`problem-${p.id.split(':')[0]}`}>
+          <span className="problem-icon">{SEV_ICON[p.severity]}</span>
+          <div className="problem-text">
+            <span className="problem-msg">{p.message}</span>
+            {p.hint && <span className="problem-hint">{p.hint}</span>}
+          </div>
+          {(p.at || p.cells) && (
+            <button className="mini-btn" onClick={() => store.showProblem(p)}>
+              <LocateFixed size={13} /> Show
+            </button>
+          )}
+        </li>
+      ))}
+      {elsewhere.length > 0 && (
+        <li className="problem info">
+          <span className="problem-icon">{SEV_ICON.info}</span>
+          <div className="problem-text">
+            <span className="problem-msg">
+              Other maps have {elsewhere.length} more problem{elsewhere.length === 1 ? '' : 's'}.
+            </span>
+          </div>
+          <button className="mini-btn" onClick={() => store.showProblem(elsewhere[0])}>
+            Go
+          </button>
+        </li>
+      )}
+    </ul>
+  );
+}
+
+function ActivityList() {
+  const log = useEditor((s) => s.log);
+  if (!log.length) return <div className="empty-note">Saves, imports and other activity will be listed here.</div>;
+  return (
+    <ul className="activity-list" data-testid="activity-list">
+      {[...log].reverse().map((e) => (
+        <li key={e.id} className={`activity ${e.level}`}>
+          <time>{new Date(e.time).toLocaleTimeString()}</time>
+          <span>{e.message}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ProjectInfo() {
+  const project = useEditor((s) => s.project);
+  const saved = useEditor((s) => s.savedProject);
+  if (!project) return null;
+  const cells = project.levels.reduce((n, l) => n + l.cells.filter((c) => c.kind !== 'empty').length, 0);
+  return (
+    <dl className="info-grid">
+      <dt>Project</dt>
+      <dd>{project.name}</dd>
+      <dt>Game title</dt>
+      <dd>{project.settings.title}</dd>
+      <dt>Maps</dt>
+      <dd>{project.levels.length}</dd>
+      <dt>Built cells</dt>
+      <dd>{cells.toLocaleString()}</dd>
+      <dt>Imported files</dt>
+      <dd>{project.assets.length} (importing arrives in Phase 3)</dd>
+      <dt>Created</dt>
+      <dd>{new Date(project.createdAt).toLocaleString()}</dd>
+      <dt>Last saved</dt>
+      <dd>{saved ? new Date(saved.updatedAt).toLocaleString() : 'Not saved yet'}</dd>
+      <dt>Stored in</dt>
+      <dd>This browser (IndexedDB). Use Backup to keep a copy as a file.</dd>
+    </dl>
+  );
+}
+
+function DebugInfo() {
+  const view = useEditor((s) => (s.levelId ? s.views[s.levelId] : undefined));
+  const past = useEditor((s) => s.past.length);
+  const future = useEditor((s) => s.future.length);
+  const tool = useEditor((s) => s.tool);
+  const sel = useEditor((s) => s.selection);
+  const level = store.level;
+  return (
+    <dl className="info-grid mono">
+      <dt>Map id</dt>
+      <dd>{level?.id}</dd>
+      <dt>Zoom</dt>
+      <dd>{view ? `${view.zoom.toFixed(1)} px/cell, offset ${Math.round(view.x)}, ${Math.round(view.y)}` : '-'}</dd>
+      <dt>Tool</dt>
+      <dd>{tool}</dd>
+      <dt>Selection</dt>
+      <dd>
+        {sel.cells.length} cells, {sel.things.length} objects
+      </dd>
+      <dt>History</dt>
+      <dd>
+        {past} undo, {future} redo
+      </dd>
+    </dl>
+  );
+}
+
+function StatusLine() {
+  const hover = useSyncExternalStore(hoverStore.subscribe, hoverStore.get);
+  const project = useEditor((s) => s.project);
+  const levelId = useEditor((s) => s.levelId);
+  const level = project?.levels.find((l) => l.id === levelId);
+  if (!level) return <div className="status-line" />;
+  let text = `${level.width} × ${level.height} map`;
+  if (hover && hover.x >= 0 && hover.y >= 0 && hover.x < level.width && hover.y < level.height) {
+    const c = level.cells[hover.y * level.width + hover.x];
+    const name = (id: string) => (id === SKY ? 'Open Sky' : (getTexture(id)?.name ?? id));
+    if (c.kind === 'empty') text = `${hover.x}, ${hover.y} · Empty`;
+    else if (c.kind === 'wall') text = `${hover.x}, ${hover.y} · Wall · ${name(c.wall)}`;
+    else
+      text = `${hover.x}, ${hover.y} · ${c.door ? 'Door' : 'Floor'} · ${name(c.floor)} · floor ${c.floorHeight} · ceiling ${c.ceilingHeight} · light ${c.light}%`;
+  }
+  return (
+    <div className="status-line" data-testid="status-line">
+      {text}
+    </div>
+  );
+}

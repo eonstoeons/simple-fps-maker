@@ -1,0 +1,122 @@
+[
+  {
+    "id": "wall_concrete",
+    "name": "Concrete Wall",
+    "category": "wall",
+    "avg": "#74716a"
+  },
+  {
+    "id": "wall_brick",
+    "name": "Brick Wall",
+    "category": "wall",
+    "avg": "#4c3831"
+  },
+  {
+    "id": "wall_hospital",
+    "name": "Hospital Wall",
+    "category": "wall",
+    "avg": "#808475"
+  },
+  {
+    "id": "wall_metal",
+    "name": "Steel Panel",
+    "category": "wall",
+    "avg": "#5c636e"
+  },
+  {
+    "id": "wall_rust",
+    "name": "Rusted Metal",
+    "category": "wall",
+    "avg": "#6d4c36"
+  },
+  {
+    "id": "wall_stone",
+    "name": "Stone Blocks",
+    "category": "wall",
+    "avg": "#585a5a"
+  },
+  {
+    "id": "wall_lab",
+    "name": "Laboratory Wall",
+    "category": "wall",
+    "avg": "#949a9d"
+  },
+  {
+    "id": "wall_bunker",
+    "name": "Bunker Wall",
+    "category": "wall",
+    "avg": "#5e5e4c"
+  },
+  {
+    "id": "wall_damaged",
+    "name": "Damaged Wall",
+    "category": "wall",
+    "avg": "#766f65"
+  },
+  {
+    "id": "door_metal",
+    "name": "Metal Door",
+    "category": "door",
+    "avg": "#5a5f65"
+  },
+  {
+    "id": "door_hospital",
+    "name": "Hospital Door",
+    "category": "door",
+    "avg": "#718075"
+  },
+  {
+    "id": "floor_concrete",
+    "name": "Concrete Floor",
+    "category": "floor",
+    "avg": "#64615a"
+  },
+  {
+    "id": "floor_tile",
+    "name": "Hospital Tiles",
+    "category": "floor",
+    "avg": "#6d7065"
+  },
+  {
+    "id": "floor_metal",
+    "name": "Metal Floor",
+    "category": "floor",
+    "avg": "#50565c"
+  },
+  {
+    "id": "floor_damaged",
+    "name": "Damaged Floor",
+    "category": "floor",
+    "avg": "#65655b"
+  },
+  {
+    "id": "ceil_panels",
+    "name": "Ceiling Panels",
+    "category": "ceiling",
+    "avg": "#878377"
+  },
+  {
+    "id": "ceil_concrete",
+    "name": "Concrete Ceiling",
+    "category": "ceiling",
+    "avg": "#393834"
+  },
+  {
+    "id": "ceil_metal",
+    "name": "Metal Ceiling",
+    "category": "ceiling",
+    "avg": "#383d42"
+  },
+  {
+    "id": "ceil_vent",
+    "name": "Ventilation Ceiling",
+    "category": "ceiling",
+    "avg": "#343636"
+  },
+  {
+    "id": "trim_step",
+    "name": "Stair Step",
+    "category": "trim",
+    "avg": "#666155"
+  }
+]

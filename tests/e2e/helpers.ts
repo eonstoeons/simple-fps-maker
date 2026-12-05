@@ -1,0 +1,56 @@
+import { expect, type Page } from '@playwright/test';
+
+/** Screen position of the centre of map cell (x, y). */
+export async function cellPoint(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {
+  const box = (await page.getByTestId('map-canvas').boundingBox())!;
+  const v = await page.evaluate(() => window.sfm.getView());
+  return { x: box.x + v.x + (x + 0.5) * v.zoom, y: box.y + v.y + (y + 0.5) * v.zoom };
+}
+
+export async function clickCell(page: Page, x: number, y: number, opts: { button?: 'left' | 'right' } = {}): Promise<void> {
+  const p = await cellPoint(page, x, y);
+  await page.mouse.click(p.x, p.y, opts);
+}
+
+/** Press on one cell, move through the cells in between, release on the last. */
+export async function dragCells(page: Page, from: [number, number], to: [number, number]): Promise<void> {
+  const a = await cellPoint(page, from[0], from[1]);
+  const b = await cellPoint(page, to[0], to[1]);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 12 });
+  await page.mouse.up();
+}
+
+export async function cell(page: Page, x: number, y: number) {
+  return page.evaluate(([cx, cy]) => window.sfm.getCell(cx, cy), [x, y] as const);
+}
+
+/** Make a project from a template through the New Project dialog. */
+export async function newProject(page: Page, name: string, template: 'starter-room' | 'two-rooms' | 'empty'): Promise<void> {
+  await page.getByTestId('new-project').click();
+  await page.getByTestId('project-name-input').fill(name);
+  await page.getByTestId(`template-${template}`).click();
+  await page.getByTestId('create-project').click();
+  await expect(page.getByTestId('editor')).toBeVisible();
+}
+
+/** Show a library tab in the left sidebar (clicking an open tab would close it). */
+export async function openTab(page: Page, id: string): Promise<void> {
+  const tab = page.getByTestId(`tab-${id}`);
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
+export async function problemIds(page: Page): Promise<string[]> {
+  return page.evaluate(() => window.sfm.problems().map((p) => p.id.split(':')[0]));
+}
+
+export function collectErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  return errors;
+}

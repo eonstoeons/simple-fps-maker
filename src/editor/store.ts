@@ -1,0 +1,901 @@
+/**
+ * The editor's state and every action the UI can take.
+ *
+ * One store holds the open project, tool choices, view, panels, history and
+ * dialogs. React components read it with useEditor(selector); everything
+ * else (map canvas, keyboard shortcuts, automation API) calls its methods.
+ *
+ * Undo/redo: projects are immutable, so the history is simply a list of
+ * earlier Project objects (unchanged parts are shared, so this is cheap).
+ * A paint stroke is one undo step: beginStroke() / strokeLevel() / endStroke().
+ *
+ * Saving: save() writes the project (the old copy becomes a backup). While
+ * there are unsaved changes, a recovery copy is written a few seconds after
+ * each change; it never replaces the saved project on its own.
+ */
+import { useSyncExternalStore } from 'react';
+import { DEFAULT_TEXTURES } from '../project/defaults';
+import { contentBounds, duplicateLevel as copyLevel, resizeLevel } from '../project/ops';
+import { ProjectError } from '../project/normalize';
+import { buildPackage, packageFileName, readPackage } from '../project/package';
+import { ProjectLoadError, ProjectStore, type ProjectSummary } from '../project/storage';
+import {
+  buildTemplateLevel,
+  createProjectFromTemplate,
+  type TemplateId,
+} from '../project/templates';
+import type { Level, Project } from '../project/types';
+import type { Problem } from '../project/validate';
+import { makeId } from '../project/ids';
+import type {
+  Brush,
+  DialogState,
+  EditorSettings,
+  HistoryEntry,
+  Layers,
+  LogEntry,
+  LogLevel,
+  Panels,
+  Selection,
+  SidebarTab,
+  Toast,
+  ToolId,
+  ToolOptions,
+  View,
+} from './types';
+
+export interface EditorState {
+  ready: boolean;
+  screen: 'home' | 'editor';
+  projects: ProjectSummary[];
+  project: Project | null;
+  /** The project as last saved; unsaved changes exist when project !== savedProject. */
+  savedProject: Project | null;
+  levelId: string | null;
+  tool: ToolId;
+  brush: Brush;
+  options: ToolOptions;
+  selection: Selection;
+  views: Record<string, View>;
+  layers: Layers;
+  panels: Panels;
+  past: HistoryEntry[];
+  future: HistoryEntry[];
+  saving: boolean;
+  autosavedAt: number | null;
+  log: LogEntry[];
+  toasts: Toast[];
+  dialog: DialogState | null;
+  settings: EditorSettings;
+  /** Bumped to ask the properties panel to draw attention (double-click). */
+  focusPropsTick: number;
+  /** Cells flashed on the map after clicking a problem. */
+  highlight: number[] | null;
+}
+
+const HISTORY_LIMIT = 200;
+const LS_LAYOUT = 'sfm.layout';
+const LS_SETTINGS = 'sfm.settings';
+const LS_LAST = 'sfm.lastProject';
+
+const DEFAULT_SETTINGS: EditorSettings = {
+  autosave: true,
+  autosaveDelay: 3,
+  confirmDeletes: true,
+  reopenLast: true,
+};
+
+function readLocal<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeLocal(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* storage full or blocked: layout just isn't remembered */
+  }
+}
+
+let logSeq = 1;
+
+export type Thumbnailer = (project: Project) => string | undefined;
+
+export class EditorStore {
+  private state: EditorState;
+  private listeners = new Set<() => void>();
+  private db: ProjectStore | null = null;
+  private strokeBase: { project: Project; label: string; levelId: string } | null = null;
+  private autosaveTimer: ReturnType<typeof setTimeout> | null = null;
+  private autosaveDue = 0;
+  private highlightTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Set by the UI: draws a small picture of a project for the project browser. */
+  thumbnailer: Thumbnailer | null = null;
+  private storageKeptAsked = false;
+  /** Set by the UI: the map canvas size, used to fit the view. */
+  canvasSize = { w: 900, h: 600 };
+
+  constructor() {
+    const layout = readLocal<{ layers: Layers; panels: Panels }>(LS_LAYOUT, {
+      layers: { grid: true, heights: false, ceilings: false, problems: true },
+      panels: { left: true, right: true, bottom: true, sidebarTab: 'walls', bottomTab: 'problems' },
+    });
+    this.state = {
+      ready: false,
+      screen: 'home',
+      projects: [],
+      project: null,
+      savedProject: null,
+      levelId: null,
+      tool: 'room',
+      brush: { ...DEFAULT_TEXTURES, size: 1 },
+      options: {
+        roomFloorHeight: 0,
+        roomCeilingHeight: 8,
+        corridorWidth: 1,
+        corridorBend: 'horizontal-first',
+        stairsWidth: 1,
+        stairsStep: 1,
+        stairsDirection: 'up',
+        fillLayer: 'floor',
+        doorKey: 'none',
+      },
+      selection: { cells: [], things: [] },
+      views: {},
+      layers: layout.layers,
+      panels: layout.panels,
+      past: [],
+      future: [],
+      saving: false,
+      autosavedAt: null,
+      log: [],
+      toasts: [],
+      dialog: null,
+      settings: readLocal(LS_SETTINGS, DEFAULT_SETTINGS),
+      focusPropsTick: 0,
+      highlight: null,
+    };
+  }
+
+  // ------------------------------------------------------------ store plumbing
+
+  getState = (): EditorState => this.state;
+
+  subscribe = (fn: () => void): (() => void) => {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  };
+
+  private set(patch: Partial<EditorState>): void {
+    const prev = this.state;
+    this.state = { ...prev, ...patch };
+    if (patch.project !== undefined && patch.project !== prev.project) this.onProjectChanged(prev);
+    if (patch.layers || patch.panels) writeLocal(LS_LAYOUT, { layers: this.state.layers, panels: this.state.panels });
+    for (const fn of this.listeners) fn();
+  }
+
+  get dirty(): boolean {
+    return !!this.state.project && this.state.project !== this.state.savedProject;
+  }
+
+  get level(): Level | null {
+    const { project, levelId } = this.state;
+    return project?.levels.find((l) => l.id === levelId) ?? null;
+  }
+
+  // ------------------------------------------------------------ messages
+
+  log(level: LogLevel, message: string, toast = false): void {
+    const entry: LogEntry = { id: logSeq++, time: Date.now(), level, message };
+    const log = [...this.state.log, entry].slice(-200);
+    if (!toast) {
+      this.set({ log });
+      return;
+    }
+    const t: Toast = { id: entry.id, level, message };
+    this.set({ log, toasts: [...this.state.toasts, t].slice(-4) });
+    setTimeout(() => this.set({ toasts: this.state.toasts.filter((x) => x.id !== t.id) }), level === 'error' ? 7000 : 3200);
+  }
+
+  openDialog(dialog: DialogState): void {
+    this.set({ dialog });
+  }
+
+  closeDialog(): void {
+    this.set({ dialog: null });
+  }
+
+  /** Run `then` once unsaved changes are saved or knowingly discarded. */
+  guardUnsaved(then: () => void, action = 'continue'): void {
+    if (!this.dirty) {
+      then();
+      return;
+    }
+    const name = this.state.project!.name;
+    this.openDialog({
+      kind: 'confirm',
+      title: 'Save changes?',
+      message: `"${name}" has unsaved changes. Save them before you ${action}?`,
+      confirmLabel: 'Save',
+      onConfirm: async () => {
+        this.closeDialog();
+        if (await this.save()) then();
+      },
+      altLabel: "Don't Save",
+      onAlt: async () => {
+        this.closeDialog();
+        if (this.state.project) await this.db?.clearAutosave(this.state.project.id).catch(() => {});
+        this.set({ savedProject: this.state.project });
+        then();
+      },
+    });
+  }
+
+  // ------------------------------------------------------------ startup and projects
+
+  async init(dbName?: string): Promise<void> {
+    try {
+      this.db = await ProjectStore.open(dbName);
+      await this.refreshProjects();
+    } catch (e) {
+      this.log('error', `Browser storage is not available, so projects cannot be saved: ${(e as Error).message}`, true);
+    }
+    this.set({ ready: true });
+    const last = localStorage.getItem(LS_LAST);
+    if (this.db && last && this.state.settings.reopenLast && this.state.projects.some((p) => p.id === last)) {
+      await this.openProject(last);
+    }
+  }
+
+  async refreshProjects(): Promise<void> {
+    if (!this.db) return;
+    this.set({ projects: await this.db.list() });
+  }
+
+  private requireDb(): ProjectStore {
+    if (!this.db) throw new Error('Browser storage is not available.');
+    return this.db;
+  }
+
+  /** Make a project from a template, save it right away and open it. */
+  async createProject(name: string, template: TemplateId): Promise<void> {
+    const project = createProjectFromTemplate(name.trim() || 'Untitled Project', template);
+    await this.requireDb().save(project, this.thumbnailer?.(project));
+    this.log('success', `Created project "${project.name}".`, true);
+    await this.refreshProjects();
+    this.loadIntoEditor(project);
+  }
+
+  private loadIntoEditor(project: Project): void {
+    const levelId = project.levels.some((l) => l.id === project.settings.startLevelId)
+      ? project.settings.startLevelId
+      : project.levels[0].id;
+    this.cancelAutosave();
+    this.set({
+      screen: 'editor',
+      project,
+      savedProject: project,
+      levelId,
+      past: [],
+      future: [],
+      selection: { cells: [], things: [] },
+      views: {},
+      autosavedAt: null,
+      dialog: null,
+    });
+    localStorage.setItem(LS_LAST, project.id);
+    // The map view is fitted by MapCanvas once it knows its real size.
+  }
+
+  /** Open a saved project, offering to recover unsaved changes if any were left behind. */
+  async openProject(id: string): Promise<void> {
+    const db = this.requireDb();
+    let loaded;
+    try {
+      loaded = await db.load(id);
+    } catch (e) {
+      const err = e as ProjectLoadError;
+      this.openDialog({
+        kind: 'load-error',
+        projectId: id,
+        message: err.message,
+        hasBackup: err instanceof ProjectLoadError && err.hasBackup,
+      });
+      return;
+    }
+    this.loadIntoEditor(loaded.project);
+    this.log('info', `Opened "${loaded.project.name}".`);
+    if (loaded.repairs.length) {
+      this.log('warning', `"${loaded.project.name}" needed repairs when it was opened.`);
+      this.openDialog({
+        kind: 'notice',
+        title: 'Project repaired',
+        message: 'Some parts of this project were damaged. They were fixed like this:',
+        items: loaded.repairs,
+      });
+      return;
+    }
+    const auto = await db.getAutosave(id);
+    if (auto && JSON.stringify(auto.project.levels) !== JSON.stringify(loaded.project.levels)) {
+      this.openDialog({ kind: 'recover', projectName: loaded.project.name, savedAt: auto.savedAt, recovered: auto.project });
+    } else if (auto) {
+      await db.clearAutosave(id);
+    }
+  }
+
+  /** Accept the recovery copy: it becomes the open project, with unsaved changes. */
+  acceptRecovery(recovered: Project): void {
+    const current = this.state.project;
+    if (!current) return;
+    this.set({
+      project: recovered,
+      past: [{ project: current, levelId: this.state.levelId!, label: 'Recover unsaved changes' }],
+      future: [],
+      dialog: null,
+      levelId: recovered.levels.some((l) => l.id === this.state.levelId) ? this.state.levelId : recovered.levels[0].id,
+    });
+    this.log('success', 'Recovered your unsaved changes. Save to keep them.', true);
+  }
+
+  async discardRecovery(): Promise<void> {
+    if (this.state.project) await this.db?.clearAutosave(this.state.project.id);
+    this.closeDialog();
+    this.log('info', 'Discarded the recovery copy.');
+  }
+
+  async openBackup(id: string): Promise<void> {
+    try {
+      const { project, savedAt } = await this.requireDb().loadBackup(id);
+      this.loadIntoEditor(project);
+      this.set({ savedProject: null }); // marks it unsaved so the user decides to keep it
+      this.log('warning', `Opened the backup from ${new Date(savedAt).toLocaleString()}. Save to make it the current copy.`, true);
+    } catch (e) {
+      this.log('error', (e as Error).message, true);
+    }
+  }
+
+  closeProject(): void {
+    this.guardUnsaved(() => {
+      this.cancelAutosave();
+      localStorage.removeItem(LS_LAST);
+      this.set({ screen: 'home', project: null, savedProject: null, levelId: null, past: [], future: [] });
+      void this.refreshProjects();
+    }, 'close it');
+  }
+
+  async save(): Promise<boolean> {
+    const { project } = this.state;
+    if (!project || this.state.saving) return false;
+    this.set({ saving: true });
+    const saved: Project = { ...project, updatedAt: Date.now() };
+    try {
+      await this.requireDb().save(saved, this.thumbnailer?.(saved));
+      this.cancelAutosave();
+      // Swap in the saved object everywhere so undo history stays consistent.
+      this.set({ project: saved, savedProject: saved, saving: false, autosavedAt: null });
+      this.log('success', `Saved "${saved.name}".`, true);
+      void this.refreshProjects();
+      this.askToKeepStorage();
+      return true;
+    } catch (e) {
+      this.set({ saving: false });
+      this.log('error', `Could not save: ${(e as Error).message}. Your changes are still open; try again or export a backup.`, true);
+      return false;
+    }
+  }
+
+  /**
+   * Ask the browser not to clear saved projects when the disk is low. Chrome
+   * and Edge decide without asking the user. Asked once, after the first save.
+   */
+  private askToKeepStorage(): void {
+    if (this.storageKeptAsked) return;
+    this.storageKeptAsked = true;
+    void navigator.storage
+      ?.persist?.()
+      .then((kept) => this.log('info', kept ? 'The browser will keep saved projects even when the disk is low.' : 'The browser may clear saved projects if the disk gets very low. Backup files (.sfm) keep them safe.'))
+      .catch(() => {});
+  }
+
+  async renameStoredProject(id: string, name: string): Promise<void> {
+    const clean = name.trim();
+    if (!clean) return;
+    if (this.state.project?.id === id) {
+      this.renameProject(clean);
+      await this.save();
+      return;
+    }
+    await this.requireDb().rename(id, clean);
+    await this.refreshProjects();
+    this.log('success', `Renamed project to "${clean}".`);
+  }
+
+  async duplicateStoredProject(id: string): Promise<void> {
+    const src = this.state.projects.find((p) => p.id === id);
+    const copy = await this.requireDb().duplicate(id, `${src?.name ?? 'Project'} (copy)`);
+    await this.refreshProjects();
+    this.log('success', `Duplicated as "${copy.name}".`, true);
+  }
+
+  deleteStoredProject(id: string): void {
+    const src = this.state.projects.find((p) => p.id === id);
+    const run = async () => {
+      this.closeDialog();
+      await this.requireDb().delete(id);
+      if (localStorage.getItem(LS_LAST) === id) localStorage.removeItem(LS_LAST);
+      await this.refreshProjects();
+      this.log('info', `Deleted "${src?.name ?? 'project'}".`, true);
+    };
+    if (!this.state.settings.confirmDeletes) {
+      void run();
+      return;
+    }
+    this.openDialog({
+      kind: 'confirm',
+      title: 'Delete project?',
+      message: `"${src?.name}" will be removed from this browser. This cannot be undone. Export a backup first if you might want it later.`,
+      confirmLabel: 'Delete Project',
+      danger: true,
+      onConfirm: () => void run(),
+    });
+  }
+
+  /** Download a project package (.sfm). Uses the open project when it matches, including unsaved changes. */
+  async exportPackage(id?: string): Promise<void> {
+    try {
+      const db = this.requireDb();
+      const open = this.state.project;
+      const project = open && (!id || id === open.id) ? open : (await db.load(id!)).project;
+      const files = await db.getFiles(project.id);
+      const bytes = await buildPackage(project, files);
+      downloadBytes(bytes, packageFileName(project.name), 'application/zip');
+      this.log('success', `Exported backup "${packageFileName(project.name)}" (${formatBytes(bytes.length)}).`, true);
+    } catch (e) {
+      this.log('error', `Could not export the project: ${(e as Error).message}`, true);
+    }
+  }
+
+  /** Import a package file. Never overwrites an existing project without asking. */
+  async importPackage(file: Blob, fileName = 'file'): Promise<void> {
+    const db = this.requireDb();
+    let pkg;
+    try {
+      pkg = await readPackage(new Uint8Array(await file.arrayBuffer()));
+    } catch (e) {
+      const msg = e instanceof ProjectError ? e.message : `Could not read "${fileName}".`;
+      this.log('error', `Import failed: ${msg}`, true);
+      this.openDialog({ kind: 'notice', title: 'Import failed', message: msg });
+      return;
+    }
+    const finish = async (project: Project) => {
+      this.closeDialog();
+      await db.putFiles(project.id, pkg.files);
+      await db.save(project, this.thumbnailer?.(project));
+      await this.refreshProjects();
+      this.log('success', `Imported "${project.name}".`, true);
+      if (pkg.repairs.length)
+        this.openDialog({
+          kind: 'notice',
+          title: 'Imported with repairs',
+          message: `"${project.name}" was imported. Some parts needed fixing:`,
+          items: pkg.repairs,
+        });
+    };
+    const existing = await db.summary(pkg.project.id);
+    if (!existing) {
+      await finish(pkg.project);
+      return;
+    }
+    this.openDialog({
+      kind: 'import-conflict',
+      existingName: existing.name,
+      onCopy: () => {
+        const now = Date.now();
+        void finish({ ...pkg.project, id: makeId('prj'), name: `${pkg.project.name} (imported)`, createdAt: now, updatedAt: now });
+      },
+      onReplace: () => {
+        if (this.state.project?.id === pkg.project.id) {
+          this.log('warning', 'Close the project before replacing it with an import.', true);
+          this.closeDialog();
+          return;
+        }
+        void finish(pkg.project);
+      },
+    });
+  }
+
+  // ------------------------------------------------------------ autosave
+
+  private onProjectChanged(prev: EditorState): void {
+    if (!this.state.settings.autosave || !this.db) return;
+    if (this.dirty) this.scheduleAutosave();
+    else {
+      this.cancelAutosave();
+      // Only an edit that returns to the saved state (undo back to it) makes
+      // the recovery copy pointless. Opening a project must NOT clear it:
+      // openProject still needs to offer it back.
+      const { project } = this.state;
+      const sameProject = !!project && prev.project?.id === project.id;
+      const wasDirty = !!prev.project && prev.project !== prev.savedProject;
+      if (project && sameProject && wasDirty) void this.db.clearAutosave(project.id).catch(() => {});
+    }
+  }
+
+  private scheduleAutosave(): void {
+    const delay = Math.max(1, this.state.settings.autosaveDelay) * 1000;
+    if (!this.autosaveTimer) this.autosaveDue = Date.now() + delay * 3; // never wait longer than this
+    if (this.autosaveTimer) clearTimeout(this.autosaveTimer);
+    const wait = Math.min(delay, Math.max(0, this.autosaveDue - Date.now()));
+    this.autosaveTimer = setTimeout(() => void this.flushAutosave(), wait);
+  }
+
+  private cancelAutosave(): void {
+    if (this.autosaveTimer) clearTimeout(this.autosaveTimer);
+    this.autosaveTimer = null;
+  }
+
+  /** Write the recovery copy now (also called when the page is being closed). */
+  async flushAutosave(): Promise<void> {
+    this.cancelAutosave();
+    const { project } = this.state;
+    if (!this.db || !project || !this.dirty || !this.state.settings.autosave) return;
+    try {
+      const at = await this.db.saveAutosave(project);
+      this.set({ autosavedAt: at });
+    } catch (e) {
+      this.log('warning', `Could not write the recovery copy: ${(e as Error).message}`);
+    }
+  }
+
+  // ------------------------------------------------------------ editing and history
+
+  /** Apply one undoable change to the project. */
+  edit(label: string, fn: (p: Project) => Project, levelId = this.state.levelId ?? ''): boolean {
+    const { project } = this.state;
+    if (!project || this.strokeBase) return false;
+    const next = fn(project);
+    if (next === project) return false;
+    const past = [...this.state.past, { project, levelId, label }].slice(-HISTORY_LIMIT);
+    this.set({ project: next, past, future: [] });
+    return true;
+  }
+
+  /** Apply one undoable change to the current map. */
+  editLevel(label: string, fn: (l: Level) => Level): boolean {
+    const id = this.state.levelId;
+    if (!id) return false;
+    return this.edit(label, (p) => replaceLevel(p, id, fn));
+  }
+
+  beginStroke(label: string): void {
+    const { project, levelId } = this.state;
+    if (!project || !levelId) return;
+    this.strokeBase = { project, label, levelId };
+  }
+
+  /** Change the map during a stroke; the whole stroke becomes one undo step. */
+  strokeLevel(fn: (l: Level) => Level): void {
+    const { project } = this.state;
+    if (!project || !this.strokeBase) return;
+    const next = replaceLevel(project, this.strokeBase.levelId, fn);
+    if (next !== project) this.set({ project: next });
+  }
+
+  endStroke(): void {
+    const base = this.strokeBase;
+    this.strokeBase = null;
+    if (!base || base.project === this.state.project) return;
+    const past = [...this.state.past, { project: base.project, levelId: base.levelId, label: base.label }].slice(
+      -HISTORY_LIMIT,
+    );
+    this.set({ past, future: [] });
+  }
+
+  get inStroke(): boolean {
+    return !!this.strokeBase;
+  }
+
+  undo(): void {
+    const { past, project, levelId } = this.state;
+    if (this.strokeBase || !past.length || !project) return;
+    const entry = past[past.length - 1];
+    this.set({
+      project: entry.project,
+      past: past.slice(0, -1),
+      future: [{ project, levelId: entry.levelId, label: entry.label }, ...this.state.future],
+      ...this.levelAfterHistory(entry.project, entry.levelId, levelId),
+    });
+  }
+
+  redo(): void {
+    const { future, project, levelId } = this.state;
+    if (this.strokeBase || !future.length || !project) return;
+    const entry = future[0];
+    this.set({
+      project: entry.project,
+      future: future.slice(1),
+      past: [...this.state.past, { project, levelId: entry.levelId, label: entry.label }],
+      ...this.levelAfterHistory(entry.project, entry.levelId, levelId),
+    });
+  }
+
+  /** After undo/redo, show the map the change was made on and drop a stale selection. */
+  private levelAfterHistory(p: Project, changedLevel: string, current: string | null): Partial<EditorState> {
+    const target = p.levels.some((l) => l.id === changedLevel)
+      ? changedLevel
+      : p.levels.some((l) => l.id === current)
+        ? current
+        : p.levels[0].id;
+    const patch: Partial<EditorState> = { levelId: target };
+    const lvl = p.levels.find((l) => l.id === target)!;
+    const sel = this.state.selection;
+    patch.selection =
+      target === current
+        ? { cells: sel.cells.filter((i) => i < lvl.cells.length), things: sel.things.filter((t) => lvl.things.some((x) => x.id === t)) }
+        : { cells: [], things: [] };
+    return patch;
+  }
+
+  // ------------------------------------------------------------ tools, brushes, selection
+
+  setTool(tool: ToolId): void {
+    // Painting ceilings is easier while looking at ceilings, so the ceiling
+    // tool switches the map to the ceiling view and back again.
+    const wasCeiling = this.state.tool === 'ceiling';
+    const isCeiling = tool === 'ceiling';
+    let layers = this.state.layers;
+    if (isCeiling && !layers.ceilings) layers = { ...layers, ceilings: true };
+    else if (wasCeiling && !isCeiling && layers.ceilings) layers = { ...layers, ceilings: false };
+    this.set({ tool, layers });
+  }
+
+  setBrush(patch: Partial<Brush>): void {
+    this.set({ brush: { ...this.state.brush, ...patch } });
+  }
+
+  setOptions(patch: Partial<ToolOptions>): void {
+    this.set({ options: { ...this.state.options, ...patch } });
+  }
+
+  setSelection(selection: Partial<Selection>): void {
+    this.set({ selection: { cells: [], things: [], ...selection } });
+  }
+
+  clearSelection(): void {
+    if (this.state.selection.cells.length || this.state.selection.things.length)
+      this.set({ selection: { cells: [], things: [] } });
+  }
+
+  /** Jump to a problem on the map and flash the cells involved. */
+  showProblem(p: Problem): void {
+    if (p.levelId !== this.state.levelId) this.switchLevel(p.levelId);
+    const lvl = this.level;
+    if (!lvl) return;
+    if (p.at) this.centerOn(p.at.x, p.at.y);
+    const cells = p.cells ?? (p.at ? [p.at.y * lvl.width + p.at.x] : null);
+    if (this.highlightTimer) clearTimeout(this.highlightTimer);
+    this.set({ highlight: cells });
+    this.highlightTimer = setTimeout(() => this.set({ highlight: null }), 2600);
+  }
+
+  focusProperties(): void {
+    const panels = this.state.panels.right ? this.state.panels : { ...this.state.panels, right: true };
+    this.set({ panels, focusPropsTick: this.state.focusPropsTick + 1 });
+  }
+
+  // ------------------------------------------------------------ view
+
+  get view(): View {
+    const id = this.state.levelId;
+    return (id && this.state.views[id]) || { zoom: 20, x: 40, y: 40 };
+  }
+
+  setView(view: View): void {
+    const id = this.state.levelId;
+    if (!id) return;
+    const zoom = Math.max(3, Math.min(96, view.zoom));
+    this.set({ views: { ...this.state.views, [id]: { ...view, zoom } } });
+  }
+
+  zoomAt(factor: number, sx = this.canvasSize.w / 2, sy = this.canvasSize.h / 2): void {
+    const v = this.view;
+    const zoom = Math.max(3, Math.min(96, v.zoom * factor));
+    const k = zoom / v.zoom;
+    this.setView({ zoom, x: sx - (sx - v.x) * k, y: sy - (sy - v.y) * k });
+  }
+
+  /** Fit the drawn part of the map (or the whole map) into the canvas. */
+  fitView(whole = false): void {
+    const level = this.level;
+    if (!level) return;
+    const r = (!whole && contentBounds(level)) || { x: 0, y: 0, w: level.width, h: level.height };
+    const pad = 2;
+    const { w, h } = this.canvasSize;
+    const zoom = Math.max(3, Math.min(40, Math.min(w / (r.w + pad * 2), h / (r.h + pad * 2))));
+    this.setView({ zoom, x: w / 2 - (r.x + r.w / 2) * zoom, y: h / 2 - (r.y + r.h / 2) * zoom });
+  }
+
+  centerOn(x: number, y: number): void {
+    const v = this.view;
+    const zoom = Math.max(v.zoom, 18);
+    this.setView({ zoom, x: this.canvasSize.w / 2 - (x + 0.5) * zoom, y: this.canvasSize.h / 2 - (y + 0.5) * zoom });
+  }
+
+  toggleLayer(key: keyof Layers): void {
+    this.set({ layers: { ...this.state.layers, [key]: !this.state.layers[key] } });
+  }
+
+  setPanels(patch: Partial<Panels>): void {
+    this.set({ panels: { ...this.state.panels, ...patch } });
+  }
+
+  setSidebarTab(tab: SidebarTab): void {
+    this.setPanels({ sidebarTab: tab, left: true });
+  }
+
+  updateSettings(patch: Partial<EditorSettings>): void {
+    const settings = { ...this.state.settings, ...patch };
+    writeLocal(LS_SETTINGS, settings);
+    this.set({ settings });
+    if (patch.autosave === false) this.cancelAutosave();
+  }
+
+  // ------------------------------------------------------------ maps (levels)
+
+  switchLevel(id: string): void {
+    if (id === this.state.levelId || !this.state.project?.levels.some((l) => l.id === id)) return;
+    const hadView = !!this.state.views[id];
+    this.set({ levelId: id, selection: { cells: [], things: [] } });
+    if (!hadView) this.fitView();
+  }
+
+  addLevel(template: TemplateId = 'starter-room', name?: string): void {
+    const p = this.state.project;
+    if (!p) return;
+    const level = buildTemplateLevel(template, name?.trim() || nextMapName(p));
+    this.edit('Add map', (proj) => ({ ...proj, levels: [...proj.levels, level] }), level.id);
+    this.switchLevel(level.id);
+    this.log('info', `Added map "${level.name}".`);
+  }
+
+  duplicateLevel(id: string): void {
+    const p = this.state.project;
+    const src = p?.levels.find((l) => l.id === id);
+    if (!p || !src) return;
+    const copy = copyLevel(src, `${src.name} (copy)`);
+    this.edit('Duplicate map', (proj) => {
+      const i = proj.levels.findIndex((l) => l.id === id);
+      const levels = [...proj.levels];
+      levels.splice(i + 1, 0, copy);
+      return { ...proj, levels };
+    }, copy.id);
+    this.switchLevel(copy.id);
+    this.log('info', `Duplicated map as "${copy.name}".`);
+  }
+
+  renameLevel(id: string, name: string): void {
+    const clean = name.trim();
+    if (!clean) return;
+    this.edit('Rename map', (p) => replaceLevel(p, id, (l) => (l.name === clean ? l : { ...l, name: clean })), id);
+  }
+
+  deleteLevel(id: string): void {
+    const p = this.state.project;
+    const lvl = p?.levels.find((l) => l.id === id);
+    if (!p || !lvl) return;
+    if (p.levels.length === 1) {
+      this.log('warning', 'A project needs at least one map, so the last map cannot be deleted.', true);
+      return;
+    }
+    const run = () => {
+      this.closeDialog();
+      this.edit('Delete map', (proj) => {
+        const levels = proj.levels.filter((l) => l.id !== id);
+        const startLevelId = proj.settings.startLevelId === id ? levels[0].id : proj.settings.startLevelId;
+        return { ...proj, levels, settings: { ...proj.settings, startLevelId } };
+      }, id);
+      if (this.state.levelId === id) this.switchLevel(this.state.project!.levels[0].id);
+      this.log('info', `Deleted map "${lvl.name}". Undo brings it back.`, true);
+    };
+    if (!this.state.settings.confirmDeletes) return run();
+    this.openDialog({
+      kind: 'confirm',
+      title: 'Delete map?',
+      message: `"${lvl.name}" will be removed from the project. You can undo this.`,
+      confirmLabel: 'Delete Map',
+      danger: true,
+      onConfirm: run,
+    });
+  }
+
+  moveLevel(id: string, delta: number): void {
+    this.edit('Reorder maps', (p) => {
+      const i = p.levels.findIndex((l) => l.id === id);
+      const j = i + delta;
+      if (i < 0 || j < 0 || j >= p.levels.length) return p;
+      const levels = [...p.levels];
+      [levels[i], levels[j]] = [levels[j], levels[i]];
+      return { ...p, levels };
+    }, id);
+  }
+
+  setStartLevel(id: string): void {
+    this.edit('Set start map', (p) =>
+      p.settings.startLevelId === id ? p : { ...p, settings: { ...p.settings, startLevelId: id } },
+    );
+  }
+
+  resizeCurrentLevel(width: number, height: number, anchor: { x: number; y: number }): void {
+    const lvl = this.level;
+    if (!lvl) return;
+    const offX = Math.round((width - lvl.width) * anchor.x);
+    const offY = Math.round((height - lvl.height) * anchor.y);
+    if (this.editLevel('Resize map', (l) => resizeLevel(l, width, height, offX, offY))) {
+      this.clearSelection();
+      const v = this.view;
+      this.setView({ ...v, x: v.x - offX * v.zoom, y: v.y - offY * v.zoom });
+      this.log('info', `Map is now ${width} × ${height}.`);
+    }
+  }
+
+  renameProject(name: string): void {
+    const clean = name.trim();
+    if (!clean) return;
+    this.edit('Rename project', (p) => {
+      if (p.name === clean) return p;
+      const title = p.settings.title === p.name ? clean : p.settings.title;
+      return { ...p, name: clean, settings: { ...p.settings, title } };
+    });
+  }
+
+  setGameTitle(title: string): void {
+    this.edit('Change game title', (p) => (p.settings.title === title ? p : { ...p, settings: { ...p.settings, title } }));
+  }
+}
+
+export function replaceLevel(p: Project, id: string, fn: (l: Level) => Level): Project {
+  let changed = false;
+  const levels = p.levels.map((l) => {
+    if (l.id !== id) return l;
+    const n = fn(l);
+    if (n !== l) changed = true;
+    return n;
+  });
+  return changed ? { ...p, levels } : p;
+}
+
+function nextMapName(p: Project): string {
+  for (let n = p.levels.length + 1; ; n++) {
+    const name = `Map ${n}`;
+    if (!p.levels.some((l) => l.name === name)) return name;
+  }
+}
+
+export function downloadBytes(bytes: Uint8Array, fileName: string, mime: string): void {
+  const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mime }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export function formatBytes(n: number): string {
+  if (n < 1024) return `${n} bytes`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+export const store = new EditorStore();
+
+/** Read part of the editor state in a React component. */
+export function useEditor<T>(selector: (s: EditorState) => T): T {
+  return useSyncExternalStore(store.subscribe, () => selector(store.getState()));
+}

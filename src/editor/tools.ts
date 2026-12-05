@@ -1,0 +1,30 @@
+/** Names, shortcuts and one-line hints for every map tool. */
+import type { ToolId } from './types';
+
+export interface ToolInfo {
+  id: ToolId;
+  name: string;
+  key: string;
+  hint: string;
+}
+
+export const TOOLS: readonly ToolInfo[] = [
+  { id: 'select', name: 'Select', key: 'V', hint: 'Click or drag to select. Double-click a room to select all of it. Drag the player start to move it.' },
+  { id: 'room', name: 'Room', key: 'R', hint: 'Drag a rectangle to build a room with walls. Rooms that overlap join together.' },
+  { id: 'corridor', name: 'Corridor', key: 'H', hint: 'Drag from one room to another. The corridor cuts through walls to connect them.' },
+  { id: 'stairs', name: 'Stairs', key: 'S', hint: 'Drag in the direction the stairs should climb. Each cell is one stair.' },
+  { id: 'door', name: 'Door', key: 'D', hint: 'Click a wall or a corridor gap to put a door there.' },
+  { id: 'wall', name: 'Wall', key: 'B', hint: 'Click or drag to paint solid walls with the wall texture.' },
+  { id: 'floor', name: 'Floor', key: 'F', hint: 'Click or drag to paint floor. On empty space it makes new open floor.' },
+  { id: 'ceiling', name: 'Ceiling', key: 'C', hint: 'Click or drag to paint ceilings. The map shows ceilings while this tool is on.' },
+  { id: 'fill', name: 'Fill', key: 'G', hint: 'Click to fill a connected area. Click empty space inside walls to make it floor.' },
+  { id: 'erase', name: 'Eraser', key: 'E', hint: 'Click or drag to clear cells back to empty space.' },
+  { id: 'start', name: 'Player Start', key: 'P', hint: 'Click where the player begins. Drag away from it to choose which way they face.' },
+  { id: 'pick', name: 'Pick Textures', key: 'I', hint: 'Click a cell to copy its textures into your brushes.' },
+];
+
+export const TOOL_BY_KEY = new Map(TOOLS.map((t) => [t.key.toLowerCase(), t.id]));
+
+export function toolInfo(id: ToolId): ToolInfo {
+  return TOOLS.find((t) => t.id === id)!;
+}

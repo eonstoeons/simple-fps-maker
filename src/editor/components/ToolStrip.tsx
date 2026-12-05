@@ -1,0 +1,59 @@
+import { BrickWall, Eraser, MousePointer2, PaintBucket, Pipette, DoorOpen } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { store, useEditor } from '../store';
+import { TOOLS } from '../tools';
+import type { ToolId } from '../types';
+import { CeilingIcon, CorridorIcon, FloorIcon, RoomIcon, StairsIcon, StartIcon } from './icons';
+
+const ICONS: Record<ToolId, ReactNode> = {
+  select: <MousePointer2 size={18} />,
+  room: <RoomIcon />,
+  corridor: <CorridorIcon />,
+  stairs: <StairsIcon />,
+  door: <DoorOpen size={18} />,
+  wall: <BrickWall size={18} />,
+  floor: <FloorIcon />,
+  ceiling: <CeilingIcon />,
+  fill: <PaintBucket size={18} />,
+  erase: <Eraser size={18} />,
+  start: <StartIcon />,
+  pick: <Pipette size={18} />,
+};
+
+/** Tools grouped by what they are for. */
+const GROUPS: ToolId[][] = [
+  ['select'],
+  ['room', 'corridor', 'stairs', 'door'],
+  ['wall', 'floor', 'ceiling', 'fill', 'erase'],
+  ['start', 'pick'],
+];
+
+export function ToolStrip() {
+  const tool = useEditor((s) => s.tool);
+  return (
+    <nav className="tool-strip" aria-label="Map tools" data-testid="tool-strip">
+      {GROUPS.map((g, gi) => (
+        <div className="tool-group" key={gi}>
+          {g.map((id) => {
+            const t = TOOLS.find((x) => x.id === id)!;
+            return (
+              <button
+                key={id}
+                className={`tool-btn${tool === id ? ' on' : ''}`}
+                aria-pressed={tool === id}
+                aria-label={t.name}
+                data-tool={id}
+                data-tip={`${t.name}: ${t.hint}`}
+                data-tip-side="right"
+                data-key={t.key}
+                onClick={() => store.setTool(id)}
+              >
+                {ICONS[id]}
+              </button>
+            );
+          })}
+        </div>
+      ))}
+    </nav>
+  );
+}

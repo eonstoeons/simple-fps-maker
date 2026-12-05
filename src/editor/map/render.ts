@@ -1,0 +1,551 @@
+/**
+ * Draws the top-down map: textures, walls with a raised look, step and ledge
+ * edges, doors, stairs arrows, heights, problems, selection, things and the
+ * preview of whatever tool is being dragged.
+ */
+import { doorAxis } from '../../project/ops';
+import { SKY, type Cell, type CellPos, type Level, type Rect, type Thing } from '../../project/types';
+import type { Hover } from '../hover';
+import type { Layers, Selection, View } from '../types';
+import type { TextureCache } from './textureCache';
+
+export interface Ghost {
+  /** Dashed outline of the shape being drawn. */
+  outline?: Rect;
+  /** Cells the tool will affect (brush footprint, stairs). */
+  cells?: CellPos[];
+  /** Short text next to the cursor, e.g. "6 × 4 room". */
+  label?: string;
+  labelAt?: CellPos;
+  /** Numbers to draw in cells (stair heights). */
+  numbers?: { x: number; y: number; text: string }[];
+  tone?: 'normal' | 'invalid';
+}
+
+export interface DrawParams {
+  level: Level;
+  view: View;
+  width: number;
+  height: number;
+  layers: Layers;
+  textures: TextureCache;
+  selection: Selection;
+  hover: Hover | null;
+  /** 1 for cells to mark as problems (e.g. unreachable). */
+  problemCells: Uint8Array | null;
+  /** Cells to flash (a problem the user clicked on). */
+  highlight: number[] | null;
+  ghost: Ghost | null;
+  /** Hide the hover outline (e.g. while panning). */
+  hideHover?: boolean;
+}
+
+export const COLORS = {
+  outside: '#08090b',
+  mapBg: '#0e1013',
+  grid: 'rgba(255,255,255,0.045)',
+  gridMajor: 'rgba(255,255,255,0.11)',
+  accent: '#f2a33a',
+  accentFill: 'rgba(242,163,58,0.17)',
+  step: 'rgba(242,190,90,0.75)',
+  ledge: 'rgba(255,92,64,0.95)',
+  ceilingStep: 'rgba(140,190,255,0.8)',
+  start: '#46d98a',
+  key: { red: '#e5484d', blue: '#3e8ef7', yellow: '#f5c400' } as Record<string, string>,
+};
+
+let hatchPattern: CanvasPattern | null = null;
+function hatch(ctx: CanvasRenderingContext2D): CanvasPattern | null {
+  if (hatchPattern) return hatchPattern;
+  const c = document.createElement('canvas');
+  c.width = 8;
+  c.height = 8;
+  const g = c.getContext('2d')!;
+  g.strokeStyle = 'rgba(255,70,60,0.55)';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(-2, 10);
+  g.lineTo(10, -2);
+  g.moveTo(6, 10);
+  g.lineTo(10, 6);
+  g.moveTo(-2, 2);
+  g.lineTo(2, -2);
+  g.stroke();
+  hatchPattern = ctx.createPattern(c, 'repeat');
+  return hatchPattern;
+}
+
+function surface(cell: Cell, ceilings: boolean): string {
+  return ceilings ? cell.ceiling : cell.floor;
+}
+
+export function drawMap(ctx: CanvasRenderingContext2D, p: DrawParams): void {
+  const { level, view, width, height, layers, textures } = p;
+  const z = view.zoom;
+  const W = level.width;
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = COLORS.outside;
+  ctx.fillRect(0, 0, width, height);
+
+  // Map area.
+  const mx = view.x;
+  const my = view.y;
+  ctx.fillStyle = COLORS.mapBg;
+  ctx.fillRect(mx, my, level.width * z, level.height * z);
+
+  const x0 = Math.max(0, Math.floor(-mx / z));
+  const y0 = Math.max(0, Math.floor(-my / z));
+  const x1 = Math.min(level.width - 1, Math.floor((width - mx) / z));
+  const y1 = Math.min(level.height - 1, Math.floor((height - my) / z));
+  if (x1 < x0 || y1 < y0) {
+    drawBorder(ctx, p);
+    return;
+  }
+
+  const detail = z >= 7;
+  const cellAt = (x: number, y: number): Cell | null =>
+    x < 0 || y < 0 || x >= level.width || y >= level.height ? null : level.cells[y * W + x];
+
+  // 1. Surfaces.
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++) {
+      const c = level.cells[y * W + x];
+      if (c.kind === 'empty') continue;
+      const px = mx + x * z;
+      const py = my + y * z;
+      if (c.kind === 'wall') {
+        drawTex(ctx, textures, c.wall, px, py, z, detail);
+        ctx.fillStyle = 'rgba(0,0,0,0.16)';
+        ctx.fillRect(px, py, z, z);
+        if (z >= 10) {
+          const b = Math.max(1, Math.round(z / 14));
+          ctx.fillStyle = 'rgba(255,255,255,0.16)';
+          ctx.fillRect(px, py, z, b);
+          ctx.fillRect(px, py, b, z);
+          ctx.fillStyle = 'rgba(0,0,0,0.42)';
+          ctx.fillRect(px, py + z - b, z, b);
+          ctx.fillRect(px + z - b, py, b, z);
+        }
+        continue;
+      }
+      const tex = surface(c, layers.ceilings);
+      drawTex(ctx, textures, tex, px, py, z, detail);
+      // Height tint: higher floors lighter, lower floors darker.
+      const h = layers.ceilings ? c.ceilingHeight - 8 : c.floorHeight;
+      if (h > 0) {
+        ctx.fillStyle = `rgba(255,236,200,${Math.min(0.3, h * 0.035)})`;
+        ctx.fillRect(px, py, z, z);
+      } else if (h < 0) {
+        ctx.fillStyle = `rgba(0,0,0,${Math.min(0.5, -h * 0.06)})`;
+        ctx.fillRect(px, py, z, z);
+      }
+      if (c.light < 100) {
+        ctx.fillStyle = `rgba(0,0,0,${((100 - c.light) / 100) * 0.5})`;
+        ctx.fillRect(px, py, z, z);
+      }
+    }
+
+  // 2. Edges: room outlines, steps and ledges.
+  const lw = Math.max(1, Math.round(z / 12));
+  ctx.fillStyle = 'rgba(0,0,0,0.8)';
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++) {
+      const c = level.cells[y * W + x];
+      if (c.kind !== 'floor') continue;
+      const px = mx + x * z;
+      const py = my + y * z;
+      const sides: [number, number, number, number, number, number][] = [
+        [-1, 0, px, py, lw, z],
+        [1, 0, px + z - lw, py, lw, z],
+        [0, -1, px, py, z, lw],
+        [0, 1, px, py + z - lw, z, lw],
+      ];
+      for (const [dx, dy, rx, ry, rw, rh] of sides) {
+        const n = cellAt(x + dx, y + dy);
+        if (!n || n.kind !== 'floor') {
+          ctx.fillStyle = 'rgba(0,0,0,0.8)';
+          ctx.fillRect(rx, ry, rw, rh);
+          continue;
+        }
+        // Only draw shared edges once, from the lower side.
+        const mine = layers.ceilings ? c.ceilingHeight : c.floorHeight;
+        const theirs = layers.ceilings ? n.ceilingHeight : n.floorHeight;
+        const diff = layers.ceilings ? mine - theirs : theirs - mine;
+        if (diff <= 0) continue;
+        ctx.fillStyle = layers.ceilings ? COLORS.ceilingStep : diff <= 2 ? COLORS.step : COLORS.ledge;
+        ctx.fillRect(rx, ry, rw, rh);
+      }
+    }
+
+  // 3. Doors, stairs arrows, heights.
+  const fontPx = Math.max(8, Math.min(13, Math.round(z * 0.36)));
+  ctx.font = `600 ${fontPx}px "JetBrains Mono", monospace`;
+  ctx.textBaseline = 'top';
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++) {
+      const c = level.cells[y * W + x];
+      if (c.kind !== 'floor') continue;
+      const px = mx + x * z;
+      const py = my + y * z;
+      if (c.door) drawDoor(ctx, p, c, x, y, px, py, z);
+      else if (!layers.ceilings && z >= 12) drawStairArrow(ctx, cellAt, c, x, y, px, py, z);
+      if (layers.heights && z >= 16) {
+        const text = layers.ceilings ? String(c.ceilingHeight) : String(c.floorHeight);
+        ctx.fillStyle = 'rgba(0,0,0,0.65)';
+        const tw = ctx.measureText(text).width;
+        ctx.fillRect(px + 2, py + 2, tw + 4, fontPx + 2);
+        ctx.fillStyle = '#ffe3b0';
+        ctx.fillText(text, px + 4, py + 3);
+      }
+    }
+
+  // 4. Problems.
+  if (p.problemCells && layers.problems) {
+    const pat = hatch(ctx);
+    if (pat) {
+      ctx.fillStyle = pat;
+      for (let y = y0; y <= y1; y++)
+        for (let x = x0; x <= x1; x++) if (p.problemCells[y * W + x]) ctx.fillRect(mx + x * z, my + y * z, z, z);
+    }
+  }
+
+  // 5. Grid.
+  if (layers.grid && z >= 6) {
+    ctx.lineWidth = 1;
+    for (const major of [false, true]) {
+      ctx.strokeStyle = major ? COLORS.gridMajor : COLORS.grid;
+      ctx.beginPath();
+      for (let x = x0; x <= x1 + 1; x++) {
+        if ((x % 8 === 0) !== major) continue;
+        const sx = Math.round(mx + x * z) + 0.5;
+        ctx.moveTo(sx, Math.max(my, 0));
+        ctx.lineTo(sx, Math.min(my + level.height * z, height));
+      }
+      for (let y = y0; y <= y1 + 1; y++) {
+        if ((y % 8 === 0) !== major) continue;
+        const sy = Math.round(my + y * z) + 0.5;
+        ctx.moveTo(Math.max(mx, 0), sy);
+        ctx.lineTo(Math.min(mx + level.width * z, width), sy);
+      }
+      ctx.stroke();
+    }
+  }
+  drawBorder(ctx, p);
+
+  // 6. Highlight (clicked problem), selection.
+  if (p.highlight?.length) drawCellSet(ctx, p, p.highlight, 'rgba(255,92,64,0.28)', '#ff5c40');
+  if (p.selection.cells.length) drawCellSet(ctx, p, p.selection.cells, COLORS.accentFill, COLORS.accent);
+
+  // 7. Things.
+  for (const t of level.things) drawThing(ctx, p, t, p.selection.things.includes(t.id));
+
+  // 8. Tool preview and hover.
+  if (p.ghost) drawGhost(ctx, p, p.ghost);
+  if (p.hover && !p.hideHover && p.hover.x >= 0 && p.hover.y >= 0 && p.hover.x < level.width && p.hover.y < level.height) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(Math.round(mx + p.hover.x * z) + 0.5, Math.round(my + p.hover.y * z) + 0.5, Math.round(z) - 1, Math.round(z) - 1);
+  }
+}
+
+function drawBorder(ctx: CanvasRenderingContext2D, p: DrawParams): void {
+  const z = p.view.zoom;
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(Math.round(p.view.x) - 0.5, Math.round(p.view.y) - 0.5, p.level.width * z + 1, p.level.height * z + 1);
+}
+
+function drawTex(
+  ctx: CanvasRenderingContext2D,
+  textures: TextureCache,
+  id: string,
+  px: number,
+  py: number,
+  z: number,
+  detail: boolean,
+): void {
+  const img = detail ? textures.get(id) : null;
+  if (img) {
+    // Snap to whole pixels so neighbouring cells meet without seams.
+    const x = Math.floor(px);
+    const y = Math.floor(py);
+    ctx.drawImage(img, x, y, Math.floor(px + z) - x, Math.floor(py + z) - y);
+  } else {
+    ctx.fillStyle = id === SKY ? '#22324d' : textures.avg(id);
+    ctx.fillRect(px, py, z + 0.5, z + 0.5);
+  }
+}
+
+function drawDoor(
+  ctx: CanvasRenderingContext2D,
+  p: DrawParams,
+  c: Cell,
+  x: number,
+  y: number,
+  px: number,
+  py: number,
+  z: number,
+): void {
+  const door = c.door!;
+  const axis = doorAxis(p.level, { x, y });
+  const img = p.textures.get(door.texture);
+  const t = Math.max(3, z * 0.3);
+  let r: [number, number, number, number];
+  if (axis === 'y') r = [px, py + (z - t) / 2, z, t];
+  else if (axis === 'x') r = [px + (z - t) / 2, py, t, z];
+  else r = [px + z * 0.15, py + z * 0.15, z * 0.7, z * 0.7];
+  if (img && z >= 7) ctx.drawImage(img, r[0], r[1], r[2], r[3]);
+  else {
+    ctx.fillStyle = p.textures.avg(door.texture);
+    ctx.fillRect(...r);
+  }
+  ctx.strokeStyle = 'rgba(0,0,0,0.9)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(r[0] + 0.5, r[1] + 0.5, r[2] - 1, r[3] - 1);
+  if (door.key) {
+    const s = Math.max(3, z * 0.16);
+    const cx = px + z / 2;
+    const cy = py + z / 2;
+    ctx.fillStyle = COLORS.key[door.key];
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - s);
+    ctx.lineTo(cx + s, cy);
+    ctx.lineTo(cx, cy + s);
+    ctx.lineTo(cx - s, cy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#000';
+    ctx.stroke();
+  }
+}
+
+function drawStairArrow(
+  ctx: CanvasRenderingContext2D,
+  cellAt: (x: number, y: number) => Cell | null,
+  c: Cell,
+  x: number,
+  y: number,
+  px: number,
+  py: number,
+  z: number,
+): void {
+  // Point "up the stairs": towards a neighbour 1-2 steps higher, when the
+  // opposite neighbour is not also higher.
+  const dirs: [number, number][] = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+  for (const [dx, dy] of dirs) {
+    const n = cellAt(x + dx, y + dy);
+    const o = cellAt(x - dx, y - dy);
+    if (!n || n.kind !== 'floor' || n.door) continue;
+    const d = n.floorHeight - c.floorHeight;
+    if (d < 1 || d > 2) continue;
+    if (o && o.kind === 'floor' && o.floorHeight > c.floorHeight) continue;
+    const cx = px + z / 2;
+    const cy = py + z / 2;
+    const s = z * 0.2;
+    ctx.strokeStyle = 'rgba(255,240,210,0.7)';
+    ctx.lineWidth = Math.max(1.5, z / 16);
+    ctx.beginPath();
+    // Chevron pointing along (dx, dy).
+    ctx.moveTo(cx - dx * s * 0.5 + dy * s, cy - dy * s * 0.5 + dx * s);
+    ctx.lineTo(cx + dx * s * 0.7, cy + dy * s * 0.7);
+    ctx.lineTo(cx - dx * s * 0.5 - dy * s, cy - dy * s * 0.5 - dx * s);
+    ctx.stroke();
+    return;
+  }
+}
+
+function drawCellSet(ctx: CanvasRenderingContext2D, p: DrawParams, cells: number[], fill: string, edge: string): void {
+  const { level, view } = p;
+  const z = view.zoom;
+  const W = level.width;
+  const set = new Set(cells);
+  ctx.fillStyle = fill;
+  for (const i of cells) {
+    const x = i % W;
+    const y = (i - x) / W;
+    ctx.fillRect(view.x + x * z, view.y + y * z, z, z);
+  }
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (const i of cells) {
+    const x = i % W;
+    const y = (i - x) / W;
+    const px = view.x + x * z;
+    const py = view.y + y * z;
+    if (x === 0 || !set.has(i - 1)) {
+      ctx.moveTo(px, py);
+      ctx.lineTo(px, py + z);
+    }
+    if (x === W - 1 || !set.has(i + 1)) {
+      ctx.moveTo(px + z, py);
+      ctx.lineTo(px + z, py + z);
+    }
+    if (!set.has(i - W)) {
+      ctx.moveTo(px, py);
+      ctx.lineTo(px + z, py);
+    }
+    if (!set.has(i + W)) {
+      ctx.moveTo(px, py + z);
+      ctx.lineTo(px + z, py + z);
+    }
+  }
+  ctx.stroke();
+}
+
+function drawThing(ctx: CanvasRenderingContext2D, p: DrawParams, t: Thing, selected: boolean): void {
+  const z = p.view.zoom;
+  const cx = p.view.x + t.x * z;
+  const cy = p.view.y + t.y * z;
+  const r = Math.max(4, z * 0.34);
+  if (t.type === 'player_start') {
+    const a = (t.angle * Math.PI) / 180;
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.beginPath();
+    ctx.arc(cx + 1, cy + 2, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = COLORS.start;
+    ctx.strokeStyle = '#0b2a18';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Facing arrow.
+    ctx.fillStyle = '#0b2a18';
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * r * 0.85, cy + Math.sin(a) * r * 0.85);
+    ctx.lineTo(cx + Math.cos(a + 2.4) * r * 0.6, cy + Math.sin(a + 2.4) * r * 0.6);
+    ctx.lineTo(cx + Math.cos(a - 2.4) * r * 0.6, cy + Math.sin(a - 2.4) * r * 0.6);
+    ctx.closePath();
+    ctx.fill();
+  }
+  if (selected) {
+    ctx.strokeStyle = COLORS.accent;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+function drawGhost(ctx: CanvasRenderingContext2D, p: DrawParams, g: Ghost): void {
+  const z = p.view.zoom;
+  const color = g.tone === 'invalid' ? '#ff5c40' : COLORS.accent;
+  if (g.cells) {
+    ctx.fillStyle = g.tone === 'invalid' ? 'rgba(255,92,64,0.2)' : 'rgba(255,255,255,0.14)';
+    for (const c of g.cells) ctx.fillRect(p.view.x + c.x * z, p.view.y + c.y * z, z, z);
+  }
+  if (g.outline) {
+    const r = g.outline;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(p.view.x + r.x * z + 1, p.view.y + r.y * z + 1, r.w * z - 2, r.h * z - 2);
+    ctx.setLineDash([]);
+  }
+  if (g.numbers && z >= 14) {
+    ctx.font = `700 ${Math.max(9, Math.min(14, Math.round(z * 0.4)))}px "JetBrains Mono", monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const n of g.numbers) {
+      const cx = p.view.x + (n.x + 0.5) * z;
+      const cy = p.view.y + (n.y + 0.5) * z;
+      ctx.fillStyle = 'rgba(0,0,0,0.7)';
+      ctx.fillRect(cx - z * 0.32, cy - z * 0.22, z * 0.64, z * 0.44);
+      ctx.fillStyle = '#ffe3b0';
+      ctx.fillText(n.text, cx, cy + 1);
+    }
+    ctx.textAlign = 'start';
+    ctx.textBaseline = 'top';
+  }
+  if (g.label && g.labelAt) {
+    ctx.font = '600 12px "Barlow", sans-serif';
+    const tx = p.view.x + (g.labelAt.x + 1) * z + 8;
+    const ty = p.view.y + (g.labelAt.y + 1) * z + 6;
+    const w = ctx.measureText(g.label).width + 14;
+    ctx.fillStyle = 'rgba(10,11,13,0.92)';
+    ctx.fillRect(tx, ty, w, 22);
+    ctx.fillStyle = color;
+    ctx.fillRect(tx, ty, 3, 22);
+    ctx.fillStyle = '#f1ede4';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(g.label, tx + 9, ty + 11);
+    ctx.textBaseline = 'top';
+  }
+}
+
+/** A small picture of a map for the project browser (PNG data URL). */
+export function drawThumbnail(level: Level, textures: TextureCache, w = 192, h = 128): string | undefined {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d');
+  if (!g) return undefined;
+  g.fillStyle = COLORS.mapBg;
+  g.fillRect(0, 0, w, h);
+  let x0 = level.width;
+  let y0 = level.height;
+  let x1 = -1;
+  let y1 = -1;
+  level.cells.forEach((cell, i) => {
+    if (cell.kind === 'empty') return;
+    const x = i % level.width;
+    const y = Math.floor(i / level.width);
+    x0 = Math.min(x0, x);
+    y0 = Math.min(y0, y);
+    x1 = Math.max(x1, x);
+    y1 = Math.max(y1, y);
+  });
+  if (x1 < 0) {
+    // Empty map: show the grid so the thumbnail reads as a blank map.
+    g.strokeStyle = 'rgba(255,255,255,0.08)';
+    g.lineWidth = 1;
+    g.beginPath();
+    for (let x = 0.5; x < w; x += 12) {
+      g.moveTo(x, 0);
+      g.lineTo(x, h);
+    }
+    for (let y = 0.5; y < h; y += 12) {
+      g.moveTo(0, y);
+      g.lineTo(w, y);
+    }
+    g.stroke();
+    return c.toDataURL('image/png');
+  }
+  const bw = x1 - x0 + 3;
+  const bh = y1 - y0 + 3;
+  const s = Math.min(w / bw, h / bh);
+  const ox = (w - bw * s) / 2 + s;
+  const oy = (h - bh * s) / 2 + s;
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++) {
+      const cell = level.cells[y * level.width + x];
+      if (cell.kind === 'empty') continue;
+      g.fillStyle = cell.kind === 'wall' ? shade(textures.avg(cell.wall), 0.75) : textures.avg(cell.floor);
+      g.fillRect(ox + (x - x0) * s, oy + (y - y0) * s, Math.ceil(s), Math.ceil(s));
+    }
+  const start = level.things.find((t) => t.type === 'player_start');
+  if (start) {
+    g.fillStyle = COLORS.start;
+    g.beginPath();
+    g.arc(ox + (start.x - x0) * s, oy + (start.y - y0) * s, Math.max(2, s * 0.6), 0, Math.PI * 2);
+    g.fill();
+  }
+  return c.toDataURL('image/png');
+}
+
+function shade(hex: string, k: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.round(((n >> 16) & 255) * k);
+  const gg = Math.round(((n >> 8) & 255) * k);
+  const b = Math.round((n & 255) * k);
+  return `rgb(${r},${gg},${b})`;
+}

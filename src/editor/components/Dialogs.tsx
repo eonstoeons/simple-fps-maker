@@ -1,0 +1,454 @@
+/** Every dialog the editor can show, driven by store.dialog. */
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { X } from 'lucide-react';
+import { MAX_MAP_SIZE, MIN_MAP_SIZE } from '../../project/types';
+import { contentBounds } from '../../project/ops';
+import { TEMPLATES, buildTemplateLevel, type TemplateId } from '../../project/templates';
+import { textureCache } from '../map/textureCache';
+import { drawThumbnail } from '../map/render';
+import { store, useEditor } from '../store';
+import { TOOLS } from '../tools';
+import { Segmented, Stepper, Toggle } from './controls';
+
+export function Modal({
+  title,
+  children,
+  footer,
+  onClose,
+  wide,
+  testId,
+}: {
+  title: string;
+  children: ReactNode;
+  footer?: ReactNode;
+  onClose?: () => void;
+  wide?: boolean;
+  testId?: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    const first = el?.querySelector<HTMLElement>('input, [data-autofocus]');
+    (first ?? el)?.focus();
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && onClose) {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  }, [onClose]);
+  return (
+    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose?.()}>
+      <div className={`modal${wide ? ' wide' : ''}`} role="dialog" aria-modal aria-label={title} ref={ref} tabIndex={-1} data-testid={testId ?? 'dialog'}>
+        <div className="modal-head">
+          <h2>{title}</h2>
+          {onClose && (
+            <button className="icon-btn" aria-label="Close" onClick={onClose}>
+              <X size={16} />
+            </button>
+          )}
+        </div>
+        <div className="modal-body">{children}</div>
+        {footer && <div className="modal-foot">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+const close = () => store.closeDialog();
+
+export function DialogHost() {
+  const d = useEditor((s) => s.dialog);
+  if (!d) return null;
+  switch (d.kind) {
+    case 'new-project':
+      return <NewProjectDialog />;
+    case 'new-map':
+      return <NewMapDialog />;
+    case 'settings':
+      return <SettingsDialog />;
+    case 'resize-map':
+      return <ResizeDialog />;
+    case 'confirm':
+      return (
+        <Modal
+          title={d.title}
+          onClose={close}
+          testId="confirm-dialog"
+          footer={
+            <>
+              <button className="btn" onClick={close}>Cancel</button>
+              {d.altLabel && (
+                <button className="btn" onClick={d.onAlt} data-testid="confirm-alt">
+                  {d.altLabel}
+                </button>
+              )}
+              <button className={`btn ${d.danger ? 'btn-danger' : 'btn-primary'}`} data-autofocus onClick={d.onConfirm} data-testid="confirm-ok">
+                {d.confirmLabel}
+              </button>
+            </>
+          }
+        >
+          <p>{d.message}</p>
+        </Modal>
+      );
+    case 'prompt':
+      return <PromptDialog {...d} />;
+    case 'notice':
+      return (
+        <Modal title={d.title} onClose={close} testId="notice-dialog" footer={<button className="btn btn-primary" data-autofocus onClick={close}>OK</button>}>
+          <p>{d.message}</p>
+          {d.items && (
+            <ul className="notice-list">
+              {d.items.map((it, i) => (
+                <li key={i}>{it}</li>
+              ))}
+            </ul>
+          )}
+        </Modal>
+      );
+    case 'recover':
+      return (
+        <Modal
+          title="Recover unsaved changes?"
+          testId="recover-dialog"
+          footer={
+            <>
+              <button className="btn" onClick={() => void store.discardRecovery()} data-testid="recover-discard">
+                Discard them
+              </button>
+              <button className="btn btn-primary" data-autofocus onClick={() => store.acceptRecovery(d.recovered)} data-testid="recover-accept">
+                Recover changes
+              </button>
+            </>
+          }
+        >
+          <p>
+            "{d.projectName}" has changes from <strong>{new Date(d.savedAt).toLocaleString()}</strong> that were never saved,
+            probably because the page was closed or refreshed.
+          </p>
+          <p className="muted">Recovering opens them as unsaved changes. Your saved copy is not touched until you press Save.</p>
+        </Modal>
+      );
+    case 'load-error':
+      return (
+        <Modal
+          title="This project could not be opened"
+          onClose={close}
+          testId="load-error-dialog"
+          footer={
+            <>
+              <button className="btn" onClick={close}>Close</button>
+              {d.hasBackup && (
+                <button className="btn btn-primary" onClick={() => void store.openBackup(d.projectId)}>
+                  Open the backup copy
+                </button>
+              )}
+            </>
+          }
+        >
+          <p>{d.message}</p>
+          {d.hasBackup ? (
+            <p className="muted">A backup from the save before last is available.</p>
+          ) : (
+            <p className="muted">There is no backup copy in this browser. If you exported a backup file, import it from the project screen.</p>
+          )}
+        </Modal>
+      );
+    case 'import-conflict':
+      return (
+        <Modal
+          title="This project is already here"
+          onClose={close}
+          testId="import-conflict-dialog"
+          footer={
+            <>
+              <button className="btn" onClick={close}>Cancel</button>
+              <button className="btn btn-danger" onClick={d.onReplace} data-testid="import-replace">
+                Replace it
+              </button>
+              <button className="btn btn-primary" data-autofocus onClick={d.onCopy} data-testid="import-copy">
+                Import as a copy
+              </button>
+            </>
+          }
+        >
+          <p>
+            The file you chose is the same project as <strong>"{d.existingName}"</strong>, which is already in this browser.
+          </p>
+          <p className="muted">Import as a copy to keep both. If you replace it, the current version is kept as a backup.</p>
+        </Modal>
+      );
+  }
+}
+
+function PromptDialog(d: { title: string; label: string; value: string; confirmLabel: string; onConfirm: (v: string) => void }) {
+  const [v, setV] = useState(d.value);
+  const ok = v.trim().length > 0;
+  return (
+    <Modal
+      title={d.title}
+      onClose={close}
+      testId="prompt-dialog"
+      footer={
+        <>
+          <button className="btn" onClick={close}>Cancel</button>
+          <button className="btn btn-primary" disabled={!ok} onClick={() => d.onConfirm(v)} data-testid="prompt-ok">
+            {d.confirmLabel}
+          </button>
+        </>
+      }
+    >
+      <label className="field stacked">
+        <span className="field-label">{d.label}</span>
+        <input
+          className="text-input"
+          value={v}
+          maxLength={80}
+          onChange={(e) => setV(e.target.value)}
+          onFocus={(e) => e.target.select()}
+          onKeyDown={(e) => e.key === 'Enter' && ok && d.onConfirm(v)}
+        />
+      </label>
+    </Modal>
+  );
+}
+
+function TemplatePicker({ value, onChange }: { value: TemplateId; onChange: (t: TemplateId) => void }) {
+  const thumbs = useRef(new Map<TemplateId, string>());
+  for (const t of TEMPLATES)
+    if (!thumbs.current.has(t.id)) thumbs.current.set(t.id, drawThumbnail(buildTemplateLevel(t.id), textureCache(), 192, 112) ?? '');
+  return (
+    <div className="template-grid" role="radiogroup">
+      {TEMPLATES.map((t) => (
+        <button
+          key={t.id}
+          role="radio"
+          aria-checked={value === t.id}
+          className={`template-card${value === t.id ? ' on' : ''}`}
+          onClick={() => onChange(t.id)}
+          data-testid={`template-${t.id}`}
+        >
+          <img src={thumbs.current.get(t.id)} alt="" />
+          <span className="template-name">{t.name}</span>
+          <span className="template-desc">{t.description}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function NewProjectDialog() {
+  const [name, setName] = useState('My Game');
+  const [template, setTemplate] = useState<TemplateId>('starter-room');
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    if (!name.trim() || busy) return;
+    setBusy(true);
+    try {
+      await store.createProject(name, template);
+    } catch (e) {
+      store.log('error', `Could not create the project: ${(e as Error).message}`, true);
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      title="New project"
+      onClose={close}
+      wide
+      testId="new-project-dialog"
+      footer={
+        <>
+          <button className="btn" onClick={close}>Cancel</button>
+          <button className="btn btn-primary" disabled={!name.trim() || busy} onClick={() => void go()} data-testid="create-project">
+            Create project
+          </button>
+        </>
+      }
+    >
+      <label className="field stacked">
+        <span className="field-label">Project name</span>
+        <input className="text-input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.target.select()} onKeyDown={(e) => e.key === 'Enter' && void go()} data-testid="project-name-input" />
+      </label>
+      <span className="field-label">Start from</span>
+      <TemplatePicker value={template} onChange={setTemplate} />
+    </Modal>
+  );
+}
+
+function NewMapDialog() {
+  const project = useEditor((s) => s.project);
+  const [name, setName] = useState(`Map ${(project?.levels.length ?? 0) + 1}`);
+  const [template, setTemplate] = useState<TemplateId>('starter-room');
+  const go = () => {
+    if (!name.trim()) return;
+    close();
+    store.addLevel(template, name);
+  };
+  return (
+    <Modal
+      title="Add a map"
+      onClose={close}
+      wide
+      testId="new-map-dialog"
+      footer={
+        <>
+          <button className="btn" onClick={close}>Cancel</button>
+          <button className="btn btn-primary" disabled={!name.trim()} onClick={go} data-testid="create-map">
+            Add map
+          </button>
+        </>
+      }
+    >
+      <label className="field stacked">
+        <span className="field-label">Map name</span>
+        <input className="text-input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.target.select()} onKeyDown={(e) => e.key === 'Enter' && go()} />
+      </label>
+      <span className="field-label">Start from</span>
+      <TemplatePicker value={template} onChange={setTemplate} />
+    </Modal>
+  );
+}
+
+const ANCHORS = [0, 0.5, 1];
+
+function ResizeDialog() {
+  const level = store.level!;
+  const [w, setW] = useState(level.width);
+  const [h, setH] = useState(level.height);
+  const [anchor, setAnchor] = useState({ x: 0, y: 0 });
+  const b = contentBounds(level);
+  const offX = Math.round((w - level.width) * anchor.x);
+  const offY = Math.round((h - level.height) * anchor.y);
+  const cuts = !!b && (b.x + offX < 0 || b.y + offY < 0 || b.x + b.w + offX > w || b.y + b.h + offY > h);
+  return (
+    <Modal
+      title="Change map size"
+      onClose={close}
+      testId="resize-dialog"
+      footer={
+        <>
+          <button className="btn" onClick={close}>Cancel</button>
+          <button
+            className={`btn ${cuts ? 'btn-danger' : 'btn-primary'}`}
+            onClick={() => {
+              close();
+              store.resizeCurrentLevel(w, h, anchor);
+            }}
+          >
+            {cuts ? 'Resize and cut' : 'Resize'}
+          </button>
+        </>
+      }
+    >
+      <div className="resize-grid">
+        <div>
+          <label className="field">
+            <span className="field-label">Width</span>
+            <Stepper value={w} min={MIN_MAP_SIZE} max={MAX_MAP_SIZE} step={4} onChange={setW} />
+          </label>
+          <label className="field">
+            <span className="field-label">Height</span>
+            <Stepper value={h} min={MIN_MAP_SIZE} max={MAX_MAP_SIZE} step={4} onChange={setH} />
+          </label>
+        </div>
+        <div>
+          <span className="field-label">Grow or shrink from</span>
+          <div className="anchor-grid">
+            {ANCHORS.map((ay) =>
+              ANCHORS.map((ax) => (
+                <button
+                  key={`${ax}-${ay}`}
+                  className={anchor.x === ax && anchor.y === ay ? 'on' : ''}
+                  onClick={() => setAnchor({ x: ax, y: ay })}
+                  aria-label={`Anchor ${ax},${ay}`}
+                />
+              )),
+            )}
+          </div>
+        </div>
+      </div>
+      {cuts ? (
+        <p className="warn-text">The new size cuts off part of what you have built. You can undo it afterwards.</p>
+      ) : (
+        <p className="muted">Maps can be {MIN_MAP_SIZE} to {MAX_MAP_SIZE} cells on each side.</p>
+      )}
+    </Modal>
+  );
+}
+
+const SHORTCUTS: [string, string][] = [
+  ['Ctrl+S', 'Save'],
+  ['Ctrl+Z', 'Undo'],
+  ['Ctrl+Y or Ctrl+Shift+Z', 'Redo'],
+  ['Delete', 'Erase the selection'],
+  ['Escape', 'Clear the selection / cancel a drag'],
+  ['Ctrl+A', 'Select the whole map'],
+  ['Page Up / Page Down', 'Raise / lower the selected floors'],
+  ['[ and ]', 'Smaller / bigger brush'],
+  ['Mouse wheel', 'Zoom'],
+  ['Space + drag, or middle mouse', 'Move the view'],
+  ['Arrow keys', 'Move the view'],
+  ['+ / − / 0', 'Zoom in / zoom out / fit the map'],
+  ['Shift+G / Shift+H / Shift+C', 'Grid / heights / ceiling view'],
+  ['Right-click', 'Menu for the cell under the mouse'],
+  ['Double-click', 'Select a whole room (Select tool)'],
+];
+
+function SettingsDialog() {
+  const settings = useEditor((s) => s.settings);
+  const [tab, setTab] = useState<'editor' | 'keys'>('editor');
+  return (
+    <Modal title="Settings" onClose={close} wide testId="settings-dialog" footer={<button className="btn btn-primary" onClick={close}>Done</button>}>
+      <Segmented
+        value={tab}
+        options={[
+          { value: 'editor', label: 'Editor' },
+          { value: 'keys', label: 'Keyboard shortcuts' },
+        ]}
+        onChange={setTab}
+      />
+      {tab === 'editor' ? (
+        <div className="settings-list">
+          <Toggle
+            checked={settings.autosave}
+            onChange={(autosave) => store.updateSettings({ autosave })}
+            label="Keep a recovery copy of unsaved changes (recommended)"
+          />
+          <p className="muted indent">
+            A few seconds after each change, unsaved work is copied aside. If the page closes before you save, you are offered the copy next time. It never replaces your saved project by itself.
+          </p>
+          <Toggle checked={settings.reopenLast} onChange={(reopenLast) => store.updateSettings({ reopenLast })} label="Open the last project when Simple FPS Maker starts" />
+          <Toggle checked={settings.confirmDeletes} onChange={(confirmDeletes) => store.updateSettings({ confirmDeletes })} label="Ask before deleting maps and projects" />
+          <p className="muted">Game settings such as mouse sensitivity and movement speed arrive with the game engine in Phase 2.</p>
+        </div>
+      ) : (
+        <div className="shortcut-cols">
+          <table className="shortcut-table">
+            <tbody>
+              {TOOLS.map((t) => (
+                <tr key={t.id}>
+                  <td><kbd>{t.key}</kbd></td>
+                  <td>{t.name} tool</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <table className="shortcut-table">
+            <tbody>
+              {SHORTCUTS.map(([k, v]) => (
+                <tr key={k}>
+                  <td><kbd>{k}</kbd></td>
+                  <td>{v}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Modal>
+  );
+}

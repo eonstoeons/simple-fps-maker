@@ -1,0 +1,528 @@
+/**
+ * The map workspace: draws the current map and turns mouse input into tool
+ * actions. Drawing happens on requestAnimationFrame whenever the store,
+ * the hover cell or a texture changes.
+ */
+import { useEffect, useRef, useState } from 'react';
+import {
+  brushFootprint,
+  cellAt,
+  createCorridor,
+  createRoom,
+  createStairs,
+  lineCells,
+  MIN_ROOM_SIZE,
+  normRect,
+  paintCells,
+  planStairs,
+  playerStart,
+  roomWalls,
+  floodRegion,
+  setPlayerStart,
+  thingAt,
+  updateThing,
+  indicesToPositions,
+  type Paint,
+} from '../../project/ops';
+import type { CellPos, Level } from '../../project/types';
+import { commands, corridorOptions, roomOptions, stairsOptions } from '../commands';
+import { hoverStore } from '../hover';
+import { keyState } from '../keys';
+import { problemCells } from '../problems';
+import { store, useEditor } from '../store';
+import { drawMap, type Ghost } from './render';
+import { textureCache } from './textureCache';
+import { ContextMenu, type MenuItem } from '../components/ContextMenu';
+
+type Drag =
+  | { kind: 'pan'; sx: number; sy: number; vx: number; vy: number }
+  | { kind: 'paint'; last: CellPos; paint: Paint }
+  | { kind: 'shape'; tool: 'room' | 'corridor' | 'stairs' | 'select'; start: CellPos; cur: CellPos; add: boolean }
+  | { kind: 'thing'; id: string; moved: boolean }
+  | { kind: 'start'; at: CellPos };
+
+export const TEXTURE_DRAG_TYPE = 'application/x-sfm-texture';
+
+function paintFor(tool: string): Paint | null {
+  const { brush } = store.getState();
+  switch (tool) {
+    case 'wall':
+      return { mode: 'wall', texture: brush.wall };
+    case 'floor':
+      return { mode: 'floor', texture: brush.floor, ceiling: brush.ceiling };
+    case 'ceiling':
+      return { mode: 'ceiling', texture: brush.ceiling };
+    case 'erase':
+      return { mode: 'erase' };
+    default:
+      return null;
+  }
+}
+
+const PAINT_LABEL: Record<string, string> = {
+  wall: 'Paint walls',
+  floor: 'Paint floor',
+  ceiling: 'Paint ceiling',
+  erase: 'Erase',
+};
+
+const snap45 = (deg: number) => (Math.round(deg / 45) * 45 + 360) % 360;
+
+export function MapCanvas() {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const drag = useRef<Drag | null>(null);
+  const preview = useRef<{ level: Level | null; ghost: Ghost | null }>({ level: null, ghost: null });
+  const dropGhost = useRef<Ghost | null>(null);
+  const raf = useRef(0);
+  const redraw = useRef<() => void>(() => {});
+  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
+  const [cursor, setCursor] = useState('crosshair');
+  const tool = useEditor((s) => s.tool);
+  const levelId = useEditor((s) => s.levelId);
+
+  // ------------------------------------------------------------ drawing
+  useEffect(() => {
+    const canvas = canvasRef.current!;
+    const wrap = wrapRef.current!;
+    const textures = textureCache();
+
+    const draw = () => {
+      raf.current = 0;
+      const s = store.getState();
+      const level = store.level;
+      const ctx = canvas.getContext('2d');
+      if (!ctx || !level) return;
+      const dpr = window.devicePixelRatio || 1;
+      const w = wrap.clientWidth;
+      const h = wrap.clientHeight;
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const pv = preview.current;
+      drawMap(ctx, {
+        level: pv.level ?? level,
+        view: store.view,
+        width: w,
+        height: h,
+        layers: s.layers,
+        textures,
+        selection: s.selection,
+        hover: hoverStore.get(),
+        problemCells: pv.level ? null : problemCells(level),
+        highlight: s.highlight,
+        ghost: dropGhost.current ?? pv.ghost ?? hoverGhost(),
+        hideHover: drag.current?.kind === 'pan',
+      });
+    };
+    const request = () => {
+      if (!raf.current) raf.current = requestAnimationFrame(draw);
+    };
+    redraw.current = request;
+    const ro = new ResizeObserver(() => {
+      store.canvasSize = { w: wrap.clientWidth, h: wrap.clientHeight };
+      request();
+    });
+    ro.observe(wrap);
+    store.canvasSize = { w: wrap.clientWidth, h: wrap.clientHeight };
+    const offs = [store.subscribe(request), hoverStore.subscribe(request), textures.onChange(request)];
+    request();
+    return () => {
+      ro.disconnect();
+      offs.forEach((f) => f());
+      cancelAnimationFrame(raf.current);
+      raf.current = 0;
+    };
+  }, []);
+
+  // Fit the view the first time each map is shown, at the canvas's real size
+  // (the size effect above has already run).
+  useEffect(() => {
+    if (levelId && store.canvasSize.w > 0 && !store.getState().views[levelId]) store.fitView();
+  }, [levelId]);
+
+  // Wheel zoom needs a non-passive listener to stop the page scrolling.
+  useEffect(() => {
+    const canvas = canvasRef.current!;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = canvas.getBoundingClientRect();
+      const delta = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
+      store.zoomAt(Math.exp(-delta * 0.0016), e.clientX - r.left, e.clientY - r.top);
+    };
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onWheel);
+  }, []);
+
+  useEffect(() => {
+    const cursors: Record<string, string> = { select: 'default', pick: 'copy', start: 'crosshair' };
+    setCursor(cursors[tool] ?? 'crosshair');
+  }, [tool]);
+
+  // ------------------------------------------------------------ helpers
+  const toMap = (e: { clientX: number; clientY: number }) => {
+    const r = canvasRef.current!.getBoundingClientRect();
+    const v = store.view;
+    const mx = (e.clientX - r.left - v.x) / v.zoom;
+    const my = (e.clientY - r.top - v.y) / v.zoom;
+    return { mx, my, cell: { x: Math.floor(mx), y: Math.floor(my) } };
+  };
+
+  function hoverGhost(): Ghost | null {
+    const h = hoverStore.get();
+    const s = store.getState();
+    if (!h || drag.current) return null;
+    if (['wall', 'floor', 'ceiling', 'erase'].includes(s.tool) && s.brush.size > 1)
+      return { cells: brushFootprint(h, s.brush.size) };
+    return null;
+  }
+
+  const setPreview = (level: Level | null, ghost: Ghost | null) => {
+    preview.current = { level, ghost };
+    redraw.current();
+  };
+
+  function updateShapePreview(d: Extract<Drag, { kind: 'shape' }>) {
+    const level = store.level!;
+    if (d.tool === 'select') {
+      setPreview(null, { outline: normRect(d.start, d.cur) });
+      return;
+    }
+    if (d.tool === 'room') {
+      const r = normRect(d.start, d.cur);
+      const ok = r.w >= MIN_ROOM_SIZE && r.h >= MIN_ROOM_SIZE;
+      setPreview(ok ? createRoom(level, r, roomOptions()) : null, {
+        outline: r,
+        label: ok ? `${r.w - 2} × ${r.h - 2} room` : 'Rooms need at least 3 × 3 cells',
+        labelAt: d.cur,
+        tone: ok ? 'normal' : 'invalid',
+      });
+      return;
+    }
+    if (d.tool === 'corridor') {
+      const next = createCorridor(level, d.start, d.cur, corridorOptions());
+      const len = Math.abs(d.cur.x - d.start.x) + Math.abs(d.cur.y - d.start.y) + 1;
+      setPreview(next, { label: `Corridor · ${len} cells`, labelAt: d.cur });
+      return;
+    }
+    const plan = planStairs(level, d.start, d.cur, stairsOptions());
+    const next = createStairs(level, d.start, d.cur, stairsOptions());
+    setPreview(next, {
+      cells: plan.cells,
+      numbers: plan.cells.map((c) => ({ x: c.x, y: c.y, text: String(c.floorHeight) })),
+      label: `${plan.steps} stair${plan.steps === 1 ? '' : 's'} ${stairsOptions().direction}: height ${plan.startHeight} → ${plan.endHeight}`,
+      labelAt: d.cur,
+    });
+  }
+
+  // ------------------------------------------------------------ pointer input
+  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (menu) setMenu(null);
+    const level = store.level;
+    if (!level) return;
+    const canvas = canvasRef.current!;
+    canvas.focus();
+    if (e.button === 1 || (e.button === 0 && keyState.space)) {
+      const v = store.view;
+      drag.current = { kind: 'pan', sx: e.clientX, sy: e.clientY, vx: v.x, vy: v.y };
+      canvas.setPointerCapture(e.pointerId);
+      setCursor('grabbing');
+      e.preventDefault();
+      return;
+    }
+    if (e.button !== 0) return;
+    canvas.setPointerCapture(e.pointerId);
+    const { mx, my, cell } = toMap(e);
+    const s = store.getState();
+    const paint = paintFor(s.tool);
+    if (paint) {
+      store.beginStroke(PAINT_LABEL[s.tool]);
+      store.strokeLevel((l) => paintCells(l, brushFootprint(cell, s.brush.size), paint));
+      drag.current = { kind: 'paint', last: cell, paint };
+      return;
+    }
+    switch (s.tool) {
+      case 'room':
+      case 'corridor':
+      case 'stairs': {
+        const d: Drag = { kind: 'shape', tool: s.tool, start: cell, cur: cell, add: false };
+        drag.current = d;
+        updateShapePreview(d);
+        return;
+      }
+      case 'select': {
+        const t = thingAt(level, mx, my);
+        if (t) {
+          store.setSelection({ things: [t.id] });
+          store.beginStroke('Move object');
+          drag.current = { kind: 'thing', id: t.id, moved: false };
+          return;
+        }
+        const d: Drag = { kind: 'shape', tool: 'select', start: cell, cur: cell, add: e.shiftKey || e.ctrlKey };
+        drag.current = d;
+        updateShapePreview(d);
+        return;
+      }
+      case 'fill':
+        if (!commands.fill(cell)) store.log('info', fillHint(level, cell, s.options.fillLayer), true);
+        return;
+      case 'door': {
+        const c = cellAt(level, cell.x, cell.y);
+        if (c?.door) {
+          store.setSelection({ cells: [cell.y * level.width + cell.x] });
+          store.focusProperties();
+          return;
+        }
+        commands.door(cell);
+        return;
+      }
+      case 'start':
+        store.beginStroke('Place player start');
+        store.strokeLevel((l) => setPlayerStart(l, cell));
+        drag.current = { kind: 'start', at: cell };
+        return;
+      case 'pick':
+        commands.pick(cell);
+        return;
+    }
+  };
+
+  const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const level = store.level;
+    if (!level) return;
+    const { mx, my, cell } = toMap(e);
+    hoverStore.set(cell);
+    const d = drag.current;
+    if (!d) return;
+    switch (d.kind) {
+      case 'pan':
+        store.setView({ ...store.view, x: d.vx + e.clientX - d.sx, y: d.vy + e.clientY - d.sy });
+        return;
+      case 'paint': {
+        if (cell.x === d.last.x && cell.y === d.last.y) return;
+        const size = store.getState().brush.size;
+        const pts = lineCells(d.last, cell).flatMap((p) => brushFootprint(p, size));
+        store.strokeLevel((l) => paintCells(l, pts, d.paint));
+        d.last = cell;
+        return;
+      }
+      case 'shape':
+        if (cell.x === d.cur.x && cell.y === d.cur.y) return;
+        d.cur = cell;
+        updateShapePreview(d);
+        return;
+      case 'thing': {
+        const x = e.altKey ? Math.round(mx * 4) / 4 : Math.floor(mx) + 0.5;
+        const y = e.altKey ? Math.round(my * 4) / 4 : Math.floor(my) + 0.5;
+        if (x < 0 || y < 0 || x >= level.width || y >= level.height) return;
+        d.moved = true;
+        store.strokeLevel((l) => updateThing(l, d.id, { x, y }));
+        return;
+      }
+      case 'start': {
+        const ps = playerStart(level);
+        if (!ps) return;
+        const dx = mx - ps.x;
+        const dy = my - ps.y;
+        if (dx * dx + dy * dy < 0.5 * 0.5) return;
+        const angle = snap45((Math.atan2(dy, dx) * 180) / Math.PI);
+        if (angle !== ps.angle) store.strokeLevel((l) => updateThing(l, ps.id, { angle }));
+        return;
+      }
+    }
+  };
+
+  const finishDrag = (e: React.PointerEvent<HTMLCanvasElement> | null) => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d) return;
+    if (d.kind === 'pan') {
+      setCursor(store.getState().tool === 'select' ? 'default' : 'crosshair');
+      return;
+    }
+    if (d.kind === 'paint' || d.kind === 'thing' || d.kind === 'start') {
+      store.endStroke();
+      return;
+    }
+    setPreview(null, null);
+    if (!e) return; // cancelled
+    if (d.tool === 'select') {
+      const level = store.level!;
+      const r = normRect(d.start, d.cur);
+      const cells: number[] = [];
+      for (let y = Math.max(0, r.y); y < Math.min(level.height, r.y + r.h); y++)
+        for (let x = Math.max(0, r.x); x < Math.min(level.width, r.x + r.w); x++) cells.push(y * level.width + x);
+      const prev = store.getState().selection.cells;
+      if (d.add) {
+        const set = new Set(prev);
+        const allIn = cells.every((i) => set.has(i));
+        for (const i of cells) allIn ? set.delete(i) : set.add(i);
+        store.setSelection({ cells: [...set].sort((a, b) => a - b) });
+      } else store.setSelection({ cells });
+      return;
+    }
+    if (d.tool === 'room') {
+      const r = normRect(d.start, d.cur);
+      if (r.w < MIN_ROOM_SIZE || r.h < MIN_ROOM_SIZE) {
+        store.log('info', 'Rooms need at least 3 × 3 cells, walls included. Drag a bigger rectangle.', true);
+        return;
+      }
+      commands.room(r);
+    } else if (d.tool === 'corridor') commands.corridor(d.start, d.cur);
+    else commands.stairs(d.start, d.cur);
+  };
+
+  const onDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const level = store.level;
+    if (!level || store.getState().tool !== 'select') return;
+    const { mx, my, cell } = toMap(e);
+    const t = thingAt(level, mx, my);
+    if (t) store.setSelection({ things: [t.id] });
+    else commands.selectRoom(cell);
+    store.focusProperties();
+  };
+
+  const onContextMenu = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    e.preventDefault();
+    const level = store.level;
+    if (!level || drag.current) return;
+    const { mx, my, cell } = toMap(e);
+    setMenu({ x: e.clientX, y: e.clientY, items: contextItems(level, cell, mx, my) });
+  };
+
+  // ------------------------------------------------------------ texture drag and drop
+  const dropTarget = (e: React.DragEvent): { cell: CellPos; use: string; id: string } | null => {
+    const raw = e.dataTransfer.types.includes(TEXTURE_DRAG_TYPE) ? currentDrag : null;
+    if (!raw) return null;
+    return { cell: toMap(e).cell, ...raw };
+  };
+
+  const onDragOver = (e: React.DragEvent) => {
+    const t = dropTarget(e);
+    if (!t) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    const level = store.level!;
+    hoverStore.set(t.cell);
+    const cells = dropRegion(level, t.cell, t.use);
+    dropGhost.current = cells.length
+      ? { cells: indicesToPositions(level, cells), label: dropLabel(t.use), labelAt: t.cell }
+      : { label: 'Drop on a room, wall or empty area', labelAt: t.cell, tone: 'invalid' };
+    redraw.current();
+  };
+
+  const onDragLeave = () => {
+    dropGhost.current = null;
+    redraw.current();
+  };
+
+  const onDrop = (e: React.DragEvent) => {
+    const t = dropTarget(e);
+    dropGhost.current = null;
+    if (!t) return;
+    e.preventDefault();
+    commands.dropTexture(t.cell, t.use as 'wall' | 'floor' | 'ceiling', t.id);
+  };
+
+  return (
+    <div className="map-wrap" ref={wrapRef}>
+      <canvas
+        ref={canvasRef}
+        className="map-canvas"
+        data-testid="map-canvas"
+        tabIndex={0}
+        style={{ cursor }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={(e) => finishDrag(e)}
+        onPointerCancel={() => finishDrag(null)}
+        onPointerLeave={() => !drag.current && hoverStore.set(null)}
+        onDoubleClick={onDoubleClick}
+        onContextMenu={onContextMenu}
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
+      />
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
+    </div>
+  );
+}
+
+/** Set by the library when a texture drag starts (dataTransfer data is unreadable during dragover). */
+let currentDrag: { use: string; id: string } | null = null;
+export function setTextureDrag(d: { use: string; id: string } | null): void {
+  currentDrag = d;
+}
+
+function dropRegion(level: Level, cell: CellPos, use: string): number[] {
+  const c = cellAt(level, cell.x, cell.y);
+  if (!c) return [];
+  if (use === 'wall') return roomWalls(level, cell);
+  if (use === 'floor') {
+    if (c.kind === 'floor') return floodRegion(level, cell, (n) => n.kind === 'floor' && n.floor === c.floor);
+    if (c.kind === 'empty') return floodRegion(level, cell, (n) => n.kind === 'empty');
+    return [];
+  }
+  return c.kind === 'floor' ? floodRegion(level, cell, (n) => n.kind === 'floor' && n.ceiling === c.ceiling) : [];
+}
+
+function dropLabel(use: string): string {
+  return use === 'wall' ? 'Paint these walls' : use === 'floor' ? 'Paint this floor' : 'Paint this ceiling';
+}
+
+function fillHint(level: Level, cell: CellPos, layer: string): string {
+  const c = cellAt(level, cell.x, cell.y);
+  if (!c) return 'Click inside the map to fill.';
+  if (layer === 'wall') return 'Wall fill repaints walls: click on a wall.';
+  if (layer === 'ceiling') return 'Ceiling fill works on floor cells: click inside a room.';
+  return c.kind === 'wall' ? 'Floor fill works on floors and empty space, not walls.' : 'Nothing to change here.';
+}
+
+function contextItems(level: Level, cell: CellPos, mx: number, my: number): MenuItem[] {
+  const s = store.getState();
+  const items: MenuItem[] = [];
+  const t = thingAt(level, mx, my);
+  if (t) {
+    items.push(
+      { label: 'Select player start', action: () => store.setSelection({ things: [t.id] }) },
+      { label: 'Turn left 45°', action: () => commands.setThingAngle(t.id, t.angle - 45) },
+      { label: 'Turn right 45°', action: () => commands.setThingAngle(t.id, t.angle + 45) },
+      { label: 'Delete', danger: true, action: () => store.editLevel('Delete object', (l) => ({ ...l, things: l.things.filter((x) => x.id !== t.id) })) },
+      { separator: true },
+    );
+  }
+  const c = cellAt(level, cell.x, cell.y);
+  if (!c) return items.length ? items : [{ label: 'Outside the map', disabled: true }];
+  const idx = cell.y * level.width + cell.x;
+  const inSel = s.selection.cells.includes(idx) && s.selection.cells.length > 1;
+  // Commands apply to the selection when right-clicking inside it, otherwise to this cell.
+  const target = () => {
+    if (!inSel) store.setSelection({ cells: [idx] });
+  };
+  const what = inSel ? `${s.selection.cells.length} selected cells` : 'this cell';
+  if (c.kind === 'floor' && !inSel)
+    items.push({ label: 'Select this room', shortcut: 'Dbl-click', action: () => commands.selectRoom(cell) });
+  items.push(
+    { label: `Make wall (${what})`, action: () => (target(), commands.paintSelection('wall')) },
+    { label: `Make floor (${what})`, action: () => (target(), commands.paintSelection('floor')) },
+  );
+  if (c.kind === 'floor') {
+    items.push(
+      { separator: true },
+      { label: 'Raise floor one step', shortcut: 'PgUp', action: () => (target(), commands.shiftSelectionFloors(1)) },
+      { label: 'Lower floor one step', shortcut: 'PgDn', action: () => (target(), commands.shiftSelectionFloors(-1)) },
+    );
+  }
+  items.push({ separator: true });
+  if (c.door) items.push({ label: 'Remove door', action: () => commands.removeDoor(cell) });
+  else items.push({ label: 'Put a door here', action: () => commands.door(cell) });
+  if (c.kind === 'floor') items.push({ label: 'Put player start here', action: () => commands.playerStart(cell) });
+  if (c.kind !== 'empty') items.push({ label: 'Pick textures from here', shortcut: 'I', action: () => commands.pick(cell) });
+  items.push(
+    { separator: true },
+    { label: `Erase ${what}`, danger: true, shortcut: 'Del', action: () => (target(), commands.eraseSelection()) },
+  );
+  return items;
+}

@@ -1,0 +1,133 @@
+import {
+  FilePlus,
+  FolderOpen,
+  Package,
+  Play,
+  Redo2,
+  Save,
+  Settings,
+  SquareStop,
+  Undo2,
+  FileArchive,
+} from 'lucide-react';
+import { store, useEditor } from '../store';
+import { LogoMark } from './icons';
+
+function savedLabel(dirty: boolean, saving: boolean, autosavedAt: number | null): { text: string; tone: string } {
+  if (saving) return { text: 'Saving…', tone: 'busy' };
+  if (!dirty) return { text: 'All changes saved', tone: 'ok' };
+  if (autosavedAt) return { text: 'Unsaved · recovery copy kept', tone: 'warn' };
+  return { text: 'Unsaved changes', tone: 'warn' };
+}
+
+export function Toolbar() {
+  const project = useEditor((s) => s.project);
+  const saved = useEditor((s) => s.savedProject);
+  const saving = useEditor((s) => s.saving);
+  const autosavedAt = useEditor((s) => s.autosavedAt);
+  const past = useEditor((s) => s.past);
+  const future = useEditor((s) => s.future);
+  const dirty = !!project && project !== saved;
+  const status = savedLabel(dirty, saving, autosavedAt);
+  const undoLabel = past.length ? `Undo ${past[past.length - 1].label}` : 'Nothing to undo';
+  const redoLabel = future.length ? `Redo ${future[0].label}` : 'Nothing to redo';
+
+  return (
+    <header className="toolbar" data-testid="toolbar">
+      <div className="brand">
+        <LogoMark />
+        <div className="brand-text">
+          <span className="brand-name">Simple FPS Maker</span>
+          <span className="brand-sub">Alpha · Phase 1</span>
+        </div>
+      </div>
+
+      <div className="tb-group">
+        <button className="tb-btn" data-tip="New project" data-key="Ctrl+N" onClick={() => store.guardUnsaved(() => store.openDialog({ kind: 'new-project' }), 'start a new project')}>
+          <FilePlus size={17} />
+          <span>New</span>
+        </button>
+        <button className="tb-btn" data-tip="Open another project" data-key="Ctrl+O" onClick={() => store.closeProject()}>
+          <FolderOpen size={17} />
+          <span>Open</span>
+        </button>
+        <button
+          className={`tb-btn${dirty ? ' attention' : ''}`}
+          data-tip="Save the project in this browser"
+          data-key="Ctrl+S"
+          data-testid="save-button"
+          disabled={!project || saving}
+          onClick={() => void store.save()}
+        >
+          <Save size={17} />
+          <span>Save</span>
+        </button>
+        <button className="tb-btn" data-tip="Download a backup file of this project (.sfm)" onClick={() => void store.exportPackage()}>
+          <FileArchive size={17} />
+          <span>Backup</span>
+        </button>
+      </div>
+
+      <div className="tb-group">
+        <button className="tb-btn icon" data-tip={undoLabel} data-key="Ctrl+Z" data-testid="undo-button" disabled={!past.length} onClick={() => store.undo()}>
+          <Undo2 size={17} />
+        </button>
+        <button className="tb-btn icon" data-tip={redoLabel} data-key="Ctrl+Y" data-testid="redo-button" disabled={!future.length} onClick={() => store.redo()}>
+          <Redo2 size={17} />
+        </button>
+      </div>
+
+      <div className="tb-group">
+        <span className="tb-soon" data-tip="Playtesting arrives in Phase 2, when the game engine is built.">
+          <button className="tb-btn play" disabled>
+            <Play size={17} />
+            <span>Play</span>
+          </button>
+          <button className="tb-btn icon" disabled>
+            <SquareStop size={17} />
+          </button>
+        </span>
+        <span className="tb-soon" data-tip="Exporting games arrives in Phase 6 (HTML first, then Windows, macOS and Linux).">
+          <button className="tb-btn" disabled>
+            <Package size={17} />
+            <span>Export</span>
+          </button>
+        </span>
+      </div>
+
+      <div className="tb-spacer" />
+
+      {project && (
+        <div className="tb-project">
+          <button
+            className="tb-project-name"
+            data-tip="Rename project"
+            onClick={() =>
+              store.openDialog({
+                kind: 'prompt',
+                title: 'Rename project',
+                label: 'Project name',
+                value: project.name,
+                confirmLabel: 'Rename',
+                onConfirm: (v) => {
+                  store.closeDialog();
+                  store.renameProject(v);
+                },
+              })
+            }
+          >
+            {project.name}
+          </button>
+          <span className={`tb-status ${status.tone}`} data-testid="save-status">
+            <i />
+            {status.text}
+          </span>
+        </div>
+      )}
+
+      <button className="tb-btn icon" data-testid="open-settings" data-tip="Settings and keyboard shortcuts" onClick={() => store.openDialog({ kind: 'settings' })}>
+        <Settings size={17} />
+      </button>
+    </header>
+  );
+}

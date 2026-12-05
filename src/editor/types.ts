@@ -1,0 +1,149 @@
+import type { Project } from '../project/types';
+import type { FillLayer } from '../project/ops';
+
+export type ToolId =
+  | 'select'
+  | 'wall'
+  | 'floor'
+  | 'ceiling'
+  | 'erase'
+  | 'room'
+  | 'corridor'
+  | 'fill'
+  | 'door'
+  | 'stairs'
+  | 'start'
+  | 'pick';
+
+export type SidebarTab =
+  | 'maps'
+  | 'walls'
+  | 'floors'
+  | 'ceilings'
+  | 'enemies'
+  | 'weapons'
+  | 'objects'
+  | 'decorations'
+  | 'library';
+
+export type BottomTab = 'problems' | 'activity' | 'info' | 'debug';
+
+/** Textures and sizes the painting tools use. */
+export interface Brush {
+  wall: string;
+  floor: string;
+  ceiling: string;
+  door: string;
+  step: string;
+  /** Brush size in cells for wall/floor/ceiling/eraser painting. */
+  size: number;
+}
+
+export interface ToolOptions {
+  roomFloorHeight: number;
+  roomCeilingHeight: number;
+  corridorWidth: number;
+  corridorBend: 'horizontal-first' | 'vertical-first';
+  stairsWidth: number;
+  stairsStep: number;
+  stairsDirection: 'up' | 'down';
+  fillLayer: FillLayer;
+  doorKey: 'none' | 'red' | 'blue' | 'yellow';
+}
+
+export interface Selection {
+  /** Selected cell indices in the current map (sorted). */
+  cells: number[];
+  /** Selected thing ids in the current map. */
+  things: string[];
+}
+
+export interface View {
+  /** Pixels per cell. */
+  zoom: number;
+  /** Screen position (CSS px) of the map's top-left corner. */
+  x: number;
+  y: number;
+}
+
+export interface Layers {
+  grid: boolean;
+  heights: boolean;
+  /** Show ceilings instead of floors. */
+  ceilings: boolean;
+  problems: boolean;
+}
+
+export interface Panels {
+  left: boolean;
+  right: boolean;
+  bottom: boolean;
+  sidebarTab: SidebarTab;
+  bottomTab: BottomTab;
+}
+
+export interface EditorSettings {
+  /** Keep a recovery copy of unsaved changes. */
+  autosave: boolean;
+  /** Seconds after the last change before the recovery copy is written. */
+  autosaveDelay: number;
+  /** Ask before deleting maps and projects. */
+  confirmDeletes: boolean;
+  /** Open the last project when the app starts. */
+  reopenLast: boolean;
+}
+
+export type LogLevel = 'info' | 'success' | 'warning' | 'error';
+
+export interface LogEntry {
+  id: number;
+  time: number;
+  level: LogLevel;
+  message: string;
+}
+
+export interface Toast {
+  id: number;
+  level: LogLevel;
+  message: string;
+}
+
+export type DialogState =
+  | { kind: 'new-project' }
+  | { kind: 'new-map' }
+  | { kind: 'settings' }
+  | { kind: 'resize-map' }
+  | {
+      kind: 'confirm';
+      title: string;
+      message: string;
+      confirmLabel: string;
+      danger?: boolean;
+      onConfirm: () => void;
+      /** Optional third button, e.g. "Don't Save". */
+      altLabel?: string;
+      onAlt?: () => void;
+    }
+  | {
+      kind: 'prompt';
+      title: string;
+      label: string;
+      value: string;
+      confirmLabel: string;
+      onConfirm: (value: string) => void;
+    }
+  | { kind: 'recover'; projectName: string; savedAt: number; recovered: Project }
+  | { kind: 'notice'; title: string; message: string; items?: string[] }
+  | { kind: 'load-error'; projectId: string; message: string; hasBackup: boolean }
+  | {
+      kind: 'import-conflict';
+      existingName: string;
+      onReplace: () => void;
+      onCopy: () => void;
+    };
+
+export interface HistoryEntry {
+  project: Project;
+  levelId: string;
+  label: string;
+}

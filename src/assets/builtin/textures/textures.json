@@ -3,408 +3,1837 @@
     "id": "wall_concrete",
     "name": "Concrete Wall",
     "category": "wall",
-    "avg": "#74716a"
+    "avg": "#74716a",
+    "packs": [
+      "urban",
+      "industrial",
+      "military"
+    ],
+    "tags": [
+      "concrete",
+      "grey",
+      "stain"
+    ]
   },
   {
     "id": "wall_brick",
     "name": "Brick Wall",
     "category": "wall",
-    "avg": "#4c3831"
+    "avg": "#4c3831",
+    "packs": [
+      "urban",
+      "classic"
+    ],
+    "tags": [
+      "brick",
+      "red",
+      "dirty"
+    ]
   },
   {
     "id": "wall_hospital",
     "name": "Hospital Wall",
     "category": "wall",
-    "avg": "#808475"
+    "avg": "#808475",
+    "packs": [
+      "horror"
+    ],
+    "tags": [
+      "hospital",
+      "plaster",
+      "tile",
+      "green",
+      "stain"
+    ]
   },
   {
     "id": "wall_metal",
     "name": "Steel Panel",
     "category": "wall",
-    "avg": "#5c636e"
+    "avg": "#5c636e",
+    "packs": [
+      "industrial",
+      "scifi"
+    ],
+    "tags": [
+      "steel",
+      "metal",
+      "panel",
+      "rivet",
+      "grey"
+    ]
   },
   {
     "id": "wall_rust",
     "name": "Rusted Metal",
     "category": "wall",
-    "avg": "#6d4c36"
+    "avg": "#6d4c36",
+    "packs": [
+      "industrial",
+      "horror"
+    ],
+    "tags": [
+      "rust",
+      "metal",
+      "orange",
+      "corrugated"
+    ]
   },
   {
     "id": "wall_stone",
     "name": "Stone Blocks",
     "category": "wall",
-    "avg": "#585a5a"
+    "avg": "#585a5a",
+    "packs": [
+      "classic"
+    ],
+    "tags": [
+      "stone",
+      "block",
+      "grey",
+      "moss"
+    ]
   },
   {
     "id": "wall_lab",
     "name": "Laboratory Wall",
     "category": "wall",
-    "avg": "#949a9d"
+    "avg": "#949a9d",
+    "packs": [
+      "scifi",
+      "horror"
+    ],
+    "tags": [
+      "lab",
+      "white",
+      "panel",
+      "clean"
+    ]
   },
   {
     "id": "wall_bunker",
     "name": "Bunker Wall",
     "category": "wall",
-    "avg": "#5e5e4c"
+    "avg": "#5e5e4c",
+    "packs": [
+      "military",
+      "industrial"
+    ],
+    "tags": [
+      "concrete",
+      "bunker",
+      "hazard",
+      "stripes"
+    ]
   },
   {
     "id": "wall_damaged",
     "name": "Damaged Wall",
     "category": "wall",
-    "avg": "#766f65"
+    "avg": "#766f65",
+    "packs": [
+      "horror",
+      "urban"
+    ],
+    "tags": [
+      "plaster",
+      "hole",
+      "brick",
+      "damage",
+      "soot"
+    ]
   },
   {
     "id": "door_metal",
     "name": "Metal Door",
     "category": "door",
-    "avg": "#5a5f65"
+    "avg": "#5a5f65",
+    "packs": [
+      "industrial",
+      "military"
+    ],
+    "tags": [
+      "steel",
+      "metal",
+      "rivet",
+      "grey"
+    ]
   },
   {
     "id": "door_hospital",
     "name": "Hospital Door",
     "category": "door",
-    "avg": "#718075"
+    "avg": "#718075",
+    "packs": [
+      "horror"
+    ],
+    "tags": [
+      "hospital",
+      "green",
+      "window",
+      "paint"
+    ]
   },
   {
     "id": "floor_concrete",
     "name": "Concrete Floor",
     "category": "floor",
-    "avg": "#64615a"
+    "avg": "#64615a",
+    "packs": [
+      "industrial",
+      "urban",
+      "military"
+    ],
+    "tags": [
+      "concrete",
+      "grey",
+      "crack",
+      "stain"
+    ]
   },
   {
     "id": "floor_tile",
     "name": "Hospital Tiles",
     "category": "floor",
-    "avg": "#6d7065"
+    "avg": "#6d7065",
+    "packs": [
+      "horror"
+    ],
+    "tags": [
+      "tile",
+      "checker",
+      "green",
+      "hospital"
+    ]
   },
   {
     "id": "floor_metal",
     "name": "Metal Floor",
     "category": "floor",
-    "avg": "#50565c"
+    "avg": "#50565c",
+    "packs": [
+      "industrial",
+      "military"
+    ],
+    "tags": [
+      "steel",
+      "metal",
+      "diamond",
+      "tread",
+      "plate"
+    ]
   },
   {
     "id": "floor_damaged",
     "name": "Damaged Floor",
     "category": "floor",
-    "avg": "#65655b"
+    "avg": "#65655b",
+    "packs": [
+      "horror",
+      "urban"
+    ],
+    "tags": [
+      "tile",
+      "broken",
+      "damage",
+      "dirt"
+    ]
   },
   {
     "id": "ceil_panels",
     "name": "Ceiling Panels",
     "category": "ceiling",
-    "avg": "#878377"
+    "avg": "#878377",
+    "packs": [
+      "horror",
+      "urban"
+    ],
+    "tags": [
+      "ceiling",
+      "tile",
+      "water",
+      "stain"
+    ]
   },
   {
     "id": "ceil_concrete",
     "name": "Concrete Ceiling",
     "category": "ceiling",
-    "avg": "#393834"
+    "avg": "#393834",
+    "packs": [
+      "industrial",
+      "military",
+      "urban"
+    ],
+    "tags": [
+      "concrete",
+      "grey",
+      "crack"
+    ]
   },
   {
     "id": "ceil_metal",
     "name": "Metal Ceiling",
     "category": "ceiling",
-    "avg": "#383d42"
+    "avg": "#383d42",
+    "packs": [
+      "industrial",
+      "scifi"
+    ],
+    "tags": [
+      "steel",
+      "metal",
+      "bolt",
+      "dark"
+    ]
   },
   {
     "id": "ceil_vent",
     "name": "Ventilation Ceiling",
     "category": "ceiling",
-    "avg": "#343636"
+    "avg": "#343636",
+    "packs": [
+      "industrial",
+      "urban"
+    ],
+    "tags": [
+      "vent",
+      "grille",
+      "metal"
+    ]
   },
   {
     "id": "trim_step",
     "name": "Stair Step",
     "category": "trim",
-    "avg": "#666155"
+    "avg": "#666155",
+    "packs": [
+      "industrial",
+      "urban",
+      "military"
+    ],
+    "tags": [
+      "step",
+      "concrete",
+      "yellow"
+    ]
   },
   {
     "id": "wall_brick_red",
     "name": "Red Brick",
     "category": "wall",
-    "avg": "#845442"
+    "avg": "#845442",
+    "packs": [
+      "urban"
+    ],
+    "tags": [
+      "brick",
+      "red"
+    ]
   },
   {
     "id": "wall_brick_grey",
     "name": "Grey Brick",
     "category": "wall",
-    "avg": "#4b4f53"
+    "avg": "#4b4f53",
+    "packs": [
+      "urban",
+      "classic"
+    ],
+    "tags": [
+      "brick",
+      "grey"
+    ]
   },
   {
     "id": "wall_brick_painted",
     "name": "Painted Brick",
     "category": "wall",
-    "avg": "#a69b8c"
+    "avg": "#a69b8c",
+    "packs": [
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "brick",
+      "paint",
+      "cream",
+      "peeling"
+    ]
   },
   {
     "id": "wall_stone_old",
     "name": "Old Stone Wall",
     "category": "wall",
-    "avg": "#645a48"
+    "avg": "#645a48",
+    "packs": [
+      "classic",
+      "nature"
+    ],
+    "tags": [
+      "stone",
+      "old",
+      "brown"
+    ]
   },
   {
     "id": "wall_masonry",
     "name": "Decorative Masonry",
     "category": "wall",
-    "avg": "#867b66"
+    "avg": "#867b66",
+    "packs": [
+      "classic"
+    ],
+    "tags": [
+      "stone",
+      "carved",
+      "ornate",
+      "beige"
+    ]
   },
   {
     "id": "wall_concrete_rebar",
     "name": "Reinforced Concrete",
     "category": "wall",
-    "avg": "#666869"
+    "avg": "#666869",
+    "packs": [
+      "urban",
+      "military",
+      "industrial"
+    ],
+    "tags": [
+      "concrete",
+      "rebar",
+      "rust",
+      "damage"
+    ]
   },
   {
     "id": "wall_concrete_panels",
     "name": "Concrete Panels",
     "category": "wall",
-    "avg": "#6c675e"
+    "avg": "#6c675e",
+    "packs": [
+      "urban",
+      "military"
+    ],
+    "tags": [
+      "concrete",
+      "panel",
+      "beige"
+    ]
   },
   {
     "id": "wall_marble",
     "name": "Marble Wall",
     "category": "wall",
-    "avg": "#b6b4ac"
+    "avg": "#b6b4ac",
+    "packs": [
+      "classic"
+    ],
+    "tags": [
+      "marble",
+      "white"
+    ]
   },
   {
     "id": "wall_rock",
     "name": "Cave Rock",
     "category": "wall",
-    "avg": "#453d35"
+    "avg": "#453d35",
+    "packs": [
+      "nature",
+      "classic"
+    ],
+    "tags": [
+      "rock",
+      "cave",
+      "brown"
+    ]
   },
   {
     "id": "wall_corrugated",
     "name": "Corrugated Metal",
     "category": "wall",
-    "avg": "#737a7f"
+    "avg": "#737a7f",
+    "packs": [
+      "industrial",
+      "urban"
+    ],
+    "tags": [
+      "metal",
+      "corrugated",
+      "zinc",
+      "grey"
+    ]
   },
   {
     "id": "wall_grate",
     "name": "Metal Grate",
     "category": "wall",
-    "avg": "#454648"
+    "avg": "#454648",
+    "packs": [
+      "industrial",
+      "scifi"
+    ],
+    "tags": [
+      "mesh",
+      "grate",
+      "metal"
+    ]
   },
   {
     "id": "wall_hazard",
     "name": "Hazard Stripes",
     "category": "wall",
-    "avg": "#6f6035"
+    "avg": "#6f6035",
+    "packs": [
+      "industrial",
+      "military"
+    ],
+    "tags": [
+      "hazard",
+      "stripes",
+      "yellow",
+      "black"
+    ]
   },
   {
     "id": "wall_machinery",
     "name": "Machinery Panel",
     "category": "wall",
-    "avg": "#515047"
+    "avg": "#515047",
+    "packs": [
+      "industrial"
+    ],
+    "tags": [
+      "machine",
+      "gauge",
+      "pipe",
+      "green"
+    ]
   },
   {
     "id": "wall_control",
     "name": "Control Panel",
     "category": "wall",
-    "avg": "#364140"
+    "avg": "#364140",
+    "packs": [
+      "industrial",
+      "military",
+      "scifi"
+    ],
+    "tags": [
+      "console",
+      "screen",
+      "buttons"
+    ]
   },
   {
     "id": "door_security",
     "name": "Security Door",
     "category": "door",
-    "avg": "#424340"
+    "avg": "#424340",
+    "packs": [
+      "military",
+      "industrial",
+      "scifi"
+    ],
+    "tags": [
+      "steel",
+      "hazard",
+      "security"
+    ]
   },
   {
     "id": "wall_scifi",
     "name": "Sci-Fi Panel",
     "category": "wall",
-    "avg": "#6d7a81"
+    "avg": "#6d7a81",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "panel",
+      "light",
+      "cyan"
+    ]
   },
   {
     "id": "wall_computer",
     "name": "Computer Panel",
     "category": "wall",
-    "avg": "#505457"
+    "avg": "#505457",
+    "packs": [
+      "scifi",
+      "military"
+    ],
+    "tags": [
+      "computer",
+      "screen",
+      "blue"
+    ]
   },
   {
     "id": "wall_conduit",
     "name": "Energy Conduit",
     "category": "wall",
-    "avg": "#3e5c45"
+    "avg": "#3e5c45",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "energy",
+      "green",
+      "glow",
+      "tube"
+    ]
   },
   {
     "id": "wall_alien",
     "name": "Alien Wall",
     "category": "wall",
-    "avg": "#614047"
+    "avg": "#614047",
+    "packs": [
+      "scifi",
+      "horror"
+    ],
+    "tags": [
+      "alien",
+      "flesh",
+      "organic",
+      "purple"
+    ]
   },
   {
     "id": "door_scifi",
     "name": "Sci-Fi Door",
     "category": "door",
-    "avg": "#697073"
+    "avg": "#697073",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "door",
+      "amber",
+      "panel"
+    ]
   },
   {
     "id": "wall_wood",
     "name": "Wood Planks",
     "category": "wall",
-    "avg": "#62412f"
+    "avg": "#62412f",
+    "packs": [
+      "classic",
+      "urban"
+    ],
+    "tags": [
+      "wood",
+      "planks",
+      "brown"
+    ]
   },
   {
     "id": "wall_wood_old",
     "name": "Old Wood",
     "category": "wall",
-    "avg": "#534a43"
+    "avg": "#534a43",
+    "packs": [
+      "horror",
+      "nature"
+    ],
+    "tags": [
+      "wood",
+      "old",
+      "grey",
+      "planks"
+    ]
   },
   {
     "id": "wall_logs",
     "name": "Log Wall",
     "category": "wall",
-    "avg": "#694b31"
+    "avg": "#694b31",
+    "packs": [
+      "nature"
+    ],
+    "tags": [
+      "wood",
+      "logs",
+      "cabin"
+    ]
   },
   {
     "id": "door_wood",
     "name": "Wood Door",
     "category": "door",
-    "avg": "#5b3622"
+    "avg": "#5b3622",
+    "packs": [
+      "classic",
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "wood",
+      "brown",
+      "door"
+    ]
   },
   {
     "id": "wall_poster",
     "name": "Poster Wall",
     "category": "wall",
-    "avg": "#825e4d"
+    "avg": "#825e4d",
+    "packs": [
+      "urban"
+    ],
+    "tags": [
+      "poster",
+      "brick",
+      "red"
+    ]
   },
   {
     "id": "wall_warning",
     "name": "Warning Sign",
     "category": "wall",
-    "avg": "#817b6e"
+    "avg": "#817b6e",
+    "packs": [
+      "industrial",
+      "military"
+    ],
+    "tags": [
+      "sign",
+      "warning",
+      "yellow"
+    ]
   },
   {
     "id": "wall_window",
     "name": "Window",
     "category": "wall",
-    "avg": "#42464a"
+    "avg": "#42464a",
+    "packs": [
+      "urban"
+    ],
+    "tags": [
+      "window",
+      "night",
+      "brick"
+    ]
   },
   {
     "id": "wall_light",
     "name": "Wall Light",
     "category": "wall",
-    "avg": "#7d7a73"
+    "avg": "#7d7a73",
+    "packs": [
+      "industrial",
+      "military",
+      "urban"
+    ],
+    "tags": [
+      "lamp",
+      "light",
+      "concrete"
+    ]
   },
   {
     "id": "wall_pipes",
     "name": "Pipes and Cables",
     "category": "wall",
-    "avg": "#5d5244"
+    "avg": "#5d5244",
+    "packs": [
+      "industrial"
+    ],
+    "tags": [
+      "pipe",
+      "cable",
+      "red"
+    ]
   },
   {
     "id": "wall_graffiti",
     "name": "Graffiti Wall",
     "category": "wall",
-    "avg": "#7b6b6a"
+    "avg": "#7b6b6a",
+    "packs": [
+      "urban"
+    ],
+    "tags": [
+      "graffiti",
+      "paint",
+      "concrete"
+    ]
   },
   {
     "id": "floor_tile_dirty",
     "name": "Dirty Tiles",
     "category": "floor",
-    "avg": "#7c7a71"
+    "avg": "#7c7a71",
+    "packs": [
+      "horror",
+      "urban"
+    ],
+    "tags": [
+      "tile",
+      "white",
+      "dirty"
+    ]
   },
   {
     "id": "floor_grate",
     "name": "Metal Grating",
     "category": "floor",
-    "avg": "#35383b"
+    "avg": "#35383b",
+    "packs": [
+      "industrial",
+      "scifi",
+      "military"
+    ],
+    "tags": [
+      "grate",
+      "metal",
+      "mesh"
+    ]
   },
   {
     "id": "floor_wood",
     "name": "Wood Floor",
     "category": "floor",
-    "avg": "#725635"
+    "avg": "#725635",
+    "packs": [
+      "classic",
+      "urban"
+    ],
+    "tags": [
+      "wood",
+      "planks",
+      "brown"
+    ]
   },
   {
     "id": "floor_stone",
     "name": "Stone Floor",
     "category": "floor",
-    "avg": "#605a4a"
+    "avg": "#605a4a",
+    "packs": [
+      "classic",
+      "nature"
+    ],
+    "tags": [
+      "stone",
+      "flagstone",
+      "grey"
+    ]
   },
   {
     "id": "floor_marble",
     "name": "Marble Floor",
     "category": "floor",
-    "avg": "#6f746d"
+    "avg": "#6f746d",
+    "packs": [
+      "classic"
+    ],
+    "tags": [
+      "marble",
+      "checker",
+      "black",
+      "white"
+    ]
   },
   {
     "id": "floor_dirt",
     "name": "Dirt",
     "category": "floor",
-    "avg": "#594735"
+    "avg": "#594735",
+    "packs": [
+      "nature"
+    ],
+    "tags": [
+      "dirt",
+      "earth",
+      "brown"
+    ]
   },
   {
     "id": "floor_sand",
     "name": "Sand",
     "category": "floor",
-    "avg": "#a89373"
+    "avg": "#a89373",
+    "packs": [
+      "nature"
+    ],
+    "tags": [
+      "sand",
+      "desert",
+      "yellow"
+    ]
   },
   {
     "id": "floor_grass",
     "name": "Grass",
     "category": "floor",
-    "avg": "#34471f"
+    "avg": "#34471f",
+    "packs": [
+      "nature"
+    ],
+    "tags": [
+      "grass",
+      "green"
+    ]
   },
   {
     "id": "floor_snow",
     "name": "Snow",
     "category": "floor",
-    "avg": "#bdc6cf"
+    "avg": "#bdc6cf",
+    "packs": [
+      "nature"
+    ],
+    "tags": [
+      "snow",
+      "white"
+    ]
   },
   {
     "id": "floor_ice",
     "name": "Ice",
     "category": "floor",
-    "avg": "#528894"
+    "avg": "#528894",
+    "packs": [
+      "nature"
+    ],
+    "tags": [
+      "ice",
+      "blue",
+      "frozen"
+    ]
   },
   {
     "id": "floor_scifi",
     "name": "Sci-Fi Floor",
     "category": "floor",
-    "avg": "#323a42"
+    "avg": "#323a42",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "metal",
+      "panel",
+      "cyan",
+      "glow"
+    ]
   },
   {
     "id": "floor_lava",
     "name": "Lava",
     "category": "floor",
-    "avg": "#805a29"
+    "avg": "#805a29",
+    "packs": [
+      "classic",
+      "nature"
+    ],
+    "tags": [
+      "lava",
+      "fire",
+      "orange",
+      "hazard"
+    ]
   },
   {
     "id": "floor_acid",
     "name": "Acid",
     "category": "floor",
-    "avg": "#859e2c"
+    "avg": "#859e2c",
+    "packs": [
+      "classic",
+      "scifi"
+    ],
+    "tags": [
+      "acid",
+      "green",
+      "hazard"
+    ]
   },
   {
     "id": "floor_slime",
     "name": "Slime",
     "category": "floor",
-    "avg": "#2d4f2b"
+    "avg": "#2d4f2b",
+    "packs": [
+      "classic",
+      "horror"
+    ],
+    "tags": [
+      "slime",
+      "green",
+      "hazard"
+    ]
   },
   {
     "id": "ceil_tiles",
     "name": "Ceiling Tiles",
     "category": "ceiling",
-    "avg": "#afaca3"
+    "avg": "#afaca3",
+    "packs": [
+      "urban",
+      "scifi"
+    ],
+    "tags": [
+      "ceiling",
+      "tile",
+      "white"
+    ]
   },
   {
     "id": "ceil_beams",
     "name": "Wood Beams",
     "category": "ceiling",
-    "avg": "#4d3324"
+    "avg": "#4d3324",
+    "packs": [
+      "classic",
+      "nature"
+    ],
+    "tags": [
+      "wood",
+      "beam",
+      "brown"
+    ]
   },
   {
     "id": "ceil_pipes",
     "name": "Pipe Ceiling",
     "category": "ceiling",
-    "avg": "#51504c"
+    "avg": "#51504c",
+    "packs": [
+      "industrial"
+    ],
+    "tags": [
+      "pipe",
+      "cable",
+      "concrete"
+    ]
   },
   {
     "id": "ceil_scifi",
     "name": "Sci-Fi Ceiling",
     "category": "ceiling",
-    "avg": "#494f55"
+    "avg": "#494f55",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "light",
+      "panel",
+      "dark"
+    ]
+  },
+  {
+    "id": "wall_steel_painted",
+    "name": "Painted Steel",
+    "category": "wall",
+    "avg": "#707577",
+    "packs": [
+      "industrial"
+    ],
+    "tags": [
+      "steel",
+      "paint",
+      "grey",
+      "blue",
+      "chipped"
+    ]
+  },
+  {
+    "id": "wall_riveted",
+    "name": "Riveted Plates",
+    "category": "wall",
+    "avg": "#4f423a",
+    "packs": [
+      "industrial"
+    ],
+    "tags": [
+      "iron",
+      "rivet",
+      "plate",
+      "rust"
+    ]
+  },
+  {
+    "id": "wall_insulated",
+    "name": "Insulated Panels",
+    "category": "wall",
+    "avg": "#8d9188",
+    "packs": [
+      "industrial"
+    ],
+    "tags": [
+      "panel",
+      "insulated",
+      "pale",
+      "grey"
+    ]
+  },
+  {
+    "id": "wall_pipes_vertical",
+    "name": "Pipe Bank",
+    "category": "wall",
+    "avg": "#675e57",
+    "packs": [
+      "industrial"
+    ],
+    "tags": [
+      "pipe",
+      "valve",
+      "red",
+      "yellow"
+    ]
+  },
+  {
+    "id": "wall_boiler",
+    "name": "Boiler Furnace",
+    "category": "wall",
+    "avg": "#564b3f",
+    "packs": [
+      "industrial",
+      "horror"
+    ],
+    "tags": [
+      "boiler",
+      "furnace",
+      "fire",
+      "iron",
+      "gauge"
+    ]
+  },
+  {
+    "id": "wall_fusebox",
+    "name": "Fuse Panel",
+    "category": "wall",
+    "avg": "#5f6161",
+    "packs": [
+      "industrial"
+    ],
+    "tags": [
+      "electric",
+      "fuse",
+      "cabinet",
+      "grey",
+      "warning"
+    ]
+  },
+  {
+    "id": "door_loading",
+    "name": "Loading Bay Door",
+    "category": "door",
+    "avg": "#5f6363",
+    "packs": [
+      "industrial",
+      "military"
+    ],
+    "tags": [
+      "shutter",
+      "roller",
+      "door",
+      "hazard"
+    ]
+  },
+  {
+    "id": "floor_concrete_oily",
+    "name": "Oily Concrete",
+    "category": "floor",
+    "avg": "#57544e",
+    "packs": [
+      "industrial",
+      "urban"
+    ],
+    "tags": [
+      "concrete",
+      "oil",
+      "stain",
+      "grey"
+    ]
+  },
+  {
+    "id": "floor_hazard",
+    "name": "Hazard Stripe Floor",
+    "category": "floor",
+    "avg": "#6c5d31",
+    "packs": [
+      "industrial",
+      "military"
+    ],
+    "tags": [
+      "hazard",
+      "stripes",
+      "yellow",
+      "black",
+      "concrete"
+    ]
+  },
+  {
+    "id": "ceil_catwalk",
+    "name": "Catwalk Ceiling",
+    "category": "ceiling",
+    "avg": "#342927",
+    "packs": [
+      "industrial"
+    ],
+    "tags": [
+      "catwalk",
+      "grate",
+      "beam",
+      "rust"
+    ]
+  },
+  {
+    "id": "ceil_duct",
+    "name": "Air Duct Ceiling",
+    "category": "ceiling",
+    "avg": "#5e6264",
+    "packs": [
+      "industrial"
+    ],
+    "tags": [
+      "duct",
+      "air",
+      "metal",
+      "concrete"
+    ]
+  },
+  {
+    "id": "trim_hazard",
+    "name": "Hazard Step",
+    "category": "trim",
+    "avg": "#4a4a40",
+    "packs": [
+      "industrial"
+    ],
+    "tags": [
+      "step",
+      "hazard",
+      "steel",
+      "yellow"
+    ]
+  },
+  {
+    "id": "wall_blast",
+    "name": "Blast Wall",
+    "category": "wall",
+    "avg": "#565b5d",
+    "packs": [
+      "military"
+    ],
+    "tags": [
+      "concrete",
+      "blast",
+      "steel",
+      "bolt"
+    ]
+  },
+  {
+    "id": "wall_olive",
+    "name": "Olive Painted Wall",
+    "category": "wall",
+    "avg": "#797d6c",
+    "packs": [
+      "military"
+    ],
+    "tags": [
+      "olive",
+      "paint",
+      "block",
+      "barracks"
+    ]
+  },
+  {
+    "id": "wall_armory",
+    "name": "Armory Wall",
+    "category": "wall",
+    "avg": "#656649",
+    "packs": [
+      "military"
+    ],
+    "tags": [
+      "olive",
+      "steel",
+      "stencil",
+      "star",
+      "ammo"
+    ]
+  },
+  {
+    "id": "wall_camo",
+    "name": "Camo Net",
+    "category": "wall",
+    "avg": "#393926",
+    "packs": [
+      "military",
+      "nature"
+    ],
+    "tags": [
+      "camo",
+      "net",
+      "green",
+      "brown"
+    ]
+  },
+  {
+    "id": "wall_sandbags",
+    "name": "Sandbags",
+    "category": "wall",
+    "avg": "#5e503c",
+    "packs": [
+      "military"
+    ],
+    "tags": [
+      "sandbag",
+      "burlap",
+      "brown"
+    ]
+  },
+  {
+    "id": "wall_command",
+    "name": "Command Console",
+    "category": "wall",
+    "avg": "#404b36",
+    "packs": [
+      "military"
+    ],
+    "tags": [
+      "console",
+      "radar",
+      "screen",
+      "olive"
+    ]
+  },
+  {
+    "id": "door_blast",
+    "name": "Blast Door",
+    "category": "door",
+    "avg": "#54543b",
+    "packs": [
+      "military"
+    ],
+    "tags": [
+      "blast",
+      "olive",
+      "hazard",
+      "wheel"
+    ]
+  },
+  {
+    "id": "door_hangar",
+    "name": "Hangar Door",
+    "category": "door",
+    "avg": "#494b45",
+    "packs": [
+      "military",
+      "industrial"
+    ],
+    "tags": [
+      "hangar",
+      "steel",
+      "ribbed",
+      "grey"
+    ]
+  },
+  {
+    "id": "floor_rubber",
+    "name": "Rubber Mat",
+    "category": "floor",
+    "avg": "#323539",
+    "packs": [
+      "military",
+      "industrial"
+    ],
+    "tags": [
+      "rubber",
+      "mat",
+      "black"
+    ]
+  },
+  {
+    "id": "floor_painted",
+    "name": "Painted Concrete Floor",
+    "category": "floor",
+    "avg": "#545a4e",
+    "packs": [
+      "military",
+      "industrial"
+    ],
+    "tags": [
+      "concrete",
+      "paint",
+      "olive",
+      "grey"
+    ]
+  },
+  {
+    "id": "floor_marked",
+    "name": "Floor Guide Line",
+    "category": "floor",
+    "avg": "#5f614c",
+    "packs": [
+      "military",
+      "industrial"
+    ],
+    "tags": [
+      "concrete",
+      "paint",
+      "line",
+      "yellow"
+    ]
+  },
+  {
+    "id": "floor_steel_deck",
+    "name": "Steel Deck",
+    "category": "floor",
+    "avg": "#4c5343",
+    "packs": [
+      "military",
+      "industrial"
+    ],
+    "tags": [
+      "steel",
+      "deck",
+      "olive",
+      "weld"
+    ]
+  },
+  {
+    "id": "ceil_bunker",
+    "name": "Bunker Lamp Ceiling",
+    "category": "ceiling",
+    "avg": "#474744",
+    "packs": [
+      "military"
+    ],
+    "tags": [
+      "concrete",
+      "beam",
+      "lamp",
+      "light"
+    ]
+  },
+  {
+    "id": "trim_bunker",
+    "name": "Bunker Step",
+    "category": "trim",
+    "avg": "#515744",
+    "packs": [
+      "military"
+    ],
+    "tags": [
+      "step",
+      "olive",
+      "concrete",
+      "white"
+    ]
+  },
+  {
+    "id": "wall_bulkhead",
+    "name": "Bulkhead Panels",
+    "category": "wall",
+    "avg": "#434c56",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "bulkhead",
+      "panel",
+      "steel",
+      "dark"
+    ]
+  },
+  {
+    "id": "wall_white_panel",
+    "name": "White Lab Panel",
+    "category": "wall",
+    "avg": "#a0a9af",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "white",
+      "panel",
+      "lab",
+      "clean",
+      "blue"
+    ]
+  },
+  {
+    "id": "wall_light_strip",
+    "name": "Light Strip Panel",
+    "category": "wall",
+    "avg": "#575f68",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "light",
+      "strip",
+      "white",
+      "panel",
+      "dark"
+    ]
+  },
+  {
+    "id": "wall_hex",
+    "name": "Hex Panels",
+    "category": "wall",
+    "avg": "#303f47",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "hex",
+      "panel",
+      "cyan",
+      "dark"
+    ]
+  },
+  {
+    "id": "wall_reactor",
+    "name": "Reactor Core",
+    "category": "wall",
+    "avg": "#475a5e",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "reactor",
+      "core",
+      "cyan",
+      "glow",
+      "hazard"
+    ]
+  },
+  {
+    "id": "wall_cryo",
+    "name": "Cryo Pod",
+    "category": "wall",
+    "avg": "#8b9ca4",
+    "packs": [
+      "scifi",
+      "horror"
+    ],
+    "tags": [
+      "cryo",
+      "pod",
+      "frost",
+      "ice",
+      "white"
+    ]
+  },
+  {
+    "id": "door_airlock",
+    "name": "Airlock Door",
+    "category": "door",
+    "avg": "#666b6c",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "airlock",
+      "hazard",
+      "porthole",
+      "red"
+    ]
+  },
+  {
+    "id": "door_observation",
+    "name": "Observation Door",
+    "category": "door",
+    "avg": "#545d65",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "window",
+      "space",
+      "stars",
+      "planet",
+      "white"
+    ]
+  },
+  {
+    "id": "floor_glow_grid",
+    "name": "Glowing Floor Grid",
+    "category": "floor",
+    "avg": "#3c5e65",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "grid",
+      "glow",
+      "cyan",
+      "dark"
+    ]
+  },
+  {
+    "id": "floor_lab",
+    "name": "White Lab Floor",
+    "category": "floor",
+    "avg": "#aeb5b9",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "white",
+      "tile",
+      "lab",
+      "clean"
+    ]
+  },
+  {
+    "id": "floor_deck",
+    "name": "Deck Plating",
+    "category": "floor",
+    "avg": "#38414b",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "deck",
+      "plate",
+      "steel",
+      "blue"
+    ]
+  },
+  {
+    "id": "ceil_light_panel",
+    "name": "Light Panel Ceiling",
+    "category": "ceiling",
+    "avg": "#a9b2b4",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "light",
+      "panel",
+      "white"
+    ]
+  },
+  {
+    "id": "trim_scifi",
+    "name": "Sci-Fi Step",
+    "category": "trim",
+    "avg": "#2e383e",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "step",
+      "cyan",
+      "dark"
+    ]
+  },
+  {
+    "id": "wall_wallpaper",
+    "name": "Peeling Wallpaper",
+    "category": "wall",
+    "avg": "#787057",
+    "packs": [
+      "horror",
+      "urban"
+    ],
+    "tags": [
+      "wallpaper",
+      "peeling",
+      "stain"
+    ]
+  },
+  {
+    "id": "wall_mold",
+    "name": "Moldy Plaster",
+    "category": "wall",
+    "avg": "#7b7a64",
+    "packs": [
+      "horror"
+    ],
+    "tags": [
+      "mold",
+      "plaster",
+      "damp",
+      "green",
+      "black"
+    ]
+  },
+  {
+    "id": "wall_tile_blood",
+    "name": "Bloodstained Tiles",
+    "category": "wall",
+    "avg": "#918a7e",
+    "packs": [
+      "horror"
+    ],
+    "tags": [
+      "tile",
+      "white",
+      "blood"
+    ]
+  },
+  {
+    "id": "wall_lath",
+    "name": "Exposed Lath",
+    "category": "wall",
+    "avg": "#7e7a6f",
+    "packs": [
+      "horror",
+      "urban"
+    ],
+    "tags": [
+      "plaster",
+      "lath",
+      "wood",
+      "hole",
+      "crack"
+    ]
+  },
+  {
+    "id": "wall_padded",
+    "name": "Padded Cell",
+    "category": "wall",
+    "avg": "#908b79",
+    "packs": [
+      "horror"
+    ],
+    "tags": [
+      "padded",
+      "cell",
+      "cushion",
+      "stain"
+    ]
+  },
+  {
+    "id": "wall_wood_rot",
+    "name": "Rotting Wood Panels",
+    "category": "wall",
+    "avg": "#3f2e1e",
+    "packs": [
+      "horror"
+    ],
+    "tags": [
+      "wood",
+      "rot",
+      "panel",
+      "brown",
+      "mold"
+    ]
+  },
+  {
+    "id": "wall_morgue",
+    "name": "Morgue Drawers",
+    "category": "wall",
+    "avg": "#71777c",
+    "packs": [
+      "horror",
+      "scifi"
+    ],
+    "tags": [
+      "morgue",
+      "drawer",
+      "steel"
+    ]
+  },
+  {
+    "id": "door_hospital_old",
+    "name": "Chipped Hospital Door",
+    "category": "door",
+    "avg": "#817d74",
+    "packs": [
+      "horror"
+    ],
+    "tags": [
+      "hospital",
+      "paint",
+      "chipped",
+      "blood"
+    ]
+  },
+  {
+    "id": "door_cell",
+    "name": "Rusty Cell Door",
+    "category": "door",
+    "avg": "#4f4138",
+    "packs": [
+      "horror",
+      "military"
+    ],
+    "tags": [
+      "cell",
+      "iron",
+      "rust",
+      "bars"
+    ]
+  },
+  {
+    "id": "floor_linoleum",
+    "name": "Stained Linoleum",
+    "category": "floor",
+    "avg": "#706c5d",
+    "packs": [
+      "horror",
+      "urban"
+    ],
+    "tags": [
+      "linoleum",
+      "stain",
+      "worn"
+    ]
+  },
+  {
+    "id": "floor_checker_dirty",
+    "name": "Dirty Checker Tiles",
+    "category": "floor",
+    "avg": "#575651",
+    "packs": [
+      "horror",
+      "urban",
+      "classic"
+    ],
+    "tags": [
+      "tile",
+      "checker",
+      "black",
+      "white",
+      "dirty"
+    ]
+  },
+  {
+    "id": "ceil_broken",
+    "name": "Broken Ceiling",
+    "category": "ceiling",
+    "avg": "#635f55",
+    "packs": [
+      "horror",
+      "urban"
+    ],
+    "tags": [
+      "ceiling",
+      "tile",
+      "broken",
+      "beam",
+      "stain"
+    ]
+  },
+  {
+    "id": "trim_horror",
+    "name": "Worn Wood Step",
+    "category": "trim",
+    "avg": "#4e4538",
+    "packs": [
+      "horror"
+    ],
+    "tags": [
+      "step",
+      "wood",
+      "old",
+      "paint"
+    ]
   }
 ]

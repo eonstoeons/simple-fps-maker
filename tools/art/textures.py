@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Built-in texture set for Simple FPS Maker.
 
-Procedurally paints 65 original 64x64 pixel-art textures (walls, doors, floors,
-ceilings, trim) for a gritty 1990s-style 2.5D horror shooter, using only numpy
-and Pillow. Every texture tiles seamlessly in both directions: all noise lives on
-a 64x64 torus and every drawing helper wraps around the edges.
+Procedurally paints 120 original 64x64 pixel-art textures (walls, doors, floors,
+ceilings, trim) for a gritty 1990s-style 2.5D shooter, using only numpy and
+Pillow. Every texture tiles seamlessly in both directions: all noise lives on a
+64x64 torus and every drawing helper wraps around the edges. Textures are grouped
+into theme packs (industrial, military, scifi, horror, urban, nature, classic)
+that the library can show together; see PACKS and META near the end.
 
 Outputs (paths relative to the project root):
   src/assets/builtin/textures/<id>.png     one 64x64 RGB PNG per texture
-  src/assets/builtin/textures/textures.json  id / name / category / mean colour
+  src/assets/builtin/textures/textures.json  id / name / category / mean colour /
+                                             packs / search tags
   tools/art/out/contact_sheet.png          4x review grid + 2x2 tiled seam check
 
 All randomness is seeded, so re-running produces byte-identical files.
@@ -3358,6 +3361,2353 @@ TEXTURES = [
 ]
 
 
+# ===========================================================================
+# Theme packs (textures 69+): industrial, military, sci-fi and horror sets
+# whose walls, doors, floors, ceilings and steps belong together. As above,
+# this only adds palettes, helpers and textures, so earlier PNGs stay
+# byte-identical.
+# ===========================================================================
+
+PAL.update({
+    # industrial
+    "ind_grey":     ramp("3a3b38 565853 74766f 8f918a a5a69e b4b5ac", 8),
+    "ind_blue":     ramp("17212b 23303f 314358 41566e 536a83 677e95", 8),
+    "iron":         ramp("1a1816 2a2724 3b3632 4d4741 5f5850 716961 807870", 9),
+    "furnace":      ramp("4a1206 7a2208 aa3c0a d4600e f08c1c fcbc44 ffe490", 9),
+    "furnace_lit":  ramp("2c1c14 4a2c1c 6a3e24 88502e a0623a", 6),
+    "insul":        ramp("3c403a 585d55 767b71 92968a a7aa9d b6b9ab", 8),
+    "elec_grey":    ramp("2e3132 4a4e50 686c6e 85898a 9ea1a1 b0b2b1", 8),
+    "breaker":      ramp("4c4a44 6e6b62 908c80 aaa698 bcb8aa", 6),
+    "oil":          ramp("0f0f0e 181816 22211e 2d2b27 393631 47443e", 6),
+    "oxide":        ramp("24120c 3a1c13 52261b 6a3123 7c3c2b 8c4a37", 8),
+})
+
+DOME_HEAD = {(0, 0): 0.70, (1, 0): 0.88, (2, 0): 0.62, (0, 1): 0.86, (1, 1): 0.74, (2, 1): 0.46,
+             (0, 2): 0.56, (1, 2): 0.44, (2, 2): 0.30}
+DOME_SHADOW = {(3, 1): -0.14, (3, 2): -0.22, (3, 3): -0.22, (1, 3): -0.16, (2, 3): -0.22, (0, 3): -0.06}
+
+
+def scuffs(c, r, n, y0, y1, amount=0.2, lmin=2, lmax=7):
+    """Short horizontal kick and scrape marks between rows y0 and y1."""
+    for _ in range(n):
+        x, y = int(r.integers(0, S)), int(r.integers(y0, y1))
+        c.shade[y % S, np.arange(x, x + int(r.integers(lmin, lmax))) % S] -= amount
+
+
+def scratches(c, r, n, amount=0.12, lmin=3, lmax=9, mask=None):
+    """Bright scratches in random directions (only inside `mask`)."""
+    for _ in range(n):
+        x0, y0 = r.integers(0, S, 2)
+        a, L = r.uniform(0, math.pi), r.integers(lmin, lmax)
+        ys, xs = line_pts(x0, y0, x0 + math.cos(a) * L, y0 + math.sin(a) * L)
+        ok = np.ones(len(xs), bool) if mask is None else mask[ys, xs]
+        c.shade[ys[ok], xs[ok]] += amount
+
+
+def rain_streaks(r, n, seed, ys=None, lmin=8, lmax=26, wmax=3, smin=0.4, smax=0.8):
+    """Soft vertical grime streak field (0..1) like the starter walls use."""
+    st = np.zeros((S, S))
+    for _ in range(n):
+        y0 = r.integers(0, S) if ys is None else int(r.choice(ys))
+        streak(st, r, r.integers(0, S), y0, r.integers(lmin, lmax), width=int(r.integers(1, wmax + 1)),
+               strength=r.uniform(smin, smax), wander=0.1)
+    return st * (0.5 + 0.5 * fbm(8, 2, seed, aspect=(2, 0.25)))
+
+
+def chip_paint(c, paint_mask, seed, level, bias=None, under="steel", rusty=True):
+    """Knock chips out of a painted area down to bare metal (and rust in the big ones)."""
+    w = fbm(6, 4, seed) + (white(seed + 1) - 0.5) * 0.14
+    if bias is not None:
+        w = w + bias
+    chips = keep_big(erode(dilate(w > level)), 1) & paint_mask
+    c.paint(chips, under)
+    c.shade[chips] = (0.5 + (white(seed + 2) - 0.5) * 0.14)[chips]
+    if rusty:
+        core = erode(chips) & (fbm(8, 2, seed + 3) > 0.42)
+        c.paint(core, "rust")
+        c.shade[core] = (0.42 + (white(seed + 4) - 0.5) * 0.3)[core]
+    c.shade += emboss(~chips, hi=0.1, lo=0.0, cast=0.16) * dilate(chips)
+    return chips
+
+
+# ---------------------------------------------------------------------------
+# Industrial pack
+# ---------------------------------------------------------------------------
+
+def wall_steel_painted():
+    """Two-tone painted steel sheeting, pale grey over a dark blue dado, worn to bare metal."""
+    r = rng(9010)
+    c = Canvas("ind_grey")
+    lower = YY >= 44
+    c.paint(lower, "ind_blue")
+    c.shade = 0.6 + (fbm(4, 4, 90101) - 0.5) * 0.14 + (fbm(16, 2, 90102) - 0.5) * 0.05
+    c.shade[lower] -= 0.06
+    # standing seams every 32 px
+    sx = XX % 32
+    rib = sx < 3
+    c.shade[rib] = (np.array([0.88, 0.72, 0.44])[np.clip(sx, 0, 2)] + (fbm(8, 2, 90103) - 0.5) * 0.08)[rib]
+    c.shade[sx == 3] -= 0.22
+    c.shade[sx == 4] -= 0.08
+    # the upper sheet laps over the lower one
+    c.shade[42, :] += 0.1
+    c.shade[43, :] = 0.1
+    c.shade[44, :] -= 0.2
+    c.shade[45, :] -= 0.07
+    st = np.zeros((S, S))
+    for x in range(8, S, 8):
+        if x % 32 == 0:
+            continue
+        stamp(c.shade, x - 1, 39, SCREW_HEAD, SCREW_SHADOW)
+        if r.random() < 0.5:
+            streak(st, r, x - 1, 41, r.integers(6, 16), strength=0.9, wander=0.05)
+    bias = np.where((sx == 2) | (np.abs(YY - 43.5) < 2), 0.08, 0.0) + np.where(YY > 56, 0.1, 0.0)
+    bare = chip_paint(c, np.ones((S, S), bool), 90104, 0.8, bias)
+    st += rain_streaks(r, 5, 90109, lmin=10, lmax=24, wmax=2)
+    c.paint((st + (BAYER - 0.5) * 0.3 > 0.55) & ~bare, "rust_stain")
+    c.shade -= st * 0.15 + np.clip(fbm(3, 4, 90110) - 0.55, 0, 1) * 0.4
+    scuffs(c, r, 10, 50, 62, 0.2)
+    scratches(c, r, 8, 0.1, mask=~bare)
+    return c.render(dither=0.5, grain=0.25, seed=90111)
+
+
+def wall_riveted():
+    """Heavy lapped iron plates held by rows of dome rivets, weeping rust."""
+    r = rng(9020)
+    c = Canvas("iron")
+    row, ly = YY // 32, YY % 32
+    tone = r.normal(0, 0.05, 2)
+    c.shade = 0.5 + tone[row] + (fbm(4, 4, 90201) - 0.5) * 0.2 + (fbm(12, 3, 90202) - 0.5) * 0.08
+    c.shade += (white(90203) - 0.5) * 0.05
+    # each plate row laps over the one below: a dark edge, then its shadow
+    c.shade[ly == 29] += 0.06
+    c.shade[ly == 31] -= 0.3
+    c.shade[ly == 0] -= 0.16
+    c.shade[ly == 1] -= 0.06
+    # butt straps over the vertical joints, staggered row to row
+    strap = np.zeros((S, S), bool)
+    for k, x0 in ((0, 12), (1, 44)):
+        strap |= (row == k) & (((XX - x0) % S) < 9)
+    c.shade[strap] += 0.05
+    c.shade += emboss(strap, hi=0.18, lo=0.22, cast=0.25, cast_len=2) * ~((ly == 31) | (ly == 0))
+    st = np.zeros((S, S))
+    rivets = []
+    for k in range(2):
+        for x in range(1, S, 8):
+            rivets += [(x, 32 * k + 25), (x + 4, 32 * k + 3)]
+        x0 = (12, 44)[k]
+        for y in (10, 18):
+            rivets += [(x0 + 1, 32 * k + y), (x0 + 5, 32 * k + y)]
+    for x, y in rivets:
+        stamp(c.shade, x, y, DOME_HEAD, DOME_SHADOW)
+        if r.random() < 0.3:
+            streak(st, r, x + 1, y + 3, r.integers(5, 16), width=int(r.integers(1, 3)), strength=0.9, wander=0.05)
+    st *= 0.5 + 0.5 * fbm(8, 2, 90204, aspect=(2, 0.25))
+    c.paint(st + (BAYER - 0.5) * 0.3 > 0.5, "rust_orange")
+    c.shade -= st * 0.08
+    bloom = (fbm(5, 4, 90205) + (white(90206) - 0.5) * 0.25) > 0.74
+    c.paint(bloom, "rust")
+    c.shade[bloom] += 0.04
+    c.shade -= np.clip(fbm(3, 4, 90207) - 0.55, 0, 1) * 0.4
+    scratches(c, r, 10, 0.1)
+    return c.render(dither=0.55, grain=0.3, seed=90208)
+
+
+def wall_insulated():
+    """Factory sandwich panels: shallow flutes, a capped joint, dents and grime."""
+    r = rng(9030)
+    c = Canvas("insul")
+    fy = YY % 8
+    c.shade = 0.62 + np.cos(2 * np.pi * (YY + 0.5) / 8) * 0.04 + (fbm(4, 4, 90301) - 0.5) * 0.1
+    c.shade += (fbm(16, 2, 90302) - 0.5) * 0.04
+    c.shade[fy == 0] += 0.1
+    c.shade[fy == 6] -= 0.1
+    # aluminium cover strip over the panel joint
+    cap = (XX >= 29) & (XX < 35)
+    c.paint(cap, "galv")
+    c.shade[cap] = (np.array([0.86, 0.72, 0.64, 0.6, 0.52, 0.32])[np.clip(XX - 29, 0, 5)]
+                    + (fbm(4, 2, 90303, aspect=(0.5, 4)) - 0.5) * 0.08)[cap]
+    c.shade[XX == 35] -= 0.2
+    c.shade[XX == 36] -= 0.07
+    st = np.zeros((S, S))
+    for y in (6, 22, 38, 54):
+        stamp(c.shade, 31, y, SCREW_HEAD, SCREW_SHADOW)
+        if r.random() < 0.6:
+            streak(st, r, 31, y + 2, r.integers(4, 12), strength=0.8, wander=0.0)
+    for dx, dy, k in ((14, 46, 1.4), (50, 18, 1.0), (45, 57, 0.8)):
+        bump = np.exp(-(wrapd(XX, dx) ** 2 / 14 + wrapd(YY, dy) ** 2 / 9))
+        c.shade += relief(-bump, 1.8 * k) * ~cap
+    stain = blob_mask(90304, 0.06, cells=4, jag=0.15) & ~cap
+    c.shade[stain] -= 0.06
+    c.shade[tide_ring(stain)] -= 0.1
+    st += rain_streaks(r, 6, 90305, lmin=8, lmax=20, wmax=2)
+    c.shade -= st * 0.16 + np.clip(fbm(3, 4, 90306) - 0.5, 0, 1) * 0.4
+    scuffs(c, r, 8, 0, S, 0.16)
+    return c.render(dither=0.45, grain=0.2, seed=90307)
+
+
+def wall_pipes_vertical():
+    """A bank of vertical pipes on dark concrete: lagged steam line, red and yellow lines, a valve."""
+    r = rng(9040)
+    c = Canvas("conc_cool")
+    c.shade = 0.4 + (fbm(4, 5, 90401) - 0.5) * 0.24 + (fbm(16, 2, 90402) - 0.5) * 0.08
+    specks(c, 90403, 0.012, 0.2)
+    # strut channel bolted across the wall behind the pipes
+    strut = (YY >= 6) & (YY < 12)
+    c.paint(strut, "galv")
+    c.shade[strut] = np.array([0.8, 0.62, 0.18, 0.18, 0.52, 0.34])[np.clip(YY - 6, 0, 5)][strut]
+    c.shade[(YY == 12) | (YY == 13)] -= 0.18
+    lag, tl = pipe_v(c, "lagging", 11.5, 8.0)
+    c.shade[lag] += ((fbm(8, 2, 90404) - 0.5) * 0.12)[lag]
+    seams = lag & ((YY % 32 == 20) | (YY % 32 == 21))
+    c.paint(seams, "galv")
+    c.shade[seams] = (cyl(tl) * 0.8 + 0.12)[seams]
+    red, tr = pipe_v(c, "pipe_red", 29.5, 5.0)
+    yel, ty = pipe_v(c, "pipe_yellow", 42.5, 3.0)
+    gal, tg = pipe_v(c, "galv", 55.5, 4.0)
+    for m, t in ((red, tr), (yel, ty), (gal, tg)):            # clamps where they cross the strut
+        cl = m & (YY >= 7) & (YY < 11)
+        c.paint(cl, "chrome")
+        c.shade[cl] = (cyl(t) * 0.75 + np.where(YY == 7, 0.15, 0.0))[cl]
+    # bolted flange on the red line
+    ft = (XX + 0.5 - 29.5) / 7.0
+    fl = (np.abs(ft) < 1) & (YY >= 40) & (YY < 44)
+    c.paint(fl, "pipe_red")
+    c.shade[fl] = (cyl(ft) * 0.8 + np.array([0.16, 0.06, 0.0, -0.14])[np.clip(YY - 40, 0, 3)])[fl]
+    c.shade[(YY == 44) & (np.abs(ft) < 1.1)] -= 0.2
+    for bx in (24, 34):
+        c.shade[41, bx] = 0.95
+    # flow label with an arrow pointing down
+    band = red & (YY >= 49) & (YY < 58)
+    c.paint(band, "enamel")
+    c.shade[band] = (cyl(tr) * 0.7 + 0.24)[band]
+    arrow = Pen().poly([(28, 50), (31, 50), (31, 53), (33, 53), (29.5, 57), (26, 53), (28, 53)]).mask() & band
+    c.paint(arrow, "ink_dark")
+    c.shade[arrow] = (cyl(tr) * 0.5 + 0.1)[arrow]
+    # gate valve with a red hand wheel on the steel line
+    body = (np.abs((XX + 0.5 - 55.5) / 5.5) < 1) & (YY >= 29) & (YY < 45)
+    c.paint(body, "galv")
+    c.shade[body] = (cyl((XX + 0.5 - 55.5) / 5.5) * 0.8 + 0.05)[body]
+    c.shade[body & (YY == 29)] += 0.15
+    c.shade[(YY == 45) & (np.abs(XX + 0.5 - 55.5) < 6)] -= 0.22
+    wx, wy = XX + 0.5 - 55.5, YY + 0.5 - 37
+    wd = np.hypot(wx, wy)
+    wheel = (np.abs(wd - 5.6) < 0.9) | ((wd < 5.4) & ((np.abs(wx) < 0.7) | (np.abs(wy) < 0.7)))
+    c.paint(wheel, "btn_red")
+    c.shade[wheel] = (0.58 - (wx + wy) / 16.0)[wheel]
+    c.shade += emboss(wheel, hi=0.0, lo=0.0, cast=0.25) * ~wheel * body
+    hub = rect(54, 36, 2, 2)
+    c.paint(hub, "chrome")
+    c.shade[hub] = 0.8
+    st = np.zeros((S, S))
+    for x0, y0 in ((27, 44), (31, 44), (53, 45), (57, 45)):
+        streak(st, r, x0, y0, r.integers(10, 22), width=2, strength=0.9, wander=0.06)
+    st *= 0.5 + 0.5 * fbm(8, 2, 90405, aspect=(2, 0.25))
+    wall = ~(lag | red | yel | gal | strut)
+    c.paint((st + (BAYER - 0.5) * 0.3 > 0.5) & wall, "rust_stain")
+    c.shade -= st * 0.16 * wall + np.clip(fbm(3, 4, 90406) - 0.55, 0, 1) * 0.4
+    return c.render(dither=0.5, grain=0.28, seed=90407)
+
+
+def wall_boiler():
+    """The front of an old boiler: riveted iron, a furnace door glowing through its grate, a gauge."""
+    r = rng(9050)
+    c = Canvas("iron")
+    c.shade = 0.5 + (fbm(4, 4, 90501) - 0.5) * 0.2 + (fbm(12, 3, 90502) - 0.5) * 0.08 + (white(90503) - 0.5) * 0.05
+    seam = (XX == 0) | (YY == 0)
+    c.shade += emboss(~seam, hi=0.14, lo=0.16)
+    c.shade[seam] = 0.1
+    for k in range(10, S - 4, 8):
+        stamp(c.shade, k, 2, DOME_HEAD, DOME_SHADOW)
+        stamp(c.shade, 2, k, DOME_HEAD, DOME_SHADOW)
+    # firelight spilling round the furnace door, and soot rising above it
+    dx = np.maximum(np.abs(XX + 0.5 - 32) - 15, 0)
+    dy = np.maximum(np.abs(YY + 0.5 - 39) - 12, 0)
+    glow = np.exp(-np.hypot(dx, dy) / 5.0)
+    c.paint(glow + (BAYER - 0.5) * 0.5 > 0.5, "furnace_lit")
+    c.shade += glow * 0.18
+    plume = np.clip(1 - np.hypot((XX + 0.5 - 32) / 13, (YY + 0.5 - 22) / 12), 0, 1) * (0.6 + 0.4 * fbm(6, 3, 90504))
+    plume *= YY < 28
+    c.shade -= plume * 0.5
+    c.paint((plume > 0.55) & (glow < 0.3), "soot")
+    # the door: heavy frame, hinges, a grate of glowing slots and a latch
+    frame = rect(16, 26, 32, 26)
+    door = rect(19, 29, 26, 20)
+    c.paint(frame, "iron")
+    c.shade[frame] = (0.46 + (fbm(8, 2, 90505) - 0.5) * 0.1)[frame]
+    c.shade += emboss(frame, hi=0.22, lo=0.26, cast=0.32, cast_len=2) * ~door
+    c.shade[door] = (0.56 + (fbm(6, 3, 90506) - 0.5) * 0.12)[door]
+    c.shade += emboss(door, hi=0.2, lo=0.24, cast=0.0) * door
+    c.shade[dilate(door) & ~door] = 0.08
+    heat = np.exp(-((XX + 0.5 - 32) / 10) ** 2) * (0.75 + 0.25 * fbm(8, 2, 90507))
+    for y0 in (33, 37, 41, 45):
+        slot = (YY >= y0) & (YY < y0 + 2) & (XX >= 22) & (XX < 42)
+        c.paint(slot, "furnace")
+        c.shade[slot] = (0.45 + heat * 0.5 + np.where(YY == y0, -0.12, 0.05))[slot]
+        c.shade[(YY == y0 + 2) & (XX >= 22) & (XX < 42)] += 0.1
+    for hy in (31, 44):
+        hinge = rect(14, hy, 6, 3)
+        c.paint(hinge, "iron")
+        c.shade[hinge] = np.array([0.8, 0.55, 0.3])[np.clip(YY - hy, 0, 2)][hinge]
+    latch = rect(42, 37, 9, 2)
+    c.paint(latch, "chrome")
+    c.shade[latch] = np.where(YY == 37, 0.7, 0.4)[latch]
+    c.shade[39, 42:51] -= 0.2
+    knob = disc(50.5, 38, 1.8)
+    c.paint(knob, "chrome")
+    c.shade[knob] = (0.75 - (XX + YY - 88) / 6.0)[knob]
+    gauge(c, 12, 14, 7, math.radians(300))
+    stub = (XX >= 11) & (XX < 13) & (YY >= 1) & (YY < 7)
+    c.paint(stub, "copper")
+    c.shade[stub] = np.where(XX == 11, 0.75, 0.45)[stub]
+    plate = rect(36, 9, 21, 8)
+    c.paint(plate, "brass")
+    c.shade[plate] = (0.6 + (fbm(8, 2, 90508) - 0.5) * 0.14)[plate]
+    c.shade += emboss(plate, hi=0.22, lo=0.24, cast=0.25) * dilate(plate)
+    marks = (bars(r, 11, 39, 54, h=1, wmin=2, wmax=5) | bars(r, 13, 39, 50, h=1, wmin=2, wmax=4)) & plate
+    c.shade[marks] = 0.28
+    for px in (37, 55):
+        c.shade[12, px] = 0.95
+    c.shade -= np.clip(fbm(3, 4, 90509) - 0.55, 0, 1) * 0.45
+    return c.render(dither=0.5, grain=0.3, seed=90510)
+
+
+def wall_fusebox():
+    """Electrical panel: conduits into a grey cabinet of breakers, a red isolator and a shock sign."""
+    r = rng(9060)
+    c = Canvas("conc_cool")
+    plain_concrete(c, r, 90601)
+    c.shade -= 0.06
+    for xc in (10.5, 17.5, 50.5):
+        pipe_v(c, "galv", xc, 2.0)
+    cab = rect(4, 9, 56, 47)
+    c.shade += emboss(cab, hi=0.0, lo=0.0, cast=0.32, cast_len=2) * ~cab
+    c.paint(cab, "elec_grey")
+    c.shade[cab] = (0.62 + (fbm(4, 3, 90602) - 0.5) * 0.08 + (white(90603) - 0.5) * 0.03)[cab]
+    c.shade += emboss(cab, hi=0.2, lo=0.24) * cab
+    # recessed breaker tray with three DIN rails
+    tray = rect(7, 12, 37, 41)
+    c.shade[tray] = 0.3
+    inset(c, tray, 0.2, 0.1)
+    c.paint(tray, "console")
+    for k, y0 in enumerate((14, 27, 40)):
+        rail = rect(8, y0 + 4, 35, 3)
+        c.paint(rail, "galv")
+        c.shade[rail] = np.array([0.72, 0.5, 0.3])[np.clip(YY - y0 - 4, 0, 2)][rail]
+        for i in range(8):
+            x = 9 + i * 4
+            body = rect(x, y0, 3, 10)
+            c.paint(body, "breaker")
+            c.shade[body] = 0.68
+            c.shade[body & (XX == x)] = 0.82
+            c.shade[body & (XX == x + 2)] = 0.5
+            up = r.random() > 0.15
+            tog = rect(x, y0 + (3 if up else 6), 3, 2)
+            c.paint(tog, "hz_black")
+            c.shade[tog] = 0.35
+            c.shade[y0 + (3 if up else 6), x] = 0.6
+            if r.random() < 0.35:
+                tag = rect(x, y0 + 1, 3, 1)
+                c.paint(tag, ("btn_red", "btn_blue", "btn_yellow")[int(r.integers(0, 3))])
+                c.shade[tag] = 0.6
+        c.shade[y0 + 10, 9:41] -= 0.12
+    # main isolator: dark plate, red rotary handle
+    iso = rect(47, 13, 10, 15)
+    c.paint(iso, "hz_black")
+    c.shade[iso] = 0.5
+    c.shade += emboss(iso, hi=0.2, lo=0.2, cast=0.2) * dilate(iso)
+    hd = np.hypot(XX + 0.5 - 52, YY + 0.5 - 20.5)
+    hring = hd < 3.6
+    handle = ((np.abs(XX + 0.5 - 52) < 1.2) & (np.abs(YY + 0.5 - 20.5) < 6)) | hring
+    c.paint(handle & iso, "btn_red")
+    c.shade[handle & iso] = (0.6 - (XX + YY - 72) / 14.0)[handle & iso]
+    c.shade[(handle & iso) & ~shift(handle, -1, 0)] -= 0.15
+    # electric shock sign: black triangle, yellow field, lightning bolt
+    tri = Pen().poly([(52, 31), (46, 43), (58, 43)]).mask()
+    inner = Pen().poly([(52, 33.6), (48.2, 41.4), (55.8, 41.4)]).mask()
+    c.paint(tri, "hz_black")
+    c.shade[tri] = 0.3
+    c.paint(inner, "hz_yellow")
+    c.shade[inner] = 0.72
+    bolt = Pen().line([(52.5, 34.5), (51, 38), (53, 38), (51.5, 41)], width=1).mask() & inner
+    c.paint(bolt, "hz_black")
+    c.shade[bolt] = 0.2
+    # cable glands along the bottom where the conduits leave
+    for xc in (10.5, 17.5, 50.5):
+        g = disc(xc, 53.5, 2.2)
+        c.paint(g, "hz_black")
+        c.shade[g] = (0.45 - (XX + 0.5 - xc) / 8)[g]
+    for sx, sy in ((5, 10), (57, 10), (5, 53), (57, 53)):
+        stamp(c.shade, sx, sy, SCREW_HEAD, SCREW_SHADOW)
+    st = rain_streaks(r, 4, 90604, ys=(56,), lmin=4, lmax=8, wmax=2)
+    c.shade -= st * 0.16 + np.clip(fbm(3, 4, 90605) - 0.6, 0, 1) * 0.35
+    scratches(c, r, 6, 0.08, mask=cab & ~tray)
+    return c.render(dither=0.45, grain=0.2, seed=90606)
+
+
+def door_loading():
+    """Roller shutter: ribbed slats between side guides, a hazard-striped bottom rail."""
+    r = rng(9070)
+    c = Canvas("galv")
+    gap = (XX == 63) | (YY == 63)
+    guide = ((XX < 5) | (XX >= 59)) & ~gap
+    head = (YY < 6) & ~guide & ~gap
+    slats = ~guide & ~head & ~gap & (YY < 53)
+    sy = (YY - 6) % 6
+    prof = np.array([0.84, 0.68, 0.62, 0.58, 0.46, 0.14])
+    c.shade = prof[sy] + (fbm(4, 3, 90701, aspect=(0.5, 4)) - 0.5) * 0.1 + (white(90702) - 0.5) * 0.04
+    vision = slats & (YY >= 24) & (YY < 36) & (sy == 2) & (((XX - 9) % 5) < 3) & (XX >= 9) & (XX < 56)
+    c.paint(vision, "void")
+    c.shade[vision] = 0.25
+    c.shade[shift(vision, 1, 0) & slats & ~vision] -= 0.1
+    # head box over the roll
+    c.paint(head, "sec_steel")
+    c.shade[head] = np.array([0.42, 0.5, 0.52, 0.5, 0.46, 0.66])[np.clip(YY, 0, 5)][head]
+    c.shade[(YY == 6) & ~guide] -= 0.25
+    # guide channels
+    gx = np.where(XX < 5, XX, 63 - XX)
+    c.paint(guide, "sec_steel")
+    c.shade[guide] = np.array([0.7, 0.58, 0.5, 0.22, 0.12])[np.clip(gx, 0, 4)][guide]
+    for y in range(8, 56, 16):
+        stamp(c.shade, 1, y, SCREW_HEAD, SCREW_SHADOW)
+        stamp(c.shade, 60, y, SCREW_HEAD, SCREW_SHADOW)
+    # bottom rail with worn hazard stripes and a rubber seal
+    rail = (YY >= 53) & (YY < 60) & ~guide
+    hazard_paint(c, rail, 90703, period=16, wear=0.82)
+    c.shade[(YY == 53) & ~guide] += 0.15
+    c.shade[(YY == 59) & ~guide] -= 0.15
+    seal = (YY >= 60) & (YY < 63) & ~guide
+    c.paint(seal, "hz_black")
+    c.shade[seal] = 0.3
+    c.shade[(YY == 60) & seal] = 0.45
+    handle = rect(27, 49, 10, 3)
+    c.paint(handle, "chrome")
+    c.shade[handle] = np.array([0.82, 0.55, 0.3])[np.clip(YY - 49, 0, 2)][handle]
+    c.shade[52, 27:37] -= 0.2
+    for dx, dy in ((20, 18), (44, 44)):
+        bump = np.exp(-(wrapd(XX, dx) ** 2 / 10 + wrapd(YY, dy) ** 2 / 7))
+        c.shade += relief(-bump, 1.4) * slats
+    scratches(c, r, 12, 0.12, lmin=4, lmax=12, mask=slats)
+    c.shade -= np.clip(fbm(3, 4, 90704) - 0.5, 0, 1) * 0.4 + np.clip((YY - 36) / 18, 0, 1) * 0.12 * slats
+    st = rain_streaks(r, 6, 90705, ys=(6, 7), lmin=10, lmax=30, wmax=2)
+    c.shade -= st * 0.12 * slats
+    c.paint(gap, "hz_black")
+    c.shade[gap] = 0.05
+    return c.render(dither=0.45, grain=0.2, seed=90706)
+
+
+def floor_concrete_oily():
+    """Workshop slab: saw-cut joints, a spreading oil patch, drips and tyre marks."""
+    r = rng(9080)
+    c = Canvas("floor_conc")
+    c.shade = 0.5 + (fbm(3, 5, 90801) - 0.5) * 0.26 + (fbm(12, 3, 90802) - 0.5) * 0.12
+    agg = white(90803)
+    c.shade[agg < 0.04] -= 0.14
+    c.shade[agg > 0.97] += 0.1
+    # tyre tracks crossing the floor
+    for y0, seed in ((14, 90804), (25, 90805)):
+        ty = y0 + 2.5 * np.sin(2 * np.pi * (XX + 0.5) / S + y0)
+        tr = np.abs(YY + 0.5 - ty) < 2.2
+        c.shade -= (tr * (0.08 + 0.06 * ((XX + YY) % 3 == 0)) * (fbm(4, 2, seed) > 0.35))
+    of = fbm(2, 4, 90806) * 0.8 + fbm(8, 2, 90807) * 0.2
+    soft = np.clip((of - np.quantile(of, 0.7)) / 0.12, 0, 1)
+    c.shade -= soft * 0.16
+    oil = keep_big(erode(dilate(of > np.quantile(of, 0.87))), 1)
+    for _ in range(9):                                         # drips round the patch
+        oil |= disc(r.uniform(0, S), r.uniform(0, S), r.uniform(0.7, 1.7)) & (soft > 0.2)
+    c.paint(oil, "oil")
+    c.shade[oil] = (0.42 + (fbm(6, 3, 90808) - 0.5) * 0.35)[oil]
+    sheen = oil & erode(oil) & (np.abs(fbm(4, 3, 90809) - 0.5) < 0.035)
+    c.shade[sheen] += 0.3
+    c.shade[tide_ring(oil)] += 0.06
+    c.shade[(XX == 0) | (YY == 0)] = 0.1                      # saw-cut joints
+    c.shade[(XX == 1) & (YY != 0)] += 0.08
+    c.shade[(YY == 1) & (XX != 0)] += 0.08
+    m = crack(r, 40, 52, 22, 0.4, wiggle=0.4, branch=0.1) & (XX > 1) & (YY > 1)
+    draw_crack(c, m, 0.3, 0.08)
+    c.shade -= np.clip(fbm(2, 4, 90810) - 0.6, 0, 1) * 0.5
+    return c.render(dither=0.55, grain=0.45, seed=90811)
+
+
+def floor_hazard():
+    """Concrete painted with yellow and black hazard stripes, scuffed by traffic."""
+    r = rng(9090)
+    c = Canvas("floor_conc")
+    c.shade = 0.5 + (fbm(3, 5, 90901) - 0.5) * 0.24 + (fbm(12, 3, 90902) - 0.5) * 0.1
+    specks(c, 90903, 0.02, 0.18)
+    path = np.clip(1 - np.abs(wrapd(XX + 0.5 + 6 * np.sin(2 * np.pi * YY / S), 40)) / 14, 0, 1)
+    region = np.ones((S, S), bool)
+    w = fbm(6, 4, 90904) + (white(90905) - 0.5) * 0.3 + path * 0.22
+    stripe = ((XX + YY) % 16) < 8
+    paint = region & (w < 0.8)
+    c.paint(paint & stripe, "hz_yellow")
+    c.paint(paint & ~stripe, "hz_black")
+    c.shade[paint] = (0.6 + (fbm(8, 3, 90906) - 0.5) * 0.22)[paint]
+    c.shade += emboss(paint, hi=0.05, lo=0.0, cast=0.1)
+    c.shade -= path * 0.12
+    for _ in range(14):                                        # black rubber scuffs
+        m = crack(r, r.integers(0, S), r.integers(0, S), r.integers(3, 8), r.uniform(-0.3, 0.3),
+                  wiggle=0.15, branch=0.0)
+        c.mat[m] = mat(c, "oil")
+        c.shade[m] = 0.35
+    c.shade -= np.clip(fbm(3, 4, 90907) - 0.55, 0, 1) * 0.3
+    return c.render(dither=0.5, grain=0.35, seed=90908)
+
+
+def ceil_catwalk():
+    """Looking up through a catwalk: bar grating on red-oxide beams, lamplight above."""
+    r = rng(9100)
+    c = Canvas("void")
+    c.shade = 0.22 + (fbm(3, 4, 91001) - 0.5) * 0.2
+    for lx, ly in ((20, 50), (50, 18)):
+        c.shade += np.exp(-(wrapd(XX + 0.5, lx) ** 2 + wrapd(YY + 0.5, ly) ** 2) / 70) * 0.55
+    by = YY % 32
+    beam = by >= 25
+    cross = (XX >= 40) & (XX < 46)
+    bars = XX % 4 == 0
+    rods = YY % 8 == 4
+    grate = (bars | rods) & ~beam & ~cross
+    c.shade += emboss(grate, hi=0.0, lo=0.0, cast=0.2) * ~grate
+    c.paint(grate, "mesh")
+    c.shade[grate] = np.where(bars, 0.5, 0.4)[grate] + (fbm(8, 3, 91002) - 0.5)[grate] * 0.14
+    c.shade[grate & bars & rods] = 0.6
+    # beams under the grating
+    c.paint(cross, "oxide")
+    c.shade[cross] = np.array([0.72, 0.6, 0.56, 0.52, 0.44, 0.26])[np.clip(XX - 40, 0, 5)][cross]
+    c.shade[((XX == 46) | (XX == 47)) & ~beam] -= 0.15
+    c.paint(beam, "oxide")
+    c.shade[beam] = np.array([0.74, 0.64, 0.6, 0.56, 0.52, 0.44, 0.24])[np.clip(by - 25, 0, 6)][beam]
+    c.shade[(by == 0) | (by == 1)] -= np.where(by == 0, 0.2, 0.08)[(by == 0) | (by == 1)]
+    for x in range(5, S, 16):
+        for y in (27, 59):
+            stamp(c.shade, x, y, BOLT_HEAD, BOLT_SHADOW)
+    rust = (beam | cross) & (fbm(5, 4, 91003) + (white(91004) - 0.5) * 0.3 > 0.78)
+    c.paint(rust, "rust")
+    c.shade -= np.clip(fbm(3, 4, 91005) - 0.55, 0, 1) * 0.4
+    st = rain_streaks(r, 4, 91006, ys=(31,), lmin=3, lmax=8, wmax=1)
+    c.shade -= st * 0.1
+    return c.render(dither=0.5, grain=0.2, seed=91007)
+
+
+def ceil_duct():
+    """A big galvanised air duct with flanged joints and trapeze hangers, on a dark slab."""
+    r = rng(9110)
+    c = Canvas("ceil_conc")
+    c.shade = 0.46 + (fbm(3, 5, 91101) - 0.5) * 0.3 + (white(91102) - 0.5) * 0.08
+    specks(c, 91103, 0.02, 0.2)
+    duct = (XX >= 14) & (XX < 50)
+    for k, v in enumerate((0.3, 0.2, 0.1, 0.05)):
+        c.shade[XX == 50 + k] -= v
+    c.paint(duct, "galv")
+    c.shade[duct] = (0.6 + (fbm(4, 3, 91104) - 0.5) * 0.12 + (fbm(16, 2, 91105) - 0.5) * 0.04)[duct]
+    # cross-break creases stiffening each section
+    crease = Pen()
+    for y0 in (0, 32):
+        crease.line([(15, y0 + 1), (48, y0 + 28)]).line([(48, y0 + 1), (15, y0 + 28)])
+    cm = crease.mask() & duct
+    c.shade[cm] += 0.1
+    c.shade[shift(cm, 0, 1) & ~cm & duct] -= 0.08
+    c.shade[duct & (XX == 14)] = 0.88
+    c.shade[duct & (XX == 15)] += 0.08
+    c.shade[duct & (XX == 48)] -= 0.08
+    c.shade[duct & (XX == 49)] = 0.28
+    by = YY % 32
+    fl = (by >= 29) & (XX >= 12) & (XX < 52)
+    c.paint(fl, "galv")
+    c.shade[fl] = np.array([0.86, 0.62, 0.34])[np.clip(by - 29, 0, 2)][fl]
+    c.shade[(by == 0) & (XX >= 12) & (XX < 52)] -= 0.12
+    for y0 in (0, 32):
+        for x in range(16, 48, 8):
+            c.shade[y0 + 30, x] = 0.98
+            c.shade[y0 + 31, x] = 0.2
+    hang = (by >= 23) & (by < 26) & (XX >= 6) & (XX < 58)
+    c.paint(hang, "sec_steel")
+    c.shade[hang] = np.array([0.66, 0.46, 0.26])[np.clip(by - 23, 0, 2)][hang]
+    c.shade[(by == 26) & (XX >= 6) & (XX < 58)] -= 0.15
+    for y0 in (0, 32):
+        for hx in (7, 55):
+            nut = rect(hx, y0 + 22, 2, 5)
+            c.paint(nut, "chrome")
+            c.shade[nut] = np.where(XX == hx, 0.75, 0.42)[nut]
+    for dx, dy in ((24, 12), (40, 46)):
+        bump = np.exp(-(wrapd(XX, dx) ** 2 / 8 + wrapd(YY, dy) ** 2 / 8))
+        c.shade += relief(-bump, 1.5) * duct
+    c.shade -= np.clip(fbm(3, 4, 91106) - 0.55, 0, 1) * 0.4
+    return c.render(dither=0.5, grain=0.25, seed=91107)
+
+
+def trim_hazard():
+    """Steel stair riser: knurled nosing over a worn hazard band."""
+    r = rng(9120)
+    c = Canvas("sec_steel")
+    c.shade = 0.52 + (fbm(4, 4, 91201) - 0.5) * 0.14 + (white(91202) - 0.5) * 0.05
+    nose = YY < 8
+    c.paint(nose, "plate")
+    prof = np.array([0.9, 0.76, 0.68, 0.64, 0.6, 0.56, 0.46, 0.24])
+    c.shade[nose] = (prof[np.clip(YY, 0, 7)] + np.where((XX + YY) % 3 == 0, 0.08, 0.0)
+                     * ((YY >= 2) & (YY < 6)))[nose]
+    c.shade[YY == 8] -= 0.28
+    c.shade[YY == 9] -= 0.1
+    band = (YY >= 11) & (YY < 27)
+    hazard_paint(c, band, 91203, period=16, wear=0.8)
+    c.shade[YY == 10] += 0.1
+    c.shade[YY == 27] -= 0.15
+    for x in (6, 38):
+        stamp(c.shade, x, 44, BOLT_HEAD, BOLT_SHADOW)
+    scuffs(c, r, 14, 9, 30, 0.2)
+    scratches(c, r, 10, 0.12, mask=~nose)
+    c.shade[nose & (YY < 2) & (white(91204) < 0.15)] -= 0.3
+    c.shade -= np.clip((YY - 52) / 11, 0, 1) * 0.16 + np.clip(fbm(3, 4, 91205) - 0.55, 0, 1) * 0.4
+    return c.render(dither=0.5, grain=0.3, seed=91206)
+
+
+TEXTURES += [
+    ("wall_steel_painted", "Painted Steel", "wall", wall_steel_painted),
+    ("wall_riveted", "Riveted Plates", "wall", wall_riveted),
+    ("wall_insulated", "Insulated Panels", "wall", wall_insulated),
+    ("wall_pipes_vertical", "Pipe Bank", "wall", wall_pipes_vertical),
+    ("wall_boiler", "Boiler Furnace", "wall", wall_boiler),
+    ("wall_fusebox", "Fuse Panel", "wall", wall_fusebox),
+    ("door_loading", "Loading Bay Door", "door", door_loading),
+    ("floor_concrete_oily", "Oily Concrete", "floor", floor_concrete_oily),
+    ("floor_hazard", "Hazard Stripe Floor", "floor", floor_hazard),
+    ("ceil_catwalk", "Catwalk Ceiling", "ceiling", ceil_catwalk),
+    ("ceil_duct", "Air Duct Ceiling", "ceiling", ceil_duct),
+    ("trim_hazard", "Hazard Step", "trim", trim_hazard),
+]
+
+
+# ---------------------------------------------------------------------------
+# Military pack
+# ---------------------------------------------------------------------------
+
+PAL.update({
+    "olive":        ramp("1f2216 2f3322 404530 525a40 646d4f 767f5f 868e6e", 9),
+    "olive_pale":   ramp("4a4c3e 66695a 83867a 9c9e8e aeb09f bbbcaa", 8),
+    "burlap":       ramp("2e2618 47392a 61503a 7a674b 8e7a5a a08c6a", 8),
+    "camo_green":   ramp("1a2212 28341a 3a4824 4c5c2e 5e6e3a", 6),
+    "camo_brown":   ramp("2a1e12 3e2c1a 543c24 684c2e 7a5c3a", 6),
+    "camo_tan":     ramp("4e4630 6a5e42 847658 9a8c6c", 5),
+    "net":          ramp("121310 1c1e18 282a22 34372c", 4),
+    "stencil":      ramp("6e6e64 8e8e82 aaa99c bcbbad", 4),
+    "rubber":       ramp("131416 1c1e20 26282b 313437 3d4044 4a4e52 585c60", 8),
+    "floor_olive":  ramp("24271f 353b30 484f42 5b6354 6d7566 7f8777", 8),
+    "deck":         ramp("1d2020 2c302f 3c4140 4d5351 5f6562 71776f", 8),
+})
+
+
+def stencil(c, m, name, seed, shade=0.66, wear=0.86):
+    """Spray-painted stencil marking: uneven paint, a little overspray, worn spots."""
+    m = m & ~(fbm(8, 3, seed) + (white(seed + 1) - 0.5) * 0.3 > wear)
+    c.paint(m, name)
+    c.shade[m] = (shade + (fbm(8, 2, seed + 2) - 0.5) * 0.14 + (white(seed + 3) - 0.5) * 0.08)[m]
+    c.shade[dilate(m) & ~m & (white(seed + 4) < 0.3)] += 0.05
+    return m
+
+
+def star_pts(cx, cy, rad, k=0.42):
+    """Points of a five-pointed star, tip up."""
+    return [(cx + math.cos(-math.pi / 2 + i * math.pi / 5) * (rad if i % 2 == 0 else rad * k),
+             cy + math.sin(-math.pi / 2 + i * math.pi / 5) * (rad if i % 2 == 0 else rad * k)) for i in range(10)]
+
+
+def wall_blast():
+    """Blast wall: thick concrete courses with deep V-joints, strapped by bolted steel channel."""
+    r = rng(9210)
+    c = Canvas("conc_cool")
+    ly = YY % 32
+    tone = r.normal(0, 0.04, 2)
+    c.shade = 0.56 + tone[YY // 32] + (fbm(4, 5, 92101) - 0.5) * 0.26 + (fbm(16, 2, 92102) - 0.5) * 0.1
+    specks(c, 92103, 0.014, 0.22)
+    for k, v in ((0, -0.38), (1, 0.12), (2, 0.06), (29, -0.06), (30, -0.14), (31, -0.26)):
+        c.shade[ly == k] += v
+    # bullet pocks and a scorch mark
+    pocks = np.zeros((S, S), bool)
+    for _ in range(9):
+        pocks |= disc(r.uniform(0, S), r.uniform(0, S), r.uniform(0.8, 1.6))
+    pocks &= (XX < 24) | (XX >= 41)
+    c.paint(pocks, "conc_patch")
+    c.shade[pocks] = 0.3
+    c.shade += emboss(~pocks, hi=0.14, lo=0.06) * dilate(pocks)
+    burn = np.clip(1 - np.hypot(wrapd(XX + 0.5, 50) / 13, wrapd(YY + 0.5, 44) / 16), 0, 1) * (0.5 + 0.5 * fbm(6, 3, 92104))
+    c.shade -= burn * 0.5
+    c.paint(burn > 0.62, "soot")
+    # bolted steel channel strapping the courses together
+    ch = (XX >= 26) & (XX < 38)
+    c.paint(ch, "sec_steel")
+    prof = np.array([0.84, 0.7, 0.5, 0.42, 0.4, 0.4, 0.4, 0.4, 0.38, 0.34, 0.62, 0.26])
+    c.shade[ch] = (prof[np.clip(XX - 26, 0, 11)] + (fbm(4, 3, 92105, aspect=(0.5, 4)) - 0.5) * 0.1)[ch]
+    c.shade[(XX == 38) | (XX == 39)] -= np.where(XX == 38, 0.3, 0.14)[(XX == 38) | (XX == 39)]
+    st = np.zeros((S, S))
+    for y in (6, 22, 38, 54):
+        stamp(c.shade, 30, y, BOLT_HEAD, BOLT_SHADOW)
+        streak(st, r, 31, y + 4, r.integers(6, 14), width=2, strength=0.9, wander=0.0)
+    st *= 0.5 + 0.5 * fbm(8, 2, 92106, aspect=(2, 0.25))
+    c.paint((st + (BAYER - 0.5) * 0.3 > 0.5) & ch, "rust")
+    st2 = rain_streaks(r, 6, 92107, ys=(3, 35), lmin=8, lmax=22)
+    c.shade -= st * 0.1 + st2 * 0.18 * ~ch + np.clip(fbm(3, 4, 92108) - 0.55, 0, 1) * 0.4
+    return c.render(dither=0.55, grain=0.4, seed=92109)
+
+
+def wall_olive():
+    """Barracks block wall: pale olive paint above a dark olive dado and a black line."""
+    r = rng(9220)
+    c = Canvas("olive_pale")
+    bid, face, ux, uy = brick_layout(bw=16, bh=8, mortar=1, stagger=8)
+    lower = YY >= 38
+    c.paint(lower, "olive")
+    tone = r.normal(0, 0.025, int(bid.max()) + 1)
+    c.shade = 0.64 + np.where(face, tone[bid], -0.07) + (fbm(4, 4, 92201) - 0.5) * 0.12 + (fbm(16, 2, 92202) - 0.5) * 0.05
+    c.shade[lower] -= 0.04
+    c.shade += emboss(face, hi=0.08, lo=0.12, cast=0.12)
+    specks(c, 92203, 0.03, 0.08, face)
+    line = (YY >= 36) & (YY < 38)
+    c.paint(line, "hz_black")
+    c.shade[line] = 0.45
+    bias = np.where(YY > 54, 0.12, 0.0) + np.where(lower, 0.04, -0.06)
+    chip_paint(c, np.ones((S, S), bool), 92204, 0.86, bias, under="conc_cool", rusty=False)
+    st = rain_streaks(r, 5, 92205, lmin=10, lmax=24, wmax=2, smin=0.3, smax=0.6)
+    c.shade -= st * 0.14 + np.clip(fbm(3, 4, 92206) - 0.55, 0, 1) * 0.35
+    scuffs(c, r, 14, 46, 63, 0.18)
+    return c.render(dither=0.5, grain=0.25, seed=92207)
+
+
+def wall_armory():
+    """Armory wall: olive steel panels with stencilled star, codes and cartridge markings."""
+    r = rng(9230)
+    c = Canvas("olive")
+    c.shade = 0.55 + (fbm(4, 4, 92301) - 0.5) * 0.12 + (fbm(16, 2, 92302) - 0.5) * 0.04 + (white(92303) - 0.5) * 0.04
+    seam = (XX % 32 == 31) | (YY == 63)
+    c.shade += emboss(~seam, hi=0.14, lo=0.16)
+    c.shade[seam] = 0.08
+    for x0 in (0, 32):
+        for sx, sy in ((3, 3), (26, 3), (3, 58), (26, 58)):
+            stamp(c.shade, x0 + sx, sy, SCREW_HEAD, SCREW_SHADOW)
+    star = Pen().poly(star_pts(15.5, 15, 9.5)).mask()
+    stencil(c, star, "stencil", 92304, 0.7)
+    code = np.zeros((S, S), bool)
+    for x, w in ((36, 4), (42, 5), (49, 3), (54, 5)):
+        code |= rect(x, 9, w, 9)
+    code &= ~((YY == 13) & (XX % 2 == 0))                     # stencil bridges
+    stencil(c, code, "stencil", 92305, 0.66)
+    stencil(c, rect(36, 21, 23, 2), "stencil", 92306, 0.6)
+    stencil(c, (YY >= 28) & (YY < 31) & ~seam, "hz_yellow", 92307, 0.6, wear=0.8)
+    shells = np.zeros((S, S), bool)
+    for x in (39, 46, 53):
+        tip = Pen().poly([(x, 41), (x + 0.6, 38), (x + 2, 35.5), (x + 3.4, 38), (x + 4, 41)]).mask()
+        shells |= tip | rect(x, 42, 4, 12) | rect(x - 1, 54, 6, 2)
+    stencil(c, shells, "hz_yellow", 92308, 0.66)
+    frame = rect(6, 38, 20, 15) & ~rect(7, 39, 18, 13)
+    label = bars(r, 41, 9, 23, h=2, wmin=3, wmax=6) | bars(r, 45, 9, 21, h=1) | bars(r, 48, 9, 22, h=1)
+    stencil(c, frame | label, "stencil", 92309, 0.62)
+    chip_paint(c, ~seam, 92310, 0.86, np.where(YY > 56, 0.08, 0.0))
+    st = rain_streaks(r, 6, 92311, ys=(4, 59), lmin=4, lmax=14, wmax=1)
+    c.shade -= st * 0.14 + np.clip(fbm(3, 4, 92312) - 0.55, 0, 1) * 0.4
+    scratches(c, r, 10, 0.1)
+    return c.render(dither=0.5, grain=0.25, seed=92313)
+
+
+def wall_camo():
+    """Camouflage netting with leafy garnish in three colours, hung over a dark wall."""
+    r = rng(9240)
+    c = Canvas("olive")
+    c.shade = 0.2 + (fbm(3, 4, 92401) - 0.5) * 0.16
+    cord = ((XX + YY) % 8 == 0) | ((XX - YY) % 8 == 0)
+    c.shade += emboss(cord, hi=0.0, lo=0.0, cast=0.12) * ~cord
+    c.paint(cord, "net")
+    c.shade[cord] = 0.62
+    cid, d1, d2 = voronoi(10, 10, 92402, jitter=0.9, warp=3)
+    n = 100
+    kind = r.choice(3, n, p=(0.45, 0.35, 0.2))
+    tone = r.normal(0, 0.07, n)
+    keep = r.random(n) < 0.8
+    edge = d2 - d1 > 0.9 + (white(92403) - 0.5) * 1.2
+    on = keep[cid] & edge & (fbm(3, 3, 92404) + (white(92405) - 0.5) * 0.1 > 0.3)
+    on = erode(dilate(on)) & edge
+    c.shade += emboss(on, hi=0.0, lo=0.0, cast=0.3, cast_len=2) * ~on
+    for k, name in enumerate(("camo_green", "camo_brown", "camo_tan")):
+        c.paint(on & (kind[cid] == k), name)
+    dome = np.clip((d2 - d1) / 5, 0, 1)
+    sh = 0.52 + tone[cid] + dome * 0.12 + relief(dome, 1.2) + (fbm(12, 2, 92406) - 0.5) * 0.18
+    c.shade[on] = sh[on]
+    c.shade[on & (white(92407) < 0.05)] -= 0.2                 # leaf cut slits
+    tied = cord & on & (white(92408) < 0.3)
+    c.paint(tied, "net")
+    c.shade[tied] = 0.4
+    return c.render(dither=0.5, grain=0.3, seed=92409)
+
+
+def wall_sandbags():
+    """Stacked sandbags in a running bond: burlap pillows, stitched seams, one leaking."""
+    r = rng(9250)
+    c = Canvas("burlap")
+    c.shade = np.full((S, S), 0.1) + (fbm(4, 3, 92501) - 0.5) * 0.08
+    bags = np.zeros((S, S), bool)
+    for k in range(4):
+        yc = 16 * k + 8
+        off = 16 * (k % 2) + int(r.integers(-3, 4))
+        lx = (XX + 0.5 - off) % 32
+        u = lx / 16.0 - 1
+        v = (YY + 0.5 - yc) / 7.8
+        vv = v - 0.14 * (1 - u * u)
+        inside = (np.abs(u) ** 4 + np.abs(vv) ** 2.2) < 1
+        bid = ((XX - off) % S) // 32
+        tone = r.normal(0, 0.05, 2)[bid]
+        sh = 0.6 + tone - vv * 0.22 - np.abs(u) ** 6 * 0.3 + np.where(vv > 0.55, -(vv - 0.55) * 0.6, 0)
+        fold = (u > 0.7) & (np.sin((v + u * 0.4) * 9) > 0.6)
+        sh = np.where(fold, sh - 0.12, sh)
+        seam = (np.abs(vv + 0.55) < 0.08) & (XX % 3 != 0) & (np.abs(u) < 0.8)
+        sh = np.where(seam, sh - 0.14, sh)
+        c.shade[inside] = sh[inside]
+        bags |= inside
+    weave = np.where((XX + YY) % 2 == 0, 0.035, -0.035) + np.where(XX % 4 == 0, -0.03, 0.0)
+    c.shade += weave * bags + (fbm(8, 3, 92502) - 0.5) * 0.16 * bags
+    c.shade += emboss(bags, hi=0.0, lo=0.0, cast=0.2) * ~bags
+    dirt = (fbm(3, 4, 92504) - 0.5) + (YY % 16) / 32.0
+    c.shade -= np.clip(dirt, 0, 1) * 0.3 * bags
+    return c.render(dither=0.5, grain=0.35, seed=92505)
+
+
+def wall_command():
+    """Command console: a radar scope, a map plot, guarded switches and lamps on olive steel."""
+    r = rng(9260)
+    c = Canvas("olive")
+    c.shade = 0.52 + (fbm(4, 4, 92601) - 0.5) * 0.1 + (white(92602) - 0.5) * 0.04
+    seam = (XX == 63) | (YY == 63)
+    c.shade += emboss(~seam, hi=0.14, lo=0.16)
+    c.shade[seam] = 0.06
+    # radar scope
+    cx, cy, rad = 16, 18, 11.5
+    ox, oy = XX + 0.5 - cx, YY + 0.5 - cy
+    d = np.hypot(ox, oy)
+    bez = (d < rad + 2.2) & (d >= rad)
+    scr = d < rad
+    c.shade += emboss(bez | scr, hi=0.0, lo=0.0, cast=0.32, cast_len=2) * ~(bez | scr)
+    c.paint(bez, "console")
+    c.shade[bez] = (0.5 - (ox + oy) / (rad * 2.2))[bez]
+    c.paint(scr, "screen_green")
+    g = 0.12 + np.where((np.abs(d - rad / 3) < 0.5) | (np.abs(d - rad * 2 / 3) < 0.5), 0.22, 0.0)
+    g = np.where((np.abs(ox) < 0.5) | (np.abs(oy) < 0.5), np.maximum(g, 0.3), g)
+    diff = (-0.7 - np.arctan2(oy, ox)) % (2 * np.pi)
+    g += np.exp(-diff / 0.5) * 0.45
+    g = np.where(diff < 0.12, 0.98, g)
+    c.shade[scr] = g[scr]
+    for bx, by in ((20, 13), (10, 22), (22, 24)):
+        c.shade[by:by + 2, bx:bx + 2] = np.where(scr[by:by + 2, bx:bx + 2], 0.95, c.shade[by:by + 2, bx:bx + 2])
+    # map plot
+    mp = rect(34, 6, 26, 24)
+    c.shade += emboss(mp, hi=0.0, lo=0.0, cast=0.3, cast_len=2) * ~mp
+    frm = rect(33, 5, 28, 26) & ~mp
+    c.paint(frm, "console")
+    c.shade[frm] = 0.55
+    c.paint(mp, "screen_green")
+    lx, ly = XX - 34, YY - 6
+    g = 0.12 + (((lx % 6) == 0) | ((ly % 6) == 0)) * 0.12
+    coast = Pen().line([(34, 12), (39, 14), (42, 19), (47, 18), (50, 23), (55, 22), (60, 27)], width=1).mask()
+    g = np.where(coast, 0.75, g)
+    route = Pen().line([(38, 26), (44, 24), (52, 12), (57, 9)], width=1).mask() & ((XX + YY) % 3 != 0)
+    g = np.where(route, 0.95, g)
+    c.shade[mp] = g[mp]
+    c.shade[mp & (lx + ly < 4)] += 0.1
+    # guarded switches with stencil labels
+    for k in range(4):
+        x = 6 + k * 13
+        base = rect(x, 37, 8, 10)
+        c.paint(base, "hz_black")
+        c.shade[base] = 0.4
+        c.shade += emboss(base, hi=0.15, lo=0.2, cast=0.25) * dilate(base)
+        guard = rect(x + 1, 38, 6, 4 if k != 2 else 8)
+        c.paint(guard, "btn_red")
+        c.shade[guard] = np.where(YY == 38, 0.8, 0.55)[guard]
+        if k == 2:
+            lev = rect(x + 3, 43, 2, 3)
+            c.paint(lev, "chrome")
+            c.shade[lev] = 0.8
+        lab = rect(x, 49, 8, 2)
+        c.paint(lab, "stencil")
+        c.shade[lab] = 0.55
+    for k in range(6):
+        led = rect(7 + k * 9, 56, 3, 3)
+        c.paint(led, ("btn_green", "led_amber", "btn_green", "led_red", "btn_green", "led_amber")[k])
+        on = r.random() < 0.7
+        c.shade[led] = 0.9 if on else 0.3
+        c.shade += emboss(led, hi=0.0, lo=0.0, cast=0.2) * dilate(led)
+    chip_paint(c, ~seam & ~bez & ~scr & ~mp & ~frm, 92603, 0.9)
+    c.shade -= np.clip(fbm(3, 4, 92604) - 0.6, 0, 1) * 0.35
+    return c.render(dither=0.45, grain=0.18, seed=92605)
+
+
+def door_blast():
+    """Blast door: olive armour plate in a hazard-striped frame, hinges and a locking wheel."""
+    r = rng(9270)
+    c = Canvas("olive")
+    c.shade = 0.52 + (fbm(4, 3, 92701) - 0.5) * 0.12 + (white(92702) - 0.5) * 0.04
+    gap = (XX == 63) | (YY == 63)
+    frame = ((XX < 6) | (XX >= 58) | (YY < 6) | (YY >= 58)) & ~gap
+    hazard_paint(c, frame, 92703, period=16, wear=0.86)
+    c.shade += emboss(frame, hi=0.2, lo=0.24, cast=0.34, cast_len=2)
+    leaf = ~frame & ~gap
+    for y0 in (10, 48):
+        band = leaf & (YY >= y0) & (YY < y0 + 6) & (XX >= 10) & (XX < 54)
+        c.shade[band] += 0.06
+        c.shade += emboss(band, hi=0.2, lo=0.22, cast=0.25) * leaf
+        for x in range(13, 54, 8):
+            stamp(c.shade, x, y0 + 2, RIVET_HEAD, RIVET_SHADOW)
+    for hy in (12, 44):
+        hinge = rect(2, hy, 8, 9)
+        c.paint(hinge, "deck")
+        c.shade[hinge] = (0.55 + np.where(XX == 2, 0.25, 0.0) + np.where(YY == hy, 0.15, 0.0))[hinge]
+        c.shade += emboss(hinge, hi=0.0, lo=0.24, cast=0.3, cast_len=2) * ~hinge
+        c.shade[hy + 4, 3:9] -= 0.25
+    for ly0 in (22, 38):
+        dog = rect(53, ly0, 8, 4)
+        c.paint(dog, "chrome")
+        c.shade[dog] = (cyl((YY - ly0 - 1.5) / 2.2) * 0.8)[dog]
+        c.shade += emboss(dog, hi=0.0, lo=0.0, cast=0.3) * ~dog
+    ox, oy = XX + 0.5 - 32, YY + 0.5 - 32
+    d = np.hypot(ox, oy)
+    ring = np.abs(d - 9) < 1.4
+    spokes = (d < 9) & ((np.abs(ox - oy) < 1.1) | (np.abs(ox + oy) < 1.1))
+    hub = d < 3
+    wheel = ring | spokes | hub
+    c.shade += emboss(wheel, hi=0.0, lo=0.0, cast=0.32, cast_len=2) * ~wheel
+    c.paint(wheel, "deck")
+    c.shade[wheel] = (0.6 - (ox + oy) / 30 + np.where(hub, 0.1, 0.0))[wheel]
+    c.shade[ring & (ox + oy < -8)] += 0.2
+    c.paint(d < 1.2, "chrome")
+    c.shade[d < 1.2] = 0.9
+    code = (bars(r, 19, 12, 30, h=3, wmin=2, wmax=4) | rect(12, 24, 14, 1))
+    stencil(c, code & leaf, "stencil", 92704, 0.6)
+    chip_paint(c, leaf & ~wheel, 92705, 0.86)
+    c.paint(gap, "hz_black")
+    c.shade[gap] = 0.04
+    st = rain_streaks(r, 8, 92706, ys=(16, 54), lmin=4, lmax=12, wmax=1)
+    c.shade -= st * 0.14 * leaf + np.clip(fbm(3, 4, 92707) - 0.55, 0, 1) * 0.4
+    scratches(c, r, 10, 0.1, mask=leaf)
+    return c.render(dither=0.5, grain=0.25, seed=92708)
+
+
+def door_hangar():
+    """Hangar door leaf: ribbed sheet steel, stiffening rails, a striped bottom edge."""
+    r = rng(9280)
+    c = Canvas("deck")
+    prof = np.array([0.52, 0.52, 0.52, 0.86, 0.72, 0.64, 0.28, 0.44])
+    c.shade = prof[XX % 8] + (fbm(4, 3, 92801, aspect=(0.5, 4)) - 0.5) * 0.12 + (white(92802) - 0.5) * 0.04
+    gap = (XX == 63) | (YY == 63)
+    edge = (XX >= 59) & ~gap
+    c.shade[edge] = np.array([0.8, 0.6, 0.5, 0.3])[np.clip(XX - 59, 0, 3)][edge]
+    track = YY < 4
+    c.paint(track, "sec_steel")
+    c.shade[track] = np.array([0.3, 0.5, 0.6, 0.35])[np.clip(YY, 0, 3)][track]
+    c.shade[(YY == 4) | (YY == 5)] -= np.where(YY == 4, 0.25, 0.1)[(YY == 4) | (YY == 5)]
+    for y0 in (18, 40):
+        rail = (YY >= y0) & (YY < y0 + 5) & ~gap
+        c.shade[rail] = np.array([0.84, 0.66, 0.6, 0.54, 0.26])[np.clip(YY - y0, 0, 4)][rail]
+        c.shade[(YY == y0 + 5) | (YY == y0 + 6)] -= np.where(YY == y0 + 5, 0.24, 0.1)[(YY == y0 + 5) | (YY == y0 + 6)]
+        for x in range(4, 58, 8):
+            stamp(c.shade, x, y0 + 1, SCREW_HEAD, SCREW_SHADOW)
+    marker = (YY >= 27) & (YY < 35) & (XX >= 6) & (XX < 40)
+    num = marker & ~rect(8, 28, 30, 6)
+    num |= bars(r, 29, 10, 36, h=4, wmin=3, wmax=7) & marker
+    stencil(c, num, "stencil", 92803, 0.68)
+    bottom = (YY >= 54) & (YY < 61) & ~gap
+    hazard_paint(c, bottom, 92804, period=16, wear=0.84)
+    c.shade[(YY == 54) & ~gap] += 0.12
+    seal = (YY >= 61) & (YY < 63) & ~gap
+    c.paint(seal, "hz_black")
+    c.shade[seal] = 0.28
+    bias = np.where(prof[XX % 8] > 0.8, 0.1, 0.0)
+    chip_paint(c, ~track & ~bottom & ~seal & ~gap, 92805, 0.86, bias)
+    st = rain_streaks(r, 9, 92806, ys=(6, 23, 45), lmin=8, lmax=22, wmax=2)
+    c.paint((st + (BAYER - 0.5) * 0.3 > 0.6) & ~bottom & ~track, "rust_stain")
+    c.shade -= st * 0.16 + np.clip(fbm(3, 4, 92807) - 0.55, 0, 1) * 0.4
+    c.paint(gap, "hz_black")
+    c.shade[gap] = 0.04
+    return c.render(dither=0.5, grain=0.25, seed=92808)
+
+
+def floor_rubber():
+    """Black rubber matting with raised coin studs and pale dust in the hollows."""
+    r = rng(9290)
+    c = Canvas("rubber")
+    c.shade = 0.42 + (fbm(3, 4, 92901) - 0.5) * 0.1 + (white(92902) - 0.5) * 0.04
+    row = YY // 8
+    dx = ((XX + 0.5 - 4 * (row % 2)) % 8) - 4
+    dy = (YY + 0.5) % 8 - 4
+    d = np.hypot(dx, dy)
+    stud = d < 2.7
+    joint = (XX % 32 == 0) | (YY % 32 == 0)
+    dust = np.clip(fbm(4, 4, 92903) - 0.45, 0, 1) * 0.5 + (white(92904) < 0.03) * 0.15
+    c.shade += dust * ~stud
+    c.shade[(d >= 2.7) & (d < 3.6) & (dx + dy > 0)] -= 0.14
+    c.shade[(d >= 2.7) & (d < 3.6) & (dx + dy < -1)] += 0.06
+    c.shade[stud] = (0.62 - (dx + dy) / 8 + (fbm(8, 2, 92905) - 0.5) * 0.1)[stud]
+    worn = np.clip(1 - np.abs(wrapd(XX + 0.5 + 5 * np.sin(2 * np.pi * YY / S), 30)) / 12, 0, 1)
+    c.shade[stud] += (worn * 0.14)[stud]
+    c.shade[joint] = 0.1
+    c.shade[shift(joint, 1, 1) & ~joint] += 0.08
+    scratches(c, r, 8, 0.12, mask=~joint)
+    return c.render(dither=0.45, grain=0.25, seed=92906)
+
+
+def painted_floor(c, r, seed):
+    """Epoxy-painted concrete slab worn back to concrete along a walkway (shared)."""
+    c.shade = 0.56 + (fbm(3, 5, seed) - 0.5) * 0.16 + (fbm(12, 3, seed + 1) - 0.5) * 0.06 + (white(seed + 2) - 0.5) * 0.03
+    path = np.clip(1 - np.abs(wrapd(XX + 0.5 + 7 * np.sin(2 * np.pi * (YY + seed % 17) / S), 22)) / 16, 0, 1)
+    w = fbm(5, 4, seed + 3) + (white(seed + 4) - 0.5) * 0.16 + path * 0.24
+    bare = keep_big(erode(dilate(w > 0.82)), 1)
+    c.paint(bare, "floor_conc")
+    c.shade[bare] = (0.5 + (fbm(12, 2, seed + 5) - 0.5) * 0.2 + (white(seed + 6) - 0.5) * 0.2)[bare]
+    c.shade += emboss(~bare, hi=0.06, lo=0.0, cast=0.12) * dilate(bare)
+    c.shade -= path * 0.06
+    for _ in range(8):
+        m = crack(r, r.integers(0, S), r.integers(0, S), r.integers(3, 7), r.uniform(-0.4, 0.4), wiggle=0.15, branch=0.0)
+        c.mat[m] = mat(c, "rubber")
+        c.shade[m] = 0.3
+    c.shade[(XX == 0) | (YY == 0)] = 0.14
+    c.shade[(XX == 1) & (YY != 0)] += 0.08
+    c.shade[(YY == 1) & (XX != 0)] += 0.08
+    c.shade -= np.clip(fbm(3, 4, seed + 7) - 0.55, 0, 1) * 0.35
+    return bare
+
+
+def floor_painted():
+    """Olive-grey painted concrete floor, worn through along a walkway."""
+    r = rng(9300)
+    c = Canvas("floor_olive")
+    painted_floor(c, r, 93001)
+    return c.render(dither=0.5, grain=0.3, seed=93009)
+
+
+def floor_marked():
+    """Painted concrete floor with a yellow guide line down the middle."""
+    r = rng(9310)
+    c = Canvas("floor_olive")
+    bare = painted_floor(c, r, 93101)
+    line = (XX >= 28) & (XX < 36) & (XX != 0) & (YY != 0)
+    lw = fbm(8, 3, 93111) + (white(93112) - 0.5) * 0.3
+    paint = line & ~bare & (lw < 0.84)
+    c.paint(paint, "hz_yellow")
+    c.shade[paint] = (0.6 + (fbm(8, 3, 93113) - 0.5) * 0.18)[paint]
+    c.shade[paint & ((XX == 28) | (XX == 35))] -= 0.08
+    return c.render(dither=0.5, grain=0.3, seed=93119)
+
+
+def floor_steel_deck():
+    """Welded steel deck plates in worn olive paint, bare metal along the walkway."""
+    r = rng(9320)
+    c = Canvas("olive")
+    pid = (YY // 32) * 2 + XX // 32
+    tone = r.normal(0, 0.04, 4)
+    c.shade = 0.5 + tone[pid] + (fbm(4, 4, 93201) - 0.5) * 0.12 + (white(93202) - 0.5) * 0.04
+    wx, wy = XX % 32 < 2, YY % 32 < 2
+    weld = wx | wy
+    path = np.clip(1 - np.abs(wrapd(YY + 0.5 + 6 * np.sin(2 * np.pi * XX / S), 44)) / 14, 0, 1)
+    w = fbm(6, 4, 93203) + (white(93204) - 0.5) * 0.14 + path * 0.26
+    bare = keep_big(erode(dilate(w > 0.84)), 1) & ~weld
+    c.paint(bare, "plate")
+    c.shade[bare] = (0.56 + (fbm(16, 2, 93205, aspect=(4, 0.5)) - 0.5) * 0.2)[bare]
+    c.shade += emboss(~bare, hi=0.05, lo=0.0, cast=0.12) * dilate(bare)
+    c.paint(weld, "deck")
+    ripple = np.where(wx & ~wy, YY % 3 == 0, XX % 3 == 0)
+    c.shade[weld] = np.where(ripple, 0.72, 0.48)[weld]
+    c.shade += emboss(weld, hi=0.1, lo=0.14, cast=0.14) * ~weld
+    for ox in (0, 32):
+        for oy in (0, 32):
+            for bx, by in ((7, 7), (24, 7), (7, 24), (24, 24)):
+                hole = disc(ox + bx + 0.5, oy + by + 0.5, 1.6)
+                c.paint(hole, "deck")
+                c.shade[hole] = 0.42
+                c.shade[shift(hole, -1, -1) & ~hole] -= 0.1
+                c.shade[shift(hole, 1, 1) & ~hole] += 0.08
+                c.shade[oy + by, ox + bx] = 0.25
+    scratches(c, r, 16, 0.12, mask=~weld)
+    c.shade -= np.clip(fbm(3, 4, 93206) - 0.55, 0, 1) * 0.4
+    return c.render(dither=0.5, grain=0.25, seed=93207)
+
+
+def ceil_bunker():
+    """Bunker ceiling: board-marked concrete, a steel beam and a strip of caged lamps."""
+    r = rng(9330)
+    c = Canvas("ceil_conc")
+    c.shade = 0.5 + (fbm(3, 5, 93301) - 0.5) * 0.3 + (fbm(12, 3, 93302) - 0.5) * 0.1
+    board = (YY % 8 == 7) & (fbm(4, 2, 93303, aspect=(2, 0.5)) > 0.35)
+    c.shade[board] -= 0.08
+    specks(c, 93304, 0.02, 0.2)
+    glow = np.zeros((S, S))
+    for lx in (16, 48):
+        glow = np.maximum(glow, np.exp(-np.hypot(wrapd(XX + 0.5, lx), (YY + 0.5 - 32) * 1.2) / 11))
+    c.paint(glow + (BAYER - 0.5) * 0.4 > 0.42, "conc_warm")
+    c.shade += glow * 0.32
+    beam = (YY >= 27) & (YY < 37)
+    c.paint(beam, "sec_steel")
+    c.shade[beam] = (np.array([0.32, 0.8, 0.62, 0.58, 0.56, 0.54, 0.52, 0.48, 0.42, 0.22])[np.clip(YY - 27, 0, 9)]
+                     + glow * 0.2)[beam]
+    c.shade[(YY == 37) | (YY == 38)] -= np.where(YY == 37, 0.26, 0.1)[(YY == 37) | (YY == 38)]
+    c.shade[(YY == 26)] -= 0.12
+    for x in range(4, S, 16):
+        stamp(c.shade, x, 30, BOLT_HEAD, BOLT_SHADOW)
+    cond = (YY >= 22) & (YY < 25)
+    c.paint(cond, "galv")
+    c.shade[cond] = np.array([0.8, 0.55, 0.3])[np.clip(YY - 22, 0, 2)][cond]
+    c.shade[YY == 25] -= 0.15
+    for lx in (16, 48):
+        base = rect(lx - 6, 27, 12, 3)
+        c.paint(base, "chrome")
+        c.shade[base] = np.where(YY == 27, 0.75, 0.45)[base]
+        gd = np.hypot((XX + 0.5 - lx) / 5.5, (YY + 0.5 - 34) / 4.5)
+        glass = gd < 1
+        c.paint(glass, "lamp")
+        c.shade[glass] = (0.74 + 0.26 * np.exp(-(gd / 0.5) ** 2))[glass]
+        cage = (dilate(glass) & ~glass & (YY > 29)) | (glass & ((XX == lx) | (YY == 34)))
+        c.paint(cage, "chrome")
+        c.shade[cage] = np.where(glass, 0.5, 0.6)[cage]
+        c.shade[(gd >= 1.15) & (gd < 1.45) & (YY > 34)] -= 0.18
+    c.shade -= np.clip(fbm(3, 4, 93305) - 0.55, 0, 1) * 0.4
+    return c.render(dither=0.5, grain=0.35, seed=93306)
+
+
+def trim_bunker():
+    """Concrete stair riser in olive paint, with a steel nosing and a white edge line."""
+    r = rng(9340)
+    c = Canvas("olive")
+    c.shade = 0.5 + (fbm(4, 5, 93401) - 0.5) * 0.18 + (fbm(16, 2, 93402) - 0.5) * 0.06
+    nose = YY < 5
+    c.paint(nose, "sec_steel")
+    c.shade[nose] = (np.array([0.86, 0.68, 0.6, 0.5, 0.26])[np.clip(YY, 0, 4)] + (white(93403) - 0.5) * 0.06)[nose]
+    c.shade[YY == 5] -= 0.25
+    c.shade[YY == 6] -= 0.08
+    stencil(c, (YY >= 7) & (YY < 11), "stencil", 93404, 0.66, wear=0.8)
+    chip_paint(c, ~nose & (YY >= 11), 93405, 0.82, np.where(YY < 16, 0.1, 0.0), under="conc_cool", rusty=False)
+    scuffs(c, r, 14, 12, 34, 0.2)
+    c.shade[nose & (YY < 2) & (white(93406) < 0.15)] -= 0.3
+    c.shade -= np.clip((YY - 52) / 11, 0, 1) * 0.16 + np.clip(fbm(3, 4, 93407) - 0.55, 0, 1) * 0.4
+    return c.render(dither=0.5, grain=0.35, seed=93408)
+
+
+TEXTURES += [
+    ("wall_blast", "Blast Wall", "wall", wall_blast),
+    ("wall_olive", "Olive Painted Wall", "wall", wall_olive),
+    ("wall_armory", "Armory Wall", "wall", wall_armory),
+    ("wall_camo", "Camo Net", "wall", wall_camo),
+    ("wall_sandbags", "Sandbags", "wall", wall_sandbags),
+    ("wall_command", "Command Console", "wall", wall_command),
+    ("door_blast", "Blast Door", "door", door_blast),
+    ("door_hangar", "Hangar Door", "door", door_hangar),
+    ("floor_rubber", "Rubber Mat", "floor", floor_rubber),
+    ("floor_painted", "Painted Concrete Floor", "floor", floor_painted),
+    ("floor_marked", "Floor Guide Line", "floor", floor_marked),
+    ("floor_steel_deck", "Steel Deck", "floor", floor_steel_deck),
+    ("ceil_bunker", "Bunker Lamp Ceiling", "ceiling", ceil_bunker),
+    ("trim_bunker", "Bunker Step", "trim", trim_bunker),
+]
+
+
+# ---------------------------------------------------------------------------
+# Sci-fi pack
+# ---------------------------------------------------------------------------
+
+PAL.update({
+    "bulkhead":     ramp("1a1f26 262d36 343d48 434e5a 545f6c 66727e 78848e", 9),
+    "white_panel":  ramp("586068 7a838b 9ca5ac b8c0c5 ccd2d6 dbe0e2", 8),
+    "hex":          ramp("161e24 222d36 2f3d48 3e4f5c 4f6270 627683", 8),
+    "glow_white":   ramp("5a6a74 86a0aa b0c8d0 d2e6ea eef8fa", 6),
+    "glow_blue":    ramp("0c1a3a 13306a 1c4c9a 3a78c8 78b0ec bce0fc", 7),
+    "frost":        ramp("1a3040 2a4a5c 40667a 5c8698 80a8b6 a8c8d2 cce2e8", 8),
+    "space":        ramp("04060c 080c18 0e1424 161e34", 4),
+    "planet":       ramp("0c1c2a 143448 1c5068 2a6e88 4c92a8 8cc0cc", 7),
+    "deck_blue":    ramp("161b22 222a33 303a45 3f4b57 505d6a 63707c 76838e", 9),
+})
+
+
+def hex_cells(n=4):
+    """Hexagonal cells on the torus: n x n centres, odd rows shifted half a cell.
+
+    Returns (cell id, approximate distance in px to the cell's border)."""
+    step = S / n
+    cx = np.array([[(i + 0.5 + 0.5 * (j % 2)) * step for i in range(n)] for j in range(n)]).ravel()
+    cy = np.array([[(j + 0.5) * step for _ in range(n)] for j in range(n)]).ravel()
+    x, y = XX + 0.5, YY + 0.5
+    d = np.stack([np.hypot(wrapd(x, a), wrapd(y, b)) for a, b in zip(cx, cy)])
+    order = np.argsort(d, 0)
+    ds = np.take_along_axis(d, order[:2], 0)
+    return order[0], (ds[1] ** 2 - ds[0] ** 2) / (2 * step)
+
+
+def wall_bulkhead():
+    """Starship bulkhead: a frame rib with knee braces and lightening holes between hull panels."""
+    r = rng(9410)
+    c = Canvas("bulkhead")
+    c.shade = 0.5 + (fbm(4, 4, 94101) - 0.5) * 0.1 + (white(94102) - 0.5) * 0.04
+    seam = (YY == 31) | (YY == 63)
+    c.shade += emboss(~seam, hi=0.12, lo=0.16)
+    c.shade[seam] = 0.1
+    for gy in (12, 50):
+        c.shade[YY == gy] -= 0.2
+        c.shade[YY == gy + 1] += 0.1
+    pipe_h(c, "lab_rail", 40.5, 2.6)
+    c.shade[(YY == 43) | (YY == 44)] -= 0.16
+    pipe_h(c, "cable", 45.5, 1.5)
+    c.shade[YY == 47] -= 0.14
+    vent = (XX >= 40) & (XX < 56) & (YY >= 54) & (YY < 61) & ((XX - 40) % 3 == 0)
+    c.shade[vent] = 0.1
+    c.shade[shift(vent, 0, 1) & ~vent] += 0.08
+    dy = np.minimum(YY + 0.5, S - YY - 0.5)
+    rib = XX < 9 + np.clip(7 - dy, 0, 7)
+    c.shade += emboss(rib, hi=0.0, lo=0.0, cast=0.32, cast_len=2) * ~rib
+    c.paint(rib, "bulkhead")
+    c.shade[rib] = (0.6 + (fbm(4, 3, 94103, aspect=(0.5, 4)) - 0.5) * 0.08)[rib]
+    c.shade += emboss(rib, hi=0.22, lo=0.26) * rib
+    for y0 in (17, 36):
+        hole = chamfer_rect(2, y0, 5, 11, 2)
+        c.paint(hole, "scifi_dark")
+        c.shade[hole] = 0.12
+        inset(c, hole, 0.1, 0.25)
+    light = rect(3, 30, 3, 3)
+    c.paint(light, "glow_amber")
+    c.shade[light] = 0.92
+    for y in (5, 56):
+        stamp(c.shade, 4, y, SCREW_HEAD, SCREW_SHADOW)
+    for x in (20, 36, 52):
+        for y in (3, 27, 35, 59):
+            stamp(c.shade, x, y, SCREW_HEAD, SCREW_SHADOW)
+    c.shade -= np.clip(fbm(3, 4, 94104) - 0.6, 0, 1) * 0.3
+    scratches(c, r, 6, 0.08)
+    return c.render(dither=0.45, grain=0.15, seed=94105)
+
+
+def wall_white_panel():
+    """Clean white lab panels with rounded corners, a blue accent line and a status light."""
+    r = rng(9420)
+    c = Canvas("scifi_dark")
+    c.shade = np.full((S, S), 0.3)
+    pan = np.zeros((S, S), bool)
+    for x0 in (0, 32):
+        for y0 in (0, 32):
+            pan |= chamfer_rect(x0 + 1, y0 + 1, 30, 30, 3)
+    c.shade += emboss(pan, hi=0.0, lo=0.0, cast=0.18) * ~pan
+    c.paint(pan, "white_panel")
+    sh = 0.68 + (fbm(3, 4, 94201) - 0.5) * 0.07 - ((YY % 32) / 32 - 0.5) * 0.06 + (white(94202) - 0.5) * 0.02
+    c.shade[pan] = sh[pan]
+    c.shade += emboss(pan, hi=0.14, lo=0.2) * pan
+    stripe = pan & (YY >= 44) & (YY < 47)
+    c.paint(stripe, "glow_blue")
+    c.shade[stripe] = np.array([0.6, 0.82, 0.55])[np.clip(YY - 44, 0, 2)][stripe]
+    vent = (XX >= 40) & (XX < 56) & (YY >= 8) & (YY < 20) & ((YY - 8) % 3 == 0)
+    c.paint(vent, "scifi_dark")
+    c.shade[vent] = 0.3
+    c.shade[shift(vent, 1, 0) & pan & ~vent] += 0.06
+    led = rect(7, 7, 3, 2)
+    c.paint(led, "glow_cyan")
+    c.shade[led] = 0.92
+    c.shade -= np.clip(fbm(3, 4, 94203) - 0.62, 0, 1) * 0.25
+    scuffs(c, r, 5, 50, 62, 0.08)
+    return c.render(dither=0.4, grain=0.12, seed=94204)
+
+
+def wall_light_strip():
+    """Dark panelling split by a tall light strip behind a ribbed diffuser."""
+    r = rng(9430)
+    c = Canvas("bulkhead")
+    c.shade = 0.42 + (fbm(4, 4, 94301) - 0.5) * 0.1 + (white(94302) - 0.5) * 0.04
+    seam = YY == 63
+    c.shade += emboss(~seam, hi=0.12, lo=0.16)
+    c.shade[seam] = 0.08
+    c.shade[YY == 31] -= 0.18
+    c.shade[YY == 32] += 0.08
+    spill = np.exp(-np.maximum(np.abs(XX + 0.5 - 32) - 7, 0) / 6.0)
+    c.paint(spill + (BAYER - 0.5) * 0.5 > 0.6, "scifi_light")
+    c.shade += spill * 0.22
+    house = (XX >= 25) & (XX < 39)
+    c.paint(house, "scifi_dark")
+    c.shade[house] = np.array([0.85, 0.6, 0.4, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.45, 0.3, 0.15])[np.clip(XX - 25, 0, 13)][house]
+    strip = (XX >= 28) & (XX < 36)
+    c.paint(strip, "glow_white")
+    c.shade[strip] = (0.78 + 0.22 * np.exp(-((XX + 0.5 - 32) / 2.2) ** 2) - np.where(YY % 4 == 3, 0.12, 0.0))[strip]
+    for x0 in (4, 44):
+        for y in (4, 27, 36, 59):
+            stamp(c.shade, x0 + (8 if x0 == 4 else 6), y, SCREW_HEAD, SCREW_SHADOW)
+    lab = bars(r, 52, 44, 58, h=1, wmin=2, wmax=4) | bars(r, 54, 44, 54, h=1, wmin=2, wmax=3)
+    c.paint(lab, "scifi_light")
+    c.shade[lab] = 0.7
+    c.shade -= np.clip(fbm(3, 4, 94303) - 0.6, 0, 1) * 0.3 * ~strip
+    return c.render(dither=0.45, grain=0.15, seed=94304)
+
+
+def wall_hex():
+    """Raised hexagonal plates; a few hold small lights, a few are vented."""
+    r = rng(9440)
+    c = Canvas("hex")
+    cid, edge = hex_cells(4)
+    n = 16
+    tone = r.normal(0, 0.045, n)
+    kind = np.array([0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 1, 0, 0, 0])
+    joint = edge < 1.0
+    face = ~joint
+    plate = edge > 3.0
+    c.shade = 0.52 + tone[cid] + (fbm(4, 3, 94401) - 0.5) * 0.08 + (white(94402) - 0.5) * 0.03
+    c.shade += emboss(face, hi=0.2, lo=0.26, cast=0.2)
+    c.shade += emboss(plate, hi=0.08, lo=0.1) * face
+    c.paint(joint, "scifi_dark")
+    c.shade[joint] = 0.12
+    core = (kind[cid] == 1) & (edge > 5.0)
+    c.paint(core, "glow_cyan")
+    c.shade[core] = (0.6 + np.clip(edge - 5.0, 0, 3) * 0.12)[core]
+    c.shade[(kind[cid] == 1) & (edge > 4.2) & ~core] -= 0.12
+    vent = (kind[cid] == 2) & (edge > 4.0) & (YY % 2 == 0)
+    c.shade[vent] = 0.14
+    for k in np.nonzero(kind == 0)[0][::3]:
+        ys, xs = np.nonzero((cid == k) & (edge > 6.0))
+        if len(xs):
+            stamp(c.shade, int(xs.mean()) - 1, int(ys.mean()) - 1, SCREW_HEAD, SCREW_SHADOW)
+    c.shade -= np.clip(fbm(3, 4, 94403) - 0.6, 0, 1) * 0.3
+    scratches(c, r, 6, 0.08, mask=face)
+    return c.render(dither=0.45, grain=0.15, seed=94404)
+
+
+def wall_reactor():
+    """Reactor wall: a heavy port onto a glowing core, ringed with hazard marks and bolts."""
+    r = rng(9450)
+    c = Canvas("bulkhead")
+    c.shade = 0.45 + (fbm(4, 4, 94501) - 0.5) * 0.1 + (white(94502) - 0.5) * 0.04
+    seam = (XX == 0) | (YY == 0)
+    c.shade += emboss(~seam, hi=0.12, lo=0.16)
+    c.shade[seam] = 0.08
+    house = (XX >= 28) & (XX < 37)
+    c.paint(house, "scifi_dark")
+    c.shade[house] = np.array([0.7, 0.45, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.15])[np.clip(XX - 28, 0, 8)][house]
+    tube = (XX >= 31) & (XX < 34)
+    c.paint(tube, "glow_cyan")
+    c.shade[tube] = (np.where(XX == 32, 0.95, 0.65) - np.where(YY % 8 == 0, 0.15, 0.0))[tube]
+    ox, oy = XX + 0.5 - 32, YY + 0.5 - 32
+    d = np.hypot(ox, oy)
+    port = d < 25
+    c.shade += emboss(port, hi=0.0, lo=0.0, cast=0.35, cast_len=2) * ~port
+    ring = port & (d >= 17)
+    c.paint(ring, "sec_steel")
+    c.shade[ring] = (0.55 - (ox + oy) / 70 + (fbm(6, 2, 94503) - 0.5) * 0.06)[ring]
+    c.shade[port & (d >= 23.8)] += np.where((ox + oy) < 0, 0.2, -0.2)[port & (d >= 23.8)]
+    ang = np.arctan2(oy, ox)
+    hz = (d >= 18) & (d < 20.5)
+    seg = (np.floor((ang + np.pi) / (2 * np.pi / 20)).astype(int) % 2) == 0
+    c.paint(hz & seg, "hz_yellow")
+    c.paint(hz & ~seg, "hz_black")
+    c.shade[hz] = 0.62
+    for k in range(12):
+        a = k * 2 * np.pi / 12 + 0.26
+        stamp(c.shade, int(round(32 + math.cos(a) * 22)) - 2, int(round(32 + math.sin(a) * 22)) - 2, BOLT_HEAD, BOLT_SHADOW)
+    bez = (d >= 14.5) & (d < 17)
+    c.paint(bez, "chrome")
+    c.shade[bez] = (0.6 - (ox + oy) / 30)[bez]
+    win = d < 14.5
+    c.paint(win, "glow_cyan")
+    swirl = np.sin(d * 1.3 - 3 * fbm(2, 3, 94504) * 2 * np.pi + ang * 2) * 0.5 + 0.5
+    core = 0.32 + 0.66 * np.exp(-(d / 6.5) ** 2) + swirl * 0.14
+    core = np.where(np.abs(ox + oy + 10) < 1.2, core + 0.18, core)
+    c.shade[win] = core[win]
+    c.shade[win & (d >= 13.5)] -= 0.2
+    return c.render(dither=0.45, grain=0.15, seed=94505)
+
+
+def wall_cryo():
+    """Cryo pod in white panelling: frosted glass, a cold shape inside, a control strip."""
+    r = rng(9460)
+    c = Canvas("white_panel")
+    c.shade = 0.64 + (fbm(3, 4, 94601) - 0.5) * 0.07 + (white(94602) - 0.5) * 0.02
+    seam = (XX == 0) | (YY == 0)
+    c.shade += emboss(~seam, hi=0.1, lo=0.14)
+    c.paint(seam, "scifi_dark")
+    c.shade[seam] = 0.3
+    segd = np.hypot(XX + 0.5 - 30, np.clip(YY + 0.5, 17, 47) - (YY + 0.5))
+    pod = segd < 15.5
+    glass = segd < 12.5
+    cold = np.exp(-np.maximum(segd - 15.5, 0) / 4.0)
+    c.paint(~pod & (cold + (BAYER - 0.5) * 0.5 > 0.62), "frost")
+    c.shade += cold * 0.1 * ~pod
+    c.shade += emboss(pod, hi=0.0, lo=0.0, cast=0.32, cast_len=2) * ~pod
+    rim = pod & ~glass
+    c.paint(rim, "lab_rail")
+    c.shade[rim] = (0.55 - (XX + 0.5 - 30) / 40 - np.clip(segd - 14, 0, 2) * 0.1 + np.where(segd < 13.5, -0.15, 0.0))[rim]
+    c.paint(glass, "frost")
+    figure = Pen().ellipse(26, 11, 34, 21).poly([(22, 26), (25, 23), (35, 23), (38, 26), (37, 62), (23, 62)]).mask()
+    edge_frost = (segd / 12.5) ** 3
+    g = 0.5 + edge_frost * 0.4 + (fbm(8, 3, 94603) - 0.5) * 0.12 + np.clip(YY - 44, 0, 20) / 20 * 0.2
+    g = np.where(figure, g - 0.26 * (1 - edge_frost), g)
+    g = np.where(np.abs(XX - YY * 0.4 - 12) < 1.0, g + 0.15, g)
+    flakes = white(94604) < 0.06 * edge_frost
+    g = np.where(flakes, g + 0.3, g)
+    c.shade[glass] = g[glass]
+    pan = rect(50, 24, 9, 18)
+    c.paint(pan, "scifi_dark")
+    c.shade[pan] = 0.3
+    c.shade += emboss(pan, hi=0.15, lo=0.2, cast=0.25) * dilate(pan)
+    for k in range(3):
+        led = rect(52, 26 + k * 4, 2, 2)
+        c.paint(led, "glow_blue")
+        c.shade[led] = 0.95 if k != 2 else 0.4
+    bar = rect(52, 38, 5, 2)
+    c.paint(bar, "glow_cyan")
+    c.shade[bar] = 0.8
+    c.shade -= np.clip(fbm(3, 4, 94605) - 0.62, 0, 1) * 0.25
+    return c.render(dither=0.4, grain=0.15, seed=94606)
+
+
+def door_airlock():
+    """Airlock door: heavy frame with a red lamp, porthole, side clamps and hazard chevrons."""
+    r = rng(9470)
+    c = Canvas("scifi_light")
+    c.shade = 0.58 + (fbm(3, 4, 94701) - 0.5) * 0.1 + (white(94702) - 0.5) * 0.04
+    gap = (XX == 63) | (YY == 63)
+    frame = ((XX < 5) | (XX >= 59) | (YY < 5) | (YY >= 59)) & ~gap
+    c.paint(frame, "bulkhead")
+    c.shade[frame] = 0.5
+    c.shade += emboss(frame, hi=0.2, lo=0.24, cast=0.32, cast_len=2)
+    lamp = rect(26, 1, 12, 3)
+    c.paint(lamp, "led_red")
+    c.shade[lamp] = np.where(YY == 1, 1.0, 0.8)[lamp]
+    leaf = ~frame & ~gap
+    band = leaf & (YY >= 38) & (YY < 48)
+    sign = np.where(XX < 32, 1, -1)
+    stripe = ((XX + sign * YY) % 16) < 8
+    w = fbm(6, 4, 94703) + (white(94704) - 0.5) * 0.3
+    paint = band & (w < 0.82)
+    c.paint(paint & stripe, "hz_yellow")
+    c.paint(paint & ~stripe, "hz_black")
+    c.shade[paint] = 0.62
+    inset(c, band, 0.2, 0.0)
+    for gy in (34, 51, 55):
+        c.shade[leaf & (YY == gy)] = 0.3
+        c.shade[leaf & (YY == gy + 1)] += 0.12
+    for x0 in (5, 55):
+        cl = rect(x0, 18, 4, 14)
+        c.paint(cl, "chrome")
+        c.shade[cl] = (cyl((XX - x0 - 1.5) / 2.2) * 0.8)[cl]
+        c.shade += emboss(cl, hi=0.0, lo=0.0, cast=0.3) * ~cl
+    ox, oy = XX + 0.5 - 32, YY + 0.5 - 19
+    d = np.hypot(ox, oy)
+    ring = (d >= 7) & (d < 10)
+    c.shade += emboss(d < 10, hi=0.0, lo=0.0, cast=0.3, cast_len=2) * (d >= 10)
+    c.paint(ring, "bulkhead")
+    c.shade[ring] = (0.6 - (ox + oy) / 24)[ring]
+    for k in range(8):
+        a = k * np.pi / 4 + np.pi / 8
+        c.shade[int(19 + math.sin(a) * 8.5 - 0.5) % S, int(32 + math.cos(a) * 8.5 - 0.5) % S] = 0.95
+    glass = d < 7
+    c.paint(glass, "glass")
+    c.shade[glass] = (0.35 + np.where(np.abs(ox + oy + 3) < 1.3, 0.35, 0.0) + np.where(np.abs(ox + oy - 2) < 0.6, 0.2, 0.0)
+                      - np.clip(d - 5.5, 0, 2) * 0.12)[glass]
+    c.paint(gap, "scifi_dark")
+    c.shade[gap] = 0.04
+    st = rain_streaks(r, 5, 94705, ys=(48,), lmin=4, lmax=10, wmax=1)
+    c.shade -= st * 0.12 * leaf + np.clip(fbm(3, 4, 94706) - 0.6, 0, 1) * 0.3
+    scratches(c, r, 6, 0.08, mask=leaf)
+    return c.render(dither=0.45, grain=0.15, seed=94707)
+
+
+def door_observation():
+    """Observation deck door: a tall window onto stars and the rim of a planet."""
+    r = rng(9480)
+    c = Canvas("white_panel")
+    c.shade = 0.64 + (fbm(3, 4, 94801) - 0.5) * 0.07 + (white(94802) - 0.5) * 0.02
+    gap = (XX == 63) | (YY == 63)
+    frame = ((XX < 4) | (XX >= 60) | (YY < 4) | (YY >= 60)) & ~gap
+    c.paint(frame, "scifi_dark")
+    c.shade[frame] = 0.5
+    c.shade += emboss(frame, hi=0.2, lo=0.24, cast=0.3, cast_len=2)
+    win = chamfer_rect(12, 8, 40, 36, 5)
+    wfr = chamfer_rect(10, 6, 44, 40, 6) & ~win
+    c.paint(wfr, "scifi_dark")
+    c.shade[wfr] = 0.45
+    c.shade += emboss(wfr, hi=0.2, lo=0.24, cast=0.0) * wfr
+    c.paint(win, "space")
+    sky = 0.35 + (fbm(3, 3, 94803) - 0.5) * 0.3
+    stars = white(94804) < 0.035
+    big = [(18, 13), (40, 12), (24, 30), (47, 22)]
+    pd = np.hypot(XX + 0.5 - 50, YY + 0.5 - 56)
+    planet = (pd < 24) & win
+    atmo = (pd >= 24) & (pd < 25.6) & win
+    c.shade[win] = sky[win]
+    st = win & stars & ~planet & ~atmo
+    c.paint(st, "glow_white")
+    c.shade[st] = (0.35 + white(94805) * 0.6)[st]
+    for sx, sy in big:
+        cr = (rect(sx - 1, sy, 3, 1) | rect(sx, sy - 1, 1, 3)) & win
+        c.paint(cr, "glow_white")
+        c.shade[cr] = 0.6
+        c.shade[sy, sx] = 1.0
+    c.paint(planet, "planet")
+    lit = np.clip(-((XX + 0.5 - 50) + (YY + 0.5 - 56)) / (24 * 1.2) + 0.2, 0, 1)
+    bands = np.sin((YY + 0.5 - 56) * 0.7 + 3 * fbm(3, 3, 94806)) * 0.06
+    c.shade[planet] = (0.15 + lit * 0.75 + bands)[planet]
+    c.paint(atmo, "glow_cyan")
+    c.shade[atmo] = (0.3 + lit * 0.6)[atmo]
+    c.shade[win & (np.abs(XX - YY * 0.6 - 20) < 1.0)] += 0.08
+    inset(c, win, 0.2, 0.0)
+    strip = rect(12, 49, 40, 2)
+    c.paint(strip, "glow_blue")
+    c.shade[strip] = np.where(YY == 49, 0.85, 0.6)[strip]
+    pad = rect(52, 49, 5, 7)
+    c.paint(pad, "scifi_dark")
+    c.shade[pad] = 0.35
+    c.shade += emboss(pad, hi=0.15, lo=0.2, cast=0.2) * dilate(pad)
+    c.paint(rect(53, 50, 3, 1), "glow_cyan")
+    c.shade[50, 53:56] = 0.9
+    c.paint(gap, "scifi_dark")
+    c.shade[gap] = 0.04
+    scuffs(c, r, 6, 53, 59, 0.1)
+    return c.render(dither=0.4, grain=0.12, seed=94807)
+
+
+def floor_glow_grid():
+    """Dark floor tiles framed by a glowing cyan grid."""
+    r = rng(9490)
+    c = Canvas("scifi_floor")
+    ux, uy = XX % 16, YY % 16
+    line = (ux == 0) | (uy == 0)
+    halo = ((ux == 1) | (ux == 15) | (uy == 1) | (uy == 15)) & ~line
+    tile = ~line & ~halo
+    c.shade = 0.4 + (fbm(3, 4, 94901) - 0.5) * 0.1 + (white(94902) - 0.5) * 0.04
+    c.shade += emboss(tile, hi=0.12, lo=0.14) * tile
+    dl = np.minimum(np.minimum(ux, 16 - ux), np.minimum(uy, 16 - uy))
+    c.shade += np.exp(-dl / 2.5) * 0.2 * tile
+    for cx in (8, 40):
+        for cy in (8, 40):
+            c.shade[cy - 1:cy + 1, cx - 1:cx + 1] += 0.1
+    c.paint(line | halo, "glow_cyan")
+    dim = (YY // 16 == 2) & (XX // 16 == 1)
+    c.shade[line] = np.where(dim, 0.6, 0.9)[line]
+    c.shade[(ux == 0) & (uy == 0)] = 1.0
+    c.shade[halo] = np.where(dim, 0.3, 0.42)[halo]
+    scratches(c, r, 10, 0.08, mask=tile)
+    c.shade -= np.clip(fbm(3, 4, 94903) - 0.6, 0, 1) * 0.3 * tile
+    return c.render(dither=0.45, grain=0.15, seed=94904)
+
+
+def floor_lab():
+    """Large white lab floor tiles with fine seams, reflections and a few scuffs."""
+    r = rng(9500)
+    c = Canvas("white_panel")
+    ux, uy = XX % 32, YY % 32
+    seam = (ux == 0) | (uy == 0)
+    tid = (YY // 32) * 2 + XX // 32
+    tone = r.normal(0, 0.025, 4)
+    c.shade = 0.62 + tone[tid] + (fbm(3, 4, 95001) - 0.5) * 0.08 + (fbm(12, 2, 95002) - 0.5) * 0.03
+    c.shade += np.exp(-(wrapd(XX + 0.5, 20) ** 2 + wrapd(YY + 0.5, 44) ** 2 * 0.3) / 90) * 0.05
+    c.shade += emboss(~seam, hi=0.08, lo=0.1)
+    c.paint(seam, "lab_seam")
+    c.shade[seam] = 0.5
+    for y0 in (10, 15):
+        trk = (np.abs(YY + 0.5 - y0 - 1.5 * np.sin(2 * np.pi * XX / S)) < 0.6) & (fbm(4, 2, 95003 + y0) > 0.45)
+        c.shade[trk & ~seam] -= 0.08
+    for _ in range(9):
+        m = crack(r, r.integers(0, S), r.integers(0, S), r.integers(2, 5), r.uniform(0, 6.28), wiggle=0.3, branch=0.0)
+        c.shade[m & ~seam] -= 0.22
+    c.shade -= np.clip(fbm(3, 4, 95004) - 0.6, 0, 1) * 0.25
+    return c.render(dither=0.4, grain=0.15, seed=95005)
+
+
+def floor_deck():
+    """Deck plating: grooved anti-slip plates laid crosswise, bolted at the corners."""
+    r = rng(9510)
+    c = Canvas("deck_blue")
+    ux, uy = XX % 32, YY % 32
+    seam = (ux < 2) | (uy < 2)
+    pid = (YY // 32) * 2 + XX // 32
+    tone = r.normal(0, 0.04, 4)
+    turn = ((XX // 32 + YY // 32) % 2) == 1
+    along = np.where(turn, uy, ux)
+    across = np.where(turn, ux, uy)
+    field = (across >= 7) & (across < 27) & (along >= 6) & (along < 28)
+    ribs = field & (along % 4 < 2)
+    c.shade = 0.5 + tone[pid] + (fbm(4, 4, 95101) - 0.5) * 0.1 + (white(95102) - 0.5) * 0.04
+    c.shade += emboss(~seam, hi=0.16, lo=0.2)
+    c.shade[seam] = 0.1
+    c.shade[seam & ((ux == 1) | (uy == 1))] = 0.2
+    c.shade[field] -= 0.08
+    c.shade[ribs] += 0.12
+    c.shade += emboss(ribs, hi=0.16, lo=0.18, cast=0.14) * field
+    for ox in (0, 32):
+        for oy in (0, 32):
+            for bx, by in ((3, 3), (27, 3), (3, 27), (27, 27)):
+                stamp(c.shade, ox + bx, oy + by, BOLT_HEAD, BOLT_SHADOW)
+    scratches(c, r, 12, 0.1, mask=~seam)
+    c.shade -= np.clip(fbm(3, 4, 95103) - 0.55, 0, 1) * 0.35
+    return c.render(dither=0.45, grain=0.2, seed=95104)
+
+
+def ceil_light_panel():
+    """Ceiling of square light panels with prismatic diffusers in a dark grid."""
+    r = rng(9520)
+    c = Canvas("scifi_dark")
+    ux, uy = XX % 32, YY % 32
+    grid = (ux < 4) | (uy < 4)
+    c.shade = 0.45 + (fbm(3, 4, 95201) - 0.5) * 0.08
+    c.shade[grid] = np.where((ux == 3) | (uy == 3), 0.75, np.where((ux == 0) | (uy == 0), 0.25, 0.42))[grid]
+    pan = ~grid
+    pid = (YY // 32) * 2 + XX // 32
+    dimmer = np.array([0.0, 0.0, -0.12, 0.0])
+    c.paint(pan, "glow_white")
+    lx, ly = ux - 17.5, uy - 17.5
+    g = 0.7 + 0.26 * np.exp(-(lx ** 2 + ly ** 2) / 120) + dimmer[pid] + np.where((ux + uy) % 2 == 0, 0.03, -0.03)
+    g -= np.clip(1 - np.minimum(ux - 4, uy - 4) / 3, 0, 1) * 0.15
+    c.shade[pan] = g[pan]
+    for x in (1, 33):
+        for y in (1, 33):
+            stamp(c.shade, x, y, SCREW_HEAD, SCREW_SHADOW)
+    bugs = pan & (white(95202) < 0.006)
+    c.shade[bugs] -= 0.35
+    return c.render(dither=0.4, grain=0.1, seed=95203)
+
+
+def trim_scifi():
+    """Sci-fi stair riser: a metal nosing, a cyan light line and vented dark plating."""
+    r = rng(9530)
+    c = Canvas("scifi_dark")
+    c.shade = 0.45 + (fbm(4, 4, 95301) - 0.5) * 0.08 + (white(95302) - 0.5) * 0.04
+    nose = YY < 6
+    c.paint(nose, "scifi_light")
+    c.shade[nose] = np.array([0.9, 0.74, 0.66, 0.6, 0.5, 0.25])[np.clip(YY, 0, 5)][nose]
+    glow = (YY >= 7) & (YY < 9)
+    halo = (YY == 6) | (YY == 9)
+    c.paint(glow | halo, "glow_cyan")
+    c.shade[glow] = 0.95
+    c.shade[halo] = 0.45
+    c.shade[YY == 10] += 0.12
+    vent = (YY >= 18) & (YY < 46) & (XX % 8 >= 3) & (XX % 8 < 5)
+    c.shade[vent] = 0.1
+    c.shade[shift(vent, 0, 1) & ~vent & (YY >= 18) & (YY < 46)] += 0.1
+    c.shade[(YY == 46) & (XX % 8 >= 3) & (XX % 8 < 6)] += 0.08
+    c.shade[XX == 31] -= 0.15
+    c.shade[XX == 32] += 0.06
+    for x in (6, 38):
+        for y in (13, 52):
+            stamp(c.shade, x, y, SCREW_HEAD, SCREW_SHADOW)
+    scuffs(c, r, 8, 10, 24, 0.1)
+    c.shade -= np.clip((YY - 54) / 9, 0, 1) * 0.1 + np.clip(fbm(3, 4, 95303) - 0.6, 0, 1) * 0.3
+    return c.render(dither=0.45, grain=0.15, seed=95304)
+
+
+TEXTURES += [
+    ("wall_bulkhead", "Bulkhead Panels", "wall", wall_bulkhead),
+    ("wall_white_panel", "White Lab Panel", "wall", wall_white_panel),
+    ("wall_light_strip", "Light Strip Panel", "wall", wall_light_strip),
+    ("wall_hex", "Hex Panels", "wall", wall_hex),
+    ("wall_reactor", "Reactor Core", "wall", wall_reactor),
+    ("wall_cryo", "Cryo Pod", "wall", wall_cryo),
+    ("door_airlock", "Airlock Door", "door", door_airlock),
+    ("door_observation", "Observation Door", "door", door_observation),
+    ("floor_glow_grid", "Glowing Floor Grid", "floor", floor_glow_grid),
+    ("floor_lab", "White Lab Floor", "floor", floor_lab),
+    ("floor_deck", "Deck Plating", "floor", floor_deck),
+    ("ceil_light_panel", "Light Panel Ceiling", "ceiling", ceil_light_panel),
+    ("trim_scifi", "Sci-Fi Step", "trim", trim_scifi),
+]
+
+
+# ---------------------------------------------------------------------------
+# Horror pack
+# ---------------------------------------------------------------------------
+
+PAL.update({
+    "wallpaper":    ramp("3c3a2a 55523a 6e6a4a 87825c 9c966c aca57a", 8),
+    "wp_motif":     ramp("2e1e1a 46302a 5e423a 74544a 86634f", 6),
+    "mold_black":   ramp("0e100c 161a12 20261a 2c3322 3a4230", 5),
+    "mold_green":   ramp("27301a 384624 4c5c2e 61723a 75864a", 5),
+    "blood":        ramp("1c0505 32090a 4c0e0e 66140f 7e1d15 922a1e", 7),
+    "blood_dry":    ramp("241310 361a14 4a241a 5c3022 6c3c2a", 5),
+    "pad":          ramp("4e4c40 6c6a5a 8a8774 a4a08a b6b19a c2bda6", 8),
+    "rot_wood":     ramp("150d08 23160d 342215 47301c 5a3e25 6a4b2e 785636", 8),
+    "lino":         ramp("3a3a30 524f42 6a6656 7e7a68 908b78 9e9986", 8),
+    "tile_black":   ramp("121314 1b1d1f 26282b 323538 3f4246 4c5054", 7),
+})
+
+
+def ragged(r, cx, cy, rx, ry, n=16, jag=0.3):
+    """Irregular torn outline around (cx, cy), as a wrapping mask."""
+    pts = []
+    for k in range(n):
+        a = 2 * math.pi * k / n + r.uniform(-0.15, 0.15)
+        f = 1 + r.uniform(-jag, jag)
+        pts.append((cx + math.cos(a) * rx * f, cy + math.sin(a) * ry * f))
+    return Pen().poly(pts).mask()
+
+
+def handprint(cx, cy):
+    """A smeared hand print, fingers up: palm, four fingers and a thumb."""
+    p = Pen().ellipse(cx - 3.4, cy - 3, cx + 3.4, cy + 4)
+    for fx, ln in ((-2.6, 5), (-0.9, 6.5), (0.9, 6.2), (2.6, 4.6)):
+        p.line([(cx + fx, cy - 2), (cx + fx * 1.25, cy - 2 - ln)], width=2)
+    p.line([(cx - 3, cy + 1), (cx - 6.5, cy - 2.5)], width=2)
+    return p.mask()
+
+
+def wall_wallpaper():
+    """Faded patterned wallpaper peeling away from damp plaster."""
+    r = rng(9610)
+    c = Canvas("wallpaper")
+    c.shade = 0.62 + (fbm(4, 4, 96101) - 0.5) * 0.12 + (fbm(16, 2, 96102) - 0.5) * 0.04
+    sx, sy = XX % 16, YY % 16
+    motif = (sx == 0) | (sx == 2)
+    for fy in (4, 12):
+        dx, dy = sx + 0.5 - 8.5, sy + 0.5 - fy - 0.5
+        if fy == 4:
+            petals = np.zeros((S, S), bool)
+            for px, py in ((1.7, 0), (-1.7, 0), (0, 1.7), (0, -1.7)):
+                petals |= np.hypot(dx - px, dy - py) < 1.25
+            motif |= petals
+        else:
+            motif |= (np.abs(dx) + np.abs(dy)) < 1.6
+    c.paint(motif, "wp_motif")
+    c.shade[motif] = (0.6 + (fbm(8, 2, 96103) - 0.5) * 0.16)[motif]
+    # damp coming down from above: brown tide line and fading
+    damp = fbm(3, 4, 96104)
+    c.shade -= np.clip(damp - 0.5, 0, 1) * 0.45
+    c.shade[tide_ring(damp > 0.68) & (white(96105) > 0.2)] -= 0.14
+    # torn-away paper showing the plaster
+    torn = ragged(r, 24, 38, 10, 19, 22, 0.32) | ragged(r, 50, 6, 4, 7, 12, 0.4)
+    c.paint(torn, "plaster_dmg")
+    c.shade[torn] = (0.42 + (fbm(6, 3, 96106) - 0.5) * 0.2 + (white(96107) - 0.5) * 0.08)[torn]
+    glue = torn & (fbm(12, 2, 96108) > 0.62)
+    c.paint(glue, "hosp_stain")
+    c.shade += emboss(~torn, hi=0.0, lo=0.0, cast=0.28, cast_len=2) * torn
+    edge = ~torn & dilate(torn) & (white(96109) < 0.6)
+    c.paint(edge, "paper")
+    c.shade[edge] = 0.7
+    for _ in range(3):
+        a = r.uniform(0, 6.28)
+        draw_crack(c, crack(r, 24 + math.cos(a) * 6, 38 + math.sin(a) * 12, r.integers(6, 12), a) & torn, 0.25, 0.05)
+    spores = (white(96110) < 0.06) & (fbm(4, 3, 96111) > 0.62)
+    c.paint(spores, "mold_black")
+    c.shade[spores] = 0.4
+    st = rain_streaks(r, 6, 96112, lmin=10, lmax=26, wmax=2)
+    c.shade -= st * 0.16
+    return c.render(dither=0.5, grain=0.3, seed=96113)
+
+
+def wall_mold():
+    """Damp plaster blooming with black and green mould, blistered and cracked."""
+    r = rng(9620)
+    c = Canvas("hosp_plaster")
+    c.shade = 0.6 + (fbm(4, 4, 96201) - 0.5) * 0.16 + (fbm(16, 2, 96202) - 0.5) * 0.06
+    damp = fbm(2, 4, 96203)
+    wet = damp > 0.52
+    c.paint(wet, "hosp_stain")
+    c.shade -= np.clip(damp - 0.45, 0, 1) * 0.35
+    c.shade[tide_ring(wet) & (white(96204) > 0.2)] -= 0.15
+    c.shade[tide_ring(damp > 0.7) & (white(96205) > 0.3)] -= 0.1
+    col = fbm(4, 4, 96206) * 0.55 + fbm(16, 2, 96207) * 0.45 + (white(96208) - 0.5) * 0.18 + (damp - 0.5) * 0.6
+    black = col > 0.72
+    green = (col > 0.64) & ~black
+    spores = (white(96209) < 0.16) & (col > 0.54) & ~black & ~green
+    c.paint(green | spores, "mold_green")
+    c.paint(black, "mold_black")
+    c.shade[black] = (0.5 + (fbm(12, 2, 96210) - 0.5) * 0.5)[black]
+    c.shade[green] = (0.5 + (white(96211) - 0.5) * 0.4)[green]
+    c.shade[spores] = 0.45
+    for _ in range(6):
+        bx, by = r.uniform(0, S), r.uniform(0, S)
+        bump = np.exp(-(wrapd(XX + 0.5, bx) ** 2 + wrapd(YY + 0.5, by) ** 2) / r.uniform(3, 7))
+        c.shade += relief(bump, 1.4)
+    for _ in range(3):
+        draw_crack(c, crack(r, r.integers(0, S), r.integers(0, S), r.integers(10, 20), r.uniform(0, 6.28)), 0.26, 0.06)
+    st = rain_streaks(r, 7, 96212, lmin=10, lmax=28, wmax=3)
+    c.shade -= st * 0.18
+    return c.render(dither=0.5, grain=0.35, seed=96213)
+
+
+def wall_tile_blood():
+    """White wall tiles with dragged bloody finger marks, splatter and drips in the grout."""
+    r = rng(9630)
+    c = Canvas("grout")
+    bid, face, ux, uy = brick_layout(bw=16, bh=8, mortar=1, stagger=8)
+    tone = r.normal(0, 0.03, int(bid.max()) + 1)
+    c.paint(face, "tile_white")
+    c.shade = np.where(face, 0.66 + tone[bid], 0.42) + (fbm(6, 3, 96301) - 0.5) * 0.08
+    c.shade += emboss(face, hi=0.12, lo=0.14, cast=0.12)
+    c.shade[face & (ux == 1) & (uy == 1)] += 0.14
+    g = fbm(3, 5, 96302)
+    c.shade -= np.clip(g - 0.5, 0, 1) * 0.4
+    c.shade[~face] -= (np.clip(g - 0.35, 0, 1) * 0.3)[~face]
+    for t in r.choice(int(bid.max()) + 1, 3, replace=False):
+        ys, xs = np.nonzero(bid == t)
+        draw_crack(c, crack(r, xs.mean(), ys.mean(), 7, r.uniform(0, 6.28), wiggle=0.5, branch=0.3) & (bid == t) & face, 0.3, 0.05)
+    drag = Pen()
+    for k in range(4):
+        drag.line([(15 + k * 3, 13 + k * 0.6), (20 + k * 3.2, 30), (24 + k * 3.4, 44 + k * 0.5)], width=2)
+    drag.ellipse(14, 9, 25, 16)
+    blood = drag.mask()
+    spl = np.zeros((S, S), bool)
+    for _ in range(18):
+        a, dd = r.uniform(-0.6, 1.2), r.uniform(2, 12)
+        spl |= disc(48 + math.cos(a) * dd, 20 + math.sin(a) * dd, r.uniform(0.6, 1.5))
+    st = np.zeros((S, S))
+    for x0, y0 in ((15, 16), (19, 17), (25, 46), (31, 46), (47, 23), (52, 24)):
+        streak(st, r, x0, y0, r.integers(8, 20), width=1, strength=1.0, wander=0.04)
+    drips = st > 0.25
+    allb = blood | spl | drips
+    c.paint(allb & face, "blood")
+    c.paint(allb & ~face, "blood_dry")
+    thick = fbm(8, 2, 96303)
+    c.shade[allb] = (0.45 + (thick - 0.5) * 0.4)[allb]
+    c.shade[allb & ~erode(allb)] -= 0.1
+    seep = ~face & ~allb & dilate(dilate(blood)) & (YY > 10)
+    c.paint(seep, "blood_dry")
+    c.shade[seep] = 0.4
+    return c.render(dither=0.45, grain=0.25, seed=96304)
+
+
+def wall_lath():
+    """Plaster knocked through to the wooden lath strips behind, cracked all round."""
+    r = rng(9640)
+    c = Canvas("plaster_dmg")
+    c.shade = 0.58 + (fbm(4, 4, 96401) - 0.5) * 0.2 + (fbm(16, 2, 96402) - 0.5) * 0.06
+    hole = ragged(r, 30, 34, 19, 16, 20, 0.28)
+    lath = hole & ((YY - 2) % 7 < 5)
+    gap = hole & ~lath
+    keys = gap & (fbm(8, 2, 96403) > 0.55)
+    c.paint(gap, "void")
+    c.shade[gap] = 0.12
+    c.paint(keys, "plaster_core")
+    c.shade[keys] = (0.4 + (white(96404) - 0.5) * 0.2)[keys]
+    c.paint(lath, "wood_grey")
+    ly = (YY - 2) % 7
+    c.shade[lath] = (np.array([0.72, 0.6, 0.55, 0.5, 0.32])[np.clip(ly, 0, 4)]
+                     + (fbm(16, 2, 96405, aspect=(0.25, 4)) - 0.5) * 0.2)[lath]
+    for row in range(10):
+        jx = int(r.integers(0, S))
+        sel = lath & ((YY - 2) // 7 == row)
+        c.shade[sel & (XX == jx)] = 0.1
+        c.paint(sel & (XX == (jx + 2) % S) & (ly == 2), "rust")
+    c.shade += emboss(~hole, hi=0.0, lo=0.0, cast=0.38, cast_len=2) * hole
+    rim = ~hole & dilate(hole)
+    rim2 = ~hole & ~rim & dilate(rim) & (white(96406) < 0.6)
+    c.paint(rim | rim2, "plaster_core")
+    c.shade[rim] = 0.82
+    c.shade[rim2] = 0.6
+    for _ in range(7):
+        a = r.uniform(0, 6.28)
+        x, y = 30 + math.cos(a) * 18, 34 + math.sin(a) * 15
+        draw_crack(c, crack(r, x, y, r.integers(8, 20), a, wiggle=0.45) & ~dilate(hole), 0.28, 0.07)
+    st = rain_streaks(r, 6, 96407, lmin=10, lmax=26, wmax=3)
+    c.shade -= st * 0.16 * ~hole + np.clip(fbm(3, 4, 96408) - 0.55, 0, 1) * 0.4
+    return c.render(dither=0.5, grain=0.35, seed=96409)
+
+
+def wall_padded():
+    """Padded cell: stained quilted cushions, stitched seams, buttons, claw marks and a tear."""
+    r = rng(9650)
+    c = Canvas("pad")
+    ux, uy = XX % 16, YY % 16
+    lx, ly = (ux - 7.5) / 8, (uy - 7.5) / 8
+    dome = (1 - lx ** 2) * (1 - ly ** 2)
+    c.shade = 0.42 + dome * 0.3 + relief(dome, 3.0) + (fbm(8, 3, 96501) - 0.5) * 0.08
+    seam = (ux == 15) | (uy == 15)
+    c.shade[seam] = 0.22
+    stitch = ((ux == 1) & (uy % 3 == 0)) | ((uy == 1) & (ux % 3 == 0)) | ((ux == 13) & (uy % 3 == 1)) | ((uy == 13) & (ux % 3 == 1))
+    c.shade[stitch & ~seam] -= 0.1
+    btn = np.hypot((XX - 7) % 16 - 8, (YY - 7) % 16 - 8) < 1.6
+    c.paint(btn, "rot_wood")
+    c.shade[btn] = 0.5
+    c.shade[shift(btn, 1, 1) & ~btn] -= 0.1
+    stain = blob_mask(96502, 0.12, cells=3, jag=0.1)
+    c.paint(stain, "hosp_stain")
+    c.shade[tide_ring(stain) & (white(96503) > 0.2)] -= 0.12
+    c.shade -= np.clip(fbm(3, 4, 96504) - 0.5, 0, 1) * 0.35
+    claw = Pen()
+    for k in range(4):
+        claw.line([(37 + k * 2.4, 36), (39 + k * 2.6, 46)], width=1)
+    cm = claw.mask()
+    c.paint(cm, "blood_dry")
+    c.shade[cm] = 0.35
+    c.shade[shift(cm, 0, 1) & ~cm] += 0.06
+    tear = ragged(r, 12, 23, 3.5, 2.5, 10, 0.35)
+    c.paint(tear, "paper")
+    c.shade[tear] = (0.6 + (white(96505) - 0.5) * 0.4)[tear]
+    c.shade[dilate(tear) & ~tear] -= 0.15
+    return c.render(dither=0.5, grain=0.3, seed=96506)
+
+
+def wall_wood_rot():
+    """Dark raised-panel wainscoting gone soft with rot, fungus and a hole kicked through."""
+    r = rng(9660)
+    c = Canvas("rot_wood")
+    px, py = XX % 32, YY % 32
+    rail = py < 5
+    stile = (px < 5) & ~rail
+    frame = rail | stile
+    gv = wood_grain(96601, XX, 26, 8.0)
+    gh = wood_grain(96602, YY, 26, 8.0)
+    c.shade = np.where(rail, 0.5 + (gh - 0.5) * 0.16, 0.5 + (gv - 0.5) * 0.16)
+    c.shade += (fbm(8, 3, 96603, aspect=(4, 0.25)) - 0.5) * 0.12
+    c.shade += emboss(frame, hi=0.14, lo=0.18, cast=0.22)
+    field = (px >= 9) & (px < 28) & (py >= 9) & (py < 28)
+    bev = ~frame & ~field
+    tl = np.minimum(px - 5, py - 5) < np.minimum(31 - px, 31 - py)
+    c.shade[bev & tl] += 0.1
+    c.shade[bev & ~tl] -= 0.12
+    c.shade += emboss(field, hi=0.12, lo=0.14) * field
+    rot = fbm(3, 4, 96604) + (white(96605) - 0.5) * 0.1
+    soft = rot > 0.6
+    c.shade -= np.clip(rot - 0.45, 0, 1) * 0.5
+    fungus = soft & (fbm(12, 2, 96606) > 0.62)
+    c.paint(fungus, "mold_green")
+    c.shade[fungus] = (0.45 + (white(96607) - 0.5) * 0.4)[fungus]
+    spots = (white(96608) < 0.04) & soft
+    c.paint(spots, "plaster_core")
+    c.shade[spots] = 0.5
+    hole = ragged(r, 46, 49, 6, 8, 18, 0.4)
+    c.paint(hole, "void")
+    c.shade[hole] = 0.08
+    c.shade += emboss(~hole, hi=0.18, lo=0.0, cast=0.3, cast_len=2) * dilate(dilate(hole))
+    splint = dilate(hole) & ~hole & (white(96609) < 0.5)
+    c.paint(splint, "wood")
+    c.shade[splint] = 0.7
+    for _ in range(5):
+        m = crack(r, r.integers(0, S), r.integers(0, S), r.integers(6, 16), r.choice((math.pi / 2, -math.pi / 2)),
+                  wiggle=0.08, branch=0.0) & ~frame
+        c.shade[m] -= 0.25
+    st = rain_streaks(r, 6, 96610, lmin=10, lmax=26, wmax=2)
+    c.shade -= st * 0.16
+    return c.render(dither=0.5, grain=0.3, seed=96611)
+
+
+def wall_morgue():
+    """Morgue cold store: stainless drawer fronts with handles and card holders, one ajar."""
+    r = rng(9670)
+    c = Canvas("lab_seam")
+    c.shade = np.full((S, S), 0.2) + (fbm(4, 3, 96701) - 0.5) * 0.1
+    st = np.zeros((S, S))
+    for x0 in (0, 32):
+        for y0 in (0, 32):
+            ajar = (x0, y0) == (32, 32)
+            front = rect(x0 + 1, y0 + 2 if ajar else y0 + 1, 30, 30 if not ajar else 29)
+            c.shade += emboss(front, hi=0.0, lo=0.0, cast=0.4 if ajar else 0.25, cast_len=2) * ~front
+            c.paint(front, "lab_rail")
+            sh = 0.6 + (fbm(16, 2, 96702 + x0 + y0, aspect=(0.25, 4)) - 0.5) * 0.12 + (fbm(3, 3, 96703 + x0) - 0.5) * 0.1
+            c.shade[front] = sh[front]
+            c.shade += emboss(front, hi=0.2, lo=0.24) * front
+            oy = 1 if ajar else 0
+            hb = rect(x0 + 8, y0 + 15 + oy, 16, 3)
+            c.paint(hb, "chrome")
+            c.shade[hb] = np.array([0.85, 0.6, 0.35])[np.clip(YY - y0 - 15 - oy, 0, 2)][hb]
+            c.shade[(YY == y0 + 18 + oy) & (XX >= x0 + 8) & (XX < x0 + 24)] -= 0.2
+            for mx in (x0 + 7, x0 + 24):
+                mnt = rect(mx, y0 + 14 + oy, 2, 5)
+                c.paint(mnt, "chrome")
+                c.shade[mnt] = np.where(XX == mx, 0.7, 0.4)[mnt]
+            holder = rect(x0 + 10, y0 + 5 + oy, 12, 6)
+            card = rect(x0 + 11, y0 + 6 + oy, 10, 4)
+            c.shade[holder] = 0.45
+            c.shade += emboss(holder, hi=0.15, lo=0.15) * holder
+            c.paint(card, "paper")
+            c.shade[card] = 0.62
+            lines = bars(r, y0 + 7 + oy, x0 + 12, x0 + 20, h=1, wmin=2, wmax=4) & card
+            c.paint(lines, "ink_dark")
+            c.shade[lines] = 0.4
+            latch = rect(x0 + 26, y0 + 13 + oy, 2, 6)
+            c.shade[latch] = 0.3
+            if (x0, y0) == (32, 0):
+                streak(st, r, x0 + 14, y0 + 31, 14, width=1, strength=1.0, wander=0.0)
+                streak(st, r, x0 + 17, y0 + 31, 9, width=1, strength=1.0, wander=0.0)
+    drip = st > 0.2
+    c.paint(drip, "blood_dry")
+    c.shade[drip] = 0.42
+    c.shade -= np.clip(fbm(3, 4, 96704) - 0.55, 0, 1) * 0.35
+    scratches(c, r, 10, 0.1)
+    return c.render(dither=0.45, grain=0.2, seed=96705)
+
+
+def door_hospital_old():
+    """Abandoned ward door: chipped cream paint, a cracked wired window, a bloody hand print."""
+    r = rng(9680)
+    c = Canvas("paint_cream")
+    c.shade = 0.6 + (fbm(3, 4, 96801) - 0.5) * 0.14 + (fbm(16, 2, 96802) - 0.5) * 0.05
+    gap = (XX == 63) | (YY == 63)
+    c.shade += emboss(~gap, hi=0.12, lo=0.14)
+    fr = rect(38, 6, 14, 26)
+    glass = rect(40, 8, 10, 22)
+    c.paint(fr, "hdoor_frame")
+    c.shade[fr] = 0.6
+    c.shade += emboss(fr, hi=0.22, lo=0.24, cast=0.22) * dilate(fr)
+    c.paint(glass, "glass")
+    gx, gy = XX - 40, YY - 8
+    g = 0.38 + (fbm(4, 2, 96803) - 0.5) * 0.16 + np.where((gx % 4 == 1) | (gy % 4 == 1), 0.12, 0.0)
+    g = np.where(np.abs(gx + gy - 10) <= 1, g + 0.2, g)
+    cr = np.zeros((S, S), bool)
+    for a in (0.3, 1.5, 2.6, 3.9, 5.0):
+        cr |= crack(r, 44, 17, r.integers(5, 11), a, wiggle=0.3, branch=0.2)
+    g = np.where(cr, 0.85, g)
+    c.shade[glass] = g[glass]
+    c.shade[glass & ((gx == 0) | (gy == 0))] -= 0.22
+    plate = rect(6, 30, 6, 14)
+    c.paint(plate, "hdoor_frame")
+    c.shade[plate] = (0.6 + (fbm(4, 2, 96804, aspect=(0.5, 4)) - 0.5) * 0.2)[plate]
+    c.shade += emboss(plate, hi=0.22, lo=0.22, cast=0.18) * dilate(plate)
+    kick = rect(3, 52, 57, 9)
+    c.paint(kick, "hdoor_frame")
+    c.shade[kick] = (0.5 + (fbm(4, 3, 96805, aspect=(0.5, 4)) - 0.5) * 0.25)[kick]
+    c.shade += emboss(kick, hi=0.2, lo=0.22, cast=0.18) * dilate(kick)
+    kr = kick & (fbm(6, 3, 96806) + (white(96807) - 0.5) * 0.3 > 0.62)
+    c.paint(kr, "rust")
+    paintm = c.is_("paint_cream")
+    bias = np.where((XX < 4) | (XX > 58) | (YY > 44) | (YY < 3), 0.12, 0.0)
+    chip_paint(c, paintm, 96808, 0.74, bias, under="primer")
+    hand = handprint(20, 24)
+    st = np.zeros((S, S))
+    for x0 in (17, 19, 22):
+        streak(st, r, x0, 27, r.integers(6, 14), width=1, strength=1.0, wander=0.05)
+    blood = (hand | (st > 0.3)) & ~(white(96809) < 0.12)
+    c.paint(blood, "blood_dry")
+    c.shade[blood] = (0.5 + (fbm(8, 2, 96810) - 0.5) * 0.3)[blood]
+    scuffs(c, r, 12, 46, 52, 0.18)
+    st2 = rain_streaks(r, 6, 96811, lmin=8, lmax=22, wmax=2)
+    c.shade -= st2 * 0.15 + np.clip(fbm(3, 4, 96812) - 0.5, 0, 1) * 0.45
+    c.paint(gap, "hdoor_frame")
+    c.shade[gap] = 0.12
+    return c.render(dither=0.5, grain=0.3, seed=96813)
+
+
+def door_cell():
+    """Rusted iron cell door: riveted straps, a barred hatch, a food slot and a lock box."""
+    r = rng(9690)
+    c = Canvas("iron")
+    c.shade = 0.5 + (fbm(4, 4, 96901) - 0.5) * 0.18 + (fbm(12, 3, 96902) - 0.5) * 0.08 + (white(96903) - 0.5) * 0.05
+    gap = (XX == 63) | (YY == 63)
+    straps = ((YY >= 2) & (YY < 7)) | ((YY >= 28) & (YY < 33)) | ((YY >= 56) & (YY < 61))
+    straps |= ((XX >= 2) & (XX < 7)) | ((XX >= 56) & (XX < 61))
+    straps &= ~gap
+    c.shade[straps] += 0.06
+    c.shade += emboss(straps, hi=0.2, lo=0.24, cast=0.28, cast_len=2)
+    for x in range(10, 54, 7):
+        for y in (3, 29, 57):
+            stamp(c.shade, x, y, DOME_HEAD, DOME_SHADOW)
+    for y in range(11, 54, 8):
+        for x in (3, 57):
+            stamp(c.shade, x, y, DOME_HEAD, DOME_SHADOW)
+    hf = rect(20, 10, 24, 15)
+    hole = rect(23, 12, 18, 10)
+    c.shade[hf] += 0.04
+    c.shade += emboss(hf, hi=0.2, lo=0.24, cast=0.25) * ~hole
+    c.paint(hole, "void")
+    c.shade[hole] = 0.1
+    c.shade += emboss(~hole, hi=0.0, lo=0.0, cast=0.3) * hole
+    for bx in (26, 31, 36):
+        b = (XX >= bx) & (XX < bx + 2) & hole
+        c.paint(b, "iron")
+        c.shade[b] = np.where(XX == bx, 0.7, 0.42)[b]
+    slot = rect(22, 38, 20, 7)
+    c.shade[slot] += 0.05
+    c.shade += emboss(slot, hi=0.2, lo=0.24, cast=0.25)
+    sl = rect(24, 40, 16, 2)
+    c.paint(sl, "void")
+    c.shade[sl] = 0.08
+    lock = rect(47, 34, 8, 12)
+    c.paint(lock, "iron")
+    c.shade[lock] = 0.6
+    c.shade += emboss(lock, hi=0.24, lo=0.26, cast=0.3, cast_len=2)
+    c.shade[39:42, 50] = 0.05
+    c.shade[42, 50] = 0.05
+    rust = fbm(5, 4, 96904) + (white(96905) - 0.5) * 0.25
+    c.paint(rust > 0.62, "rust")
+    c.paint(rust > 0.82, "rust_orange")
+    st = rain_streaks(r, 10, 96906, ys=(7, 25, 33, 45), lmin=8, lmax=24, wmax=2, smin=0.6, smax=1.0)
+    c.paint((st + (BAYER - 0.5) * 0.3 > 0.62) & ~hole, "rust")
+    c.shade -= st * 0.1 + np.clip(fbm(3, 4, 96907) - 0.55, 0, 1) * 0.4
+    c.paint(gap, "void")
+    c.shade[gap] = 0.04
+    return c.render(dither=0.55, grain=0.35, seed=96908)
+
+
+def floor_linoleum():
+    """Speckled sheet linoleum: worn path, stains, cigarette burns and a torn patch."""
+    r = rng(9700)
+    c = Canvas("lino")
+    c.shade = 0.6 + (fbm(3, 4, 97001) - 0.5) * 0.12 + (fbm(12, 2, 97002) - 0.5) * 0.05
+    c.shade[white(97003) < 0.08] += 0.12
+    c.shade[white(97004) < 0.07] -= 0.14
+    c.shade[XX == 0] -= 0.18
+    c.shade[XX == 1] += 0.06
+    path = np.clip(1 - np.abs(wrapd(XX + 0.5 + 6 * np.sin(2 * np.pi * YY / S), 34)) / 13, 0, 1)
+    c.shade -= path * 0.12
+    stain = blob_mask(97005, 0.12, cells=3, jag=0.12)
+    c.paint(stain, "grime")
+    c.shade[tide_ring(stain)] -= 0.14
+    dry = ragged(r, 48, 14, 5, 4, 14, 0.35) | disc(54, 20, 1.2) | disc(42, 9, 0.9)
+    c.paint(dry, "blood_dry")
+    c.shade[dry] = (0.45 + (fbm(8, 2, 97006) - 0.5) * 0.3)[dry]
+    c.shade[tide_ring(dry)] -= 0.12
+    for bx, by in ((14, 50), (28, 22), (58, 44)):
+        d = np.hypot(wrapd(XX + 0.5, bx), wrapd(YY + 0.5, by))
+        c.shade[d < 2.6] -= 0.12
+        c.mat[d < 1.3] = mat(c, "mold_black")
+        c.shade[d < 1.3] = 0.3
+    torn = ragged(r, 16, 34, 8, 6, 14, 0.3)
+    c.paint(torn, "floor_conc")
+    c.shade[torn] = np.where((XX + YY) % 3 == 0, 0.32, 0.42)[torn]
+    c.shade += emboss(~torn, hi=0.12, lo=0.0, cast=0.3, cast_len=2) * dilate(dilate(torn))
+    c.shade[dilate(torn) & ~torn] += 0.1
+    c.shade -= np.clip(fbm(3, 4, 97007) - 0.5, 0, 1) * 0.4
+    return c.render(dither=0.5, grain=0.3, seed=97008)
+
+
+def floor_checker_dirty():
+    """Small black and white checker tiles, grimy, cracked, two lost and a dark stain."""
+    r = rng(9710)
+    c = Canvas("tile_white")
+    tx, ty = XX % 8, YY % 8
+    face = (tx < 7) & (ty < 7)
+    tid = (YY // 8) * 8 + XX // 8
+    dark = ((XX // 8 + YY // 8) % 2) == 1
+    tone = r.normal(0, 0.04, 64)
+    c.paint(face & dark, "tile_black")
+    c.paint(~face, "grout_dirty")
+    c.shade = np.where(face, 0.6 + tone[tid], 0.4) + (fbm(6, 3, 97101) - 0.5) * 0.1
+    c.shade += emboss(face, hi=0.12, lo=0.12, cast=0.12)
+    c.shade[face & (tx == 1) & (ty == 1)] += 0.12
+    lost = np.isin(tid, (21, 50)) & (face | dilate(face & np.isin(tid, (21, 50))))
+    c.paint(lost, "floor_conc")
+    c.shade[lost] = np.where((XX + YY) % 3 == 0, 0.3, 0.4)[lost]
+    c.shade += emboss(~lost, hi=0.0, lo=0.0, cast=0.3, cast_len=2) * lost
+    for t in (3, 12, 30, 44, 61):
+        ys, xs = np.nonzero(tid == t)
+        draw_crack(c, crack(r, xs.mean(), ys.mean(), 6, r.uniform(0, 6.28), wiggle=0.5, branch=0.4) & (tid == t) & face, 0.3, 0.05)
+    g = fbm(3, 5, 97102)
+    c.shade -= np.clip(g - 0.42, 0, 1) * 0.55
+    c.shade[~face] -= (np.clip(g - 0.3, 0, 1) * 0.3)[~face]
+    st = ragged(r, 40, 40, 9, 7, 16, 0.3) & ~lost
+    c.paint(st & ~dark, "blood_dry")
+    c.shade[st] -= 0.08
+    c.shade[tide_ring(st)] -= 0.14
+    return c.render(dither=0.5, grain=0.3, seed=97103)
+
+
+def ceil_broken():
+    """Rotten drop ceiling: water-stained tiles, one gone and one broken, joists showing."""
+    r = rng(9720)
+    c = Canvas("ceil_tile")
+    grid = (XX % 32 < 2) | (YY % 32 < 2)
+    tid = (YY // 32) * 2 + XX // 32
+    tone = r.normal(0, 0.04, 4)
+    c.shade = 0.56 + tone[tid] + (fbm(8, 3, 97201) - 0.5) * 0.1
+    c.shade[white(97202) < 0.07] -= 0.12
+    sag = np.exp(-(wrapd(XX + 0.5, 48) ** 2 + wrapd(YY + 0.5, 16) ** 2) / 90)
+    c.shade -= sag * 0.2
+    for sx, sy, rad, seed in ((48, 16, 10, 97203), (14, 12, 6, 97204)):
+        n = fbm(4, 3, seed)
+        d = np.hypot(wrapd(XX, sx), wrapd(YY, sy)) / rad + (n - 0.5) * 0.9
+        stn = (d < 1.0) & ~grid
+        c.paint(stn, "ceil_stain")
+        c.shade[stn] -= 0.06
+        c.shade[stn & ~erode(stn) & (white(seed + 1) > 0.15)] -= 0.3
+        c.shade[stn & (np.abs(d - 0.55) < 0.06)] -= 0.14
+    mold = (white(97205) < 0.1) & (fbm(4, 3, 97206) > 0.62) & ~grid
+    c.paint(mold, "mold_black")
+    c.shade[mold] = 0.4
+    c.paint(grid, "ceil_grid")
+    c.shade[grid] = 0.62
+    c.shade[grid & ((XX % 32 == 1) | (YY % 32 == 1))] = 0.44
+    c.shade += emboss(grid, hi=0.0, lo=0.0, cast=0.14) * ~grid
+    # what lies above: dark void, timber joists and a pipe
+    under = np.full((S, S), 0.1) + (fbm(3, 3, 97207) - 0.5) * 0.08
+    jx = XX % 16
+    joist = (jx >= 5) & (jx < 11)
+    hole = (rect(34, 34, 30, 30) & ~grid) | (ragged(r, 20, 20, 9, 8, 16, 0.4) & ~grid & (tid == 0))
+    c.paint(hole, "void")
+    c.paint(hole & joist, "beam")
+    c.shade[hole] = under[hole]
+    c.shade[hole & joist] = (cyl((jx - 7.5) / 3.2) * 0.5 + 0.1 + (fbm(8, 3, 97208, aspect=(4, 0.25)) - 0.5) * 0.1)[hole & joist]
+    pm = hole & (np.abs(YY + 0.5 - 49) < 2.2)
+    c.paint(pm, "galv")
+    c.shade[pm] = (cyl((YY + 0.5 - 49) / 2.2) * 0.5)[pm]
+    c.shade += emboss(~hole, hi=0.0, lo=0.0, cast=0.3, cast_len=2) * hole
+    edge = ~hole & ~grid & dilate(hole) & (white(97209) < 0.7)
+    c.paint(edge, "plaster_core")
+    c.shade[edge] = 0.55
+    c.shade -= np.clip(fbm(3, 4, 97210) - 0.55, 0, 1) * 0.4 * ~hole
+    return c.render(dither=0.5, grain=0.3, seed=97211)
+
+
+def trim_horror():
+    """Old wooden stair riser: worn rounded nosing, flaking green paint, nails, dirt."""
+    r = rng(9730)
+    c = Canvas("rot_wood")
+    g = wood_grain(97301, YY, 22, 8.0)
+    c.shade = 0.52 + (g - 0.5) * 0.16 + (fbm(8, 3, 97302, aspect=(0.25, 4)) - 0.5) * 0.16
+    nose = YY < 7
+    c.shade[nose] = (cyl((YY - 3) / 3.6) * 0.75 + 0.15 + (fbm(8, 2, 97303, aspect=(0.25, 4)) - 0.5) * 0.12)[nose]
+    c.shade[YY == 7] -= 0.3
+    c.shade[YY == 8] -= 0.12
+    worn = np.clip(1 - np.abs(wrapd(XX + 0.5, 32)) / 18, 0, 1)
+    c.shade[nose] += (worn * 0.16)[nose]
+    edge = 36 + (fbm(4, 4, 97304, aspect=(1, 0.25)) - 0.5) * 14 + worn * 6
+    pnt = (YY > edge) & ~(fbm(8, 3, 97305) + (white(97309) - 0.5) * 0.2 > 0.74)
+    pnt = keep_big(erode(dilate(pnt)), 1) & ~nose
+    c.paint(pnt, "paint_old")
+    c.shade[pnt] = (0.55 + (fbm(8, 2, 97306) - 0.5) * 0.12)[pnt]
+    c.shade += emboss(pnt, hi=0.1, lo=0.06, cast=0.15) * ~nose
+    for _ in range(5):
+        m = crack(r, r.integers(0, S), r.integers(10, 60), r.integers(8, 20), r.choice((0.0, math.pi)), wiggle=0.06, branch=0.0)
+        c.shade[m & ~nose] -= 0.25
+    for nx in (5, 37):
+        for ny in (12, 50):
+            c.paint(rect(nx, ny, 1, 1), "rust")
+            c.shade[ny, nx] = 0.3
+    scuffs(c, r, 12, 9, 30, 0.15)
+    c.shade -= np.clip((YY - 48) / 15, 0, 1) * 0.2 + np.clip(fbm(3, 4, 97307) - 0.55, 0, 1) * 0.4
+    return c.render(dither=0.5, grain=0.3, seed=97308)
+
+
+TEXTURES += [
+    ("wall_wallpaper", "Peeling Wallpaper", "wall", wall_wallpaper),
+    ("wall_mold", "Moldy Plaster", "wall", wall_mold),
+    ("wall_tile_blood", "Bloodstained Tiles", "wall", wall_tile_blood),
+    ("wall_lath", "Exposed Lath", "wall", wall_lath),
+    ("wall_padded", "Padded Cell", "wall", wall_padded),
+    ("wall_wood_rot", "Rotting Wood Panels", "wall", wall_wood_rot),
+    ("wall_morgue", "Morgue Drawers", "wall", wall_morgue),
+    ("door_hospital_old", "Chipped Hospital Door", "door", door_hospital_old),
+    ("door_cell", "Rusty Cell Door", "door", door_cell),
+    ("floor_linoleum", "Stained Linoleum", "floor", floor_linoleum),
+    ("floor_checker_dirty", "Dirty Checker Tiles", "floor", floor_checker_dirty),
+    ("ceil_broken", "Broken Ceiling", "ceiling", ceil_broken),
+    ("trim_horror", "Worn Wood Step", "trim", trim_horror),
+]
+
+# ---------------------------------------------------------------------------
+# Theme packs and search words for the texture library. Every texture is in at
+# least one pack; a texture may be in several. textures.json carries both.
+# ---------------------------------------------------------------------------
+
+PACKS = ("industrial", "military", "scifi", "horror", "urban", "nature", "classic")
+
+META = {
+    # starter set and extended library
+    "wall_concrete": ("urban industrial military", "concrete grey stain"),
+    "wall_brick": ("urban classic", "brick red dirty"),
+    "wall_hospital": ("horror", "hospital plaster tile green stain"),
+    "wall_metal": ("industrial scifi", "steel metal panel rivet grey"),
+    "wall_rust": ("industrial horror", "rust metal orange corrugated"),
+    "wall_stone": ("classic", "stone block grey moss"),
+    "wall_lab": ("scifi horror", "lab white panel clean"),
+    "wall_bunker": ("military industrial", "concrete bunker hazard stripes"),
+    "wall_damaged": ("horror urban", "plaster hole brick damage soot"),
+    "door_metal": ("industrial military", "steel metal rivet grey"),
+    "door_hospital": ("horror", "hospital green window paint"),
+    "floor_concrete": ("industrial urban military", "concrete grey crack stain"),
+    "floor_tile": ("horror", "tile checker green hospital"),
+    "floor_metal": ("industrial military", "steel metal diamond tread plate"),
+    "floor_damaged": ("horror urban", "tile broken damage dirt"),
+    "ceil_panels": ("horror urban", "ceiling tile water stain"),
+    "ceil_concrete": ("industrial military urban", "concrete grey crack"),
+    "ceil_metal": ("industrial scifi", "steel metal bolt dark"),
+    "ceil_vent": ("industrial urban", "vent grille metal"),
+    "trim_step": ("industrial urban military", "step concrete yellow"),
+    "wall_brick_red": ("urban", "brick red"),
+    "wall_brick_grey": ("urban classic", "brick grey"),
+    "wall_brick_painted": ("urban horror", "brick paint cream peeling"),
+    "wall_stone_old": ("classic nature", "stone old brown"),
+    "wall_masonry": ("classic", "stone carved ornate beige"),
+    "wall_concrete_rebar": ("urban military industrial", "concrete rebar rust damage"),
+    "wall_concrete_panels": ("urban military", "concrete panel beige"),
+    "wall_marble": ("classic", "marble white"),
+    "wall_rock": ("nature classic", "rock cave brown"),
+    "wall_corrugated": ("industrial urban", "metal corrugated zinc grey"),
+    "wall_grate": ("industrial scifi", "mesh grate metal"),
+    "wall_hazard": ("industrial military", "hazard stripes yellow black"),
+    "wall_machinery": ("industrial", "machine gauge pipe green"),
+    "wall_control": ("industrial military scifi", "console screen buttons"),
+    "door_security": ("military industrial scifi", "steel hazard security"),
+    "wall_scifi": ("scifi", "panel light cyan"),
+    "wall_computer": ("scifi military", "computer screen blue"),
+    "wall_conduit": ("scifi", "energy green glow tube"),
+    "wall_alien": ("scifi horror", "alien flesh organic purple"),
+    "door_scifi": ("scifi", "door amber panel"),
+    "wall_wood": ("classic urban", "wood planks brown"),
+    "wall_wood_old": ("horror nature", "wood old grey planks"),
+    "wall_logs": ("nature", "wood logs cabin"),
+    "door_wood": ("classic urban horror", "wood brown door"),
+    "wall_poster": ("urban", "poster brick red"),
+    "wall_warning": ("industrial military", "sign warning yellow"),
+    "wall_window": ("urban", "window night brick"),
+    "wall_light": ("industrial military urban", "lamp light concrete"),
+    "wall_pipes": ("industrial", "pipe cable red"),
+    "wall_graffiti": ("urban", "graffiti paint concrete"),
+    "floor_tile_dirty": ("horror urban", "tile white dirty"),
+    "floor_grate": ("industrial scifi military", "grate metal mesh"),
+    "floor_wood": ("classic urban", "wood planks brown"),
+    "floor_stone": ("classic nature", "stone flagstone grey"),
+    "floor_marble": ("classic", "marble checker black white"),
+    "floor_dirt": ("nature", "dirt earth brown"),
+    "floor_sand": ("nature", "sand desert yellow"),
+    "floor_grass": ("nature", "grass green"),
+    "floor_snow": ("nature", "snow white"),
+    "floor_ice": ("nature", "ice blue frozen"),
+    "floor_scifi": ("scifi", "metal panel cyan glow"),
+    "floor_lava": ("classic nature", "lava fire orange hazard"),
+    "floor_acid": ("classic scifi", "acid green hazard"),
+    "floor_slime": ("classic horror", "slime green hazard"),
+    "ceil_tiles": ("urban scifi", "ceiling tile white"),
+    "ceil_beams": ("classic nature", "wood beam brown"),
+    "ceil_pipes": ("industrial", "pipe cable concrete"),
+    "ceil_scifi": ("scifi", "light panel dark"),
+    # industrial pack
+    "wall_steel_painted": ("industrial", "steel paint grey blue chipped"),
+    "wall_riveted": ("industrial", "iron rivet plate rust"),
+    "wall_insulated": ("industrial", "panel insulated pale grey"),
+    "wall_pipes_vertical": ("industrial", "pipe valve red yellow"),
+    "wall_boiler": ("industrial horror", "boiler furnace fire iron gauge"),
+    "wall_fusebox": ("industrial", "electric fuse cabinet grey warning"),
+    "door_loading": ("industrial military", "shutter roller door hazard"),
+    "floor_concrete_oily": ("industrial urban", "concrete oil stain grey"),
+    "floor_hazard": ("industrial military", "hazard stripes yellow black concrete"),
+    "ceil_catwalk": ("industrial", "catwalk grate beam rust"),
+    "ceil_duct": ("industrial", "duct air metal concrete"),
+    "trim_hazard": ("industrial", "step hazard steel yellow"),
+    # military pack
+    "wall_blast": ("military", "concrete blast steel bolt"),
+    "wall_olive": ("military", "olive paint block barracks"),
+    "wall_armory": ("military", "olive steel stencil star ammo"),
+    "wall_camo": ("military nature", "camo net green brown"),
+    "wall_sandbags": ("military", "sandbag burlap brown"),
+    "wall_command": ("military", "console radar screen olive"),
+    "door_blast": ("military", "blast olive hazard wheel"),
+    "door_hangar": ("military industrial", "hangar steel ribbed grey"),
+    "floor_rubber": ("military industrial", "rubber mat black"),
+    "floor_painted": ("military industrial", "concrete paint olive grey"),
+    "floor_marked": ("military industrial", "concrete paint line yellow"),
+    "floor_steel_deck": ("military industrial", "steel deck olive weld"),
+    "ceil_bunker": ("military", "concrete beam lamp light"),
+    "trim_bunker": ("military", "step olive concrete white"),
+    # sci-fi pack
+    "wall_bulkhead": ("scifi", "bulkhead panel steel dark"),
+    "wall_white_panel": ("scifi", "white panel lab clean blue"),
+    "wall_light_strip": ("scifi", "light strip white panel dark"),
+    "wall_hex": ("scifi", "hex panel cyan dark"),
+    "wall_reactor": ("scifi", "reactor core cyan glow hazard"),
+    "wall_cryo": ("scifi horror", "cryo pod frost ice white"),
+    "door_airlock": ("scifi", "airlock hazard porthole red"),
+    "door_observation": ("scifi", "window space stars planet white"),
+    "floor_glow_grid": ("scifi", "grid glow cyan dark"),
+    "floor_lab": ("scifi", "white tile lab clean"),
+    "floor_deck": ("scifi", "deck plate steel blue"),
+    "ceil_light_panel": ("scifi", "light panel white"),
+    "trim_scifi": ("scifi", "step cyan dark"),
+    # horror pack
+    "wall_wallpaper": ("horror urban", "wallpaper peeling stain"),
+    "wall_mold": ("horror", "mold plaster damp green black"),
+    "wall_tile_blood": ("horror", "tile white blood"),
+    "wall_lath": ("horror urban", "plaster lath wood hole crack"),
+    "wall_padded": ("horror", "padded cell cushion stain"),
+    "wall_wood_rot": ("horror", "wood rot panel brown mold"),
+    "wall_morgue": ("horror scifi", "morgue drawer steel"),
+    "door_hospital_old": ("horror", "hospital paint chipped blood"),
+    "door_cell": ("horror military", "cell iron rust bars"),
+    "floor_linoleum": ("horror urban", "linoleum stain worn"),
+    "floor_checker_dirty": ("horror urban classic", "tile checker black white dirty"),
+    "ceil_broken": ("horror urban", "ceiling tile broken beam stain"),
+    "trim_horror": ("horror", "step wood old paint"),
+}
+
+
 def grade(img):
     """Shared final grade: a touch of desaturation and no pure black/white."""
     f = img.astype(float)
@@ -3418,12 +5768,17 @@ def main():
     TEX_DIR.mkdir(parents=True, exist_ok=True)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     meta, images = [], []
+    ids = [t[0] for t in TEXTURES]
+    assert len(set(ids)) == len(ids) and set(ids) == set(META), set(ids) ^ set(META)
     for tid, name, cat, fn in TEXTURES:
         img = grade(fn())
         assert img.shape == (S, S, 3) and img.dtype == np.uint8, tid
         Image.fromarray(img, "RGB").save(TEX_DIR / f"{tid}.png")
         avg = "#%02x%02x%02x" % tuple(int(round(v)) for v in img.reshape(-1, 3).mean(0))
-        meta.append({"id": tid, "name": name, "category": cat, "avg": avg})
+        packs, tags = (v.split() for v in META[tid])
+        assert packs and set(packs) <= set(PACKS), tid
+        assert tags and all(t == t.lower() for t in tags), tid
+        meta.append({"id": tid, "name": name, "category": cat, "avg": avg, "packs": packs, "tags": tags})
         images.append((tid, img))
         sx, sy = seam_score(img)
         print(f"{tid:15s} {avg}  colours {len(np.unique(img.reshape(-1, 3), axis=0)):3d}"

@@ -6,6 +6,7 @@
 //        npm run art:models -- pistol     (only the listed weapon or pickup models)
 //        npm run art:models -- enemies    (only the enemies)
 //        npm run art:models -- players    (only the multiplayer player characters)
+//        npm run art:models -- bows       (only the bows; also crossbows, arrows, or one id like longbow)
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -32,6 +33,9 @@ const run = (cmd, args) => {
 };
 if (only !== 'enemies' && only !== 'players')
   run(blender, ['--background', '--factory-startup', '--python', 'tools/art/models.py', '--', 'tools/art/out/renders', ...(only ? [only] : [])]);
+if (only !== 'enemies' && only !== 'players')
+  run(blender, ['--background', '--factory-startup', '--python', 'tools/art/bows.py', '--', 'tools/art/out/renders', ...(only ? [only] : [])]);
 if (!only || only === 'enemies' || only === 'players')
   run(blender, ['--background', '--factory-startup', '--python', 'tools/art/enemies.py', '--', 'tools/art/out/enemies', ...(only ? [only] : [])]);
 run('python', ['tools/art/sprites.py', 'tools/art/out/renders', 'tools/art/out/enemies']);
+run('python', ['tools/art/bow_sprites.py', 'tools/art/out/renders']); // bows and crossbows (tools/art/bows.py), added after

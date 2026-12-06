@@ -260,3 +260,56 @@ test('hands: skin, gloves, sleeves, size and left hand in Game settings, kept wi
   expect(file.bytes).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
+
+/** Pixels of a vivid magenta (the test's hand colour) in a screenshot; nothing else in the game is that colour. */
+async function magenta(page: Page, png: Buffer): Promise<number> {
+  return page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext('2d')!;
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 110 && d[i] - d[i + 1] > 70 && d[i + 2] - d[i + 1] > 60) n++;
+    return n;
+  }, png.toString('base64'));
+}
+
+test('every weapon is held by hands that take the chosen colour, in the game', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors = collectErrors(page);
+  await arena(page, 'Hand colours');
+  const weapons = await page.evaluate(() => window.sfm.gameSettings().weapons && Object.keys(window.sfm.gameSettings().weapons));
+  expect(weapons).toHaveLength(28);
+  const view = page.getByTestId('play-view');
+
+  // With the usual skin there is no magenta on screen at all.
+  await play(page);
+  await page.evaluate(() => window.sfm.play.give('pistol'));
+  await page.evaluate(() => window.sfm.play.simulate({}, 1));
+  expect(await magenta(page, await view.screenshot())).toBe(0);
+  await page.evaluate(() => window.sfm.play.stop());
+
+  // Magenta hands: every weapon shows a good number of hand pixels in that colour.
+  await page.evaluate(() => window.sfm.setHands({ skin: '#e030d0' }));
+  await play(page);
+  const counts: Record<string, number> = {};
+  for (const w of weapons) {
+    const s = await page.evaluate((w) => {
+      window.sfm.play.give(w as never);
+      window.sfm.play.simulate({ weapon: w as never }, 0.05);
+      return window.sfm.play.simulate({}, 1.2);
+    }, w);
+    expect(s.viewFrame, w).toContain(`${w}/`);
+    const png = await view.screenshot();
+    if (['pistol', 'shotgun', 'longbow', 'crossbow', 'knife', 'rocket'].includes(w)) await view.screenshot({ path: `${SHOTS}/h-skin-${w}.png` });
+    counts[w] = await magenta(page, png);
+  }
+  const few = Object.entries(counts).filter(([, n]) => n < 300);
+  expect(few, JSON.stringify(counts)).toEqual([]);
+  expect(errors).toEqual([]);
+});

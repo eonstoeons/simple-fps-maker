@@ -5,7 +5,9 @@ sprites, and paints the effect sprites (bullet puffs, explosion, rocket) in code
 Everything here is original and made by this project. See ASSET_LICENSES.md.
 
 Run from the project root, after models.py and enemies.py:
-  python tools/art/sprites.py [renderDir] [enemyRenderDir]
+  python tools/art/sprites.py [renderDir] [enemyRenderDir] [--weapons-only]
+
+--weapons-only remakes the first-person frames and weapons.json and nothing else.
 
 Only what was rendered is remade. A weapon frame, pickup, wall item, decoration or story
 item without a render keeps the picture (and weapons.json entry) already in the project,
@@ -31,8 +33,10 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[2]
-RENDERS = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'tools' / 'art' / 'out' / 'renders'
-ENEMY_RENDERS = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / 'tools' / 'art' / 'out' / 'enemies'
+ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]
+WEAPONS_ONLY = '--weapons-only' in sys.argv
+RENDERS = Path(ARGS[0]) if len(ARGS) > 0 else ROOT / 'tools' / 'art' / 'out' / 'renders'
+ENEMY_RENDERS = Path(ARGS[1]) if len(ARGS) > 1 else ROOT / 'tools' / 'art' / 'out' / 'enemies'
 ENEMY_DIR = ROOT / 'src' / 'assets' / 'builtin' / 'enemies'
 WEAPON_DIR = ROOT / 'src' / 'assets' / 'builtin' / 'weapons'
 SPRITE_DIR = ROOT / 'src' / 'assets' / 'builtin' / 'sprites'
@@ -94,9 +98,121 @@ def save_png(im, path):
     im.save(path, optimize=True)
 
 
+# --------------------------------------------------------------------- first-person frames
+# Each first-person render comes with a body-part map (<name>_id.png, see render_with_ids in
+# models.py): the weapon in one flat colour, each part of the player's body in another. In
+# the game's picture the weapon keeps its colours (alpha 255) and the player's body is stored
+# as grey shading with a code in the alpha channel, which the game turns into colour (skin,
+# gloves, robot steel...) through a ramp: grey 0 the shadow colour, 128 the base, 255 the
+# highlight. Codes: 254 skin of the hand, 253 nail, 252 fingertip, 251 wrist (a glove's cuff),
+# 250 sleeve. The body's pixels are left out of the weapon's palette.
+
+BODY_IDS = {(255, 0, 0): 254, (0, 255, 0): 253, (0, 0, 255): 252, (255, 255, 0): 251, (255, 0, 255): 250, (0, 255, 255): 255}
+BODY_CODES = (254, 253, 252, 251, 250)
+TIE_ORDER = (253, 252, 254, 251, 250, 255)  # when two codes share an output pixel equally, the first wins
+# The body's grey: its brightness in the render, stretched the same way in every picture so
+# fully lit skin comes out near 235 and deep shadow near 30, then cut to 32 steps.
+GREY_LO, GREY_HI, GREY_GAMMA = 0.17, 0.85, 1.3
+GREY_STEPS = np.round(np.linspace(0, 255, 32)).astype(np.uint8)
+
+
+def body_codes(id_img):
+    """Each pixel's code from a body-part map: 0 empty, 255 weapon, 250-254 parts of the body."""
+    a = np.asarray(id_img.convert('RGBA'), dtype=np.int16)
+    code = np.zeros(a.shape[:2], np.uint8)
+    best = np.full(a.shape[:2], 10 ** 6)
+    vis = a[..., 3] >= 128
+    for col, c in BODY_IDS.items():
+        d = np.abs(a[..., :3] - np.array(col)).sum(-1)
+        m = vis & (d < best)
+        code[m] = c
+        best = np.where(m, d, best)
+    return code
+
+
+def body_grey(lum):
+    """Render brightness (0..1) -> the stored grey (32 steps)."""
+    g = 30 + np.clip((lum - GREY_LO) / (GREY_HI - GREY_LO), 0, None) ** GREY_GAMMA * 205
+    g = np.clip(g, 6, 250)
+    return GREY_STEPS[np.abs(g[..., None] - GREY_STEPS[None, None, :].astype(np.float64)).argmin(-1)]
+
+
+def finish_view(src, id_img, colors=72, threshold=110):
+    """A first-person render (twice the game's size) and its body-part map -> the game's picture
+    (BASE_W x BASE_H, RGBA as described above), uncropped."""
+    rgba = np.asarray(src.convert('RGBA'), dtype=np.float64) / 255
+    code = body_codes(id_img)
+    H, W = rgba.shape[0] // 2, rgba.shape[1] // 2
+    blk = lambda x: x.reshape(H, 2, W, 2, *x.shape[2:])
+    a = rgba[..., 3]
+    alpha = blk(a).mean(axis=(1, 3))
+    visible = alpha * 255 >= threshold
+    # The code of each output pixel: the most common among its four render pixels (empty ones aside).
+    cb = blk(code).reshape(H, 2, W, 2).transpose(0, 2, 1, 3).reshape(H, W, 4)
+    votes = np.stack([(cb == c).sum(-1) for c in TIE_ORDER], -1)
+    out_code = np.where(votes.max(-1) > 0, np.array(TIE_ORDER, np.uint8)[votes.argmax(-1)], 0).astype(np.uint8)
+    # A visible pixel the map missed (a thin edge) takes its neighbours' code, else the weapon's.
+    miss = visible & (out_code == 0)
+    if miss.any():
+        pad = np.pad(out_code, 1)
+        neigh = np.stack([pad[1 + dy:H + 1 + dy, 1 + dx:W + 1 + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1)], -1)
+        nv = np.stack([(neigh == c).sum(-1) for c in TIE_ORDER], -1)
+        fill = np.where(nv.max(-1) > 0, np.array(TIE_ORDER, np.uint8)[nv.argmax(-1)], 255)
+        out_code = np.where(miss, fill, out_code)
+    out_code = np.where(visible, out_code, 0)
+    body_px = np.isin(code, BODY_CODES)
+    # The weapon's colour: the premultiplied mean of the render pixels that are not the body.
+    wa = a * ~body_px
+    wsum = blk(wa).sum(axis=(1, 3))
+    wcol = blk(rgba[..., :3] * wa[..., None]).sum(axis=(1, 3)) / np.maximum(wsum, 1e-9)[..., None]
+    allcol = blk(rgba[..., :3] * a[..., None]).sum(axis=(1, 3)) / np.maximum(blk(a).sum(axis=(1, 3)), 1e-9)[..., None]
+    wcol = np.where((wsum > 1e-6)[..., None], wcol, allcol)
+    # The body's brightness: the mean of its render pixels.
+    lum = rgba[..., 0] * 0.299 + rgba[..., 1] * 0.587 + rgba[..., 2] * 0.114
+    ba = a * body_px
+    bsum = blk(ba).sum(axis=(1, 3))
+    blum = blk(lum * ba).sum(axis=(1, 3)) / np.maximum(bsum, 1e-9)
+    alum = (allcol * np.array([0.299, 0.587, 0.114])).sum(-1)
+    blum = np.where(bsum > 1e-6, blum, alum)
+    out = np.zeros((H, W, 4), np.uint8)
+    weapon = out_code == 255
+    if weapon.any():
+        px = np.clip(wcol[weapon] * 255 + 0.5, 0, 255).astype(np.uint8)
+        q = Image.fromarray(px.reshape(1, -1, 3), 'RGB').quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+        out[weapon, :3] = np.asarray(q.convert('RGB')).reshape(-1, 3)
+        out[weapon, 3] = 255
+    body = np.isin(out_code, BODY_CODES)
+    if body.any():
+        g = body_grey(blum[body])
+        out[body, 0] = out[body, 1] = out[body, 2] = g
+        out[body, 3] = out_code[body]
+    return Image.fromarray(out, 'RGBA')
+
+
+def ramp_colour(grey, stops):
+    """The game's colouring of body pixels: grey 0..255 through (shadow, base, highlight)."""
+    t = grey.astype(np.float64) / 255
+    s, b, h = (np.array(c, np.float64) for c in stops)
+    lo = s + (b - s) * np.clip(t / 0.5, 0, 1)[..., None]
+    hi = b + (h - b) * np.clip((t - 0.5) / 0.5, 0, 1)[..., None]
+    return np.where((t < 0.5)[..., None], lo, hi)
+
+
+def recolour_view(im, tones):
+    """What the game shows: tones maps each body code to its (shadow, base, highlight) ramp."""
+    arr = np.asarray(im.convert('RGBA')).copy()
+    a = arr[..., 3]
+    for c in BODY_CODES:
+        m = a == c
+        if m.any():
+            arr[m, :3] = np.clip(ramp_colour(arr[m, 0], tones[c]) + 0.5, 0, 255).astype(np.uint8)
+            arr[m, 3] = 255
+    return Image.fromarray(arr, 'RGBA')
+
+
 # --------------------------------------------------------------------- weapons
 # Only the frames that were rendered are remade; every other weapon picture keeps its
-# file and its entry in weapons.json.
+# file and its entry in weapons.json. Each render needs its body-part map (see above).
 
 meta_path = RENDERS / 'renders.json'
 meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
@@ -109,9 +225,12 @@ for name, frames in meta.get('view', {}).items():
         src_path = RENDERS / f'view_{name}_{frame}.png'
         if not src_path.exists():
             continue
-        src = Image.open(src_path).convert('RGBA')
-        small = src.resize((BASE_W, BASE_H), Image.Resampling.BOX)
-        small = quantize(harden(small), 72)
+        id_path = RENDERS / f'view_{name}_{frame}_id.png'
+        if not id_path.exists():
+            raise SystemExit(f'{name} {frame}: no body-part map ({id_path.name}); render it with tools/art/models.py')
+        small = finish_view(Image.open(src_path), Image.open(id_path))
+        if small.size != (BASE_W, BASE_H):
+            raise SystemExit(f'{name} {frame}: rendered at {small.size}, expected {(BASE_W, BASE_H)}')
         box = bbox(small)
         if box is None:
             raise SystemExit(f'{name} {frame} rendered empty')
@@ -132,6 +251,9 @@ for name, frames in meta.get('view', {}).items():
         if frame in ('idle', 'fire1', 'aim'):
             sheet_items.append(small)
 weapons_path.write_bytes((json.dumps(weapons, indent=1) + '\n').encode())
+if WEAPONS_ONLY:
+    print('SPRITES DONE (weapons only)', sum(len(f) for f in meta.get('view', {}).values()), 'frames')
+    sys.exit(0)
 
 # --------------------------------------------------------------------- pickups
 

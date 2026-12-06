@@ -742,7 +742,7 @@ def mix_pose(W0, W1, t):
 
 
 LEFT_SHOULDER = Vector((-0.15, 0.08, -0.45))
-RIGHT_FULL_ELBOW = Vector((0.42, -0.02, -0.05))
+RIGHT_FULL_ELBOW = Vector((0.34, -0.2, -0.12))  # out to the right and back past the cheek
 HOOK_BACK = Vector((1, -0.45, -0.1))  # the back of the drawing hand, in bow space
 
 
@@ -873,7 +873,7 @@ def render_bow(bid, meta):
         info[frame] = {'muzzle': muzzle}
         if aim is not None:
             info[frame]['aim'] = aim
-        render_to(f'view_{bid}_{frame}.png')
+        M.render_with_ids(os.path.join(OUT, f'view_{bid}_{frame}.png'))
         print(f'BOW {bid} {frame} muzzle {[round(v, 3) for v in muzzle]}' + (f' aim {[round(v, 3) for v in aim]}' if aim else ''))
     meta.setdefault(bid, {}).update(info)  # a partial run keeps the other frames
 
@@ -1309,7 +1309,9 @@ XBOWS = {
     'handxbow': dict(name='Compact crossbow', body=body_handxbow, prod_build=steel_prod, prod_m=STEEL_DARK, prod_y=0.2, prod_root=0.02, prod_phi=10,
                      prod_len=0.12, prod_k=k_const(2.6), prod_flex=lambda t: 1 - 0.5 * t, prod_w=(0.02, 0.012), prod_th=(0.008, 0.005), z_s=0.065,
                      nut_y=0.035, bolt_len=0.17, bolt_style='bolt_steel', string=STRING_DARK, string_r=0.0016, sight=((-0.005, 0.077), (0.19, 0.077)),
-                     cock='hook', one_hand=True),
+                     cock='hook', one_hand=True,
+                     # held further out while reloading, so the free hand is not right in front of the eye
+                     turns={'reload1': ((-0.01, 0.1, 0.01), (14, 2, -14)), 'reload2': ((-0.01, 0.09, -0.01), (12, 0, -10))}),
     'medievalxbow': dict(name='Medieval crossbow', body=body_medievalxbow, prod_build=medieval_prod, prod_y=0.47, prod_root=0.024, prod_phi=4,
                          prod_len=0.28, prod_k=k_const(1.0), prod_flex=lambda t: 1 - 0.4 * t, prod_w=(0.034, 0.016), prod_th=(0.012, 0.008), z_s=0.066,
                          nut_y=0.1, bolt_len=0.34, bolt_style='bolt_medieval', string=CORD, string_r=0.0028, sight=((0.06, 0.098), (0.46, 0.098)),
@@ -1451,7 +1453,7 @@ def xb_scene(xid, frame):
             if frame == 'reload1':
                 p = Vector((draw[0], draw[1], spec['z_s']))
                 hook_string(left, p, (1, 0, 0), (-0.25, -0.2, 1))
-                left.build(p + Vector((-0.18, -0.2, -0.2)), seed=1)
+                left.build(p + Vector((-0.2, -0.1, -0.3)), seed=1)
             else:
                 hold_bolt('L', root, *held)
         elif not one:
@@ -1473,7 +1475,7 @@ def render_xbow(xid, meta):
         info[frame] = {'muzzle': muzzle}
         if aim is not None:
             info[frame]['aim'] = aim
-        render_to(f'view_{xid}_{frame}.png')
+        M.render_with_ids(os.path.join(OUT, f'view_{xid}_{frame}.png'))
         print(f'XBOW {xid} {frame} muzzle {[round(v, 3) for v in muzzle]}' + (f' aim {[round(v, 3) for v in aim]}' if aim else ''))
     meta.setdefault(xid, {}).update(info)
 

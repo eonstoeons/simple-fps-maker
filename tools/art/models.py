@@ -8,8 +8,13 @@ downloaded models, no asset libraries, no reference images). Run with:
 [only] is a comma-separated list of ids, or family words: deco, doc, artifact, terminal,
 and for the environment packs: industrial, military, scifi, horror, lights, supplies,
 stations, or packs for all of those. A weapon's id makes all its first-person pictures;
-<weapon>_hip only the idle and firing ones, <weapon>_aim only the aim-down-sights ones,
-and 'aim' every weapon's sight pictures.
+<weapon>_hip only the idle, firing and reload ones, <weapon>_aim only the aim-down-sights
+ones, <weapon>_reload only the reload ones, and 'aim' every weapon's sight pictures.
+
+Each first-person render comes with a body-part map (<name>_id.png): flat colours saying
+which pixels are the weapon and which are the player's skin, nails, fingertips, wrist and
+sleeve. The hands are bare and neutral grey, so the game can colour them (skin tones,
+gloves, robot hands).
 
 It writes full-size renders to <outDir>; tools/art/sprites.py turns them into
 the game's pixel-art sprites. See ASSET_LICENSES.md.
@@ -58,6 +63,10 @@ if os.environ.get('SFM_GPU'):  # optional: SFM_GPU=1 renders on an NVIDIA card (
                 for d in _prefs.devices:
                     d.use = d.type == _kind
                 scene.cycles.device = 'GPU'
+                try:
+                    scene.cycles.denoising_use_gpu = True  # the denoiser on the card too (else it takes most of the time)
+                except AttributeError:
+                    pass
                 break
         except TypeError:
             continue
@@ -111,12 +120,49 @@ POLY_LIGHT = lambda: mat('polymer_light', (0.09, 0.09, 0.085), 0.0, 0.6)
 WOOD = lambda: mat('wood', (0.30, 0.135, 0.05), 0.0, 0.45)
 WOOD_DARK = lambda: mat('wood_dark', (0.17, 0.075, 0.03), 0.0, 0.5)
 STEEL = lambda: mat('steel', (0.62, 0.64, 0.67), 1.0, 0.18)
-GLOVE = lambda: mat('glove', (0.075, 0.06, 0.047), 0.0, 0.42, spec=0.5)  # leather back of the glove
-GLOVE_PALM = lambda: mat('glove_palm', (0.2, 0.15, 0.1), 0.0, 0.85, spec=0.25)  # suede palm and thumb pad
-GLOVE_PAD = lambda: mat('glove_pad', (0.042, 0.04, 0.038), 0.0, 0.36, spec=0.55)  # moulded knuckle pads, strap
-GLOVE_SEAM = lambda: mat('glove_seam', (0.3, 0.25, 0.18), 0.0, 0.6)  # stitching
-SLEEVE = lambda: mat('sleeve', (0.14, 0.15, 0.085), 0.0, 0.92)
-SLEEVE_DARK = lambda: mat('sleeve_dark', (0.075, 0.08, 0.045), 0.0, 0.95)
+# The player's hands and sleeves are drawn in neutral grey (shading only): the game colours
+# them at run time (skin, gloves, robot steel...) from the code each part gets in the
+# picture's alpha channel (HAND_CODES; see tools/art/sprites.py). Each code has its own
+# material, so the body-part map can be rendered by swapping materials.
+HAND_CODES = {'skin': 254, 'nail': 253, 'skin_tip': 252, 'skin_wrist': 251, 'sleeve': 250, 'sleeve_cuff': 250}
+
+
+def body_mat(name, grey, rough, spec, sss=0.0, bump=0.0, bump_scale=900.0):
+    """A neutral grey surface for a part of the player's body: skin (a little light under the
+    surface, a fine bumpy grain), nails, or the cloth of a sleeve."""
+    if name in MATS:
+        return MATS[name]
+    m = mat(name, (grey, grey, grey), 0.0, rough, spec=spec)
+    MATS[name] = m
+    nt = m.node_tree
+    b = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+    if sss:
+        try:
+            _input(b, 'Subsurface Weight', 'Subsurface').default_value = sss
+            _input(b, 'Subsurface Radius').default_value = (1.0, 1.0, 1.0)
+            _input(b, 'Subsurface Scale').default_value = 0.0025
+        except KeyError:
+            pass
+    if bump:
+        tc = nt.nodes.new('ShaderNodeTexCoord')
+        nz = nt.nodes.new('ShaderNodeTexNoise')
+        _input(nz, 'Scale').default_value = bump_scale
+        _input(nz, 'Detail').default_value = 4.0
+        bp = nt.nodes.new('ShaderNodeBump')
+        _input(bp, 'Strength').default_value = bump
+        _input(bp, 'Distance').default_value = 0.0003
+        nt.links.new(tc.outputs['Object'], _input(nz, 'Vector'))
+        nt.links.new(nz.outputs['Fac'], _input(bp, 'Height'))
+        nt.links.new(bp.outputs['Normal'], _input(b, 'Normal'))
+    return m
+
+
+SKIN = lambda: body_mat('skin', 0.5, 0.5, 0.32, sss=0.22, bump=0.12)  # hand, palm and fingers
+SKIN_TIP = lambda: body_mat('skin_tip', 0.5, 0.5, 0.32, sss=0.22, bump=0.12)  # the last segment of each finger and thumb
+SKIN_WRIST = lambda: body_mat('skin_wrist', 0.5, 0.5, 0.32, sss=0.22, bump=0.12)  # the wrist, where a glove's cuff would be
+NAIL = lambda: body_mat('nail', 0.62, 0.3, 0.5, sss=0.05)
+SLEEVE = lambda: body_mat('sleeve', 0.5, 0.92, 0.18, bump=0.25, bump_scale=420.0)
+SLEEVE_CUFF = lambda: body_mat('sleeve_cuff', 0.44, 0.94, 0.16, bump=0.25, bump_scale=420.0)
 OLIVE = lambda: mat('olive', (0.16, 0.18, 0.09), 0.1, 0.6)
 RED = lambda: mat('warhead_red', (0.5, 0.05, 0.03), 0.2, 0.4)
 BRASS = lambda: mat('brass', (0.6, 0.42, 0.12), 1.0, 0.3)
@@ -559,13 +605,42 @@ def palm_point(u, v, w, cup=0.0):
     hw = _lerp(0.027, 0.0405, _smooth(t * 1.25))
     x = u * hw
     y = _lerp(-0.008, knuckle_y(x) + 0.002, t)
-    back = _lerp(0.0105, 0.0115, t) + 0.004 * (1 - u * u)
+    # The back of the hand slopes down a little from the wrist to the knuckles, domed across, thinner on the little finger's side.
+    back = _lerp(0.0138, 0.0098, max(0.0, t) ** 1.1) + 0.003 * (1 - u * u) - 0.002 * max(0.0, u) ** 2
     thenar = 0.006 * _smooth(-u * 1.4) * math.exp(-(((t - 0.3) / 0.3) ** 2))
     hypo = 0.0035 * _smooth(u * 1.6 - 0.3) * math.exp(-(((t - 0.4) / 0.35) ** 2))
     front = -_lerp(0.0125, 0.0115, t) - thenar - hypo
     z = _lerp(front, back, (w + 1) / 2)
     z -= cup * u * u * hw * (0.4 + 0.6 * t)
     return Vector((x, y, z))
+
+
+def palm_geo(G, cup, n=2.5, rings=26, seg=40):
+    """The palm and the back of the hand as one rounded body: each cross-section a rounded
+    rectangle (a superellipse) between palm_point's palm side and back, closed with rounded ends."""
+    def section(v, k):
+        out = []
+        for j in range(seg):
+            a = math.tau * j / seg
+            c, sn = math.cos(a), math.sin(a)
+            u = math.copysign(abs(c) ** (2 / n), c) * k
+            w = math.copysign(abs(sn) ** (2 / n), sn) * k
+            out.append(G @ palm_point(u, v, w, cup))
+        return out
+
+    vs = [-1.0 - 0.06 * math.sin(math.pi / 2 * (1 - i / 4)) for i in range(4)] + [-1 + 2 * i / rings for i in range(rings + 1)] +          [1.0 + 0.05 * math.sin(math.pi / 2 * i / 5) for i in range(1, 6)]
+    ks = [math.cos(math.pi / 2 * (1 - i / 4) * 0.9) for i in range(4)] + [1.0] * (rings + 1) + [math.cos(math.pi / 2 * i / 5 * 0.9) for i in range(1, 6)]
+    verts, faces = [], []
+    for v, k in zip(vs, ks):
+        verts += section(v, k)
+    nr = len(vs)
+    for i in range(nr - 1):
+        for j in range(seg):
+            a, b = i * seg + j, i * seg + (j + 1) % seg
+            faces.append((a, b, b + seg, a + seg))
+    faces.append(tuple(range(seg)))
+    faces.append(tuple(range((nr - 1) * seg, nr * seg)))
+    return verts, faces
 
 
 def sleeve_folds(seed):
@@ -595,6 +670,203 @@ def sleeve_folds(seed):
         return f
 
     return off
+
+
+def subdivided(verts, faces, levels):
+    """Points and faces of a mesh after `levels` of smooth subdivision."""
+    if not levels:
+        return verts, faces
+    me = bpy.data.meshes.new('tmp_sub')
+    me.from_pydata([tuple(v) for v in verts], [], [tuple(f) for f in faces])
+    ob = bpy.data.objects.new('tmp_sub', me)
+    COLL.objects.link(ob)
+    mod = ob.modifiers.new('subsurf', 'SUBSURF')
+    mod.levels = mod.render_levels = levels
+    bpy.context.view_layer.update()
+    ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    m2 = ev.to_mesh()
+    out = ([v.co.copy() for v in m2.vertices], [tuple(p.vertices) for p in m2.polygons])
+    ev.to_mesh_clear()
+    bpy.data.objects.remove(ob, do_unlink=True)
+    bpy.data.meshes.remove(me)
+    return out
+
+
+def melted(parts, voxel=0.0006, smooth=(0.9, 10)):
+    """One smooth skin over overlapping closed parts [(points, faces)]: joined, rebuilt on a fine
+    voxel grid (so they become one surface, meeting in soft folds instead of seams) and smoothed."""
+    verts, faces = [], []
+    for v, f in parts:
+        off = len(verts)
+        verts += [tuple(x) for x in v]
+        faces += [tuple(i + off for i in face) for face in f]
+    me = bpy.data.meshes.new('tmp_melt')
+    me.from_pydata(verts, [], faces)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new('tmp_melt', me)
+    COLL.objects.link(ob)
+    rm = ob.modifiers.new('remesh', 'REMESH')
+    rm.mode = 'VOXEL'
+    rm.voxel_size = voxel
+    rm.adaptivity = 0.0
+    rm.use_smooth_shade = True
+    sm = ob.modifiers.new('smooth', 'SMOOTH')
+    sm.factor, sm.iterations = smooth
+    bpy.context.view_layer.update()
+    out = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(ob, do_unlink=True)
+    bpy.data.meshes.remove(me)
+    return out
+
+
+class Chain:
+    """A finger or thumb as one smooth tube of skin along its bent joints: a little wider at each
+    joint, flatter on the back, a fleshy pad under each segment, a crease across the palm side of
+    each joint, the knuckle standing out on the back as the joint bends, and a rounded tip with a
+    nail. segs: [(frame, length)] in hand space, each frame at its joint (+Y along the segment,
+    +Z the back of the finger); radii: [(r0, r1)] for each segment. The last segment is the tip
+    (its skin has a material of its own: a fingerless glove leaves it bare)."""
+
+    def __init__(self, segs, radii, knuckle=0.3, back=0.8, tip_back=0.7):
+        self.frames = [f for f, _ in segs]
+        self.lens = [l for _, l in segs]
+        self.radii = radii
+        self.starts = []
+        s = 0.0
+        for _, l in segs:
+            self.starts.append(s)
+            s += l
+        self.end = s
+        self.quats = [f.to_quaternion() for f in self.frames]
+        self.joints = self.starts[1:]
+        self.bend = [self.quats[j].rotation_difference(self.quats[j + 1]).angle for j in range(len(segs) - 1)]
+        self.win = [1.25 * radii[j + 1][0] for j in range(len(segs) - 1)]
+        self.tip_len = radii[-1][1] * 0.95
+        self.knuckle, self.back, self.tip_back = knuckle, back, tip_back
+
+    def seg(self, s):
+        k = 0
+        while k + 1 < len(self.starts) and s >= self.starts[k + 1]:
+            k += 1
+        return k
+
+    def frame_at(self, s):
+        """A ring's centre (on its segment's axis) and turn (blended smoothly across each joint)."""
+        k = self.seg(s)
+        p = self.frames[k] @ Vector((0, s - self.starts[k], 0))
+        q = self.quats[k]
+        for j, sj in enumerate(self.joints):
+            w = self.win[j]
+            if abs(s - sj) < w:
+                q = self.quats[j].slerp(self.quats[j + 1], _smooth((s - sj + w) / (2 * w)))
+        return p, q.to_matrix()
+
+    def offset(self, th, s):
+        """Where the skin is at angle th round the ring at s (x across, z towards the back)."""
+        sc = min(s, self.end)
+        k = self.seg(sc)
+        r0, r1 = self.radii[k]
+        t = max(0.0, min(1.0, (sc - self.starts[k]) / self.lens[k]))
+        r = _lerp(r0, r1, t)
+        for sj in self.joints:
+            r *= 1 + 0.035 * math.exp(-((sc - sj) / (1.1 * r0)) ** 2)
+        c, sn = math.cos(th), math.sin(th)
+        last = k == len(self.lens) - 1
+        if sn >= 0:
+            zf = self.tip_back if last else self.back
+        else:  # a fleshy pad under each segment, the tip's the fullest
+            pad = math.exp(-((t - (0.6 if last else 0.5)) / 0.3) ** 2)
+            zf = 0.86 + (0.14 if last else 0.08) * pad
+        x, z = r * c, r * sn * zf
+        extra = 0.0
+        for j, sj in enumerate(self.joints):
+            d = s - sj
+            extra += self.knuckle * r * math.sin(self.bend[j] / 2) * math.exp(-(d / (0.7 * r)) ** 2) * max(0.0, sn) ** 3
+            extra -= 0.13 * r * math.exp(-(d / (0.12 * r)) ** 2) * max(0.0, -sn) ** 2
+        f = math.sqrt(max(0.0, 1 - ((s - self.end) / self.tip_len) ** 2)) if s > self.end else 1.0
+        rr = math.hypot(x, z) or 1e-9
+        k2 = (1 + extra / rr) * f
+        return x * k2, z * k2
+
+    def point(self, s, th, lift=0.0, frame=None):
+        p, Rm = frame or self.frame_at(s)
+        x, z = self.offset(th, s)
+        if lift:
+            n = math.hypot(x, z) or 1e-9
+            x, z = x + x / n * lift, z + z / n * lift
+        return p + Rm @ Vector((x, 0, z))
+
+    def stations(self):
+        ss = list(self.joints) + [self.end]
+        s = 0.0
+        while s < self.end:
+            ss.append(s)
+            near = any(abs(s - sj) < 1.4 * w for sj, w in zip(self.joints, self.win))
+            s += 0.0007 if near else 0.0015
+        ss += [self.end + self.tip_len * math.sin(math.pi / 2 * k / 8) for k in range(1, 8)]
+        return sorted(set(round(v, 7) for v in ss))
+
+    def geo(self, G, seg=20, s_to=None):
+        """Points, faces and each face's material (0 skin, 1 the tip segment's skin); with s_to,
+        only the piece up to there, closed flat (the root of a finger, melted into the palm)."""
+        ss = self.stations()
+        if s_to is not None:
+            ss = [s for s in ss if s < s_to - 1e-6] + [s_to]
+        verts = [G @ self.frame_at(ss[0])[0]]
+        for s in ss:
+            fr = self.frame_at(s)
+            for k in range(seg):
+                verts.append(G @ self.point(s, math.tau * k / seg, frame=fr))
+        verts.append(G @ (self.frame_at(ss[-1])[0] if s_to is not None else self.frame_at(self.end + self.tip_len)[0]))
+        n, last = len(ss), len(verts) - 1
+        faces = [(0, 1 + (k + 1) % seg, 1 + k) for k in range(seg)]
+        mats = [0] * seg
+        dip = self.joints[-1]
+        for i in range(n - 1):
+            m = 1 if ss[i] >= dip - 1e-7 else 0
+            for k in range(seg):
+                a, b = 1 + i * seg + k, 1 + i * seg + (k + 1) % seg
+                faces.append((a, b, b + seg, a + seg))
+                mats.append(m)
+        base = 1 + (n - 1) * seg
+        faces += [(base + k, base + (k + 1) % seg, last) for k in range(seg)]
+        mats += [1] * seg
+        return verts, faces, mats
+
+    def nail_geo(self, G, nu=6, nv=8, half=50, lift=0.00045, sink=0.0003):
+        """A nail: a thin curved plate on the back of the tip segment, its root and free edge rounded."""
+        L, S0 = self.lens[-1], self.starts[-1]
+        a = math.radians(half)
+
+        def grid(off):
+            pts = []
+            for j in range(nv + 1):
+                for i in range(nu + 1):
+                    u = -1 + 2 * i / nu
+                    t0 = S0 + L * (0.36 + 0.12 * u * u)
+                    t1 = self.end + self.tip_len * (0.32 - 0.4 * u ** 4)
+                    s = _lerp(t0, t1, j / nv)
+                    pts.append(G @ self.point(s, math.pi / 2 + u * a, off))
+            return pts
+
+        top, bot = grid(lift), grid(-sink)
+        verts, nb, W = top + bot, len(top), nu + 1
+        faces = []
+        for j in range(nv):
+            for i in range(nu):
+                a0 = j * W + i
+                faces.append((a0, a0 + 1, a0 + W + 1, a0 + W))
+                faces.append((nb + a0, nb + a0 + W, nb + a0 + W + 1, nb + a0 + 1))
+        ring = [(0, i) for i in range(nu)] + [(j, nu) for j in range(nv)] + [(nv, i) for i in range(nu, 0, -1)] + [(j, 0) for j in range(nv, 0, -1)]
+        idx = [j * W + i for j, i in ring]
+        for k in range(len(idx)):
+            p0, p1 = idx[k], idx[(k + 1) % len(idx)]
+            faces.append((p0, p1, nb + p1, nb + p0))
+        return verts, faces
 
 
 class Hand:
@@ -822,19 +1094,17 @@ class Hand:
         return caps
 
     # ---- building
-    def back_z(self, x, y):
-        """Height of the back of the hand at (x, y), from the palm cage."""
-        t = max(0.0, min(1.0, (y + 0.008) / (knuckle_y(x) + 0.01)))
-        hw = _lerp(0.027, 0.0405, _smooth(t * 1.25))
-        return palm_point(max(-1.0, min(1.0, x / hw)), 2 * t - 1, 1, self.cup).z
+    def finger_chain(self, i):
+        """Finger i as a Chain: a short piece inside the palm, then its three segments."""
+        (mx, my, mz), splay, lens, r = FINGERS[i]
+        fr = self.finger_frames(i)
+        B = _tr(mx, my, mz) @ _rz(-(splay + self.spread[i])) @ _tr(0, -0.02, 0)
+        return Chain([(B, 0.02)] + [(fr[k], lens[k]) for k in range(3)], [(r * 1.02, r)] + list(self.finger_radii(i)))
 
-    def knuckle_point(self, u, v, w):
-        x0, x1 = FINGERS[0][0][0] - 0.008, FINGERS[3][0][0] + 0.007
-        x = _lerp(x0, x1, (u + 1) / 2)
-        y = knuckle_y(x) - 0.006 + v * 0.0075
-        bumps = sum(math.exp(-(((x - f[0][0]) / 0.0065) ** 2)) for f in FINGERS)
-        z = self.back_z(x, y) - 0.0045 + (w + 1) / 2 * (0.0068 + 0.0018 * bumps) * (1 - 0.3 * v * v)
-        return Vector((x, y, z))
+    def thumb_chain(self):
+        tf = self.thumb_frames()
+        segs = [(tf[0] @ _tr(0, -0.004, 0), THUMB_LEN[0] + 0.004), (tf[1], THUMB_LEN[1]), (tf[2], THUMB_LEN[2])]
+        return Chain(segs, list(self.thumb_radii()), knuckle=0.25, back=0.78, tip_back=0.64)
 
     def obstacle(self):
         return Obstacles(self.objects, self.parent)
@@ -846,41 +1116,14 @@ class Hand:
         return ob
 
     def build(self, elbow, sleeve_extra=0.22, seed=1):
+        """A bare hand in neutral grey: the body of the hand (palm, knuckles, the ball of the thumb,
+        the roots of the fingers, the wrist) melted into one skin, the thumb and four fingers with
+        nails, and a sleeve with a hemmed cuff and folds. Each part's material says what it is
+        (HAND_CODES): the game colours them."""
         M = self.M
-        # Palm and back of the hand: a cage smoothed by subdivision, suede on the palm side.
-        verts, faces, centres = cage_geo(lambda u, v, w: M @ palm_point(u, v, w, self.cup), cuts=3)
-        palm = self._add('palm', (verts, faces), [GLOVE(), GLOVE_PALM()], 2, [1 if c.z < -0.75 else 0 for c in centres])
-        # The thumb: a padded base round its metacarpal, two segments, a suede pad on the tip.
-        tf = self.thumb_frames()
-        lens, radii = THUMB_LEN, self.thumb_radii()
-        self._add('thumb_base', blob_geo(M @ tf[0] @ _tr(0.002, THUMB_LEN[0] * 0.45, -0.001), 0.0175, 0.029, 0.0135), GLOVE(), 1)
-        for k in (1, 2):
-            self._add(f'thumb{k}', capsule_geo(M @ tf[k], lens[k], *radii[k], flat=0.84, knuckle=0.12), GLOVE())
-        self._add('thumb_pad', blob_geo(M @ tf[2] @ _tr(0, lens[2] * 0.5, -radii[2][0] * 0.42), radii[2][0] * 0.78, lens[2] * 0.48, radii[2][0] * 0.5), GLOVE_PALM())
-        # Fingers: three segments each, knuckle bumps, a moulded pad on the knuckle and the first segment.
-        for i, ((mx, my, mz), _, lens_f, r) in enumerate(FINGERS):
-            fr = self.finger_frames(i)
-            rad = self.finger_radii(i)
-            for k in range(3):
-                self._add(f'finger{i}_{k}', capsule_geo(M @ fr[k], lens_f[k], *rad[k], knuckle=0.0 if k == 0 else 0.16), GLOVE())
-            self._add(f'finger{i}_pad', cage_geo(lambda u, v, w: M @ fr[0] @ Vector((u * r * 0.72, lens_f[0] * (0.5 + 0.3 * v), r * (0.62 + 0.26 * (w + 1) / 2) * (1 - 0.25 * u * u))), cuts=1), GLOVE_PAD(), 2)
-        # A moulded guard across the four knuckles, one piece with a bump over each.
-        self._add('knuckle_guard', cage_geo(lambda u, v, w: M @ self.knuckle_point(u, v, w), cuts=5), GLOVE_PAD(), 2)
-        # Stitching: three lines down the back of the hand, draped on the palm's surface.
-        bpy.context.view_layer.update()
-        surf = Obstacles([palm], self.parent)
-        down = (M.to_3x3() @ Vector((0, 0, -1))).normalized()
-        for k, (x0, x1) in enumerate(((-0.019, -0.013), (0.0, 0.0), (0.019, 0.012))):
-            pts = []
-            for j in range(9):
-                t = j / 8
-                p = M @ Vector((_lerp(x1, x0, t), _lerp(0.012, knuckle_y(x0) - 0.024, t), 0.05))
-                hit = surf.ray(p, down)
-                if hit:
-                    pts.append(hit[0] - down * 0.0003)
-            if len(pts) > 2:
-                self._add(f'seam{k}', tube_geo(pts, 0.00075), GLOVE_SEAM())
-        # The forearm: wrist, the glove's cuff and strap, then the sleeve to the elbow and beyond.
+        skin, tip = SKIN(), SKIN_TIP()
+        chains = [('thumb', self.thumb_chain())] + [(f'finger{i}', self.finger_chain(i)) for i in range(4)]
+        # The forearm runs from the wrist towards the elbow.
         e = M.inverted() @ Vector(elbow)
         yf = (-e).normalized()
         zf = Vector((0, 0, 1))
@@ -888,25 +1131,72 @@ class Hand:
         Fa = Matrix((yf.cross(zf), yf, zf)).transposed().to_4x4()
         G = M @ Fa
         self.wrist_bend = math.degrees(yf.angle(Vector((0, 1, 0))))
-        self._add('wrist', loft_geo(G, [(0.018, 0.025, 0.019, None), (0.006, 0.0275, 0.0205, None), (-0.01, 0.0285, 0.022, None), (-0.03, 0.031, 0.0245, None)]), GLOVE(), 1)
-        cuff = [(-0.012, 0.0315, 0.025), (-0.03, 0.0335, 0.027), (-0.048, 0.0355, 0.029), (-0.06, 0.037, 0.0305), (-0.064, 0.0378, 0.0312), (-0.0665, 0.0358, 0.0292)]
-        self._add('gauntlet', loft_geo(G, [(s, rx, rz, None) for s, rx, rz in cuff]), GLOVE(), 1)
-        self._add('gauntlet_rim', loft_geo(G, [(-0.0605, 0.0381, 0.0316, None), (-0.0635, 0.0386, 0.0321, None)]), GLOVE_SEAM(), 1)
-        strap = [(-0.024, 0.0335, 0.027), (-0.026, 0.0352, 0.0287), (-0.04, 0.0365, 0.03), (-0.042, 0.0348, 0.0283)]
-        self._add('strap', loft_geo(G, [(s, rx, rz, None) for s, rx, rz in strap]), GLOVE_PAD(), 1)
-        tab = G @ _tr(-0.006, -0.033, 0.0305) @ _rx(-6)
-        self._add('strap_tab', cage_geo(lambda u, v, w: tab @ Vector((u * 0.016, v * 0.0085, w * 0.0022 - 0.0012 * u * u)), cuts=1), GLOVE_PAD(), 2)
+
+        def ulna(th, s):  # the knob of the wrist bone on the little finger's side
+            d = math.atan2(math.sin(th - R(145)), math.cos(th - R(145)))
+            return 0.0016 * math.exp(-((s + 0.016) / 0.008) ** 2) * math.exp(-(d / 0.5) ** 2)
+
+        wrist = [(0.01, 0.0236, 0.0138), (0.0, 0.0254, 0.0158), (-0.012, 0.0266, 0.0172), (-0.024, 0.0276, 0.0182), (-0.038, 0.0289, 0.0196),
+                 (-0.052, 0.0302, 0.021), (-0.066, 0.0315, 0.0224), (-0.082, 0.0328, 0.0236)]
+        wrist = subdivided(*loft_geo(G, [(s, rx, rz, ulna) for s, rx, rz in wrist], seg=40), 1)
+        # The body of the hand.
+        body = [palm_geo(M, self.cup)]
+        for i, ((mx, my, mz), splay, _, r) in enumerate(FINGERS):
+            # The head of each hand bone: a knuckle that stands out on the back as its finger bends.
+            flex = math.sin(R(max(0.0, min(90.0, self.fingers[i][0]))))
+            K = _tr(mx, my - 0.007 + 0.002 * flex, mz + 0.004 + 0.003 * flex) @ _rz(-(splay + self.spread[i]))
+            body.append(blob_geo(M @ K, r * 0.78, 0.011, r * 0.72, seg=24, rings=14))
+        tf = self.thumb_frames()
+        body.append(blob_geo(M @ tf[0] @ _tr(0.002, THUMB_LEN[0] * 0.45, -0.001), 0.0172, 0.029, 0.0132, seg=28, rings=16))  # the ball of the thumb
+        body.append(blob_geo(M @ _tr(-0.001, 0.079, -0.0068), 0.031, 0.0105, 0.0062, seg=28, rings=14))  # the pad across the base of the fingers
+        # The web between the thumb and the index finger.
+        a = (tf[0] @ Vector((0, THUMB_LEN[0] * 0.8, 0.002))).to_3d()
+        b = Vector((FINGERS[0][0][0] + 0.004, FINGERS[0][0][1] - 0.022, 0.001))
+        yw = (b - a).normalized()
+        zw = Vector((0, 0, 1))
+        zw = (zw - zw.dot(yw) * yw).normalized()
+        W = Matrix.Translation((a + b) / 2) @ Matrix((yw.cross(zw), yw, zw)).transposed().to_4x4()
+        body.append(blob_geo(M @ W, 0.0075, (b - a).length * 0.5, 0.0085, seg=24, rings=14))
+        for nm, ch in chains:  # the roots of the thumb and fingers, so they grow out of the hand
+            body.append(ch.geo(M, seg=28, s_to=ch.joints[0] + (0.003 if nm == 'thumb' else 0.007))[:2])
+        me = melted(body + [wrist[:2]])
+        # Its skin is the hand's, or the wrist's (where a glove's cuff would be): whichever part it lies nearest.
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bm.faces.ensure_lookup_table()
+        near_wrist = BVHTree.FromPolygons([Vector(v) for v in wrist[0]], wrist[1])
+        vs, fs = [], []
+        for v, f in body:
+            off = len(vs)
+            vs += [Vector(x) for x in v]
+            fs += [tuple(i + off for i in face) for face in f]
+        near_body = BVHTree.FromPolygons(vs, fs)
+        for f in bm.faces:
+            c = f.calc_center_median()
+            f.material_index = 1 if near_wrist.find_nearest(c)[3] < near_body.find_nearest(c)[3] else 0
+            f.smooth = True
+        bm.to_mesh(me)
+        bm.free()
+        ob = link(f'{self.name}_body', me, skin, self.parent, (0, 0, 0), (0, 0, 0))
+        ob.data.materials.append(SKIN_WRIST())
+        self.objects.append(ob)
+        for nm, ch in chains:
+            v, f, m = ch.geo(M)
+            self._add(nm, (v, f), [skin, tip], 0, m)
+            self._add(f'{nm}_nail', ch.nail_geo(M), NAIL())
+        # The sleeve: a hemmed cuff just above the wrist, then folds to the elbow and beyond.
+        cuff = [(-0.0535, 0.0316, 0.0228), (-0.0552, 0.0346, 0.0258), (-0.0585, 0.0362, 0.0274), (-0.066, 0.0368, 0.028), (-0.073, 0.0366, 0.0278),
+                (-0.0755, 0.0358, 0.027)]
+        self._add('sleeve_cuff', loft_geo(G, [(s, rx, rz, None) for s, rx, rz in cuff], seg=28), SLEEVE_CUFF(), 1)
         length = e.length + sleeve_extra
-        rings = [(-0.052, 0.04, 0.034, None), (-0.056, 0.0445, 0.0385, None), (-0.064, 0.0455, 0.0395, None), (-0.074, 0.0445, 0.0385, None)]
-        self._add('sleeve_cuff', loft_geo(G, rings, seg=28), SLEEVE_DARK(), 1)
         folds = sleeve_folds(seed)
         rings = []
-        s = -0.07
+        s = -0.072
         while s > -length:
-            t = min(1.0, -s / 0.4)
-            rings.append((s, _lerp(0.044, 0.058, t), _lerp(0.038, 0.051, t), folds))
+            t = min(1.0, (-s - 0.07) / 0.33)
+            rings.append((s, _lerp(0.0362, 0.05, _smooth(t)), _lerp(0.0276, 0.043, _smooth(t)), folds))
             s -= 0.0035 if s > -0.36 else 0.03
-        rings.append((-length, 0.058, 0.051, folds))
+        rings.append((-length, 0.05, 0.043, folds))
         self._add('sleeve', loft_geo(G, rings, seg=28), SLEEVE(), 1)
         return self
 
@@ -1336,7 +1626,7 @@ def bar(parent, a, b, w, h, m, name):
     return box(parent, (w, d.length + h, h), (a + b) / 2, (math.degrees(math.atan2(d.z, d.y)), 0, 0), m, bev=0.0015, name=name)
 
 
-def view_parts(name, root):
+def view_parts(name, root, parts=None):
     """Parts only the first-person view needs: an open trigger guard with a trigger the finger
     can rest on (the pickups keep their simpler shapes), and the minigun's front handle."""
     guards = {
@@ -1369,6 +1659,13 @@ def view_parts(name, root):
         box(root, (0.026, 0.05, 0.036), (-0.064, 0.075, -0.004), m=GUNMETAL(), bev=0.005, name='side_mount')
         cyl(root, 0.0145, 0.1, (-0.125, 0.075, -0.004), m=POLY(), seg=18, bev=0.003, name='side_handle', axis='X')
         cyl(root, 0.0175, 0.01, (-0.177, 0.075, -0.004), m=POLY(), seg=18, bev=0.003, name='side_handle_cap', axis='X')
+    if name == 'rifle' and parts is not None:
+        # A charging handle on the left of the receiver, in a slot, for the reload.
+        box(root, (0.002, 0.08, 0.008), (-0.0185, 0.12, 0.042), m=mat('bore', (0.005, 0.005, 0.005), 0.0, 1.0), bev=0, name='charger_slot')
+        ch = empty('charger', root, (-0.018, 0.155, 0.042))
+        cyl(ch, 0.006, 0.03, (-0.015, 0, 0), m=BLUED(), seg=14, bev=0.0015, name='charger_rod', axis='X')
+        cyl(ch, 0.0085, 0.01, (-0.032, 0, 0), m=POLY(), seg=16, bev=0.002, name='charger_knob', axis='X')
+        parts['charger'] = ch
 
 
 def aim_parts(name, root, parts):
@@ -1412,7 +1709,9 @@ def aim_parts(name, root, parts):
 # of the hand (axis, degrees), parent: a moving part the hand follows (the shotgun's pump).
 HOLDS = {
     'knife': [
-        dict(side='R', hug=0, at=(0, 0, -0.004), up=(0, 0, 1), back=(1, -0.15, 0), elbow=(0.06, -0.26, -0.24), thumb='fist', cup=0.35),
+        # A fist round the handle, the blade up out of it; the forearm comes up from the lower right
+        # (its elbow given in the camera's space), so the knife is held out in front, ready to stab or slash.
+        dict(side='R', hug=0, at=(0, 0, -0.004), up=(0, 0, 1), back=(1, -0.15, 0), elbow=(0.3, 0.02, -0.42), view_elbow=True, thumb='fist', cup=0.35),
     ],
     'pistol': [
         dict(side='R', hug=0, at=(0, -0.017, -0.031), up=(0, 0.131, 0.991), back=(1, -0.3, 0), elbow=(0.08, -0.3, -0.22),
@@ -1555,8 +1854,9 @@ VIEW_SCALE = {
 FRAMES = {
     'knife': {
         'idle': ((0, 0, 0), (0, 0, 0), False, None),
-        'fire1': ((-0.04, 0.05, 0.02), (-25, 0, 25), False, None),
-        'fire2': ((-0.07, 0.06, 0.0), (-40, 0, 40), False, None),
+        # the slash: across to the left, kept high enough that the hand stays in the picture
+        'fire1': ((-0.05, 0.05, 0.06), (-20, 0, 25), False, None),
+        'fire2': ((-0.1, 0.06, 0.07), (-32, 0, 40), False, None),
     },
     'pistol': {
         'idle': ((0, 0, 0), (0, 0, 0), False, None),
@@ -1674,6 +1974,281 @@ AIM = {
 }
 
 
+# --------------------------------------------------------------------- reloads
+# Reload frames (reload1, reload2, ...): the weapon moved and turned as it is reloaded, its moving
+# parts placed (the magazine out, the slide back, a fresh shell or rocket in the hand) and the
+# hands doing the work. Parts only these frames need come from reload_parts. Each frame gives
+#   off, rot: the weapon's offset and turn (degrees), as in FRAMES
+#   set: the parts moved, shown or hidden (see pose_parts)
+#   holds: the hands, as in HOLDS, with their elbows in the camera's space
+# Parts that only some frames show (they start hidden):
+SOMETIMES = ('shells', 'load_shell', 'new_rocket', 'new_belt', 'speedloader', 'new_shells')
+
+
+def regroup(root, parts, key, names, loc=(0, 0, 0)):
+    """Gather the weapon's pieces called `names` (a name ending in * : every name it starts) under a
+    new empty, so they move as one part."""
+    grp = empty(key, root, loc)
+    bpy.context.view_layer.update()
+
+    def wanted(nm):
+        return any(nm.startswith(n[:-1]) if n.endswith('*') else nm.split('.')[0] == n for n in names)
+
+    for ob in list(root.children):
+        if ob is not grp and wanted(ob.name):
+            mw = ob.matrix_world.copy()
+            ob.parent = grp
+            ob.matrix_world = mw
+    parts[key] = grp
+    return grp
+
+
+def cartridge(parent, loc, r, length, axis='Y', case=None, tip=None, name='round'):
+    """A cartridge along `axis`: brass case, and a bullet (or a shotshell's hull) at the + end."""
+    d = Vector({'X': (1, 0, 0), 'Y': (0, 1, 0), 'Z': (0, 0, 1)}[axis])
+    c = Vector(loc)
+    cyl(parent, r, length * 0.62, tuple(c - d * length * 0.19), m=(case or BRASS)(), seg=14, name=f'{name}_case', axis=axis)
+    cyl(parent, r * 0.92, length * 0.38, tuple(c + d * length * 0.31), m=(tip or BRASS)(), r2=r * 0.55, seg=14, name=f'{name}_tip', axis=axis)
+
+
+def reload_parts(name, root, parts):
+    """The parts the reload frames move or show (the other pictures and the pickups keep their shapes)."""
+    up = Vector((0, math.sin(R(12)), math.cos(R(12))))
+    if name == 'pistol':
+        # The magazine: its base plate and a body (inside the grip until it comes out) topped by a round.
+        mag = regroup(root, parts, 'mag', ('mag_base',))
+        base = Vector((0, -0.022, -0.076))
+        box(mag, (0.02, 0.03, 0.1), tuple(base + up * 0.052), (-12, 0, 0), BLUED(), bev=0.002, name='mag_body')
+        cyl(mag, 0.0045, 0.018, tuple(base + up * 0.104 + Vector((0, 0.004, 0))), m=BRASS(), seg=12, name='mag_round')
+    elif name in ('rifle', 'smg'):
+        regroup(root, parts, 'mag', ('magazine', 'mag_base'))
+        if name == 'smg':
+            regroup(root, parts, 'cocker', ('cocking_handle',))
+    elif name == 'shotgun':
+        # A shell for the loading port under the receiver.
+        sh = empty('load_shell', root, (0, 0.0, -0.016))
+        cyl(sh, 0.0108, 0.052, (0, 0.02, 0), m=SHELL(), seg=16, name='load_shell_hull')
+        cyl(sh, 0.0113, 0.012, (0, -0.012, 0), m=BRASS(), seg=16, name='load_shell_base')
+        parts['load_shell'] = sh
+    elif name == 'rocket':
+        # The rocket in the tube's mouth (hidden while a fresh one goes in), and the fresh one.
+        regroup(root, parts, 'warhead_in', ('warhead',))
+        rk = empty('new_rocket', root, (0, 0.6, 0.06))
+        cyl(rk, 0.03, 0.26, (0, -0.1, 0), m=mat('rocket_body', (0.12, 0.13, 0.1), 0.3, 0.5), seg=20, bev=0.002, name='rocket_body')
+        cyl(rk, 0.034, 0.03, (0, 0.035, 0), m=RED(), r2=0.034, seg=20, bev=0.002, name='rocket_neck')
+        cyl(rk, 0.033, 0.07, (0, 0.085, 0), m=RED(), r2=0.002, seg=20, name='rocket_cone')
+        cyl(rk, 0.031, 0.012, (0, -0.05, 0), m=STRAP(), seg=20, name='rocket_band')
+        for k in range(4):
+            box(rk, (0.004, 0.04, 0.03), (0, -0.21, 0), (0, k * 45, 0), mat('rocket_fin', (0.1, 0.1, 0.09), 0.4, 0.5), bev=0.001, name=f'rocket_fin{k}')
+        parts['new_rocket'] = rk
+    elif name == 'minigun':
+        # The belt hanging from the feed, and a fresh end of belt to feed in.
+        regroup(root, parts, 'belt', ('belt*',))
+        nb = empty('new_belt', root, (0.07, -0.06, -0.07))
+        for i in range(4):
+            box(nb, (0.05, 0.035, 0.03), (0.0, -i * 0.036, -i * 0.004), (8, 0, -10), BRASS(), bev=0.004, name=f'new_link{i}')
+        parts['new_belt'] = nb
+    elif name == 'magnum':
+        # Six rounds in a speedloader, lined up behind the swung-out cylinder.
+        sl = empty('speedloader', parts['cylinder'], (0, -0.04, 0))
+        cyl(sl, 0.02, 0.014, (0, -0.02, 0), m=POLY(), seg=24, bev=0.002, name='loader_body')
+        cyl(sl, 0.007, 0.016, (0, -0.034, 0), m=POLY(), seg=14, bev=0.002, name='loader_knob')
+        for k in range(6):
+            a = math.radians(90 + k * 60)
+            cartridge(sl, (math.cos(a) * 0.0145, 0.01, math.sin(a) * 0.0145), 0.0055, 0.04, name=f'loader_round{k}')
+        parts['speedloader'] = sl
+    elif name == 'double':
+        ns = empty('new_shells', parts['barrels'], (0, 0.03, 0.035))
+        for s in (-1, 1):
+            cyl(ns, 0.0102, 0.06, (s * 0.0125, 0.0, 0.0), m=SHELL(), seg=16, name=f'new_shell{s}')
+            cyl(ns, 0.0108, 0.012, (s * 0.0125, -0.036, 0.0), m=BRASS(), seg=16, name=f'new_shell_base{s}')
+        parts['new_shells'] = ns
+    elif name == 'plasma':
+        cell = regroup(root, parts, 'cell', ('cell', 'cell_c*'))
+        parts['cell'] = cell
+
+
+def hold(name, side, **changes):
+    """The weapon's own hold for one hand, changed; elbows are in the camera's space."""
+    base = next(h for h in HOLDS[name] if h['side'] == side)
+    return dict(base, view_elbow=True, **changes)
+
+
+UP12 = (0, math.sin(R(12)), math.cos(R(12)))  # the pistol's magazine axis, up into the grip
+RIFLE_MAG = Vector((0, -0.222, 0.975))  # the rifle's magazine axis, up into the gun (it leans forward)
+
+RELOADS = {
+    'pistol': [
+        # Magazine out: the gun raised and canted, the old magazine dropping from the grip.
+        dict(off=(-0.03, 0.06, 0.09), rot=(12, 26, 12), set=[('move', 'mag', (0, -0.208 * 0.09, -0.978 * 0.09), (0, 0, 0))],
+             holds=[hold('pistol', 'R', elbow=(0.17, -0.05, -0.4))]),
+        # Magazine in: the left hand pushes a fresh one up into the grip.
+        dict(off=(-0.03, 0.06, 0.11), rot=(12, 26, 12), set=[('move', 'mag', (0, -0.208 * 0.03, -0.978 * 0.03), (0, 0, 0))],
+             holds=[hold('pistol', 'R', elbow=(0.17, -0.05, -0.4)),
+                    # palm up under the base plate, the fingers round it
+                    dict(side='L', parent='mag', hug=0, at=(0, -0.0245, -0.0877), up=(0, 0.978, -0.208), back=(0, -0.208, -0.978),
+                         elbow=(-0.15, 0.0, -0.45), view_elbow=True, thumb='fist', cup=0.4)]),
+        # The slide racked: the gun turned on its side, the left hand pulls the slide back over the top.
+        dict(off=(-0.03, 0.14, 0.03), rot=(10, -30, 22), set=[('slide', -0.034)],
+             holds=[hold('pistol', 'R', elbow=(0.17, -0.05, -0.4)),
+                    dict(side='L', parent='slide', hug=0, at=(0, -0.018, 0.057), up=(0, -1, 0.1), back=(-0.6, 0.1, 1), elbow=(-0.26, -0.02, -0.3),
+                         view_elbow=True, thumb=(-0.016, -0.024, 0.05), thumb_dir=(0, 1, 0), cup=0.3)]),
+    ],
+    'shotgun': [
+        # A shell to the loading port: the gun rolled to show its underside, the left hand under it.
+        dict(off=(-0.04, 0.02, 0.07), rot=(10, 50, 10), set=[('show', 'load_shell'), ('move', 'load_shell', (0, -0.02, -0.022), (0, 0, 0))],
+             holds=[hold('shotgun', 'R', elbow=(0.22, -0.05, -0.3)),
+                    dict(side='L', parent='load_shell', hug=0, at=(0, -0.04, 0), up=(0, -1, 0), back=(-0.3, 0, -1), elbow=(-0.15, 0.0, -0.45),
+                         view_elbow=True, thumb=(0, -0.022, 0.004), thumb_dir=(0, 1, 0), cup=0.35)]),
+        # The thumb pushes it home into the magazine tube.
+        dict(off=(-0.04, 0.02, 0.07), rot=(10, 50, 10), set=[('show', 'load_shell'), ('move', 'load_shell', (0, 0.03, 0.012), (0, 0, 0))],
+             holds=[hold('shotgun', 'R', elbow=(0.22, -0.05, -0.3)),
+                    dict(side='L', parent='load_shell', hug=0, at=(0, -0.042, -0.004), up=(0, -1, 0), back=(-0.3, 0, -1), elbow=(-0.15, 0.0, -0.45),
+                         view_elbow=True, thumb=(0, -0.022, 0.0), thumb_dir=(0, 1, 0), cup=0.35)]),
+        # Pumped: the fore-end racked back.
+        dict(off=(-0.01, 0.0, 0.02), rot=(4, 10, 4), set=[('pump', -0.085)],
+             holds=[hold('shotgun', 'R', elbow=(0.22, -0.05, -0.3)), hold('shotgun', 'L', elbow=(-0.16, 0.1, -0.34))]),
+    ],
+    'rifle': [
+        # The old magazine pulled out by the left hand, the rifle canted.
+        dict(off=(-0.03, 0.06, 0.12), rot=(8, 30, 8), set=[('move', 'mag', tuple(-RIFLE_MAG * 0.055), (-8, 0, 0))],
+             holds=[hold('rifle', 'R', elbow=(0.22, -0.02, -0.3)),
+                    dict(side='L', parent='mag', hug=0, at=(0, 0.088, -0.1), up=tuple(RIFLE_MAG), back=(-1, 0.25, 0), elbow=(-0.18, 0.05, -0.42),
+                         view_elbow=True, thumb=(-0.014, 0.075, -0.07), thumb_dir=tuple(RIFLE_MAG), cup=0.3)]),
+        # A fresh one pushed up into the well.
+        dict(off=(-0.03, 0.06, 0.12), rot=(8, 30, 8), set=[('move', 'mag', tuple(-RIFLE_MAG * 0.018), (0, 0, 0))],
+             holds=[hold('rifle', 'R', elbow=(0.22, -0.02, -0.3)),
+                    dict(side='L', parent='mag', hug=0, at=(0, 0.096, -0.12), up=tuple(RIFLE_MAG), back=(-1, 0.25, 0), elbow=(-0.18, 0.05, -0.42),
+                         view_elbow=True, thumb=(-0.014, 0.085, -0.09), thumb_dir=tuple(RIFLE_MAG), cup=0.3)]),
+        # The charging handle on the left of the receiver pulled back.
+        dict(off=(-0.02, 0.0, 0.03), rot=(6, 18, 12), set=[('move', 'charger', (0, -0.055, 0), (0, 0, 0))],
+             holds=[hold('rifle', 'R', elbow=(0.22, -0.02, -0.3)),
+                    dict(side='L', parent='charger', hug=0, at=(-0.05, 0.0, 0.0), up=(1, 0, 0), back=(-0.2, -0.4, 1), elbow=(-0.2, -0.05, -0.42),
+                         view_elbow=True, thumb='fist', cup=0.35)]),
+    ],
+    'minigun': [
+        # The belt run out: the left hand on the carry handle tips the gun to show the feed, a fresh belt going in.
+        dict(off=(-0.02, 0.0, 0.07), rot=(10, 16, 2), set=[('hide', 'belt'), ('show', 'new_belt'), ('move', 'new_belt', (0.02, 0.0, 0.0), (0, 0, 0))],
+             holds=[hold('minigun', 'R', elbow=(0.24, -0.1, -0.4)),
+                    dict(side='L', hug=0, at=(0, 0.03, 0.085), up=(0, -1, 0), back=(-0.2, 0, 1), elbow=(-0.2, 0.1, -0.3),
+                         view_elbow=True, thumb='fist', cup=0.35)]),
+        # Fed: the belt in, the left hand on the carry handle steadies the gun.
+        dict(off=(-0.02, 0.0, 0.03), rot=(4, 6, -2), set=None,
+             holds=[hold('minigun', 'R', elbow=(0.24, -0.1, -0.4)),
+                    dict(side='L', hug=0, at=(0, 0.03, 0.085), up=(0, -1, 0), back=(-0.2, 0, 1), elbow=(-0.2, 0.1, -0.3),
+                         view_elbow=True, thumb='fist', cup=0.35)]),
+    ],
+    'rocket': [
+        # Off the shoulder and swung round to the left, muzzle up: a fresh rocket lined up with the tube's mouth.
+        dict(off=(0.08, 0.08, -0.12), rot=(25, 0, 55), set=[('hide', 'warhead_in'), ('show', 'new_rocket'), ('move', 'new_rocket', (0, 0.26, 0), (0, 0, 0))],
+             holds=[hold('rocket', 'R', elbow=(0.24, -0.08, -0.45)),
+                    dict(side='L', parent='new_rocket', hug=0, at=(0, -0.12, 0), up=(0, 1, 0), back=(-1, 0, 0.3), elbow=(-0.35, 0.35, -0.4),
+                         view_elbow=True, thumb='fist', cup=0.2)]),
+        # Pushed in: the warhead still in the hand.
+        dict(off=(0.08, 0.08, -0.12), rot=(25, 0, 55), set=[('hide', 'warhead_in'), ('show', 'new_rocket'), ('move', 'new_rocket', (0, 0.1, 0), (0, 0, 0))],
+             holds=[hold('rocket', 'R', elbow=(0.24, -0.08, -0.45)),
+                    dict(side='L', parent='new_rocket', hug=0, at=(0, -0.01, 0), up=(0, 1, 0), back=(-1, 0, 0.3), elbow=(-0.35, 0.35, -0.4),
+                         view_elbow=True, thumb='fist', cup=0.2)]),
+        # Back up onto the shoulder.
+        dict(off=(0, -0.04, -0.05), rot=(14, 0, 12), set=None,
+             holds=[hold('rocket', 'R', elbow=(0.24, -0.08, -0.45)), hold('rocket', 'L', elbow=(-0.14, 0.0, -0.4))]),
+    ],
+    'magnum': [
+        # The cylinder swung out to the left, the muzzle up, the left hand's fingers round it.
+        dict(off=(-0.03, 0.04, 0.08), rot=(45, 0, 10), set=[('pivot', 'cylinder', (-0.013, 0.035, 0.012), (0, -90, 0))],
+             holds=[hold('magnum', 'R', elbow=(0.17, -0.05, -0.4)),
+                    dict(side='L', parent='cylinder', hug=0, at=(-0.03, 0.0, 0.0), up=(0, 1, 0), back=(-1, 0, -0.3), elbow=(-0.18, 0.0, -0.42),
+                         view_elbow=True, thumb='fist', cup=0.35)]),
+        # Six fresh rounds in a speedloader, lined up with the chambers.
+        dict(off=(-0.03, 0.04, 0.08), rot=(45, 0, 10), set=[('pivot', 'cylinder', (-0.013, 0.035, 0.012), (0, -90, 0)), ('show', 'speedloader'),
+                                                            ('move', 'speedloader', (0, 0.015, 0), (0, 0, 0))],
+             holds=[hold('magnum', 'R', elbow=(0.17, -0.05, -0.4)),
+                    dict(side='L', parent='speedloader', hug=0, at=(0, -0.03, 0.0), up=(1, 0, 0), back=(0, -1, 0.2), elbow=(-0.18, -0.05, -0.38),
+                         view_elbow=True, thumb='fist', cup=0.4)]),
+        # Closed again, the left hand back under the grip.
+        dict(off=(-0.015, 0.02, 0.03), rot=(18, 0, 6), set=None,
+             holds=[hold('magnum', 'R', elbow=(0.17, -0.05, -0.4)), hold('magnum', 'L', elbow=(-0.15, 0.1, -0.38))]),
+    ],
+    'double': [
+        # Broken open, the spent shells gone, the left hand holding the barrels down.
+        dict(off=(-0.02, 0.0, 0.04), rot=(28, 0, 12), set=[('pivot', 'barrels', 'hinge', (-38, 0, 0))],
+             holds=[hold('double', 'R', elbow=(0.22, -0.05, -0.3)), hold('double', 'L', elbow=(-0.16, 0.12, -0.3))]),
+        # Two fresh shells pushed into the chambers.
+        dict(off=(-0.02, 0.1, 0.0), rot=(28, 0, 12), set=[('pivot', 'barrels', 'hinge', (-38, 0, 0)), ('show', 'new_shells')],
+             holds=[hold('double', 'R', elbow=(0.22, -0.05, -0.3)),
+                    # a loose fist round the two shells' bases, the shells' noses out of it into the chambers
+                    dict(side='L', parent='new_shells', hug=30, at=(0, -0.03, 0.0), up=(0, 1, 0), back=(-0.4, 0, 1), elbow=(-0.45, 0.2, -0.1),
+                         view_elbow=True, thumb='fist', cup=0.4)]),
+        # Loaded: the left hand back on the fore-end, about to snap it shut.
+        dict(off=(-0.02, 0.0, 0.03), rot=(20, 0, 10), set=[('pivot', 'barrels', 'hinge', (-20, 0, 0)), ('show', 'shells')],
+             holds=[hold('double', 'R', elbow=(0.22, -0.05, -0.3)), hold('double', 'L', elbow=(-0.16, 0.12, -0.3))]),
+    ],
+    'smg': [
+        dict(off=(-0.03, 0.06, 0.11), rot=(8, 30, 8), set=[('move', 'mag', (0, 0.005, -0.06), (-6, 0, 0))],
+             holds=[hold('smg', 'R', elbow=(0.22, -0.02, -0.3)),
+                    dict(side='L', parent='mag', hug=0, at=(0, 0.082, -0.11), up=(0, -0.085, 0.996), back=(-1, 0.25, 0), elbow=(-0.18, 0.05, -0.42),
+                         view_elbow=True, thumb=(-0.013, 0.075, -0.08), thumb_dir=(0, -0.085, 0.996), cup=0.3)]),
+        dict(off=(-0.03, 0.06, 0.11), rot=(8, 30, 8), set=[('move', 'mag', (0, 0.0017, -0.02), (0, 0, 0))],
+             holds=[hold('smg', 'R', elbow=(0.22, -0.02, -0.3)),
+                    dict(side='L', parent='mag', hug=0, at=(0, 0.084, -0.125), up=(0, -0.085, 0.996), back=(-1, 0.25, 0), elbow=(-0.18, 0.05, -0.42),
+                         view_elbow=True, thumb=(-0.013, 0.078, -0.095), thumb_dir=(0, -0.085, 0.996), cup=0.3)]),
+        dict(off=(-0.02, 0.0, 0.03), rot=(6, 18, 12), set=[('move', 'cocker', (0, -0.05, 0), (0, 0, 0))],
+             holds=[hold('smg', 'R', elbow=(0.22, -0.02, -0.3)),
+                    dict(side='L', parent='cocker', hug=0, at=(-0.05, 0.11, 0.05), up=(1, 0, 0), back=(-0.2, -0.4, 1), elbow=(-0.2, 0.0, -0.42),
+                         view_elbow=True, thumb='fist', cup=0.35)]),
+    ],
+    'sniper': [
+        # Bolt up and back: the right hand leaves the grip for the bolt's knob.
+        dict(off=(-0.03, 0.08, 0.02), rot=(4, -12, 16), set=[('move', 'bolt', (0, -0.075, 0), (0, -62, 0))],
+             holds=[dict(side='R', parent='bolt', hug=0, at=(0.05, -0.053, -0.03), up=(0, 1, 0), back=(1, -0.3, 0.5), elbow=(0.16, 0.15, -0.5),
+                         view_elbow=True, thumb='fist', cup=0.4),
+                    hold('sniper', 'L', elbow=(-0.16, 0.12, -0.3))]),
+        # Bolt forward, about to be turned down.
+        dict(off=(-0.03, 0.08, 0.02), rot=(4, -12, 16), set=[('move', 'bolt', (0, 0, 0), (0, -62, 0))],
+             holds=[dict(side='R', parent='bolt', hug=0, at=(0.05, -0.053, -0.03), up=(0, 1, 0), back=(1, -0.3, 0.5), elbow=(0.16, 0.15, -0.5),
+                         view_elbow=True, thumb='fist', cup=0.4),
+                    hold('sniper', 'L', elbow=(-0.16, 0.12, -0.3))]),
+    ],
+    'grenade': [
+        # The left hand turns the drum round to the next loaded chamber.
+        dict(off=(-0.03, 0.0, 0.05), rot=(10, 30, 8), set=[('turn', 'drum', (0, 25, 0))],
+             holds=[hold('grenade', 'R', elbow=(0.22, -0.02, -0.3)),
+                    dict(side='L', parent='drum', hug=0, at=(-0.03, 0.0, -0.03), up=(0, 1, 0), back=(-0.7, 0, -0.7), elbow=(-0.16, 0.05, -0.42),
+                         view_elbow=True, thumb='fist', cup=0.2)]),
+        dict(off=(-0.03, 0.0, 0.05), rot=(10, 30, 8), set=[('turn', 'drum', (0, 45, 0))],
+             holds=[hold('grenade', 'R', elbow=(0.22, -0.02, -0.3)),
+                    dict(side='L', parent='drum', hug=0, at=(-0.018, 0.0, -0.0385), up=(0, 1, 0), back=(-0.42, 0, -0.9), elbow=(-0.16, 0.05, -0.45),
+                         view_elbow=True, thumb='fist', cup=0.2)]),
+        dict(off=(-0.015, 0.0, 0.02), rot=(5, 12, 4), set=None,
+             holds=[hold('grenade', 'R', elbow=(0.22, -0.02, -0.3)), hold('grenade', 'L', elbow=(-0.14, 0.12, -0.36))]),
+    ],
+    'plasma': [
+        # The spent cell lifted out of its cradle by the left hand.
+        dict(off=(-0.02, 0.16, -0.03), rot=(8, -35, 20), set=[('move', 'cell', (0.03, 0.0, 0.05), (0, 0, 0)), ('glow', 'plasma_cell', 0.6)],
+             holds=[hold('plasma', 'R', elbow=(0.22, -0.02, -0.3)),
+                    dict(side='L', parent='cell', hug=0, at=(0.022, 0.035, 0.066), up=(0, 1, 0), back=(-0.2, 0, 1), elbow=(-0.45, 0.25, -0.12),
+                         view_elbow=True, thumb='fist', cup=0.3)]),
+        # A charged one pressed in.
+        dict(off=(-0.02, 0.16, -0.03), rot=(8, -35, 20), set=[('move', 'cell', (0.008, 0.0, 0.014), (0, 0, 0))],
+             holds=[hold('plasma', 'R', elbow=(0.22, -0.02, -0.3)),
+                    dict(side='L', parent='cell', hug=0, at=(0.022, 0.035, 0.066), up=(0, 1, 0), back=(-0.2, 0, 1), elbow=(-0.45, 0.25, -0.12),
+                         view_elbow=True, thumb='fist', cup=0.3)]),
+    ],
+}
+
+
+def add_reloads():
+    """RELOADS into FRAMES (the pictures) and POSES (their hands)."""
+    for name, frames in RELOADS.items():
+        for k, fr in enumerate(frames, 1):
+            f = f'reload{k}'
+            FRAMES[name][f] = (fr['off'], fr['rot'], False, fr.get('set'))
+            POSES[(name, f)] = {'frame': f, 'set': fr.get('set'), 'holds': fr['holds'], 'reload': True}
+
+
+add_reloads()
+
+
 def lights_view():
     def area(name, loc, rot, power, size, color=(1, 1, 1)):
         l = bpy.data.lights.new(name, 'AREA')
@@ -1713,6 +2288,51 @@ def render(path):
     bpy.ops.render.render(write_still=True)
 
 
+# The body-part map rendered with each first-person picture (<name>_id.png): every surface
+# flat in one colour, the weapon's ID_WEAPON and each part of the player's body its code's
+# (HAND_CODES), one sample at each pixel's centre so no colours blend.
+ID_COLOURS = {255: (0, 1, 1), 254: (1, 0, 0), 253: (0, 1, 0), 252: (0, 0, 1), 251: (1, 1, 0), 250: (1, 0, 1)}
+
+
+def id_material(code):
+    name = f'id_{code}'
+    if name not in MATS:
+        m = bpy.data.materials.new(name)
+        m.use_nodes = True
+        nt = m.node_tree
+        for n in list(nt.nodes):
+            nt.nodes.remove(n)
+        em = nt.nodes.new('ShaderNodeEmission')
+        _input(em, 'Color').default_value = (*ID_COLOURS[code], 1)
+        _input(em, 'Strength').default_value = 1.0
+        out = nt.nodes.new('ShaderNodeOutputMaterial')
+        nt.links.new(em.outputs[0], _input(out, 'Surface'))
+        MATS[name] = m
+    return MATS[name]
+
+
+def render_with_ids(path):
+    """Render the picture, then its body-part map next to it (path ending _id.png)."""
+    render(path)
+    swapped = []
+    for ob in scene.objects:
+        if ob.type != 'MESH' or ob.hide_render:
+            continue
+        if not ob.material_slots:
+            ob.data.materials.append(None)
+        for slot in ob.material_slots:
+            m = slot.material
+            swapped.append((slot, m))
+            slot.material = id_material(HAND_CODES.get(m.name if m else '', 255))
+    c, r = scene.cycles, scene.render
+    keep = (c.samples, c.use_denoising, c.max_bounces, c.filter_width, r.dither_intensity, c.use_adaptive_sampling)
+    c.samples, c.use_denoising, c.max_bounces, c.filter_width, r.dither_intensity, c.use_adaptive_sampling = 1, False, 0, 0.01, 0.0, False
+    render(path[:-4] + '_id.png')
+    c.samples, c.use_denoising, c.max_bounces, c.filter_width, r.dither_intensity, c.use_adaptive_sampling = keep
+    for slot, m in swapped:
+        slot.material = m
+
+
 def setup_view(name, pose=None):
     """The first-person scene for one weapon: lights, camera, the weapon, its hands, its flash.
     pose: None for the ordinary frames, 'aim' for the sight pictures, or a POSES entry."""
@@ -1727,14 +2347,17 @@ def setup_view(name, pose=None):
     holder.scale = VIEW_SCALE.get(name, (1, 1, 1))
     root = empty('gun', holder)
     parts = build_knife(root, upright=True) if name == 'knife' else BUILDERS[name](root)
-    view_parts(name, root)
+    view_parts(name, root, parts)
     aim = pose == 'aim'
     if aim:
         aim_parts(name, root, parts)
         aim_at(name, holder, parts)
     # Where each moving part rests, so every frame starts from there; parts shown only in some frames start hidden.
+    if isinstance(pose, dict) and pose.get('reload'):
+        reload_parts(name, root, parts)
     parts['_rest'] = {k: (v.location.copy(), v.rotation_euler.copy()) for k, v in parts.items() if isinstance(v, bpy.types.Object)}
-    for k in ('shells',):
+    parts['_hidden'] = []
+    for k in SOMETIMES:
         if k in parts:
             show_part(parts[k], False)
     holds = None
@@ -1804,8 +2427,8 @@ GLOW_BASE = {}
 def pose_parts(parts, special):
     """Move parts for one frame: ('slide'|'pump', y), ('spin', deg) for the minigun's barrels,
     ('move', part, offset, rot), ('turn', part, rot), ('pivot', part, pivot, rot) to swing a part
-    round a pin (a point, or the name of one the builder returned), ('show', part), and
-    ('glow', material, strength)."""
+    round a pin (a point, or the name of one the builder returned), ('show', part), ('hide', part)
+    and ('glow', material, strength)."""
     if not special:
         return
     for sp in ([special] if isinstance(special[0], str) else special):
@@ -1825,9 +2448,12 @@ def pose_parts(parts, special):
             p = Vector(parts[sp[2]] if isinstance(sp[2], str) else sp[2])
             rot = Euler([R(a) for a in sp[3]], 'XYZ')
             ob.rotation_euler = rot
-            ob.location = p - rot.to_matrix() @ p
+            ob.location = p + rot.to_matrix() @ (parts['_rest'][sp[1]][0] - p)
         elif kind == 'show':
             show_part(parts[sp[1]], True)
+        elif kind == 'hide':
+            show_part(parts[sp[1]], False)
+            parts.setdefault('_hidden', []).append(sp[1])
         elif kind == 'glow':
             node = next(n for n in MATS[sp[1]].node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
             inp = _input(node, 'Emission Strength')
@@ -1839,7 +2465,10 @@ def reset_parts(parts):
     for k, (loc, rot) in parts['_rest'].items():
         parts[k].location = loc
         parts[k].rotation_euler = rot
-    for k in ('shells',):
+    for k in parts.get('_hidden', ()):
+        show_part(parts[k], True)
+    parts['_hidden'] = []
+    for k in SOMETIMES:
         if k in parts:
             show_part(parts[k], False)
     for name, strength in GLOW_BASE.items():
@@ -1850,8 +2479,8 @@ def reset_parts(parts):
 def view_frames(name, which=('hip', 'aim')):
     """(frame, (offset, rotation, flash, special), pose) for each picture to render, in order."""
     jobs = []
-    if 'hip' in which:
-        for frame, spec in FRAMES[name].items():
+    for frame, spec in FRAMES[name].items():
+        if 'hip' in which or ('reload' in which and frame.startswith('reload')):
             jobs.append((frame, spec, POSES.get((name, frame))))
     if 'aim' in which and name in AIM:
         a = AIM[name]
@@ -1882,7 +2511,7 @@ def render_view(name, meta, which=('hip', 'aim')):
             # Where the sights line up, at rest: the engine puts this point on the screen's centre
             # (in aimfire too, so the kick shows).
             info[frame]['aim'] = project(cam, parts['_aim_point'])
-        render(os.path.join(OUT, f'view_{name}_{frame}.png'))
+        render_with_ids(os.path.join(OUT, f'view_{name}_{frame}.png'))
 
 
 # --------------------------------------------------------------------- pickups
@@ -5269,8 +5898,8 @@ def pack_wanted(item_id, deco=False):
 
 def view_which(name):
     """Which of a weapon's first-person pictures to make: 'hip' (idle and firing) and 'aim' (the
-    sight pictures). Its name (or view_<name>) gives both; <name>_hip or <name>_aim one; 'aim' every
-    weapon's sight pictures."""
+    sight pictures). Its name (or view_<name>) gives both; <name>_hip or <name>_aim one; <name>_reload
+    only its reload frames (which 'hip' includes); 'aim' every weapon's sight pictures."""
     if not ONLY:
         return ('hip', 'aim')
     which = []
@@ -5280,6 +5909,8 @@ def view_which(name):
         which.append('hip')
     if f'{name}_aim' in ONLY or 'aim' in ONLY:
         which.append('aim')
+    if f'{name}_reload' in ONLY:
+        which.append('reload')
     return tuple(dict.fromkeys(which))
 
 

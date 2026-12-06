@@ -1,4 +1,4 @@
-import type { Project, ThingType } from '../project/types';
+import type { Project, Rect, ThingType } from '../project/types';
 import type { FillLayer } from '../project/ops';
 
 export type ToolId =
@@ -96,6 +96,8 @@ export interface LogEntry {
   time: number;
   level: LogLevel;
   message: string;
+  /** Where it happened, for a Show button (what a script changed). */
+  area?: { levelId: string; floorId: string; rect: Rect };
 }
 
 export interface Toast {

@@ -2,6 +2,69 @@
 
 Status of each phase against [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Newest first.
 
+## Hands, arrows, floors that hurt, the asset catalog, and easier for beginners and AI (0.10, fourth part). Built, waiting for the owner's review
+
+Date: 2026-12-06. On `main` after 0.9.0 (commits ff291b4, e16fd93, 666af4b and after).
+
+The owner sent the master asset catalog and specification (realistic first-person hands,
+every weapon and creature, a staged asset library, then a UI/UX, beginner and AI-workflow
+overhaul with test scenarios), and asked: arrows that fly straight, hand skin tones for
+every kind of player character, and lava and hazard floors that really hurt.
+
+### What works
+
+- **Arrows and bolts** fly point first along their path (they were drawn side-on).
+- **Floors that hurt:** a lava, acid or slime *texture* now hurts by itself (before, only a
+  hazard set on the cell did). Enemies get hurt too (Game settings → Power-ups → "Enemies
+  get hurt too"). `setHazard(null)` on a lava floor makes it harmless.
+- **Hands** (Game settings → Hands): 25 skins (9 human tones, 5 machine finishes, 11
+  creatures), own colour with a skin/metal/glossy finish, 8 gloves, 10 sleeves, size,
+  across/down position, sway, left-handed. `sfm.setHands`. *The weapon pictures are being
+  re-rendered so the skin pixels can take the colour; until then the hands keep their
+  built-in look.*
+- **Asset catalog:** `npm run catalog` writes docs/ASSET_CATALOG.md from
+  docs/catalog/catalog.json: 3,119 entries with honest statuses (352 in the game, the rest
+  planned, 23 blocked and why).
+- **Start screen:** six ready-to-play games (Horror hospital, Classic demon base, Military
+  bunker, Sci-fi station, Fantasy keep, Survival outpost), each three rooms with a red-key
+  door, enemies, weapons, an exit and matching sky, light, flashlight and hands. One click
+  on the home screen, or in New project. A "Make it with AI" card explains the AI way and
+  copies a prompt (the app calls no AI).
+- **Building:** Room tool **Style** with 17 furnished rooms (office, lab, ward, morgue,
+  storage, security, warehouse, bunker, armory, server, engine, cave, hall, cabin, cell
+  block, yard, corridor); furniture keeps out of doorways. Stairs dragged into a room at
+  another height meet it.
+- **Editor:** Ctrl+K finds a command by what you type; ? shows the keys. Settings → Show:
+  **Just the basics** hides rarely needed tabs. Weak / Normal / Strong for every enemy and
+  weapon. Search matches every word, with synonyms, in every tab. **Fix it** buttons on
+  problems; new story checks. Labels on the left rail; "My files". The floor strip sits
+  beside the map. A new map opens with room to draw; Fit, then the whole map. Placed
+  objects are selected and documents open to write in. Silent failures now say why. The
+  Door tool gives an existing door a key. A dropped floor texture paints one room. Back
+  to the editor sits under Resume in the pause menu. Messages sit at the top and don't
+  stack. Export warns about a last map with no exit and shows the game's size. The
+  bottom panel shrinks when there is little to show.
+- **AI path (sfm API version 12):** clear errors with "did you mean"; `lastError()`;
+  `help()`; `batch()` (one undo step, listed in Activity in plain words with Show);
+  `changes()`; `fixProblem()`; **`buildLevel(plan)`** (a whole map from rooms, links,
+  locked doors, objects, start and exit); `addRoomPreset()`; no settings leaking between
+  scripts and the editor; `npm run sfm` runs a script file; docs/AI_GUIDE.md.
+- **Sounds:** the stalker, heavy gunner, hellhound and bloater now growl now and then.
+
+### Tests
+
+Unit tests 308; browser tests 121 passed + 8 skipped (manual pictures) at the last full
+run. New: genres, build-level, ux-shell, ux-map, ux-library, api-errors, hands.
+
+### Not done yet, or limits
+
+- The re-rendered hand pictures (skin colours on the weapons) and the music generator
+  are still being made.
+- Hands are one look for all weapons; grips are part of each weapon's picture, so
+  one- or two-handed holds and hiding one hand can't be switched.
+- Textures, Floors and Ceilings tabs were not merged (it would break saved layouts).
+- The Warlord boss-bar test can flake when the PC is busy; it passes on a rerun.
+
 ## Water (0.10, third part). Built, waiting for the owner's review
 
 Date: 2026-12-06. On `main` after 0.9.0, inside the app (the source is here).

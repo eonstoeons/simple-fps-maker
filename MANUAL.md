@@ -45,7 +45,7 @@ Simple FPS Maker is one file: **Simple FPS Maker.html**. Double-click it and it 
 
 - **New project** makes a project from a template.
 - **Start from a game, ready to play:** one click on Horror, Classic, Military, Sci-fi, Fantasy or Survival makes a small finished game in that style (see [A new project](#a-new-project)). Press **Play** to try it, then change anything.
-- **Make it with AI (optional)** explains how an AI assistant that can drive a web browser (Claude Code, Codex and the like) can build with you through the same commands as the editor, with a prompt to copy. The app itself never calls an AI and never sends your work anywhere.
+- **Make it with AI (optional)** explains how an AI assistant that can drive a web browser (Claude Code, Codex and the like) can build with you through the same commands as the editor, with a prompt to copy. The app itself never calls an AI and never sends your work anywhere. Each change an assistant makes is listed in the **Activity** panel in plain words ("AI: two rooms: 140 cells and 1 object on Map 1"), with a **Show** button, and one **Ctrl+Z** undoes all of it.
 - **Import project** opens a backup file (`.sfm`), or any game exported from Simple FPS Maker (`.html`, `.exe`, `.sh`, the Mac or Android `.zip`) as a project you can edit.
 - Each project card can be opened, backed up or deleted.
 

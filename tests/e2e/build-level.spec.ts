@@ -110,3 +110,26 @@ test('sfm.addRoomPreset: a furnished room, and a clear error for a style that is
   expect(r.why).toBe('too_small');
   expect(r.styles).toBeGreaterThanOrEqual(15);
 });
+
+test('a scripted change (sfm.batch) is listed in Activity in plain words, with Show', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Changed', 'empty');
+    sfm.batch('AI: two rooms', () => {
+      sfm.createRoom(2, 2, 8, 8);
+      sfm.createRoom(14, 2, 8, 8);
+      sfm.connect({ x: 9, y: 5 }, { x: 14, y: 5 });
+      sfm.placeThing(17, 5, 'enemy_zombie');
+    });
+  });
+  await expect(page.getByTestId('toasts')).toContainText('AI: two rooms');
+  await page.getByTestId('bottom-panel').getByRole('tab', { name: 'Activity' }).click();
+  const item = page.getByTestId('activity-list').locator('li').first();
+  await expect(item).toContainText(/AI: two rooms: \d+ cells and 1 object on Map 1, Ground floor\. Ctrl\+Z undoes all of it\./);
+  await item.getByTestId('activity-show').click();
+  await page.screenshot({ path: `${SHOTS}/b-activity.png` });
+  expect(errors).toEqual([]);
+});

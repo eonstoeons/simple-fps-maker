@@ -1335,12 +1335,17 @@ kbd {
 .bottom {
   display: flex;
   flex-direction: column;
-  height: 196px;
+  /* Shorter on short windows, so the map keeps most of the height. */
+  height: min(196px, 26vh);
   background: var(--bg-1);
   border-top: 1px solid var(--line);
 }
 .bottom.collapsed {
   height: auto;
+}
+.bottom.fit {
+  height: auto;
+  max-height: min(196px, 26vh);
 }
 .bottom-bar {
   display: flex;

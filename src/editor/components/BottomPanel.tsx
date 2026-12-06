@@ -36,7 +36,8 @@ export function BottomPanel() {
   const select = (id: BottomTab) => store.setPanels({ bottomTab: id, bottom: true });
 
   return (
-    <section className={`bottom${open ? '' : ' collapsed'}`} data-testid="bottom-panel">
+    // With only a line or two of problems to show, the panel is only as tall as they are: more room for the map.
+    <section className={`bottom${open ? '' : ' collapsed'}${open && tab === 'problems' && problems.length <= 2 ? ' fit' : ''}`} data-testid="bottom-panel">
       <div className="bottom-bar">
         <div className="bottom-tabs" role="tablist">
           {tabs.map((t) => (
@@ -154,6 +155,11 @@ function ActivityList() {
         <li key={e.id} className={`activity ${e.level}`}>
           <time>{new Date(e.time).toLocaleTimeString()}</time>
           <span>{e.message}</span>
+          {e.area && (
+            <button className="mini-btn" data-testid="activity-show" onClick={() => store.showArea(e.area!)}>
+              <LocateFixed size={13} /> Show
+            </button>
+          )}
         </li>
       ))}
     </ul>

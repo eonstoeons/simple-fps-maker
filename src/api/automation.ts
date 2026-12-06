@@ -123,7 +123,7 @@ import {
   type ApiError,
 } from './errors';
 import { checkArgs, helpText, HELP } from './help';
-import { describeChanges, type BatchRecord } from './changes';
+import { describeChanges, plainChanges, type BatchRecord } from './changes';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
@@ -1898,9 +1898,9 @@ function hush(heard: string[]): () => void {
   if (!unhush) {
     const own = Object.prototype.hasOwnProperty.call(store, 'log');
     const prev = store.log;
-    store.log = (level, message, toast = false) => {
+    store.log = (level, message, toast = false, area) => {
       if (toast) for (const h of listening) h.push(message);
-      prev.call(store, level, message, false);
+      prev.call(store, level, message, false, area);
     };
     unhush = () => {
       if (own) store.log = prev;
@@ -2004,6 +2004,11 @@ function batch<R>(label: string, fn: (sfm: Automation) => R): R {
     if (store.inBatch) return; // a batch inside a batch: the outer one keeps the record
     const rec = ok && before ? describeChanges(label.trim(), before, store.getState().project) : describeChanges(label.trim(), null, null);
     if (!ok) Object.assign(rec, { ok: false, error: err instanceof Error ? err.message : String(err) });
+    else if (before) {
+      // Say in the Activity list what the script changed, with a Show button; one note on screen too.
+      const { text, area } = plainChanges(rec);
+      store.announce('info', `${label.trim()}: ${text}. Ctrl+Z undoes all of it.`, area ?? undefined);
+    }
     batches.push(rec);
     if (batches.length > 10) batches.shift();
   };

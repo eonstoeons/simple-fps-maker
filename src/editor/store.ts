@@ -333,8 +333,20 @@ export class EditorStore {
 
   // ------------------------------------------------------------ messages
 
-  log(level: LogLevel, message: string, toast = false): void {
-    const entry: LogEntry = { id: logSeq++, time: Date.now(), level, message };
+  log(level: LogLevel, message: string, toast = false, area?: LogEntry['area']): void {
+    this.addLog(level, message, toast, area);
+  }
+
+  /**
+   * Tell the owner what a script did: in the Activity list (with a Show button for `area`)
+   * and on screen. Unlike log(), scripts' quiet mode does not hide it.
+   */
+  announce(level: LogLevel, message: string, area?: LogEntry['area']): void {
+    this.addLog(level, message, true, area);
+  }
+
+  private addLog(level: LogLevel, message: string, toast: boolean, area?: LogEntry['area']): void {
+    const entry: LogEntry = { id: logSeq++, time: Date.now(), level, message, ...(area ? { area } : {}) };
     const log = [...this.state.log, entry].slice(-200);
     if (!toast) {
       this.set({ log });
@@ -1476,6 +1488,24 @@ export class EditorStore {
     if (!lvl) return;
     if (p.at) this.centerOn(p.at.x, p.at.y);
     const cells = p.cells ?? (p.at ? [p.at.y * lvl.width + p.at.x] : null);
+    if (this.highlightTimer) clearTimeout(this.highlightTimer);
+    this.set({ highlight: cells });
+    this.highlightTimer = setTimeout(() => this.set({ highlight: null }), 2600);
+  }
+
+  /** Show an area of a map (what a script changed): go to its map and floor, centre on it and light it up. */
+  showArea(a: NonNullable<LogEntry['area']>): void {
+    const level = this.state.project?.levels.find((l) => l.id === a.levelId);
+    if (!level || !level.floors.some((f) => f.id === a.floorId)) {
+      this.log('warning', 'That part of the map is not there any more.', true);
+      return;
+    }
+    if (a.levelId !== this.state.levelId) this.switchLevel(a.levelId);
+    this.switchFloor(a.floorId);
+    const { x, y, w, h } = a.rect;
+    this.centerOn(x + w / 2, y + h / 2);
+    const cells: number[] = [];
+    for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) cells.push(yy * level.width + xx);
     if (this.highlightTimer) clearTimeout(this.highlightTimer);
     this.set({ highlight: cells });
     this.highlightTimer = setTimeout(() => this.set({ highlight: null }), 2600);

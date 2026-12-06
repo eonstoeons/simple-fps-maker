@@ -138,3 +138,33 @@ export function describeChanges(label: string, before: Project | null, after: Pr
   }
   return rec;
 }
+
+const n = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
+
+/**
+ * What a batch changed, in one plain sentence for the Activity list ("Added map
+ * "Hospital"; 212 cells and 18 objects on Hospital, Ground floor; game settings."),
+ * and the area to show: the biggest change on a floor.
+ */
+export function plainChanges(rec: BatchRecord): { text: string; area: { levelId: string; floorId: string; rect: Rect } | null } {
+  const parts: string[] = [];
+  for (const m of rec.maps.added) parts.push(`added map "${m.name}"`);
+  for (const m of rec.maps.removed) parts.push(`removed map "${m.name}"`);
+  let best: FloorChange | null = null;
+  let bestSize = 0;
+  for (const f of rec.floors) {
+    const cells = f.cells.added + f.cells.removed + f.cells.changed;
+    const things = f.things.added.length + f.things.removed.length + f.things.changed.length;
+    if (!cells && !things) continue;
+    const what = [cells ? n(cells, 'cell') : '', things ? n(things, 'object') : ''].filter(Boolean).join(' and ');
+    parts.push(`${what} on ${f.mapName}, ${f.floorName}`);
+    const size = cells + things;
+    if (f.status !== 'removed' && f.cells.area && size > bestSize) {
+      best = f;
+      bestSize = size;
+    }
+  }
+  parts.push(...rec.other);
+  const text = parts.length ? parts.join('; ') : 'nothing changed';
+  return { text: text[0].toUpperCase() + text.slice(1), area: best?.cells.area ? { levelId: best.map, floorId: best.floor, rect: best.cells.area } : null };
+}

@@ -5,7 +5,9 @@ downloaded models, no asset libraries, no reference images). Run with:
 
   blender --background --factory-startup --python tools/art/models.py -- <outDir> [only]
 
-[only] is a comma-separated list of ids, or family words: deco, doc, artifact, terminal.
+[only] is a comma-separated list of ids, or family words: deco, doc, artifact, terminal,
+and for the environment packs: industrial, military, scifi, horror, lights, supplies,
+stations, or packs for all of those.
 
 It writes full-size renders to <outDir>; tools/art/sprites.py turns them into
 the game's pixel-art sprites. See ASSET_LICENSES.md.
@@ -2006,7 +2008,10 @@ def mesh_points():
 
 def render_decor(did, meta, spec=None):
     clear_scene()
-    build, turn, elev = spec or DECOR[did]
+    # Small props can be drawn on a picture fewer map units across (units), so they get more pixels.
+    build, turn, elev, *size = spec or DECOR[did]
+    units = size[0] if size else DECOR_UNITS
+    margin = DECOR_MARGIN * units
     root = empty('item', None, (0, 0, 0), (0, 0, turn))
     build(root)
     bpy.context.view_layer.update()
@@ -2017,7 +2022,7 @@ def render_decor(did, meta, spec=None):
     pts = mesh_points()
     us = [p.dot(right) for p in pts]
     vs = [p.dot(up) for p in pts]
-    room = DECOR_UNITS - 2 * DECOR_MARGIN
+    room = units - 2 * margin
     w, h = max(us) - min(us), max(vs) - min(vs)
     if w > room or h > room:
         print(f'WARNING {did}: {w:.3f} x {h:.3f} units does not fit in {room:.3f}')
@@ -2025,19 +2030,19 @@ def render_decor(did, meta, spec=None):
     lights_decor(top)
     cam = bpy.data.cameras.new('decor')
     cam.type = 'ORTHO'
-    cam.ortho_scale = DECOR_UNITS
+    cam.ortho_scale = units
     ob = bpy.data.objects.new('decor', cam)
     COLL.objects.link(ob)
     # Centred across; the lowest point of the object one sprite pixel above the bottom edge.
     a = (min(us) + max(us)) / 2
-    b = min(vs) - DECOR_MARGIN + DECOR_UNITS / 2
+    b = min(vs) - margin + units / 2
     ob.location = right * a + up * b - fwd * 6.0
     ob.rotation_euler = Euler((R(90) - e, 0, 0), 'XYZ')
     scene.camera = ob
     scene.render.resolution_x = DECOR_PX
     scene.render.resolution_y = DECOR_PX
     render(os.path.join(OUT, f'{did}.png'))
-    meta[did] = {'units': DECOR_UNITS, 'elevation': elev, 'width': round(w, 4), 'height': round(h, 4), 'top': round(top, 4)}
+    meta[did] = {'units': units, 'elevation': elev, 'width': round(w, 4), 'height': round(h, 4), 'top': round(top, 4)}
 
 
 # --------------------------------------------------------------------- story items
@@ -2893,6 +2898,1706 @@ def wanted(item_id, family):
     return not ONLY or item_id in ONLY or any(w in ONLY for w in FAMILIES[family])
 
 
+# --------------------------------------------------------------------- environment packs (0.8)
+# Props for four environment packs (industrial, military, sci-fi, horror: an abandoned
+# hospital), five lights, more pickups and two wall stations. Built and drawn like the
+# decorations, pickups and switches above: simple shapes, our own materials, 1 m in
+# Blender = 1 map unit. Each prop's packs, search tags, size and glow are listed in
+# tools/art/sprites.py, which writes them into sprites.json.
+
+
+def torus(parent, R_, r, loc=(0, 0, 0), rot=(0, 0, 0), m=None, seg=32, seg2=10, name='torus'):
+    """A ring lying in local XY: R_ to the middle of the tube, r the tube's radius."""
+    bm = bmesh.new()
+    rings = []
+    for i in range(seg):
+        a = i / seg * math.tau
+        rings.append([bm.verts.new(((R_ + r * math.cos(j / seg2 * math.tau)) * math.cos(a), (R_ + r * math.cos(j / seg2 * math.tau)) * math.sin(a), r * math.sin(j / seg2 * math.tau))) for j in range(seg2)])
+    for i in range(seg):
+        p, q = rings[i], rings[(i + 1) % seg]
+        for j in range(seg2):
+            k = (j + 1) % seg2
+            bm.faces.new((p[j], q[j], q[k], p[k])).smooth = True
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    return link(name, me, m, parent, loc, rot)
+
+
+def dome(parent, r, loc=(0, 0, 0), scale=(1, 1, 1), m=None, name='dome'):
+    """The top half of a sphere, open underneath."""
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=12, radius=r)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -1e-5], context='VERTS')
+    for v in bm.verts:
+        v.co.x *= scale[0]
+        v.co.y *= scale[1]
+        v.co.z *= scale[2]
+    for f in bm.faces:
+        f.smooth = True
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    return link(name, me, m, parent, loc, (0, 0, 0))
+
+
+def see_through(name, color, cover, emit=None, strength=0.0, rough=0.1):
+    """Glass, frost or liquid: `cover` of what is seen comes from the surface, the rest from what is behind it."""
+    if name in MATS:
+        return MATS[name]
+    m = mat(name, color, 0.0, rough, emit=emit, strength=strength)
+    nt = m.node_tree
+    out = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL')
+    bsdf = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+    clear = nt.nodes.new('ShaderNodeBsdfTransparent')
+    mix = nt.nodes.new('ShaderNodeMixShader')
+    mix.inputs[0].default_value = cover
+    nt.links.new(clear.outputs[0], mix.inputs[1])
+    nt.links.new(bsdf.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs[0])
+    return m
+
+
+def glow(name, color, strength):
+    """A material that gives off light (bulbs, flames, screens)."""
+    return mat(name, color, 0.0, 0.3, emit=color, strength=strength)
+
+
+def angle_iron(parent, a, b, w, t, m, roll=0, name='angle'):
+    """A steel angle (an L section, flanges w wide and t thick) from a to b."""
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    e = empty(name, parent, (a + b) / 2)
+    e.rotation_euler = d.to_track_quat('Z', 'Y').to_euler()
+    s = empty(f'{name}_roll', e, (0, 0, 0), (0, 0, roll))
+    box(s, (w, t, d.length), (w / 2 - t / 2, 0, 0), m=m, bev=0.002, name=f'{name}_a')
+    box(s, (t, w - t, d.length - 0.002), (0, w / 2, 0), m=m, bev=0.002, name=f'{name}_b')
+    return e
+
+
+def front_plate(parent, pts, thick, loc, m, name='plate'):
+    """A flat outline [(x, z), ...] standing up and facing -Y: its back at loc, `thick` deep."""
+    area = sum(x0 * z1 - x1 * z0 for (x0, z0), (x1, z1) in zip(pts, pts[1:] + pts[:1]))
+    return slab(parent, pts if area > 0 else list(reversed(pts)), thick, loc, (90, 0, 0), m=m, name=name)
+
+
+def clip_x(pts, lo, hi):
+    """A polygon cut to lo <= x <= hi."""
+    def cut(poly, inside, edge):
+        out = []
+        for i, p in enumerate(poly):
+            q = poly[(i + 1) % len(poly)]
+            if inside(p):
+                out.append(p)
+            if inside(p) != inside(q):
+                t = (edge - p[0]) / (q[0] - p[0])
+                out.append((edge, p[1] + t * (q[1] - p[1])))
+        return out
+    pts = cut(pts, lambda p: p[0] >= lo, lo)
+    pts = cut(pts, lambda p: p[0] <= hi, hi) if pts else pts
+    clean = []
+    for p in pts:
+        if not clean or abs(p[0] - clean[-1][0]) + abs(p[1] - clean[-1][1]) > 1e-6:
+            clean.append(p)
+    if len(clean) > 1 and abs(clean[0][0] - clean[-1][0]) + abs(clean[0][1] - clean[-1][1]) < 1e-6:
+        clean.pop()
+    return clean
+
+
+def hazard_band(parent, x0, x1, z0, h, y, name='hazard'):
+    """Yellow and black diagonal stripes on a face that looks along -Y (its surface at y)."""
+    black = mat('hazard_black', (0.02, 0.02, 0.022), 0.2, 0.6)
+    box(parent, (x1 - x0, 0.004, h), ((x0 + x1) / 2, y - 0.002, z0 + h / 2), m=black, bev=0, name=f'{name}_black')
+    w, x, k = h * 0.75, x0 - h, 0
+    while x < x1:
+        pts = clip_x([(x, 0), (x + w, 0), (x + w + h, h), (x + h, h)], x0, x1)
+        if len(pts) >= 3:
+            front_plate(parent, pts, 0.002, (0, y - 0.004, z0), YELLOW(), name=f'{name}{k}')
+        x += 2 * w
+        k += 1
+
+
+def handwheel(parent, R_, loc, m, name='wheel'):
+    """A valve handwheel facing -Y: a rim, three spokes and a hub."""
+    w = empty(name, parent, loc)
+    torus(w, R_, R_ * 0.17, (0, 0, 0), (90, 0, 0), m=m, seg=28, seg2=8, name=f'{name}_rim')
+    for k in range(3):
+        a = k / 3 * math.tau + R(90)
+        rod(w, (0, 0, 0), (math.cos(a) * R_, 0, math.sin(a) * R_), R_ * 0.12, m=m, seg=8, name=f'{name}_spoke{k}')
+    cyl(w, R_ * 0.26, R_ * 0.45, (0, 0, 0), m=m, seg=12, axis='Y', name=f'{name}_hub')
+    return w
+
+
+def marks(parent, x0, top, width, rows, m, seed, y, h=0.008, name='marks'):
+    """Made-up stencilled marks on a face that looks along -Y (nothing can be read)."""
+    writing(parent, x0, top, width, rows, h * 1.9, h, m, seed, depth=y, upright=True, words=(0.012, 0.032), gap=(0.008, 0.012), last=0.6, name=name)
+
+
+# ---- industrial
+
+
+def build_deco_generator(root):
+    """A diesel generator on a skid: louvred yellow canopy, radiator grille, control panel, exhaust."""
+    yellow = mat('gen_yellow', (0.6, 0.37, 0.03), 0.3, 0.45)
+    yellow_dark = mat('gen_yellow_dark', (0.36, 0.21, 0.02), 0.3, 0.5)
+    steel = mat('gen_steel', (0.05, 0.055, 0.06), 0.6, 0.5)
+    grille = mat('gen_grille', (0.02, 0.02, 0.022), 0.4, 0.6)
+    L, W, H0, H1 = 0.74, 0.34, 0.12, 0.44
+    for sy in (-1, 1):
+        box(root, (L + 0.06, 0.045, 0.05), (0, sy * (W / 2 - 0.012), 0.025), m=steel, bev=0.004, name=f'skid{sy}')
+    box(root, (L - 0.02, W - 0.05, 0.07), (0, 0, 0.085), m=steel, bev=0.008, name='tank')
+    cyl(root, 0.022, 0.03, (-0.24, -0.07, 0.125), m=yellow_dark, seg=14, axis='Z', bev=0.003, name='fuel_cap')
+    box(root, (L - 0.06, W - 0.02, H1 - H0), (0.02, 0, (H0 + H1) / 2), m=yellow, bev=0.012, name='housing')
+    box(root, (L - 0.04, W + 0.01, 0.025), (0.02, 0, H1 + 0.01), m=yellow_dark, bev=0.008, name='roof')
+    fy = -(W - 0.02) / 2
+    for k, x0 in enumerate((-0.19, 0.03)):
+        box(root, (0.19, 0.008, 0.23), (x0, fy - 0.003, 0.29), m=yellow_dark, bev=0.004, name=f'door{k}')
+        for i in range(6):
+            box(root, (0.16, 0.014, 0.012), (x0, fy - 0.009, 0.205 + i * 0.033), (-35, 0, 0), grille, bev=0, name=f'louvre{k}{i}')
+        box(root, (0.012, 0.012, 0.04), (x0 + 0.08, fy - 0.01, 0.3), m=steel, bev=0.003, name=f'latch{k}')
+    panel = empty('panel', root, (0.25, fy - 0.014, 0.3))
+    box(panel, (0.13, 0.022, 0.2), m=steel, bev=0.006, name='panel')
+    face = mat('gauge_face', (0.8, 0.78, 0.7), 0.0, 0.4)
+    for k, x in enumerate((-0.032, 0.032)):
+        cyl(panel, 0.024, 0.01, (x, -0.013, 0.05), m=face, seg=20, name=f'gauge{k}')
+        box(panel, (0.004, 0.004, 0.02), (x + 0.004, -0.019, 0.054), (0, 35 - 70 * k, 0), STRAP(), bev=0, name=f'needle{k}')
+    cyl(panel, 0.02, 0.018, (-0.025, -0.016, -0.045), m=mat('stop_red', (0.6, 0.03, 0.02), 0.1, 0.35), seg=16, bev=0.004, name='stop')
+    ball(panel, 0.011, (0.035, -0.012, -0.04), m=glow('gen_lamp', (0.2, 1.0, 0.3), 5.0), name='lamp')
+    ex = -L / 2 + 0.03
+    box(root, (0.05, W - 0.02, 0.31), (ex, 0, 0.28), m=yellow_dark, bev=0.008, name='rad_frame')
+    for i in range(8):
+        box(root, (0.014, W - 0.08, 0.014), (ex - 0.027, 0, 0.165 + i * 0.033), m=grille, bev=0, name=f'rad_slat{i}')
+    cyl(root, 0.042, 0.26, (0.1, 0.06, H1 + 0.065), m=steel, seg=20, axis='X', bev=0.004, name='silencer')
+    for x in (0.0, 0.2):
+        box(root, (0.02, 0.06, 0.04), (x, 0.06, H1 + 0.03), m=steel, bev=0.003, name=f'silencer_foot{x}')
+    cyl(root, 0.02, 0.15, (0.24, 0.06, H1 + 0.13), m=steel, seg=14, axis='Z', name='stack')
+    cyl(root, 0.03, 0.01, (0.245, 0.06, H1 + 0.21), (0, -25, 0), steel, seg=14, axis='Z', name='rain_cap')
+    for x in (-0.26, 0.32):
+        torus(root, 0.022, 0.007, (x, 0, H1 + 0.045), (90, 0, 0), m=steel, seg=16, seg2=6, name=f'eye{x}')
+    hazard_band(root, -0.32, 0.38, 0.125, 0.032, fy - 0.001, 'gen_hazard')
+    cable = mat('cable_black', (0.02, 0.02, 0.02), 0.0, 0.5)
+    rod(root, (0.29, fy - 0.03, 0.2), (0.33, fy - 0.07, 0.05), 0.012, m=cable, name='cable0')
+    rod(root, (0.33, fy - 0.07, 0.05), (0.39, fy - 0.1, 0.012), 0.012, m=cable, name='cable1')
+
+
+def build_deco_pipes(root):
+    """A cluster of pipes rising to the ceiling: flanged joints, two red handwheel valves, a gauge."""
+    green = mat('pipe_green', (0.06, 0.17, 0.09), 0.35, 0.45)
+    grey = mat('pipe_grey', (0.24, 0.25, 0.26), 0.55, 0.4)
+    rusty = mat('pipe_rust', (0.27, 0.1, 0.035), 0.3, 0.75)
+    steel = mat('pipe_steel', (0.09, 0.095, 0.1), 0.7, 0.4)
+    red = mat('valve_red', (0.55, 0.04, 0.03), 0.2, 0.4)
+    concrete = mat('plinth_concrete', (0.3, 0.29, 0.27), 0.0, 0.9)
+    TOP = 0.92
+    box(root, (0.58, 0.26, 0.04), (0.03, 0.02, 0.02), m=concrete, bev=0.006, name='plinth')
+    pipes = ((-0.15, 0.0, 0.066, green), (0.03, 0.05, 0.05, grey), (0.165, -0.01, 0.038, rusty), (0.25, 0.07, 0.022, steel))
+    for k, (x, y, r, m) in enumerate(pipes):
+        cyl(root, r, TOP - 0.04, (x, y, 0.04 + (TOP - 0.04) / 2), m=m, seg=24, axis='Z', name=f'pipe{k}')
+        cyl(root, r + 0.014, 0.03, (x, y, 0.055), m=steel, seg=24, axis='Z', bev=0.003, name=f'foot{k}')
+    for k, z in ((0, 0.64), (1, 0.28), (2, 0.74), (0, 0.16)):
+        x, y, r, m = pipes[k]
+        for dz in (-0.013, 0.013):
+            cyl(root, r + 0.016, 0.024, (x, y, z + dz), m=m, seg=24, axis='Z', bev=0.004, name=f'flange{k}{z}{dz}')
+    # A gate valve on the big pipe, its red handwheel turned to the front.
+    x, y, r, _ = pipes[0]
+    box(root, (0.11, 0.1, 0.1), (x, y - 0.02, 0.4), m=steel, bev=0.02, name='valve_body')
+    cyl(root, 0.012, 0.08, (x, y - 0.1, 0.4), m=steel, seg=10, axis='Y', name='valve_stem')
+    handwheel(root, 0.06, (x, y - 0.14, 0.4), red, 'wheel0')
+    # A ball valve on the grey pipe.
+    x, y, r, _ = pipes[1]
+    ball(root, 0.062, (x, y - 0.01, 0.52), scale=(1, 1, 1.1), m=steel, name='valve2_body')
+    cyl(root, 0.01, 0.07, (x, y - 0.08, 0.52), m=steel, seg=10, axis='Y', name='valve2_stem')
+    handwheel(root, 0.042, (x, y - 0.115, 0.52), red, 'wheel1')
+    # A crossover from the rusty pipe into the grey one, near the top.
+    cyl(root, 0.028, 0.15, (0.1, 0.02, 0.82), m=grey, seg=18, axis='X', name='cross')
+    for x in (0.03, 0.165):
+        ball(root, 0.036, (x, 0.02, 0.82), m=grey, name=f'tee{x}')
+    # A pressure gauge on the thin pipe.
+    x, y, r, _ = pipes[3]
+    cyl(root, 0.01, 0.05, (x, y - 0.04, 0.44), m=steel, seg=10, axis='Y', name='gauge_stub')
+    cyl(root, 0.04, 0.025, (x, y - 0.07, 0.44), m=steel, seg=24, axis='Y', bev=0.004, name='gauge_case')
+    cyl(root, 0.033, 0.004, (x, y - 0.084, 0.44), m=mat('gauge_face', (0.8, 0.78, 0.7), 0.0, 0.4), seg=24, axis='Y', name='gauge_face')
+    box(root, (0.004, 0.003, 0.028), (x + 0.006, y - 0.088, 0.448), (0, 40, 0), STRAP(), bev=0, name='gauge_needle')
+    # Paint bands, a bracket holding the pipes, rust running from the joints.
+    x, y, r, _ = pipes[0]
+    cyl(root, r + 0.002, 0.05, (x, y, 0.27), m=YELLOW(), seg=24, axis='Z', name='band')
+    cyl(root, r + 0.002, 0.03, (x, y, 0.75), m=YELLOW(), seg=24, axis='Z', name='band2')
+    box(root, (0.5, 0.03, 0.04), (0.05, 0.1, 0.88), m=steel, bev=0.004, name='bracket')
+    rust = mat('rust', (0.22, 0.07, 0.02), 0.2, 0.9)
+    for x, z, ln in ((0.165, 0.66, 0.1), (0.03, 0.2, 0.07), (-0.13, 0.56, 0.06)):
+        box(root, (0.012, 0.004, ln), (x, -0.07 if x < 0 else -0.045 + (0.02 if x > 0.1 else 0), z), m=rust, bev=0, name=f'rust{x}')
+
+
+def gas_bottle(parent, loc, body, shoulder, name):
+    """A tall gas cylinder: painted body, coloured shoulder, a valve under a steel cap."""
+    r, h = 0.056, 0.5
+    x, y, z = loc
+    brass = BRASS()
+    steel = mat('bottle_cap', (0.2, 0.21, 0.22), 0.8, 0.35)
+    cyl(parent, r, h, (x, y, z + h / 2), m=body, seg=28, axis='Z', name=f'{name}_body')
+    cyl(parent, r + 0.003, 0.025, (x, y, z + 0.0125), m=steel, seg=28, axis='Z', name=f'{name}_foot')
+    dome(parent, r, (x, y, z + h), scale=(1, 1, 0.7), m=shoulder, name=f'{name}_shoulder')
+    cyl(parent, r + 0.002, 0.03, (x, y, z + h - 0.03), m=shoulder, seg=28, axis='Z', name=f'{name}_band')
+    cyl(parent, 0.018, 0.03, (x, y, z + h + 0.045), m=brass, seg=12, axis='Z', name=f'{name}_neck')
+    cyl(parent, 0.03, 0.06, (x, y, z + h + 0.085), m=steel, r2=0.026, seg=20, axis='Z', bev=0.004, name=f'{name}_cap')
+    box(parent, (0.04, 0.008, 0.06), (x, y - r - 0.001, z + h * 0.7), m=mat('bottle_label', (0.75, 0.74, 0.7), 0.0, 0.6), bev=0.002, name=f'{name}_label')
+
+
+def build_deco_gas_tanks(root):
+    """Three gas cylinders chained in a steel rack, a flammable diamond on its kick plate."""
+    rack = mat('rack_blue', (0.08, 0.12, 0.18), 0.5, 0.45)
+    dark = mat('rack_dark', (0.03, 0.03, 0.035), 0.5, 0.5)
+    box(root, (0.48, 0.2, 0.03), (0, 0.02, 0.015), m=rack, bev=0.005, name='floor')
+    box(root, (0.48, 0.012, 0.07), (0, -0.075, 0.035), m=rack, bev=0.003, name='kick')
+    for sx in (-1, 1):
+        box(root, (0.03, 0.03, 0.56), (sx * 0.225, 0.1, 0.28), m=rack, bev=0.004, name=f'post{sx}')
+        box(root, (0.03, 0.16, 0.025), (sx * 0.225, 0.03, 0.4), m=rack, bev=0.003, name=f'arm{sx}')
+    box(root, (0.48, 0.025, 0.03), (0, 0.1, 0.55), m=rack, bev=0.004, name='top_rail')
+    box(root, (0.48, 0.025, 0.03), (0, 0.1, 0.2), m=rack, bev=0.004, name='low_rail')
+    colours = (((0.04, 0.2, 0.08), (0.75, 0.74, 0.7)), ((0.12, 0.14, 0.17), (0.65, 0.48, 0.04)), ((0.38, 0.05, 0.035), (0.38, 0.05, 0.035)))
+    for k, (x, (b, s)) in enumerate(zip((-0.142, 0.0, 0.142), colours)):
+        gas_bottle(root, (x, 0.03, 0.03), mat(f'bottle_body{k}', b, 0.3, 0.4), mat(f'bottle_shoulder{k}', s, 0.3, 0.4), f'bottle{k}')
+    # The chain across the front, at the height of the arms.
+    for i in range(16):
+        x = -0.21 + i * 0.028
+        torus(root, 0.011, 0.0045, (x, -0.035, 0.4 - 0.012 * math.sin(i / 15 * math.pi)), (0, 0, 0) if i % 2 else (90, 0, 0), m=dark, seg=12, seg2=6, name=f'link{i}')
+    d = empty('diamond', root, (0.16, -0.0815, 0.035), (0, 45, 0))
+    box(d, (0.036, 0.004, 0.036), m=mat('sign_white', (0.8, 0.8, 0.77), 0.0, 0.5), bev=0.002, name='diamond_white')
+    box(d, (0.03, 0.006, 0.03), m=mat('sign_red', (0.62, 0.04, 0.03), 0.0, 0.5), bev=0.001, name='diamond_red')
+
+
+def build_deco_workbench(root):
+    """A heavy workbench: wooden top on steel legs, a vice, a pegboard of tools, a toolbox."""
+    top = mat('bench_top', (0.36, 0.22, 0.1), 0.0, 0.6, spec=0.25)
+    edge = mat('bench_edge', (0.24, 0.14, 0.06), 0.0, 0.6, spec=0.25)
+    leg = mat('bench_leg', (0.1, 0.16, 0.18), 0.55, 0.45)
+    board = mat('pegboard', (0.48, 0.36, 0.2), 0.0, 0.85, spec=0.2)
+    steel = STEEL()
+    W, D, TZ = 0.72, 0.3, 0.4
+    box(root, (W, D, 0.04), (0, 0, TZ - 0.02), m=top, bev=0.005, name='top')
+    box(root, (W + 0.004, 0.012, 0.042), (0, -D / 2, TZ - 0.02), m=edge, bev=0.003, name='top_edge')
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            box(root, (0.035, 0.035, TZ - 0.04), (sx * (W / 2 - 0.04), sy * (D / 2 - 0.035), (TZ - 0.04) / 2), m=leg, bev=0.003, name=f'leg{sx}{sy}')
+        box(root, (0.025, D - 0.08, 0.025), (sx * (W / 2 - 0.04), 0, 0.09), m=leg, bev=0.003, name=f'brace{sx}')
+    box(root, (W - 0.06, D - 0.04, 0.02), (0, 0, 0.11), m=edge, bev=0.003, name='shelf')
+    # Pegboard at the back with tools hanging on it.
+    box(root, (W - 0.02, 0.014, 0.34), (0, D / 2 - 0.01, TZ + 0.17), m=board, bev=0.003, name='pegboard')
+    box(root, (W, 0.02, 0.025), (0, D / 2 - 0.01, TZ + 0.34), m=edge, bev=0.003, name='peg_top')
+    for sx in (-1, 1):
+        box(root, (0.025, 0.025, 0.36), (sx * (W / 2 - 0.0125), D / 2 - 0.01, TZ + 0.17), m=leg, bev=0.003, name=f'peg_post{sx}')
+    py = D / 2 - 0.022
+    wood = WOOD()
+    # A hammer, two spanners, a saw and pliers.
+    box(root, (0.016, 0.012, 0.13), (-0.27, py, TZ + 0.15), m=wood, bev=0.004, name='hammer_handle')
+    box(root, (0.07, 0.02, 0.026), (-0.27, py - 0.004, TZ + 0.225), m=GUNMETAL(), bev=0.004, name='hammer_head')
+    for k, (x, ln) in enumerate(((-0.19, 0.15), (-0.15, 0.12))):
+        box(root, (0.014, 0.006, ln), (x, py, TZ + 0.24 - ln / 2), m=steel, bev=0.002, name=f'spanner{k}')
+        for dz in (0, -ln):
+            box(root, (0.032, 0.006, 0.022), (x, py, TZ + 0.24 + dz), m=steel, bev=0.004, name=f'spanner_end{k}{dz}')
+    saw = empty('saw', root, (0.02, py, TZ + 0.2))
+    front_plate(saw, [(-0.12, -0.03), (0.08, -0.05), (0.08, 0.035), (-0.12, 0.02)], 0.004, (0, 0.002, 0), steel, name='saw_blade')
+    box(saw, (0.06, 0.012, 0.075), (0.1, 0, -0.008), m=WOOD_DARK(), bev=0.01, name='saw_handle')
+    plier = empty('pliers', root, (0.22, py, TZ + 0.16))
+    red_grip = mat('grip_red', (0.5, 0.04, 0.03), 0.0, 0.5)
+    for k, a in enumerate((-12, 12)):
+        box(plier, (0.012, 0.006, 0.1), (math.sin(R(a)) * 0.04, 0, 0), (0, a, 0), red_grip, bev=0.003, name=f'plier_grip{k}')
+    box(plier, (0.02, 0.008, 0.045), (0, 0, 0.065), m=steel, bev=0.004, name='plier_jaw')
+    # A coil of hose on a hook.
+    torus(root, 0.045, 0.011, (0.3, py - 0.01, TZ + 0.2), (90, 0, 0), m=mat('hose_green', (0.05, 0.22, 0.06), 0.0, 0.5), seg=24, seg2=8, name='hose')
+    # The vice clamped to the front right corner.
+    vb = mat('vice_blue', (0.08, 0.16, 0.26), 0.5, 0.4)
+    vice = empty('vice', root, (0.25, -D / 2 + 0.06, TZ))
+    box(vice, (0.09, 0.09, 0.02), (0, 0.01, 0.01), m=vb, bev=0.004, name='vice_base')
+    box(vice, (0.075, 0.05, 0.06), (0, 0.03, 0.045), m=vb, bev=0.008, name='vice_back')
+    box(vice, (0.075, 0.04, 0.05), (0, -0.045, 0.05), m=vb, bev=0.008, name='vice_front')
+    for y in (0.003, -0.022):
+        box(vice, (0.08, 0.008, 0.02), (0, y, 0.085), m=steel, bev=0.002, name=f'vice_jaw{y}')
+    cyl(vice, 0.008, 0.07, (0, -0.09, 0.04), m=steel, seg=10, axis='Y', name='vice_screw')
+    cyl(vice, 0.006, 0.09, (0, -0.125, 0.04), m=steel, seg=10, axis='X', name='vice_bar')
+    for sx in (-1, 1):
+        ball(vice, 0.01, (sx * 0.045, -0.125, 0.04), m=steel, name=f'vice_knob{sx}')
+    # A red toolbox on the bench and paint tins on the shelf.
+    tb = mat('toolbox_red', (0.5, 0.04, 0.03), 0.4, 0.35)
+    box(root, (0.18, 0.09, 0.07), (-0.2, -0.02, TZ + 0.035), (0, 0, 8), tb, bev=0.006, name='toolbox')
+    box(root, (0.08, 0.016, 0.016), (-0.2, -0.02, TZ + 0.085), (0, 0, 8), STRAP(), bev=0.005, name='toolbox_handle')
+    tin = mat('paint_tin', (0.5, 0.5, 0.48), 0.8, 0.35)
+    for k, x in enumerate((-0.22, -0.13)):
+        cyl(root, 0.04, 0.07, (x, -0.02, 0.155), m=tin, seg=20, axis='Z', name=f'tin{k}')
+        cyl(root, 0.041, 0.025, (x, -0.02, 0.15), m=mat(f'tin_label{k}', ((0.1, 0.25, 0.5), (0.6, 0.3, 0.05))[k], 0.0, 0.6), seg=20, axis='Z', name=f'tin_label{k}')
+    box(root, (0.2, 0.16, 0.09), (0.15, 0.02, 0.165), m=mat('carton_a', (0.42, 0.28, 0.14), 0.0, 0.9, spec=0.2), bev=0.004, name='box')
+
+
+def build_deco_oil_drum(root):
+    """A black oil drum with an orange band, a hand pump in the bung, drips and a spill."""
+    body = mat('oil_black', (0.025, 0.027, 0.03), 0.5, 0.32)
+    band = mat('oil_band', (0.055, 0.058, 0.06), 0.55, 0.38)
+    lid = mat('oil_lid', (0.035, 0.035, 0.038), 0.5, 0.4)
+    r, h = drum(root, body, band, lid, 'oil')
+    stripe = mat('oil_stripe', (0.68, 0.3, 0.03), 0.2, 0.5)
+    cyl(root, r + 0.0015, 0.06, (0, 0, 0.2), m=stripe, seg=32, axis='Z', name='stripe')
+    box(root, (0.085, 0.006, 0.045), (0.0, -r - 0.002, 0.2), m=mat('drum_label', (0.55, 0.55, 0.5), 0.0, 0.6), bev=0.002, name='label')
+    marks(root, -0.035, 0.212, 0.07, 3, STRAP(), 61, -r - 0.0055, h=0.005, name='label_marks')
+    # Hand pump: a red barrel in the big bung, a lever and a spout.
+    pump = mat('pump_red', (0.48, 0.05, 0.03), 0.4, 0.4)
+    cyl(root, 0.022, 0.12, (0.06, 0.035, h + 0.06), m=pump, seg=16, axis='Z', name='pump')
+    cyl(root, 0.026, 0.015, (0.06, 0.035, h + 0.125), m=GUNMETAL(), seg=16, axis='Z', name='pump_cap')
+    rod(root, (0.06, 0.035, h + 0.13), (-0.04, 0.0, h + 0.18), 0.008, m=GUNMETAL(), name='lever')
+    ball(root, 0.014, (-0.04, 0.0, h + 0.18), m=STRAP(), name='lever_grip')
+    rod(root, (0.06, 0.02, h + 0.1), (0.06, -0.06, h + 0.07), 0.01, m=pump, name='spout')
+    # Oil running down the front and a spill on the floor.
+    oil = mat('oil_wet', (0.004, 0.004, 0.005), 0.0, 0.05)
+    for k, (a, top, ln, w) in enumerate(((-96, h, 0.2, 0.02), (-78, h, 0.12, 0.016), (-112, h - 0.1, 0.1, 0.016))):
+        x, y = math.cos(R(a)) * (r + 0.003), math.sin(R(a)) * (r + 0.003)
+        e = empty(f'oil_drip{k}', root, (x, y, top - ln / 2), (0, 0, a + 90))
+        ball(e, ln / 2, (0, 0, 0), scale=(w / ln * 2, 0.08, 1.0), m=oil, name=f'oil_drip{k}')
+    ball(root, 1.0, (0.03, -0.11, 0.0), scale=(0.2, 0.1, 0.004), m=oil, name='spill')
+
+
+def build_deco_electric_cabinet(root):
+    """A grey switchgear cabinet: two doors, a high-voltage sign, lamps, louvres, conduits to the ceiling."""
+    grey = mat('elec_grey', (0.33, 0.35, 0.34), 0.45, 0.45)
+    grey_dark = mat('elec_grey_dark', (0.17, 0.18, 0.18), 0.45, 0.5)
+    black = mat('elec_black', (0.02, 0.02, 0.022), 0.3, 0.6)
+    W, D, H = 0.46, 0.2, 0.78
+    box(root, (W - 0.02, D - 0.02, 0.05), (0, 0, 0.025), m=black, bev=0.004, name='plinth')
+    box(root, (W, D, H - 0.05), (0, 0, 0.05 + (H - 0.05) / 2), m=grey, bev=0.006, name='body')
+    box(root, (W + 0.03, D + 0.04, 0.02), (0, -0.005, H + 0.01), m=grey_dark, bev=0.005, name='hood')
+    fy = -D / 2
+    for k, sx in enumerate((-1, 1)):
+        x = sx * (W / 4 - 0.002)
+        box(root, (W / 2 - 0.02, 0.008, H - 0.12), (x, fy - 0.004, 0.06 + (H - 0.12) / 2 + 0.01), m=grey, bev=0.004, name=f'door{k}')
+        box(root, (0.016, 0.018, 0.07), (sx * 0.035, fy - 0.012, 0.42), m=chrome_mat(), bev=0.005, name=f'handle{k}')
+        for i in range(4):
+            box(root, (0.13, 0.012, 0.012), (x, fy - 0.01, 0.12 + i * 0.026), (-30, 0, 0), black, bev=0, name=f'louvre{k}{i}')
+    # A high-voltage warning: a yellow triangle with a black border and a lightning bolt.
+    sign = empty('sign', root, (-W / 4, fy - 0.009, 0.6))
+    s = 0.11
+    front_plate(sign, [(-s / 2, -s * 0.43), (s / 2, -s * 0.43), (0, s * 0.5)], 0.002, (0, 0, 0), black, name='sign_border')
+    s2 = s * 0.78
+    front_plate(sign, [(-s2 / 2, -s2 * 0.43 + 0.004), (s2 / 2, -s2 * 0.43 + 0.004), (0, s2 * 0.5 + 0.004)], 0.002, (0, -0.002, -0.002), YELLOW(), name='sign_yellow')
+    bolt = [(0.004, 0.03), (-0.012, -0.002), (0.0, -0.002), (-0.008, -0.03), (0.014, 0.006), (0.002, 0.006), (0.012, 0.03)]
+    front_plate(sign, bolt, 0.002, (0, -0.004, -0.004), black, name='sign_bolt')
+    # Lamps and a meter on the right door.
+    for i, c in enumerate(((0.15, 1.0, 0.25), (1.0, 0.08, 0.04), (1.0, 0.6, 0.05))):
+        cyl(root, 0.013, 0.012, (W / 4 - 0.06 + i * 0.04, fy - 0.012, 0.66), m=glow(f'elec_lamp{i}', c, 4.0 if i == 0 else 1.2), seg=14, axis='Y', name=f'lamp{i}')
+    box(root, (0.08, 0.008, 0.06), (W / 4, fy - 0.011, 0.57), m=black, bev=0.003, name='meter')
+    box(root, (0.066, 0.004, 0.044), (W / 4, fy - 0.015, 0.572), m=mat('gauge_face', (0.8, 0.78, 0.7), 0.0, 0.4), bev=0.002, name='meter_face')
+    box(root, (0.004, 0.003, 0.03), (W / 4 + 0.006, fy - 0.018, 0.575), (0, 30, 0), STRAP(), bev=0, name='meter_needle')
+    marks(root, W / 4 - 0.07, 0.5, 0.14, 2, black, 77, fy - 0.0085, h=0.007, name='door_marks')
+    # Conduits up to the ceiling.
+    for k, (x, rr) in enumerate(((-0.13, 0.025), (0.02, 0.02), (0.14, 0.03))):
+        cyl(root, rr, 0.14, (x, 0.02, H + 0.07), m=grey_dark, seg=16, axis='Z', name=f'conduit{k}')
+        cyl(root, rr + 0.007, 0.025, (x, 0.02, H + 0.035), m=grey, seg=16, axis='Z', bev=0.003, name=f'gland{k}')
+    rust = mat('rust', (0.22, 0.07, 0.02), 0.2, 0.9)
+    for x, ln in ((-0.17, 0.07), (0.08, 0.05), (0.19, 0.09)):
+        box(root, (0.014, 0.004, ln), (x, fy - 0.009, 0.06 + ln / 2), m=rust, bev=0, name=f'rust{x}')
+
+
+def build_deco_tool_cart(root):
+    """A red rolling tool chest: six drawers, a lid with tools on top, a push handle, casters."""
+    red = mat('cart_red', (0.46, 0.035, 0.025), 0.45, 0.35)
+    black = mat('cart_black', (0.025, 0.025, 0.028), 0.3, 0.5)
+    rubber = mat('rubber', (0.025, 0.025, 0.025), 0.0, 0.7)
+    W, D, Z0, H = 0.36, 0.22, 0.06, 0.4
+    box(root, (W, D, H), (0, 0, Z0 + H / 2), m=red, bev=0.008, name='body')
+    box(root, (W + 0.012, D + 0.012, 0.025), (0, 0, Z0 + H + 0.012), m=black, bev=0.006, name='lid')
+    box(root, (W + 0.006, D + 0.006, 0.012), (0, 0, Z0 + 0.006), m=black, bev=0.003, name='base_trim')
+    dh = (H - 0.03) / 6
+    for i in range(6):
+        z = Z0 + 0.015 + dh * (i + 0.5)
+        hh = dh - 0.008
+        box(root, (W - 0.03, 0.008, hh), (0, -D / 2 - 0.003, z), m=red, bev=0.003, name=f'drawer{i}')
+        box(root, (W - 0.07, 0.014, 0.01), (0, -D / 2 - 0.009, z + hh / 2 - 0.012), m=chrome_mat(), bev=0.003, name=f'pull{i}')
+    # Push handle on the right side.
+    for z in (Z0 + 0.1, Z0 + H - 0.05):
+        cyl(root, 0.009, 0.05, (W / 2 + 0.025, 0, z), m=chrome_mat(), seg=10, axis='X', name=f'handle_arm{z}')
+    cyl(root, 0.012, H - 0.15 + 0.024, (W / 2 + 0.05, 0, Z0 + 0.05 + (H - 0.15) / 2 + 0.025), m=chrome_mat(), seg=12, axis='Z', name='handle')
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            x, y = sx * (W / 2 - 0.04), sy * (D / 2 - 0.04)
+            box(root, (0.03, 0.03, 0.02), (x, y, Z0 - 0.01), m=black, bev=0.003, name=f'fork{sx}{sy}')
+            cyl(root, 0.025, 0.02, (x, y, 0.025), m=rubber, seg=16, axis='X', name=f'caster{sx}{sy}')
+    # On the lid: a big spanner and a spray can.
+    tz = Z0 + H + 0.025
+    box(root, (0.18, 0.02, 0.008), (-0.03, -0.02, tz + 0.004), (0, 0, 12), STEEL(), bev=0.002, name='spanner')
+    can = mat('spray_can', (0.1, 0.25, 0.55), 0.6, 0.35)
+    cyl(root, 0.025, 0.1, (0.11, 0.03, tz + 0.05), m=can, seg=16, axis='Z', name='can')
+    cyl(root, 0.018, 0.02, (0.11, 0.03, tz + 0.11), m=mat('can_cap', (0.8, 0.8, 0.78), 0.0, 0.4), seg=16, axis='Z', name='can_cap')
+    box(root, (0.1, 0.06, 0.012), (-0.08, 0.04, tz + 0.006), (0, 0, -20), mat('rag', (0.45, 0.42, 0.33), 0.0, 1.0), bev=0.006, name='rag')
+
+
+def build_deco_pallet_boxes(root):
+    """A wooden pallet stacked with taped cardboard boxes, held by two black straps."""
+    import random
+    rnd = random.Random(8)
+    pine = mat('pallet_pine', (0.46, 0.32, 0.16), 0.0, 0.8, spec=0.2)
+    pine_dark = mat('pallet_pine_dark', (0.28, 0.18, 0.08), 0.0, 0.85, spec=0.2)
+    cards = [mat('carton_a', (0.42, 0.28, 0.14), 0.0, 0.9, spec=0.2), mat('carton_b', (0.35, 0.23, 0.11), 0.0, 0.9, spec=0.2)]
+    tape = mat('carton_tape', (0.58, 0.45, 0.26), 0.0, 0.45)
+    label = mat('carton_label', (0.75, 0.74, 0.7), 0.0, 0.6)
+    PX, PY = 0.56, 0.46
+    for k, y in enumerate((-PY / 2 + 0.03, 0, PY / 2 - 0.03)):
+        box(root, (PX, 0.06, 0.05), (0, y, 0.025), m=pine_dark, bev=0.003, name=f'stringer{k}')
+    for i in range(6):
+        x = -PX / 2 + 0.04 + i * (PX - 0.08) / 5
+        box(root, (0.075, PY, 0.016), (x, 0, 0.058), m=pine, bev=0.003, name=f'deck{i}')
+    z = 0.066
+    k = 0
+
+    def carton(loc, size, rot, label_on=True):
+        nonlocal k
+        c = empty(f'carton{k}', root, loc, (0, 0, rot))
+        box(c, size, (0, 0, size[2] / 2), m=cards[k % 2], bev=0.004, name=f'carton{k}')
+        box(c, (0.05, size[1] + 0.002, 0.004), (0, 0, size[2]), m=tape, bev=0, name=f'tape{k}')
+        box(c, (0.05, 0.004, 0.04), (0, -size[1] / 2 - 0.001, size[2] - 0.02), m=tape, bev=0, name=f'tape_front{k}')
+        if label_on:
+            box(c, (0.07, 0.004, 0.045), (size[0] * 0.22, -size[1] / 2 - 0.001, size[2] * 0.45), m=label, bev=0.001, name=f'label{k}')
+            marks(c, size[0] * 0.22 - 0.028, size[2] * 0.45 + 0.012, 0.056, 3, STRAP(), 30 + k, -size[1] / 2 - 0.0032, h=0.005, name=f'label_marks{k}')
+        k += 1
+
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            carton((sx * 0.138, sy * 0.112, z), (0.27, 0.22, 0.16), rnd.uniform(-2, 2), label_on=sy < 0 and sx > 0)
+    z += 0.16
+    for sx in (-1, 1):
+        carton((sx * 0.138, 0.0, z), (0.265, 0.43, 0.15), rnd.uniform(-2, 2), label_on=sx < 0)
+    z += 0.15
+    carton((-0.03, 0.02, z), (0.3, 0.26, 0.13), 9)
+    strap = mat('strap_black', (0.02, 0.02, 0.02), 0.0, 0.45)
+    for x in (-0.15, 0.13):
+        box(root, (0.014, 0.004, 0.32), (x, -0.224, 0.066 + 0.155), m=strap, bev=0, name=f'strap{x}')
+        box(root, (0.014, 0.46, 0.004), (x, -0.003, 0.066 + 0.31 + 0.002), m=strap, bev=0, name=f'strap_top{x}')
+
+
+# ---- military
+
+
+def rifle(parent, loc, wood, name, lean=0):
+    """A rifle standing on its butt, side on to the front, muzzle up (leaning back by lean degrees)."""
+    stock = mat('rack_wood', (0.36, 0.16, 0.06), 0.0, 0.45) if wood else POLY()
+    metal = GUNMETAL()
+    r = empty(name, parent, loc, (-lean, -3, 0))
+    p = empty(f'{name}_side', r, (0, 0, 0), (0, 0, 90))  # local Y across the rifle, X its thickness
+    prism(p, [(-0.032, 0.012), (0.026, 0.012), (0.017, 0.17), (-0.012, 0.17)], 0.026, m=stock, bev=0.004, name=f'{name}_stock')
+    box(p, (0.028, 0.062, 0.014), (0, -0.003, 0.007), m=POLY(), bev=0.003, name=f'{name}_pad')
+    box(p, (0.03, 0.036, 0.15), (0, 0.0, 0.245), m=metal, bev=0.004, name=f'{name}_receiver')
+    box(p, (0.024, 0.024, 0.06), (0, 0.03, 0.19), (-28, 0, 0), POLY(), bev=0.004, name=f'{name}_grip')
+    box(p, (0.022, 0.03, 0.085), (0, 0.042, 0.27), (12, 0, 0), POLY_LIGHT() if wood else metal, bev=0.004, name=f'{name}_mag')
+    box(p, (0.03, 0.032, 0.12), (0, 0.0, 0.38), m=stock, bev=0.006, name=f'{name}_handguard')
+    cyl(p, 0.008, 0.1, (0, -0.004, 0.49), m=BLUED(), seg=10, axis='Z', name=f'{name}_barrel')
+    box(p, (0.006, 0.014, 0.022), (0, -0.016, 0.52), m=BLUED(), bev=0.001, name=f'{name}_sight')
+    box(p, (0.006, 0.012, 0.2), (0, -0.024, 0.26), m=STRAP(), bev=0.001, name=f'{name}_sling')
+
+
+def build_deco_weapon_rack(root):
+    """An olive rack of four rifles against a pale back board, a chain and padlock across the front."""
+    olive = mat('rack_olive', (0.14, 0.17, 0.08), 0.35, 0.55)
+    olive_dark = mat('rack_olive_dark', (0.06, 0.075, 0.035), 0.35, 0.6)
+    board = mat('rack_board', (0.62, 0.56, 0.4), 0.0, 0.85, spec=0.2)
+    W = 0.6
+    box(root, (W, 0.22, 0.05), (0, 0.0, 0.025), m=olive_dark, bev=0.004, name='base')
+    box(root, (W - 0.03, 0.14, 0.04), (0, -0.01, 0.07), m=olive, bev=0.004, name='butt_tray')
+    for sx in (-1, 1):
+        box(root, (0.035, 0.06, 0.6), (sx * (W / 2 - 0.0175), 0.08, 0.3), m=olive, bev=0.004, name=f'side{sx}')
+    box(root, (W - 0.07, 0.014, 0.48), (0, 0.1, 0.33), m=board, bev=0.003, name='board')
+    box(root, (W, 0.06, 0.035), (0, 0.08, 0.6), m=olive, bev=0.004, name='top_bar')
+    box(root, (W - 0.07, 0.03, 0.03), (0, 0.075, 0.5), m=olive, bev=0.003, name='rest')
+    for i, x in enumerate((-0.2, -0.067, 0.067, 0.2)):
+        rifle(root, (x, -0.01, 0.09), i % 2 == 0, f'rifle{i}', lean=9)
+    dark = mat('chain_dark', (0.05, 0.05, 0.055), 0.8, 0.4)
+    for i in range(18):
+        x = -0.27 + i * 0.0318
+        torus(root, 0.011, 0.0045, (x, -0.06, 0.24 - 0.03 * math.sin(i / 17 * math.pi)), (0, 0, 0) if i % 2 else (90, 0, 0), m=dark, seg=12, seg2=6, name=f'link{i}')
+    lock = empty('padlock', root, (0.02, -0.065, 0.175))
+    box(lock, (0.04, 0.016, 0.036), m=BRASS(), bev=0.005, name='lock_body')
+    torus(lock, 0.013, 0.004, (0, 0, 0.02), (90, 0, 0), m=STEEL(), seg=14, seg2=6, name='lock_shackle')
+    marks(root, -0.25, 0.034, 0.2, 1, mat('stencil_pale', (0.6, 0.6, 0.5), 0.0, 0.7), 12, -0.111, h=0.01, name='rack_marks')
+
+
+def ammo_box(parent, size, loc, rot, name):
+    """An olive ammunition box: lid, rope handles, latches and a yellow stencil band."""
+    body = mat('ammo_box', (0.13, 0.16, 0.07), 0.15, 0.7)
+    lid = mat('ammo_box_lid', (0.15, 0.185, 0.08), 0.15, 0.65)
+    rope = mat('rope', (0.42, 0.34, 0.2), 0.0, 0.95)
+    W, D, H = size
+    b = empty(name, parent, loc, (0, 0, rot))
+    box(b, (W, D, H * 0.76), (0, 0, H * 0.38), m=body, bev=0.006, name=f'{name}_body')
+    box(b, (W + 0.008, D + 0.008, H * 0.24), (0, 0, H * 0.88), m=lid, bev=0.007, name=f'{name}_lid')
+    for sx in (-1, 1):
+        torus(b, 0.03, 0.007, (sx * (W / 2 + 0.002), 0, H * 0.52), (0, 90, 0), m=rope, seg=20, seg2=6, name=f'{name}_rope{sx}')
+        box(b, (0.022, 0.012, 0.05), (sx * W * 0.3, -D / 2 - 0.006, H * 0.74), m=GUNMETAL(), bev=0.003, name=f'{name}_latch{sx}')
+    box(b, (W * 0.5, 0.004, 0.018), (-W * 0.1, -D / 2 - 0.002, H * 0.42), m=YELLOW(), bev=0, name=f'{name}_band')
+    marks(b, -W * 0.35, H * 0.3, W * 0.5, 1, mat('stencil_pale', (0.6, 0.6, 0.5), 0.0, 0.7), len(name), -D / 2 - 0.003, h=0.009, name=f'{name}_marks')
+
+
+def build_deco_ammo_crates(root):
+    """Olive ammunition boxes stacked three high, a steel ammo can on top."""
+    ammo_box(root, (0.5, 0.26, 0.16), (0, 0, 0), 0, 'crate_low')
+    ammo_box(root, (0.44, 0.24, 0.14), (-0.02, 0.01, 0.16), 6, 'crate_mid')
+    can = mat('ammo_can', (0.12, 0.15, 0.06), 0.35, 0.55)
+    top = empty('can', root, (0.06, -0.01, 0.3), (0, 0, -10))
+    box(top, (0.24, 0.11, 0.15), (0, 0, 0.075), m=can, bev=0.01, name='can')
+    box(top, (0.245, 0.115, 0.022), (0, 0, 0.145), m=mat('ammo_lid', (0.1, 0.12, 0.05), 0.4, 0.5), bev=0.006, name='can_lid')
+    box(top, (0.17, 0.004, 0.026), (0, -0.057, 0.09), m=YELLOW(), bev=0.001, name='can_stencil')
+    box(top, (0.08, 0.02, 0.012), (0, 0, 0.178), m=GUNMETAL(), bev=0.004, name='can_handle')
+    for x in (-0.035, 0.035):
+        box(top, (0.012, 0.02, 0.026), (x, 0, 0.164), m=GUNMETAL(), bev=0.003, name=f'can_post{x}')
+
+
+def build_deco_radio_set(root):
+    """A field radio on a folding table: dials, a lit display, a whip antenna, the handset, a map."""
+    olive = mat('radio_olive', (0.11, 0.13, 0.06), 0.2, 0.6)
+    panel = mat('radio_panel', (0.035, 0.037, 0.035), 0.3, 0.55)
+    table_m = mat('field_table', (0.15, 0.16, 0.1), 0.4, 0.5)
+    face = mat('gauge_face', (0.8, 0.78, 0.7), 0.0, 0.4)
+    TZ = 0.32
+    box(root, (0.52, 0.3, 0.02), (0, 0, TZ), m=table_m, bev=0.004, name='table_top')
+    box(root, (0.5, 0.28, 0.03), (0, 0, TZ - 0.02), m=table_m, bev=0.003, name='table_apron')
+    for sx in (-1, 1):
+        x = sx * 0.22
+        rod(root, (x, -0.12, 0.0), (x, 0.12, TZ - 0.03), 0.011, m=GUNMETAL(), name=f'leg_a{sx}')
+        rod(root, (x, 0.12, 0.0), (x, -0.12, TZ - 0.03), 0.011, m=GUNMETAL(), name=f'leg_b{sx}')
+    rad = empty('radio', root, (-0.06, 0.03, TZ + 0.01))
+    rad.scale = (1.12, 1.12, 1.12)
+    box(rad, (0.26, 0.15, 0.15), (0, 0, 0.075), m=olive, bev=0.01, name='case')
+    box(rad, (0.24, 0.008, 0.13), (0, -0.076, 0.075), m=panel, bev=0.003, name='panel')
+    cyl(rad, 0.032, 0.012, (-0.065, -0.083, 0.08), m=face, seg=24, axis='Y', name='dial')
+    box(rad, (0.004, 0.004, 0.028), (-0.065, -0.09, 0.088), (0, 25, 0), STRAP(), bev=0, name='dial_needle')
+    box(rad, (0.07, 0.006, 0.028), (0.045, -0.082, 0.115), m=glow('radio_display', (1.0, 0.55, 0.1), 3.0), bev=0.002, name='display')
+    for i, (x, z) in enumerate(((0.01, 0.045), (0.05, 0.045), (0.09, 0.045), (0.09, 0.08))):
+        cyl(rad, 0.012, 0.016, (x, -0.086, z), m=POLY(), seg=14, axis='Y', bev=0.003, name=f'knob{i}')
+        box(rad, (0.003, 0.004, 0.01), (x, -0.095, z + 0.006), m=face, bev=0, name=f'knob_mark{i}')
+    ball(rad, 0.008, (0.0, -0.08, 0.115), m=glow('radio_led', (1.0, 0.1, 0.05), 5.0), name='led')
+    for sx in (-1, 1):
+        box(rad, (0.012, 0.1, 0.016), (sx * 0.136, 0, 0.12), m=GUNMETAL(), bev=0.004, name=f'grab{sx}')
+    cyl(rad, 0.012, 0.03, (0.1, 0.04, 0.165), m=GUNMETAL(), seg=12, axis='Z', name='antenna_base')
+    rod(rad, (0.1, 0.04, 0.17), (0.13, 0.08, 0.5), 0.0075, m=STRAP(), name='antenna')
+    ball(rad, 0.011, (0.13, 0.08, 0.5), m=STRAP(), name='antenna_tip')
+    # Handset lying on the table, its cord running to the radio.
+    hs = empty('handset', root, (0.16, -0.04, TZ + 0.022), (0, 0, 25))
+    box(hs, (0.03, 0.12, 0.022), (0, 0, 0), m=POLY(), bev=0.008, name='handset')
+    for sy in (-1, 1):
+        cyl(hs, 0.022, 0.022, (0, sy * 0.06, 0.004), m=POLY(), seg=16, axis='Z', name=f'handset_cup{sy}')
+    cord = mat('cord_black', (0.02, 0.02, 0.02), 0.0, 0.5)
+    rod(root, (0.14, 0.0, TZ + 0.015), (0.1, 0.06, TZ + 0.015), 0.007, m=cord, name='cord0')
+    rod(root, (0.1, 0.06, TZ + 0.015), (0.07, 0.07, TZ + 0.05), 0.007, m=cord, name='cord1')
+    # A folded map with marks on it.
+    mp = empty('map', root, (-0.12, -0.1, TZ + 0.011), (0, 0, -6))
+    box(mp, (0.13, 0.085, 0.003), m=mat('map_paper', (0.62, 0.6, 0.45), 0.0, 0.8, spec=0.2), bev=0, name='map')
+    for i in range(3):
+        box(mp, (0.11, 0.004, 0.002), (0, -0.03 + i * 0.03, 0.002), (0, 0, 10 * (i - 1)), mat('map_ink', (0.15, 0.25, 0.4), 0.0, 0.7), bev=0, name=f'map_line{i}')
+    # The battery box under the table.
+    box(root, (0.17, 0.11, 0.1), (-0.08, 0.02, 0.05), m=olive, bev=0.008, name='battery')
+    rod(root, (-0.02, 0.02, 0.09), (0.0, 0.08, TZ - 0.02), 0.008, m=cord, name='battery_cable')
+
+
+def build_deco_army_cot(root):
+    """A folding canvas cot: X legs, a rolled sleeping bag, a folded blanket and a helmet."""
+    canvas = mat('cot_canvas', (0.15, 0.17, 0.085), 0.0, 0.9)
+    frame = mat('cot_frame', (0.26, 0.19, 0.1), 0.0, 0.6, spec=0.3)
+    leg = mat('cot_leg', (0.2, 0.2, 0.18), 0.6, 0.45)
+    L, W, Z = 0.88, 0.3, 0.19
+    for sy in (-1, 1):
+        cyl(root, 0.014, L, (0, sy * W / 2, Z), m=frame, seg=12, axis='X', name=f'rail{sy}')
+    for sx in (-1, 1):
+        cyl(root, 0.012, W, (sx * (L / 2 - 0.02), 0, Z), m=frame, seg=12, axis='Y', name=f'end{sx}')
+    box(root, (L - 0.03, W - 0.004, 0.014), (0, 0, Z - 0.002), m=canvas, bev=0.004, name='canvas')
+    for x in (-0.36, 0.0, 0.36):
+        rod(root, (x, -W / 2 + 0.005, 0.005), (x, W / 2 - 0.005, Z - 0.012), 0.01, m=leg, name=f'leg_a{x}')
+        rod(root, (x, W / 2 - 0.005, 0.005), (x, -W / 2 + 0.005, Z - 0.012), 0.01, m=leg, name=f'leg_b{x}')
+    bag = mat('sleeping_bag', (0.09, 0.11, 0.06), 0.0, 0.85)
+    cyl(root, 0.055, 0.27, (-0.33, 0, Z + 0.06), m=bag, seg=24, axis='Y', bev=0.01, name='sleeping_bag')
+    for y in (-0.08, 0.08):
+        cyl(root, 0.057, 0.014, (-0.33, y, Z + 0.06), m=STRAP(), seg=24, axis='Y', name=f'bag_strap{y}')
+    wool = mat('blanket_wool', (0.3, 0.27, 0.22), 0.0, 1.0)
+    box(root, (0.22, 0.28, 0.04), (0.27, 0.0, Z + 0.025), m=wool, bev=0.014, name='blanket')
+    box(root, (0.02, 0.284, 0.042), (0.2, 0.0, Z + 0.025), m=mat('blanket_stripe', (0.1, 0.12, 0.22), 0.0, 1.0), bev=0.006, name='blanket_stripe')
+    helmet = mat('helmet_olive', (0.1, 0.12, 0.06), 0.1, 0.6)
+    dome(root, 0.06, (0.25, -0.02, Z + 0.045), scale=(1.0, 1.1, 0.9), m=helmet, name='helmet')
+    tube(root, 0.064, 0.064, 0.008, 0.008, (0.25, -0.02, Z + 0.047), m=helmet, name='helmet_rim')
+
+
+def build_deco_hedgehog(root):
+    """A steel anti-tank obstacle: three rusty angle beams crossing in the middle."""
+    steel = mat('hedgehog_steel', (0.09, 0.06, 0.045), 0.55, 0.65)
+    rust = mat('hedgehog_rust', (0.3, 0.12, 0.04), 0.2, 0.85)
+    L = 0.95
+    h = empty('hedgehog', root)
+    up = Vector((1, 1, 1)).normalized()
+    h.rotation_euler = up.rotation_difference(Vector((0, 0, 1))).to_euler()
+    h.location = (0, 0, L / 2 / math.sqrt(3) + 0.02)
+    for k, (a, b, roll) in enumerate((((-L / 2, 0, 0), (L / 2, 0, 0), 45), ((0, -L / 2, 0), (0, L / 2, 0), 165), ((0, 0, -L / 2), (0, 0, L / 2), 285))):
+        angle_iron(h, a, b, 0.075, 0.014, steel if k != 1 else mat('hedgehog_steel_b', (0.11, 0.065, 0.045), 0.5, 0.7), roll, f'beam{k}')
+    box(h, (0.09, 0.09, 0.09), m=steel, bev=0.01, name='joint')
+    for k, (x, y, z) in enumerate(((0.3, 0, 0), (0, -0.25, 0), (0, 0, 0.32), (-0.2, 0, 0), (0, 0, -0.28))):
+        ball(h, 0.04, (x, y, z), scale=(1.4 if x else 0.5, 1.4 if y else 0.5, 1.4 if z else 0.5), m=rust, name=f'rust{k}')
+
+
+def build_deco_searchlight(root):
+    """A big searchlight on a yoke over a three-legged stand, its lens lit."""
+    olive = mat('light_olive', (0.11, 0.13, 0.065), 0.35, 0.5)
+    dark = mat('light_dark', (0.03, 0.033, 0.03), 0.5, 0.5)
+    lens = mat('search_lens', (0.9, 0.95, 1.0), 0.0, 0.1, emit=(0.85, 0.92, 1.0), strength=7.0)
+    for k in range(3):
+        a = R(k * 120 + 90)
+        rod(root, (0, 0, 0.2), (math.cos(a) * 0.2, math.sin(a) * 0.2, 0.012), 0.014, m=dark, name=f'leg{k}')
+        ball(root, 0.018, (math.cos(a) * 0.2, math.sin(a) * 0.2, 0.012), m=dark, name=f'foot{k}')
+    cyl(root, 0.035, 0.18, (0, 0, 0.27), m=olive, seg=16, axis='Z', name='column')
+    cyl(root, 0.06, 0.04, (0, 0, 0.36), m=dark, seg=20, axis='Z', bev=0.005, name='turntable')
+    box(root, (0.36, 0.05, 0.025), (0, 0, 0.385), m=olive, bev=0.005, name='yoke_base')
+    for sx in (-1, 1):
+        box(root, (0.025, 0.05, 0.17), (sx * 0.17, 0, 0.47), m=olive, bev=0.005, name=f'yoke{sx}')
+        cyl(root, 0.03, 0.03, (sx * 0.15, 0, 0.52), m=dark, seg=16, axis='X', name=f'pivot{sx}')
+    head = empty('head', root, (0, 0, 0.52), (14, 0, 0))
+    cyl(head, 0.145, 0.24, (0, 0.0, 0), m=olive, seg=36, axis='Y', bev=0.006, name='drum')
+    cyl(head, 0.1, 0.06, (0, 0.15, 0), r2=0.06, m=olive, seg=28, axis='Y', name='back')
+    for i in range(4):
+        cyl(head, 0.15, 0.012, (0, 0.06 - i * 0.04, 0), m=dark, seg=36, axis='Y', name=f'fin{i}')
+    cyl(head, 0.13, 0.006, (0, -0.122, 0), m=lens, seg=36, axis='Y', name='lens')
+    torus(head, 0.14, 0.012, (0, -0.124, 0), (90, 0, 0), m=dark, seg=36, seg2=8, name='bezel')
+    for z in (-0.06, 0.0, 0.06):
+        box(head, (0.26 - abs(z) * 1.2, 0.008, 0.008), (0, -0.13, z), m=dark, bev=0, name=f'grille{z}')
+    rod(head, (-0.07, 0.0, 0.15), (0.07, 0.0, 0.15), 0.01, m=dark, name='handle')
+    for sx in (-1, 1):
+        rod(head, (sx * 0.07, 0.0, 0.15), (sx * 0.07, 0.0, 0.13), 0.01, m=dark, name=f'handle_post{sx}')
+    point_light('search_glow', head, (0, -0.2, 0), 1.0, (0.85, 0.92, 1.0), radius=0.05)
+
+
+def jerry_can(parent, loc, rot, body, name):
+    """A jerry can: a flat steel can with a raised X, three handles on top and a spout."""
+    j = empty(name, parent, loc, rot)
+    W, D, H = 0.16, 0.075, 0.21
+    box(j, (W, D, H), (0, 0, H / 2), m=body, bev=0.012, name=f'{name}_body')
+    box(j, (W + 0.006, 0.012, H + 0.004), (0, 0, H / 2), m=body, bev=0.004, name=f'{name}_rim')
+    for sy in (-1, 1):
+        for a in (37, -37):
+            box(j, (0.014, 0.006, 0.2), (0, sy * (D / 2 + 0.001), H / 2 - 0.004), (0, a, 0), body, bev=0.003, name=f'{name}_x{sy}{a}')
+    box(j, (0.11, 0.016, 0.014), (0.02, 0, H + 0.026), m=body, bev=0.004, name=f'{name}_handles')
+    for x in (-0.035, 0.005, 0.035, 0.075):
+        box(j, (0.012, 0.016, 0.026), (x, 0, H + 0.01), m=body, bev=0.003, name=f'{name}_post{x}')
+    cyl(j, 0.017, 0.03, (-W / 2 + 0.03, 0, H + 0.01), (0, -20, 0), GUNMETAL(), seg=14, axis='Z', bev=0.003, name=f'{name}_spout')
+    return j
+
+
+def build_deco_jerry_cans(root):
+    """Three jerry cans: two standing, a red one lying in front."""
+    olive = mat('jerry_olive', (0.12, 0.15, 0.06), 0.3, 0.5)
+    sand = mat('jerry_sand', (0.34, 0.28, 0.15), 0.3, 0.55)
+    red = mat('jerry_red', (0.45, 0.05, 0.03), 0.3, 0.45)
+    jerry_can(root, (-0.085, 0.03, 0), (0, 0, -6), olive, 'can0')
+    jerry_can(root, (0.09, 0.05, 0), (0, 0, 9), sand, 'can1')
+    jerry_can(root, (0.02, -0.1, 0.08), (0, 90, 14), red, 'can2')
+
+
+def build_deco_footlocker(root):
+    """An olive footlocker: steel corners and trim, brass hasps, a padlock, side handles, stencils."""
+    paint = mat('locker_olive', (0.13, 0.155, 0.075), 0.1, 0.75)
+    trim = mat('locker_trim', (0.07, 0.07, 0.065), 0.7, 0.4)
+    W, D, H = 0.42, 0.22, 0.16
+    box(root, (W, D, H), (0, 0, H / 2), m=paint, bev=0.006, name='body')
+    box(root, (W + 0.006, D + 0.006, 0.055), (0, 0, H + 0.027), m=paint, bev=0.008, name='lid')
+    for z in (0.012, H - 0.004, H + 0.05):
+        box(root, (W + 0.01, D + 0.01, 0.014), (0, 0, z), m=trim, bev=0.003, name=f'trim{z}')
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            box(root, (0.022, 0.022, H + 0.06), (sx * (W / 2 - 0.006), sy * (D / 2 - 0.006), (H + 0.06) / 2), m=trim, bev=0.004, name=f'corner{sx}{sy}')
+        box(root, (0.012, 0.07, 0.016), (sx * (W / 2 + 0.008), 0, H * 0.6), m=STRAP(), bev=0.005, name=f'handle{sx}')
+        box(root, (0.03, 0.01, 0.05), (sx * 0.1, -D / 2 - 0.006, H + 0.005), m=BRASS(), bev=0.003, name=f'hasp{sx}')
+    lock = empty('padlock', root, (0.0, -D / 2 - 0.012, H - 0.02))
+    box(lock, (0.04, 0.014, 0.036), m=BRASS(), bev=0.005, name='lock_body')
+    torus(lock, 0.012, 0.004, (0, 0, 0.022), (90, 0, 0), m=STEEL(), seg=14, seg2=6, name='lock_shackle')
+    box(root, (0.06, 0.01, 0.03), (0, -D / 2 - 0.005, H + 0.015), m=BRASS(), bev=0.003, name='lock_plate')
+    pale = mat('stencil_pale', (0.6, 0.6, 0.5), 0.0, 0.7)
+    marks(root, -0.17, 0.11, 0.13, 2, pale, 5, -D / 2 - 0.0005, h=0.011, name='marks')
+    marks(root, 0.06, 0.06, 0.1, 1, pale, 9, -D / 2 - 0.0005, h=0.011, name='marks2')
+
+
+# ---- sci-fi
+
+
+def scifi_mats():
+    white = mat('scifi_white', (0.58, 0.6, 0.62), 0.2, 0.35)
+    grey = mat('scifi_grey', (0.12, 0.13, 0.15), 0.6, 0.4)
+    dark = mat('scifi_dark', (0.03, 0.034, 0.04), 0.5, 0.5)
+    cyan = glow('scifi_cyan', (0.25, 0.85, 1.0), 5.0)
+    return white, grey, dark, cyan
+
+
+def build_deco_cryo_pod(root):
+    """An upright cryo pod leaning back on its base: a frosted window with a sleeper behind it."""
+    white, grey, dark, cyan = scifi_mats()
+    frost = see_through('cryo_frost', (0.72, 0.86, 0.95), 0.6, emit=(0.5, 0.75, 1.0), strength=0.6, rough=0.5)
+    inside = glow('cryo_inside', (0.35, 0.62, 0.85), 1.4)
+    sleeper = mat('cryo_sleeper', (0.03, 0.05, 0.08), 0.0, 0.7)
+    ice = mat('cryo_ice', (0.82, 0.9, 0.97), 0.0, 0.5)
+    box(root, (0.44, 0.34, 0.07), (0, 0.03, 0.035), m=grey, bev=0.01, name='base')
+    box(root, (0.3, 0.006, 0.012), (-0.03, 0.03 - 0.172, 0.04), m=cyan, bev=0, name='base_light')
+    for i, c in enumerate(((0.15, 1.0, 0.3), (0.15, 1.0, 0.3), (1.0, 0.6, 0.05))):
+        box(root, (0.014, 0.006, 0.014), (0.15 + i * 0.022, 0.03 - 0.172, 0.04), m=glow(f'pod_lamp{i}', c, 4.0), bev=0, name=f'base_lamp{i}')
+    pod = empty('pod', root, (0, 0.03, 0.07), (-11, 0, 0))
+    W, D, H = 0.34, 0.24, 0.8
+    box(pod, (W, D, H), (0, 0, H / 2), m=white, bev=0.07, name='shell')
+    box(pod, (W + 0.012, D + 0.012, 0.05), (0, 0, 0.05), m=grey, bev=0.012, name='foot_band')
+    box(pod, (W + 0.012, D + 0.012, 0.05), (0, 0, H - 0.07), m=grey, bev=0.012, name='head_band')
+    fy = -D / 2
+    box(pod, (0.26, 0.006, 0.58), (0, fy - 0.001, 0.42), m=dark, bev=0.02, name='window_frame')
+    box(pod, (0.2, 0.004, 0.52), (0, fy - 0.005, 0.42), m=inside, bev=0.015, name='window_inside')
+    ball(pod, 0.042, (0, fy - 0.009, 0.6), scale=(0.85, 0.08, 1.12), m=sleeper, name='sleeper_head')
+    ball(pod, 0.1, (0, fy - 0.009, 0.4), scale=(0.95, 0.04, 1.5), m=sleeper, name='sleeper_body')
+    box(pod, (0.22, 0.008, 0.54), (0, fy - 0.015, 0.42), m=frost, bev=0.02, name='window')
+    for k, (x, w, h) in enumerate(((-0.06, 0.09, 0.05), (0.03, 0.12, 0.035), (0.08, 0.06, 0.07), (-0.09, 0.04, 0.09))):
+        box(pod, (w, 0.006, h), (x, fy - 0.02, 0.17 + h / 2), m=ice, bev=0.008, name=f'ice{k}')
+    box(pod, (0.2, 0.006, 0.014), (0, fy - 0.004, H - 0.04), m=cyan, bev=0, name='top_light')
+    for sx in (-1, 1):
+        box(pod, (0.012, 0.03, 0.4), (sx * (W / 2 + 0.004), -0.03, 0.42), m=grey, bev=0.004, name=f'side_rail{sx}')
+        rod(root, (sx * 0.2, 0.08, 0.06), (sx * 0.175, 0.07, 0.25), 0.016, m=dark, name=f'hose{sx}')
+    point_light('pod_glow', pod, (0, fy - 0.15, 0.45), 0.4, (0.5, 0.75, 1.0), radius=0.05)
+
+
+def build_deco_reactor_core(root):
+    """A glowing reactor column inside a cage of steel ribs and rings, on a heavy base."""
+    white, grey, dark, cyan = scifi_mats()
+    core = mat('reactor_core', (0.45, 0.9, 1.0), 0.0, 0.2, emit=(0.35, 0.85, 1.0), strength=6.0)
+    core_band = glow('reactor_band', (0.85, 1.0, 1.0), 10.0)
+    cyl(root, 0.21, 0.06, (0, 0, 0.03), m=dark, seg=40, axis='Z', bev=0.006, name='base')
+    cyl(root, 0.18, 0.05, (0, 0, 0.085), r2=0.15, m=grey, seg=40, axis='Z', bev=0.005, name='base_step')
+    hazard = mat('reactor_hazard', (0.75, 0.55, 0.05), 0.2, 0.5)
+    for k in range(12):
+        a = R(k * 30)
+        e = empty(f'stripe{k}', root, (math.cos(a) * 0.211, math.sin(a) * 0.211, 0.03), (0, 0, math.degrees(a) + 90))
+        if k % 2 == 0:
+            box(e, (0.05, 0.004, 0.04), (0, 0, 0), (0, 30, 0), hazard, bev=0, name=f'stripe{k}')
+    Z0, Z1 = 0.11, 0.76
+    cyl(root, 0.075, Z1 - Z0, (0, 0, (Z0 + Z1) / 2), m=core, seg=32, axis='Z', name='core')
+    for z in (0.24, 0.43, 0.62):
+        cyl(root, 0.077, 0.025, (0, 0, z), m=core_band, seg=32, axis='Z', name=f'core_band{z}')
+    for k in range(8):
+        a = R(k * 45 + 22.5)
+        box(root, (0.022, 0.022, Z1 - Z0), (math.cos(a) * 0.115, math.sin(a) * 0.115, (Z0 + Z1) / 2), (0, 0, math.degrees(a)), grey, bev=0.004, name=f'rib{k}')
+    for z in (0.16, 0.34, 0.52, 0.7):
+        torus(root, 0.118, 0.014, (0, 0, z), m=dark, seg=40, seg2=8, name=f'ring{z}')
+    cyl(root, 0.17, 0.07, (0, 0, Z1 + 0.035), r2=0.15, m=grey, seg=40, axis='Z', bev=0.006, name='cap')
+    cyl(root, 0.12, 0.04, (0, 0, Z1 + 0.09), m=dark, seg=32, axis='Z', bev=0.004, name='cap_top')
+    for k, x in enumerate((-0.07, 0.07)):
+        cyl(root, 0.022, 0.05, (x, 0.02, Z1 + 0.125), m=grey, seg=14, axis='Z', name=f'conduit{k}')
+    box(root, (0.12, 0.006, 0.012), (0, -0.172, Z1 + 0.035), m=cyan, bev=0, name='cap_light')
+    point_light('core_glow', root, (0, -0.2, 0.45), 2.0, (0.35, 0.85, 1.0), radius=0.08)
+
+
+def build_deco_holo_terminal(root):
+    """A standing console with a sloping keyboard and a holographic screen projected above it."""
+    white, grey, dark, cyan = scifi_mats()
+    holo = mat('holo_fill', (0.05, 0.4, 0.5), 0.0, 0.3, emit=(0.05, 0.45, 0.6), strength=1.6)
+    holo_line = glow('holo_line', (0.5, 1.0, 1.0), 6.0)
+    box(root, (0.3, 0.24, 0.03), (0, 0.02, 0.015), m=dark, bev=0.006, name='base')
+    flat(cyl(root, 0.1, 0.36, (0, 0.03, 0.21), r2=0.07, m=grey, seg=4, axis='Z', rot=(0, 0, 45), name='column'))
+    box(root, (0.01, 0.004, 0.25), (0, 0.03 - 0.064, 0.2), m=cyan, bev=0, name='column_light')
+    deck = empty('deck', root, (0, 0.0, 0.42), (28, 0, 0))
+    box(deck, (0.3, 0.18, 0.03), (0, 0, 0), m=white, bev=0.01, name='deck')
+    box(deck, (0.24, 0.12, 0.006), (0, -0.01, 0.016), m=dark, bev=0.003, name='keys_bed')
+    for r_ in range(3):
+        for c in range(6):
+            lit = (r_ * 6 + c) % 4 == 1
+            box(deck, (0.03, 0.026, 0.006), (-0.1 + c * 0.04, -0.05 + r_ * 0.035, 0.021), m=cyan if lit else grey, bev=0.002, name=f'key{r_}{c}')
+    box(deck, (0.02, 0.02, 0.02), (0, 0.075, 0.025), m=dark, bev=0.004, name='emitter')
+    ball(deck, 0.012, (0, 0.075, 0.04), m=holo_line, name='emitter_lens')
+    # The hologram: a glowing pane with a frame, lines of made-up text and a little chart.
+    hz, hw, hh = 0.68, 0.36, 0.22
+    holo_root = empty('holo', root, (0, 0.06, hz), (-6, 0, 0))
+    box(holo_root, (hw, 0.004, hh), (0, 0, 0), m=holo, bev=0, name='holo_pane')
+    for sz in (-1, 1):
+        box(holo_root, (hw, 0.006, 0.008), (0, -0.002, sz * hh / 2), m=holo_line, bev=0, name=f'holo_edge{sz}')
+    for sx in (-1, 1):
+        box(holo_root, (0.008, 0.006, hh), (sx * hw / 2, -0.002, 0), m=holo_line, bev=0, name=f'holo_side{sx}')
+    writing(holo_root, -hw / 2 + 0.025, hh / 2 - 0.03, 0.17, 5, 0.032, 0.012, holo_line, 44, depth=-0.002, upright=True, words=(0.02, 0.05), gap=(0.012, 0.016), last=0.4, name='holo_text')
+    pts = [(0.04, -0.07), (0.07, -0.02), (0.1, -0.04), (0.13, 0.04), (0.16, 0.0)]
+    for k in range(len(pts) - 1):
+        (x0, z0), (x1, z1) = pts[k], pts[k + 1]
+        rod(holo_root, (x0, -0.003, z0), (x1, -0.003, z1), 0.005, m=holo_line, name=f'holo_chart{k}')
+    for sx in (-1, 1):
+        rod(root, (0, 0.06, 0.47), (sx * hw / 2, 0.06, hz - hh / 2 + 0.01), 0.004, m=holo_line, name=f'beam{sx}')
+    point_light('holo_glow', root, (0, -0.12, hz), 0.6, (0.3, 0.9, 1.0), radius=0.06)
+
+
+def build_deco_server_rack(root):
+    """A black server rack: stacked servers with rows of little lights, vents, cables to the ceiling."""
+    import random
+    rnd = random.Random(19)
+    white, grey, dark, cyan = scifi_mats()
+    black = mat('rack_black', (0.05, 0.052, 0.06), 0.55, 0.4)
+    face = mat('server_face', (0.11, 0.115, 0.13), 0.6, 0.38)
+    bay = mat('server_bay', (0.24, 0.25, 0.27), 0.5, 0.42)
+    leds = [glow('led_green', (0.15, 1.0, 0.3), 6.0), glow('led_amber', (1.0, 0.6, 0.05), 6.0), glow('led_blue', (0.2, 0.5, 1.0), 6.0), mat('led_off', (0.04, 0.05, 0.04), 0.0, 0.4)]
+    W, D, H = 0.32, 0.32, 0.82
+    box(root, (W, D, H), (0, 0, H / 2 + 0.02), m=black, bev=0.006, name='cabinet')
+    box(root, (W - 0.02, D - 0.02, 0.02), (0, 0, 0.01), m=dark, bev=0.003, name='plinth')
+    fy = -D / 2
+    for sx in (-1, 1):
+        box(root, (0.02, 0.01, H - 0.04), (sx * (W / 2 - 0.014), fy - 0.004, H / 2 + 0.02), m=grey, bev=0.003, name=f'rail{sx}')
+    z = 0.07
+    k = 0
+    while z < H - 0.04:
+        hh = 0.055 if k % 3 else 0.085
+        box(root, (W - 0.05, 0.01, hh - 0.006), (0, fy - 0.004, z + hh / 2), m=face, bev=0.003, name=f'server{k}')
+        if hh > 0.06:
+            for i in range(4):
+                box(root, (0.045, 0.006, hh - 0.022), (-0.085 + i * 0.05, fy - 0.01, z + hh / 2), m=bay, bev=0.002, name=f'bay{k}{i}')
+        else:
+            for i in range(5):
+                box(root, (0.03, 0.006, 0.008), (-0.1 + i * 0.024, fy - 0.01, z + hh / 2), m=bay, bev=0, name=f'vent{k}{i}')
+        for i in range(3):
+            m = leds[rnd.choice((0, 0, 0, 1, 2, 3))]
+            box(root, (0.02, 0.006, 0.02), (0.07 + i * 0.028, fy - 0.011, z + hh / 2), m=m, bev=0, name=f'led{k}{i}')
+        z += hh
+        k += 1
+    for k, (x, rr) in enumerate(((-0.08, 0.02), (0.0, 0.018), (0.07, 0.024))):
+        cyl(root, rr, 0.08, (x, 0.08, H + 0.06), m=dark, seg=12, axis='Z', name=f'cable{k}')
+    box(root, (0.06, 0.006, 0.02), (0, fy - 0.004, H + 0.005), m=cyan, bev=0, name='top_light')
+
+
+def build_deco_specimen_tank(root):
+    """A glass tank of glowing green liquid with a dark curled shape floating inside."""
+    white, grey, dark, cyan = scifi_mats()
+    liquid = see_through('tank_liquid', (0.25, 0.95, 0.4), 0.55, emit=(0.2, 0.9, 0.35), strength=1.6, rough=0.2)
+    shape = mat('tank_shape', (0.02, 0.05, 0.03), 0.0, 0.6)
+    bubble = glow('tank_bubble', (0.75, 1.0, 0.8), 3.0)
+    green = glow('tank_light', (0.3, 1.0, 0.45), 5.0)
+    cyl(root, 0.18, 0.1, (0, 0, 0.05), m=dark, seg=40, axis='Z', bev=0.008, name='base')
+    cyl(root, 0.165, 0.04, (0, 0, 0.12), m=grey, seg=40, axis='Z', bev=0.004, name='base_ring')
+    torus(root, 0.181, 0.006, (0, 0, 0.075), m=green, seg=40, seg2=6, name='base_light')
+    Z0, Z1 = 0.14, 0.72
+    cyl(root, 0.14, Z1 - Z0, (0, 0, (Z0 + Z1) / 2), m=liquid, seg=40, axis='Z', name='liquid')
+    s = empty('shape', root, (0, 0, 0.45), (0, 10, 25))
+    ball(s, 0.06, (0, 0, 0), scale=(0.9, 0.8, 1.3), m=shape, name='body')
+    ball(s, 0.045, (0.02, -0.01, 0.1), m=shape, name='head')
+    for k, (a, b) in enumerate((((0.03, -0.03, 0.02), (0.06, -0.05, -0.06)), ((-0.03, -0.03, 0.03), (-0.05, -0.06, -0.04)), ((0.02, 0.0, -0.07), (0.05, -0.04, -0.13)), ((-0.02, 0.0, -0.07), (-0.03, -0.05, -0.14)))):
+        rod(s, a, b, 0.014, m=shape, name=f'limb{k}')
+    for k, (x, z, rr) in enumerate(((-0.07, 0.62, 0.012), (-0.05, 0.68, 0.009), (0.08, 0.56, 0.01), (0.06, 0.66, 0.007), (-0.09, 0.5, 0.008))):
+        ball(root, rr, (x, -0.12, z), m=bubble, name=f'bubble{k}')
+    box(root, (0.02, 0.004, 0.5), (-0.085, -0.115, 0.45), (0, 0, -35), mat('glass_shine', (0.9, 1.0, 0.95), 0.0, 0.1, emit=(0.8, 1.0, 0.9), strength=0.8), bev=0, name='shine')
+    for k in range(4):
+        a = R(k * 90 + 45)
+        cyl(root, 0.012, Z1 - Z0, (math.cos(a) * 0.15, math.sin(a) * 0.15, (Z0 + Z1) / 2), m=grey, seg=10, axis='Z', name=f'strut{k}')
+    cyl(root, 0.17, 0.08, (0, 0, Z1 + 0.04), m=dark, seg=40, axis='Z', bev=0.008, name='cap')
+    cyl(root, 0.11, 0.03, (0, 0, Z1 + 0.095), m=grey, seg=32, axis='Z', bev=0.004, name='cap_top')
+    for k, x in enumerate((-0.06, 0.06)):
+        cyl(root, 0.02, 0.08, (x, 0.02, Z1 + 0.14), m=grey, seg=14, axis='Z', name=f'pipe{k}')
+    hazard_band(root, -0.09, 0.09, 0.03, 0.03, -0.18, 'tank_hazard')
+    point_light('tank_glow', root, (0, -0.25, 0.45), 1.2, (0.3, 1.0, 0.45), radius=0.08)
+
+
+def build_deco_energy_pylon(root):
+    """A slender pylon: a finned base, glowing coils up the mast and a floating orb crackling at the top."""
+    white, grey, dark, cyan = scifi_mats()
+    coil = glow('pylon_coil', (0.35, 0.6, 1.0), 6.0)
+    orb_m = mat('pylon_orb', (0.8, 0.9, 1.0), 0.0, 0.1, emit=(0.6, 0.8, 1.0), strength=8.0)
+    arc = glow('pylon_arc', (0.75, 0.85, 1.0), 8.0)
+    flat(cyl(root, 0.17, 0.05, (0, 0, 0.025), r2=0.15, m=dark, seg=6, axis='Z', bev=0.004, name='plinth'))
+    for k in range(3):
+        a = k * 120 + 90
+        fin = empty(f'fin{k}', root, (0, 0, 0.05), (0, 0, a))
+        prism(fin, [(0.03, 0.0), (0.15, 0.0), (0.04, 0.26)], 0.024, m=grey, bev=0.004, name=f'fin{k}')
+    cyl(root, 0.035, 0.6, (0, 0, 0.35), m=grey, seg=16, axis='Z', name='mast')
+    for k, z in enumerate((0.3, 0.38, 0.46, 0.54)):
+        torus(root, 0.055 - k * 0.004, 0.012, (0, 0, z), m=coil, seg=28, seg2=8, name=f'coil{k}')
+    cyl(root, 0.05, 0.03, (0, 0, 0.62), m=dark, seg=20, axis='Z', bev=0.004, name='crown_base')
+    for k in range(3):
+        a = R(k * 120 + 90)
+        rod(root, (math.cos(a) * 0.03, math.sin(a) * 0.03, 0.63), (math.cos(a) * 0.08, math.sin(a) * 0.08, 0.78), 0.011, m=grey, name=f'prong{k}')
+        ball(root, 0.016, (math.cos(a) * 0.08, math.sin(a) * 0.08, 0.78), m=coil, name=f'prong_tip{k}')
+    ball(root, 0.06, (0, 0, 0.74), m=orb_m, name='orb')
+    for k, pts in enumerate((((-0.07, -0.04, 0.78), (-0.05, -0.05, 0.75), (-0.055, -0.05, 0.72), (-0.03, -0.05, 0.71)),
+                             ((0.07, -0.04, 0.78), (0.08, -0.05, 0.74), (0.06, -0.05, 0.73), (0.05, -0.05, 0.69)))):
+        for i in range(len(pts) - 1):
+            rod(root, pts[i], pts[i + 1], 0.005, m=arc, name=f'arc{k}{i}')
+    point_light('pylon_glow', root, (0, -0.15, 0.6), 1.2, (0.5, 0.7, 1.0), radius=0.06)
+
+
+def build_deco_alien_pod(root):
+    """An alien egg on a bed of roots and slime: veined, wet, its lips parting on a glow inside."""
+    skin = mat('pod_skin', (0.2, 0.08, 0.1), 0.0, 0.35)
+    skin_dark = mat('pod_skin_dark', (0.1, 0.035, 0.05), 0.0, 0.4)
+    vein = mat('pod_vein', (0.36, 0.08, 0.12), 0.0, 0.35)
+    slime = mat('pod_slime', (0.25, 0.35, 0.08), 0.0, 0.05)
+    inner = glow('pod_inner', (0.7, 1.0, 0.3), 5.0)
+    root = empty('pod', root, (0, 0, 0))
+    root.scale = (1.25, 1.25, 1.25)
+    ball(root, 1.0, (0, 0, 0.0), scale=(0.22, 0.16, 0.015), m=slime, name='slime')
+    for k in range(7):
+        a = k * 51 + 10
+        e = empty(f'root{k}', root, (0, 0, 0.03), (0, 0, a))
+        cyl(e, 0.025, 0.2, (0.12, 0, -0.012), (0, 100, 0), m=skin_dark, r2=0.006, seg=8, axis='Z', name=f'root{k}')
+    ball(root, 0.15, (0, 0, 0.18), scale=(1.0, 1.0, 1.25), m=skin, name='egg')
+    ball(root, 0.11, (0, 0, 0.07), scale=(1.3, 1.3, 0.6), m=skin_dark, name='egg_base')
+    for k in range(9):
+        a = k * 40 + 5
+        e = empty(f'vein{k}', root, (0, 0, 0.18), (0, 0, a))
+        for i in range(4):
+            t = -0.6 + i * 0.4
+            x = math.cos(t) * 0.151
+            z = math.sin(t) * 0.188
+            ball(e, 0.03, (x, 0, z), scale=(0.25, 0.25 + 0.15 * (i % 2), 1.0), m=vein, name=f'vein{k}{i}')
+    ball(root, 0.065, (0, 0, 0.37), scale=(1.0, 1.0, 0.6), m=inner, name='inner')
+    for k in range(4):
+        a = k * 90 + 45
+        e = empty(f'lip{k}', root, (0, 0, 0.35), (0, 0, a))
+        lip = empty(f'lip{k}_tilt', e, (0.045, 0, 0), (0, 55, 0))
+        ball(lip, 0.06, (0, 0, 0.02), scale=(0.5, 0.9, 0.9), m=skin, name=f'lip{k}')
+    for k, (x, z) in enumerate(((-0.08, 0.3), (0.06, 0.12), (0.1, 0.26))):
+        ball(root, 0.01, (x, -0.135 + abs(x) * 0.3, z), scale=(1, 1, 2.2), m=slime, name=f'drip{k}')
+    point_light('pod_light', root, (0, -0.05, 0.45), 0.5, (0.7, 1.0, 0.3), radius=0.04)
+
+
+def build_deco_cargo_container(root):
+    """A hard-shell sci-fi cargo case: chamfered panels, corner guards, an orange band, status lights."""
+    white, grey, dark, cyan = scifi_mats()
+    shell = mat('cargo_shell', (0.42, 0.44, 0.46), 0.3, 0.4)
+    orange = mat('cargo_orange', (0.8, 0.28, 0.02), 0.2, 0.45)
+    W, D, H = 0.56, 0.4, 0.36
+    b = box(root, (W, D, H), (0, 0, H / 2), m=shell, bev=0.03, name='shell')
+    b.modifiers[0].segments = 1
+    box(root, (W + 0.004, D + 0.004, 0.012), (0, 0, H * 0.66), m=dark, bev=0.002, name='seam')
+    for sx in (-1, 1):
+        box(root, (0.16, 0.008, 0.16), (sx * 0.15, -D / 2 - 0.002, H * 0.37), m=grey, bev=0.01, name=f'panel{sx}')
+        box(root, (0.008, 0.18, 0.16), (sx * (W / 2 + 0.002), 0, H * 0.37), m=grey, bev=0.01, name=f'side_panel{sx}')
+        box(root, (0.014, 0.12, 0.03), (sx * (W / 2 + 0.012), 0, H * 0.78), m=dark, bev=0.006, name=f'handle{sx}')
+        for sy in (-1, 1):
+            for z in (0.035, H - 0.035):
+                box(root, (0.07, 0.07, 0.07), (sx * (W / 2 - 0.025), sy * (D / 2 - 0.025), z), m=dark, bev=0.012, name=f'guard{sx}{sy}{z}')
+    box(root, (W - 0.1, 0.006, 0.035), (0, -D / 2 - 0.001, H * 0.66), m=orange, bev=0, name='band')
+    box(root, (0.03, 0.006, 0.08), (0, -D / 2 - 0.003, H * 0.37), m=dark, bev=0.003, name='latch')
+    box(root, (0.06, 0.006, 0.012), (0, -D / 2 - 0.006, H * 0.47), m=cyan, bev=0, name='status')
+    for k in range(3):
+        box(root, (0.012, 0.006, 0.012), (0.12 + k * 0.02, -D / 2 - 0.006, H * 0.86), m=glow(f'cargo_led{k}', ((0.15, 1.0, 0.3), (0.15, 1.0, 0.3), (1.0, 0.6, 0.05))[k], 5.0), bev=0, name=f'led{k}')
+    marks(root, -W / 2 + 0.05, H * 0.88, 0.16, 1, dark, 23, -D / 2 - 0.0005, h=0.012, name='marks')
+    for sx in (-1, 1):
+        flat(cyl(root, 0.03, 0.01, (sx * 0.15, -D / 2 - 0.007, H * 0.37), m=orange, seg=3, axis='Y', rot=(0, 30 if sx > 0 else 90, 0), name=f'chevron{sx}'))
+
+
+# ---- horror (an abandoned hospital)
+
+
+def build_deco_hospital_bed(root):
+    """An old iron hospital bed: barred head and foot ends, a stained mattress, a strap, a crumpled sheet."""
+    enamel = mat('bed_enamel', (0.5, 0.5, 0.46), 0.3, 0.5)
+    rust = mat('rust', (0.22, 0.07, 0.02), 0.2, 0.9)
+    tick = mat('mattress_old', (0.42, 0.4, 0.31), 0.0, 0.85, spec=0.25)
+    stain = mat('stain_brown', (0.17, 0.08, 0.03), 0.0, 0.7, spec=0.2)
+    sheet = mat('sheet_dirty', (0.55, 0.54, 0.48), 0.0, 0.8, spec=0.25)
+    leather = mat('strap_leather', (0.2, 0.1, 0.04), 0.0, 0.55)
+    L, W = 0.82, 0.38
+    for sy in (-1, 1):
+        box(root, (L, 0.022, 0.03), (0, sy * W / 2, 0.21), m=enamel, bev=0.003, name=f'side{sy}')
+    for k, (x, top) in enumerate(((-L / 2, 0.52), (L / 2, 0.36))):
+        for sy in (-1, 1):
+            cyl(root, 0.016, top - 0.04, (x, sy * W / 2, 0.04 + (top - 0.04) / 2), m=enamel, seg=12, axis='Z', name=f'post{k}{sy}')
+            ball(root, 0.022, (x, sy * W / 2, top + 0.005), m=enamel, name=f'knob{k}{sy}')
+            cyl(root, 0.025, 0.02, (x, sy * W / 2, 0.025), m=STRAP(), seg=14, axis='Y', name=f'wheel{k}{sy}')
+        for z in (0.25, top - 0.01):
+            cyl(root, 0.013, W, (x, 0, z), m=enamel, seg=12, axis='Y', name=f'bar{k}{z}')
+        for i in range(5):
+            y = -W / 2 + W * (i + 1) / 6
+            cyl(root, 0.009, top - 0.26, (x, y, 0.25 + (top - 0.26) / 2), m=enamel, seg=10, axis='Z', name=f'spindle{k}{i}')
+    for k, (x, y, z, h) in enumerate(((-L / 2, -W / 2, 0.32, 0.06), (L / 2, W / 2, 0.15, 0.05), (-L / 2, W / 2, 0.42, 0.04), (0.1, -W / 2, 0.21, 0.03))):
+        box(root, (0.04, 0.036, h), (x, y, z), m=rust, bev=0.006, name=f'rust{k}')
+    box(root, (L - 0.04, W - 0.02, 0.08), (0, 0, 0.265), m=tick, bev=0.025, name='mattress')
+    for k, (x, y, sx, sy) in enumerate(((0.05, 0.03, 0.12, 0.08), (-0.18, -0.06, 0.07, 0.05), (0.25, -0.1, 0.05, 0.04))):
+        ball(root, 1.0, (x, y, 0.304), scale=(sx, sy, 0.004), m=stain, name=f'stain{k}')
+    ball(root, 1.0, (0.15, -W / 2 + 0.006, 0.255), scale=(0.08, 0.004, 0.025), m=stain, name='stain_side')
+    pillow = empty('pillow', root, (-0.34, 0.02, 0.32), (0, -8, 6))
+    box(pillow, (0.13, 0.26, 0.045), m=sheet, bev=0.02, name='pillow')
+    sh = empty('sheet', root, (0.18, 0.04, 0.31), (0, 0, -4))
+    box(sh, (0.32, W - 0.02, 0.025), m=sheet, bev=0.012, name='sheet_top')
+    box(sh, (0.28, 0.018, 0.15), (0.01, -W / 2 - 0.005, -0.075), (0, 0, 0), sheet, bev=0.008, name='sheet_hang')
+    box(root, (0.06, W + 0.012, 0.086), (-0.05, 0, 0.268), m=leather, bev=0.006, name='strap')
+    box(root, (0.04, 0.008, 0.04), (-0.05, -W / 2 - 0.009, 0.27), m=STEEL(), bev=0.004, name='buckle')
+
+
+def build_deco_wheelchair(root):
+    """An old wheelchair: big spoked wheels, small casters, cracked dark vinyl, push handles."""
+    chrome = mat('chrome_dull', (0.42, 0.43, 0.44), 0.85, 0.4)
+    vinyl = mat('vinyl_old', (0.07, 0.04, 0.03), 0.0, 0.5)
+    tyre = mat('rubber', (0.025, 0.025, 0.025), 0.0, 0.7)
+    for sx in (-1, 1):
+        x = sx * 0.145
+        torus(root, 0.13, 0.013, (x, 0.04, 0.143), (0, 90, 0), m=tyre, seg=36, seg2=8, name=f'tyre{sx}')
+        torus(root, 0.115, 0.006, (x, 0.04, 0.143), (0, 90, 0), m=chrome, seg=36, seg2=6, name=f'rim{sx}')
+        torus(root, 0.11, 0.0055, (x + sx * 0.022, 0.04, 0.143), (0, 90, 0), m=chrome, seg=36, seg2=6, name=f'handrim{sx}')
+        cyl(root, 0.02, 0.03, (x, 0.04, 0.143), m=chrome, seg=14, axis='X', name=f'hub{sx}')
+        for k in range(6):
+            a = R(k * 60 + 15)
+            rod(root, (x, 0.04, 0.143), (x, 0.04 + math.cos(a) * 0.113, 0.143 + math.sin(a) * 0.113), 0.0045, m=chrome, seg=6, name=f'spoke{sx}{k}')
+        cx = sx * 0.11
+        cyl(root, 0.035, 0.016, (cx, -0.17, 0.035), m=tyre, seg=18, axis='X', name=f'caster{sx}')
+        rod(root, (cx, -0.17, 0.035), (cx, -0.15, 0.1), 0.008, m=chrome, name=f'fork{sx}')
+        rod(root, (cx, -0.15, 0.1), (cx, -0.15, 0.22), 0.01, m=chrome, name=f'front_post{sx}')
+        rod(root, (cx, -0.15, 0.22), (cx, 0.12, 0.22), 0.01, m=chrome, name=f'seat_rail{sx}')
+        rod(root, (cx, 0.12, 0.12), (cx, 0.14, 0.44), 0.011, m=chrome, name=f'back_post{sx}')
+        rod(root, (cx, 0.14, 0.44), (cx, 0.2, 0.45), 0.011, m=chrome, name=f'push{sx}')
+        cyl(root, 0.015, 0.05, (cx, 0.21, 0.452), (0, 90, 0), vinyl, seg=10, axis='Y', name=f'grip{sx}')
+        rod(root, (cx, -0.12, 0.22), (cx, -0.12, 0.3), 0.009, m=chrome, name=f'arm_front{sx}')
+        rod(root, (cx, 0.08, 0.22), (cx, 0.08, 0.3), 0.009, m=chrome, name=f'arm_back{sx}')
+        box(root, (0.03, 0.22, 0.018), (cx, -0.02, 0.305), m=vinyl, bev=0.007, name=f'arm_pad{sx}')
+        rod(root, (cx, -0.15, 0.12), (cx * 0.7, -0.22, 0.06), 0.008, m=chrome, name=f'foot_bar{sx}')
+        box(root, (0.08, 0.06, 0.008), (cx * 0.62, -0.235, 0.055), (8, 0, 0), STRAP(), bev=0.003, name=f'foot_plate{sx}')
+    box(root, (0.23, 0.24, 0.022), (0, -0.015, 0.225), (-3, 0, 0), vinyl, bev=0.008, name='seat')
+    box(root, (0.23, 0.018, 0.17), (0, 0.13, 0.35), (-6, 0, 0), vinyl, bev=0.006, name='back')
+    box(root, (0.06, 0.004, 0.04), (0.03, 0.12, 0.38), (-6, 0, 20), mat('vinyl_crack', (0.22, 0.17, 0.12), 0.0, 0.8), bev=0, name='crack')
+
+
+def build_deco_iv_stand(root):
+    """An IV drip stand: five-legged base on casters, a tall pole, a hanging bag and its tube."""
+    chrome = mat('chrome_dull', (0.42, 0.43, 0.44), 0.85, 0.4)
+    bag_m = mat('iv_bag', (0.78, 0.76, 0.6), 0.0, 0.25, spec=0.5)
+    fluid = mat('iv_fluid', (0.65, 0.55, 0.2), 0.0, 0.2)
+    tube_m = mat('iv_tube', (0.7, 0.72, 0.72), 0.0, 0.3)
+    for k in range(5):
+        a = R(k * 72 + 18)
+        rod(root, (0, 0, 0.05), (math.cos(a) * 0.14, math.sin(a) * 0.14, 0.035), 0.012, m=chrome, name=f'leg{k}')
+        cyl(root, 0.017, 0.016, (math.cos(a) * 0.14, math.sin(a) * 0.14, 0.017), m=STRAP(), seg=12, axis='X', rot=(0, 0, math.degrees(a)), name=f'caster{k}')
+    cyl(root, 0.026, 0.04, (0, 0, 0.05), m=chrome, seg=16, axis='Z', name='hub')
+    cyl(root, 0.012, 0.8, (0, 0, 0.45), m=chrome, seg=12, axis='Z', name='pole')
+    cyl(root, 0.017, 0.03, (0, 0, 0.5), m=chrome, seg=12, axis='Z', name='collar')
+    cyl(root, 0.012, 0.03, (0.022, 0, 0.5), m=STRAP(), seg=10, axis='X', name='knob')
+    rod(root, (-0.09, 0, 0.84), (0.09, 0, 0.84), 0.009, m=chrome, name='arms')
+    for sx in (-1, 1):
+        rod(root, (sx * 0.09, 0, 0.84), (sx * 0.1, 0, 0.87), 0.007, m=chrome, name=f'hook{sx}')
+    ball(root, 0.014, (0, 0, 0.855), m=chrome, name='top')
+    bag = empty('bag', root, (-0.085, 0, 0.75), (0, 0, 0))
+    box(bag, (0.075, 0.022, 0.12), (0, 0, 0), m=bag_m, bev=0.014, name='bag')
+    box(bag, (0.06, 0.024, 0.05), (0, 0, -0.03), m=fluid, bev=0.01, name='fluid')
+    box(bag, (0.04, 0.026, 0.025), (0, 0, 0.025), m=mat('iv_label', (0.85, 0.85, 0.82), 0.0, 0.5), bev=0.002, name='label')
+    rod(bag, (0, 0, 0.06), (-0.003, 0, 0.09), 0.005, m=chrome, name='bag_loop')
+    cyl(bag, 0.012, 0.04, (0, 0, -0.085), m=tube_m, seg=10, axis='Z', name='drip_chamber')
+    pts = [(-0.085, 0.0, 0.645), (-0.09, -0.01, 0.55), (-0.07, -0.02, 0.45), (-0.03, -0.02, 0.41), (0.0, -0.015, 0.43)]
+    for k in range(len(pts) - 1):
+        rod(root, pts[k], pts[k + 1], 0.0075, m=tube_m, seg=8, name=f'tube{k}')
+
+
+def build_deco_body_bag(root):
+    """A zipped black body bag lying on the floor, a paper tag tied at the feet."""
+    vinyl = mat('bag_vinyl', (0.03, 0.033, 0.036), 0.0, 0.7, spec=0.25)
+    zip_m = mat('bag_zip', (0.45, 0.45, 0.42), 0.8, 0.35)
+    bag = empty('bag', root, (0, 0, 0))
+    box(bag, (0.8, 0.24, 0.05), (0, 0, 0.025), m=vinyl, bev=0.022, name='base')
+    forms = ((-0.32, 0.06, 0.85, 1.1), (-0.19, 0.11, 0.95, 0.62), (-0.04, 0.12, 0.85, 0.58), (0.12, 0.1, 0.8, 0.55), (0.27, 0.085, 0.7, 0.5), (0.37, 0.05, 1.3, 1.0))
+    for k, (x, rr, sy, sz) in enumerate(forms):
+        ball(bag, rr, (x, 0, 0.035), scale=(1.0, sy, sz), m=vinyl, name=f'form{k}')
+    for k in range(10):
+        x = -0.36 + k * 0.08
+        top = max(rr * sz * math.exp(-((x - fx) / (rr * 1.1)) ** 2) for fx, rr, _, sz in forms)
+        box(bag, (0.08, 0.01, 0.008), (x, 0.0, 0.035 + max(top, 0.025) + 0.002), m=zip_m, bev=0, name=f'zip{k}')
+    box(bag, (0.025, 0.01, 0.006), (-0.36, -0.012, 0.09), (0, 0, 20), zip_m, bev=0.002, name='pull')
+    for sy in (-1, 1):
+        for x in (-0.2, 0.15):
+            box(bag, (0.06, 0.012, 0.03), (x, sy * 0.12, 0.03), m=STRAP(), bev=0.006, name=f'handle{sy}{x}')
+    tag = empty('tag', root, (0.43, -0.05, 0.004), (0, 0, -20))
+    box(tag, (0.05, 0.03, 0.004), m=mat('tag_paper', (0.78, 0.74, 0.6), 0.0, 0.7), bev=0.001, name='tag')
+    rod(root, (0.4, -0.01, 0.03), (0.42, -0.04, 0.006), 0.003, m=mat('string', (0.6, 0.55, 0.45), 0.0, 0.9), name='string')
+
+
+def build_deco_medicine_cabinet(root):
+    """An old enamel medicine cabinet: glass doors (one ajar) over shelves of bottles, drawers below."""
+    import random
+    rnd = random.Random(14)
+    enamel = mat('cabinet_enamel', (0.55, 0.55, 0.5), 0.3, 0.45)
+    inside = mat('cabinet_inside', (0.3, 0.33, 0.3), 0.0, 0.7)
+    glass = see_through('cabinet_glass', (0.6, 0.75, 0.75), 0.18, rough=0.05)
+    rust = mat('rust', (0.22, 0.07, 0.02), 0.2, 0.9)
+    W, D, H = 0.34, 0.17, 0.78
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            cyl(root, 0.012, 0.05, (sx * (W / 2 - 0.02), sy * (D / 2 - 0.02), 0.025), m=enamel, seg=10, axis='Z', name=f'leg{sx}{sy}')
+    Z0 = 0.05
+    box(root, (W, D, 0.3), (0, 0, Z0 + 0.15), m=enamel, bev=0.006, name='lower')
+    for k, z in enumerate((Z0 + 0.075, Z0 + 0.225)):
+        box(root, (W - 0.03, 0.008, 0.13), (0, -D / 2 - 0.003, z), m=enamel, bev=0.004, name=f'drawer{k}')
+        box(root, (0.07, 0.012, 0.014), (0, -D / 2 - 0.01, z + 0.03), m=chrome_mat(), bev=0.004, name=f'pull{k}')
+    U0, U1 = Z0 + 0.3, Z0 + H - 0.05
+    box(root, (W, 0.012, U1 - U0), (0, D / 2 - 0.006, (U0 + U1) / 2), m=inside, bev=0.002, name='upper_back')
+    for sx in (-1, 1):
+        box(root, (0.016, D, U1 - U0), (sx * (W / 2 - 0.008), 0, (U0 + U1) / 2), m=enamel, bev=0.003, name=f'upper_side{sx}')
+    box(root, (W, D, 0.03), (0, 0, U1 + 0.015), m=enamel, bev=0.004, name='top')
+    box(root, (W + 0.01, D + 0.01, 0.012), (0, 0, U1 + 0.035), m=enamel, bev=0.003, name='cornice')
+    bottles = [mat('bottle_brown', (0.32, 0.1, 0.015), 0.0, 0.2), mat('bottle_blue', (0.05, 0.14, 0.45), 0.0, 0.2), mat('bottle_white', (0.75, 0.75, 0.7), 0.0, 0.4), mat('bottle_green', (0.08, 0.3, 0.1), 0.0, 0.2)]
+    caps = mat('bottle_caps', (0.08, 0.08, 0.08), 0.2, 0.5)
+    shelves = (U0 + 0.005, U0 + 0.15, U0 + 0.29)
+    for i, z in enumerate(shelves):
+        box(root, (W - 0.03, D - 0.04, 0.01), (0, 0.0, z), m=enamel, bev=0.002, name=f'shelf{i}')
+        x = -W / 2 + 0.04
+        k = 0
+        while x < W / 2 - 0.04:
+            rr = rnd.uniform(0.015, 0.024)
+            hh = rnd.uniform(0.05, 0.1)
+            m = bottles[rnd.randrange(4)]
+            if not (i == 1 and k == 2):  # a gap where one was taken
+                cyl(root, rr, hh, (x + rr, rnd.uniform(-0.03, 0.0), z + 0.005 + hh / 2), m=m, seg=14, axis='Z', name=f'bottle{i}{k}')
+                cyl(root, rr * 0.6, 0.014, (x + rr, -0.015, z + 0.005 + hh + 0.007), m=caps, seg=12, axis='Z', name=f'cap{i}{k}')
+            x += rr * 2 + 0.012
+            k += 1
+    # Glass doors: the left one shut, the right one ajar.
+    dw, dh = W / 2 - 0.012, U1 - U0 - 0.01
+    for k, sx in enumerate((-1, 1)):
+        hinge = empty(f'door{k}', root, (sx * (W / 2 - 0.006), -D / 2 - 0.006, U0 + 0.005), (0, 0, 0 if sx < 0 else 40))
+        dx = -sx * dw / 2
+        for zz, hh2 in ((0.01, 0.02), (dh - 0.01, 0.02)):
+            box(hinge, (dw, 0.012, hh2), (dx, 0, zz), m=enamel, bev=0.002, name=f'door_rail{k}{zz}')
+        for xx in (0.006 * -sx, -sx * (dw - 0.006)):
+            box(hinge, (0.016, 0.012, dh), (xx, 0, dh / 2), m=enamel, bev=0.002, name=f'door_stile{k}{xx}')
+        box(hinge, (dw - 0.02, 0.004, dh - 0.03), (dx, 0, dh / 2), m=glass, bev=0, name=f'glass{k}')
+        box(hinge, (0.01, 0.014, 0.04), (-sx * (dw - 0.012), -0.008, dh / 2), m=chrome_mat(), bev=0.003, name=f'knob{k}')
+    # A green first-aid cross on the cornice.
+    sign = empty('sign', root, (0, -D / 2 - 0.004, U1 + 0.012))
+    box(sign, (0.08, 0.004, 0.05), (0, 0, 0.0), m=mat('first_aid_green', (0.03, 0.42, 0.16), 0.0, 0.45), bev=0.003, name='sign')
+    box(sign, (0.04, 0.006, 0.012), (0, -0.001, 0.0), m=WHITE_CASE(), bev=0, name='cross_h')
+    box(sign, (0.012, 0.006, 0.04), (0, -0.001, 0.0), m=WHITE_CASE(), bev=0, name='cross_v')
+    for k, (x, z, h) in enumerate(((-0.14, Z0 + 0.02, 0.06), (0.1, Z0 + 0.01, 0.05), (0.15, U1 - 0.05, 0.04))):
+        box(root, (0.025, 0.004, h), (x, -D / 2 - 0.008, z + h / 2), m=rust, bev=0, name=f'rust{k}')
+
+
+def build_deco_operating_table(root):
+    """A stained operating table: padded top on a steel column, leather restraints, rust and dark stains."""
+    steel = mat('or_steel', (0.32, 0.33, 0.34), 0.8, 0.4)
+    base_m = mat('or_base', (0.15, 0.16, 0.17), 0.6, 0.45)
+    pad = mat('or_pad', (0.12, 0.17, 0.15), 0.0, 0.5, spec=0.35)
+    stain = mat('stain_dark', (0.14, 0.03, 0.015), 0.0, 0.35, spec=0.4)
+    old = mat('stain_brown', (0.17, 0.08, 0.03), 0.0, 0.7, spec=0.2)
+    leather = mat('strap_leather', (0.2, 0.1, 0.04), 0.0, 0.55)
+    rust = mat('rust', (0.22, 0.07, 0.02), 0.2, 0.9)
+    box(root, (0.42, 0.24, 0.035), (0, 0, 0.0175), m=base_m, bev=0.01, name='foot')
+    box(root, (0.16, 0.12, 0.12), (0, 0, 0.09), m=base_m, bev=0.01, name='shroud')
+    cyl(root, 0.045, 0.2, (0, 0, 0.24), m=steel, seg=20, axis='Z', name='column')
+    box(root, (0.6, 0.18, 0.03), (0, 0, 0.35), m=base_m, bev=0.006, name='frame')
+    TZ = 0.39
+    for k, (x, ln) in enumerate(((-0.33, 0.16), (-0.08, 0.32), (0.26, 0.34))):
+        box(root, (ln - 0.008, 0.27, 0.05), (x, 0, TZ), m=pad, bev=0.012, name=f'pad{k}')
+    for sy in (-1, 1):
+        box(root, (0.8, 0.012, 0.022), (0, sy * 0.142, TZ - 0.012), m=steel, bev=0.003, name=f'rail{sy}')
+    for k, x in enumerate((-0.12, 0.24)):
+        box(root, (0.05, 0.295, 0.054), (x, 0, TZ + 0.002), m=leather, bev=0.006, name=f'strap{k}')
+        box(root, (0.035, 0.008, 0.035), (x, -0.15, TZ), m=STEEL(), bev=0.004, name=f'buckle{k}')
+    for k, (x, y, sx, sy) in enumerate(((-0.05, 0.02, 0.13, 0.07), (0.16, -0.05, 0.08, 0.06), (-0.28, 0.06, 0.05, 0.05), (0.34, 0.05, 0.05, 0.035))):
+        ball(root, 1.0, (x, y, TZ + 0.026), scale=(sx, sy, 0.004), m=stain if k % 2 == 0 else old, name=f'stain{k}')
+    for k, (x, ln) in enumerate(((-0.02, 0.07), (0.05, 0.045), (0.17, 0.06))):
+        box(root, (0.014, 0.004, ln), (x, -0.137, TZ - ln / 2 + 0.01), m=stain, bev=0, name=f'drip{k}')
+    ball(root, 1.0, (0.03, -0.12, 0.0), scale=(0.1, 0.05, 0.003), m=old, name='floor_stain')
+    for k, (x, h) in enumerate(((-0.16, 0.025), (0.12, 0.02))):
+        box(root, (0.05, 0.004, h), (x, -0.121, 0.018), m=rust, bev=0, name=f'rust{k}')
+
+
+def build_deco_rusty_cage(root):
+    """A tall rusty cage of iron bars, its door hanging open with a padlock, a chain inside."""
+    rust_a = mat('cage_rust', (0.26, 0.1, 0.04), 0.35, 0.75)
+    rust_b = mat('cage_rust_b', (0.13, 0.065, 0.04), 0.5, 0.6)
+    plate = mat('cage_floor', (0.1, 0.06, 0.04), 0.5, 0.75)
+    S, H = 0.46, 0.76
+    box(root, (S, S, 0.02), (0, 0, 0.01), m=plate, bev=0.003, name='floor')
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            box(root, (0.03, 0.03, H), (sx * (S / 2 - 0.015), sy * (S / 2 - 0.015), H / 2), m=rust_b, bev=0.003, name=f'post{sx}{sy}')
+    for z in (0.03, H - 0.012):
+        for sy in (-1, 1):
+            box(root, (S - 0.03, 0.022, 0.024), (0, sy * (S / 2 - 0.015), z), m=rust_b, bev=0.003, name=f'rail_x{z}{sy}')
+        for sx in (-1, 1):
+            box(root, (0.022, S - 0.03, 0.024), (sx * (S / 2 - 0.015), 0, z), m=rust_b, bev=0.003, name=f'rail_y{z}{sx}')
+    n = 4
+    for i in range(n):
+        t = -S / 2 + 0.015 + (S - 0.03) * (i + 1) / (n + 1)
+        cyl(root, 0.01, H - 0.03, (t, S / 2 - 0.015, H / 2), m=rust_b, seg=8, axis='Z', name=f'bar_back{i}')
+        for sx in (-1, 1):
+            cyl(root, 0.01, H - 0.03, (sx * (S / 2 - 0.015), t, H / 2), m=rust_a, seg=8, axis='Z', name=f'bar_side{sx}{i}')
+    for sy in (-1, 1):
+        box(root, (S - 0.03, 0.018, 0.02), (0, sy * (S / 2 - 0.015), H * 0.5), m=rust_b, bev=0.003, name=f'mid_x{sy}')
+    for sx in (-1, 1):
+        box(root, (0.018, S - 0.03, 0.02), (sx * (S / 2 - 0.015), 0, H * 0.5), m=rust_b, bev=0.003, name=f'mid_y{sx}')
+    # Front: one fixed bar by the far post, then the door swung open towards the viewer.
+    fy = -(S / 2 - 0.015)
+    cyl(root, 0.01, H - 0.03, (-S / 2 + 0.015 + (S - 0.03) / 5, fy, H / 2), m=rust_a, seg=8, axis='Z', name='bar_front')
+    dw = S * 0.66
+    door = empty('door', root, (S / 2 - 0.03, fy, 0.05), (0, 0, 58))
+    for z in (0.0, H * 0.45 - 0.05, H - 0.1):
+        box(door, (dw, 0.02, 0.022), (-dw / 2, 0, z), m=rust_b, bev=0.003, name=f'door_rail{z}')
+    box(door, (0.022, 0.02, H - 0.1), (-dw, 0, (H - 0.1) / 2), m=rust_b, bev=0.003, name='door_stile')
+    for i in range(3):
+        cyl(door, 0.01, H - 0.1, (-0.02 - (i + 1) * (dw - 0.02) / 4, 0, (H - 0.1) / 2), m=rust_a, seg=8, axis='Z', name=f'door_bar{i}')
+    lock = empty('padlock', door, (-dw + 0.01, -0.02, H * 0.45 - 0.04))
+    box(lock, (0.035, 0.014, 0.032), m=mat('lock_rust', (0.3, 0.2, 0.06), 0.7, 0.6), bev=0.004, name='lock_body')
+    torus(lock, 0.011, 0.004, (0, 0, 0.02), (90, 0, 0), m=rust_b, seg=14, seg2=6, name='lock_shackle')
+    for i in range(10):
+        torus(root, 0.013, 0.0045, (-0.05, 0.08, H - 0.04 - i * 0.024), (90, 0, 90 * (i % 2)), m=rust_b, seg=12, seg2=6, name=f'chain{i}')
+    torus(root, 0.035, 0.008, (-0.05, 0.08, H - 0.3), (90, 0, 0), m=rust_b, seg=18, seg2=6, name='shackle')
+    box(root, (0.16, 0.12, 0.014), (0.03, 0.05, 0.027), (0, 0, 20), mat('rag', (0.45, 0.42, 0.33), 0.0, 1.0), bev=0.006, name='rag')
+
+
+def build_deco_broken_doll(root):
+    """A large old porcelain doll slumped against nothing: cracked face, one eye gone, an arm fallen off."""
+    porcelain = mat('porcelain', (0.78, 0.7, 0.62), 0.0, 0.3, spec=0.6)
+    dress = mat('doll_dress', (0.55, 0.52, 0.45), 0.0, 0.9)
+    dress_dark = mat('doll_dress_dark', (0.35, 0.32, 0.27), 0.0, 0.95)
+    hair = mat('doll_hair', (0.13, 0.07, 0.035), 0.0, 0.7)
+    eye = mat('doll_eye', (0.02, 0.05, 0.1), 0.0, 0.08, spec=0.8)
+    hole = mat('doll_hole', (0.01, 0.008, 0.008), 0.0, 1.0)
+    crack = mat('doll_crack', (0.12, 0.09, 0.08), 0.0, 0.8)
+    cheek = mat('doll_cheek', (0.62, 0.38, 0.33), 0.0, 0.5)
+    lip = mat('doll_lip', (0.38, 0.08, 0.07), 0.0, 0.5)
+    shoe = mat('doll_shoe', (0.03, 0.025, 0.025), 0.0, 0.35)
+    ribbon = mat('doll_ribbon', (0.32, 0.05, 0.05), 0.0, 0.6)
+    d = empty('doll', root, (0, 0.02, 0), (0, 0, 0))
+    # Sitting: skirt spread on the floor, legs out in front.
+    cyl(d, 0.095, 0.06, (0, 0.0, 0.03), r2=0.06, m=dress, seg=28, axis='Z', name='skirt')
+    torus(d, 0.092, 0.008, (0, 0, 0.008), m=dress_dark, seg=28, seg2=6, name='hem')
+    for k, x in enumerate((-0.03, 0.035)):
+        leg = empty(f'leg{k}', d, (x, -0.04, 0.025), (0, 0, -10 + 25 * k))
+        cyl(leg, 0.017, 0.1, (0, -0.05, 0), m=WHITE_CASE(), seg=12, axis='Y', name=f'leg{k}')
+        ball(leg, 0.022, (0, -0.105, 0.006), scale=(0.9, 1.4, 0.9), m=shoe, name=f'shoe{k}')
+    body = empty('body', d, (0, 0.01, 0.06), (-14, 8, 0))
+    ball(body, 0.05, (0, 0, 0.05), scale=(1.0, 0.8, 1.2), m=dress, name='torso')
+    torus(body, 0.035, 0.008, (0, 0, 0.11), m=dress_dark, seg=20, seg2=6, name='collar')
+    # One arm on the lap, the other fallen on the floor beside her (an empty socket at the shoulder).
+    rod(body, (0.045, 0, 0.09), (0.04, -0.05, 0.03), 0.014, m=dress, name='sleeve')
+    rod(body, (0.04, -0.05, 0.03), (0.0, -0.07, 0.02), 0.011, m=porcelain, name='forearm')
+    ball(body, 0.013, (-0.005, -0.072, 0.02), m=porcelain, name='hand')
+    ball(body, 0.014, (-0.047, 0, 0.09), m=hole, name='socket')
+    arm = empty('arm', root, (-0.13, -0.05, 0.01), (0, 90, 35))
+    cyl(arm, 0.011, 0.08, (0, 0, 0), m=porcelain, seg=12, axis='Z', name='lost_arm')
+    ball(arm, 0.013, (0, 0, -0.045), m=porcelain, name='lost_hand')
+    ball(arm, 0.013, (0, 0, 0.042), m=dress, name='lost_sleeve')
+    head = empty('head', body, (0, 0.0, 0.16), (8, -22, 6))
+    ball(head, 0.052, (0, 0, 0), scale=(1.0, 0.95, 1.05), m=porcelain, name='head')
+    ball(head, 0.012, (-0.02, -0.044, 0.01), m=eye, name='eye')
+    ball(head, 0.013, (0.021, -0.042, 0.01), scale=(1, 0.8, 1.1), m=hole, name='empty_eye')
+    for k, x in enumerate((-0.026, 0.026)):
+        ball(head, 0.012, (x, -0.042, -0.014), scale=(1, 0.4, 0.8), m=cheek, name=f'cheek{k}')
+    box(head, (0.014, 0.006, 0.005), (0, -0.05, -0.027), m=lip, bev=0.002, name='mouth')
+    for k, (a, b) in enumerate((((0.01, -0.047, 0.045), (0.018, -0.05, 0.025)), ((0.018, -0.05, 0.025), (0.012, -0.05, 0.016)), ((0.025, -0.045, 0.0), (0.035, -0.035, -0.022)))):
+        rod(head, a, b, 0.0025, m=crack, seg=6, name=f'crack{k}')
+    ball(head, 0.056, (0, 0.012, 0.018), scale=(1.02, 0.95, 0.9), m=hair, name='hair')
+    for k, (x, ln, a) in enumerate(((-0.05, 0.1, 6), (-0.04, 0.08, -4), (0.05, 0.11, -8), (0.042, 0.075, 4), (0.0, 0.07, 0))):
+        e = empty(f'lock{k}', head, (x, 0.02 if x else 0.045, -0.0), (a, 0, 0))
+        ball(e, ln / 2, (0, 0, -ln / 2 + 0.01), scale=(0.28, 0.35, 1.0), m=hair, name=f'lock{k}')
+    ball(head, 0.016, (0.035, 0.0, 0.05), scale=(1.4, 0.6, 0.8), m=ribbon, name='bow0')
+    ball(head, 0.016, (0.052, 0.01, 0.042), scale=(1.4, 0.6, 0.8), m=ribbon, name='bow1')
+
+
+# ---- lights
+
+
+def build_deco_emergency_light(root):
+    """A red rotating beacon on a short pole and a weighted, striped base."""
+    dark = mat('beacon_dark', (0.04, 0.04, 0.045), 0.5, 0.5)
+    dome_m = mat('beacon_red', (1.0, 0.1, 0.05), 0.0, 0.15, emit=(1.0, 0.06, 0.02), strength=1.8)
+    beam = glow('beacon_beam', (1.0, 0.4, 0.25), 6.0)
+    cyl(root, 0.11, 0.035, (0, 0, 0.0175), r2=0.1, m=dark, seg=28, axis='Z', bev=0.004, name='base')
+    hazard = mat('reactor_hazard', (0.75, 0.55, 0.05), 0.2, 0.5)
+    for k in range(10):
+        a = R(k * 36)
+        if k % 2 == 0:
+            e = empty(f'stripe{k}', root, (math.cos(a) * 0.106, math.sin(a) * 0.106, 0.018), (0, 0, math.degrees(a) + 90))
+            box(e, (0.04, 0.004, 0.03), (0, 0, 0), (0, 35, 0), hazard, bev=0, name=f'stripe{k}')
+    cyl(root, 0.014, 0.4, (0, 0, 0.23), m=chrome_mat(), seg=12, axis='Z', name='pole')
+    cyl(root, 0.05, 0.045, (0, 0, 0.45), r2=0.045, m=dark, seg=24, axis='Z', bev=0.004, name='housing')
+    ball(root, 0.048, (0, 0, 0.475), scale=(1.0, 1.0, 1.25), m=dome_m, name='dome')
+    box(root, (0.038, 0.004, 0.07), (0.008, -0.05, 0.5), (0, 0, 15), beam, bev=0.01, name='flash')
+    for k in range(4):
+        a = R(k * 90 + 45)
+        rod(root, (math.cos(a) * 0.05, math.sin(a) * 0.05, 0.47), (math.cos(a) * 0.012, math.sin(a) * 0.012, 0.545), 0.0055, m=dark, seg=6, name=f'cage{k}')
+    cyl(root, 0.018, 0.012, (0, 0, 0.55), m=dark, seg=14, axis='Z', name='cap')
+    point_light('beacon_glow', root, (0, -0.1, 0.48), 0.6, (1.0, 0.15, 0.08), radius=0.04)
+
+
+def build_deco_work_light(root):
+    """A tripod work light: two halogen floodlights on a T-bar, a yellow mast, a black cable."""
+    yellow = mat('work_yellow', (0.62, 0.42, 0.03), 0.3, 0.45)
+    dark = mat('work_dark', (0.03, 0.03, 0.033), 0.5, 0.5)
+    lens = mat('halogen', (1.0, 0.95, 0.8), 0.0, 0.1, emit=(1.0, 0.92, 0.72), strength=12.0)
+    cable = mat('cable_black', (0.02, 0.02, 0.02), 0.0, 0.5)
+    for k in range(3):
+        a = R(k * 120 + 90)
+        rod(root, (0, 0, 0.3), (math.cos(a) * 0.22, math.sin(a) * 0.22, 0.01), 0.011, m=yellow, name=f'leg{k}')
+        box(root, (0.03, 0.03, 0.012), (math.cos(a) * 0.22, math.sin(a) * 0.22, 0.006), m=dark, bev=0.004, name=f'foot{k}')
+    cyl(root, 0.02, 0.06, (0, 0, 0.3), m=dark, seg=14, axis='Z', name='hub')
+    cyl(root, 0.015, 0.3, (0, 0, 0.45), m=yellow, seg=12, axis='Z', name='mast')
+    cyl(root, 0.011, 0.18, (0, 0, 0.68), m=chrome_mat(), seg=12, axis='Z', name='mast_top')
+    cyl(root, 0.02, 0.025, (0, 0, 0.61), m=dark, seg=14, axis='Z', name='clamp')
+    cyl(root, 0.006, 0.04, (0.025, 0, 0.61), m=dark, seg=8, axis='X', name='clamp_knob')
+    rod(root, (-0.17, 0, 0.77), (0.17, 0, 0.77), 0.011, m=dark, name='t_bar')
+    for k, sx in enumerate((-1, 1)):
+        h = empty(f'head{k}', root, (sx * 0.12, -0.01, 0.82), (-12, 0, sx * -6))
+        box(h, (0.13, 0.06, 0.1), (0, 0.0, 0), m=dark, bev=0.01, name=f'housing{k}')
+        box(h, (0.11, 0.006, 0.08), (0, -0.031, 0), m=lens, bev=0.004, name=f'lens{k}')
+        for z in (-0.02, 0.02):
+            box(h, (0.12, 0.006, 0.006), (0, -0.036, z), m=dark, bev=0, name=f'guard{k}{z}')
+        for x in (-0.03, 0.03):
+            box(h, (0.006, 0.006, 0.09), (x, -0.036, 0), m=dark, bev=0, name=f'guard_v{k}{x}')
+        rod(h, (-0.04, 0.0, 0.05), (0.04, 0.0, 0.05), 0.007, m=dark, name=f'handle{k}')
+        rod(root, (sx * 0.12, 0.0, 0.77), (sx * 0.12, 0.0, 0.79), 0.012, m=dark, name=f'mount{k}')
+        point_light(f'flood{k}', h, (0, -0.12, 0), 0.5, (1.0, 0.92, 0.72), radius=0.04)
+    for k, (a, b) in enumerate((((0.0, 0.016, 0.74), (0.0, 0.018, 0.35)), ((0.0, 0.018, 0.35), (0.05, 0.06, 0.012)), ((0.05, 0.06, 0.012), (0.2, 0.0, 0.01)))):
+        rod(root, a, b, 0.007, m=cable, name=f'cable{k}')
+
+
+def build_deco_light_pillar(root):
+    """A sci-fi light pillar: an eight-sided dark column with glowing light strips, a lit cap."""
+    white, grey, dark, cyan = scifi_mats()
+    strip = glow('pillar_light', (0.45, 0.92, 1.0), 6.0)
+    H = 0.94
+    box(root, (0.32, 0.32, 0.05), (0, 0, 0.025), m=dark, bev=0.006, name='plinth')
+    flat(cyl(root, 0.15, 0.05, (0, 0, 0.075), r2=0.13, m=grey, seg=8, axis='Z', rot=(0, 0, 22.5), name='base'))
+    flat(cyl(root, 0.11, H - 0.2, (0, 0, 0.1 + (H - 0.2) / 2), m=grey, seg=8, axis='Z', rot=(0, 0, 22.5), name='shaft'))
+    for k in range(8):
+        a = R(k * 45)
+        e = empty(f'strip{k}', root, (math.cos(a) * 0.1, math.sin(a) * 0.1, 0.1 + (H - 0.2) / 2), (0, 0, math.degrees(a) + 90))
+        box(e, (0.026, 0.012, H - 0.26), (0, 0.0, 0), m=strip, bev=0.003, name=f'strip{k}')
+    for z in (0.33, 0.6):
+        flat(cyl(root, 0.122, 0.03, (0, 0, z), m=dark, seg=8, axis='Z', rot=(0, 0, 22.5), bev=0.003, name=f'band{z}'))
+    flat(cyl(root, 0.13, 0.05, (0, 0, H - 0.075), r2=0.15, m=grey, seg=8, axis='Z', rot=(0, 0, 22.5), name='capital'))
+    torus(root, 0.135, 0.008, (0, 0, H - 0.1), m=strip, seg=32, seg2=6, name='cap_ring')
+    box(root, (0.32, 0.32, 0.05), (0, 0, H - 0.025), m=dark, bev=0.006, name='cap')
+    point_light('pillar_glow', root, (0, -0.25, 0.5), 1.5, (0.45, 0.9, 1.0), radius=0.1)
+
+
+def build_deco_candelabra(root):
+    """A tall wrought-iron candelabra: curled feet, five dripping candles, small flames."""
+    iron = mat('iron_black', (0.03, 0.028, 0.026), 0.6, 0.5)
+    wax = mat('wax', (0.78, 0.74, 0.6), 0.0, 0.5, spec=0.4)
+    flame = mat('candle_flame', (1.0, 0.5, 0.1), 0.0, 1.0, emit=(1.0, 0.45, 0.08), strength=3.0)
+    core = mat('candle_core', (1.0, 0.85, 0.5), 0.0, 1.0, emit=(1.0, 0.85, 0.45), strength=6.0)
+    for k in range(3):
+        a = R(k * 120 + 90)
+        rod(root, (0, 0, 0.08), (math.cos(a) * 0.11, math.sin(a) * 0.11, 0.015), 0.011, m=iron, name=f'foot{k}')
+        torus(root, 0.018, 0.006, (math.cos(a) * 0.12, math.sin(a) * 0.12, 0.02), (90, 0, math.degrees(a) + 90), m=iron, seg=14, seg2=6, name=f'curl{k}')
+    cyl(root, 0.012, 0.5, (0, 0, 0.33), m=iron, seg=12, axis='Z', name='stem')
+    for z in (0.09, 0.3, 0.5):
+        ball(root, 0.024, (0, 0, z), scale=(1, 1, 0.8), m=iron, name=f'knop{z}')
+    rod(root, (-0.19, 0, 0.6), (0.19, 0, 0.6), 0.01, m=iron, name='arm')
+    for sx in (-1, 1):
+        rod(root, (sx * 0.04, 0, 0.6), (sx * 0.1, 0, 0.56), 0.008, m=iron, name=f'brace{sx}')
+    cups = ((-0.19, 0.6, 0.09), (-0.1, 0.6, 0.12), (0.0, 0.62, 0.15), (0.1, 0.6, 0.11), (0.19, 0.6, 0.08))
+    for k, (x, z, ln) in enumerate(cups):
+        if x not in (-0.19, 0.19):
+            rod(root, (x, 0, 0.6), (x, 0, z), 0.008, m=iron, name=f'riser{k}')
+        else:
+            rod(root, (x, 0, 0.6), (x, 0, z + 0.005), 0.009, m=iron, name=f'riser{k}')
+        cyl(root, 0.03, 0.012, (x, 0, z + 0.006), r2=0.024, m=iron, seg=20, axis='Z', name=f'cup{k}')
+        cyl(root, 0.016, ln, (x, 0, z + 0.012 + ln / 2), m=wax, seg=14, axis='Z', name=f'candle{k}')
+        for j in range(2):
+            ball(root, 0.006, (x + (0.012 if j else -0.008), -0.012, z + 0.012 + ln * (0.75 - j * 0.35)), scale=(1, 1, 2.2), m=wax, name=f'drip{k}{j}')
+        top = z + 0.012 + ln
+        cyl(root, 0.0025, 0.012, (x, 0, top + 0.006), m=STRAP(), seg=6, axis='Z', name=f'wick{k}')
+        ball(root, 0.021, (x, 0, top + 0.034), scale=(0.75, 0.75, 1.7), m=flame, name=f'flame{k}')
+        ball(root, 0.011, (x, -0.012, top + 0.026), scale=(0.8, 0.8, 1.6), m=core, name=f'flame_core{k}')
+    point_light('candle_glow', root, (0, -0.12, 0.78), 0.6, (1.0, 0.65, 0.3), radius=0.05)
+
+
+def build_deco_brazier(root):
+    """An iron fire bowl on three legs, heaped with glowing coals and flames."""
+    iron = mat('iron_black', (0.03, 0.028, 0.026), 0.6, 0.5)
+    iron_hot = mat('iron_hot', (0.08, 0.04, 0.025), 0.6, 0.5)
+    coal = mat('coal', (0.03, 0.025, 0.022), 0.0, 0.9)
+    ember = mat('ember', (1.0, 0.3, 0.05), 0.0, 0.6, emit=(1.0, 0.28, 0.04), strength=3.0)
+    flame = mat('fire_outer', (1.0, 0.32, 0.04), 0.0, 1.0, emit=(1.0, 0.3, 0.03), strength=2.6)
+    flame_mid = mat('fire_mid', (1.0, 0.6, 0.12), 0.0, 1.0, emit=(1.0, 0.58, 0.1), strength=3.5)
+    core = mat('fire_core', (1.0, 0.85, 0.5), 0.0, 1.0, emit=(1.0, 0.85, 0.45), strength=6.0)
+    BZ = 0.3
+    for k in range(3):
+        a = R(k * 120 + 90)
+        rod(root, (math.cos(a) * 0.1, math.sin(a) * 0.1, BZ + 0.02), (math.cos(a) * 0.17, math.sin(a) * 0.17, 0.02), 0.013, m=iron, name=f'leg{k}')
+        ball(root, 0.02, (math.cos(a) * 0.17, math.sin(a) * 0.17, 0.016), m=iron, name=f'foot{k}')
+    torus(root, 0.125, 0.008, (0, 0, 0.14), m=iron, seg=32, seg2=6, name='brace')
+    tube(root, 0.09, 0.17, 0.012, 0.11, (0, 0, BZ + 0.055), m=iron, seg=36, name='bowl')
+    cyl(root, 0.09, 0.012, (0, 0, BZ + 0.006), m=iron, seg=32, axis='Z', name='bowl_floor')
+    torus(root, 0.17, 0.012, (0, 0, BZ + 0.11), m=iron_hot, seg=36, seg2=8, name='rim')
+    import random
+    rnd = random.Random(4)
+    for k in range(16):
+        a = rnd.uniform(0, math.tau)
+        rr = rnd.uniform(0.0, 0.13)
+        ball(root, rnd.uniform(0.025, 0.04), (math.cos(a) * rr, math.sin(a) * rr, BZ + 0.1 + rnd.uniform(0, 0.02)), scale=(1, 1, 0.7), m=ember if k % 3 else coal, name=f'coal{k}')
+    for k, (x, y, hgt, tilt) in enumerate(((0.0, 0.0, 0.2, 0), (-0.07, 0.01, 0.14, -14), (0.07, -0.01, 0.15, 12), (-0.02, -0.06, 0.11, -6), (0.04, 0.05, 0.12, 8))):
+        e = empty(f'flame{k}', root, (x, y, BZ + 0.11), (0, tilt, 0))
+        ball(e, hgt / 2, (0, 0, hgt / 2), scale=(0.42, 0.42, 1.0), m=flame, name=f'flame{k}')
+        ball(e, hgt / 3, (0, -0.012, hgt / 3), scale=(0.4, 0.4, 1.0), m=flame_mid, name=f'flame_mid{k}')
+        if k == 0:
+            ball(e, hgt / 5, (0, -0.02, hgt / 4), scale=(0.45, 0.45, 1.0), m=core, name='flame_core')
+    for k, (x, z) in enumerate(((-0.05, 0.62), (0.04, 0.66), (0.09, 0.57), (-0.1, 0.55))):
+        ball(root, 0.007, (x, -0.04, z), m=core, name=f'spark{k}')
+    point_light('fire_glow', root, (0, -0.15, BZ + 0.15), 1.6, (1.0, 0.5, 0.15), radius=0.06)
+
+
+# ---- pickups
+
+
+def build_pickup_battery(root):
+    """A chunky flashlight battery standing up, its charge band glowing green."""
+    body = mat('battery_body', (0.04, 0.04, 0.045), 0.3, 0.4)
+    cap = mat('battery_cap', (0.6, 0.45, 0.2), 1.0, 0.3)
+    charge = glow('battery_charge', (0.2, 1.0, 0.3), 3.5)
+    cyl(root, 0.04, 0.12, (0, 0, 0.06), m=body, seg=28, axis='Z', name='body')
+    cyl(root, 0.039, 0.012, (0, 0, 0.126), m=cap, seg=28, axis='Z', name='top')
+    cyl(root, 0.013, 0.012, (0, 0, 0.138), m=cap, seg=16, axis='Z', name='nub')
+    cyl(root, 0.039, 0.008, (0, 0, 0.004), m=cap, seg=28, axis='Z', name='bottom')
+    cyl(root, 0.0415, 0.045, (0, 0, 0.065), m=charge, seg=28, axis='Z', name='charge')
+    for k in range(4):
+        e = empty(f'gap{k}', root, (0, 0, 0.065), (0, 0, k * 45 - 112))
+        box(e, (0.006, 0.086, 0.047), (0, 0, 0), m=body, bev=0, name=f'gap{k}')
+    cyl(root, 0.0412, 0.012, (0, 0, 0.105), m=YELLOW(), seg=28, axis='Z', name='stripe')
+
+
+def build_pickup_vial(root):
+    """A small glass vial of bright red medicine with a rubber stopper and a crimped cap."""
+    glass = see_through('vial_glass', (0.75, 0.85, 0.85), 0.3, rough=0.05)
+    liquid = mat('vial_red', (0.8, 0.05, 0.08), 0.0, 0.15, emit=(0.9, 0.06, 0.1), strength=0.9)
+    cyl(root, 0.017, 0.06, (0, 0, 0.032), m=liquid, seg=20, axis='Z', name='liquid')
+    cyl(root, 0.02, 0.085, (0, 0, 0.0425), m=glass, seg=20, axis='Z', name='glass')
+    cyl(root, 0.021, 0.018, (0, 0, 0.094), m=mat('vial_cap', (0.6, 0.62, 0.64), 0.9, 0.3), seg=20, axis='Z', name='cap')
+    cyl(root, 0.012, 0.01, (0, 0, 0.107), m=mat('vial_stopper', (0.5, 0.05, 0.04), 0.0, 0.6), seg=16, axis='Z', name='stopper')
+    box(root, (0.026, 0.004, 0.026), (0, -0.0205, 0.045), m=WHITE_CASE(), bev=0.001, name='label')
+    box(root, (0.016, 0.006, 0.005), (0, -0.021, 0.045), m=GREEN(), bev=0, name='cross_h')
+    box(root, (0.005, 0.006, 0.016), (0, -0.021, 0.045), m=GREEN(), bev=0, name='cross_v')
+
+
+def build_pickup_medkit(root):
+    """A large medkit: a white case with a green lid band, a big cross, two handles and a side pouch."""
+    box(root, (0.42, 0.24, 0.17), (0, 0, 0.085), m=WHITE_CASE(), bev=0.02, name='case')
+    box(root, (0.425, 0.245, 0.05), (0, 0, 0.15), m=GREEN(), bev=0.012, name='lid_band')
+    box(root, (0.425, 0.245, 0.012), (0, 0, 0.12), m=mat('case_seam', (0.35, 0.35, 0.33), 0, 0.6), bev=0.004, name='seam')
+    box(root, (0.16, 0.006, 0.12), (0, -0.122, 0.07), m=GREEN(), bev=0.004, name='front_label')
+    box(root, (0.11, 0.008, 0.032), (0, -0.125, 0.07), m=WHITE_CASE(), bev=0.002, name='cross_h')
+    box(root, (0.032, 0.008, 0.1), (0, -0.125, 0.07), m=WHITE_CASE(), bev=0.002, name='cross_v')
+    for x in (-0.16, 0.16):
+        box(root, (0.035, 0.012, 0.035), (x, -0.125, 0.12), m=GUNMETAL(), bev=0.004, name=f'latch{x}')
+    box(root, (0.15, 0.025, 0.024), (0, 0, 0.215), m=POLY(), bev=0.01, name='handle')
+    for x in (-0.065, 0.065):
+        box(root, (0.02, 0.025, 0.04), (x, 0, 0.195), m=POLY(), bev=0.007, name=f'handle_post{x}')
+    box(root, (0.04, 0.16, 0.1), (0.228, 0, 0.065), m=mat('pouch_green', (0.04, 0.3, 0.12), 0.0, 0.8), bev=0.014, name='pouch')
+    box(root, (0.044, 0.16, 0.025), (0.229, 0, 0.11), m=STRAP(), bev=0.006, name='pouch_flap')
+
+
+def build_pickup_helmet(root):
+    """A light armour helmet in the armour's blue: a dome, a rim, side rails, a mount and a chin strap."""
+    shell = ARMOR_BLUE()
+    plate = ARMOR_PLATE()
+    dome(root, 0.1, (0, 0, 0.02), scale=(0.95, 1.08, 0.88), m=shell, name='dome')
+    tube(root, 0.098, 0.096, 0.01, 0.024, (0, 0, 0.02), m=shell, seg=40, name='rim')
+    for sx in (-1, 1):
+        e = empty(f'rail{sx}', root, (sx * 0.088, 0.0, 0.055), (0, sx * 30, 0))
+        box(e, (0.012, 0.08, 0.018), m=plate, bev=0.003, name=f'rail{sx}')
+        rod(root, (sx * 0.085, -0.02, 0.02), (sx * 0.05, -0.07, -0.02), 0.006, m=STRAP(), name=f'chin{sx}')
+    rod(root, (-0.05, -0.07, -0.02), (0.05, -0.07, -0.02), 0.006, m=STRAP(), name='chin')
+    box(root, (0.05, 0.016, 0.03), (0, -0.098, 0.065), (-25, 0, 0), plate, bev=0.005, name='mount')
+    box(root, (0.12, 0.006, 0.014), (0, -0.098, 0.03), (-10, 0, 0), YELLOW(), bev=0.002, name='stripe')
+
+
+def build_ammo_heavy(root):
+    """A black box of heavy rounds, lid open: long brass cases with copper points standing in rows."""
+    black = mat('heavy_box', (0.05, 0.05, 0.055), 0.2, 0.55)
+    copper = mat('copper', (0.55, 0.25, 0.1), 1.0, 0.35)
+    box(root, (0.2, 0.12, 0.07), (0, 0, 0.035), m=black, bev=0.004, name='box')
+    box(root, (0.2, 0.012, 0.11), (0, 0.068, 0.12), rot=(-16, 0, 0), m=black, bev=0.003, name='lid')
+    box(root, (0.14, 0.004, 0.025), (0, -0.0605, 0.04), m=YELLOW(), bev=0.001, name='band')
+    for row in range(2):
+        for col in range(4):
+            x = -0.066 + col * 0.044
+            y = -0.025 + row * 0.045
+            cyl(root, 0.0135, 0.075, (x, y, 0.08), m=BRASS(), seg=14, axis='Z', name=f'case{row}{col}')
+            cyl(root, 0.0125, 0.04, (x, y, 0.1375), m=copper, r2=0.003, seg=14, axis='Z', name=f'tip{row}{col}')
+    for k, x in enumerate((-0.03, 0.02)):
+        cyl(root, 0.0135, 0.075, (x, -0.1 - k * 0.005, 0.0135), (0, 0, 8 - 20 * k), BRASS(), seg=14, axis='X', name=f'loose{k}')
+        cyl(root, 0.0125, 0.04, (x + 0.057, -0.1 - k * 0.005 + (0.008 - 0.02 * k), 0.0135), (0, 0, 8 - 20 * k), copper, r2=0.003, seg=14, axis='X', name=f'loose_tip{k}')
+
+
+def build_ammo_grenades(root):
+    """An open olive crate of four fat grenade rounds, one more lying in front."""
+    olive = mat('grenade_crate', (0.14, 0.17, 0.08), 0.1, 0.7)
+    head = mat('grenade_head', (0.12, 0.14, 0.07), 0.3, 0.45)
+    alu = mat('grenade_case', (0.5, 0.5, 0.48), 0.9, 0.35)
+    box(root, (0.26, 0.11, 0.06), (0, 0, 0.03), m=olive, bev=0.005, name='crate')
+    box(root, (0.26, 0.012, 0.1), (0, 0.065, 0.1), rot=(-20, 0, 0), m=olive, bev=0.004, name='lid')
+    box(root, (0.1, 0.004, 0.02), (-0.05, -0.0565, 0.03), m=YELLOW(), bev=0.001, name='stencil')
+
+    def round_(parent, loc, rot, name):
+        e = empty(name, parent, loc, rot)
+        cyl(e, 0.024, 0.045, (0, 0, 0.0225), m=alu, seg=20, axis='Z', name=f'{name}_case')
+        cyl(e, 0.0255, 0.006, (0, 0, 0.003), m=alu, seg=20, axis='Z', name=f'{name}_rim')
+        cyl(e, 0.024, 0.02, (0, 0, 0.055), m=head, seg=20, axis='Z', name=f'{name}_head')
+        cyl(e, 0.0245, 0.01, (0, 0, 0.068), m=YELLOW(), seg=20, axis='Z', name=f'{name}_band')
+        dome(e, 0.024, (0, 0, 0.073), scale=(1, 1, 0.9), m=head, name=f'{name}_nose')
+        cyl(e, 0.008, 0.008, (0, 0, 0.097), m=BRASS(), seg=12, axis='Z', name=f'{name}_fuse')
+
+    for k in range(4):
+        round_(root, (-0.09 + k * 0.06, 0.0, 0.02), (0, 0, 0), f'round{k}')
+    round_(root, (-0.04, -0.1, 0.024), (0, 90, 14), 'loose')
+
+
+def build_ammo_cells(root):
+    """An energy cell pack: three glowing cells between steel plates, a carry handle."""
+    frame = mat('cell_frame', (0.1, 0.105, 0.115), 0.7, 0.35)
+    cell = mat('cell_glow', (0.25, 0.9, 1.0), 0.0, 0.2, emit=(0.2, 0.85, 1.0), strength=3.5)
+    band = mat('cell_band', (0.03, 0.06, 0.08), 0.5, 0.4)
+    box(root, (0.22, 0.09, 0.025), (0, 0, 0.0125), m=frame, bev=0.006, name='bottom')
+    box(root, (0.22, 0.09, 0.025), (0, 0, 0.152), m=frame, bev=0.006, name='top')
+    for k, x in enumerate((-0.065, 0.0, 0.065)):
+        cyl(root, 0.027, 0.115, (x, 0, 0.0825), m=cell, seg=20, axis='Z', name=f'cell{k}')
+        for z in (0.045, 0.12):
+            cyl(root, 0.0285, 0.01, (x, 0, z), m=band, seg=20, axis='Z', name=f'cell_band{k}{z}')
+    for sx in (-1, 1):
+        box(root, (0.012, 0.09, 0.13), (sx * 0.104, 0, 0.0825), m=frame, bev=0.003, name=f'side{sx}')
+    box(root, (0.1, 0.02, 0.016), (0, 0, 0.195), m=POLY(), bev=0.007, name='handle')
+    for x in (-0.04, 0.04):
+        box(root, (0.014, 0.02, 0.03), (x, 0, 0.178), m=POLY(), bev=0.004, name=f'handle_post{x}')
+    point_light('cell_glow', root, (0, -0.12, 0.08), 0.15, (0.2, 0.85, 1.0), radius=0.03)
+
+
+# ---- wall stations (drawn like the switches: flat on, 0.5 m across the picture)
+
+
+def build_charger(root, on):
+    """A flashlight charging station: a flashlight in its cradle, a bolt sign, charge bars and a lamp."""
+    plate = mat('charger_plate', (0.22, 0.25, 0.29), 0.6, 0.38)
+    dark = mat('charger_dark', (0.03, 0.035, 0.04), 0.3, 0.55)
+    W, H = 0.3, 0.4
+    box(root, (W, 0.03, H), (0, 0, 0), m=plate, bev=0.012, name='plate')
+    for x in (-W / 2 + 0.022, W / 2 - 0.022):
+        for z in (-H / 2 + 0.022, H / 2 - 0.022):
+            cyl(root, 0.009, 0.008, (x, -0.017, z), m=GUNMETAL(), seg=10, name=f'screw{x}{z}', axis='Y')
+    box(root, (0.22, 0.004, 0.014), (0, -0.016, -H / 2 + 0.045), m=YELLOW(), bev=0.001, name='hazard')
+    # The bolt sign at the top.
+    cyl(root, 0.045, 0.01, (0, -0.018, 0.13), m=dark, seg=28, axis='Y', name='sign_disc')
+    bolt = [(0.008, 0.032), (-0.014, -0.002), (0.0, -0.002), (-0.01, -0.032), (0.016, 0.006), (0.002, 0.006), (0.014, 0.032)]
+    bolt_m = glow('bolt_lit', (1.0, 0.8, 0.15), 4.0) if on else mat('bolt_dim', (0.2, 0.18, 0.12), 0.2, 0.5)
+    front_plate(root, [(x * 1.2, z * 1.2) for x, z in bolt], 0.004, (0, -0.023, 0.13), bolt_m, name='bolt')
+    # The cradle and the flashlight standing in it.
+    box(root, (0.085, 0.012, 0.21), (-0.04, -0.019, -0.03), m=dark, bev=0.008, name='cradle')
+    if on:
+        box(root, (0.095, 0.006, 0.006), (-0.04, -0.026, -0.13), m=glow('charger_strip', (0.2, 0.9, 1.0), 4.0), bev=0, name='cradle_light')
+    fl = mat('flashlight_body', (0.55, 0.4, 0.03), 0.2, 0.45)
+    cyl(root, 0.021, 0.13, (-0.04, -0.045, -0.06), m=fl, seg=18, axis='Z', name='torch_body')
+    cyl(root, 0.03, 0.045, (-0.04, -0.045, 0.025), r2=0.033, m=fl, seg=20, axis='Z', name='torch_head')
+    cyl(root, 0.034, 0.008, (-0.04, -0.045, 0.05), m=chrome_mat(), seg=20, axis='Z', name='torch_bezel')
+    for k, z in enumerate((-0.1, -0.06, -0.02)):
+        cyl(root, 0.0215, 0.008, (-0.04, -0.045, z), m=STRAP(), seg=18, axis='Z', name=f'torch_grip{k}')
+    box(root, (0.012, 0.012, 0.02), (-0.04, -0.068, -0.02), m=chrome_mat(), bev=0.003, name='torch_switch')
+    for z in (-0.1, 0.0):
+        box(root, (0.07, 0.014, 0.014), (-0.04, -0.06, z), m=GUNMETAL(), bev=0.003, name=f'clamp{z}')
+    # Charge bars: lit from the bottom up when charging, all dark when spent.
+    lit = ((0.2, 1.0, 0.3), (0.2, 1.0, 0.3), (0.2, 1.0, 0.3), (1.0, 0.75, 0.1), None)
+    for i in range(5):
+        c = lit[i] if on else None
+        m = glow(f'bar_lit{i}', c, 4.0) if c else mat('bar_off', (0.05, 0.06, 0.05), 0.0, 0.4)
+        box(root, (0.045, 0.008, 0.02), (0.075, -0.019, -0.11 + i * 0.032), m=m, bev=0.002, name=f'bar{i}')
+    box(root, (0.06, 0.006, 0.17), (0.075, -0.016, -0.046), m=dark, bev=0.004, name='bar_frame')
+    lamp(root, on, (0.105, -0.02, 0.145))
+
+
+def build_medic(root, on):
+    """A wall health station: an enamel cabinet, a big cross panel, a nozzle, a charge gauge, a lamp."""
+    enamel = mat('medic_enamel', (0.6, 0.61, 0.58), 0.3, 0.4)
+    frame = mat('medic_frame', (0.18, 0.2, 0.2), 0.6, 0.4)
+    dark = mat('medic_dark', (0.03, 0.035, 0.035), 0.3, 0.55)
+    W, H = 0.32, 0.4
+    box(root, (W + 0.02, 0.025, H + 0.02), (0, 0.012, 0), m=frame, bev=0.008, name='back')
+    box(root, (W, 0.05, H), (0, -0.01, 0), m=enamel, bev=0.016, name='cabinet')
+    for x in (-W / 2 + 0.022, W / 2 - 0.022):
+        for z in (-H / 2 + 0.022, H / 2 - 0.022):
+            cyl(root, 0.008, 0.008, (x, -0.037, z), m=GUNMETAL(), seg=10, name=f'screw{x}{z}', axis='Y')
+    # The cross panel: glowing green with a white cross when it has charge, dark when empty.
+    panel = glow('medic_panel_on', (0.05, 0.75, 0.3), 2.2) if on else mat('medic_panel_off', (0.04, 0.08, 0.06), 0.1, 0.35)
+    cross = glow('medic_cross_on', (0.9, 1.0, 0.95), 3.0) if on else mat('medic_cross_off', (0.22, 0.24, 0.23), 0.1, 0.4)
+    box(root, (0.21, 0.012, 0.19), (0, -0.038, 0.075), m=dark, bev=0.008, name='panel_frame')
+    box(root, (0.19, 0.008, 0.17), (0, -0.043, 0.075), m=panel, bev=0.004, name='panel')
+    box(root, (0.13, 0.008, 0.042), (0, -0.047, 0.075), m=cross, bev=0.002, name='cross_h')
+    box(root, (0.042, 0.008, 0.13), (0, -0.047, 0.075), m=cross, bev=0.002, name='cross_v')
+    # The dispenser: a dark slot with a chrome nozzle.
+    box(root, (0.12, 0.01, 0.05), (-0.04, -0.038, -0.09), m=dark, bev=0.006, name='slot')
+    cyl(root, 0.012, 0.03, (-0.04, -0.045, -0.075), m=chrome_mat(), seg=12, axis='Z', name='nozzle')
+    ball(root, 0.012, (-0.04, -0.045, -0.092), m=chrome_mat(), name='nozzle_tip')
+    # Charge gauge: five bars, full or empty.
+    for i in range(5):
+        m = glow('medic_bar_on', (0.2, 1.0, 0.35), 4.0) if on else mat('bar_off', (0.05, 0.06, 0.05), 0.0, 0.4)
+        box(root, (0.014, 0.008, 0.026), (0.065 + i * 0.019, -0.038, -0.09), m=m, bev=0.002, name=f'gauge{i}')
+    box(root, (0.11, 0.006, 0.04), (0.103, -0.035, -0.09), m=dark, bev=0.003, name='gauge_frame')
+    lamp(root, on, (0.12, -0.04, -0.15))
+    box(root, (0.16, 0.004, 0.012), (-0.04, -0.036, -0.155), m=YELLOW(), bev=0.001, name='hazard')
+
+
+PACK_DECOR = {
+    # id: (builder, turn about the vertical axis, camera elevation, map units across the picture)
+    'deco_generator': (build_deco_generator, 28, 12, 1.0),
+    'deco_pipes': (build_deco_pipes, 18, 8, 1.0),
+    'deco_gas_tanks': (build_deco_gas_tanks, 14, 12, 1.0),
+    'deco_workbench': (build_deco_workbench, -22, 14, 1.0),
+    'deco_oil_drum': (build_deco_oil_drum, 0, 14, 1.0),
+    'deco_electric_cabinet': (build_deco_electric_cabinet, 22, 8, 1.0),
+    'deco_tool_cart': (build_deco_tool_cart, -26, 14, 1.0),
+    'deco_pallet_boxes': (build_deco_pallet_boxes, 28, 14, 1.0),
+    'deco_weapon_rack': (build_deco_weapon_rack, 16, 10, 1.0),
+    'deco_ammo_crates': (build_deco_ammo_crates, -22, 12, 1.0),
+    'deco_radio_set': (build_deco_radio_set, 20, 14, 1.0),
+    'deco_army_cot': (build_deco_army_cot, 20, 18, 1.0),
+    'deco_hedgehog': (build_deco_hedgehog, 15, 12, 1.0),
+    'deco_searchlight': (build_deco_searchlight, -35, 12, 1.0),
+    'deco_jerry_cans': (build_deco_jerry_cans, 12, 14, 0.5),
+    'deco_footlocker': (build_deco_footlocker, -20, 18, 1.0),
+    'deco_cryo_pod': (build_deco_cryo_pod, 16, 8, 1.0),
+    'deco_reactor_core': (build_deco_reactor_core, 0, 8, 1.0),
+    'deco_holo_terminal': (build_deco_holo_terminal, -18, 10, 1.0),
+    'deco_server_rack': (build_deco_server_rack, 20, 8, 1.0),
+    'deco_specimen_tank': (build_deco_specimen_tank, 0, 8, 1.0),
+    'deco_energy_pylon': (build_deco_energy_pylon, 0, 8, 1.0),
+    'deco_alien_pod': (build_deco_alien_pod, 0, 14, 1.0),
+    'deco_cargo_container': (build_deco_cargo_container, 28, 12, 1.0),
+    'deco_hospital_bed': (build_deco_hospital_bed, 24, 14, 1.0),
+    'deco_wheelchair': (build_deco_wheelchair, -38, 12, 1.0),
+    'deco_iv_stand': (build_deco_iv_stand, 0, 8, 1.0),
+    'deco_body_bag': (build_deco_body_bag, 14, 26, 1.0),
+    'deco_medicine_cabinet': (build_deco_medicine_cabinet, 20, 8, 1.0),
+    'deco_operating_table': (build_deco_operating_table, 22, 16, 1.0),
+    'deco_rusty_cage': (build_deco_rusty_cage, 24, 10, 1.0),
+    'deco_broken_doll': (build_deco_broken_doll, -14, 14, 0.5),
+    'deco_emergency_light': (build_deco_emergency_light, 0, 8, 1.0),
+    'deco_work_light': (build_deco_work_light, -15, 8, 1.0),
+    'deco_light_pillar': (build_deco_light_pillar, 0, 4, 1.0),
+    'deco_candelabra': (build_deco_candelabra, 0, 8, 1.0),
+    'deco_brazier': (build_deco_brazier, 0, 14, 1.0),
+}
+PACK_PICKUPS = {
+    # id: (builder, turn about the vertical axis, camera elevation)
+    'pickup_battery': (build_pickup_battery, -20, 16),
+    'pickup_vial': (build_pickup_vial, -10, 14),
+    'pickup_medkit': (build_pickup_medkit, -22, 16),
+    'pickup_helmet': (build_pickup_helmet, -25, 18),
+    'ammo_heavy': (build_ammo_heavy, -18, 20),
+    'ammo_grenades': (build_ammo_grenades, -15, 20),
+    'ammo_cells': (build_ammo_cells, -20, 16),
+}
+PACK_WALL = {
+    'wall_charger_off': lambda root: build_charger(root, False),
+    'wall_charger_on': lambda root: build_charger(root, True),
+    'wall_medic_off': lambda root: build_medic(root, False),
+    'wall_medic_on': lambda root: build_medic(root, True),
+}
+PACK_OF = {
+    # Words that pick a group: npm run art:models -- military (or industrial, scifi, horror,
+    # lights, supplies, stations); 'packs' picks all of them.
+    'industrial': ('deco_generator', 'deco_pipes', 'deco_gas_tanks', 'deco_workbench', 'deco_oil_drum', 'deco_electric_cabinet', 'deco_tool_cart', 'deco_pallet_boxes'),
+    'military': ('deco_weapon_rack', 'deco_ammo_crates', 'deco_radio_set', 'deco_army_cot', 'deco_hedgehog', 'deco_searchlight', 'deco_jerry_cans', 'deco_footlocker'),
+    'scifi': ('deco_cryo_pod', 'deco_reactor_core', 'deco_holo_terminal', 'deco_server_rack', 'deco_specimen_tank', 'deco_energy_pylon', 'deco_alien_pod', 'deco_cargo_container'),
+    'horror': ('deco_hospital_bed', 'deco_wheelchair', 'deco_iv_stand', 'deco_body_bag', 'deco_medicine_cabinet', 'deco_operating_table', 'deco_rusty_cage', 'deco_broken_doll'),
+    'lights': ('deco_emergency_light', 'deco_work_light', 'deco_light_pillar', 'deco_candelabra', 'deco_brazier'),
+    'supplies': tuple(PACK_PICKUPS),
+    'stations': tuple(PACK_WALL),
+}
+
+
+def pack_wanted(item_id, deco=False):
+    """No list given, the item's own id, its group's word, 'packs', or 'deco' for a decoration."""
+    if not ONLY or item_id in ONLY or 'packs' in ONLY or (deco and ('deco' in ONLY or 'decor' in ONLY)):
+        return True
+    return any(word in ONLY and item_id in ids for word, ids in PACK_OF.items())
+
+
 # --------------------------------------------------------------------- main
 
 
@@ -2934,6 +4639,15 @@ def main():
     for did, spec in STORY_DECOR.items():
         if wanted(did, 'terminal'):
             render_decor(did, meta['decor'], spec)
+    for did, spec in PACK_DECOR.items():
+        if pack_wanted(did, deco=True):
+            render_decor(did, meta['decor'], spec)
+    for pid, (build, turn, elev) in PACK_PICKUPS.items():
+        if pack_wanted(pid):
+            shoot_pickup(pid, meta['pickups'], build, (0, 0, 0), (0, 0, turn), elev)
+    for wid, build in PACK_WALL.items():
+        if pack_wanted(wid):
+            render_wall_item(wid, meta['wall'], build)
     meta_path = os.path.join(OUT, 'renders.json')
     old = {}
     if os.path.exists(meta_path):

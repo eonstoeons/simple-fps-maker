@@ -81,12 +81,27 @@ def bbox(im):
     return im.getchannel('A').getbbox()
 
 
-# --------------------------------------------------------------------- weapons
+def save_png(im, path):
+    """Write a picture, unless the file already holds exactly these pixels (so its bytes stay as they are)."""
+    if path.exists():
+        with Image.open(path) as old:
+            if old.size == im.size and np.array_equal(np.array(old.convert('RGBA')), np.array(im.convert('RGBA'))):
+                return
+    im.save(path, optimize=True)
 
-meta = json.loads((RENDERS / 'renders.json').read_text())
-weapons = {'base': [BASE_W, BASE_H], 'weapons': {}}
+
+# --------------------------------------------------------------------- weapons
+# A weapon without renders (models.py was run for other items only) keeps its pictures
+# and its entry in weapons.json.
+
+meta_path = RENDERS / 'renders.json'
+meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
+old_weapons = json.loads((WEAPON_DIR / 'weapons.json').read_text()) if (WEAPON_DIR / 'weapons.json').exists() else {'weapons': {}}
+weapons = {'base': [BASE_W, BASE_H], 'weapons': dict(old_weapons['weapons'])}
 sheet_items = []
-for name, frames in meta['view'].items():
+for name, frames in meta.get('view', {}).items():
+    if not all((RENDERS / f'view_{name}_{frame}.png').exists() for frame in frames):
+        continue
     entry = {}
     for frame, info in frames.items():
         src = Image.open(RENDERS / f'view_{name}_{frame}.png').convert('RGBA')
@@ -97,7 +112,7 @@ for name, frames in meta['view'].items():
             raise SystemExit(f'{name} {frame} rendered empty')
         crop = small.crop(box)
         fname = f'{name}_{frame}.png'
-        crop.save(WEAPON_DIR / fname, optimize=True)
+        save_png(crop, WEAPON_DIR / fname)
         mx, my = info['muzzle']
         entry[frame] = {
             'file': fname,
@@ -107,7 +122,7 @@ for name, frames in meta['view'].items():
         if frame in ('idle', 'fire1'):
             sheet_items.append(small)
     weapons['weapons'][name] = entry
-(WEAPON_DIR / 'weapons.json').write_text(json.dumps(weapons, indent=1) + '\n', newline='\n')
+(WEAPON_DIR / 'weapons.json').write_bytes((json.dumps(weapons, indent=1) + '\n').encode())
 
 # --------------------------------------------------------------------- pickups
 
@@ -120,10 +135,17 @@ PICKUPS = {
     'pickup_minigun': ('Minigun', 0.48),
     'pickup_rocket': ('Rocket launcher', 0.48),
     'pickup_health': ('Health pack', 0.34),
+    'pickup_vial': ('Health vial', 0.075),
+    'pickup_medkit': ('Medkit', 0.44),
     'pickup_armor': ('Armor', 0.3),
+    'pickup_helmet': ('Helmet', 0.22),
+    'pickup_battery': ('Battery', 0.1),
     'ammo_bullets': ('Bullets', 0.3),
     'ammo_shells': ('Shells', 0.26),
     'ammo_rockets': ('Rockets', 0.42),
+    'ammo_heavy': ('Heavy rounds', 0.26),
+    'ammo_grenades': ('Grenades', 0.3),
+    'ammo_cells': ('Energy cells', 0.25),
     'key_red': ('Red key', 0.2),
     'key_blue': ('Blue key', 0.2),
     'key_yellow': ('Yellow key', 0.2),
@@ -161,27 +183,28 @@ def pickup_sprite(src, width_units):
     return outline(canvas)
 
 
-for pid, (label, width_units) in PICKUPS.items():
-    canvas = pickup_sprite(Image.open(RENDERS / f'{pid}.png').convert('RGBA'), width_units)
-    canvas.save(SPRITE_DIR / f'{pid}.png', optimize=True)
-    b = bbox(canvas)
-    # box: the visible part of the picture (x, y, w, h), used for map icons.
-    sprites['sprites'][pid] = {'name': label, 'kind': 'pickup', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]]}
-    sheet_items.append(canvas.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.NEAREST))
-
 def made_or_kept(sid, make):
     """The finished sprite from its render, or the one already in the project if there is no render."""
     src_path = RENDERS / f'{sid}.png'
     out_path = SPRITE_DIR / f'{sid}.png'
     if src_path.exists():
         canvas = make(Image.open(src_path).convert('RGBA'))
-        canvas.save(out_path, optimize=True)
+        save_png(canvas, out_path)
         return canvas
     if out_path.exists():
         return Image.open(out_path).convert('RGBA')
     print(f'skipped {sid}: no render and no sprite yet')
     return None
 
+
+for pid, (label, width_units) in PICKUPS.items():
+    canvas = made_or_kept(pid, lambda src: pickup_sprite(src, width_units))
+    if canvas is None:
+        continue
+    b = bbox(canvas)
+    # box: the visible part of the picture (x, y, w, h), used for map icons.
+    sprites['sprites'][pid] = {'name': label, 'kind': 'pickup', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]]}
+    sheet_items.append(canvas.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.NEAREST))
 
 for pid, (label, width_units) in POWERUPS.items():
     canvas = made_or_kept(pid, lambda src: pickup_sprite(src, width_units))
@@ -199,6 +222,10 @@ WALL = {
     'wall_switch_on': 'Switch (on)',
     'wall_button_off': 'Button',
     'wall_button_on': 'Button (pressed)',
+    'wall_charger_off': 'Charging station (empty)',
+    'wall_charger_on': 'Charging station',
+    'wall_medic_off': 'Health station (empty)',
+    'wall_medic_on': 'Health station',
 }
 
 
@@ -209,8 +236,9 @@ def wall_sprite(src):
 
 
 for wid, label in WALL.items():
-    small = wall_sprite(Image.open(RENDERS / f'{wid}.png').convert('RGBA'))
-    small.save(SPRITE_DIR / f'{wid}.png', optimize=True)
+    small = made_or_kept(wid, wall_sprite)
+    if small is None:
+        continue
     b = bbox(small)
     sprites['sprites'][wid] = {'name': label, 'kind': 'wall', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]]}
     sheet_items.append(small.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.NEAREST))
@@ -310,18 +338,29 @@ def figure_entry(eid, info, name):
     }
 
 
-enemy_meta = json.loads((ENEMY_RENDERS / 'enemies.json').read_text())
 enemies_out = {'canvas': CANVAS, 'enemies': {}}
+if not (ENEMY_RENDERS / 'enemies.json').exists():
+    # No enemy renders (enemies.py was not run): keep the sheets and enemies.json as they are.
+    enemy_meta = {}
+    enemies_out = json.loads((ENEMY_DIR / 'enemies.json').read_text())
+    for eid in enemies_out['enemies']:
+        frame = Image.open(SPRITE_DIR / f'enemy_{eid}.png').convert('RGBA')
+        b = bbox(frame)
+        sprites['sprites'][f'enemy_{eid}'] = {'name': ENEMY_NAMES[eid], 'kind': 'enemy', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]]}
+        atlas = Image.open(ENEMY_DIR / f'{eid}.png').convert('RGBA')
+        sheet_items.append(atlas.resize((atlas.width * 2, atlas.height * 2), Image.Resampling.NEAREST))
+else:
+    enemy_meta = json.loads((ENEMY_RENDERS / 'enemies.json').read_text())
 for eid, info in enemy_meta.items():
     atlas, frames, smalls = figure_sheet(eid, info, 'enemy', ENEMY_GROUPS.get(eid))
     k = info['frames'].index(ENEMY_ICON.get(eid, 'idle_r0'))
     frame = frames[k]
     if info.get('tiles', 1) > 1:
         frame = outline(quantize(harden(smalls[k].resize((CANVAS, CANVAS), Image.Resampling.BOX), 100), 40), (10, 8, 8, 255))
-    frame.save(SPRITE_DIR / f'enemy_{eid}.png', optimize=True)
+    save_png(frame, SPRITE_DIR / f'enemy_{eid}.png')
     b = bbox(frame)
     sprites['sprites'][f'enemy_{eid}'] = {'name': ENEMY_NAMES[eid], 'kind': 'enemy', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]]}
-    atlas.save(ENEMY_DIR / f'{eid}.png', optimize=True)
+    save_png(atlas, ENEMY_DIR / f'{eid}.png')
     enemies_out['enemies'][eid] = figure_entry(eid, info, ENEMY_NAMES[eid])
     sheet_items.append(atlas.resize((atlas.width * 2, atlas.height * 2), Image.Resampling.NEAREST))
 (ENEMY_DIR / 'enemies.json').write_text(json.dumps(enemies_out, indent=1) + '\n', newline='\n')
@@ -377,7 +416,7 @@ player_meta_path = ENEMY_RENDERS / 'players.json'
 players_out = {'canvas': CANVAS, 'players': {}}
 for pid, info in (json.loads(player_meta_path.read_text()) if player_meta_path.exists() else {}).items():
     atlas, frames, smalls = figure_sheet(pid, info, 'player', (player_split, (16, 8, 24)))
-    atlas.save(PLAYER_DIR / f'{pid}.png', optimize=True)
+    save_png(atlas, PLAYER_DIR / f'{pid}.png')
     players_out['players'][pid] = {**figure_entry(pid, info, PLAYER_NAMES[pid]), 'key': PLAYER_KEY}
     sheet_items.append(atlas.resize((atlas.width * 2, atlas.height * 2), Image.Resampling.NEAREST))
     # Review: the sheet as it is, then recoloured red and blue, to check that the panels and nothing else change.
@@ -454,7 +493,7 @@ for i in range(4):
                 rgb[y, x] = (255, 210, 110)
                 alpha[y, x] = True
     img = paint(rgb, alpha)
-    img.save(SPRITE_DIR / f'fx_puff{i}.png', optimize=True)
+    save_png(img, SPRITE_DIR / f'fx_puff{i}.png')
     sprites['sprites'][f'fx_puff{i}'] = {'name': f'Bullet puff {i + 1}', 'kind': 'effect'}
     sheet_items.append(img.resize((S * 4, S * 4), Image.Resampling.NEAREST))
 
@@ -470,7 +509,7 @@ for i in range(BOOM):
     stops = [(0.0, (40, 34, 32)), (0.2, (90, 60, 40)), (0.38, (200, 70, 20)), (0.6, (250, 150, 40)), (0.82, (255, 220, 120)), (1.0, (255, 255, 230))]
     rgb = ramp(heat, stops)
     img = paint(rgb, alpha)
-    img.save(SPRITE_DIR / f'fx_boom{i}.png', optimize=True)
+    save_png(img, SPRITE_DIR / f'fx_boom{i}.png')
     sprites['sprites'][f'fx_boom{i}'] = {'name': f'Explosion {i + 1}', 'kind': 'effect'}
     sheet_items.append(img.resize((S * 4, S * 4), Image.Resampling.NEAREST))
 
@@ -486,7 +525,7 @@ nose = d < 5
 rgb[nose] = (60, 64, 52)
 rgb[d < 2.5] = (110, 30, 20)
 img = paint(rgb, alpha)
-img.save(SPRITE_DIR / 'fx_rocket.png', optimize=True)
+save_png(img, SPRITE_DIR / 'fx_rocket.png')
 sprites['sprites']['fx_rocket'] = {'name': 'Rocket', 'kind': 'effect'}
 sheet_items.append(img.resize((S * 4, S * 4), Image.Resampling.NEAREST))
 
@@ -499,7 +538,7 @@ for i in range(2):
     alpha = (1 - dist / edge + (n - 0.5) * 0.45) > 0.05
     rgb = ramp(heat, [(0.0, (150, 30, 10)), (0.3, (230, 90, 20)), (0.6, (255, 170, 50)), (0.85, (255, 235, 150)), (1.0, (255, 255, 235))])
     img = paint(rgb, alpha)
-    img.save(SPRITE_DIR / f'fx_fireball{i}.png', optimize=True)
+    save_png(img, SPRITE_DIR / f'fx_fireball{i}.png')
     sprites['sprites'][f'fx_fireball{i}'] = {'name': f'Fireball {i + 1}', 'kind': 'effect'}
     sheet_items.append(img.resize((S * 4, S * 4), Image.Resampling.NEAREST))
 
@@ -523,7 +562,7 @@ for kind, stops in (
                 alpha[y:y + 2, x:x + 2] = True
         rgb = ramp(density + 0.2, stops)
         img = paint(rgb, alpha)
-        img.save(SPRITE_DIR / f'fx_{kind}{i}.png', optimize=True)
+        save_png(img, SPRITE_DIR / f'fx_{kind}{i}.png')
         sprites['sprites'][f'fx_{kind}{i}'] = {'name': f'{kind.title()} {i + 1}', 'kind': 'effect'}
         sheet_items.append(img.resize((S * 4, S * 4), Image.Resampling.NEAREST))
 
@@ -578,7 +617,7 @@ for k in range(4):
     rgb[chev & alpha] = (150, 255, 170)
 rgb[d < 3] = (200, 255, 210)
 img = paint(rgb, alpha)
-img.save(SPRITE_DIR / 'floor_exit.png', optimize=True)
+save_png(img, SPRITE_DIR / 'floor_exit.png')
 sprites['sprites']['floor_exit'] = {'name': 'Level exit', 'kind': 'floor', 'box': [1, 1, 62, 62]}
 sheet_items.append(img.resize((S * 4, S * 4), Image.Resampling.NEAREST))
 
@@ -603,7 +642,7 @@ star = (np.abs(xx - S / 2) * np.abs(yy - S / 2) < 6) & (d < 9)
 rgb[star] = (240, 225, 255)
 rgb[d < 2.5] = (255, 255, 255)
 img = paint(rgb, alpha)
-img.save(SPRITE_DIR / 'floor_teleport.png', optimize=True)
+save_png(img, SPRITE_DIR / 'floor_teleport.png')
 sprites['sprites']['floor_teleport'] = {'name': 'Teleporter', 'kind': 'floor', 'box': [1, 1, 62, 62]}
 sheet_items.append(img.resize((S * 4, S * 4), Image.Resampling.NEAREST))
 
@@ -615,28 +654,89 @@ sheet_items.append(img.resize((S * 4, S * 4), Image.Resampling.NEAREST))
 # the project is kept as it is.
 
 DECOR_UNITS = 1
+PACKS = ('industrial', 'military', 'scifi', 'horror', 'urban', 'nature', 'classic')
 DECOR = {
-    # id: (name, whether the player bumps into it)
-    'deco_barrel': ('Barrel', True),
-    'deco_barrel_toxic': ('Toxic barrel', True),
-    'deco_crate': ('Wooden crate', True),
-    'deco_crates': ('Stacked crates', True),
-    'deco_lamp': ('Floor lamp', True),
-    'deco_street_light': ('Street light', True),
-    'deco_plant': ('Potted plant', True),
-    'deco_tree': ('Dead tree', True),
-    'deco_rock': ('Boulder', True),
-    'deco_chair': ('Office chair', True),
-    'deco_table': ('Table', True),
-    'deco_cabinet': ('Filing cabinet', True),
-    'deco_desk': ('Computer desk', True),
-    'deco_trash': ('Trash can', True),
-    'deco_cone': ('Traffic cone', True),
-    'deco_sandbags': ('Sandbags', True),
-    'deco_gurney': ('Gurney', True),
-    'deco_pillar': ('Pillar', True),
-    'deco_bones': ('Pile of bones', False),
+    # id: (name, whether the player bumps into it, environment packs, search words)
+    'deco_barrel': ('Barrel', True, ('industrial', 'classic'), ('drum', 'steel', 'blue', 'container')),
+    'deco_barrel_toxic': ('Toxic barrel', True, ('industrial', 'classic'), ('drum', 'toxic', 'waste', 'slime', 'glow')),
+    'deco_crate': ('Wooden crate', True, ('industrial', 'military', 'classic'), ('crate', 'wood', 'box', 'cargo', 'storage')),
+    'deco_crates': ('Stacked crates', True, ('industrial', 'military', 'classic'), ('crates', 'wood', 'boxes', 'stack', 'storage')),
+    'deco_lamp': ('Floor lamp', True, ('urban', 'horror'), ('lamp', 'light', 'shade', 'home')),
+    'deco_street_light': ('Street light', True, ('urban',), ('lamp', 'light', 'lantern', 'street', 'post')),
+    'deco_plant': ('Potted plant', True, ('urban',), ('plant', 'pot', 'leaves', 'office', 'green')),
+    'deco_tree': ('Dead tree', True, ('nature',), ('tree', 'dead', 'branches', 'forest')),
+    'deco_rock': ('Boulder', True, ('nature',), ('rock', 'stone', 'boulder', 'cave')),
+    'deco_chair': ('Office chair', True, ('urban',), ('chair', 'seat', 'office', 'furniture')),
+    'deco_table': ('Table', True, ('urban', 'horror'), ('table', 'wood', 'furniture')),
+    'deco_cabinet': ('Filing cabinet', True, ('urban',), ('cabinet', 'filing', 'drawers', 'office', 'metal')),
+    'deco_desk': ('Computer desk', True, ('urban',), ('desk', 'computer', 'monitor', 'office', 'furniture')),
+    'deco_trash': ('Trash can', True, ('urban',), ('trash', 'bin', 'garbage', 'street')),
+    'deco_cone': ('Traffic cone', True, ('urban',),('cone', 'traffic', 'road', 'warning', 'orange')),
+    'deco_sandbags': ('Sandbags', True, ('military',), ('sandbags', 'cover', 'barricade', 'wall')),
+    'deco_gurney': ('Gurney', True, ('horror',), ('gurney', 'stretcher', 'hospital', 'medical', 'bed')),
+    'deco_pillar': ('Pillar', True, ('classic',), ('pillar', 'column', 'stone', 'temple')),
+    'deco_bones': ('Pile of bones', False, ('horror', 'classic'), ('bones', 'skull', 'skeleton', 'remains')),
+    # Environment packs (0.8).
+    'deco_generator': ('Diesel generator', True, ('industrial',), ('generator', 'diesel', 'engine', 'power', 'machine')),
+    'deco_pipes': ('Pipes and valves', True, ('industrial',), ('pipes', 'valves', 'plumbing', 'gauge', 'boiler')),
+    'deco_gas_tanks': ('Gas cylinders', True, ('industrial',), ('gas', 'cylinders', 'tanks', 'bottles', 'rack')),
+    'deco_workbench': ('Workbench', True, ('industrial',), ('workbench', 'tools', 'vice', 'workshop', 'garage')),
+    'deco_oil_drum': ('Oil drum', True, ('industrial', 'urban'), ('drum', 'oil', 'pump', 'spill')),
+    'deco_electric_cabinet': ('Electrical cabinet', True, ('industrial',), ('electric', 'power', 'switchgear', 'cabinet', 'danger')),
+    'deco_tool_cart': ('Tool chest', True, ('industrial',), ('tools', 'chest', 'cart', 'drawers', 'garage')),
+    'deco_pallet_boxes': ('Pallet of boxes', True, ('industrial', 'urban'), ('pallet', 'boxes', 'cardboard', 'warehouse', 'cargo')),
+    'deco_weapon_rack': ('Weapon rack', True, ('military',), ('weapons', 'rifles', 'guns', 'rack', 'armory')),
+    'deco_ammo_crates': ('Ammo crates', True, ('military',), ('ammo', 'crates', 'boxes', 'supplies')),
+    'deco_radio_set': ('Field radio', True, ('military',), ('radio', 'table', 'antenna', 'comms')),
+    'deco_army_cot': ('Army cot', True, ('military',), ('cot', 'bed', 'camp', 'barracks')),
+    'deco_hedgehog': ('Tank trap', True, ('military',), ('hedgehog', 'tank trap', 'barricade', 'steel', 'beach')),
+    'deco_searchlight': ('Searchlight', True, ('military',), ('searchlight', 'spotlight', 'light', 'lamp')),
+    'deco_jerry_cans': ('Jerry cans', False, ('military', 'industrial'), ('jerry cans', 'fuel', 'petrol', 'cans')),
+    'deco_footlocker': ('Footlocker', True, ('military',), ('footlocker', 'trunk', 'chest', 'barracks')),
+    'deco_cryo_pod': ('Cryo pod', True, ('scifi',), ('cryo', 'pod', 'capsule', 'sleep', 'frozen')),
+    'deco_reactor_core': ('Reactor core', True, ('scifi',), ('reactor', 'core', 'energy', 'power', 'glow')),
+    'deco_holo_terminal': ('Hologram console', True, ('scifi',), ('hologram', 'console', 'computer', 'screen', 'terminal')),
+    'deco_server_rack': ('Server rack', True, ('scifi',), ('server', 'computer', 'rack', 'data', 'lights')),
+    'deco_specimen_tank': ('Specimen tank', True, ('scifi', 'horror'), ('tank', 'specimen', 'lab', 'liquid', 'creature')),
+    'deco_energy_pylon': ('Energy pylon', True, ('scifi',), ('pylon', 'energy', 'coil', 'electric', 'orb')),
+    'deco_alien_pod': ('Alien egg', True, ('scifi', 'horror'), ('alien', 'egg', 'pod', 'organic', 'hive')),
+    'deco_cargo_container': ('Cargo case', True, ('scifi',), ('cargo', 'case', 'crate', 'container', 'supplies')),
+    'deco_hospital_bed': ('Hospital bed', True, ('horror',), ('bed', 'hospital', 'asylum', 'mattress', 'iron')),
+    'deco_wheelchair': ('Wheelchair', True, ('horror',), ('wheelchair', 'chair', 'hospital', 'asylum')),
+    'deco_iv_stand': ('IV drip stand', False, ('horror',), ('iv', 'drip', 'stand', 'hospital', 'medical')),
+    'deco_body_bag': ('Body bag', False, ('horror', 'military'), ('body bag', 'corpse', 'morgue', 'dead')),
+    'deco_medicine_cabinet': ('Medicine cabinet', True, ('horror',), ('medicine', 'cabinet', 'bottles', 'pharmacy', 'hospital')),
+    'deco_operating_table': ('Operating table', True, ('horror',), ('operating', 'table', 'surgery', 'straps', 'hospital')),
+    'deco_rusty_cage': ('Rusty cage', True, ('horror', 'classic'), ('cage', 'bars', 'rust', 'prison', 'cell')),
+    'deco_broken_doll': ('Broken doll', False, ('horror',), ('doll', 'toy', 'porcelain', 'creepy', 'child')),
+    'deco_emergency_light': ('Emergency beacon', False, ('industrial', 'military', 'scifi'), ('light', 'beacon', 'alarm', 'red', 'emergency')),
+    'deco_work_light': ('Work light', True, ('industrial', 'military'), ('light', 'floodlight', 'tripod', 'work', 'lamp')),
+    'deco_light_pillar': ('Light pillar', True, ('scifi',), ('light', 'pillar', 'column', 'glow', 'neon')),
+    'deco_candelabra': ('Candelabra', False, ('horror', 'classic'), ('light', 'candles', 'candelabra', 'fire', 'gothic')),
+    'deco_brazier': ('Brazier', True, ('classic', 'horror'), ('light', 'fire', 'brazier', 'flames', 'bowl')),
 }
+DECOR_SIZE = {
+    # Map units across the picture when not DECOR_UNITS: small props drawn with more pixels
+    # (the same values as in models.py).
+    'deco_jerry_cans': 0.5,
+    'deco_broken_doll': 0.5,
+}
+GLOW = {
+    # Props that give off light in the game: colour, radius in map cells, strength.
+    'deco_lamp': ('#ffd08a', 3, 0.8),
+    'deco_street_light': ('#ffcc78', 4, 1.0),
+    'deco_emergency_light': ('#ff2a14', 3, 1.0),
+    'deco_work_light': ('#fff0cc', 5, 1.4),
+    'deco_light_pillar': ('#66dcff', 4, 1.0),
+    'deco_candelabra': ('#ffa850', 3, 0.7),
+    'deco_brazier': ('#ff8030', 4, 1.2),
+    'deco_searchlight': ('#e6f0ff', 4, 1.0),
+    'deco_reactor_core': ('#50d0ff', 4, 1.2),
+    'deco_energy_pylon': ('#80a8ff', 3, 0.8),
+}
+for did, (_, _, packs, tags) in DECOR.items():
+    assert packs and all(p in PACKS for p in packs), did
+    assert tags and all(t == t.lower() for t in tags), did
 decor_items = []
 
 
@@ -656,13 +756,22 @@ def decor_sprite(did, src):
     return outline(canvas)
 
 
-for did, (label, solid) in DECOR.items():
+rendered = meta.get('decor', {})
+for did, (label, solid, packs, tags) in DECOR.items():
+    units = DECOR_SIZE.get(did, DECOR_UNITS)
+    if did in rendered and (RENDERS / f'{did}.png').exists() and rendered[did].get('units', DECOR_UNITS) != units:
+        raise SystemExit(f'{did}: rendered {rendered[did]["units"]} units across, sprites.py says {units}')
     canvas = made_or_kept(did, lambda src: decor_sprite(did, src))
     if canvas is None:
         continue
     b = bbox(canvas)
     # units: the world size of the 64-pixel picture. solid: the player cannot walk through it.
-    sprites['sprites'][did] = {'name': label, 'kind': 'decoration', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]], 'units': DECOR_UNITS, 'solid': solid}
+    # packs: the environment packs it belongs to; tags: words to find it by; glow: the light it gives.
+    entry = {'name': label, 'kind': 'decoration', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]], 'units': units, 'solid': solid, 'packs': list(packs), 'tags': list(tags)}
+    if did in GLOW:
+        color, radius, strength = GLOW[did]
+        entry['glow'] = {'color': color, 'radius': radius, 'strength': strength}
+    sprites['sprites'][did] = entry
     sheet_items.append(canvas.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.NEAREST))
     decor_items.append((did, canvas))
 
@@ -719,7 +828,7 @@ if canvas is not None:
     sheet_items.append(canvas.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.NEAREST))
     decor_items.append(('terminal_console', canvas))
 
-(SPRITE_DIR / 'sprites.json').write_text(json.dumps(sprites, indent=1) + '\n', newline='\n')
+(SPRITE_DIR / 'sprites.json').write_bytes((json.dumps(sprites, indent=1) + '\n').encode())
 
 # Decorations review sheet: 4x, on mid grey, the 1 x 1 unit picture outlined, with ids.
 if decor_items:

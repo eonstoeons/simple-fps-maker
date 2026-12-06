@@ -72,6 +72,26 @@
     25
    ]
   },
+  "pickup_vial": {
+   "name": "Health vial",
+   "kind": "pickup",
+   "box": [
+    26,
+    34,
+    12,
+    30
+   ]
+  },
+  "pickup_medkit": {
+   "name": "Medkit",
+   "kind": "pickup",
+   "box": [
+    3,
+    32,
+    58,
+    32
+   ]
+  },
   "pickup_armor": {
    "name": "Armor",
    "kind": "pickup",
@@ -80,6 +100,26 @@
     6,
     40,
     58
+   ]
+  },
+  "pickup_helmet": {
+   "name": "Helmet",
+   "kind": "pickup",
+   "box": [
+    17,
+    40,
+    30,
+    24
+   ]
+  },
+  "pickup_battery": {
+   "name": "Battery",
+   "kind": "pickup",
+   "box": [
+    24,
+    39,
+    15,
+    25
    ]
   },
   "ammo_bullets": {
@@ -110,6 +150,36 @@
     43,
     56,
     21
+   ]
+  },
+  "ammo_heavy": {
+   "name": "Heavy rounds",
+   "kind": "pickup",
+   "box": [
+    14,
+    28,
+    35,
+    36
+   ]
+  },
+  "ammo_grenades": {
+   "name": "Grenades",
+   "kind": "pickup",
+   "box": [
+    12,
+    34,
+    40,
+    30
+   ]
+  },
+  "ammo_cells": {
+   "name": "Energy cells",
+   "kind": "pickup",
+   "box": [
+    15,
+    32,
+    34,
+    32
    ]
   },
   "key_red": {
@@ -300,6 +370,46 @@
     12,
     30,
     40
+   ]
+  },
+  "wall_charger_off": {
+   "name": "Charging station (empty)",
+   "kind": "wall",
+   "box": [
+    12,
+    5,
+    40,
+    54
+   ]
+  },
+  "wall_charger_on": {
+   "name": "Charging station",
+   "kind": "wall",
+   "box": [
+    12,
+    5,
+    40,
+    54
+   ]
+  },
+  "wall_medic_off": {
+   "name": "Health station (empty)",
+   "kind": "wall",
+   "box": [
+    9,
+    4,
+    46,
+    56
+   ]
+  },
+  "wall_medic_on": {
+   "name": "Health station",
+   "kind": "wall",
+   "box": [
+    9,
+    4,
+    46,
+    56
    ]
   },
   "enemy_soldier": {
@@ -506,7 +616,17 @@
     31
    ],
    "units": 1,
-   "solid": true
+   "solid": true,
+   "packs": [
+    "industrial",
+    "classic"
+   ],
+   "tags": [
+    "drum",
+    "steel",
+    "blue",
+    "container"
+   ]
   },
   "deco_barrel_toxic": {
    "name": "Toxic barrel",
@@ -518,7 +638,18 @@
     32
    ],
    "units": 1,
-   "solid": true
+   "solid": true,
+   "packs": [
+    "industrial",
+    "classic"
+   ],
+   "tags": [
+    "drum",
+    "toxic",
+    "waste",
+    "slime",
+    "glow"
+   ]
   },
   "deco_crate": {
    "name": "Wooden crate",
@@ -530,7 +661,19 @@
     34
    ],
    "units": 1,
-   "solid": true
+   "solid": true,
+   "packs": [
+    "industrial",
+    "military",
+    "classic"
+   ],
+   "tags": [
+    "crate",
+    "wood",
+    "box",
+    "cargo",
+    "storage"
+   ]
   },
   "deco_crates": {
    "name": "Stacked crates",
@@ -542,7 +685,19 @@
     55
    ],
    "units": 1,
-   "solid": true
+   "solid": true,
+   "packs": [
+    "industrial",
+    "military",
+    "classic"
+   ],
+   "tags": [
+    "crates",
+    "wood",
+    "boxes",
+    "stack",
+    "storage"
+   ]
   },
   "deco_lamp": {
    "name": "Floor lamp",
@@ -554,7 +709,22 @@
     57
    ],
    "units": 1,
-   "solid": true
+   "solid": true,
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "tags": [
+    "lamp",
+    "light",
+    "shade",
+    "home"
+   ],
+   "glow": {
+    "color": "#ffd08a",
+    "radius": 3,
+    "strength": 0.8
+   }
   },
   "deco_street_light": {
    "name": "Street light",
@@ -566,7 +736,22 @@
     63
    ],
    "units": 1,
-   "solid": true
+   "solid": true,
+   "packs": [
+    "urban"
+   ],
+   "tags": [
+    "lamp",
+    "light",
+    "lantern",
+    "street",
+    "post"
+   ],
+   "glow": {
+    "color": "#ffcc78",
+    "radius": 4,
+    "strength": 1.0
+   }
   },
   "deco_plant": {
    "name": "Potted plant",
@@ -578,7 +763,17 @@
     35
    ],
    "units": 1,
-   "solid": true
+   "solid": true,
+   "packs": [
+    "urban"
+   ],
+   "tags": [
+    "plant",
+    "pot",
+    "leaves",
+    "office",
+    "green"
+   ]
   },
   "deco_tree": {
    "name": "Dead tree",
@@ -590,7 +785,16 @@
     62
    ],
    "units": 1,
-   "solid": true
+   "solid": true,
+   "packs": [
+    "nature"
+   ],
+   "tags": [
+    "tree",
+    "dead",
+    "branches",
+    "forest"
+   ]
   },
   "deco_rock": {
    "name": "Boulder",
@@ -602,7 +806,16 @@
     28
    ],
    "units": 1,
-   "solid": true
+   "solid": true,
+   "packs": [
+    "nature"
+   ],
+   "tags": [
+    "rock",
+    "stone",
+    "boulder",
+    "cave"
+   ]
   },
   "deco_chair": {
    "name": "Office chair",
@@ -614,7 +827,16 @@
     38
    ],
    "units": 1,
-   "solid": true
+   "solid": true,
+   "packs": [
+    "urban"
+   ],
+   "tags": [
+    "chair",
+    "seat",
+    "office",
+    "furniture"
+   ]
   },
   "deco_table": {
    "name": "Table",
@@ -626,7 +848,16 @@
     31
    ],
    "units": 1,
-   "solid": true
+   "solid": true,
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "tags": [
+    "table",
+    "wood",
+    "furniture"
+   ]
   },
   "deco_cabinet": {
    "name": "Filing cabinet",
@@ -638,7 +869,17 @@
     44
    ],
    "units": 1,
-   "solid": true
+   "solid": true,
+   "packs": [
+    "urban"
+   ],
+   "tags": [
+    "cabinet",
+    "filing",
+    "drawers",
+    "office",
+    "metal"
+   ]
   },
   "deco_desk": {
    "name": "Computer desk",
@@ -650,7 +891,17 @@
     40
    ],
    "units": 1,
-   "solid": true
+   "solid": true,
+   "packs": [
+    "urban"
+   ],
+   "tags": [
+    "desk",
+    "computer",
+    "monitor",
+    "office",
+    "furniture"
+   ]
   },
   "deco_trash": {
    "name": "Trash can",
@@ -662,7 +913,16 @@
     25
    ],
    "units": 1,
-   "solid": true
+   "solid": true,
+   "packs": [
+    "urban"
+   ],
+   "tags": [
+    "trash",
+    "bin",
+    "garbage",
+    "street"
+   ]
   },
   "deco_cone": {
    "name": "Traffic cone",
@@ -674,7 +934,17 @@
     24
    ],
    "units": 1,
-   "solid": true
+   "solid": true,
+   "packs": [
+    "urban"
+   ],
+   "tags": [
+    "cone",
+    "traffic",
+    "road",
+    "warning",
+    "orange"
+   ]
   },
   "deco_sandbags": {
    "name": "Sandbags",
@@ -686,7 +956,16 @@
     26
    ],
    "units": 1,
-   "solid": true
+   "solid": true,
+   "packs": [
+    "military"
+   ],
+   "tags": [
+    "sandbags",
+    "cover",
+    "barricade",
+    "wall"
+   ]
   },
   "deco_gurney": {
    "name": "Gurney",
@@ -698,7 +977,17 @@
     32
    ],
    "units": 1,
-   "solid": true
+   "solid": true,
+   "packs": [
+    "horror"
+   ],
+   "tags": [
+    "gurney",
+    "stretcher",
+    "hospital",
+    "medical",
+    "bed"
+   ]
   },
   "deco_pillar": {
    "name": "Pillar",
@@ -710,7 +999,16 @@
     64
    ],
    "units": 1,
-   "solid": true
+   "solid": true,
+   "packs": [
+    "classic"
+   ],
+   "tags": [
+    "pillar",
+    "column",
+    "stone",
+    "temple"
+   ]
   },
   "deco_bones": {
    "name": "Pile of bones",
@@ -722,7 +1020,874 @@
     17
    ],
    "units": 1,
-   "solid": false
+   "solid": false,
+   "packs": [
+    "horror",
+    "classic"
+   ],
+   "tags": [
+    "bones",
+    "skull",
+    "skeleton",
+    "remains"
+   ]
+  },
+  "deco_generator": {
+   "name": "Diesel generator",
+   "kind": "decoration",
+   "box": [
+    2,
+    13,
+    60,
+    51
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "industrial"
+   ],
+   "tags": [
+    "generator",
+    "diesel",
+    "engine",
+    "power",
+    "machine"
+   ]
+  },
+  "deco_pipes": {
+   "name": "Pipes and valves",
+   "kind": "decoration",
+   "box": [
+    11,
+    1,
+    42,
+    63
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "industrial"
+   ],
+   "tags": [
+    "pipes",
+    "valves",
+    "plumbing",
+    "gauge",
+    "boiler"
+   ]
+  },
+  "deco_gas_tanks": {
+   "name": "Gas cylinders",
+   "kind": "decoration",
+   "box": [
+    14,
+    19,
+    36,
+    45
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "industrial"
+   ],
+   "tags": [
+    "gas",
+    "cylinders",
+    "tanks",
+    "bottles",
+    "rack"
+   ]
+  },
+  "deco_workbench": {
+   "name": "Workbench",
+   "kind": "decoration",
+   "box": [
+    6,
+    7,
+    52,
+    57
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "industrial"
+   ],
+   "tags": [
+    "workbench",
+    "tools",
+    "vice",
+    "workshop",
+    "garage"
+   ]
+  },
+  "deco_oil_drum": {
+   "name": "Oil drum",
+   "kind": "decoration",
+   "box": [
+    18,
+    22,
+    28,
+    42
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "industrial",
+    "urban"
+   ],
+   "tags": [
+    "drum",
+    "oil",
+    "pump",
+    "spill"
+   ]
+  },
+  "deco_electric_cabinet": {
+   "name": "Electrical cabinet",
+   "kind": "decoration",
+   "box": [
+    14,
+    1,
+    36,
+    63
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "industrial"
+   ],
+   "tags": [
+    "electric",
+    "power",
+    "switchgear",
+    "cabinet",
+    "danger"
+   ]
+  },
+  "deco_tool_cart": {
+   "name": "Tool chest",
+   "kind": "decoration",
+   "box": [
+    17,
+    22,
+    30,
+    42
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "industrial"
+   ],
+   "tags": [
+    "tools",
+    "chest",
+    "cart",
+    "drawers",
+    "garage"
+   ]
+  },
+  "deco_pallet_boxes": {
+   "name": "Pallet of boxes",
+   "kind": "decoration",
+   "box": [
+    8,
+    22,
+    48,
+    42
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "industrial",
+    "urban"
+   ],
+   "tags": [
+    "pallet",
+    "boxes",
+    "cardboard",
+    "warehouse",
+    "cargo"
+   ]
+  },
+  "deco_weapon_rack": {
+   "name": "Weapon rack",
+   "kind": "decoration",
+   "box": [
+    11,
+    19,
+    42,
+    45
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "military"
+   ],
+   "tags": [
+    "weapons",
+    "rifles",
+    "guns",
+    "rack",
+    "armory"
+   ]
+  },
+  "deco_ammo_crates": {
+   "name": "Ammo crates",
+   "kind": "decoration",
+   "box": [
+    13,
+    29,
+    38,
+    35
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "military"
+   ],
+   "tags": [
+    "ammo",
+    "crates",
+    "boxes",
+    "supplies"
+   ]
+  },
+  "deco_radio_set": {
+   "name": "Field radio",
+   "kind": "decoration",
+   "box": [
+    12,
+    0,
+    40,
+    64
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "military"
+   ],
+   "tags": [
+    "radio",
+    "table",
+    "antenna",
+    "comms"
+   ]
+  },
+  "deco_army_cot": {
+   "name": "Army cot",
+   "kind": "decoration",
+   "box": [
+    1,
+    38,
+    62,
+    26
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "military"
+   ],
+   "tags": [
+    "cot",
+    "bed",
+    "camp",
+    "barracks"
+   ]
+  },
+  "deco_hedgehog": {
+   "name": "Tank trap",
+   "kind": "decoration",
+   "box": [
+    5,
+    15,
+    54,
+    49
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "military"
+   ],
+   "tags": [
+    "hedgehog",
+    "tank trap",
+    "barricade",
+    "steel",
+    "beach"
+   ]
+  },
+  "deco_searchlight": {
+   "name": "Searchlight",
+   "kind": "decoration",
+   "box": [
+    18,
+    15,
+    28,
+    49
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "military"
+   ],
+   "tags": [
+    "searchlight",
+    "spotlight",
+    "light",
+    "lamp"
+   ],
+   "glow": {
+    "color": "#e6f0ff",
+    "radius": 4,
+    "strength": 1.0
+   }
+  },
+  "deco_jerry_cans": {
+   "name": "Jerry cans",
+   "kind": "decoration",
+   "box": [
+    3,
+    25,
+    58,
+    39
+   ],
+   "units": 0.5,
+   "solid": false,
+   "packs": [
+    "military",
+    "industrial"
+   ],
+   "tags": [
+    "jerry cans",
+    "fuel",
+    "petrol",
+    "cans"
+   ]
+  },
+  "deco_footlocker": {
+   "name": "Footlocker",
+   "kind": "decoration",
+   "box": [
+    16,
+    42,
+    32,
+    22
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "military"
+   ],
+   "tags": [
+    "footlocker",
+    "trunk",
+    "chest",
+    "barracks"
+   ]
+  },
+  "deco_cryo_pod": {
+   "name": "Cryo pod",
+   "kind": "decoration",
+   "box": [
+    15,
+    4,
+    34,
+    60
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "cryo",
+    "pod",
+    "capsule",
+    "sleep",
+    "frozen"
+   ]
+  },
+  "deco_reactor_core": {
+   "name": "Reactor core",
+   "kind": "decoration",
+   "box": [
+    17,
+    2,
+    30,
+    62
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "reactor",
+    "core",
+    "energy",
+    "power",
+    "glow"
+   ],
+   "glow": {
+    "color": "#50d0ff",
+    "radius": 4,
+    "strength": 1.2
+   }
+  },
+  "deco_holo_terminal": {
+   "name": "Hologram console",
+   "kind": "decoration",
+   "box": [
+    19,
+    9,
+    26,
+    55
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "hologram",
+    "console",
+    "computer",
+    "screen",
+    "terminal"
+   ]
+  },
+  "deco_server_rack": {
+   "name": "Server rack",
+   "kind": "decoration",
+   "box": [
+    18,
+    1,
+    28,
+    63
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "server",
+    "computer",
+    "rack",
+    "data",
+    "lights"
+   ]
+  },
+  "deco_specimen_tank": {
+   "name": "Specimen tank",
+   "kind": "decoration",
+   "box": [
+    19,
+    3,
+    26,
+    61
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "tags": [
+    "tank",
+    "specimen",
+    "lab",
+    "liquid",
+    "creature"
+   ]
+  },
+  "deco_energy_pylon": {
+   "name": "Energy pylon",
+   "kind": "decoration",
+   "box": [
+    21,
+    9,
+    21,
+    55
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "pylon",
+    "energy",
+    "coil",
+    "electric",
+    "orb"
+   ],
+   "glow": {
+    "color": "#80a8ff",
+    "radius": 3,
+    "strength": 0.8
+   }
+  },
+  "deco_alien_pod": {
+   "name": "Alien egg",
+   "kind": "decoration",
+   "box": [
+    14,
+    25,
+    36,
+    39
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "tags": [
+    "alien",
+    "egg",
+    "pod",
+    "organic",
+    "hive"
+   ]
+  },
+  "deco_cargo_container": {
+   "name": "Cargo case",
+   "kind": "decoration",
+   "box": [
+    8,
+    31,
+    48,
+    33
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "cargo",
+    "case",
+    "crate",
+    "container",
+    "supplies"
+   ]
+  },
+  "deco_hospital_bed": {
+   "name": "Hospital bed",
+   "kind": "decoration",
+   "box": [
+    0,
+    22,
+    64,
+    42
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "horror"
+   ],
+   "tags": [
+    "bed",
+    "hospital",
+    "asylum",
+    "mattress",
+    "iron"
+   ]
+  },
+  "deco_wheelchair": {
+   "name": "Wheelchair",
+   "kind": "decoration",
+   "box": [
+    15,
+    27,
+    33,
+    37
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "horror"
+   ],
+   "tags": [
+    "wheelchair",
+    "chair",
+    "hospital",
+    "asylum"
+   ]
+  },
+  "deco_iv_stand": {
+   "name": "IV drip stand",
+   "kind": "decoration",
+   "box": [
+    22,
+    6,
+    20,
+    58
+   ],
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "horror"
+   ],
+   "tags": [
+    "iv",
+    "drip",
+    "stand",
+    "hospital",
+    "medical"
+   ]
+  },
+  "deco_body_bag": {
+   "name": "Body bag",
+   "kind": "decoration",
+   "box": [
+    3,
+    48,
+    57,
+    16
+   ],
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "horror",
+    "military"
+   ],
+   "tags": [
+    "body bag",
+    "corpse",
+    "morgue",
+    "dead"
+   ]
+  },
+  "deco_medicine_cabinet": {
+   "name": "Medicine cabinet",
+   "kind": "decoration",
+   "box": [
+    19,
+    8,
+    26,
+    56
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "horror"
+   ],
+   "tags": [
+    "medicine",
+    "cabinet",
+    "bottles",
+    "pharmacy",
+    "hospital"
+   ]
+  },
+  "deco_operating_table": {
+   "name": "Operating table",
+   "kind": "decoration",
+   "box": [
+    3,
+    29,
+    58,
+    35
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "horror"
+   ],
+   "tags": [
+    "operating",
+    "table",
+    "surgery",
+    "straps",
+    "hospital"
+   ]
+  },
+  "deco_rusty_cage": {
+   "name": "Rusty cage",
+   "kind": "decoration",
+   "box": [
+    12,
+    7,
+    40,
+    57
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "horror",
+    "classic"
+   ],
+   "tags": [
+    "cage",
+    "bars",
+    "rust",
+    "prison",
+    "cell"
+   ]
+  },
+  "deco_broken_doll": {
+   "name": "Broken doll",
+   "kind": "decoration",
+   "box": [
+    11,
+    22,
+    42,
+    42
+   ],
+   "units": 0.5,
+   "solid": false,
+   "packs": [
+    "horror"
+   ],
+   "tags": [
+    "doll",
+    "toy",
+    "porcelain",
+    "creepy",
+    "child"
+   ]
+  },
+  "deco_emergency_light": {
+   "name": "Emergency beacon",
+   "kind": "decoration",
+   "box": [
+    24,
+    25,
+    16,
+    39
+   ],
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "industrial",
+    "military",
+    "scifi"
+   ],
+   "tags": [
+    "light",
+    "beacon",
+    "alarm",
+    "red",
+    "emergency"
+   ],
+   "glow": {
+    "color": "#ff2a14",
+    "radius": 3,
+    "strength": 1.0
+   }
+  },
+  "deco_work_light": {
+   "name": "Work light",
+   "kind": "decoration",
+   "box": [
+    17,
+    5,
+    30,
+    59
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "industrial",
+    "military"
+   ],
+   "tags": [
+    "light",
+    "floodlight",
+    "tripod",
+    "work",
+    "lamp"
+   ],
+   "glow": {
+    "color": "#fff0cc",
+    "radius": 5,
+    "strength": 1.4
+   }
+  },
+  "deco_light_pillar": {
+   "name": "Light pillar",
+   "kind": "decoration",
+   "box": [
+    21,
+    0,
+    22,
+    64
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "light",
+    "pillar",
+    "column",
+    "glow",
+    "neon"
+   ],
+   "glow": {
+    "color": "#66dcff",
+    "radius": 4,
+    "strength": 1.0
+   }
+  },
+  "deco_candelabra": {
+   "name": "Candelabra",
+   "kind": "decoration",
+   "box": [
+    17,
+    7,
+    30,
+    57
+   ],
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "horror",
+    "classic"
+   ],
+   "tags": [
+    "light",
+    "candles",
+    "candelabra",
+    "fire",
+    "gothic"
+   ],
+   "glow": {
+    "color": "#ffa850",
+    "radius": 3,
+    "strength": 0.7
+   }
+  },
+  "deco_brazier": {
+   "name": "Brazier",
+   "kind": "decoration",
+   "box": [
+    19,
+    22,
+    26,
+    42
+   ],
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "classic",
+    "horror"
+   ],
+   "tags": [
+    "light",
+    "fire",
+    "brazier",
+    "flames",
+    "bowl"
+   ],
+   "glow": {
+    "color": "#ff8030",
+    "radius": 4,
+    "strength": 1.2
+   }
   },
   "barrel": {
    "name": "Exploding barrel",

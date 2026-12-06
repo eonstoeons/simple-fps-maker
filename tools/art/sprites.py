@@ -126,8 +126,10 @@ PICKUPS = {
     'key_yellow': ('Yellow key', 0.2),
 }
 sprites = {'canvas': CANVAS, 'unitsPerCanvas': CANVAS / PX_PER_UNIT, 'sprites': {}}
-for pid, (label, width_units) in PICKUPS.items():
-    src = Image.open(RENDERS / f'{pid}.png').convert('RGBA')
+
+
+def pickup_sprite(src, width_units):
+    """A render framed tight -> the item width_units across, standing on the bottom row, outlined."""
     src = src.crop(bbox(src))
     target_w = max(8, round(width_units * PX_PER_UNIT))
     scale = min(target_w / src.width, (CANVAS - 2) / src.height)
@@ -138,7 +140,11 @@ for pid, (label, width_units) in PICKUPS.items():
     small = quantize(harden(small, 100), 40)
     canvas = Image.new('RGBA', (CANVAS, CANVAS), (0, 0, 0, 0))
     canvas.alpha_composite(small, ((CANVAS - w) // 2, CANVAS - 1 - h))
-    canvas = outline(canvas)
+    return outline(canvas)
+
+
+for pid, (label, width_units) in PICKUPS.items():
+    canvas = pickup_sprite(Image.open(RENDERS / f'{pid}.png').convert('RGBA'), width_units)
     canvas.save(SPRITE_DIR / f'{pid}.png', optimize=True)
     b = bbox(canvas)
     # box: the visible part of the picture (x, y, w, h), used for map icons.
@@ -154,11 +160,16 @@ WALL = {
     'wall_button_off': 'Button',
     'wall_button_on': 'Button (pressed)',
 }
-for wid, label in WALL.items():
-    src = Image.open(RENDERS / f'{wid}.png').convert('RGBA')
+
+
+def wall_sprite(src):
     mid = src.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.LANCZOS)
     small = mid.resize((CANVAS, CANVAS), Image.Resampling.BOX)
-    small = outline(quantize(harden(small, 100), 32))
+    return outline(quantize(harden(small, 100), 32))
+
+
+for wid, label in WALL.items():
+    small = wall_sprite(Image.open(RENDERS / f'{wid}.png').convert('RGBA'))
     small.save(SPRITE_DIR / f'{wid}.png', optimize=True)
     b = bbox(small)
     sprites['sprites'][wid] = {'name': label, 'kind': 'wall', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]]}
@@ -413,35 +424,93 @@ DECOR = {
     'deco_bones': ('Pile of bones', False),
 }
 decor_items = []
-for did, (label, solid) in DECOR.items():
-    src_path = RENDERS / f'{did}.png'
-    out_path = SPRITE_DIR / f'{did}.png'
+
+
+def decor_sprite(did, src):
+    mid = src.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.LANCZOS)
+    small = mid.resize((CANVAS, CANVAS), Image.Resampling.BOX)
+    small = quantize(harden(small, 100), 40)
+    b = bbox(small)
+    if b is None:
+        raise SystemExit(f'{did} rendered empty')
+    dx = (CANVAS - b[0] - b[2]) // 2
+    dy = (CANVAS - 1) - b[3]
+    if b[1] + dy < 1 or b[0] + dx < 1 or b[2] + dx > CANVAS - 1:
+        print(f'WARNING {did}: no room for the outline', b)
+    canvas = Image.new('RGBA', (CANVAS, CANVAS), (0, 0, 0, 0))
+    canvas.paste(small, (dx, dy))
+    return outline(canvas)
+
+
+def made_or_kept(sid, make):
+    """The finished sprite from its render, or the one already in the project if there is no render."""
+    src_path = RENDERS / f'{sid}.png'
+    out_path = SPRITE_DIR / f'{sid}.png'
     if src_path.exists():
-        src = Image.open(src_path).convert('RGBA')
-        mid = src.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.LANCZOS)
-        small = mid.resize((CANVAS, CANVAS), Image.Resampling.BOX)
-        small = quantize(harden(small, 100), 40)
-        b = bbox(small)
-        if b is None:
-            raise SystemExit(f'{did} rendered empty')
-        dx = (CANVAS - b[0] - b[2]) // 2
-        dy = (CANVAS - 1) - b[3]
-        if b[1] + dy < 1 or b[0] + dx < 1 or b[2] + dx > CANVAS - 1:
-            print(f'WARNING {did}: no room for the outline', b)
-        canvas = Image.new('RGBA', (CANVAS, CANVAS), (0, 0, 0, 0))
-        canvas.paste(small, (dx, dy))
-        canvas = outline(canvas)
+        canvas = make(Image.open(src_path).convert('RGBA'))
         canvas.save(out_path, optimize=True)
-    elif out_path.exists():
-        canvas = Image.open(out_path).convert('RGBA')
-    else:
-        print(f'skipped {did}: no render and no sprite yet')
+        return canvas
+    if out_path.exists():
+        return Image.open(out_path).convert('RGBA')
+    print(f'skipped {sid}: no render and no sprite yet')
+    return None
+
+
+for did, (label, solid) in DECOR.items():
+    canvas = made_or_kept(did, lambda src: decor_sprite(did, src))
+    if canvas is None:
         continue
     b = bbox(canvas)
     # units: the world size of the 64-pixel picture. solid: the player cannot walk through it.
     sprites['sprites'][did] = {'name': label, 'kind': 'decoration', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]], 'units': DECOR_UNITS, 'solid': solid}
     sheet_items.append(canvas.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.NEAREST))
     decor_items.append((did, canvas))
+
+# --------------------------------------------------------------------- story items
+# Documents and artifacts are finished like the pickups (at the pickups' scale), the wall
+# terminal like the switches, the computer console like the decorations. If a render is
+# missing, the sprite already in the project is kept as it is.
+
+STORY = {
+    # id: (name, width of the item in map units, kind)
+    'doc_paper': ('Handwritten note', 0.26, 'document'),
+    'doc_notebook': ('Leather journal', 0.24, 'document'),
+    'doc_folder': ('Folder', 0.28, 'document'),
+    'doc_classified': ('Classified file', 0.28, 'document'),
+    'doc_clipboard': ('Medical record', 0.22, 'document'),
+    'doc_envelope': ('Sealed letter', 0.26, 'document'),
+    'doc_newspaper': ('Newspaper', 0.26, 'document'),
+    'doc_recorder': ('Tape recorder', 0.26, 'document'),
+    'doc_tablet': ('Data pad', 0.22, 'document'),
+    'artifact_idol': ('Golden idol', 0.2, 'artifact'),
+    'artifact_orb': ('Glowing orb', 0.18, 'artifact'),
+    'artifact_crystal': ('Violet crystal', 0.24, 'artifact'),
+    'artifact_tablet': ('Stone tablet', 0.24, 'artifact'),
+    'artifact_skull': ('Horned skull', 0.3, 'artifact'),
+    'artifact_amulet': ('Amulet', 0.24, 'artifact'),
+    'artifact_chip': ('Data chip', 0.27, 'artifact'),
+    'artifact_device': ('Alien device', 0.26, 'artifact'),
+}
+for sid, (label, width_units, kind) in STORY.items():
+    canvas = made_or_kept(sid, lambda src: pickup_sprite(src, width_units))
+    if canvas is None:
+        continue
+    b = bbox(canvas)
+    sprites['sprites'][sid] = {'name': label, 'kind': kind, 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]]}
+    sheet_items.append(canvas.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.NEAREST))
+
+canvas = made_or_kept('wall_terminal', wall_sprite)
+if canvas is not None:
+    b = bbox(canvas)
+    sprites['sprites']['wall_terminal'] = {'name': 'Wall terminal', 'kind': 'wall', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]]}
+    sheet_items.append(canvas.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.NEAREST))
+
+canvas = made_or_kept('terminal_console', lambda src: decor_sprite('terminal_console', src))
+if canvas is not None:
+    b = bbox(canvas)
+    sprites['sprites']['terminal_console'] = {'name': 'Computer console', 'kind': 'terminal', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]], 'units': DECOR_UNITS, 'solid': True}
+    sheet_items.append(canvas.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.NEAREST))
+    decor_items.append(('terminal_console', canvas))
 
 (SPRITE_DIR / 'sprites.json').write_text(json.dumps(sprites, indent=1) + '\n')
 

@@ -535,6 +535,198 @@
    ],
    "units": 1,
    "solid": false
+  },
+  "doc_paper": {
+   "name": "Handwritten note",
+   "kind": "document",
+   "box": [
+    14,
+    39,
+    35,
+    25
+   ]
+  },
+  "doc_notebook": {
+   "name": "Leather journal",
+   "kind": "document",
+   "box": [
+    15,
+    35,
+    33,
+    29
+   ]
+  },
+  "doc_folder": {
+   "name": "Folder",
+   "kind": "document",
+   "box": [
+    13,
+    41,
+    38,
+    23
+   ]
+  },
+  "doc_classified": {
+   "name": "Classified file",
+   "kind": "document",
+   "box": [
+    13,
+    40,
+    38,
+    24
+   ]
+  },
+  "doc_clipboard": {
+   "name": "Medical record",
+   "kind": "document",
+   "box": [
+    17,
+    38,
+    30,
+    26
+   ]
+  },
+  "doc_envelope": {
+   "name": "Sealed letter",
+   "kind": "document",
+   "box": [
+    14,
+    45,
+    35,
+    19
+   ]
+  },
+  "doc_newspaper": {
+   "name": "Newspaper",
+   "kind": "document",
+   "box": [
+    14,
+    35,
+    35,
+    29
+   ]
+  },
+  "doc_recorder": {
+   "name": "Tape recorder",
+   "kind": "document",
+   "box": [
+    14,
+    43,
+    35,
+    21
+   ]
+  },
+  "doc_tablet": {
+   "name": "Data pad",
+   "kind": "document",
+   "box": [
+    17,
+    38,
+    30,
+    26
+   ]
+  },
+  "artifact_idol": {
+   "name": "Golden idol",
+   "kind": "artifact",
+   "box": [
+    18,
+    18,
+    28,
+    46
+   ]
+  },
+  "artifact_orb": {
+   "name": "Glowing orb",
+   "kind": "artifact",
+   "box": [
+    19,
+    20,
+    25,
+    44
+   ]
+  },
+  "artifact_crystal": {
+   "name": "Violet crystal",
+   "kind": "artifact",
+   "box": [
+    15,
+    31,
+    33,
+    33
+   ]
+  },
+  "artifact_tablet": {
+   "name": "Stone tablet",
+   "kind": "artifact",
+   "box": [
+    15,
+    25,
+    33,
+    39
+   ]
+  },
+  "artifact_skull": {
+   "name": "Horned skull",
+   "kind": "artifact",
+   "box": [
+    12,
+    25,
+    40,
+    39
+   ]
+  },
+  "artifact_amulet": {
+   "name": "Amulet",
+   "kind": "artifact",
+   "box": [
+    15,
+    29,
+    33,
+    35
+   ]
+  },
+  "artifact_chip": {
+   "name": "Data chip",
+   "kind": "artifact",
+   "box": [
+    13,
+    46,
+    37,
+    18
+   ]
+  },
+  "artifact_device": {
+   "name": "Alien device",
+   "kind": "artifact",
+   "box": [
+    14,
+    25,
+    35,
+    39
+   ]
+  },
+  "wall_terminal": {
+   "name": "Wall terminal",
+   "kind": "wall",
+   "box": [
+    4,
+    9,
+    56,
+    46
+   ]
+  },
+  "terminal_console": {
+   "name": "Computer console",
+   "kind": "terminal",
+   "box": [
+    15,
+    16,
+    34,
+    48
+   ],
+   "units": 1,
+   "solid": true
   }
  }
 }

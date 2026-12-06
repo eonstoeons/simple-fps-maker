@@ -1,9 +1,11 @@
 """
-Original weapon, hand, pickup and decoration models for Simple FPS Maker, built from simple
-shapes in code and rendered with Blender (no downloaded models, no asset
-libraries, no reference images). Run with:
+Original weapon, hand, pickup, decoration, document, artifact and terminal models for
+Simple FPS Maker, built from simple shapes in code and rendered with Blender (no
+downloaded models, no asset libraries, no reference images). Run with:
 
   blender --background --factory-startup --python tools/art/models.py -- <outDir> [only]
+
+[only] is a comma-separated list of ids, or family words: deco, doc, artifact, terminal.
 
 It writes full-size renders to <outDir>; tools/art/sprites.py turns them into
 the game's pixel-art sprites. See ASSET_LICENSES.md.
@@ -668,13 +670,18 @@ PICKUP_BUILDERS = {
 }
 
 
-def lights_pickup():
+def lights_pickup(tilt=0):
+    """Key, fill and rim. tilt (degrees) swings them up over the item with a camera that looks
+    down more steeply, so they stay where they are seen from the camera."""
+    turn = Matrix.Rotation(R(-tilt), 3, 'X')
+
     def area(name, loc, power, size):
         l = bpy.data.lights.new(name, 'AREA')
         l.energy = power
         l.size = size
         ob = bpy.data.objects.new(name, l)
         COLL.objects.link(ob)
+        loc = turn @ Vector(loc)
         ob.location = loc
         direction = -Vector(loc)
         ob.rotation_euler = direction.to_track_quat('-Z', 'Y').to_euler()
@@ -684,14 +691,17 @@ def lights_pickup():
 
 
 def render_pickup(pid, meta):
-    clear_scene()
-    lights_pickup()
     kind, loc, rot, _ = PICKUPS[pid]
+    build = PICKUP_BUILDERS[kind] if kind in PICKUP_BUILDERS else BUILDERS[kind]
+    shoot_pickup(pid, meta, build, loc, rot)
+
+
+def shoot_pickup(pid, meta, build, loc, rot, elevation=14):
+    """Builds one pickup-sized item and renders it framed tight, seen from the front and above."""
+    clear_scene()
+    lights_pickup(elevation - 14)
     root = empty('item', None, loc, rot)
-    if kind in PICKUP_BUILDERS:
-        PICKUP_BUILDERS[kind](root)
-    else:
-        BUILDERS[kind](root)
+    build(root)
     bpy.context.view_layer.update()
     # Frame the object with an orthographic camera from the front, a little above.
     pts = []
@@ -706,7 +716,7 @@ def render_pickup(pid, meta):
     cam.type = 'ORTHO'
     ob = bpy.data.objects.new('pick', cam)
     COLL.objects.link(ob)
-    elev = R(14)
+    elev = R(elevation)
     d = 3.0
     ob.location = centre + Vector((0, -math.cos(elev) * d, math.sin(elev) * d))
     ob.rotation_euler = (centre - ob.location).to_track_quat('-Z', 'Y').to_euler()
@@ -773,11 +783,11 @@ WALL_PX = 256
 WALL_SCALE = 0.5  # metres across the picture: 0.5 m = 0.5 map units = the 64-pixel canvas
 
 
-def render_wall_item(wid, meta):
+def render_wall_item(wid, meta, build=None):
     clear_scene()
     lights_pickup()
     root = empty('item', None, (0, 0, 0), (0, 0, 0))
-    WALL_ITEMS[wid](root)
+    (build or WALL_ITEMS[wid])(root)
     cam = bpy.data.cameras.new('wall')
     cam.type = 'ORTHO'
     cam.ortho_scale = WALL_SCALE
@@ -1314,9 +1324,9 @@ def mesh_points():
     return pts
 
 
-def render_decor(did, meta):
+def render_decor(did, meta, spec=None):
     clear_scene()
-    build, turn, elev = DECOR[did]
+    build, turn, elev = spec or DECOR[did]
     root = empty('item', None, (0, 0, 0), (0, 0, turn))
     build(root)
     bpy.context.view_layer.update()
@@ -1350,6 +1360,660 @@ def render_decor(did, meta):
     meta[did] = {'units': DECOR_UNITS, 'elevation': elev, 'width': round(w, 4), 'height': round(h, 4), 'top': round(top, 4)}
 
 
+# --------------------------------------------------------------------- story items
+# Documents (notes, files, tapes, data pads) and artifacts (relics to collect) for the
+# stories, drawn at the pickups' scale. Things that lie flat on the floor are seen from
+# higher up than the other pickups (the camera elevation is set per item) so they read
+# at 64 pixels. All writing, stamps and glyphs are made-up marks: nothing can be read.
+# Then the terminals: a standing computer console (a decoration) and a wall screen
+# (drawn like the switches).
+
+
+def slab(parent, pts, thick, loc=(0, 0, 0), rot=(0, 0, 0), m=None, bev=0.0, name='slab'):
+    """A flat outline [(x, y), ...] (counter-clockwise seen from above) raised thick up local Z."""
+    bm = bmesh.new()
+    vs = [bm.verts.new((x, y, 0.0)) for x, y in pts]
+    face = bm.faces.new(vs)
+    res = bmesh.ops.extrude_face_region(bm, geom=[face])
+    moved = [e for e in res['geom'] if isinstance(e, bmesh.types.BMVert)]
+    bmesh.ops.translate(bm, verts=moved, vec=(0, 0, thick))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    return bevel(link(name, me, m, parent, loc, rot), bev)
+
+
+def rod(parent, a, b, r, m=None, r2=None, seg=12, name='rod'):
+    """A cylinder (a cone with r2) from point a to point b, in the parent's space."""
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    ob = cyl(parent, r, d.length, (a + b) / 2, m=m, r2=r2, seg=seg, axis='Z', name=name)
+    ob.rotation_euler = d.to_track_quat('Z', 'Y').to_euler()
+    return ob
+
+
+def writing(parent, x0, top, width, rows, pitch, stroke, m, seed, depth=0.0, upright=False, words=(0.012, 0.034), gap=(0.005, 0.009), last=0.5, name='ink'):
+    """
+    Rows of made-up word marks, left-aligned at x0, the first row at `top`, each row ragged
+    and the last one shorter. Flat (a page lying down): rows go down local Y, the marks sit
+    on top of z = depth. Upright (a screen facing -Y): rows go down local Z, the marks stand
+    in front of y = depth.
+    """
+    import random
+    rnd = random.Random(seed)
+    for i in range(rows):
+        v = top - i * pitch
+        ln = width * (last if i == rows - 1 else rnd.uniform(0.68, 1.0))
+        x, k = x0, 0
+        while x < x0 + ln - 0.006:
+            w = min(rnd.uniform(*words), x0 + ln - x)
+            if upright:
+                box(parent, (w, 0.0012, stroke), (x + w / 2, depth - 0.0006, v), m=m, bev=0, name=f'{name}{i}_{k}')
+            else:
+                box(parent, (w, stroke, 0.0012), (x + w / 2, v, depth + 0.0006), m=m, bev=0, name=f'{name}{i}_{k}')
+            x += w + rnd.uniform(*gap)
+            k += 1
+
+
+def ink_blue():
+    return mat('ink_blue', (0.02, 0.04, 0.17), 0.0, 0.6, spec=0.2)
+
+
+def paper_white():
+    return mat('paper_white', (0.78, 0.78, 0.74), 0.0, 0.7, spec=0.25)
+
+
+def build_doc_paper(root):
+    """Two handwritten sheets: one flat, one on top that was folded in three and opened again."""
+    old = mat('paper_old', (0.62, 0.56, 0.4), 0.0, 0.8, spec=0.2)
+    aged = mat('paper_aged', (0.76, 0.71, 0.55), 0.0, 0.8, spec=0.2)
+    ink = ink_blue()
+    W, D, T = 0.15, 0.2, 0.002
+    under = empty('under', root, (0.04, 0.035, 0), (0, 0, 27))
+    box(under, (W, D, T), (0, 0, T / 2), m=old, bev=0, name='under_sheet')
+    writing(under, -W / 2 + 0.015, D / 2 - 0.022, W - 0.035, 9, 0.019, 0.0045, ink, 3, depth=T, name='under_ink')
+    top = empty('top', root, (-0.02, -0.012, 0.004), (0, 0, -8))
+    ph = D / 3
+    for k, (hinge, tilt) in enumerate(((0.0, 0), (ph / 2, 12), (-ph / 2, -8))):
+        p = empty(f'panel{k}', top, (0, hinge, 0), (tilt, 0, 0))
+        yc = 0.0 if k == 0 else (ph / 2 if hinge > 0 else -ph / 2)
+        box(p, (W, ph, T), (0, yc, T / 2), m=aged, bev=0, name=f'panel{k}')
+        writing(p, -W / 2 + 0.015, yc + ph / 2 - 0.014, W - 0.035, 3, 0.019, 0.0045, ink, 10 + k, depth=T, last=0.45 if k == 2 else 0.9, name=f'ink{k}')
+
+
+def build_doc_notebook(root):
+    """A closed leather journal: page edges, a strap round it with a brass clasp, a ribbon marker."""
+    leather = mat('journal_leather', (0.19, 0.07, 0.025), 0.0, 0.55, spec=0.3)
+    strap = mat('journal_strap', (0.075, 0.028, 0.012), 0.0, 0.55, spec=0.35)
+    pages = mat('journal_pages', (0.74, 0.67, 0.5), 0.0, 0.85, spec=0.2)
+    ribbon = mat('journal_ribbon', (0.55, 0.04, 0.04), 0.0, 0.5)
+    W, D, T, c = 0.14, 0.19, 0.036, 0.0055
+    box(root, (W - 0.008, D - 0.012, T - 2 * c + 0.002), (0.003, 0, T / 2), m=pages, bev=0.001, name='pages')
+    for z, nm in ((c / 2, 'back'), (T - c / 2, 'front')):
+        box(root, (W, D, c), (0, 0, z), m=leather, bev=0.003, name=f'{nm}_cover')
+    cyl(root, T / 2, D, (-W / 2 + 0.003, 0, T / 2), m=leather, seg=16, name='spine', axis='Y')
+    # A tooled frame on the cover.
+    for sy in (-1, 1):
+        box(root, (W - 0.034, 0.005, 0.0012), (0.006, sy * (D / 2 - 0.018), T + 0.0006), m=strap, bev=0, name=f'tool_h{sy}')
+    for sx in (-1, 1):
+        box(root, (0.005, D - 0.036, 0.0012), (0.006 + sx * (W / 2 - 0.022), 0, T + 0.0006), m=strap, bev=0, name=f'tool_v{sx}')
+    # The strap: across the cover, round the fore-edge, held by a clasp.
+    ys, sw = -0.012, 0.026
+    box(root, (W + 0.006, sw, 0.004), (0.003, ys, T + 0.002), m=strap, bev=0.001, name='strap_cover')
+    box(root, (0.005, sw, T + 0.008), (W / 2 + 0.0055, ys, T / 2), m=strap, bev=0.001, name='strap_edge')
+    clasp = mat('journal_clasp', (0.72, 0.5, 0.15), 0.5, 0.4)
+    box(root, (0.03, 0.04, 0.007), (W / 2 - 0.03, ys, T + 0.0055), m=clasp, bev=0.002, name='clasp')
+    box(root, (0.012, 0.016, 0.002), (W / 2 - 0.03, ys, T + 0.0095), m=strap, bev=0, name='clasp_hole')
+    rib = empty('ribbon', root, (0.03, -D / 2 + 0.004, 0.0008), (0, 0, 14))
+    box(rib, (0.009, 0.05, 0.0015), (0, -0.022, 0), m=ribbon, bev=0, name='ribbon')
+
+
+def build_doc_folder(root):
+    """A manila folder, the cover lifted a little by the papers sticking out of it."""
+    manila = mat('manila', (0.6, 0.43, 0.18), 0.0, 0.7, spec=0.25)
+    manila_back = mat('manila_back', (0.46, 0.32, 0.12), 0.0, 0.75, spec=0.2)
+    white = paper_white()
+    ink = mat('ink_print', (0.12, 0.12, 0.13), 0.0, 0.7)
+    W, D, T = 0.21, 0.16, 0.002
+    box(root, (W, D, T), (0, 0, T / 2), m=manila_back, bev=0, name='back')
+    for k, (dx, dy, rz) in enumerate(((0.05, 0.006, 5), (0.016, -0.03, -6), (0.034, 0.016, 11))):
+        s = empty(f'paper{k}', root, (dx, dy, 0.0025 + k * 0.0024), (0, 0, rz))
+        box(s, (W - 0.03, D - 0.02, 0.0015), (0, 0, 0.00075), m=white, bev=0, name=f'paper{k}')
+        writing(s, -0.02, (D - 0.02) / 2 - 0.016, W / 2 - 0.01, 7, 0.016, 0.004, ink, 40 + k, depth=0.0015, words=(0.01, 0.026), name=f'print{k}')
+    cover = empty('cover', root, (-W / 2, 0, 0.0105), (0, -3, 0))
+    box(cover, (W, D, T), (W / 2, 0, T / 2), m=manila, bev=0, name='cover')
+    box(cover, (0.07, 0.022, T), (W * 0.66, D / 2 + 0.01, T / 2), m=manila, bev=0, name='tab')
+    box(cover, (0.05, 0.011, 0.0012), (W * 0.66, D / 2 + 0.01, T + 0.0006), m=white, bev=0, name='tab_label')
+    box(cover, (0.09, 0.04, 0.0012), (W * 0.42, D / 2 - 0.045, T + 0.0006), m=white, bev=0, name='label')
+    writing(cover, W * 0.42 - 0.037, D / 2 - 0.035, 0.07, 2, 0.017, 0.0045, ink_blue(), 7, depth=T + 0.0012, name='label_ink')
+
+
+def build_doc_classified(root):
+    """A thick dark file: a red stamp band across it, a stamped box, a label and a tie-string closure."""
+    dark = mat('file_dark', (0.045, 0.05, 0.06), 0.0, 0.6, spec=0.3)
+    dark_edge = mat('file_dark_edge', (0.03, 0.035, 0.04), 0.1, 0.6)
+    pages = mat('file_pages', (0.6, 0.59, 0.55), 0.0, 0.8, spec=0.2)
+    red = mat('stamp_red', (0.66, 0.04, 0.03), 0.0, 0.5)
+    pale = mat('stamp_pale', (0.85, 0.79, 0.7), 0.0, 0.6)
+    W, D = 0.21, 0.16
+    box(root, (W - 0.006, D - 0.006, 0.012), (0.002, 0, 0.007), m=pages, bev=0.001, name='pages')
+    box(root, (W, D, 0.003), (0, 0, 0.0015), m=dark_edge, bev=0.001, name='back')
+    z = 0.0145
+    box(root, (W, D, 0.003), (0, 0, z - 0.0015), m=dark, bev=0.001, name='cover')
+    band = empty('band', root, (0, 0.012, z), (0, 0, -5))
+    box(band, (W - 0.01, 0.038, 0.0015), (0, 0, 0.00075), m=red, bev=0, name='band')
+    for i in range(8):
+        box(band, (0.012, 0.018, 0.001), (-0.0665 + i * 0.019, 0, 0.002), m=pale, bev=0, name=f'mark{i}')
+    stamp = empty('stamp', root, (0.048, -0.048, z), (0, 0, 9))
+    for k, (sz, loc) in enumerate((((0.07, 0.005), (0, 0.014)), ((0.07, 0.005), (0, -0.014)), ((0.005, 0.033), (-0.0325, 0)), ((0.005, 0.033), (0.0325, 0)))):
+        box(stamp, (*sz, 0.001), (*loc, 0.0005), m=red, bev=0, name=f'stamp_frame{k}')
+    for i in range(4):
+        box(stamp, (0.01, 0.012, 0.001), (-0.021 + i * 0.014, 0, 0.0005), m=red, bev=0, name=f'stamp_mark{i}')
+    box(root, (0.075, 0.026, 0.001), (-0.055, 0.058, z + 0.0005), m=pale, bev=0, name='label')
+    writing(root, -0.088, 0.063, 0.06, 2, 0.011, 0.0035, dark_edge, 21, depth=z + 0.001, words=(0.01, 0.022), name='label_ink')
+    # Tie-string closure on the right: two buttons and the string wound between them.
+    string = mat('file_string', (0.55, 0.45, 0.3), 0.0, 0.8)
+    for k, y in enumerate((0.025, -0.02)):
+        cyl(root, 0.009, 0.003, (W / 2 - 0.02, y, z + 0.0015), m=red, seg=16, axis='Z', bev=0.001, name=f'button{k}')
+    rod(root, (W / 2 - 0.02, 0.025, z + 0.0035), (W / 2 - 0.02, -0.02, z + 0.0035), 0.0018, m=string, seg=6, name='string')
+    rod(root, (W / 2 - 0.02, -0.02, z + 0.0035), (W / 2 + 0.012, -0.05, 0.002), 0.0018, m=string, seg=6, name='string_end')
+
+
+def build_doc_clipboard(root):
+    """A clipboard with a patient form: a header with a cross, ruled fields, tick boxes; a pen across it."""
+    board = mat('clipboard_board', (0.36, 0.2, 0.085), 0.0, 0.55, spec=0.3)
+    header = mat('form_header', (0.04, 0.3, 0.36), 0.0, 0.5)
+    rule = mat('form_rule', (0.36, 0.42, 0.48), 0.0, 0.7)
+    white = paper_white()
+    ink = ink_blue()
+    W, D = 0.155, 0.215
+    box(root, (W, D, 0.006), (0, 0, 0.003), m=board, bev=0.004, name='board')
+    box(root, (W - 0.024, D - 0.03, 0.0015), (0, -0.009, 0.00675), m=white, bev=0, name='form')
+    z = 0.0075
+    hy = D / 2 - 0.053
+    box(root, (W - 0.036, 0.026, 0.001), (0, hy, z + 0.0005), m=header, bev=0, name='header')
+    box(root, (0.016, 0.005, 0.0012), (-W / 2 + 0.034, hy, z + 0.0012), m=white, bev=0, name='cross_h')
+    box(root, (0.005, 0.016, 0.0012), (-W / 2 + 0.034, hy, z + 0.0012), m=white, bev=0, name='cross_v')
+    writing(root, -W / 2 + 0.05, hy + 0.004, 0.07, 2, 0.008, 0.003, white, 5, depth=z + 0.0006, words=(0.008, 0.02), last=0.7, name='header_text')
+    for i in range(6):
+        y = hy - 0.03 - i * 0.02
+        box(root, (0.008, 0.008, 0.001), (-W / 2 + 0.024, y, z + 0.0005), m=rule, bev=0, name=f'tick{i}')
+        box(root, (W - 0.07, 0.0028, 0.001), (0.012, y - 0.004, z + 0.0005), m=rule, bev=0, name=f'field{i}')
+        if i in (0, 1, 3):
+            writing(root, -W / 2 + 0.04, y + 0.002, 0.075, 1, 0.01, 0.004, ink, 60 + i, depth=z + 0.001, last=0.9, name=f'entry{i}')
+    # The clip at the top.
+    cm = chrome_mat()
+    box(root, (0.08, 0.032, 0.006), (0, D / 2 - 0.022, 0.009), m=cm, bev=0.002, name='clip_plate')
+    cyl(root, 0.006, 0.07, (0, D / 2 - 0.012, 0.015), m=cm, seg=12, axis='X', name='clip_roll')
+    box(root, (0.05, 0.02, 0.004), (0, D / 2 - 0.03, 0.016), (-12, 0, 0), cm, bev=0.002, name='clip_jaw')
+    for sx in (-1, 1):
+        cyl(root, 0.004, 0.003, (sx * 0.03, D / 2 - 0.026, 0.0125), m=GUNMETAL(), seg=10, axis='Z', name=f'rivet{sx}')
+    # A pen lying across the form.
+    pen = empty('pen', root, (0.012, -0.035, 0.0135), (0, 0, 28))
+    cyl(pen, 0.0055, 0.11, (0, 0, 0), m=mat('pen_body', (0.03, 0.05, 0.14), 0.2, 0.35), seg=12, axis='X', name='pen_body')
+    cyl(pen, 0.0055, 0.018, (0.064, 0, 0), m=cm, r2=0.0015, seg=12, axis='X', name='pen_tip')
+    box(pen, (0.035, 0.003, 0.003), (-0.03, 0, 0.006), m=cm, bev=0, name='pen_clip')
+
+
+def build_doc_envelope(root):
+    """A sealed envelope seen from the back: the flap closed with a red wax seal."""
+    paper = mat('envelope_paper', (0.8, 0.74, 0.58), 0.0, 0.7, spec=0.25)
+    flap = mat('envelope_flap', (0.7, 0.63, 0.47), 0.0, 0.7, spec=0.25)
+    crease = mat('envelope_crease', (0.5, 0.44, 0.32), 0.0, 0.8)
+    wax = mat('wax_red', (0.4, 0.015, 0.015), 0.0, 0.45, spec=0.35)
+    wax_light = mat('wax_red_light', (0.58, 0.05, 0.035), 0.0, 0.4, spec=0.35)
+    W, D, T = 0.21, 0.13, 0.006
+    box(root, (W, D, T), (0, 0, T / 2), m=paper, bev=0.0015, name='body')
+    tip = (0.0, -0.014)
+    for sx in (-1, 1):  # the side folds, from the bottom corners up to the middle
+        a = Vector((sx * W / 2, -D / 2, 0))
+        b = Vector((sx * 0.02, -0.004, 0))
+        d = b - a
+        box(root, (d.length, 0.003, 0.0008), ((a + b) / 2 + Vector((0, 0, T + 0.0004))), (0, 0, math.degrees(math.atan2(d.y, d.x))), crease, bev=0, name=f'fold{sx}')
+    slab(root, [(-W / 2, D / 2), tip, (W / 2, D / 2)], 0.0012, (0, 0, T), m=flap, name='flap')
+    for sx in (-1, 1):  # the flap's edges catch a shadow
+        a = Vector((sx * W / 2, D / 2, 0))
+        b = Vector((*tip, 0))
+        d = b - a
+        box(root, (d.length, 0.0025, 0.0008), ((a + b) / 2 + Vector((0, -0.0015, T + 0.0012))), (0, 0, math.degrees(math.atan2(d.y, d.x))), crease, bev=0, name=f'flap_edge{sx}')
+    cyl(root, 0.02, 0.005, (0, tip[1] + 0.004, T + 0.0035), m=wax, seg=20, axis='Z', bev=0.0015, name='seal')
+    for k, (dx, dy, r) in enumerate(((0.017, -0.008, 0.007), (-0.016, 0.01, 0.006), (0.004, -0.019, 0.006))):
+        ball(root, r, (dx, tip[1] + 0.004 + dy, T + 0.002), scale=(1, 1, 0.45), m=wax, name=f'seal_drip{k}')
+    cyl(root, 0.011, 0.002, (0, tip[1] + 0.004, T + 0.0065), m=wax_light, seg=16, axis='Z', name='seal_emblem')
+    ball(root, 0.005, (0, tip[1] + 0.004, T + 0.0075), scale=(1, 1, 0.5), m=wax, name='seal_dot')
+
+
+def build_doc_newspaper(root):
+    """A newspaper folded in half: masthead, headline, a photo and columns of print."""
+    news = mat('newsprint', (0.64, 0.63, 0.58), 0.0, 0.85, spec=0.2)
+    black = mat('print_black', (0.03, 0.03, 0.03), 0.0, 0.7)
+    grey = mat('print_grey', (0.25, 0.25, 0.24), 0.0, 0.8)
+    photo = mat('print_photo', (0.16, 0.16, 0.15), 0.0, 0.8)
+    photo_light = mat('print_photo_light', (0.42, 0.42, 0.4), 0.0, 0.8)
+    W, D, T = 0.19, 0.25, 0.012
+    box(root, (W, D, T), (0, 0, T / 2), m=news, bev=0.003, name='body')
+    cyl(root, T / 2, W, (0, -D / 2, T / 2), m=news, seg=12, axis='X', name='fold')
+    for k in range(3):  # the loose page edges along the open side
+        box(root, (W - 0.004 * k, 0.004, 0.0025), (0.002 * k, D / 2 + 0.001 + k * 0.0015, 0.002 + k * 0.004), (0, 0, -0.6 * k), news, bev=0, name=f'edge{k}')
+    z = T
+    top = D / 2 - 0.012
+    box(root, (W - 0.03, 0.028, 0.0012), (0, top - 0.016, z + 0.0006), m=black, bev=0, name='masthead')
+    box(root, (W - 0.03, 0.0035, 0.0012), (0, top - 0.037, z + 0.0006), m=black, bev=0, name='rule')
+    writing(root, -W / 2 + 0.015, top - 0.05, W - 0.03, 2, 0.015, 0.009, black, 33, depth=z, words=(0.02, 0.045), gap=(0.007, 0.01), last=0.6, name='headline')
+    # A photo with a pale shape in it, on the right.
+    px, py = 0.035, top - 0.11
+    box(root, (0.09, 0.07, 0.0012), (px, py, z + 0.0006), m=photo, bev=0, name='photo')
+    ball(root, 0.014, (px + 0.008, py + 0.012, z + 0.0012), scale=(1, 1, 0.1), m=photo_light, name='photo_head')
+    box(root, (0.04, 0.025, 0.0012), (px + 0.008, py - 0.016, z + 0.0012), m=photo_light, bev=0, name='photo_body')
+    # Columns of print.
+    writing(root, -W / 2 + 0.015, top - 0.082, 0.05, 13, 0.0105, 0.0042, grey, 34, depth=z, words=(0.008, 0.02), gap=(0.003, 0.005), last=0.9, name='col_a')
+    writing(root, px - 0.045, py - 0.05, 0.09, 6, 0.0105, 0.0042, grey, 35, depth=z, words=(0.008, 0.02), gap=(0.003, 0.005), last=0.9, name='col_b')
+
+
+def build_doc_recorder(root):
+    """A pocket tape recorder lying on its back: a cassette behind the window, piano keys, a speaker."""
+    body = mat('recorder_body', (0.06, 0.06, 0.065), 0.15, 0.4)
+    trim = mat('recorder_trim', (0.42, 0.43, 0.45), 0.8, 0.32)
+    window = mat('recorder_window', (0.015, 0.018, 0.022), 0.0, 0.08)
+    label = mat('cassette_label', (0.8, 0.75, 0.62), 0.0, 0.6)
+    stripe = mat('cassette_stripe', (0.65, 0.13, 0.05), 0.0, 0.5)
+    tape = mat('tape_brown', (0.17, 0.08, 0.03), 0.2, 0.5)
+    hub = mat('cassette_hub', (0.88, 0.88, 0.85), 0.0, 0.4)
+    W, D, H = 0.17, 0.11, 0.036
+    box(root, (W, D, H), (0, 0, H / 2), m=body, bev=0.008, name='body')
+    box(root, (W + 0.002, D + 0.002, 0.005), (0, 0, H * 0.45), m=trim, bev=0.0015, name='side_trim')
+    z = H
+    cx, cy = -0.022, 0.012
+    box(root, (0.108, 0.07, 0.003), (cx, cy, z + 0.0005), m=trim, bev=0.001, name='window_frame')
+    box(root, (0.098, 0.06, 0.002), (cx, cy, z + 0.002), m=label, bev=0, name='cassette')
+    box(root, (0.098, 0.009, 0.001), (cx, cy + 0.02, z + 0.0033), m=stripe, bev=0, name='cassette_stripe')
+    box(root, (0.064, 0.024, 0.001), (cx, cy - 0.004, z + 0.0033), m=window, bev=0, name='reel_window')
+    for sx in (-1, 1):
+        cyl(root, 0.0105, 0.001, (cx + sx * 0.02, cy - 0.004, z + 0.0042), m=tape, seg=20, axis='Z', name=f'tape{sx}')
+        cyl(root, 0.0062, 0.0015, (cx + sx * 0.02, cy - 0.004, z + 0.005), m=hub, seg=12, axis='Z', name=f'hub{sx}')
+    # Speaker grille.
+    gx = 0.056
+    box(root, (0.042, 0.07, 0.0015), (gx, cy, z + 0.0004), m=trim, bev=0, name='grille')
+    for i in range(6):
+        box(root, (0.032, 0.004, 0.001), (gx, cy - 0.026 + i * 0.0105, z + 0.0015), m=window, bev=0, name=f'slot{i}')
+    box(root, (0.008, 0.008, 0.002), (gx + 0.012, -D / 2 + 0.012, z + 0.001), m=mat('rec_led', (1.0, 0.1, 0.05), 0.0, 0.3, emit=(1.0, 0.1, 0.04), strength=5.0), bev=0, name='led')
+    # Piano keys along the front edge; the record key is red.
+    for i in range(5):
+        m = RED() if i == 0 else trim
+        box(root, (0.02, 0.018, 0.008), (-0.07 + i * 0.024, -D / 2 + 0.006, z + 0.001), (-8, 0, 0), m, bev=0.0015, name=f'key{i}')
+
+
+def build_doc_tablet(root):
+    """A rugged data pad, its screen glowing softly with lines of text."""
+    shell = mat('pad_shell', (0.08, 0.085, 0.095), 0.35, 0.4)
+    bumper = mat('pad_bumper', (0.025, 0.025, 0.028), 0.0, 0.7)
+    screen = mat('pad_screen', (0.02, 0.07, 0.13), 0.0, 0.45, emit=(0.12, 0.42, 0.85), strength=0.7, spec=0.3)
+    text = mat('pad_text', (0.6, 0.88, 1.0), 0.0, 0.4, emit=(0.6, 0.9, 1.0), strength=2.0)
+    W, D, T = 0.15, 0.2, 0.014
+    box(root, (W, D, T), (0, 0, T / 2), m=shell, bev=0.006, name='shell')
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            box(root, (0.03, 0.03, T + 0.004), (sx * (W / 2 - 0.011), sy * (D / 2 - 0.011), T / 2), m=bumper, bev=0.006, name=f'bumper{sx}{sy}')
+    z = T + 0.0005
+    sy0 = 0.008
+    box(root, (W - 0.034, D - 0.06, 0.002), (0, sy0, z), m=screen, bev=0, name='screen')
+    sw, sh = W - 0.034, D - 0.06
+    box(root, (sw - 0.014, 0.012, 0.001), (0, sy0 + sh / 2 - 0.013, z + 0.0012), m=text, bev=0, name='header')
+    box(root, (0.022, 0.022, 0.001), (-sw / 2 + 0.018, sy0 + sh / 2 - 0.04, z + 0.0012), m=text, bev=0, name='icon')
+    writing(root, -sw / 2 + 0.034, sy0 + sh / 2 - 0.032, sw - 0.044, 2, 0.013, 0.0045, text, 81, depth=z + 0.001, words=(0.01, 0.025), last=0.7, name='title')
+    writing(root, -sw / 2 + 0.008, sy0 + sh / 2 - 0.062, sw - 0.016, 5, 0.014, 0.0045, text, 82, depth=z + 0.001, words=(0.01, 0.028), name='text')
+    cyl(root, 0.008, 0.002, (0, -D / 2 + 0.017, T + 0.0005), m=bumper, seg=16, axis='Z', name='home')
+    cyl(root, 0.0025, 0.002, (W / 2 - 0.024, -D / 2 + 0.017, T + 0.0008), m=mat('pad_led', (0.2, 1.0, 0.4), 0.0, 0.3, emit=(0.2, 1.0, 0.4), strength=5.0), seg=10, axis='Z', name='led')
+
+
+def gold_mat():
+    return mat('relic_gold', (0.83, 0.58, 0.16), 1.0, 0.32)
+
+
+def gold_dark_mat():
+    return mat('relic_gold_dark', (0.45, 0.28, 0.06), 1.0, 0.42)
+
+
+def build_artifact_idol(root):
+    """A small golden idol: a squat crowned figure with its hands on its belly, red gem eyes, a stepped base."""
+    gold, dark = gold_mat(), gold_dark_mat()
+    eye = mat('idol_eye', (0.7, 0.04, 0.03), 0.0, 0.2, emit=(1.0, 0.1, 0.05), strength=1.5)
+    box(root, (0.13, 0.11, 0.026), (0, 0, 0.013), m=dark, bev=0.004, name='base')
+    box(root, (0.104, 0.088, 0.018), (0, 0, 0.035), m=gold, bev=0.004, name='step')
+    for sx in (-1, 1):
+        ball(root, 0.03, (sx * 0.024, -0.012, 0.056), scale=(1.3, 1.0, 0.55), m=gold, name=f'leg{sx}')
+    ball(root, 0.042, (0, 0.004, 0.097), scale=(1.0, 0.85, 1.1), m=gold, name='body')
+    for sx in (-1, 1):
+        sh, el, hd = (sx * 0.036, 0.0, 0.122), (sx * 0.046, -0.016, 0.09), (sx * 0.01, -0.036, 0.094)
+        rod(root, sh, el, 0.011, m=gold, name=f'upper_arm{sx}')
+        ball(root, 0.011, el, m=gold, name=f'elbow{sx}')
+        rod(root, el, hd, 0.01, m=gold, name=f'forearm{sx}')
+        ball(root, 0.011, hd, m=gold, name=f'hand{sx}')
+    ball(root, 0.036, (0, -0.004, 0.163), scale=(1.06, 0.95, 1.0), m=gold, name='head')
+    for sx in (-1, 1):
+        cyl(root, 0.013, 0.008, (sx * 0.039, -0.002, 0.16), m=dark, seg=16, axis='X', name=f'ear{sx}')
+        ball(root, 0.0075, (sx * 0.014, -0.036, 0.168), m=eye, name=f'eye{sx}')
+    box(root, (0.05, 0.01, 0.008), (0, -0.033, 0.181), m=dark, bev=0.003, name='brow')
+    box(root, (0.022, 0.006, 0.005), (0, -0.035, 0.146), m=dark, bev=0.002, name='mouth')
+    cyl(root, 0.031, 0.016, (0, -0.002, 0.194), m=dark, seg=24, axis='Z', bev=0.003, name='crown_band')
+    for i, a in enumerate((-56, -28, 0, 28, 56)):
+        ca, sa = math.cos(R(a)), math.sin(R(a))
+        rod(root, (sa * 0.02, -0.004, 0.2), (sa * 0.058, -0.004, 0.2 + ca * 0.048), 0.009, m=gold, r2=0.002, name=f'ray{i}')
+
+
+def build_artifact_orb(root):
+    """A glowing blue orb resting in a cup on a short bronze stand."""
+    bronze = mat('stand_bronze', (0.24, 0.14, 0.055), 0.85, 0.35)
+    bronze_dark = mat('stand_bronze_dark', (0.11, 0.065, 0.025), 0.8, 0.45)
+    orb = mat('orb_blue', (0.03, 0.12, 0.5), 0.0, 0.12, emit=(0.1, 0.32, 1.0), strength=0.9)
+    cyl(root, 0.06, 0.016, (0, 0, 0.008), r2=0.054, m=bronze_dark, seg=32, axis='Z', bev=0.003, name='foot')
+    cyl(root, 0.046, 0.014, (0, 0, 0.023), r2=0.028, m=bronze, seg=32, axis='Z', name='foot_top')
+    cyl(root, 0.011, 0.05, (0, 0, 0.055), m=bronze, seg=16, axis='Z', name='stem')
+    ball(root, 0.018, (0, 0, 0.052), m=bronze, name='knop')
+    cyl(root, 0.014, 0.026, (0, 0, 0.088), r2=0.044, m=bronze, seg=28, axis='Z', name='cup')
+    tube(root, 0.047, 0.047, 0.007, 0.008, (0, 0, 0.102), m=bronze_dark, name='cup_rim')
+    ball(root, 0.056, (0, 0, 0.152), m=orb, name='orb')
+    point_light('orb_glow', root, (0, -0.1, 0.1), 0.25, color=(0.3, 0.55, 1.0), radius=0.03)
+
+
+def build_artifact_crystal(root):
+    """A cluster of violet crystals growing out of a dark rock, glowing faintly."""
+    stone = mat('crystal_rock', (0.11, 0.1, 0.1), 0.0, 0.9)
+    shards = [mat('crystal_violet', (0.4, 0.12, 0.75), 0.0, 0.15, emit=(0.5, 0.18, 1.0), strength=0.55),
+              mat('crystal_violet_light', (0.62, 0.32, 0.92), 0.0, 0.12, emit=(0.7, 0.4, 1.0), strength=0.7)]
+    rock(root, (0.1, 0.075, 0.045), (0, 0.01, 0), (0, 0, 15), stone, seed=4, name='rock')
+    spec = (
+        # x, y, lean, towards (degrees about Z), length, radius
+        (0.0, 0.012, 6, 180, 0.15, 0.022),
+        (0.03, 0.004, 34, 90, 0.1, 0.017),
+        (-0.032, 0.002, 38, -90, 0.11, 0.017),
+        (0.014, -0.02, 30, 25, 0.075, 0.014),
+        (-0.016, -0.022, 44, -35, 0.065, 0.012),
+        (0.012, 0.034, 26, 160, 0.085, 0.014),
+        (0.05, 0.02, 58, 115, 0.05, 0.01),
+        (-0.05, 0.018, 60, -120, 0.045, 0.01),
+    )
+    for k, (x, y, lean, az, ln, r) in enumerate(spec):
+        e = empty(f'shard{k}', root, (x, y, 0.022), (lean, 0, az))
+        flat(cyl(e, r, ln, (0, 0, ln / 2), m=shards[k % 2], seg=6, axis='Z', name=f'shard{k}'))
+        flat(cyl(e, r, r * 2.4, (0, 0, ln + r * 1.2), r2=0.0008, m=shards[k % 2], seg=6, axis='Z', name=f'tip{k}'))
+    point_light('crystal_glow', root, (0, -0.1, 0.06), 0.25, (0.7, 0.35, 1.0), radius=0.03)
+
+
+# Made-up glyphs: strokes (x0, y0, x1, y1) on a unit square, dots as (x, y).
+GLYPHS = (
+    ([(0.5, 0, 0.5, 1), (0.5, 1, 1, 0.75), (0.5, 0.5, 0, 0.3)], []),
+    ([(0, 1, 0.5, 0.5), (0.5, 0.5, 0, 0), (0.5, 0.5, 1, 0.9)], [(0.85, 0.15)]),
+    ([(0, 0, 1, 0), (1, 0, 1, 1), (1, 1, 0.3, 1), (0.3, 1, 0.3, 0.45)], []),
+    ([(0, 0.5, 0.5, 1), (0.5, 1, 1, 0.5), (1, 0.5, 0.5, 0), (0.5, 0, 0, 0.5)], [(0.5, 0.5)]),
+    ([(0, 0.3, 0.33, 0.75), (0.33, 0.75, 0.66, 0.3), (0.66, 0.3, 1, 0.75)], [(0.5, 0.05)]),
+    ([(0.2, 0, 0.2, 1), (0.8, 0, 0.8, 1), (0.2, 0.55, 0.8, 0.3)], []),
+    ([(0, 1, 1, 1), (0.5, 1, 0.5, 0.2)], [(0.15, 0.1), (0.85, 0.1)]),
+    ([(0, 0, 0.5, 1), (0.5, 1, 1, 0)], [(0.5, 0.25)]),
+    ([(0.1, 0.9, 0.9, 0.9), (0.9, 0.9, 0.1, 0.1), (0.1, 0.1, 0.9, 0.1)], []),
+    ([(0, 0.6, 1, 0.6), (0.3, 0.6, 0.3, 0), (0.7, 0.6, 0.7, 1)], []),
+    ([(0.5, 0, 0.5, 0.7), (0.15, 0.7, 0.85, 0.7)], [(0.5, 0.95)]),
+    ([(0, 0, 0, 1), (0, 1, 0.7, 0.7), (0.7, 0.7, 0, 0.45), (0, 0.45, 1, 0.1)], []),
+)
+
+
+def glyph(parent, k, cx, cz, size, stroke, m, name='glyph'):
+    """One made-up glyph carved on a face that looks along -Y (x across, z up)."""
+    strokes, dots = GLYPHS[k % len(GLYPHS)]
+    for i, (x0, y0, x1, y1) in enumerate(strokes):
+        a = Vector((cx + (x0 - 0.5) * size, 0, cz + (y0 - 0.5) * size))
+        b = Vector((cx + (x1 - 0.5) * size, 0, cz + (y1 - 0.5) * size))
+        d = b - a
+        ang = math.degrees(math.atan2(d.z, d.x))
+        box(parent, (d.length + stroke, 0.0016, stroke), (a + b) / 2, (0, -ang, 0), m, bev=0, name=f'{name}_s{i}')
+    for i, (x, y) in enumerate(dots):
+        box(parent, (stroke * 1.2, 0.0016, stroke * 1.2), (cx + (x - 0.5) * size, 0, cz + (y - 0.5) * size), m=m, bev=0, name=f'{name}_d{i}')
+
+
+def build_artifact_tablet(root):
+    """An old stone tablet with a round top and a broken shoulder, carved with made-up glyphs, set in a stone foot."""
+    stone = mat('tablet_stone', (0.36, 0.33, 0.27), 0.0, 0.85)
+    stone_dark = mat('tablet_stone_dark', (0.22, 0.2, 0.16), 0.0, 0.9)
+    carve = mat('tablet_carve', (0.06, 0.05, 0.04), 0.0, 1.0)
+    W, H, T = 0.18, 0.24, 0.036
+    cz, r = H - W / 2, W / 2
+    pts = [(-W / 2, 0.0), (W / 2, 0.0), (W / 2, cz - 0.03), (W / 2 - 0.014, cz - 0.016), (W / 2 - 0.008, cz + 0.006),
+           (W / 2 - 0.026, cz + 0.022), (W / 2 - 0.022, cz + 0.045)]
+    for i in range(7, 19):
+        a = R(i * 10)
+        pts.append((math.cos(a) * r, cz + math.sin(a) * r))
+    box(root, (W + 0.04, T + 0.05, 0.035), (0, 0.004, 0.0175), m=stone_dark, bev=0.006, name='foot')
+    # The outline drawn in x and y, stood up: local y becomes height, the thickness comes out towards -Y.
+    slab(root, pts, T, (0, T / 2, 0.03), (90, 0, 0), stone, bev=0.004, name='tablet')
+    face = empty('face', root, (0, -T / 2 - 0.0002, 0.03))
+    # A carved frame, then four rows of three glyphs.
+    fx, fz0, fz1, s = W / 2 - 0.014, 0.012, H - 0.06, 0.006
+    for k, (a, b) in enumerate((((-fx, fz0), (fx, fz0)), ((-fx, fz0), (-fx, fz1)), ((fx, fz0), (fx, cz - 0.04)))):
+        d = Vector((b[0] - a[0], 0, b[1] - a[1]))
+        box(face, (abs(d.x) + s, 0.0016, abs(d.z) + s), ((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2), m=carve, bev=0, name=f'frame{k}')
+    order = (0, 3, 7, 1, 9, 4, 2, 10, 5, 8, 6, 11)
+    for row in range(4):
+        for col in range(3):
+            n = row * 3 + col
+            glyph(face, order[n], (col - 1) * 0.045, 0.04 + (3 - row) * 0.04, 0.026, 0.0065, carve, name=f'glyph{n}')
+    ball(face, 0.012, (0, 0, cz + 0.045), scale=(1, 0.12, 1), m=carve, name='top_mark')
+
+
+def build_artifact_skull(root):
+    """A strange relic skull: three eye sockets, a red gem in the third, long dark horns sweeping up."""
+    bone = mat('relic_bone', (0.62, 0.54, 0.4), 0.0, 0.55)
+    bone_dark = mat('relic_bone_dark', (0.42, 0.35, 0.23), 0.0, 0.65)
+    horn = mat('relic_horn', (0.12, 0.09, 0.07), 0.0, 0.4)
+    horn_tip = mat('relic_horn_tip', (0.32, 0.27, 0.2), 0.0, 0.4)
+    hollow = mat('relic_hollow', (0.03, 0.02, 0.015), 0.0, 1.0)
+    gem = mat('relic_gem', (0.45, 0.0, 0.0), 0.0, 0.3, emit=(1.0, 0.02, 0.01), strength=1.6, spec=0.2)
+    ball(root, 0.07, (0, 0.018, 0.078), scale=(0.92, 1.05, 0.88), m=bone, name='cranium')
+    box(root, (0.084, 0.06, 0.06), (0, -0.028, 0.05), m=bone, bev=0.018, name='face')
+    box(root, (0.064, 0.046, 0.024), (0, -0.03, 0.013), m=bone_dark, bev=0.009, name='jaw')
+    for i in range(6):
+        box(root, (0.0075, 0.008, 0.012), (-0.0225 + i * 0.009, -0.055, 0.025), m=bone, bev=0.002, name=f'tooth{i}')
+    box(root, (0.092, 0.02, 0.014), (0, -0.05, 0.074), m=bone, bev=0.006, name='brow')
+    for sx in (-1, 1):
+        ball(root, 0.0155, (sx * 0.022, -0.056, 0.059), m=hollow, name=f'eye{sx}')
+    ball(root, 0.009, (0, -0.06, 0.037), scale=(0.75, 1, 1.25), m=hollow, name='nose')
+    ball(root, 0.015, (0, -0.045, 0.102), m=hollow, name='third_eye')
+    ball(root, 0.011, (0, -0.053, 0.102), m=gem, name='gem')
+    for sx in (-1, 1):
+        pts = [(0.048, 0.004, 0.1), (0.078, -0.004, 0.112), (0.102, -0.006, 0.134), (0.118, -0.002, 0.162),
+               (0.124, 0.006, 0.19), (0.118, 0.014, 0.214), (0.104, 0.02, 0.232)]
+        radii = (0.019, 0.016, 0.0135, 0.011, 0.0085, 0.006, 0.0025)
+        for k in range(len(pts) - 1):
+            a = (sx * pts[k][0], pts[k][1], pts[k][2])
+            b = (sx * pts[k + 1][0], pts[k + 1][1], pts[k + 1][2])
+            m = horn_tip if k >= 4 else horn
+            rod(root, a, b, radii[k], m=m, r2=radii[k + 1], seg=14, name=f'horn{sx}_{k}')
+            if k:
+                ball(root, radii[k] * 1.06, a, m=m, name=f'horn{sx}_joint{k}')
+        ball(root, 0.021, (sx * 0.05, 0.004, 0.1), m=bone_dark, name=f'horn_root{sx}')
+
+
+def build_artifact_amulet(root):
+    """A gold amulet lying on the floor: a red gem in a rayed setting, its chain in a loose loop."""
+    # Seen from high up, flat polished metal mirrors only the dark room: a softer gold keeps it golden.
+    gold = mat('amulet_gold', (0.85, 0.6, 0.17), 0.55, 0.42)
+    dark = mat('amulet_gold_dark', (0.55, 0.36, 0.08), 0.55, 0.5)
+    gem = mat('amulet_gem', (0.4, 0.005, 0.02), 0.0, 0.25, emit=(1.0, 0.03, 0.06), strength=0.7, spec=0.3)
+    md = empty('medallion', root, (0, -0.025, 0))
+    cyl(md, 0.05, 0.008, (0, 0, 0.004), m=dark, seg=32, axis='Z', bev=0.002, name='disc')
+    tube(md, 0.052, 0.052, 0.009, 0.007, (0, 0, 0.0075), m=gold, seg=32, name='rim')
+    cyl(md, 0.034, 0.004, (0, 0, 0.0095), m=gold, seg=32, axis='Z', name='inner')
+    for i in range(12):
+        a = R(i * 30 + 15)
+        rod(md, (math.cos(a) * 0.05, math.sin(a) * 0.05, 0.004), (math.cos(a) * 0.069, math.sin(a) * 0.069, 0.003), 0.0075, m=gold, r2=0.0012, seg=8, name=f'ray{i}')
+    flat(cyl(md, 0.024, 0.012, (0, 0, 0.017), r2=0.013, m=gem, seg=8, axis='Z', name='gem'))
+    tube(md, 0.012, 0.012, 0.0045, 0.006, (0, 0.066, 0.003), m=gold, seg=16, name='bail')
+    # The chain: a loose loop of little links behind the medallion, from the bail and back.
+    # The loop is bent out of round and turned, so it lies like a dropped chain.
+    rx, ry = 0.074, 0.044
+    loop = empty('chain', root, (0, -0.025 + 0.076, 0), (0, 0, 24))
+    n = 30
+    for i in range(n):
+        a = R(-90 + 360 * (i + 0.5) / n)
+        wob = 1 + 0.16 * math.sin(2 * a + 1.1)
+        x = math.cos(a) * rx * wob
+        y = ry + math.sin(a) * ry * wob
+        heading = math.degrees(math.atan2(math.cos(a) * ry, -math.sin(a) * rx))
+        e = empty(f'link{i}', loop, (x, y, 0.0035), (0, 0, heading))
+        ball(e, 0.0045, (0, 0, 0), scale=(1.6, 1.0, 0.7 if i % 2 else 1.0), m=gold, name=f'link{i}')
+
+
+def build_artifact_chip(root):
+    """A data key: a chunky dark drive with a metal plug, gold contacts and a glowing amber light strip."""
+    body = mat('chip_body', (0.035, 0.038, 0.048), 0.2, 0.5, spec=0.3)
+    rim = mat('chip_rim', (0.012, 0.012, 0.015), 0.0, 0.7)
+    cm = chrome_mat()
+    contacts = gold_mat()
+    light = mat('chip_light', (0.9, 0.3, 0.03), 0.0, 0.4, emit=(1.0, 0.38, 0.04), strength=1.8)
+    L, Wd, T, c = 0.11, 0.062, 0.022, 0.013
+    pts = [(-L / 2, -Wd / 2 + c), (-L / 2 + c, -Wd / 2), (L / 2, -Wd / 2), (L / 2, Wd / 2), (-L / 2 + c, Wd / 2), (-L / 2, Wd / 2 - c)]
+    slab(root, pts, T, (0, 0, 0), m=body, bev=0.003, name='body')
+    box(root, (0.034, 0.036, 0.01), (L / 2 + 0.017, 0, 0.009), m=cm, bev=0.0015, name='plug')
+    for i in range(4):
+        box(root, (0.02, 0.005, 0.001), (L / 2 + 0.019, -0.0115 + i * 0.0077, 0.0145), m=contacts, bev=0, name=f'contact{i}')
+    # A glowing window along the top in a dark surround, and a status light by the plug.
+    box(root, (0.074, 0.026, 0.0016), (-0.004, 0.0, T + 0.0006), m=rim, bev=0, name='light_rim')
+    box(root, (0.066, 0.017, 0.002), (-0.004, 0.0, T + 0.0012), m=light, bev=0, name='light_strip')
+    box(root, (0.008, 0.008, 0.002), (L / 2 - 0.009, Wd / 2 - 0.01, T + 0.0008), m=light, bev=0, name='light_dot')
+    tube(root, 0.016, 0.016, 0.0045, 0.006, (-L / 2 - 0.011, 0.0, 0.003), m=cm, seg=20, name='key_ring')
+
+
+def build_artifact_device(root):
+    """A strange alien device: a dark shell on three legs, a glowing seam, three curved prongs round a glowing core."""
+    shell = mat('alien_shell', (0.1, 0.055, 0.12), 0.6, 0.3)
+    shell_dark = mat('alien_shell_dark', (0.04, 0.02, 0.05), 0.6, 0.4)
+    glow = mat('alien_glow', (0.25, 0.8, 0.08), 0.0, 0.3, emit=(0.3, 1.0, 0.1), strength=1.6)
+    core = mat('alien_core', (0.4, 1.0, 0.2), 0.0, 0.2, emit=(0.45, 1.0, 0.15), strength=2.4)
+    for i in range(3):
+        a = R(-30 + i * 120)
+        ca, sa = math.cos(a), math.sin(a)
+        rod(root, (ca * 0.035, sa * 0.035, 0.05), (ca * 0.088, sa * 0.088, 0.004), 0.011, m=shell_dark, r2=0.005, name=f'leg{i}')
+        ball(root, 0.007, (ca * 0.088, sa * 0.088, 0.005), m=glow, name=f'foot{i}')
+    ball(root, 0.072, (0, 0, 0.058), scale=(1, 1, 0.48), m=shell, name='shell')
+    tube(root, 0.074, 0.074, 0.006, 0.008, (0, 0, 0.058), m=glow, seg=40, name='seam')
+    for i in range(6):
+        a = R(i * 60 + 30)
+        e = empty(f'rib{i}', root, (math.cos(a) * 0.05, math.sin(a) * 0.05, 0.078), (0, 0, i * 60 + 30))
+        box(e, (0.03, 0.007, 0.01), (0, 0, 0), (0, 32, 0), shell_dark, bev=0.002, name=f'rib{i}')
+    cyl(root, 0.032, 0.02, (0, 0, 0.088), r2=0.024, m=shell_dark, seg=24, axis='Z', name='collar')
+    ball(root, 0.022, (0, 0, 0.118), m=core, name='core')
+    for i in range(3):
+        a = R(-90 + i * 120)
+        ca, sa = math.cos(a), math.sin(a)
+        pts = [(0.028, 0.092), (0.052, 0.118), (0.046, 0.15), (0.022, 0.168)]
+        radii = (0.0085, 0.0075, 0.006, 0.0035)
+        for k in range(3):
+            a3 = (ca * pts[k][0], sa * pts[k][0], pts[k][1])
+            b3 = (ca * pts[k + 1][0], sa * pts[k + 1][0], pts[k + 1][1])
+            rod(root, a3, b3, radii[k], m=shell, r2=radii[k + 1], name=f'prong{i}_{k}')
+            if k:
+                ball(root, radii[k], a3, m=shell, name=f'prong{i}_joint{k}')
+        ball(root, 0.0055, (ca * pts[-1][0], sa * pts[-1][0], pts[-1][1]), m=glow, name=f'prong_tip{i}')
+    point_light('device_glow', root, (0, -0.08, 0.12), 0.25, (0.5, 1.0, 0.3), radius=0.03)
+
+
+def screen_mats():
+    screen = mat('crt_green', (0.02, 0.14, 0.05), 0.0, 0.15, emit=(0.06, 0.5, 0.16), strength=1.5)
+    text = mat('crt_green_text', (0.5, 1.0, 0.55), 0.0, 0.3, emit=(0.45, 1.0, 0.5), strength=4.0)
+    return screen, text
+
+
+def build_terminal_console(root):
+    """A standing computer console: a steel cabinet with lamps and vents, a sloping keyboard, a green CRT."""
+    steel = mat('console_steel', (0.2, 0.23, 0.25), 0.55, 0.42)
+    steel_dark = mat('console_steel_dark', (0.07, 0.08, 0.09), 0.5, 0.5)
+    keys = mat('console_keys', (0.55, 0.53, 0.47), 0.0, 0.5)
+    keys_dark = mat('console_keys_dark', (0.3, 0.29, 0.26), 0.0, 0.55)
+    screen, text = screen_mats()
+    W, D, H = 0.42, 0.26, 0.38
+    box(root, (W - 0.03, D - 0.03, 0.03), (0, 0.02, 0.015), m=steel_dark, bev=0.003, name='plinth')
+    box(root, (W, D, H - 0.03), (0, 0.02, 0.03 + (H - 0.03) / 2), m=steel, bev=0.008, name='cabinet')
+    fy = 0.02 - D / 2 - 0.002
+    for i in range(5):
+        box(root, (0.22, 0.006, 0.01), (-0.04, fy, 0.08 + i * 0.024), m=steel_dark, bev=0, name=f'vent{i}')
+    box(root, (0.1, 0.006, 0.12), (0.13, fy, 0.15), m=steel_dark, bev=0.002, name='door')
+    box(root, (0.012, 0.01, 0.03), (0.095, fy - 0.004, 0.15), m=chrome_mat(), bev=0.003, name='door_handle')
+    for i, c in enumerate(((1.0, 0.1, 0.05), (1.0, 0.6, 0.05), (0.15, 1.0, 0.25), (0.15, 1.0, 0.25))):
+        lm = mat(f'console_lamp{i}', c, 0.0, 0.3, emit=c, strength=1.8)
+        cyl(root, 0.014, 0.008, (-0.15 + i * 0.038, fy - 0.003, 0.3), m=lm, seg=12, name=f'lamp{i}')
+    box(root, (0.08, 0.006, 0.025), (0.12, fy, 0.3), m=steel_dark, bev=0.002, name='plate')
+    # The keyboard shelf, sloping up towards the screen.
+    deck = empty('deck', root, (0, 0.02 - D / 2 - 0.06, H + 0.012), (14, 0, 0))
+    box(deck, (W - 0.02, 0.17, 0.024), (0, 0.06, 0), m=steel, bev=0.006, name='deck')
+    box(deck, (W - 0.09, 0.11, 0.008), (0, 0.055, 0.015), m=keys_dark, bev=0.002, name='keyboard')
+    for r in range(4):
+        box(deck, (W - 0.1 - (0.02 if r == 3 else 0), 0.016, 0.006), (0, 0.016 + r * 0.026, 0.021), m=keys, bev=0.002, name=f'keys{r}')
+    # The monitor on top: a deep CRT with a tapering back.
+    mon = empty('monitor', root, (0, 0.06, H + 0.01))
+    box(mon, (0.34, 0.12, 0.28), (0, -0.04, 0.14), m=steel, bev=0.015, name='bezel')
+    flat(cyl(mon, 0.2, 0.14, (0, 0.09, 0.14), (0, 45, 0), steel_dark, r2=0.1, seg=4, axis='Y', name='hood'))
+    box(mon, (0.28, 0.008, 0.21), (0, -0.101, 0.15), m=steel_dark, bev=0.004, name='frame')
+    box(mon, (0.25, 0.006, 0.18), (0, -0.106, 0.15), m=screen, bev=0.006, name='screen')
+    writing(mon, -0.105, 0.215, 0.2, 6, 0.024, 0.011, text, 91, depth=-0.109, upright=True, words=(0.02, 0.06), gap=(0.012, 0.018), last=0.3, name='text')
+    point_light('screen_glow', mon, (0, -0.25, 0.1), 0.5, (0.3, 1.0, 0.45), radius=0.08)
+
+
+def build_wall_terminal(root):
+    """A computer screen panel on the wall: a steel frame, a green screen with lines of text, keys, a lamp."""
+    frame = mat('terminal_frame', (0.25, 0.26, 0.27), 0.7, 0.38)
+    bezel = mat('terminal_bezel', (0.035, 0.038, 0.042), 0.2, 0.6)
+    keys = mat('terminal_keys', (0.5, 0.49, 0.45), 0.0, 0.5)
+    screen, text = screen_mats()
+    W, H = 0.42, 0.34
+    box(root, (W, 0.03, H), (0, 0, 0), m=frame, bev=0.012, name='frame')
+    for x in (-W / 2 + 0.02, W / 2 - 0.02):
+        for z in (-H / 2 + 0.02, H / 2 - 0.02):
+            cyl(root, 0.009, 0.008, (x, -0.017, z), m=GUNMETAL(), seg=10, name=f'screw{x}{z}', axis='Y')
+    box(root, (0.35, 0.012, 0.235), (0, -0.016, 0.032), m=bezel, bev=0.008, name='bezel')
+    box(root, (0.31, 0.006, 0.195), (0, -0.022, 0.032), m=screen, bev=0.004, name='screen')
+    writing(root, -0.135, 0.1, 0.27, 6, 0.027, 0.012, text, 7, depth=-0.025, upright=True, words=(0.018, 0.05), gap=(0.01, 0.016), last=0.25, name='text')
+    box(root, (0.014, 0.0012, 0.016), (-0.135 + 0.27 * 0.25 + 0.016, -0.0256, 0.1 - 5 * 0.027), m=text, bev=0, name='cursor')
+    for i in range(4):
+        box(root, (0.04, 0.012, 0.026), (-0.12 + i * 0.054, -0.019, -0.128), m=keys, bev=0.004, name=f'key{i}')
+    lamp(root, True, (0.16, -0.02, -0.128))
+    box(root, (0.16, 0.004, 0.012), (0, -0.016, H / 2 - 0.022), m=YELLOW(), bev=0.001, name='hazard')
+
+
+STORY_ITEMS = {
+    # id: (builder, family, turn about the vertical axis in degrees, camera elevation in degrees)
+    'doc_paper': (build_doc_paper, 'doc', 0, 42),
+    'doc_notebook': (build_doc_notebook, 'doc', -24, 38),
+    'doc_folder': (build_doc_folder, 'doc', 8, 42),
+    'doc_classified': (build_doc_classified, 'doc', -10, 42),
+    'doc_clipboard': (build_doc_clipboard, 'doc', 10, 42),
+    'doc_envelope': (build_doc_envelope, 'doc', -12, 42),
+    'doc_newspaper': (build_doc_newspaper, 'doc', 14, 42),
+    'doc_recorder': (build_doc_recorder, 'doc', -18, 36),
+    'doc_tablet': (build_doc_tablet, 'doc', 12, 42),
+    'artifact_idol': (build_artifact_idol, 'artifact', -14, 14),
+    'artifact_orb': (build_artifact_orb, 'artifact', 0, 14),
+    'artifact_crystal': (build_artifact_crystal, 'artifact', 0, 16),
+    'artifact_tablet': (build_artifact_tablet, 'artifact', -16, 12),
+    'artifact_skull': (build_artifact_skull, 'artifact', -14, 16),
+    'artifact_amulet': (build_artifact_amulet, 'artifact', 0, 46),
+    'artifact_chip': (build_artifact_chip, 'artifact', 24, 40),
+    'artifact_device': (build_artifact_device, 'artifact', 0, 18),
+}
+STORY_WALL = {'wall_terminal': build_wall_terminal}
+STORY_DECOR = {'terminal_console': (build_terminal_console, -24, 12)}
+FAMILIES = {
+    # Words that pick a whole family: npm run art:models -- doc (or artifact, terminal)
+    'doc': ('doc', 'docs', 'document', 'documents'),
+    'artifact': ('artifact', 'artifacts'),
+    'terminal': ('terminal', 'terminals'),
+}
+
+
+def wanted(item_id, family):
+    """No list given, the item's own id, or a word for its family."""
+    return not ONLY or item_id in ONLY or any(w in ONLY for w in FAMILIES[family])
+
+
 # --------------------------------------------------------------------- main
 
 
@@ -1373,6 +2037,15 @@ def main():
         if ONLY and did not in ONLY and 'deco' not in ONLY and 'decor' not in ONLY:
             continue
         render_decor(did, meta['decor'])
+    for sid, (build, family, turn, elev) in STORY_ITEMS.items():
+        if wanted(sid, family):
+            shoot_pickup(sid, meta['pickups'], build, (0, 0, 0), (0, 0, turn), elev)
+    for wid, build in STORY_WALL.items():
+        if wanted(wid, 'terminal'):
+            render_wall_item(wid, meta['wall'], build)
+    for did, spec in STORY_DECOR.items():
+        if wanted(did, 'terminal'):
+            render_decor(did, meta['decor'], spec)
     meta_path = os.path.join(OUT, 'renders.json')
     old = {}
     if os.path.exists(meta_path):

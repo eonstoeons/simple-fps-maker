@@ -156,6 +156,37 @@ models, asset libraries, reference images or AI generation. MIT, like the rest.
 | deco_pillar | Pillar | yes |
 | deco_bones | Pile of bones | no |
 
+## Documents, artifacts and terminals (src/assets/builtin/sprites/doc_*.png, artifact_*.png, terminal_console.png, wall_terminal.png)
+
+All 19 are **original**, made like the decorations: built from simple shapes by our script
+`tools/art/models.py` (boxes, cylinders, spheres and flat outlines, with our own materials),
+rendered in Blender, then turned into 64 × 64 pixel art by `tools/art/sprites.py`. The
+handwriting, print, stamps, screen text and glyphs are made-up marks that cannot be read;
+nothing copies a real document, newspaper, agency, logo or writing system. No downloaded
+models, textures, asset libraries, reference images or AI generation. MIT, like the rest.
+
+| ID | Name | Kind |
+| --- | --- | --- |
+| doc_paper | Handwritten note | document |
+| doc_notebook | Leather journal | document |
+| doc_folder | Folder | document |
+| doc_classified | Classified file | document |
+| doc_clipboard | Medical record | document |
+| doc_envelope | Sealed letter | document |
+| doc_newspaper | Newspaper | document |
+| doc_recorder | Tape recorder | document |
+| doc_tablet | Data pad | document |
+| artifact_idol | Golden idol | artifact |
+| artifact_orb | Glowing orb | artifact |
+| artifact_crystal | Violet crystal | artifact |
+| artifact_tablet | Stone tablet | artifact |
+| artifact_skull | Horned skull | artifact |
+| artifact_amulet | Amulet | artifact |
+| artifact_chip | Data chip | artifact |
+| artifact_device | Alien device | artifact |
+| terminal_console | Computer console (stands on the floor, solid) | terminal |
+| wall_terminal | Wall terminal | wall |
+
 ## Fonts (bundled in the editor, via the @fontsource packages)
 
 | Font | Licence |

@@ -1,8 +1,12 @@
 # The Android shell: a tiny WebView app that every "Android app (.apk)" export
 # starts from. Built here, on GitHub's machines, so nobody needs Java or the
 # Android SDK on their own computer. The built shell is committed to the repo
-# as src/export/android/shell.apk (download the "shell-apk" artifact with
-# `gh run download`).
+# as src/export/apk/shell.apk (download the "shell-apk" artifact with
+# `gh run download <run id> -n shell-apk -D src/export/apk`).
+#
+# The other jobs check the browser side: the TypeScript packer builds and
+# signs a test game from the committed shell, Android's own tools verify it,
+# and an emulator installs and opens it.
 name: Android shell
 
 on:
@@ -10,6 +14,7 @@ on:
     branches: [apk-export]
     paths:
       - 'android-shell/**'
+      - 'src/export/apk/**'
       - '.github/workflows/android-shell.yml'
   workflow_dispatch:
 
@@ -50,3 +55,90 @@ jobs:
           name: shell-apk
           path: shell.apk
           if-no-files-found: error
+
+  packer:
+    name: Pack and sign a test game in TypeScript, check it with apksigner and aapt2
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - run: npm ci
+
+      - name: Build the test APK with src/export/apk (from the committed shell)
+        env:
+          SFM_APK_OUT: ${{ github.workspace }}/out/test-game.apk
+        run: npx vitest run src/export/apk
+
+      - name: apksigner verify
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          echo "build-tools: $BT"
+          "$BT/apksigner" verify --verbose --print-certs out/test-game.apk | tee out/apksigner.txt
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" out/apksigner.txt
+
+      - name: aapt2 dump badging
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$BT/aapt2" dump badging out/test-game.apk | tee out/badging.txt
+          grep -q "package: name='com.example.sfmapktest' versionCode='42' versionName='1.2.3'" out/badging.txt
+          grep -q "application-label:'APK Test Game'" out/badging.txt
+          grep -q "launchable-activity: name='org.simplefpsmaker.shell.MainActivity'" out/badging.txt
+          "$BT/aapt2" dump xmltree --file AndroidManifest.xml out/test-game.apk
+
+      - name: zipalign check
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$BT/zipalign" -c -v 4 out/test-game.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-game-apk
+          path: out/
+          if-no-files-found: error
+
+  emulator:
+    name: Install and open the test APK on an emulator
+    needs: packer
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-game-apk
+          path: out
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash android-shell/ci/emulator-check.sh out/test-game.apk com.example.sfmapktest org.simplefpsmaker.shell.MainActivity
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-screen
+          path: emulator-screen.png
+          if-no-files-found: ignore

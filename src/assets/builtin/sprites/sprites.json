@@ -2186,6 +2186,416 @@
   "fx_zap2": {
    "name": "Zap 3",
    "kind": "effect"
+  },
+  "pickup_shortbow": {
+   "name": "Shortbow",
+   "kind": "pickup",
+   "box": [
+    9,
+    47,
+    47,
+    17
+   ],
+   "packs": [
+    "prehistoric",
+    "medieval",
+    "ancient"
+   ],
+   "tags": [
+    "bow",
+    "wood",
+    "simple",
+    "small"
+   ]
+  },
+  "pickup_longbow": {
+   "name": "Longbow",
+   "kind": "pickup",
+   "box": [
+    0,
+    43,
+    63,
+    21
+   ],
+   "packs": [
+    "medieval",
+    "ancient"
+   ],
+   "tags": [
+    "bow",
+    "yew",
+    "long",
+    "wood"
+   ]
+  },
+  "pickup_recurve": {
+   "name": "Recurve bow",
+   "kind": "pickup",
+   "box": [
+    4,
+    44,
+    56,
+    20
+   ],
+   "packs": [
+    "ancient",
+    "medieval",
+    "hunting"
+   ],
+   "tags": [
+    "bow",
+    "recurve",
+    "laminated",
+    "wood"
+   ]
+  },
+  "pickup_compound": {
+   "name": "Compound bow",
+   "kind": "pickup",
+   "box": [
+    5,
+    18,
+    53,
+    46
+   ],
+   "packs": [
+    "hunting"
+   ],
+   "tags": [
+    "bow",
+    "compound",
+    "modern",
+    "cams",
+    "sights"
+   ]
+  },
+  "pickup_huntbow": {
+   "name": "Hunting bow",
+   "kind": "pickup",
+   "box": [
+    4,
+    45,
+    56,
+    19
+   ],
+   "packs": [
+    "hunting"
+   ],
+   "tags": [
+    "bow",
+    "traditional",
+    "leather",
+    "camo"
+   ]
+  },
+  "pickup_fantasybow": {
+   "name": "Fantasy bow",
+   "kind": "pickup",
+   "box": [
+    3,
+    40,
+    58,
+    24
+   ],
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "bow",
+    "magic",
+    "glow",
+    "runes",
+    "elven"
+   ]
+  },
+  "pickup_crudebow": {
+   "name": "Improvised bow",
+   "kind": "pickup",
+   "box": [
+    5,
+    44,
+    53,
+    19
+   ],
+   "packs": [
+    "postapoc",
+    "prehistoric"
+   ],
+   "tags": [
+    "bow",
+    "scrap",
+    "pipe",
+    "tape",
+    "improvised"
+   ]
+  },
+  "pickup_crossbow": {
+   "name": "Crossbow",
+   "kind": "pickup",
+   "box": [
+    4,
+    4,
+    56,
+    60
+   ],
+   "packs": [
+    "medieval",
+    "hunting"
+   ],
+   "tags": [
+    "crossbow",
+    "wood",
+    "steel"
+   ]
+  },
+  "pickup_heavyxbow": {
+   "name": "Heavy crossbow",
+   "kind": "pickup",
+   "box": [
+    2,
+    0,
+    60,
+    64
+   ],
+   "packs": [
+    "medieval"
+   ],
+   "tags": [
+    "crossbow",
+    "heavy",
+    "crank",
+    "cranequin",
+    "steel"
+   ]
+  },
+  "pickup_repeater": {
+   "name": "Repeating crossbow",
+   "kind": "pickup",
+   "box": [
+    4,
+    5,
+    56,
+    59
+   ],
+   "packs": [
+    "ancient",
+    "medieval"
+   ],
+   "tags": [
+    "crossbow",
+    "repeating",
+    "magazine",
+    "lever"
+   ]
+  },
+  "pickup_handxbow": {
+   "name": "Compact crossbow",
+   "kind": "pickup",
+   "box": [
+    14,
+    18,
+    35,
+    46
+   ],
+   "packs": [
+    "hunting",
+    "fantasy"
+   ],
+   "tags": [
+    "crossbow",
+    "pistol",
+    "small",
+    "one-handed"
+   ]
+  },
+  "pickup_medievalxbow": {
+   "name": "Medieval crossbow",
+   "kind": "pickup",
+   "box": [
+    1,
+    0,
+    61,
+    64
+   ],
+   "packs": [
+    "medieval"
+   ],
+   "tags": [
+    "crossbow",
+    "stirrup",
+    "decorated",
+    "wood"
+   ]
+  },
+  "pickup_huntxbow": {
+   "name": "Hunting crossbow",
+   "kind": "pickup",
+   "box": [
+    4,
+    4,
+    56,
+    60
+   ],
+   "packs": [
+    "hunting"
+   ],
+   "tags": [
+    "crossbow",
+    "modern",
+    "scope",
+    "cams"
+   ]
+  },
+  "pickup_fantasyxbow": {
+   "name": "Fantasy crossbow",
+   "kind": "pickup",
+   "box": [
+    3,
+    5,
+    58,
+    59
+   ],
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "crossbow",
+    "magic",
+    "glow",
+    "runes",
+    "ornate"
+   ]
+  },
+  "pickup_crudexbow": {
+   "name": "Improvised crossbow",
+   "kind": "pickup",
+   "box": [
+    4,
+    7,
+    56,
+    57
+   ],
+   "packs": [
+    "postapoc"
+   ],
+   "tags": [
+    "crossbow",
+    "scrap",
+    "leaf spring",
+    "improvised"
+   ]
+  },
+  "ammo_arrows": {
+   "name": "Arrows",
+   "kind": "pickup",
+   "box": [
+    9,
+    49,
+    46,
+    15
+   ],
+   "packs": [
+    "medieval",
+    "fantasy",
+    "prehistoric",
+    "ancient",
+    "hunting",
+    "postapoc"
+   ],
+   "tags": [
+    "ammo",
+    "arrows",
+    "quiver"
+   ]
+  },
+  "ammo_bolts": {
+   "name": "Bolts",
+   "kind": "pickup",
+   "box": [
+    13,
+    50,
+    36,
+    14
+   ],
+   "packs": [
+    "medieval",
+    "fantasy",
+    "prehistoric",
+    "ancient",
+    "hunting",
+    "postapoc"
+   ],
+   "tags": [
+    "ammo",
+    "bolts",
+    "crossbow"
+   ]
+  },
+  "fx_arrow_stuck": {
+   "name": "Arrow (stuck)",
+   "kind": "pickup",
+   "box": [
+    18,
+    31,
+    28,
+    33
+   ],
+   "packs": [
+    "medieval",
+    "fantasy",
+    "prehistoric",
+    "ancient",
+    "hunting",
+    "postapoc"
+   ],
+   "tags": [
+    "ammo",
+    "arrow",
+    "recoverable"
+   ]
+  },
+  "fx_quarrel_stuck": {
+   "name": "Bolt (stuck)",
+   "kind": "pickup",
+   "box": [
+    21,
+    44,
+    22,
+    20
+   ],
+   "packs": [
+    "medieval",
+    "fantasy",
+    "prehistoric",
+    "ancient",
+    "hunting",
+    "postapoc"
+   ],
+   "tags": [
+    "ammo",
+    "bolt",
+    "recoverable"
+   ]
+  },
+  "fx_arrow": {
+   "name": "Arrow",
+   "kind": "effect"
+  },
+  "fx_quarrel": {
+   "name": "Crossbow bolt",
+   "kind": "effect"
+  },
+  "fx_splinter0": {
+   "name": "Wood splinters 1",
+   "kind": "effect"
+  },
+  "fx_splinter1": {
+   "name": "Wood splinters 2",
+   "kind": "effect"
+  },
+  "fx_splinter2": {
+   "name": "Wood splinters 3",
+   "kind": "effect"
   }
  }
 }

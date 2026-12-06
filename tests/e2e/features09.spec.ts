@@ -18,7 +18,8 @@ const state = (page: Page) => page.evaluate(() => window.sfm.play.state()!);
 /** An empty project with one long room: inside is x 5…22, y 5…12. The start is at (6, 8) facing east. */
 async function arena(page: Page, name: string, setup?: () => void): Promise<void> {
   await page.goto('/');
-  await expect(page.getByTestId('home')).toBeVisible();
+  // The app opens on the home screen, or (a second time) on the project used last.
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
   await page.evaluate(async (name) => {
     const sfm = window.sfm;
     await sfm.newProject(name, 'empty');

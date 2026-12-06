@@ -14,7 +14,7 @@ import { ZipError, createZip, readZip, type ZipEntry } from './zip';
 
 export const PACKAGE_EXTENSION = '.sfm';
 export const PACKAGE_KIND = 'simple-fps-maker/package';
-export const APP_VERSION = '0.8.0-alpha.prototype';
+export const APP_VERSION = '0.9.0-alpha.prototype';
 
 export interface PackageManifest {
   kind: typeof PACKAGE_KIND;

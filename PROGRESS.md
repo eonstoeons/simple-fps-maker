@@ -51,6 +51,10 @@ arrows up again, scopes, editor settings, saving and exporting, tests).
   room** in their own colour.
 - **Library:** theme pack buttons on the textures and decorations, search by kind ("metal",
   "hospital"), a "Recently used" row, and the weapons in three groups.
+- **Pictures for all 15 bows and crossbows** in the hands (idle, drawing, full draw, release
+  and aim for bows; idle, firing, two reload pictures, aim and aim-firing for crossbows),
+  on the floor as pickups, and for arrows and bolts in flight, stuck where they land, the
+  quiver and the bundle of bolts, and splinters when they break.
 - Scripts can do all of it (API version 7): see docs/MAP_SCRIPTING.md.
 
 ### Tested
@@ -67,6 +71,9 @@ arrows up again, scopes, editor settings, saving and exporting, tests).
   and recently used; settings kept after saving; a brazier lights a dark room; a project
   with the new things saved, opened again, exported and played as a web page.
 - The older tests still pass, with their counts updated for the bigger library.
+- Every bow and crossbow was looked at in the game (screenshots of each picture in the
+  hands, the pickups on the floor, an arrow in flight), and the new manual pictures were
+  taken from the game and checked.
 
 ### Not done yet / limits
 
@@ -81,6 +88,13 @@ arrows up again, scopes, editor settings, saving and exporting, tests).
 - The bow and crossbow numbers were set by hand, not tuned by playing.
 - Some new pictures are weaker than the rest at game size (the Hellhound seen from the
   front, the Heavy gunner's gun from the front, the weapon rack, the body bag).
+- Bow and crossbow pictures: the bows look alike when aimed (seen nearly edge-on), the
+  crossbow reload arms are big on screen (most of all the repeater and the compact
+  crossbow), the repeater's magazine sits in the middle of its aim view, and the hunting
+  crossbow's scope reticle is thin.
+- The app file is now about 8.7 MB (5.3 MB before the bow pictures). It still opens
+  offline from one file; making the pictures smaller is on the list for the "easy and
+  fast" round.
 
 ### Questions for the owner
 

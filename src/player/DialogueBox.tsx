@@ -90,7 +90,7 @@ export function DialogueBox({
   // Over the action: go on by itself once the line is typed, said and read.
   const said = full && !speaking;
   useEffect(() => {
-    if (view.holds || !said) return;
+    if (view.holds || view.remote || !said) return;
     const t = setTimeout(onNext, readTime(text) * 1000 * 0.6);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -172,8 +172,9 @@ export function DialogueBox({
             {view.choices.map((c, i) => (
               <li key={i}>
                 <button
-                  className={`dlg-choice${pick === i ? ' on' : ''}`}
+                  className={`dlg-choice${pick === i && !view.remote ? ' on' : ''}`}
                   data-testid={`dialogue-choice-${i}`}
+                  disabled={view.remote}
                   onMouseEnter={() => setPick(i)}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -184,6 +185,11 @@ export function DialogueBox({
                 </button>
               </li>
             ))}
+            {view.remote && (
+              <li className="dlg-host-picks" data-testid="dialogue-host-picks">
+                The host answers.
+              </li>
+            )}
           </ol>
         )}
       </div>

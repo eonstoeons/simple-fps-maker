@@ -42,6 +42,9 @@ tab, saving in projects and exports, `window.sfm` commands, and a real browser t
   9), in [docs/SFM_API.md](docs/SFM_API.md). Manual section 21. A worked example:
   `npm run map:dialogue` (tools/dialogue-demo.mjs).
 - The map checker counts a switch-only door that an event opens as openable.
+- Online co-op: dialogues never stop the game; the host's game sends every line to the
+  other players (read-only, read aloud on their computers too) and the host answers
+  choices. Tested with two browsers in `multiplayer.spec.ts`.
 
 ### Tested
 

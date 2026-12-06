@@ -270,10 +270,16 @@ test('online co-op: the guest’s shots kill the host’s enemy, and the guest r
   test.setTimeout(180_000);
   const errors = collectErrors(page);
   await arena(page, 'Coop host');
-  await page.evaluate(() => {
+  const dlg = await page.evaluate(() => {
     const sfm = window.sfm;
     sfm.placeThing(20, 6, 'enemy_zombie', { angle: 180 });
     sfm.placeThing(23, 15, 'exit');
+    // A dialogue that would pause a game on one computer.
+    const d = sfm.addDialogue('Radio');
+    const ask = sfm.addLine(d, 'Base here. Ready?');
+    const go = sfm.addLine(d, 'Then go.', { next: 'end' });
+    sfm.addChoice(d, ask, 'Ready', { goto: go });
+    return d;
   });
   await openMultiplayer(page, 'Hosty');
   await page.getByTestId('mp-host-menu').click();
@@ -306,6 +312,26 @@ test('online co-op: the guest’s shots kill the host’s enemy, and the guest r
   const h = (await info(page))!;
   const [a, b] = h.fighters;
   expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(4);
+
+  // A dialogue on the host: everyone sees it, the game does not stop, and the host answers.
+  expect(await page.evaluate((d) => window.sfm.play.talk(d), dlg)).toBe(true);
+  expect(await guest.evaluate((d) => window.sfm.play.talk(d), dlg)).toBe(false);
+  await expect(guest.getByTestId('dialogue-text')).toHaveText('Base here. Ready?', { timeout: 10_000 });
+  await expect(guest.getByTestId('dialogue-choice-0')).toBeDisabled();
+  await expect(guest.getByTestId('dialogue-host-picks')).toBeVisible();
+  // The host can still move while the line is up.
+  const moved = await page.evaluate(() => {
+    const p = window.sfm.play;
+    const a = p.state()!;
+    const b = p.simulate({ strafe: 1 }, 0.4);
+    return Math.hypot(b.x - a.x, b.y - a.y);
+  });
+  expect(moved).toBeGreaterThan(0.3);
+  expect(await page.evaluate(() => window.sfm.play.choose(0))).toBe(true);
+  await expect(guest.getByTestId('dialogue-text')).toHaveText('Then go.', { timeout: 10_000 });
+  await page.evaluate(() => window.sfm.play.dialogueNext());
+  await expect(guest.getByTestId('dialogue')).toBeHidden({ timeout: 10_000 });
+  await expect(page.getByTestId('dialogue')).toBeHidden();
 
   // The guest walks up to the zombie and shoots it: the host's game counts it dead.
   await page.evaluate(() => window.sfm.play.teleport(6.5, 10.5));

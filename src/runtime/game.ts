@@ -847,6 +847,8 @@ export class Game {
   onStory: (id: string) => void = () => {};
   /** A dialogue line appeared, changed or the dialogue ended (null). */
   onDialogue: (view: DialogueView | null) => void = () => {};
+  /** Online, on another player's computer: the host's dialogue line on screen. */
+  private remoteTalk: DialogueView | null = null;
   /** Dialogues being said and waiting. */
   readonly talk: Talk;
   /** Flags that are on (set by dialogues and events; carried to the next map). */
@@ -983,7 +985,12 @@ export class Game {
         setFlag: (f, on) => this.setFlag(f, on),
         act: (a) => this.act(a),
       },
-      (v) => this.onDialogue(v),
+      (v) => {
+        this.onDialogue(v);
+        // Online, everyone sees and hears the host's dialogues.
+        if (this.net?.role === 'host') this.net.event({ k: 'talk', v });
+      },
+      () => this.net !== null,
     );
     this.startFlags = [...(options.carry?.flags ?? [])];
     for (const f of this.startFlags) this.flags.add(f);
@@ -1779,8 +1786,8 @@ export class Game {
 
   private tick(dt: number): void {
     if (this.finished) return;
-    // A dialogue that pauses the game (or waits for a choice) holds everything.
-    if (this.talk.holds) {
+    // A dialogue that pauses the game (or waits for a choice) holds everything (never online).
+    if (this.talk.holds && !this.net) {
       this.look.x = 0;
       this.look.y = 0;
       this.useQueued = false;
@@ -2013,7 +2020,8 @@ export class Game {
 
   /** Start a dialogue by id (events, people, scripts). False if there is no such dialogue, or in a match. */
   startDialogue(id: string): boolean {
-    if (this.match && this.match.mode !== 'coop') return false;
+    // Online, the host's game runs the story; other players see its dialogues.
+    if ((this.match && this.match.mode !== 'coop') || this.isGuest) return false;
     return this.talk.start(id);
   }
 
@@ -5546,6 +5554,10 @@ export class Game {
       case 'msg':
         if (ev.text) this.onAnnounce(ev.text);
         return;
+      case 'talk':
+        this.remoteTalk = ev.v ? { ...ev.v, holds: false, pause: false, remote: true } : null;
+        this.onDialogue(this.remoteTalk);
+        return;
       case 'revive':
         this.respawnLocal();
         return;
@@ -5883,7 +5895,7 @@ export class Game {
         read: [...this.readThings],
         collected: [...this.collected],
         cutscene: this.storyRunner.cutscene?.name ?? null,
-        dialogue: this.talk.view(),
+        dialogue: this.talk.view() ?? this.remoteTalk,
         flags: [...this.flags].sort(),
         hidden: [...this.hiddenThings.keys()],
         darkness: this.ambient ?? this.level.environment.ambientLight,

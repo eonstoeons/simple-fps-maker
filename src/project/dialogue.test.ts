@@ -203,6 +203,25 @@ describe('talk in the game', () => {
     expect(t.log.map((l) => l.text)).toEqual(['Hello. Will you help?', 'Then you are on your own.', 'Later']);
   });
 
+  it('never holds an online game, except for the host to answer', () => {
+    const { d } = branching();
+    const plain = newDialogue('Plain', { lines: [newLine({ text: 'Hi' })] });
+    const t = new Talk(
+      () => ({ ...emptyStory(), dialogues: [plain, d] }),
+      world().w,
+      () => {},
+      () => true,
+    );
+    t.start(plain.id);
+    expect(t.holds).toBe(false);
+    expect(t.view()?.pause).toBe(false);
+    t.next();
+    t.start(d.id);
+    expect(t.holds).toBe(true); // choices: the host answers
+    t.choose(0);
+    expect(t.holds).toBe(false);
+  });
+
   it('skips only when allowed', () => {
     const d = newDialogue('Must hear', { lines: [newLine({ text: 'Listen' })], skippable: false });
     const t = new Talk(

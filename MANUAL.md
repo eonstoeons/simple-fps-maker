@@ -701,6 +701,7 @@ In the game, hold **Tab** for the scores; **M** opens the map. After dying, pres
 - The host's computer runs the enemies, doors, lifts and items. If the host leaves, the game ends for everyone. Keep the host's game window open and in front.
 - Players cannot join a map that has already started; they join for the next one.
 - In co-op, cutscenes are skipped and the map's events run on the host's computer. Notes, computers and artifacts open for the player who uses them.
+- In online co-op, dialogues show (and are read aloud) for everyone, but the game never stops for them: lines go on by themselves, and the host answers choices. Dialogues don't play in deathmatch, team deathmatch or horde.
 - Everyone needs a game made with Simple FPS Maker 0.8 or newer.
 
 ---

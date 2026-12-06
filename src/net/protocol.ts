@@ -17,6 +17,7 @@
  * Messages are small JSON objects; numbers are rounded to keep them short.
  */
 import type { MatchStatus } from '../runtime/match';
+import type { DialogueView } from '../runtime/talk';
 import type { KeyColor, ThingType, WeaponId } from '../project/types';
 
 /** Raised when the messages change in a way older copies of the game would not understand. */
@@ -85,6 +86,8 @@ export type NetEvent =
   | { k: 'show'; id: string }
   | { k: 'key'; color: KeyColor }
   | { k: 'msg'; text: string }
+  /** The dialogue line on the host's screen (null: it ended). */
+  | { k: 'talk'; v: DialogueView | null }
   | { k: 'revive' }
   | { k: 'finish' }
   | { k: 'over'; status: MatchStatus };

@@ -6623,3 +6623,12 @@ body.sfm-player {
   width: 140px;
   flex: none;
 }
+.dlg-choice:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.dlg-host-picks {
+  padding: 2px 10px;
+  font: 600 calc(var(--dlg-size) * 0.75) var(--ui);
+  opacity: 0.7;
+}

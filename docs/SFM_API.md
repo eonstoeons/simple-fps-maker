@@ -160,5 +160,10 @@ Its props are:
 | `play.voices()` | What was read aloud or played: `{ kind, text, voice, pitch, rate, radio }` |
 | `play.state().story.flags` | The flags that are on |
 
+Online co-op games never stop for a dialogue: the host's game sends each line to
+every player, lines go on by themselves, and only the host answers choices
+(`play.talk` returns false on the other players' computers). Dialogues do not play
+in deathmatch, team deathmatch or horde.
+
 Players choose subtitles (on by default), text size and text speed in the pause
 menu. With subtitles off, a spoken line shows who is talking, not the words.

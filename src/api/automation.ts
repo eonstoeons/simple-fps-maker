@@ -102,6 +102,8 @@ import { AIM_STYLES } from '../project/aiming';
 import { SKIES } from '../project/skies';
 import { DEFAULT_TEXTURES } from '../project/defaults';
 import { cannotAddFloor } from '../project/maps';
+import { MOODS, MUSIC_GENRES, MUSIC_LIBRARY, cleanRecipe, variation, type GenreId, type MoodId, type MusicRecipe } from '../music';
+import { isMadeMusic, libraryTrack } from '../project/music';
 import type { ToolId } from '../editor/types';
 import {
   areaCells,
@@ -239,6 +241,47 @@ const CAMPAIGN_KEYS = [
   'preview',
   'transitionMusic',
 ] as const;
+
+/** A tune's recipe from a built-in tune id or one of the project's made tunes. */
+function recipeOf(id: string, call: string): MusicRecipe {
+  const lib = libraryTrack(id);
+  if (lib) return structuredClone(lib.recipe);
+  const a = needProject().assets.find((x) => x.id === id);
+  if (isMadeMusic(a)) return structuredClone(a.recipe);
+  if (a) bad(`${call}: "${a.name}" is a sound file, not a tune made in the app, so it has no recipe to start from.`);
+  const ids = [
+    ...MUSIC_LIBRARY.map((t) => t.id),
+    ...needProject()
+      .assets.filter(isMadeMusic)
+      .map((x) => x.id),
+  ];
+  bad(`${call}: no tune "${id}".${didYouMean(id, ids)}`, 'sfm.musicLibrary() lists the built-in tunes; sfm.sounds() the project’s.');
+}
+
+/** Use music by id: a project sound or tune, or a built-in tune (added first, in the same undo step). */
+function withMusic(id: string | null, call: string, use: (assetId: string | null) => boolean): boolean {
+  if (id === null) return use(null);
+  const project = needProject();
+  const a = project.assets.find((x) => x.id === id);
+  if (a) {
+    if (a.kind !== 'sound' && a.kind !== 'music') bad(`${call}: "${a.name}" is a picture, not a sound or tune.`);
+    return use(id);
+  }
+  const lib = libraryTrack(id);
+  if (!lib) {
+    const ids = [...MUSIC_LIBRARY.map((t) => t.id), ...project.assets.filter((x) => x.kind === 'sound' || x.kind === 'music').map((x) => x.id)];
+    bad(`${call}: no sound or tune "${id}".${didYouMean(id, ids)}`, 'sfm.musicLibrary() lists the built-in tunes; sfm.sounds() the project’s.');
+  }
+  store.beginBatch(`Music: ${lib.name}`);
+  let ok = false;
+  try {
+    const added = store.addMadeMusic(lib.recipe, lib.name);
+    ok = !!added && use(added);
+    return ok;
+  } finally {
+    store.endBatch(ok);
+  }
+}
 
 const api = {
   /**
@@ -986,6 +1029,70 @@ const api = {
     const hands = normalizeHands({ ...cur, ...patch });
     store.updateGameSettings('Change the hands', (s) => ({ ...s, hands }));
     return clone(hands);
+  },
+  // --- music and sounds
+  /** The project's sounds and music: imported files, and tunes made in the app (a recipe, no file). */
+  sounds() {
+    return needProject()
+      .assets.filter((a) => a.kind === 'sound' || a.kind === 'music')
+      .map((a) => clone(a));
+  },
+  /** The built-in tunes, to use as they are or to start a tune from. */
+  musicLibrary() {
+    return MUSIC_LIBRARY.map((t) => ({
+      id: t.id,
+      name: t.name,
+      genre: t.recipe.genre,
+      mood: t.recipe.mood,
+      energy: Math.round(t.recipe.intensity * 100),
+      description: t.description,
+      tags: [...t.tags],
+    }));
+  },
+  /** The moods and styles makeMusic takes, each with what it sounds like. */
+  musicStyles() {
+    return { moods: clone([...MOODS]), genres: clone([...MUSIC_GENRES]) };
+  },
+  /**
+   * Make a tune and add it to the project's music (one undo step). Start from nothing, a built-in
+   * tune or one of the project's tunes (from), and set its mood, style, energy, tempo or seed.
+   * The same tune twice gives the one already there. Returns its id, for setMapMusic or setTitleMusic.
+   */
+  makeMusic(opts: { from?: string; mood?: MoodId; genre?: GenreId; energy?: number; tempo?: number; seed?: number; name?: string } = {}): string {
+    if (opts.energy !== undefined && (opts.energy < 0 || opts.energy > 100)) bad(`makeMusic: energy must be from 0 to 100, not ${opts.energy}.`);
+    if (opts.tempo !== undefined && (opts.tempo < 40 || opts.tempo > 220)) bad(`makeMusic: tempo must be from 40 to 220 beats a minute, not ${opts.tempo}.`);
+    const base: MusicRecipe =
+      opts.from !== undefined
+        ? recipeOf(opts.from, 'makeMusic')
+        : { v: 1, name: '', seed: Math.floor(Math.random() * 2147483646) + 1, mood: 'tense', genre: 'horror', intensity: 0.5 };
+    const mood = opts.mood ?? base.mood;
+    const genre = opts.genre ?? base.genre;
+    const recipe = cleanRecipe({
+      ...base,
+      mood,
+      genre,
+      ...(opts.energy !== undefined ? { intensity: opts.energy / 100 } : {}),
+      ...(opts.tempo !== undefined ? { tempo: opts.tempo } : {}),
+      ...(opts.seed !== undefined ? { seed: opts.seed } : {}),
+      name: opts.name?.trim() || base.name || `${MUSIC_GENRES.find((g) => g.id === genre)?.name} (${MOODS.find((m) => m.id === mood)?.name.toLowerCase()})`,
+    });
+    return store.addMadeMusic(recipe, recipe.name) ?? bad('makeMusic: open a project first.');
+  },
+  /** A new tune in the same style as a built-in tune or one of the project's tunes; n picks which (1, 2, 3…). Added like makeMusic. Returns its id. */
+  musicVariation(from: string, n = 1): string {
+    if (n < 1) bad(`musicVariation: n must be 1 or more, not ${n}.`);
+    const recipe = variation(recipeOf(from, 'musicVariation'), n);
+    return store.addMadeMusic(recipe, recipe.name) ?? bad('musicVariation: open a project first.');
+  },
+  /** The current map's music: one of the project's sounds or tunes (sfm.sounds()), a built-in tune id (added to the project first), or null for none. */
+  setMapMusic(id: string | null): boolean {
+    needLevel();
+    return withMusic(id, 'setMapMusic', (m) => store.setMusic(m));
+  },
+  /** The title screen's music, the same way as setMapMusic (a campaign's own title music wins in a campaign). */
+  setTitleMusic(id: string | null): boolean {
+    needProject();
+    return withMusic(id, 'setTitleMusic', (m) => store.setTitleMusic(m));
   },
   /** The project's own pictures (pixel art). */
   art() {

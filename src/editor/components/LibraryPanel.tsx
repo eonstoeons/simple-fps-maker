@@ -4,9 +4,28 @@
  * rename, download, delete, search, and copy from other projects.
  * Files can also be dropped onto the panel.
  */
-import { Clapperboard, Copy, Download, Film, ImageUp, Mic, Music2, Pause, Pencil, Play, Plus, Search, SlidersHorizontal, Square, Trash2, Upload } from 'lucide-react';
+import {
+  Clapperboard,
+  Copy,
+  Download,
+  Film,
+  ImageUp,
+  Mic,
+  Music,
+  Music2,
+  Pause,
+  Pencil,
+  Play,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  Square,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { useEffect, useState, type DragEvent } from 'react';
 import { AUDIO_TYPES, normalizeSheet } from '../../project/media';
+import { isMadeMusic } from '../../project/music';
 import { editInStudio, openStudio } from '../../studio/files';
 import type { AssetMeta } from '../../project/types';
 import { decodeImage, downloadCanvas } from '../art';
@@ -70,7 +89,8 @@ export function importSheet(): void {
   pickFiles('image/png,image/webp,image/gif,.json,application/json', true, async (files) => {
     const f = files.find((x) => !/\.json$/i.test(x.name));
     if (!f) {
-      if (files.length) store.openDialog({ kind: 'notice', title: 'Choose the picture too', message: 'Choose the sheet picture (PNG) together with its .json description.' });
+      if (files.length)
+        store.openDialog({ kind: 'notice', title: 'Choose the picture too', message: 'Choose the sheet picture (PNG) together with its .json description.' });
       return;
     }
     const img = await readPicture(f);
@@ -200,7 +220,8 @@ export function LibraryPanel() {
     else if (a.adjust) store.openDialog({ kind: 'adjust-texture', assetId: a.id });
     else openMaker({ art: a.kind as 'texture' | 'sprite', assetId: a.id });
   };
-  const editTip = (a: AssetMeta) => (a.studio ? 'Edit in the Animation studio' : a.sheet ? 'Edit frames and animations' : a.adjust ? 'Change the adjustments' : 'Edit in the pixel art maker');
+  const editTip = (a: AssetMeta) =>
+    a.studio ? 'Edit in the Animation studio' : a.sheet ? 'Edit frames and animations' : a.adjust ? 'Change the adjustments' : 'Edit in the pixel art maker';
   const pictureItems = (a: AssetMeta): MenuItem[] => [
     { label: 'Edit…', action: () => edit(a) },
     ...(a.kind === 'sprite' && !a.studio
@@ -216,7 +237,8 @@ export function LibraryPanel() {
   const soundItems = (a: AssetMeta): MenuItem[] => [
     { label: 'Listen', action: () => store.previewSound(a.id) },
     { label: 'Rename…', action: () => rename(a) },
-    { label: 'Download', action: () => downloadSound(a) },
+    // A tune made in the app has no file to download.
+    ...(isMadeMusic(a) ? [] : [{ label: 'Download', action: () => downloadSound(a) }]),
     { separator: true },
     { label: 'Delete…', danger: true, action: () => store.deleteArt(a.id) },
   ];
@@ -377,6 +399,14 @@ export function LibraryPanel() {
           <Upload size={14} /> Import sounds
         </button>
         <RecordButton />
+        <button
+          className="btn btn-small"
+          data-testid="lib-make-music"
+          data-tip="Listen to the built-in tunes, or make your own: no files needed"
+          onClick={() => store.openDialog({ kind: 'music' })}
+        >
+          <Music size={14} /> Make music
+        </button>
       </div>
       {sounds.length === 0 && (
         <p className="panel-note side-empty">
@@ -401,19 +431,23 @@ export function LibraryPanel() {
               <span className="art-row-text">
                 <span className="art-name">{a.name}</span>
                 <span className="art-meta">
-                  {formatDuration(a.duration)} · {usedText(a)}
+                  {isMadeMusic(a) ? 'Made in the app' : formatDuration(a.duration)} · {usedText(a)}
                 </span>
               </span>
               <SoundButton id={a.id} />
-              <button
-                className="icon-btn"
-                aria-label="Download"
-                data-tip="Download the sound file"
-                data-testid={`sound-download-${a.id}`}
-                onClick={() => downloadSound(a)}
-              >
-                <Download size={14} />
-              </button>
+              {isMadeMusic(a) ? (
+                <span className="icon-btn-space" />
+              ) : (
+                <button
+                  className="icon-btn"
+                  aria-label="Download"
+                  data-tip="Download the sound file"
+                  data-testid={`sound-download-${a.id}`}
+                  onClick={() => downloadSound(a)}
+                >
+                  <Download size={14} />
+                </button>
+              )}
               <button className="icon-btn" aria-label="Delete" data-tip="Delete" data-testid={`sound-delete-${a.id}`} onClick={() => store.deleteArt(a.id)}>
                 <Trash2 size={14} />
               </button>

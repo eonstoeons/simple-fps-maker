@@ -1,6 +1,6 @@
 /** Right panel: settings for whatever is selected, or for the map when nothing is. */
 import { SKIES, SKY_IDS, skyGradient } from '../../project/skies';
-import { ChevronRight, Flag, Pause, Play, Settings2, Trash2 } from 'lucide-react';
+import { ChevronRight, Flag, Music, Pause, Play, Settings2, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
   HAZARD_KINDS,
@@ -599,32 +599,50 @@ function LevelProps({ level, floor }: { level: Level; floor: Floor }) {
         <Field plain label="Rain" hint="Rain falls wherever the ceiling is open to the sky. Players can still turn it off in the game's pause menu.">
           <Toggle checked={env.rain} onChange={(rain) => store.setEnvironment({ rain })} label={env.rain ? 'On' : 'Off'} testId="prop-rain" />
         </Field>
-        <Field label="Music" hint="One of your sounds, played over and over while this map is played. Import sounds in My files.">
-          <div className="music-pick">
-            <select
-              className="select"
-              value={env.music ?? ''}
-              data-testid="prop-music"
-              onChange={(e) => {
-                if (e.target.value === '+import') {
-                  store.setSidebarTab('library');
-                  return;
-                }
-                store.setMusic(e.target.value || null);
-              }}
+        <Field
+          label="Music"
+          hint="Played over and over while this map is played. Pick one of the built-in tunes or make your own with Music…, or import a sound in My files."
+        >
+          <div className="music-field">
+            <div className="music-pick">
+              <select
+                className="select"
+                value={env.music ?? ''}
+                data-testid="prop-music"
+                onChange={(e) => {
+                  if (e.target.value === '+import') {
+                    store.setSidebarTab('library');
+                    return;
+                  }
+                  if (e.target.value === '+make') {
+                    store.openDialog({ kind: 'music' });
+                    return;
+                  }
+                  store.setMusic(e.target.value || null);
+                }}
+              >
+                <option value="">No music</option>
+                {project.assets
+                  .filter((a) => a.kind === 'sound' || a.kind === 'music')
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                {env.music && !project.assets.some((a) => a.id === env.music) && <option value={env.music}>Missing sound</option>}
+                <option value="+make">Pick or make a tune…</option>
+                <option value="+import">Import a sound…</option>
+              </select>
+              {env.music && project.assets.some((a) => a.id === env.music) && <MusicListen id={env.music} />}
+            </div>
+            <button
+              className="btn btn-small music-browse"
+              data-tip="Listen to the built-in tunes, or make your own"
+              data-testid="prop-music-browse"
+              onClick={() => store.openDialog({ kind: 'music' })}
             >
-              <option value="">No music</option>
-              {project.assets
-                .filter((a) => a.kind === 'sound' || a.kind === 'music')
-                .map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              {env.music && !project.assets.some((a) => a.id === env.music) && <option value={env.music}>Missing sound</option>}
-              <option value="+import">Import a sound…</option>
-            </select>
-            {env.music && project.assets.some((a) => a.id === env.music) && <MusicListen id={env.music} />}
+              <Music size={14} /> Music…
+            </button>
           </div>
         </Field>
         <Field label="Fog" hint="How quickly distant things fade into the fog colour.">

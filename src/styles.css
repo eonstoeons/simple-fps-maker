@@ -6997,3 +6997,276 @@ body.sfm-player {
 .gs-table.basics td:has(> .numbox) {
   display: none;
 }
+
+/* ================================================================ Music window (MusicDialog.tsx) */
+
+/* Atmosphere: the Music field's select and its "Music…" button. */
+.music-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+.music-field > .music-pick {
+  width: 100%;
+}
+
+/* What the open map and the title screen play now. */
+.music-now {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  padding: 4px 12px;
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-1);
+}
+.music-now-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 260px;
+  min-width: 0;
+  min-height: 28px;
+}
+.music-now-icon {
+  display: inline-grid;
+  color: var(--text-3);
+}
+.music-now-label {
+  flex: none;
+  color: var(--text-2);
+}
+.music-now-label::after {
+  content: ':';
+}
+.music-now-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+  color: var(--text);
+}
+.music-now-none {
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.music-now-change {
+  flex: none;
+  font-size: 12.5px;
+}
+
+/* Tabs on the left, the layers on the right. */
+.music-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.music-layers {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.music-layers-label {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+p.music-layers-note {
+  margin: 4px 0 10px;
+  font-size: 12.5px;
+  color: var(--text-3);
+  text-align: right;
+}
+
+/* Built-in tunes. */
+.music-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+}
+.music-search .text-input {
+  flex: 1;
+}
+.music-count {
+  flex: none;
+  min-width: 64px;
+  text-align: right;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.music-list {
+  margin-top: 10px;
+  height: max(220px, calc(100vh - 390px));
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.music-group + .music-group {
+  margin-top: 14px;
+}
+.music-group-head {
+  margin: 0 0 2px;
+  font: 800 13px/1.2 var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-2);
+}
+p.music-group-note {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-3);
+}
+.music-tunes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.music-tune {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 8px;
+  border-radius: 5px;
+  border-top: 1px solid var(--line);
+}
+.music-tune:hover {
+  background: var(--bg-3);
+}
+.music-tune.music-on {
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.music-tune-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.music-tune-name {
+  font-weight: 700;
+  color: var(--text);
+}
+.music-tune-desc {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--text-2);
+}
+.music-tune-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.music-listen.btn-small {
+  min-width: 98px;
+  justify-content: flex-start;
+}
+.music-listen:not(.btn-small) {
+  min-width: 116px;
+  justify-content: flex-start;
+}
+.music-use {
+  min-width: 118px;
+}
+.btn.music-on,
+.btn.music-on:disabled {
+  opacity: 1;
+  color: var(--accent-2);
+  background: var(--accent-soft);
+  border-color: rgba(242, 163, 58, 0.45);
+}
+.music-spin {
+  animation: music-spin 0.9s linear infinite;
+}
+@keyframes music-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+p.music-empty {
+  margin: 12px 0;
+  color: var(--text-2);
+}
+
+/* Make your own: as tall as the tune list, so the window keeps its size when the tab changes. */
+.music-maker {
+  min-height: calc(max(220px, calc(100vh - 390px)) + 42px);
+}
+p.music-intro {
+  margin: 0 0 12px;
+  color: var(--text-2);
+}
+.music-maker .field {
+  grid-template-columns: 70px 1fr;
+}
+.music-maker .field-control > .select {
+  max-width: 300px;
+}
+p.music-style-note {
+  margin: -4px 0 12px 78px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-3);
+}
+.music-energy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 460px;
+}
+.music-end {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.music-range {
+  flex: 1;
+  min-width: 80px;
+  accent-color: var(--accent);
+}
+.music-value {
+  flex: none;
+  font: 600 12px var(--mono);
+  color: var(--text-2);
+}
+.music-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 14px 78px;
+}
+.music-more {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.music-more summary {
+  margin-bottom: 10px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.music-more summary:hover {
+  color: var(--text);
+}
+.music-more:not([open]) summary {
+  margin-bottom: 0;
+}
+
+/* The footer: what just happened, then Done. */
+.music-note {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--good);
+}

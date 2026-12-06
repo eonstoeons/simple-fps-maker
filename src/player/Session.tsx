@@ -5,6 +5,7 @@
  * screens and cutscenes from events). The game shell (GameShell) decides
  * which map comes next.
  */
+import { tuneRecipes } from '../project/music';
 import {
   ArrowRight,
   BookOpen,
@@ -342,6 +343,7 @@ export function Session(props: SessionProps) {
       keep: props.keep ?? undefined,
       images: bundle.images,
       audio: bundle.audio,
+      tunes: tuneRecipes(bundle.project),
       music: p.music,
       textureScales: bundle.textureScales,
       sheets: bundle.sheets,

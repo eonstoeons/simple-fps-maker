@@ -1451,6 +1451,104 @@ Returns: void
 sfm.setLook('enemy_zombie', id)
 ```
 
+### Music and sounds
+
+#### `sounds()`
+
+The project's sounds and music: imported files, and tunes made in the app (they have a recipe and no file).
+
+Returns: AssetMeta[]
+
+```js
+sfm.sounds().filter((a) => a.recipe).map((a) => a.name)
+```
+
+#### `musicLibrary()`
+
+The built-in tunes (made by the app, nothing recorded): use one as it is, or start your own from it.
+
+Returns: { id, name, genre, mood, energy, description, tags }[]
+
+```js
+sfm.musicLibrary().filter((t) => t.genre === 'horror').map((t) => t.id)
+```
+
+#### `musicStyles()`
+
+The moods and styles makeMusic takes, each with a line on how it sounds.
+
+Returns: { moods: { id, name, description }[], genres: { id, name, description }[] }
+
+```js
+sfm.musicStyles().genres.map((g) => g.id)
+```
+
+#### `makeMusic(opts?)`
+
+Make a tune and add it to the project's music (one undo step): from nothing, from a built-in tune, or from one of the project's tunes.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `opts` | `{ … }` | `{}` | What the tune is like. Anything left out comes from "from", or is chosen for you. |
+| `opts.from` | `string` | optional | A built-in tune id (sfm.musicLibrary()) or one of the project's tunes to start from. |
+| `opts.mood` | `'dread' \| 'tense' \| 'eerie' \| 'sad' \| 'calm' \| 'heroic' \| 'driving' \| 'frantic' \| 'mysterious' \| 'triumphant'` | `'tense'` | How it feels. |
+| `opts.genre` | `'horror' \| 'industrial' \| 'action' \| 'military' \| 'scifi' \| 'retro' \| 'fantasy' \| 'survival' \| 'menu'` | `'horror'` | Its style (sfm.musicStyles() says how each sounds). |
+| `opts.energy` | `number` | `50` | How much is going on, from 0 (sparse) to 100 (everything playing). |
+| `opts.tempo` | `number` | optional | Beats a minute, 40 to 220 (left out: chosen from the mood and style). |
+| `opts.seed` | `integer` | optional | Any whole number: the same seed always makes the same tune (left out: a new one each time). |
+| `opts.name` | `string` | optional | Its name in the project. |
+
+Returns: string: the tune's id, for setMapMusic or setTitleMusic.
+
+A tune is a few hundred bytes in the project: the game makes it into sound when the map starts (a moment). In the game it has three layers that follow the action: calm while exploring, tense when enemies are awake, full in a fight; and short stings for secrets, keys, bosses, the exit and death. The same tune twice gives the one already there.
+
+```js
+sfm.setMapMusic(sfm.makeMusic({ mood: 'dread', genre: 'industrial', energy: 40 }))
+```
+
+#### `musicVariation(from, n?)`
+
+Another tune in the same style as a built-in tune or one of the project's tunes (added like makeMusic).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `from` | `string` | required | A built-in tune id or one of the project's tunes. |
+| `n` | `integer` | `1` | Which variation: 1, 2, 3… (each is different; the same n gives the same tune). |
+
+Returns: string: the new tune's id.
+
+```js
+sfm.musicVariation('hospital-ward', 2)
+```
+
+#### `setMapMusic(id)`
+
+The current map's music, played over and over while the map is played.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `id` | `string \| null` | required | One of the project's sounds or tunes (sfm.sounds()), a built-in tune id like 'hospital-ward' (sfm.musicLibrary(); it is added to the project's music first), or null for none. |
+
+Returns: boolean: true when set.
+
+```js
+sfm.setMapMusic('hospital-ward')
+```
+
+#### `setTitleMusic(id)`
+
+The title screen's music (in a campaign, the campaign's own title music is used instead when it has one).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `id` | `string \| null` | required | One of the project's sounds or tunes (sfm.sounds()), a built-in tune id like 'hospital-ward' (sfm.musicLibrary(); it is added to the project's music first), or null for none. |
+
+Returns: boolean: true when set.
+
+```js
+sfm.setTitleMusic(sfm.makeMusic({ genre: 'menu', mood: 'mysterious' }))
+```
+
 ### Dialogue
 
 #### `addSpeaker(name, opts?)`

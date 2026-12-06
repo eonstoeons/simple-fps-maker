@@ -96,6 +96,12 @@ function allCommands(): Command[] {
     { name: 'Game settings', group: 'Game', tags: ['rules', 'options'], run: () => store.openDialog({ kind: 'game-settings' }) },
     { name: 'Animation studio', group: 'Art', tags: ['animate', 'sprite', 'frames', 'draw'], run: () => store.openDialog({ kind: 'studio' }) },
     {
+      name: 'Music: listen to and make tunes',
+      group: 'Sound',
+      tags: ['music', 'tune', 'song', 'soundtrack', 'title music', 'map music', 'compose'],
+      run: () => store.openDialog({ kind: 'music' }),
+    },
+    {
       name: 'Draw a texture (pixel art)',
       group: 'Art',
       tags: ['paint', 'pixel', 'wall picture'],

@@ -29,6 +29,9 @@ import {
 import { cutFrame } from './adjust';
 
 import { Sounds } from '../runtime/sound';
+import { renderLayer, toBuffer } from '../runtime/tunes';
+import { findMadeMusic, hasStoredFile, isMadeMusic, musicAsset } from '../project/music';
+import type { MusicLayer, MusicRecipe } from '../music';
 import { audioDuration, audioMime } from './media';
 import { SKIES, type SkyId } from '../project/skies';
 import { useSyncExternalStore } from 'react';
@@ -155,6 +158,8 @@ export interface EditorState {
   play: PlayState | null;
   /** The sound being listened to in the editor (an asset id, or `game:<sound>` for a built-in one). */
   previewing: string | null;
+  /** The tune being listened to is still being made (a moment). */
+  previewBusy: boolean;
   /** When a microphone recording started (ms), or null. */
   recording: number | null;
   /** Id of the switch or button whose doors are being picked on the map (clicks link and unlink doors). */
@@ -288,6 +293,7 @@ export class EditorStore {
       justPlaced: null,
       play: null,
       previewing: null,
+      previewBusy: false,
       recording: null,
       compact,
     };
@@ -453,7 +459,8 @@ export class EditorStore {
   /** Read and decode the project's pixel art (and fetch its sounds) from browser storage. */
   private async loadArt(project: Project): Promise<void> {
     const isPicture = (a: AssetMeta) => a.kind === 'texture' || a.kind === 'sprite';
-    const wanted = project.assets.filter((a) => (isPicture(a) ? !this.art.has(a.file ?? a.id) : !this.soundFiles.has(a.file ?? a.id)));
+    // (Tunes made in the app have no file: their recipe is all there is.)
+    const wanted = project.assets.filter((a) => (isPicture(a) ? !this.art.has(a.file ?? a.id) : hasStoredFile(a) && !this.soundFiles.has(a.file ?? a.id)));
     if (!wanted.length || !this.db) return;
     let files: Map<string, Uint8Array>;
     try {
@@ -492,7 +499,7 @@ export class EditorStore {
     }
     cache.retainCustom(ids);
     if (setProjectTextures((p?.assets ?? []).filter((a) => a.kind === 'texture').map((a) => a.id))) resetProblems();
-    const soundsMissing = (p?.assets ?? []).some((a) => (a.kind === 'sound' || a.kind === 'music') && !this.soundFiles.has(a.file ?? a.id));
+    const soundsMissing = (p?.assets ?? []).some((a) => (a.kind === 'sound' || a.kind === 'music') && hasStoredFile(a) && !this.soundFiles.has(a.file ?? a.id));
     if (p && (missing.length || soundsMissing)) void this.loadArt(p);
   }
 
@@ -618,6 +625,13 @@ export class EditorStore {
     const bytes = new Map<string, Uint8Array>();
     for (const a of other.assets) {
       if (!ids.includes(a.id)) continue;
+      if (isMadeMusic(a)) {
+        // A tune made in the app: its recipe is all there is.
+        const id = taken.has(a.id) ? makeId('mus') : a.id;
+        taken.add(id);
+        copies.push({ ...a, id });
+        continue;
+      }
       const data = files.get(a.file ?? a.id);
       if (!data) continue;
       const id = taken.has(a.id) ? makeId(a.id.split('_')[0] || 'asset') : a.id;
@@ -629,6 +643,7 @@ export class EditorStore {
     if (!copies.length) return 0;
     await db.putFiles(p.id, bytes);
     for (const c of copies) {
+      if (isMadeMusic(c)) continue;
       const data = bytes.get(c.file!)!;
       if (c.kind === 'sound' || c.kind === 'music') this.soundFiles.set(c.file!, data);
       else {
@@ -708,7 +723,8 @@ export class EditorStore {
     // Files for the pictures and sounds.
     const db = this.requireDb();
     const bytes = new Map<string, Uint8Array>();
-    const newAssets = assets.flatMap((a) => {
+    const newAssets = assets.flatMap((a): AssetMeta[] => {
+      if (isMadeMusic(a)) return [{ ...a, id: remap.get(a.id) ?? a.id }];
       const data = source.files.get(a.file ?? a.id);
       if (!data) return [];
       const id = remap.get(a.id) ?? a.id;
@@ -718,6 +734,7 @@ export class EditorStore {
     });
     if (bytes.size) await db.putFiles(p.id, bytes);
     for (const a of newAssets) {
+      if (!a.file) continue; // a tune made in the app
       const data = bytes.get(a.file)!;
       if (a.kind === 'sound' || a.kind === 'music') this.soundFiles.set(a.file, data);
       else {
@@ -797,10 +814,14 @@ export class EditorStore {
     this.previewAudio?.stop();
     this.previewAudio = null;
     if (!id || again) {
-      this.set({ previewing: null });
+      this.set({ previewing: null, previewBusy: false });
       return;
     }
     const a = this.state.project?.assets.find((x) => x.id === id);
+    if (isMadeMusic(a)) {
+      this.previewTune(id, a.recipe);
+      return;
+    }
     const bytes = this.soundData(id);
     if (!a || !bytes) return;
     const url = URL.createObjectURL(new Blob([bytes.slice()], { type: a.mime }));
@@ -819,6 +840,85 @@ export class EditorStore {
     };
     this.set({ previewing: id });
     void el.play().catch(done);
+  }
+
+  /**
+   * Listen to a tune made in the app (`key` names it for the Listen buttons: an asset id or
+   * any other name). It is made first, which takes a moment (previewBusy). Again: stop.
+   * `layer`: the calm, tension or fight layer, or 'full' (as its intensity says).
+   */
+  previewTune(key: string, recipe: MusicRecipe, layer: MusicLayer = 'full'): void {
+    const again = this.state.previewing === key;
+    this.previewAudio?.stop();
+    this.previewAudio = null;
+    if (again) {
+      this.set({ previewing: null, previewBusy: false });
+      return;
+    }
+    let src: AudioBufferSourceNode | null = null;
+    let stopped = false;
+    // Only this preview's own ending clears it (a stopped one ends a moment later, maybe after a new one started).
+    const done = () => {
+      if (this.previewAudio !== handle) return;
+      this.previewAudio = null;
+      if (this.state.previewing === key) this.set({ previewing: null, previewBusy: false });
+    };
+    const handle = {
+      stop: () => {
+        stopped = true;
+        try {
+          src?.stop();
+        } catch {
+          /* not started */
+        }
+        done();
+      },
+    };
+    this.previewAudio = handle;
+    this.set({ previewing: key, previewBusy: true });
+    void renderLayer(recipe, layer)
+      .then((t) => {
+        if (stopped || this.state.previewing !== key) return;
+        this.previewCtx ??= new AudioContext();
+        const ctx = this.previewCtx;
+        if (ctx.state === 'suspended') void ctx.resume();
+        src = ctx.createBufferSource();
+        src.buffer = toBuffer(ctx, t);
+        const gain = ctx.createGain();
+        gain.gain.value = 0.8;
+        src.connect(gain).connect(ctx.destination);
+        src.onended = done;
+        src.start();
+        this.set({ previewBusy: false });
+      })
+      .catch(() => {
+        this.log('error', 'That tune could not be made.', true);
+        done();
+      });
+  }
+
+  /** Add a tune made in the app to the project's music (one undo step); the same tune twice gives the one there. Returns its id. */
+  addMadeMusic(recipe: MusicRecipe, name?: string): string | null {
+    const project = this.state.project;
+    if (!project) return null;
+    const had = findMadeMusic(project, recipe);
+    if (had) return had.id;
+    const asset = musicAsset(recipe, name);
+    return this.edit(`Add music: ${asset.name}`, (p) => ({ ...p, assets: [...p.assets, asset] })) ? asset.id : null;
+  }
+
+  /** The title screen's music (a sound or music id, or none), when no campaign sets its own. */
+  setTitleMusic(id: string | null): boolean {
+    const name = id ? this.state.project?.assets.find((a) => a.id === id && (a.kind === 'music' || a.kind === 'sound'))?.name : null;
+    if (id && !name) return false;
+    this.updateGameSettings(name ? `Title music: ${name}` : 'No title music', (s) => {
+      if ((s.titleMusic ?? null) === id) return s;
+      const next = { ...s };
+      if (id) next.titleMusic = id;
+      else delete next.titleMusic;
+      return next;
+    });
+    return true;
   }
 
   /** Listen to one of the game's own (made in code) sounds. */
@@ -978,6 +1078,7 @@ export class EditorStore {
     }
     for (const v of Object.values(p.settings.sounds)) if (v === id) n++;
     for (const v of Object.values(p.settings.looks)) if (v === id) n++;
+    if (p.settings.titleMusic === id) n++;
     return n;
   }
 

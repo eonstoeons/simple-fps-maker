@@ -241,6 +241,25 @@ sfm.setGameSettings({
 });
 ```
 
+### Music (version 12)
+
+The app makes music from code: 38 built-in tunes, or new ones from a mood, a
+style and an energy. A tune is a few hundred bytes in the project and needs no
+sound file. In the game it follows the action (calm while exploring, tense when
+enemies are awake, full in a fight), with short stings for secrets, keys,
+bosses, the exit and death.
+
+```js
+sfm.musicLibrary().filter((t) => t.genre === 'horror'); // { id, name, genre, mood, energy, description }
+sfm.setMapMusic('hospital-ward');                        // a built-in tune, straight onto this map
+const pump = sfm.makeMusic({ genre: 'industrial', mood: 'dread', energy: 40 });
+sfm.setMapMusic(pump);
+sfm.musicVariation(pump, 2);                             // another in the same style
+sfm.setTitleMusic('title-theme');                        // the title screen
+sfm.musicStyles();                                       // the moods and styles, and how each sounds
+sfm.sounds();                                            // the project's sounds and tunes
+```
+
 ### Animated sprites and looks (version 8)
 
 Draw animations with `window.studio` (see [STUDIO_API.md](STUDIO_API.md)), or

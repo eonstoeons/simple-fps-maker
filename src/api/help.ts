@@ -17,6 +17,7 @@
 import { bad, didYouMean, isObject, shown } from './errors';
 import { TEMPLATES } from '../project/templates';
 import { ROOM_PRESETS } from '../project/presets';
+import { MOODS, MUSIC_GENRES } from '../music';
 
 export interface HelpArg {
   name: string;
@@ -60,6 +61,13 @@ const templateIds = (group: 'start' | 'game') =>
     .join(', ');
 /** What a template argument takes, read from the templates themselves so the list never drifts. */
 const TEMPLATE_ABOUT = `A template id (sfm.templates() lists them). To start from: ${templateIds('start')}. The 'game' templates are small ready-to-play games in a style: ${templateIds('game')}.`;
+const MOOD_IDS = MOODS.map((m) => `'${m.id}'`).join(' | ');
+const GENRE_IDS = MUSIC_GENRES.map((g) => `'${g.id}'`).join(' | ');
+const MUSIC_ID = arg(
+  'id',
+  'string | null',
+  "One of the project's sounds or tunes (sfm.sounds()), a built-in tune id like 'hospital-ward' (sfm.musicLibrary(); it is added to the project's music first), or null for none.",
+);
 const FAILS = (what: string) => `boolean: true when done (or already so), false when it cannot ${what}; sfm.lastError() says why.`;
 
 export const GROUPS = [
@@ -72,6 +80,7 @@ export const GROUPS = [
   'Objects',
   'Game settings',
   'Pictures',
+  'Music and sounds',
   'Dialogue',
   'Story (sfm.story)',
   'Editor view',
@@ -837,6 +846,72 @@ export const HELP: Record<string, HelpEntry> = {
     ],
     returns: 'void',
     example: "sfm.setLook('enemy_zombie', id)",
+  },
+
+  // ------------------------------------------------------------ music and sounds
+  sounds: {
+    group: 'Music and sounds',
+    about: "The project's sounds and music: imported files, and tunes made in the app (they have a recipe and no file).",
+    args: [],
+    returns: 'AssetMeta[]',
+    example: 'sfm.sounds().filter((a) => a.recipe).map((a) => a.name)',
+  },
+  musicLibrary: {
+    group: 'Music and sounds',
+    about: 'The built-in tunes (made by the app, nothing recorded): use one as it is, or start your own from it.',
+    args: [],
+    returns: '{ id, name, genre, mood, energy, description, tags }[]',
+    example: "sfm.musicLibrary().filter((t) => t.genre === 'horror').map((t) => t.id)",
+  },
+  musicStyles: {
+    group: 'Music and sounds',
+    about: 'The moods and styles makeMusic takes, each with a line on how it sounds.',
+    args: [],
+    returns: '{ moods: { id, name, description }[], genres: { id, name, description }[] }',
+    example: 'sfm.musicStyles().genres.map((g) => g.id)',
+  },
+  makeMusic: {
+    group: 'Music and sounds',
+    about: "Make a tune and add it to the project's music (one undo step): from nothing, from a built-in tune, or from one of the project's tunes.",
+    args: [
+      optsArg('What the tune is like. Anything left out comes from "from", or is chosen for you.', [
+        opt('from', 'string', "A built-in tune id (sfm.musicLibrary()) or one of the project's tunes to start from."),
+        opt('mood', MOOD_IDS, 'How it feels.', "'tense'"),
+        opt('genre', GENRE_IDS, 'Its style (sfm.musicStyles() says how each sounds).', "'horror'"),
+        opt('energy', 'number', 'How much is going on, from 0 (sparse) to 100 (everything playing).', '50'),
+        opt('tempo', 'number', 'Beats a minute, 40 to 220 (left out: chosen from the mood and style).'),
+        opt('seed', 'integer', 'Any whole number: the same seed always makes the same tune (left out: a new one each time).'),
+        opt('name', 'string', 'Its name in the project.'),
+      ]),
+    ],
+    returns: "string: the tune's id, for setMapMusic or setTitleMusic.",
+    example: "sfm.setMapMusic(sfm.makeMusic({ mood: 'dread', genre: 'industrial', energy: 40 }))",
+    notes:
+      'A tune is a few hundred bytes in the project: the game makes it into sound when the map starts (a moment). In the game it has three layers that follow the action: calm while exploring, tense when enemies are awake, full in a fight; and short stings for secrets, keys, bosses, the exit and death. The same tune twice gives the one already there.',
+  },
+  musicVariation: {
+    group: 'Music and sounds',
+    about: "Another tune in the same style as a built-in tune or one of the project's tunes (added like makeMusic).",
+    args: [
+      arg('from', 'string', "A built-in tune id or one of the project's tunes."),
+      opt('n', 'integer', 'Which variation: 1, 2, 3… (each is different; the same n gives the same tune).', '1'),
+    ],
+    returns: "string: the new tune's id.",
+    example: "sfm.musicVariation('hospital-ward', 2)",
+  },
+  setMapMusic: {
+    group: 'Music and sounds',
+    about: "The current map's music, played over and over while the map is played.",
+    args: [MUSIC_ID],
+    returns: 'boolean: true when set.',
+    example: "sfm.setMapMusic('hospital-ward')",
+  },
+  setTitleMusic: {
+    group: 'Music and sounds',
+    about: "The title screen's music (in a campaign, the campaign's own title music is used instead when it has one).",
+    args: [MUSIC_ID],
+    returns: 'boolean: true when set.',
+    example: "sfm.setTitleMusic(sfm.makeMusic({ genre: 'menu', mood: 'mysterious' }))",
   },
 
   // ------------------------------------------------------------ dialogue

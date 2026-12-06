@@ -20,6 +20,7 @@ import { DialogueDialog, SpeakerDialog } from './DialogueDialogs';
 import { CampaignDialog, EpisodeDialog } from './CampaignDialogs';
 import { ExportDialog } from './ExportDialog';
 import { ImportPartsDialog } from './ImportPartsDialog';
+import { MusicDialog } from './MusicDialog';
 import { CommandPalette } from './CommandPalette';
 
 export function Modal({
@@ -122,6 +123,8 @@ export function DialogHost() {
       return <SettingsDialog tab={d.tab} />;
     case 'commands':
       return <CommandPalette />;
+    case 'music':
+      return <MusicDialog />;
     case 'resize-map':
       return <ResizeDialog />;
     case 'confirm':

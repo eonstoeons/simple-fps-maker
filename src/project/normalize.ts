@@ -18,6 +18,7 @@ import { normalizeCampaigns, normalizeEpisodes } from './campaign';
 import { normalizeExportSettings } from './exporting';
 import { dropMissingDialogueRefs, dropMissingStoryRefs, normalizeLevelStory, normalizeStory, type AssetCheck } from './story';
 import { normalizeTouchSettings } from './touch';
+import { readRecipe } from './music';
 import { isThingType } from './things';
 import {
   FLOOR_SPACING,
@@ -341,6 +342,12 @@ function normAsset(raw: unknown, usedIds: Set<string>): AssetMeta | null {
   if (kind === 'sound' || kind === 'music') {
     if (typeof raw.duration === 'number' && Number.isFinite(raw.duration) && raw.duration >= 0) meta.duration = raw.duration;
   }
+  if (kind === 'music' && raw.recipe !== undefined) {
+    // A tune made in the app: its recipe is all there is (no file).
+    const recipe = readRecipe(raw.recipe);
+    if (!recipe) return null;
+    meta.recipe = recipe;
+  }
   if (kind === 'sprite' && raw.sheet !== undefined) {
     const sheet = normalizeSheet(raw.sheet, meta.width, meta.height);
     if (sheet) meta.sheet = sheet;
@@ -440,6 +447,7 @@ export function normalizeProject(raw: unknown): NormalizeResult {
     updatedAt: num(raw.updatedAt, now),
     settings: {
       title: str(settingsRaw.title, name),
+      ...(refs.sound(settingsRaw.titleMusic) ? { titleMusic: refs.sound(settingsRaw.titleMusic) } : {}),
       startLevelId,
       allowJump: settingsRaw.allowJump !== false,
       ...rules,

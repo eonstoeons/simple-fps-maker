@@ -21,6 +21,7 @@ import type { LookId, SoundId, SpriteSheet, StudioLayers, TextureAdjust } from '
 import type { SkyId } from './skies';
 import type { LevelStory, Story } from './story';
 import type { TouchSettings } from './touch';
+import type { MusicRecipe } from '../music/types';
 
 export const PROJECT_FORMAT = 'simple-fps-maker/project';
 /** 2: maps hold a stack of floors (was one grid per map in version 1). */
@@ -416,6 +417,8 @@ export interface AssetMeta {
   adjust?: TextureAdjust;
   /** Textures: how many cells one repeat covers in the game (default 1). */
   scale?: number;
+  /** Music made in the app: the generator's recipe. Such music has no file (see project/music.ts). */
+  recipe?: MusicRecipe;
 }
 
 export type Difficulty = 'easy' | 'medium' | 'hard' | 'insane';
@@ -523,6 +526,8 @@ export interface PlayerSettings {
 export interface GameSettings {
   /** Shown on the exported game's title screen and window. */
   title: string;
+  /** Music on the title screen (a sound or music asset id), when no campaign sets its own. */
+  titleMusic?: string | null;
   /** The map the game starts on. */
   startLevelId: string;
   /** Players can jump (Space or V). The map checker still assumes walking only. */

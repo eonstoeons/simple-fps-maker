@@ -111,6 +111,9 @@ Backup), and make a Backup again when you are done.
   `notes` (what it could not do, in plain words) and `problems` (the map checker).
   Example: [tools/examples/build-level.js](../tools/examples/build-level.js).
   `sfm.addRoomPreset(x, y, w, h, 'lab')` adds one furnished room.
+- Music needs no files: `sfm.setMapMusic('hospital-ward')` uses a built-in tune
+  (`sfm.musicLibrary()` lists them), and `sfm.makeMusic({ genre, mood, energy })`
+  makes a new one. In the game it follows the action by itself.
 - The project's rules (original art only, a clean map checker, a play-test from
   start to exit): [AGENTS.md](../AGENTS.md).
 - `sfm.changes()` says what the last requests changed; use it to tell the owner

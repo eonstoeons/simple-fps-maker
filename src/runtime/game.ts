@@ -88,6 +88,8 @@ import { r2, r3, type NetEnemy, type NetEvent, type NetLink, type NetSnapshot, t
 import { Renderer, TEX_SIZE, skyLook, type OverlayItem, type Preset } from './renderer';
 import { hexToRgb } from './gl';
 import { Sounds, type SoundId } from './sound';
+import { renderLayer, renderSting, toBuffer } from './tunes';
+import type { MusicRecipe, StingerId } from '../music';
 import { frameAt, frameId, pickAnimation, pickViewAnimation, type SpriteSheet } from '../project/media';
 import type { CarryRules } from '../project/campaign';
 import {
@@ -566,6 +568,8 @@ export interface GameOptions {
   images?: GameImage[];
   /** The creator's own sound files, by asset id: replacements for game sounds and map music. */
   audio?: ReadonlyMap<string, Uint8Array>;
+  /** Music made in the app, by asset id: recipes rendered when they are needed. */
+  tunes?: ReadonlyMap<string, MusicRecipe>;
   /** The player's Music switch (default on). */
   music?: boolean;
   /** How many cells one repeat of each of the creator's textures covers (only those not 1). */
@@ -657,6 +661,10 @@ export interface GameState {
     recent: SoundId[];
     music: 'none' | 'loading' | 'playing';
     musicOn: boolean;
+    /** Music made in the app: which layer is playing (0 calm, 1 tension, 2 fight; -1 not a made tune) and the stings played. */
+    musicLayer: -1 | 0 | 1 | 2;
+    layersReady: boolean;
+    stings: StingerId[];
   };
   /** The weapon picture drawn last frame, e.g. "pistol/fire1" (null when none). */
   viewFrame: string | null;
@@ -861,7 +869,23 @@ export class Game {
   private drawnLooks = new Map<string, string>();
   /** Enemies whose own picture is drawn mirrored (a side view seen from the other side). */
   private drawnFlips = new Set<string>();
-  private music: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private music: {
+    src: AudioBufferSourceNode;
+    gain: GainNode;
+    /** A made tune: its recipe, when its loop started, and the tension and fight layers once made. */
+    tune?: { recipe: MusicRecipe; start: number; layers: { src: AudioBufferSourceNode; gain: GainNode }[] };
+  } | null = null;
+  private tunes: ReadonlyMap<string, MusicRecipe>;
+  /** Which layer of a made tune fits what is happening (0 calm, 1 tension, 2 fight), and how long it has been calmer. */
+  private musicLevel: 0 | 1 | 2 = 0;
+  /** Counts music requests: music that finishes loading after a newer request is not started. */
+  private musicWant = 0;
+  private musicCheck = 0;
+  private musicCalm = 0;
+  private hurtAt = -99;
+  private hadBoss = false;
+  private stingsPlayed: StingerId[] = [];
+  private duckUntil = 0;
   private musicState: 'none' | 'loading' | 'playing' = 'none';
   musicOn = true;
   private sounds: Sounds | null = null;
@@ -1043,6 +1067,7 @@ export class Game {
     for (const f of this.startFlags) this.flags.add(f);
     this.rain = options.rain ?? level.environment.rain;
     this.audioFiles = options.audio ?? new Map();
+    this.tunes = options.tunes ?? new Map();
     this.sheets = options.sheets ?? {};
     this.musicOn = options.music !== false;
     this.viewBobOn = options.bob !== false;
@@ -1853,6 +1878,7 @@ export class Game {
       return;
     }
     this.time += dt;
+    this.followAction(dt);
     if (!this.storyStarted) {
       this.storyStarted = true;
       this.storyRunner.start();
@@ -2461,6 +2487,7 @@ export class Game {
         this.secretsFound.add(g);
         this.onMessage('You found a secret!');
         this.play('secret');
+        this.sting('secret');
       }
     }
     // A floor that hurts: only when standing on it (not jumping over it). Water that burns: while in it.
@@ -3025,6 +3052,7 @@ export class Game {
     this.controls.fire = false;
     if (this.net?.role === 'host' && this.mode === 'coop') this.net.event({ k: 'finish' });
     this.play('exit');
+    this.sting('victory');
     this.updateHud();
     this.onFinish(this.stats());
   }
@@ -3804,12 +3832,14 @@ export class Game {
     const soaked = Math.min(this.armor, Math.round(scaled / 3));
     this.armor -= soaked;
     this.health = Math.max(0, this.health - (scaled - soaked));
+    this.hurtAt = this.time;
     this.play('hurt');
     this.onFlash('hurt');
     if (this.health <= 0) {
       this.dead = true;
       this.controls.fire = false;
       this.play('death');
+      this.sting('death');
       this.syncPlayerBody();
       if (this.match) this.reportOwnDeath();
     }
@@ -3881,6 +3911,7 @@ export class Game {
         this.keys.add(info.key);
         this.onMessage(`You got the ${info.key} key.`);
         this.play('key');
+        this.sting('item');
       } else if (pk.type === 'pickup_health') {
         if (this.health >= MAX_HEALTH) return false; // left for later
         if (dry) return true;
@@ -4068,8 +4099,16 @@ export class Game {
     if (!this.audio) return;
     const on = this.rain && !this.paused;
     this.audio.gain.gain.setTargetAtTime(on ? 0.22 : 0, this.audio.ctx.currentTime, 0.3);
-    // Music keeps playing quietly in the pause menu.
-    if (this.music) this.music.gain.gain.setTargetAtTime(this.musicOn ? (this.paused ? 0.12 : 0.42) * this.volumes.music : 0, this.audio.ctx.currentTime, 0.25);
+    // Music keeps playing quietly in the pause menu, and dips under a sting.
+    if (this.music) {
+      const now = this.audio.ctx.currentTime;
+      const vol = (this.musicOn ? (this.paused ? 0.12 : 0.42) * this.volumes.music : 0) * (this.duckUntil ? 0.3 : 1);
+      const tune = this.music.tune;
+      // A made tune crossfades to the layer the action calls for (once its layers are made).
+      const level = tune && tune.layers.length === 2 ? this.musicLevel : 0;
+      this.music.gain.gain.setTargetAtTime(level === 0 ? vol : 0, now, tune ? 0.7 : 0.25);
+      tune?.layers.forEach((l, i) => l.gain.gain.setTargetAtTime(level === i + 1 ? vol : 0, now, 0.7));
+    }
     if (this.sounds) this.sounds.out.gain.setTargetAtTime(0.5 * this.volumes.sfx, this.audio.ctx.currentTime, 0.05);
   }
 
@@ -4085,7 +4124,14 @@ export class Game {
     let job = this.decoded.get(assetId);
     if (!job) {
       const bytes = this.audioFiles.get(assetId);
-      job = bytes ? ctx.decodeAudioData(bytes.slice().buffer).catch(() => null) : Promise.resolve(null);
+      const tune = this.tunes.get(assetId);
+      job = tune
+        ? renderLayer(tune, 'full')
+            .then((t) => toBuffer(ctx, t))
+            .catch(() => null)
+        : bytes
+          ? ctx.decodeAudioData(bytes.slice().buffer).catch(() => null)
+          : Promise.resolve(null);
       this.decoded.set(assetId, job);
     }
     return job;
@@ -4108,17 +4154,25 @@ export class Game {
     if (this.music) {
       const old = this.music;
       this.music = null;
-      try {
-        old.gain.gain.setTargetAtTime(0, a?.ctx.currentTime ?? 0, 0.3);
-        setTimeout(() => old.src.stop(), 1200);
-      } catch {
-        /* already stopped */
-      }
+      for (const part of [old, ...(old.tune?.layers ?? [])])
+        try {
+          part.gain.gain.setTargetAtTime(0, a?.ctx.currentTime ?? 0, 0.3);
+          setTimeout(() => part.src.stop(), 1200);
+        } catch {
+          /* already stopped */
+        }
     }
     this.musicState = 'none';
+    const want = ++this.musicWant;
     if (!a || !assetId) return;
+    const tune = this.tunes.get(assetId);
+    if (tune) {
+      void this.startTune(a.ctx, tune, want);
+      return;
+    }
     this.musicState = 'loading';
     const buf = await this.decodeAsset(a.ctx, assetId);
+    if (want !== this.musicWant) return;
     if (!buf || this.audio !== a) {
       this.musicState = 'none';
       return;
@@ -4139,6 +4193,116 @@ export class Game {
     this.updateAudio();
   }
 
+  /**
+   * A made tune as the map's music: the calm layer starts as soon as it is made, then the
+   * tension and fight layers join in step with it (silent until the action calls for them).
+   * The stings are made last, ready for when they are needed.
+   */
+  private async startTune(ctx: AudioContext, recipe: MusicRecipe, want: number): Promise<void> {
+    this.musicState = 'loading';
+    let base;
+    try {
+      base = await renderLayer(recipe, 'base');
+    } catch {
+      base = null;
+    }
+    if (want !== this.musicWant) return;
+    if (!base || this.audio?.ctx !== ctx) {
+      this.musicState = 'none';
+      return;
+    }
+    this.startMusic(ctx, toBuffer(ctx, base));
+    const music = this.music!;
+    const tune: NonNullable<typeof music.tune> = { recipe, start: ctx.currentTime, layers: [] };
+    music.tune = tune;
+    const length = base.left.length / base.sampleRate;
+    for (const layer of ['tension', 'combat'] as const) {
+      let t;
+      try {
+        t = await renderLayer(recipe, layer);
+      } catch {
+        return;
+      }
+      if (this.music !== music || this.audio?.ctx !== ctx) return;
+      const src = ctx.createBufferSource();
+      src.buffer = toBuffer(ctx, t);
+      src.loop = true;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(gain).connect(this.audio.muffle ?? ctx.destination);
+      // In step with the calm layer: start where it is now in its loop.
+      src.start(ctx.currentTime, (((ctx.currentTime - tune.start) % length) + length) % length);
+      tune.layers.push({ src, gain });
+    }
+    this.updateAudio();
+    for (const id of ['secret', 'item', 'boss', 'victory', 'death'] as const) {
+      await new Promise((r) => setTimeout(r, 0));
+      if (this.music !== music) return;
+      try {
+        renderSting(recipe, id);
+      } catch {
+        /* made when needed instead */
+      }
+    }
+  }
+
+  /** A short sting in the map's made tune (none with other music, or with music off). The music dips under it. */
+  private sting(id: StingerId): void {
+    const a = this.audio;
+    const tune = this.music?.tune;
+    if (!a || !tune || !this.musicOn || this.volumes.music <= 0 || a.ctx.state === 'closed') return;
+    let t;
+    try {
+      t = renderSting(tune.recipe, id);
+    } catch {
+      return;
+    }
+    const src = a.ctx.createBufferSource();
+    src.buffer = toBuffer(a.ctx, t);
+    const gain = a.ctx.createGain();
+    gain.gain.value = 0.55 * this.volumes.music;
+    src.connect(gain).connect(a.muffle ?? a.ctx.destination);
+    src.start();
+    this.stingsPlayed.push(id);
+    this.duckUntil = this.time + t.seconds;
+    this.updateAudio();
+  }
+
+  /** Every quarter second: which layer of a made tune fits what is happening. Up at once, down a step after 6 calm seconds. */
+  private followAction(dt: number): void {
+    const tune = this.music?.tune;
+    const boss = !!this.bossBar();
+    if (tune && boss && !this.hadBoss) this.sting('boss');
+    this.hadBoss = boss;
+    if (this.duckUntil && this.time >= this.duckUntil) {
+      this.duckUntil = 0;
+      this.updateAudio();
+    }
+    this.musicCheck += dt;
+    if (!tune || this.musicCheck < 0.25) return;
+    const step = this.musicCheck;
+    this.musicCheck = 0;
+    const p = this.player;
+    let want: 0 | 1 | 2 = boss || this.time - this.hurtAt < 4 ? 2 : 0;
+    for (const e of this.enemies) {
+      if (want === 2) break;
+      if (e.mode === 'dead' || !e.awake) continue;
+      want = Math.hypot(e.x - p.x, e.y - p.y) < 12 ? 2 : 1;
+    }
+    let next = this.musicLevel;
+    if (want >= this.musicLevel) {
+      next = want;
+      this.musicCalm = 0;
+    } else if ((this.musicCalm += step) > 6) {
+      next = (this.musicLevel - 1) as 0 | 1;
+      this.musicCalm = 0;
+    }
+    if (next !== this.musicLevel) {
+      this.musicLevel = next;
+      this.updateAudio();
+    }
+  }
+
   /** Decode the creator's sounds for this game: replacements for game sounds, and the map's music (looped). */
   private async loadAudio(ctx: AudioContext): Promise<void> {
     const decode = (assetId: string | null | undefined) => this.decodeAsset(ctx, assetId);
@@ -4148,10 +4312,14 @@ export class Game {
     }
     const musicId = this.level.environment.music;
     if (!musicId) return;
+    const tune = this.tunes.get(musicId);
+    if (tune) return this.startTune(ctx, tune, ++this.musicWant);
     this.musicState = 'loading';
+    const want = ++this.musicWant;
     const buf = await decode(musicId);
-    if (!buf || this.audio?.ctx !== ctx || this.musicState !== 'loading') {
-      if (this.musicState === 'loading') this.musicState = 'none';
+    if (want !== this.musicWant) return;
+    if (!buf || this.audio?.ctx !== ctx) {
+      this.musicState = 'none';
       return;
     }
     this.startMusic(ctx, buf);
@@ -6236,6 +6404,9 @@ export class Game {
         recent: this.sounds ? [...this.sounds.recent] : [],
         music: this.musicState,
         musicOn: this.musicOn,
+        musicLayer: this.music?.tune ? this.musicLevel : -1,
+        layersReady: this.music?.tune?.layers.length === 2,
+        stings: [...this.stingsPlayed],
       },
       viewFrame: this.viewFrame,
       lifts: this.lifts.map((l) => ({ floor: l.floor, x: l.cells[0].x, y: l.cells[0].y, pos: l.pos, low: l.low, high: l.high, moving: l.pos !== l.target })),

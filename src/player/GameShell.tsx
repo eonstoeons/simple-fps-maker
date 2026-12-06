@@ -7,6 +7,7 @@
  * "Back to the editor" leaves. An exported game, or a campaign previewed from
  * the editor, starts at the title screen.
  */
+import { useMusicUrl } from './musicUrl';
 import { ArrowRight, Flag, Gauge, Play, RotateCcw, Settings2, Swords, Undo2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { makePlan, nextPos, KEEP_ALL, type CarryRules, type GamePlan, type PlanPos, type PlayTarget, targetKey } from '../project/campaign';
@@ -14,7 +15,7 @@ import { DIFFICULTIES } from '../project/rules';
 import type { Difficulty, Level } from '../project/types';
 import type { LevelStats, PlayerCarry } from '../runtime/game';
 import { setDifficultyHook, setShell } from './active';
-import { isPixelArt, pictureUrl, soundUrl, type GameBundle } from './bundle';
+import { isPixelArt, pictureUrl, type GameBundle } from './bundle';
 import { BobOption, KeyboardOptions, PresetOptions, SoundOptions, TouchOptions } from './Options';
 import { prefs, setPrefs, usePrefs } from './prefs';
 import { SequencePlayer } from './SequencePlayer';
@@ -351,8 +352,8 @@ function Backdrop({ bundle, id }: { bundle: GameBundle; id: string | null | unde
 function useMenuMusic(bundle: GameBundle, id: string | null | undefined) {
   const p = usePrefs();
   const ref = useRef<HTMLAudioElement | null>(null);
+  const url = useMusicUrl(bundle, id);
   useEffect(() => {
-    const url = soundUrl(bundle, id);
     if (!url) return;
     const a = new Audio(url);
     a.loop = true;
@@ -369,7 +370,7 @@ function useMenuMusic(bundle: GameBundle, id: string | null | undefined) {
       window.removeEventListener('keydown', start);
       ref.current = null;
     };
-  }, [bundle, id]);
+  }, [url]);
   useEffect(() => {
     if (ref.current) ref.current.volume = 0.45 * p.volMusic * (p.music ? 1 : 0);
   }, [p.volMusic, p.music]);
@@ -437,7 +438,7 @@ function TitleScreen({
   const firstEp = plan.episodes[0]?.episode;
   const title = c?.name || project.settings.title || project.name;
   const description = c?.description || project.settings.export.description || '';
-  useMenuMusic(bundle, c?.titleMusic);
+  useMenuMusic(bundle, c ? c.titleMusic : (project.settings.titleMusic ?? null));
   const [options, setOptions] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [episode, setEpisode] = useState(0);

@@ -159,6 +159,8 @@ export type DialogState =
   | { kind: 'settings'; tab?: 'editor' | 'keys' }
   /** Find a command (Ctrl+K). */
   | { kind: 'commands' }
+  /** The music window: the built-in tunes, making your own, variations (see MusicDialog). */
+  | { kind: 'music' }
   | { kind: 'resize-map' }
   | {
       kind: 'confirm';

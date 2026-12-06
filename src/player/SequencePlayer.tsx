@@ -7,6 +7,7 @@
 import { ChevronRight, FastForward } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { StorySequence } from '../project/story';
+import { useMusicUrl } from './musicUrl';
 import { isPixelArt, pictureUrl, soundUrl, type GameBundle } from './bundle';
 import { usePrefs } from './prefs';
 import { RichText } from './richText';
@@ -81,16 +82,22 @@ export function SequencePlayer({ bundle, sequence, onDone }: { bundle: GameBundl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Music for the whole sequence, and its one long narration.
+  // Music for the whole sequence (a tune made in the app starts once it is made), and its one long narration.
+  const musicUrl = useMusicUrl(bundle, sequence.music);
   useEffect(() => {
-    const url = soundUrl(bundle, sequence.music);
-    if (url) {
-      const a = new Audio(url);
-      a.loop = true;
-      a.volume = 0.5 * prefs.volMusic * (prefs.music ? 1 : 0);
-      void a.play().catch(() => {});
-      musicRef.current = a;
-    }
+    if (!musicUrl) return;
+    const a = new Audio(musicUrl);
+    a.loop = true;
+    a.volume = 0.5 * prefs.volMusic * (prefs.music ? 1 : 0);
+    void a.play().catch(() => {});
+    musicRef.current = a;
+    return () => {
+      a.pause();
+      if (musicRef.current === a) musicRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [musicUrl]);
+  useEffect(() => {
     const voice = prefs.narration ? soundUrl(bundle, sequence.narration) : null;
     if (voice) {
       const a = new Audio(voice);
@@ -99,9 +106,7 @@ export function SequencePlayer({ bundle, sequence, onDone }: { bundle: GameBundl
       longVoiceRef.current = a;
     }
     return () => {
-      musicRef.current?.pause();
       longVoiceRef.current?.pause();
-      musicRef.current = null;
       longVoiceRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

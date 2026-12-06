@@ -5,6 +5,7 @@
 import { makePlan, parseTarget, targetKey, type PlayTarget } from './campaign';
 import { findPlayerStart } from './maps';
 import type { Project } from './types';
+import { hasStoredFile } from './music';
 
 export type ExportPlatform = 'html' | 'windows' | 'mac' | 'linux' | 'android';
 
@@ -229,6 +230,7 @@ export function exportProblems(
   };
   for (const v of Object.values(s.sounds)) add(v);
   for (const v of Object.values(s.looks)) add(v);
+  add(s.titleMusic);
   for (const l of project.levels) {
     add(l.environment.music);
     for (const f of l.floors)
@@ -250,7 +252,7 @@ export function exportProblems(
   }
   for (const id of used) {
     const a = project.assets.find((x) => x.id === id);
-    if (a && !hasFile(a.file ?? a.id)) err(`The file for "${a.name}" is missing from this project. Import it again or stop using it.`);
+    if (a && hasStoredFile(a) && !hasFile(a.file ?? a.id)) err(`The file for "${a.name}" is missing from this project. Import it again or stop using it.`);
   }
 
   // Story references in placed objects.

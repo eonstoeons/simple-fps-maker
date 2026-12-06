@@ -158,6 +158,18 @@ With nothing selected, the right panel sets the map's **sky** (Sunny, Cloudy, Du
 - **My files** (it used to be called the Asset Library): your own pictures, sprites, sprite sheets (animated enemies) and sounds. You can record sounds with the microphone, and copy pictures and sounds from your other projects.
 - **Game settings → Sounds** replaces the game's sounds (shots, doors, pickups…) with your own; **Looks** gives enemies and weapons your own pictures.
 
+### Music
+
+The app makes its own music, so a game needs no music files. Open the **Music** window with **Music…** beside the map's Music setting (right panel, nothing selected), with **My files → Make music**, or with **Ctrl+K** and "music".
+
+- **Built-in tunes:** 38 of them, in nine styles (horror, industrial, action, military, sci-fi, retro, fantasy, survival, menu). **Listen** plays one (it takes a moment to make); **Use on this map** puts it on the map you have open.
+- **Make your own:** pick a **Mood**, a **Style** and how much **Energy** it has, then **New tune**. **Another like this** makes a different tune in the same style. Name it, then **Use on this map**, **Use for the title screen** or **Keep in My files**.
+- **Hear the layers:** every tune has three: **Calm**, **Tension** and **Fight**.
+
+In the game the music follows the action by itself: calm while you explore, tense when enemies are awake, and the fight layer when one is close, a boss appears or you are hurt. It settles again after a few quiet seconds. Short stings in the tune's key mark a secret, a key, a boss, the exit and dying. Tunes work everywhere music does: maps, the title screen, music between maps, story sequences and the "change the music" event.
+
+> Tunes made in the app have no singing. Horror, industrial, sci-fi and retro sound best; the rock and metal of the Action style is the weakest. A tune is a loop of 20 to 60 seconds. When a map starts, its tune takes about a second to make: the map starts at once and the music joins in.
+
 ### The Animation studio
 
 The studio draws pictures that move: an enemy that walks, attacks and dies, a gun that fires and reloads, a torch that flickers. Open it with **My files → Animation studio…**, with **Animate…** in the pixel art maker, or by right-clicking one of your sprites.

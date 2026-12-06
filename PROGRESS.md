@@ -53,21 +53,42 @@ every kind of player character, and lava and hazard floors that really hurt.
   locked doors, objects, start and exit); `addRoomPreset()`; no settings leaking between
   scripts and the editor; `npm run sfm` runs a script file; docs/AI_GUIDE.md.
 - **Sounds:** the stalker, heavy gunner, hellhound and bloater now growl now and then.
+- **Music made in the app** (src/music, all code, nothing recorded): 38 built-in tunes in 9
+  styles (horror, industrial, action, military, sci-fi, retro, fantasy, survival, menu) and
+  10 moods, or a new tune from a mood, a style and an energy; "another like this" makes
+  variations. A tune is a few hundred bytes in the project, with no sound file. In the game
+  it has three layers in step (calm, tension, fight) that crossfade as the action changes:
+  tension when enemies are awake, the fight layer when one is close, a boss is up or the
+  player is hurt, and back down a step after 6 quiet seconds. Stings in the tune's own key
+  mark a secret, a key, a boss, the exit and death. Title screens, campaign cards and story
+  sequences play tunes too, and exported games make them in the page. The Music window
+  (Atmosphere → Music…, My files → Make music, Ctrl+K) lists and plays them.
+  `sfm.musicLibrary()`, `makeMusic()`, `musicVariation()`, `setMapMusic()`,
+  `setTitleMusic()`, `sounds()`, `musicStyles()`.
+- **Workflow checks:** the specification's eight scenarios (a beginner's first game, a
+  hand-built level, an AI helper's file, AI and hand edits together, finding assets, a
+  story, recovering after a crash, an exported game played to the end) are browser tests
+  (tests/e2e/scenarios.spec.ts). They found and fixed: Import now opens the project; a wall
+  computer clicked onto a wall goes in front of it; library pictures show big on hover.
 
 ### Tests
 
-Unit tests 308; browser tests 121 passed + 8 skipped (manual pictures) at the last full
-run. New: genres, build-level, ux-shell, ux-map, ux-library, api-errors, hands.
+Unit tests 377; browser tests 137 passed + 8 skipped (manual pictures) at the last full
+run. New: genres, build-level, ux-shell, ux-map, ux-library, api-errors, hands, scenarios,
+music-game, music-editor, and the music engine's own tests (src/music).
 
 ### Not done yet, or limits
 
-- The music generator is still being made.
+- Music: no singing or speech. Horror, industrial, sci-fi and retro sound best; action
+  rock and metal are the weakest (synth guitars). Tunes are 22 to 60 second loops, so a
+  long map hears the same loop many times. A tune takes about a second to make when a map
+  starts (the map plays at once; the music joins). Nobody has listened to all 38 with
+  human ears yet.
 - Weak hand pictures: the two minigun reload frames look much alike; crossbow reload
   fists are blocky at game size; the grenade launcher reload is subtle.
 - Hands are one look for all weapons; grips are part of each weapon's picture, so
   one- or two-handed holds and hiding one hand can't be switched.
 - Textures, Floors and Ceilings tabs were not merged (it would break saved layouts).
-- The Warlord boss-bar test can flake when the PC is busy; it passes on a rerun.
 
 ## Water (0.10, third part). Built, waiting for the owner's review
 

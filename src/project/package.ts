@@ -11,6 +11,7 @@
 import { ProjectError, normalizeProject, serializeProject, type NormalizeResult } from './normalize';
 import type { Project } from './types';
 import { ZipError, createZip, readZip, type ZipEntry } from './zip';
+import { hasStoredFile } from './music';
 
 export const PACKAGE_EXTENSION = '.sfm';
 export const PACKAGE_KIND = 'simple-fps-maker/package';
@@ -86,6 +87,10 @@ export async function readPackage(bytes: Uint8Array): Promise<ImportedPackage> {
   const files = new Map<string, Uint8Array>();
   const keep = [];
   for (const a of result.project.assets) {
+    if (!hasStoredFile(a)) {
+      keep.push(a); // a tune made in the app: its recipe is in the project
+      continue;
+    }
     const key = a.file ?? a.id;
     const data = zip.get(`${prefix}assets/${key}`);
     if (data) {
@@ -99,6 +104,10 @@ export async function readPackage(bytes: Uint8Array): Promise<ImportedPackage> {
 
 /** A safe file name for a package, e.g. "My Game.sfm". */
 export function packageFileName(projectName: string): string {
-  const base = projectName.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'project';
+  const base =
+    projectName
+      .replace(/[\\/:*?"<>|]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim() || 'project';
   return `${base}${PACKAGE_EXTENSION}`;
 }

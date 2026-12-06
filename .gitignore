@@ -6,6 +6,9 @@ playwright-report/
 tools/art/out/
 *.log
 __pycache__/
+android-shell/.gradle/
+android-shell/**/build/
+android-shell/local.properties
 
 # Private working notes, kept on this PC only
 docs/OWNER_NOTES.md

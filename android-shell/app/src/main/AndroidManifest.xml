@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Simple FPS Maker Android shell. Every export copies the built shell and
+  patches these placeholders in its binary manifest (src/export/apk.ts):
+
+    package                     applicationId in app/build.gradle
+    android:versionCode         versionCode in app/build.gradle
+    android:versionName         versionName in app/build.gradle
+    android:label               SFM_APP_LABEL_PLACEHOLDER below (a literal, not @string)
+    android:screenOrientation   sensorLandscape below
+
+  It also swaps the launcher icon pictures and puts the game in assets/game.html.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The game may go online (multiplayer). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:allowBackup="true"
+        android:hardwareAccelerated="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="SFM_APP_LABEL_PLACEHOLDER"
+        android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+        android:usesCleartextTraffic="false">
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode|density"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

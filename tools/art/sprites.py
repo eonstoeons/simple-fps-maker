@@ -218,9 +218,25 @@ for wid, label in WALL.items():
 # --------------------------------------------------------------------- enemies
 # Every frame of one enemy shares one palette, so colours do not flicker as it moves.
 
-ENEMY_NAMES = {'soldier': 'Soldier', 'zombie': 'Zombie', 'demon': 'Fire demon', 'skitter': 'Skitter', 'boss': 'Warlord'}
+ENEMY_NAMES = {'soldier': 'Soldier', 'zombie': 'Zombie', 'demon': 'Fire demon', 'skitter': 'Skitter', 'boss': 'Warlord',
+               'alien': 'Stalker', 'gunner': 'Heavy gunner', 'hound': 'Hellhound', 'bloater': 'Bloater'}
 COLS = 8
 DEATH_ELEV = {'death2': 20, 'death3': 38, 'death4': 38}  # the same as in enemies.py
+
+
+def accent_split(im):
+    """Colour groups of an enemy picture: 0 strong or near-white colours (glows, flashes, markings), 1 the rest."""
+    rgb = np.array(im)[:, :, :3].astype(np.float32) / 255
+    mx, mn = rgb.max(axis=2), rgb.min(axis=2)
+    sat = np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0)
+    return np.where(((sat >= 0.4) & (mx >= 0.4)) | (mx >= 0.88), 0, 1)
+
+
+# The enemies added in 0.9 keep their small bright parts (eyes, glows, muzzle flash, red
+# markings) in a palette of their own, so the body colours do not swallow them.
+ENEMY_GROUPS = {eid: (accent_split, (12, 36)) for eid in ('alien', 'gunner', 'hound', 'bloater')}
+# The library picture is the figure facing us, except the hound, which reads better side on.
+ENEMY_ICON = {'hound': 'idle_r2'}
 
 
 def figure_sheet(eid, info, prefix, groups=None):
@@ -297,8 +313,8 @@ def figure_entry(eid, info, name):
 enemy_meta = json.loads((ENEMY_RENDERS / 'enemies.json').read_text())
 enemies_out = {'canvas': CANVAS, 'enemies': {}}
 for eid, info in enemy_meta.items():
-    atlas, frames, smalls = figure_sheet(eid, info, 'enemy')
-    k = info['frames'].index('idle_r0')
+    atlas, frames, smalls = figure_sheet(eid, info, 'enemy', ENEMY_GROUPS.get(eid))
+    k = info['frames'].index(ENEMY_ICON.get(eid, 'idle_r0'))
     frame = frames[k]
     if info.get('tiles', 1) > 1:
         frame = outline(quantize(harden(smalls[k].resize((CANVAS, CANVAS), Image.Resampling.BOX), 100), 40), (10, 8, 8, 255))
@@ -510,6 +526,33 @@ for kind, stops in (
         img.save(SPRITE_DIR / f'fx_{kind}{i}.png', optimize=True)
         sprites['sprites'][f'fx_{kind}{i}'] = {'name': f'{kind.title()} {i + 1}', 'kind': 'effect'}
         sheet_items.append(img.resize((S * 4, S * 4), Image.Resampling.NEAREST))
+
+# Energy bolt (the Stalker's): a white-hot core in a spiky cyan-green glow with crackling
+# arcs, two flickering frames. Its own seeds, so the effects above stay as they are.
+for i in range(2):
+    S = CANVAS
+    yy, xx = np.mgrid[0:S, 0:S].astype(float) + 0.5
+    d = np.hypot(xx - S / 2, yy - S / 2)
+    ang = np.arctan2(yy - S / 2, xx - S / 2)
+    n = noise(S, 6, 700 + i)
+    spikes = np.abs(np.sin(ang * 4 + i * 0.8 + n * 2.5)) ** 3
+    heat = 1 - d / (10 + (n - 0.5) * 6 + 7 * spikes)
+    alpha = heat > 0
+    rgb = ramp(heat * 1.25, [(0.0, (10, 110, 80)), (0.3, (30, 200, 140)), (0.6, (120, 255, 210)), (0.85, (220, 255, 245)), (1.0, (255, 255, 255))])
+    arcs = np.random.default_rng(910 + i)
+    for k in range(5):
+        a = arcs.random() * math.tau
+        x = y = S / 2
+        for step in range(26 + int(arcs.random() * 12)):
+            a += (arcs.random() - 0.5) * 0.8
+            x, y = x + math.cos(a) * 0.7, y + math.sin(a) * 0.7
+            if 0 <= int(x) < S and 0 <= int(y) < S:
+                rgb[int(y), int(x)] = (170, 255, 225) if step < 18 else (60, 220, 160)
+                alpha[int(y), int(x)] = True
+    img = paint(rgb, alpha)
+    img.save(SPRITE_DIR / f'fx_bolt{i}.png', optimize=True)
+    sprites['sprites'][f'fx_bolt{i}'] = {'name': f'Energy bolt {i + 1}', 'kind': 'effect'}
+    sheet_items.append(img.resize((S * 4, S * 4), Image.Resampling.NEAREST))
 
 # Level exit pad, seen from above (it lies on the floor): a dark plate with a
 # glowing green ring and four arrows pointing in.

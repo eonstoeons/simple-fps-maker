@@ -166,7 +166,8 @@ under the MIT License and can be used in exported games.
 | `sprites/wall_switch_on/off.png`, `wall_button_on/off.png` | the wall switch and the button |
 | `sprites/floor_exit.png` | the level exit pad |
 | `sprites/fx_fireball0-1.png`, `fx_blood0-2.png`, `fx_ichor0-2.png` | the demon's fireball, blood and the skitter's ichor (drawn from seeded noise) |
-| `sprites/enemy_*.png` | the library pictures of the five enemies |
+| `sprites/fx_bolt0-1.png` | the Stalker's cyan-green energy bolt (0.9, drawn from seeded noise) |
+| `sprites/enemy_*.png` | the library pictures of the nine enemies |
 | `sprites/power_*.png` | the twelve power-ups (0.7): invulnerability orb, berserk kit, damage crystal, speed boots, hazard suit helmet, shadow cloak orb, light goggles, computer map, mega health orb, backpack, health and armor bonuses |
 | `sprites/barrel.png` | the exploding barrel (0.7) |
 | `sprites/floor_teleport.png` | the teleporter pad (0.7, drawn as pixel art in code by `sprites.py`) |
@@ -183,6 +184,19 @@ own walk, attack, pain and death keyframes, and renders them with Blender from f
 mirrored in the game. `tools/art/sprites.py` turns the renders into one sheet per enemy
 (`<enemy>.png`) with a shared 48-colour palette and a dark outline, and writes
 `enemies.json` (frame positions, size, where the feet are).
+
+Four more were added the same way in 0.9, all **original** designs of this project:
+
+- **Stalker** (`alien.png`): a tall, thin grey being with long arms, a long swept-back
+  skull, big glowing eyes, a dark ridged mantle and a forked energy emitter in one hand.
+- **Heavy gunner** (`gunner.png`): a bulky soldier in charcoal armour with red markings,
+  a red visor slit, an ammunition pack and our own heavy machine gun.
+- **Hellhound** (`hound.png`): a four-legged beast with charcoal hide split by glowing
+  ember cracks, a ridge of bone spikes, swept horns and burning eyes. Its legs have three
+  parts each and are placed on the ground by our own solver for every galloping frame.
+- **Bloater** (`bloater.png`): a swollen, pale zombie with a belly glowing green through
+  its skin; its death frames show it swelling and bursting in a green cloud, then the
+  remains.
 
 The same rules as the weapons apply: no downloaded models, libraries, reference images or
 AI generation; the designs are generic (no character from another game). Their sounds are

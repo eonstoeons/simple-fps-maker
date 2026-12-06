@@ -352,6 +352,46 @@
     53
    ]
   },
+  "enemy_alien": {
+   "name": "Stalker",
+   "kind": "enemy",
+   "box": [
+    23,
+    12,
+    15,
+    52
+   ]
+  },
+  "enemy_gunner": {
+   "name": "Heavy gunner",
+   "kind": "enemy",
+   "box": [
+    20,
+    12,
+    24,
+    52
+   ]
+  },
+  "enemy_hound": {
+   "name": "Hellhound",
+   "kind": "enemy",
+   "box": [
+    14,
+    37,
+    38,
+    27
+   ]
+  },
+  "enemy_bloater": {
+   "name": "Bloater",
+   "kind": "enemy",
+   "box": [
+    22,
+    21,
+    20,
+    43
+   ]
+  },
   "fx_puff0": {
    "name": "Bullet puff 1",
    "kind": "effect"
@@ -426,6 +466,14 @@
   },
   "fx_ichor2": {
    "name": "Ichor 3",
+   "kind": "effect"
+  },
+  "fx_bolt0": {
+   "name": "Energy bolt 1",
+   "kind": "effect"
+  },
+  "fx_bolt1": {
+   "name": "Energy bolt 2",
    "kind": "effect"
   },
   "floor_exit": {

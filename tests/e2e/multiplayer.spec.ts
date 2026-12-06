@@ -265,3 +265,77 @@ test('online: two browsers connect with codes, the guest gets the host’s versi
   expect(guestErrors).toEqual([]);
   await ctx.close();
 });
+
+test('online co-op: the guest’s shots kill the host’s enemy, and the guest reaching the exit ends the map for both', async ({ page, browser }) => {
+  test.setTimeout(180_000);
+  const errors = collectErrors(page);
+  await arena(page, 'Coop host');
+  await page.evaluate(() => {
+    const sfm = window.sfm;
+    sfm.placeThing(20, 6, 'enemy_zombie', { angle: 180 });
+    sfm.placeThing(23, 15, 'exit');
+  });
+  await openMultiplayer(page, 'Hosty');
+  await page.getByTestId('mp-host-menu').click();
+  await page.getByTestId('mp-mode-coop').click();
+  await page.getByTestId('mp-mission').click();
+  await page.getByTestId('mp-invite').click();
+  const invite = await page.getByTestId('mp-invite-code').inputValue();
+
+  const { ctx, page: guest } = await secondBrowser(browser);
+  const guestErrors = collectErrors(guest);
+  await guest.goto('/');
+  await expect(guest.getByTestId('home')).toBeVisible();
+  await guest.evaluate(async () => {
+    await window.sfm.newProject('Guest copy', 'starter-room');
+    window.sfm.setGameSettings({ multiplayer: { enabled: true, internet: false } });
+  });
+  await openMultiplayer(guest, 'Guesty');
+  await guest.getByTestId('mp-join-menu').click();
+  await guest.getByTestId('mp-invite-input').fill(invite);
+  await guest.getByTestId('mp-make-reply').click();
+  const reply = await guest.getByTestId('mp-reply-code').inputValue({ timeout: 20_000 });
+  await page.getByTestId('mp-reply-input').fill(reply);
+  await page.getByTestId('mp-connect').click();
+  await expect(guest.getByTestId('mp-guest-target')).toContainText('Co-op (one mission)', { timeout: 30_000 });
+  await expect(page.getByTestId('mp-start-online')).toBeEnabled({ timeout: 30_000 });
+  await page.getByTestId('mp-start-online').click();
+  await expect(guest.getByTestId('play-view')).toBeVisible({ timeout: 20_000 });
+  await expect.poll(async () => (await info(guest))?.online).toBe('guest');
+  // Co-op players start near the Player Start.
+  const h = (await info(page))!;
+  const [a, b] = h.fighters;
+  expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(4);
+
+  // The guest walks up to the zombie and shoots it: the host's game counts it dead.
+  await page.evaluate(() => window.sfm.play.teleport(6.5, 10.5));
+  await guest.evaluate(() => {
+    window.sfm.play.give('shotgun');
+    window.sfm.play.teleport(16.5, 6.5);
+    window.sfm.play.face(0);
+  });
+  await expect.poll(async () => (await info(guest))!.enemies, { timeout: 10_000 }).toBe(1);
+  for (let i = 0; i < 12 && (await info(page))!.enemies > 0; i++) {
+    await guest.evaluate(() => {
+      window.sfm.play.setCondition(100, 100);
+      window.sfm.play.face(0);
+      window.sfm.play.fire(0.9);
+    });
+    await page.waitForTimeout(300);
+  }
+  expect((await info(page))!.enemies).toBe(0);
+  await expect.poll(async () => (await info(page))!.status!.scores.find((l) => l.name === 'Guesty')!.kills).toBe(1);
+
+  // The guest reaches the exit: the map is over for both.
+  await guest.evaluate(() => {
+    window.sfm.play.teleport(23.5, 15.5);
+    window.sfm.play.simulate({}, 0.1);
+  });
+  await expect(page.getByTestId('match-over')).toBeVisible({ timeout: 10_000 });
+  await expect(guest.getByTestId('match-over')).toBeVisible({ timeout: 10_000 });
+  await expect(guest.getByTestId('match-wait')).toContainText('Hosty');
+  await expect(page.getByTestId('match-again')).toBeVisible();
+  expect(errors).toEqual([]);
+  expect(guestErrors).toEqual([]);
+  await ctx.close();
+});

@@ -81,6 +81,8 @@ export type NetEvent =
   | { k: 'addpk'; id: string; type: ThingType; x: number; y: number; z: number; amount: number }
   | { k: 'enemy'; id: string; kind: string; x: number; y: number; z: number; yaw: number }
   | { k: 'barrel'; id: string }
+  /** A map event showed a hidden object (an ambush). */
+  | { k: 'show'; id: string }
   | { k: 'key'; color: KeyColor }
   | { k: 'msg'; text: string }
   | { k: 'revive' }

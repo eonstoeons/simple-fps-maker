@@ -39,6 +39,7 @@ somewhere else.
 | `export/apk/*.test.ts`, `project/exporting.test.ts` | the Android app (.apk): the binary manifest read from the real shell, written back byte for byte, patched (any length, UTF-8 and UTF-16) and read again; ZIP alignment; the v2 signature (block, signature, digest checked against Node's own SHA-256, any change noticed, certificate read by Node); a whole APK from the shell; app ids made from titles; the signing key kept, repaired and left out of games |
 | `editor/map/scroll.test.ts` | the map's scroll bars: how far they reach past the map, always including where the view is, the handle's size and place, the smallest handle, a full bar when the whole map is in view |
 | `features07.test.ts` | 0.7: a lift joins the floor at both ends, so the map checker reaches the ledge; lifts move together, wait, come back and turn back when something is in the way; a lift with no headroom at the top is reported; lifts, secrets, floors that hurt and light effects survive saving, and bad ones are dropped; power-up, hazard and barrel settings kept in range; teleporters count as a way across, and ones going nowhere are reported; copy and paste (cells and objects, new ids, holes in the copy left alone, switch links inside moved and outside kept, a copied teleporter goes to the copied destination, the player start never copied) |
+| `net/net.test.ts` | 0.8 multiplayer: join codes packed from a real-looking browser description and read back (only UDP addresses, the fingerprint, user name and password kept), bad codes explained; the online lobby over an in-memory connection (a guest with another version gets the host's copy byte for byte, the same version starts at once, an older or newer game is refused, both start the same map, events sent before a guest's game is ready are kept, both directions, a guest leaving is told to the host's game); the match rules (deathmatch kills, suicide, kill limit and winner; teams and friendly fire; co-op; horde rest, growing waves, a boss, the dead coming back when a wave is beaten, the end) |
 | `editor/adjust.test.ts` | texture adjustments on pixels: nothing set changes nothing, brighter, darker, grey, tinted; turns, flips and shifts (four quarter turns are no turn); sprite sheet frame-size guesses and the checks that stop a sheet being saved |
 
 ## Browser tests (`tests/e2e/`)
@@ -225,6 +226,18 @@ editor in it. Every exported file is imported back as a project. A map and its s
 brought into another project, and one Ctrl+Z takes them out again. Screenshots go to
 `test-results/export-shots/`.
 
+### `multiplayer.spec.ts` (0.8: Advanced mode)
+
+Advanced mode adds the Multiplayer library tab, the map's modes and the game's Multiplayer
+button. A deathmatch against three hard bots: everyone starts apart, bots move, kill and
+are killed, the kill feed, the strip and the Tab score table show. A horde with two bots:
+a rest, wave 1 comes in at the entry markers, it is beaten and the next starts. **Online,
+for real:** two browsers (two profiles) connect with the invite and reply codes over
+WebRTC on this computer (Chrome's `--disable-features=WebRtcHideLocalIpsWithMdns`, so
+local addresses are used); the guest has a different game, gets the host's copy and plays
+the host's map; the host sees the guest move, the guest's shots hurt the host, and the
+guest leaving is noticed. Screenshots go to `test-results/play-shots/mp-*.png`.
+
 ### `manual.spec.ts` (only for the manual)
 
 Skipped in normal runs. `npm run manual:shots` (after `npm run build`) builds the demo
@@ -246,3 +259,7 @@ project *Relay Station* and takes every picture in `docs/manual/images/`.
   or Linux PC (the launchers are run with `--extract-only` and `--print-command`).
 - Building the Android Studio project (needs Android Studio). The .apk is checked on GitHub instead: `apksigner`, `aapt2`, `zipalign` and an Android 14 emulator (.github/workflows/android-shell.yml); not yet on a real phone.
 - Reading aloud (it depends on the device's voices; tests check the text, not the speech).
+- Online play across two real networks (the test connects two browsers on one computer;
+  the public STUN path and strict networks are not tested), and more than two people
+  online at once (bots fill the other slots in tests). Co-op online through a whole
+  campaign has not been played by a person yet.

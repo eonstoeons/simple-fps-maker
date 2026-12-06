@@ -54,6 +54,9 @@ src/
                end screens (GameShell.tsx), one map being played (Session.tsx),
                on-screen controls and their layout editor, Options, the player's own
                choices (prefs.ts). Used by the editor's Play and by exported games.
+  net/         Online play (0.8): join codes (codes.ts), the WebRTC connection
+               (peer.ts), the lobby and sending the host's copy of the game (lobby.ts),
+               and the game's messages (protocol.ts). No server.
   export/      Exported games (game.ts), desktop wrappers (desktop/: Windows, macOS,
                Linux, and reading games back out of them), the Android app (apk/: the
                shell APK, manifest patching, ZIP alignment, v2 signing) and the Android
@@ -616,23 +619,42 @@ RSA 2048 through WebCrypto). The key is made at the first APK export and kept in
 project (`settings.export.signingKey`), never in exported games. Nothing is installed on
 the creator's computer. See EXPORT_GUIDE.md, section E.
 
-### Online play with a share code (later)
+### Multiplayer and online play (0.8.0)
 
-Planned by the owner for a later round, not built. Two players join with codes they
-copy and paste to each other (in a message, for example), with no game server and no
-account. Ideas so far:
+Built in 0.8.0, behind **Advanced mode** (`settings.multiplayer.enabled`).
 
-- **Connection:** WebRTC data channels. The "lobby code" is the host's connection offer,
-  packed and shortened; the guest pastes it and sends back an answer code. That replaces
-  a signalling server. On the same Wi-Fi this needs nothing else. Across the internet,
-  each browser normally asks a public STUN server for its own address (a one-off lookup;
-  no game data goes through it). Some networks block direct connections, and those
-  would need a relay (TURN) server; that limit will be stated plainly in the game.
-- **Same map, different copies:** the host's map is the one played. Each side sends a
-  fingerprint of its map; if they differ (different versions of the same map), the host
-  sends its map in the connection, so a guest only needs the game, not the same version.
-- **What is sent:** player positions and actions from each side; the host runs the
-  enemies, doors and lifts and sends their state.
+- **Modes** (`src/project/multiplayer.ts`): deathmatch, team deathmatch, co-op (campaign
+  or one mission) and horde, each with its settings. Maps say which modes they offer
+  (`level.modes`, absent: all); objects say which modes they appear in (`props.modes`,
+  a comma list including `single`). Marker things (`start_dm`, `start_red`,
+  `start_blue`, `start_coop`, `horde_spawn`) are never drawn in the game.
+- **Fighters** (`src/runtime/fighters.ts`): everyone in a game, this player included.
+  The local fighter's position *is* `game.player`. Others are drawn from one player sprite
+  sheet recoloured per player (armour in a key hue, see `players.json`).
+- **The match** (`src/runtime/match.ts`): scores, the clock, the kill feed text, respawn
+  waits, horde waves (size `firstWave × (1 + growth)^(wave − 1)`, at most 18 alive at once,
+  a boss every N waves). Runs on the host only; guests copy its status from snapshots.
+- **Bots** (`src/runtime/bots.ts`): pick a foe they can see (0.2 s), choose a weapon for
+  the distance, strafe and keep range, otherwise walk to a goal (health when hurt, a weapon
+  they lack, armour, the leader in co-op, a roam spot) on their own BFS distance map,
+  open doors, jump when stuck, aim with a skill-based error and reaction time.
+- **Enemies** take a target (`EnemyHost.target`): the nearest player they can see.
+- **Online** (`src/net/`): star topology over WebRTC data channels (one reliable ordered,
+  one unreliable). The host's Game runs enemies, doors, lifts, items, barrels, rockets,
+  bots and the match, and sends snapshots ~15 times a second (fighters, moving enemies,
+  doors and lifts while moving, rockets, effects, sounds, match status twice a second).
+  Each guest runs its own player (movement, weapons, its own hit tests) and sends its
+  state ~20 times a second, and events (hit, rocket, use, take, died, exit). The host
+  answers with events (hurt, give, item taken or back, enemy, show, barrel, key, message,
+  finish, over). Signalling is by hand: the invite and reply codes are minified SDP
+  (ICE user name and password, DTLS fingerprint, UDP candidates), base64url. With
+  "Over the internet" on, browsers use Google's public STUN server; no TURN relay, so some
+  strict networks cannot connect (stated in the game and the manual).
+- **Different copies:** the guest's hello carries a hash of its package; when it differs
+  from the host's, the host sends its `.sfm` package in 16 KB chunks and the guest plays
+  that bundle. `NET_PROTOCOL` must match.
+- **Limits:** no joining a map already started; the host leaving ends the game; in co-op
+  cutscenes are skipped and map events run on the host only.
 
 ### AI editing (dropped)
 

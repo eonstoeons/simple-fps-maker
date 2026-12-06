@@ -1186,6 +1186,7 @@ export class Game {
     const h = this.hiddenThings.get(id);
     if (!h) return;
     this.hiddenThings.delete(id);
+    if (this.net?.role === 'host') this.net.event({ k: 'show', id });
     this.spawn(h.thing, h.floor, true);
     const e = this.enemies.find((q) => q.id === id);
     if (e) {
@@ -4631,7 +4632,10 @@ export class Game {
       case 'give': {
         this.asked.delete(ev.id);
         const pk = this.pickups.find((x) => x.id === ev.id);
-        if (pk) this.takePickup(pk, false);
+        if (pk && this.takePickup(pk, false)) {
+          if (!pk.dropped) this.itemsTaken++;
+          this.onFlash('pickup');
+        }
         return;
       }
       case 'pk': {
@@ -4678,6 +4682,9 @@ export class Game {
         }
         return;
       }
+      case 'show':
+        this.showThing(ev.id);
+        return;
       case 'key':
         if (!this.keys.has(ev.color)) {
           this.keys.add(ev.color);

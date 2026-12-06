@@ -134,6 +134,8 @@ Object types (`thingTypes()` lists them all with names):
   `teleporter`, `teleport_dest`
 - Story: `sign`, `sign_post`, `document`, `terminal`, `computer`, `artifact`,
   `decoration` (needs `props.art`)
+- Multiplayer markers (Advanced mode, never seen in the game): `start_dm`,
+  `start_red`, `start_blue`, `start_coop` (all face `angle`), `horde_spawn`
 
 Useful `props`:
 
@@ -143,6 +145,7 @@ Useful `props`:
 | Enemies | `ambush: true` (waits until it sees or hears the player), `health`, `damage`, `speed`, `aggression`, `sight` (its own numbers), `boss: true` (any enemy gets a boss bar), `name` (the boss bar's name), `hidden: true` (appears only when an event shows it) |
 | Switch | `exit: true` ends the map |
 | Teleporter | `to`: the id of its `teleport_dest` |
+| Any object (Advanced mode) | `modes`: the modes it appears in, a comma list of `single`, `coop`, `deathmatch`, `team`, `horde` (absent: all) |
 
 ### Game settings
 
@@ -162,6 +165,19 @@ sfm.hazards();  // slime, acid and lava with their damage
 
 A power-up's `seconds` of 0 means "until the end of the map".
 
+Multiplayer (Advanced mode) and the player's speed:
+
+```js
+sfm.setGameSettings({
+  player: { walkSpeed: 4.4, runSpeed: 7.2, viewBob: 35 },   // cells a second; head bob 0–100
+  multiplayer: {
+    enabled: true,                                        // the game gets a Multiplayer menu
+    deathmatch: { fragLimit: 20, timeLimit: 10, itemRespawn: 30, weaponsStay: true },
+    horde: { waves: 10, firstWave: 6, growth: 30, breakTime: 12, bossEvery: 5 },
+  },
+});
+```
+
 ### Checking and play-testing
 
 | Call | Does |
@@ -175,6 +191,7 @@ A power-up's `seconds` of 0 means "until the end of the map".
 | `play.state()` | Position, health, enemies, doors, `lifts`, `barrels`, `teleporters`, `powers`, `secrets`, `hazard`, `finished` … |
 | `play.automap()`, `play.quickSave()`, `play.quickLoad()` | The Tab map, F5 and F9 |
 | `play.wakeAll()`, `play.give(weapon)`, `play.setCondition(health)` | Test helpers |
+| `play.match()`, `play.respawn()` (version 6) | A multiplayer game: the mode, scores, clock or wave, and every player and bot (`fighters`); come back after dying |
 | `play.stop()` | Back to the editor |
 
 ## Recipes

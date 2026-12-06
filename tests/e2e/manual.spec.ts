@@ -397,3 +397,85 @@ test('manual pictures: lifts, secrets, teleporters and power-ups', async ({ page
   });
   await shot(page, 'game-boss');
 });
+
+test('manual pictures: multiplayer (Advanced mode)', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Relay Arena', 'empty');
+    sfm.createRoom(2, 2, 16, 12, { roomHeight: 24 });
+    sfm.createRoom(21, 2, 14, 12, { roomHeight: 24 });
+    sfm.connect({ x: 17, y: 7 }, { x: 21, y: 7 }, { width: 2 });
+    sfm.placePlayerStart(4, 7, 0);
+    sfm.setGameSettings({ multiplayer: { enabled: true } });
+    for (const [x, y, a] of [
+      [16, 3, 180],
+      [16, 12, 180],
+      [32, 4, 180],
+      [32, 11, 180],
+    ] as const)
+      sfm.placeThing(x, y, 'start_dm', { angle: a });
+    sfm.placeThing(9, 4, 'start_red', { angle: 0 });
+    sfm.placeThing(9, 11, 'start_blue', { angle: 0 });
+    sfm.placeThing(5, 10, 'start_coop', { angle: 0 });
+    sfm.placeThing(33, 7, 'horde_spawn');
+    sfm.placeThing(10, 7, 'weapon_shotgun');
+    sfm.placeThing(27, 7, 'weapon_rocket');
+    sfm.placeThing(24, 4, 'pickup_health');
+    sfm.placeThing(24, 11, 'pickup_armor');
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  // The Multiplayer tab of the library, with the starts on the map.
+  await openTab(page, 'multiplayer');
+  await page.getByTestId('thing-start_dm').click();
+  await shot(page, 'mp-library');
+  // Game settings → Multiplayer.
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.sfm.setTool('select'));
+  await page.getByTestId('open-game-settings').click();
+  await page.getByTestId('game-settings-tabs').getByText('Multiplayer').click();
+  await expect(page.getByTestId('gs-multiplayer')).toBeVisible();
+  await shot(page, 'mp-settings', page.getByTestId('game-settings'));
+  await page.getByTestId('game-settings-done').click();
+  // The Multiplayer menu and a host's lobby with an invite.
+  expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
+  await page.getByTestId('title-multiplayer').click();
+  await page.getByTestId('mp-name').fill('Sam');
+  await shot(page, 'mp-menu');
+  await page.getByTestId('mp-host-menu').click();
+  await page.getByTestId('mp-mode-team').click();
+  await page.getByTestId('mp-add-bot').click();
+  await page.getByTestId('mp-add-bot').click();
+  await page.getByTestId('mp-add-bot').click();
+  await page.getByTestId('mp-invite').click();
+  await expect(page.getByTestId('mp-invite-code')).not.toHaveValue('');
+  await shot(page, 'mp-lobby');
+  await page.getByTestId('mp-close').click();
+  // A deathmatch against bots, with the score table.
+  await page.getByTestId('mp-bots-menu').click();
+  await page.getByTestId('mp-mode-deathmatch').click();
+  await page.getByTestId('mp-bots').fill('4');
+  await page.getByTestId('mp-start-bots').click();
+  await expect(page.getByTestId('play-view')).toBeVisible();
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.holdTime(true);
+    p.setCondition(100, 100);
+    p.simulate({}, 14);
+    p.setCondition(100, 100);
+  });
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    const m = p.match()!;
+    const bot = m.fighters.find((f) => f.kind === 'bot' && !f.dead)!;
+    const me = p.state()!;
+    p.face((Math.atan2(bot.y - me.y, bot.x - me.x) * 180) / Math.PI);
+  });
+  await shot(page, 'mp-game');
+  await page.keyboard.down('Tab');
+  await expect(page.getByTestId('scoreboard')).toBeVisible();
+  await shot(page, 'mp-scores');
+  await page.keyboard.up('Tab');
+});

@@ -11,7 +11,7 @@ name: Android shell
 
 on:
   push:
-    branches: [apk-export]
+    branches: [main, apk-export]
     paths:
       - 'android-shell/**'
       - 'src/export/apk/**'

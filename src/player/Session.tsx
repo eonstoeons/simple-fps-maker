@@ -746,7 +746,7 @@ export function Session(props: SessionProps) {
               {message}
             </div>
           )}
-          {hint && !paused && !touch && !done && !held && <ControlsHint scheme={scheme} allowJump={allowJump} />}
+          {hint && !paused && !touch && !done && !held && <ControlsHint scheme={scheme} allowJump={allowJump} match={!!match} />}
           <button className="play-pause-btn" aria-label="Pause" data-testid="play-pause" onClick={() => pause(true)}>
             <Pause size={18} />
           </button>
@@ -1064,7 +1064,7 @@ export function Session(props: SessionProps) {
   );
 }
 
-function ControlsHint({ scheme, allowJump }: { scheme: ControlScheme; allowJump: boolean }) {
+function ControlsHint({ scheme, allowJump, match }: { scheme: ControlScheme; allowJump: boolean; match: boolean }) {
   const alt = scheme === 'alternative';
   return (
     <div className="play-hint" data-testid="play-hint">
@@ -1085,8 +1085,16 @@ function ControlsHint({ scheme, allowJump }: { scheme: ControlScheme; allowJump:
           · <kbd>{alt ? 'V' : 'Space'}</kbd> jump
         </>
       )}{' '}
-      · <kbd>R</kbd> reload · <kbd>1</kbd>–<kbd>6</kbd> weapons · <kbd>E</kbd> use · <kbd>Tab</kbd> map · <kbd>F5</kbd>/<kbd>F9</kbd> save/load · <kbd>Esc</kbd>{' '}
-      pause
+      · <kbd>R</kbd> reload · <kbd>1</kbd>–<kbd>6</kbd> weapons · <kbd>E</kbd> use ·{' '}
+      {match ? (
+        <>
+          <kbd>Tab</kbd> scores · <kbd>M</kbd> map · <kbd>Esc</kbd> menu
+        </>
+      ) : (
+        <>
+          <kbd>Tab</kbd> map · <kbd>F5</kbd>/<kbd>F9</kbd> save/load · <kbd>Esc</kbd> pause
+        </>
+      )}
     </div>
   );
 }

@@ -2,6 +2,81 @@
 
 Status of each phase against [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Newest first.
 
+## Multiplayer (Advanced mode), bots, online play, Android app, speed and head bob, better hands (0.8.0). Built, waiting for the owner's review
+
+Date: 2026-12-06. Version `0.8.0-alpha.prototype`.
+
+The owner asked for: a slight head bob, a decently fast player with settings to change the
+speed, better-looking hands on the guns; of the suggestions, the APK made with GitHub's
+build machines, and horde mode and bots; then online play with a join code, free to host,
+up to 8 players for deathmatch and team deathmatch and 8-player co-op for campaigns and
+horde, with a co-op campaign or mission choice, all in an Advanced mode. Earlier: online
+play with no Cloudflare and no game server, working when two people have different
+versions of the same game.
+
+### What works
+
+- **Speed and head bob.** The player walks at 4.4 cells a second and runs at 7.2 (was 3.4
+  and 5.6). Game settings → Player → Moving sets both, and the head bob (0 to 100, 35 by
+  default). The view now rises and falls a little with each step, and the gun sways with
+  it. Players can turn head bob off in Options.
+- **Advanced mode** (Game settings → Multiplayer). Off by default. On, the game's title
+  screen gets a **Multiplayer** button, the library gets a **Multiplayer** tab (deathmatch,
+  red, blue and co-op starts, horde entries), maps get "Can be played in" and every object
+  gets "Appears in" (single player, co-op, deathmatch, team, horde).
+- **Four modes:** deathmatch (kill and time limits, items come back, weapons can stay),
+  team deathmatch (Red against Blue, friendly fire setting), co-op (the whole campaign or
+  one mission; shared keys; the exit ends the map for everyone; back after a few seconds)
+  and horde (growing waves from the horde entries, a boss every few waves, the dead come
+  back when a wave is beaten, everyone down is the end). Every number is in the settings.
+- **Bots** (Easy, Normal, Hard): they look for weapons, health and armour, open doors, find
+  their way round the map, strafe, keep their distance, and in co-op and horde follow and
+  help the players. "Play with bots" runs any mode on one computer.
+- **Online, up to 8 players, no server.** The host presses Invite a player and sends the
+  invite code by any chat; the player pastes it and sends back a reply code; the host pastes
+  that. Once per player. The host can add bots too. If the player has another version of
+  the game, the host's copy is sent to them first, so everyone plays the same thing.
+- **In the game:** the mode, clock or wave and your place at the top; kills on the right;
+  hold Tab for the score table (M is the map); "Back in 3…" after dying; an end screen with
+  the scores, Play again and Next map for the host.
+- **Android app (.apk) made in the browser**, nothing installed on this PC. The small app
+  it is built from was made once on GitHub's build machines, as the owner chose. Export →
+  Android app (.apk). The signing key is kept in the project (and its backups), never in
+  exported games. Checked on GitHub: the signature verifies, the app installs and shows
+  the game on an Android 14 emulator.
+- **Hands on the guns:** rebuilt (see below).
+
+### Tested
+
+- 184 unit tests, including the join codes, the online lobby (sending the host's copy,
+  refusing a game that is too old or new, a guest leaving) and the match rules; the APK
+  packer (manifest patching, alignment, signing).
+- Browser tests: deathmatch with three bots (they move, kill and get killed; scores and
+  kill feed show), horde with two bots (a wave comes in and is beaten), and two **real
+  online games** between two browsers on this PC: deathmatch (the guest gets the host's
+  version, they see each other move, the guest's shots hurt the host, the guest leaving is
+  noticed) and co-op (the guest kills the host's enemy; the guest reaching the exit ends the
+  map for both).
+
+### Not done yet / limits
+
+- **Over the internet**, each browser asks Google's free public STUN server how it looks
+  from outside. No game data goes through it, but it is an outside server. "Same network
+  only" turns it off. There is no relay server, so some company, school and mobile
+  networks cannot connect; those players can still play on the same Wi-Fi.
+- Online play was tested between two browsers on one computer, not across two real
+  networks, and with two people at most (bots filled the other places).
+- Players cannot join a map that has started (they join for the next one). If the host
+  leaves, the game ends. Keep the host's game window open and in front: a hidden browser
+  tab slows the game down.
+- Co-op skips cutscenes, and map events run on the host's computer (things an event gives
+  go to the host only). Health and ammunition are not carried from map to map in co-op.
+- The .apk has not been tried on a real phone yet, only the emulator.
+
+### Questions for the owner
+
+1. The GitHub history question from earlier rounds is still open.
+
 ## Classic features, power-ups, and map building by script (0.7.0). Built, waiting for the owner's review
 
 Date: 2026-12-06. Version `0.7.0-alpha.prototype`.

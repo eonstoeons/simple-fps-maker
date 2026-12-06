@@ -1,6 +1,6 @@
 # Simple FPS Maker: User Manual
 
-Version 0.7.0. This manual covers everything in the app: building maps, filling them with enemies, items and story, lifts, secrets and power-ups, putting maps together into episodes and campaigns, testing, and exporting the finished game for players.
+Version 0.8.0. This manual covers everything in the app: building maps, filling them with enemies, items and story, lifts, secrets and power-ups, putting maps together into episodes and campaigns, testing, multiplayer (deathmatch, team, co-op and horde, with bots or online), and exporting the finished game for players.
 
 All the pictures were taken from the app itself, with a small demo project called *Relay Station*.
 
@@ -27,6 +27,7 @@ All the pictures were taken from the app itself, with a small demo project calle
 17. [Importing](#17-importing)
 18. [Keyboard shortcuts](#18-keyboard-shortcuts)
 19. [Tips and troubleshooting](#19-tips-and-troubleshooting)
+20. [Multiplayer (Advanced mode)](#20-multiplayer-advanced-mode)
 
 ---
 
@@ -242,9 +243,10 @@ Open them from the right panel (with nothing selected) → **Difficulty, weapons
 - **Weapons:** damage, fire rate, magazines, and which weapons players start with.
 - **Enemies:** health, damage, speed and sight for each kind.
 - **Power-ups:** how long each power-up lasts and how strong it is; how much slime, acid and lava hurt; how strong barrels are.
-- **Player:** health, armour, speed, jumping.
+- **Player:** starting ammunition, **walking and running speed**, and **head bob** (how much the view rises and falls with each step; 0 turns it off).
 - **Sounds** and **Looks:** your own sounds and pictures for the game.
 - **Phone controls:** see [Phone controls](#15-phone-controls).
+- **Multiplayer:** the **Advanced mode** switch and the rules of each mode. See [Multiplayer](#20-multiplayer-advanced-mode).
 
 ---
 
@@ -260,6 +262,8 @@ In-game controls (standard layout):
 - **R:** reload. **1 to 6:** weapons. **T:** next weapon. **J:** journal. **Esc:** pause.
 - **Tab** (or **M**): the map. It shows the places you have seen, doors, lifts, teleporters and the exit.
 - **F5:** quick save. **F9:** load it again (also from the pause menu, and after dying). The save is for the map you are on.
+
+Players can turn **head bob** off in Options (on the title screen and in the pause menu).
 
 ![The in-game map](docs/manual/images/game-automap.jpg)
 
@@ -485,7 +489,8 @@ Press **Export** in the top bar.
 | **Windows** | `Game.exe` | Double-click it. It opens the game in its own window (using Microsoft Edge, which every Windows 10 and 11 has). Saves are kept. |
 | **macOS** | `Game (Mac).zip` | Unzip; open the app. A READ ME inside explains the first launch and how to make a DMG. |
 | **Linux** | `Game.sh` | Run it; it installs the game for that user with a menu entry and opens it in Chromium, Chrome, Brave or Edge (or the default browser). |
-| **Android** | `Game (Android Studio project).zip` | Open it in Android Studio (free) and build the APK there. A READ ME inside lists the steps, including signing for the Play Store. |
+| **Android app (.apk)** | `Game.apk` | Made right in the browser, nothing to install. Copy it to the phone and open it; Android asks to allow installing from that app the first time. See EXPORT_GUIDE.md. |
+| **Android Studio project** | `Game (Android Studio project).zip` | For the Play Store: open it in Android Studio (free) and build there. A READ ME inside lists the steps. |
 
 ![Android export settings](docs/manual/images/export-android.jpg)
 
@@ -493,7 +498,7 @@ Good to know:
 
 - **Windows** may say "Windows protected your PC" because the program is not signed (signing needs a paid certificate). Players choose **More info → Run anyway**. On some PCs, Smart App Control blocks unsigned programs completely; share the web page too, for them.
 - **macOS:** the first time, players right-click the app and choose **Open** (on macOS 15 and later: System Settings → Privacy & Security → **Open Anyway**). The READ ME explains it.
-- **Android:** the app id (like `com.yourname.yourgame`) can never change once the game is on a store. Raise the version number by one for every update.
+- **Android:** the app id (like `com.yourname.yourgame`) can never change once the game is on a store. Raise the version number by one for every update. The .apk is signed with a key kept in your project: keep a backup (.sfm) of the project, or phones will not take a new version as an update to the old one.
 - Every exported game contains the whole project, so it can always be opened again as a project (see below). If you share a game, people can open it in Simple FPS Maker too.
 
 ---
@@ -565,3 +570,64 @@ Good to know:
 ---
 
 *Simple FPS Maker is open source under the MIT licence. All built-in textures, sprites, sounds and icons are original and made for this project.*
+
+---
+
+## 20. Multiplayer (Advanced mode)
+
+Games can have a **Multiplayer** menu: deathmatch, team deathmatch, co-op and horde, against computer players (**bots**) or online with up to **8 players**. Online games need no server and cost nothing to host: players connect with **invite codes** they send each other in any chat or e-mail.
+
+### Turning it on
+
+Game settings → **Multiplayer** → **Advanced mode: multiplayer**. This adds:
+
+- a **Multiplayer** button on your game's title screen;
+- a **Multiplayer** tab in the library (the people icon on the left);
+- **Can be played in** (map properties, with nothing selected) and **Appears in** (on every placed object), to choose which modes use a map or an object.
+
+![Game settings: Multiplayer](docs/manual/images/mp-settings.jpg)
+
+### The modes
+
+| Mode | What happens |
+| --- | --- |
+| **Deathmatch** | Everyone for themselves. A kill limit and a time limit end it. Items come back after a while; weapons can stay so everyone can take each one. |
+| **Team deathmatch** | Red against Blue. The team with more kills wins. Friendly fire is off unless you turn it on. |
+| **Co-op** | The maps together, against the enemies. Play the **campaign** (every map in order) or **one mission**. Keys work for everyone; anyone reaching the exit ends the map for everyone. |
+| **Horde** | Waves of enemies come in at the **Horde entry** markers, each wave bigger, with a boss every few waves. A player who dies is out until the wave is beaten; when everyone is down, it is over. |
+
+### Starts and entries
+
+The **Multiplayer** library tab has markers you place like objects: **Deathmatch start**, **Red team start**, **Blue team start**, **Co-op start** and **Horde entry**. They are not seen in the game. Without them the game still works: co-op players start around the Player Start, deathmatch players are spread over the map, and horde enemies come in where you placed enemies.
+
+![The Multiplayer tab](docs/manual/images/mp-library.jpg)
+
+### Playing
+
+On the title screen, **Multiplayer** → your name, then:
+
+- **Play with bots:** pick the mode, the map and how many bots (Easy, Normal or Hard). Bots find weapons, health and armour, open doors, and fight (or, in co-op and horde, help).
+- **Host an online game:** pick the mode and map, then **Invite a player**. Send the invite code to the player; they paste it and send back a **reply code**; paste it and press **Connect**. Do this once for each player. You can add bots too. **Start** when everyone is in.
+- **Join a game:** paste the host's invite code, press **Make my reply code**, and send that back to the host.
+
+![The Multiplayer menu](docs/manual/images/mp-menu.jpg)
+
+![A host's lobby with an invite](docs/manual/images/mp-lobby.jpg)
+
+If the player joining has a different version of the game (an older copy, or other changes to the maps), the host's copy is sent to them over the connection first, so everyone plays the same thing. It is only kept while their game is open.
+
+In the game, hold **Tab** for the scores; **M** opens the map. After dying, press fire to come back (co-op brings you back by itself). The game does not pause while the menu is open in an online game.
+
+![A deathmatch against bots](docs/manual/images/mp-game.jpg)
+
+![The scores](docs/manual/images/mp-scores.jpg)
+
+### Good to know
+
+- **Over the internet**, each player's browser asks a free public address server (Google's STUN server) how it looks from outside, so the two computers can find each other. No game data goes through it; the game goes straight from one computer to the other, encrypted. Turn **Over the internet** off (Same network only) to keep everything on your own network.
+- Some company, school and mobile networks block direct connections between players. Those players can still play on the same Wi-Fi.
+- The host's computer runs the enemies, doors, lifts and items. If the host leaves, the game ends for everyone. Keep the host's game window open and in front.
+- Players cannot join a map that has already started; they join for the next one.
+- In co-op, cutscenes are skipped and the map's events run on the host's computer. Notes, computers and artifacts open for the player who uses them.
+- Everyone needs a game made with Simple FPS Maker 0.8 or newer.
+

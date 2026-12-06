@@ -3,7 +3,8 @@
 The master specification is version 3 ([docs/MASTER_SPEC.md](docs/MASTER_SPEC.md)), sent
 by the owner on 2026-12-05. It has twelve phases (section 28). This file says how each
 one will be built here. On 2026-12-06 the owner dropped the AI tool (Phase 7), asked for
-classic shooter features in its place, and added online play as a later phase (13). It changes only when the plan changes. Day-to-day status goes in
+classic shooter features in its place, and added online play as a later phase (13), which
+was then asked for early and built in 0.8.0. It changes only when the plan changes. Day-to-day status goes in
 [PROGRESS.md](PROGRESS.md).
 
 The first plan (spec v1, seven phases) is kept in `docs/spec-history/`. Its Phase 1
@@ -29,10 +30,10 @@ was built before v3 arrived. That work carries over into the phases below.
 | 7 | Classic features (replaces AI editing, dropped by the owner) | Done for review (0.7.0): lifts, secret areas, the automap, floors that hurt, exploding barrels, teleporters, copy and paste, twelve power-ups with settings, light effects, quick save, a boss. `window.sfm` version 5 and a guide so coding agents can build maps |
 | 8 | Episodes and campaigns | Done for review (0.6.0): episodes, campaigns, title screen, difficulty choice, title cards, what is kept, score screens, Continue |
 | 9 | Touchscreen game controls | Done for review (0.6.0): layout editor for the creator and the player, size, see-through, sensitivity, dead zone, left-handed, aim help, auto-fire, vibration. Needs testing on real phones |
-| 10 | Exports: HTML, Windows, macOS, Linux, Android | Done for review (0.6.0): HTML, Windows .exe, Mac app zip, Linux .sh, Android Studio project; import of every one. APK export: built (a shell app built on GitHub, signed in the browser; see EXPORT_GUIDE.md E) |
+| 10 | Exports: HTML, Windows, macOS, Linux, Android | Done for review (0.6.0): HTML, Windows .exe, Mac app zip, Linux .sh, Android Studio project; import of every one. APK export built in 0.8.0 (a shell app built on GitHub, signed in the browser; see EXPORT_GUIDE.md E) |
 | 11 | Demonstration level | Not started |
 | 12 | Final Alpha checks | Not started |
-| 13 | Online play with a share code | Later, after the demo level and final checks |
+| 13 | Online play with a share code | Done for review (0.8.0), asked for early by the owner: Advanced mode with deathmatch, team deathmatch, co-op (campaign or one mission) and horde, bots, online games for up to 8 players with invite and reply codes and no server; the host's copy is sent to players with another version |
 
 ## Phase 1: Foundation
 
@@ -154,11 +155,11 @@ project inside, and the desktop versions wrap that page with a small launcher (W
 an app bundle (macOS) or a self-extracting script (Linux). Android is an Android Studio
 project, because building an APK needs a JDK and the Android SDK.
 
-**APK export (asked for on 2026-12-06).** Plan: a small shell APK, built once and shipped
-inside the app; each export puts the game in it and signs it in the browser, so creators
-need no tools. Building the shell needs a JDK 17 and the Android SDK one time. Installing
-them on this PC was not done without the owner's go-ahead. The other way is GitHub's build
-machines, which have both already.
+**APK export (asked for on 2026-12-06, built in 0.8.0).** A small shell APK is built once
+on GitHub's build machines (the owner chose that over installing Java and the Android SDK on
+this PC) and shipped inside the app; each export puts the game in it and signs it in the
+browser, so creators need no tools. Checked on GitHub with apksigner, aapt2, zipalign and an
+Android 14 emulator; not yet on a real phone.
 
 ## Phase 11: Demonstration level
 
@@ -172,12 +173,13 @@ Usability, bugs, speed, desktop and phone editing, touch gameplay, scripted map 
 moving projects between devices, exports, documentation, a known-bugs list, and a
 check of every Alpha requirement.
 
-## Phase 13: Online play with a share code (later)
+## Phase 13: Online play with a share code (built in 0.8.0)
 
-Asked for by the owner on 2026-12-06, for after the demo level and the final checks.
+Asked for by the owner on 2026-12-06; built in 0.8.0 together with bots, deathmatch, team
+deathmatch, co-op and horde, all behind Advanced mode. See ARCHITECTURE.md, "Multiplayer
+and online play", and MANUAL.md chapter 20. The original note:
 Two people play together by swapping codes (a lobby share code), with no Cloudflare
 and no game server. It should work when both have the same game, even with different
 versions of the same map: the host's map is used and sent to the guest when the two
 differ. Honest limits to check first: across the internet, browsers usually need a
-public address lookup (STUN), and some networks need a relay server. See
-ARCHITECTURE.md, "Online play with a share code".
+public address lookup (STUN), and some networks need a relay server.

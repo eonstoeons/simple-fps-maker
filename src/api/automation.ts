@@ -56,7 +56,7 @@ export const automation = {
    * 4: enemies, keys, switches and exits; game settings and difficulty; pixel art.
    * 3: weapons and pickups (placeThing), jumping, shooting. 2: maps have floors.
    */
-  version: 5,
+  version: 6,
 
   // --- reading
   /** A copy of the open project (changes to it do nothing). */

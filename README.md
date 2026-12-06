@@ -5,7 +5,7 @@ You draw rooms, corridors, stairs and doors on a grid, stack up to 64 floors, pa
 floors and ceilings, and press Play to walk around what you built. It works on a computer
 and on a phone.
 
-**Status: Alpha prototype, version 0.7.0** (editor, 64 floors, playtesting, four skies,
+**Status: Alpha prototype, version 0.8.0** (editor, 64 floors, playtesting, four skies,
 rain, phone layout, six weapons, five enemies including a boss, ammunition, keys and locked doors, switches,
 windows, level exit, four difficulty levels, a pixel art maker, 68 textures and 19 props, your own
 sounds, music, sprite sheets and adjusted textures; story sequences, notes, computers,
@@ -13,7 +13,10 @@ signs, artifacts, events and cutscenes; episodes and campaigns with a title scre
 phone controls; exporting games for the web, Windows, macOS, Linux and Android, and importing
 them back; new in 0.7: lifts, secret areas, an in-game map, floors that hurt, exploding barrels,
 teleporters, copy and paste, twelve power-ups with their own settings, flickering lights,
-quick save and load). See [PROGRESS.md](PROGRESS.md) for what works today and what comes next.
+quick save and load; new in 0.8: **Advanced mode** with multiplayer (deathmatch, team deathmatch,
+co-op campaigns and missions, horde) against bots or online with up to 8 players through
+invite codes and no server, Android apps (.apk) made right in the browser, adjustable
+player speed and head bob, and better hands on the guns). See [PROGRESS.md](PROGRESS.md) for what works today and what comes next.
 
 **New here? Read the [user manual](MANUAL.md)**: every part of the app, with pictures.
 
@@ -66,6 +69,8 @@ screen opens them again.
 | Exploding barrels | **Objects** tab: **Exploding barrel**. Shots, rockets and other blasts set it off |
 | Power-ups | **Power-ups** tab: invulnerability, berserk, speed boots, hazard suit, shadow cloak, computer map and more. How long each lasts and how strong it is: **Game settings → Power-ups** |
 | A boss | **Enemies** tab: the **Warlord**, or select any enemy and turn on **Boss** to give it a health bar and a name |
+| Multiplayer | **Game settings → Multiplayer → Advanced mode**. Your game gets a Multiplayer menu (bots, host, join). The **Multiplayer** library tab has deathmatch, team, co-op starts and horde entries. See the manual, chapter 20 |
+| Player speed and head bob | **Game settings → Player → Moving** |
 | Copy part of a map | Select it (Select tool, V), **Ctrl+C** (or Ctrl+X to cut), then **Ctrl+V**: the copy follows the mouse; click to put it down, Esc to cancel. Paste on another floor or map too |
 | Lock a door with a key | Select the door's cell, choose **Needs key**, and put that key somewhere the player reaches first. The Problems check warns if they cannot |
 | Change difficulty, weapons, enemies | Press Esc so nothing is selected, then **Difficulty, weapons and enemies…** at the bottom of the properties panel |

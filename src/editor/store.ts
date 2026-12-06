@@ -1862,9 +1862,15 @@ export class EditorStore {
   async keepSigningKey(key: AndroidSigningKey): Promise<void> {
     const { project, savedProject, past, future } = this.state;
     if (!project) return;
-    const add = (p: Project): Project => ({ ...p, settings: { ...p.settings, export: { ...p.settings.export, signingKey: key } } });
+    // The same snapshot becomes the same new object, so "unsaved changes" still compares right.
+    const done = new Map<Project, Project>();
+    const add = (p: Project): Project => {
+      let n = done.get(p);
+      if (!n) done.set(p, (n = { ...p, settings: { ...p.settings, export: { ...p.settings.export, signingKey: key } } }));
+      return n;
+    };
     const next = add(project);
-    const saved = !savedProject ? null : savedProject === project ? next : add(savedProject);
+    const saved = savedProject ? add(savedProject) : null;
     this.set({
       project: next,
       savedProject: saved,

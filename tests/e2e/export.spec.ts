@@ -73,6 +73,27 @@ test('export a game for every system, play the web page on its own, and open the
   const signingKey = await page.evaluate(() => window.sfm.getProject()!.settings.export.signingKey);
   expect(signingKey?.certificate.length).toBeGreaterThan(500);
   await expect(page.getByTestId('export-apk-key')).toContainText('Signed with this project’s own key');
+  // The key is in the saved copy at once, and undo never takes it away.
+  const savedCert = await page.evaluate(
+    (id) =>
+      new Promise<string | null>((done, fail) => {
+        const open = indexedDB.open('simple-fps-maker');
+        open.onerror = () => fail(open.error);
+        open.onsuccess = () => {
+          const get = open.result.transaction('data').objectStore('data').get(id);
+          get.onerror = () => fail(get.error);
+          get.onsuccess = () => done(get.result?.project?.settings?.export?.signingKey?.certificate ?? null);
+        };
+      }),
+    await page.evaluate(() => window.sfm.getProject()!.id),
+  );
+  expect(savedCert).toBe(signingKey!.certificate);
+  const certNow = () => page.evaluate(() => window.sfm.getProject()!.settings.export.signingKey?.certificate);
+  await page.evaluate(() => [1, 2, 3].forEach(() => window.sfm.undo()));
+  expect(await certNow()).toBe(signingKey!.certificate);
+  await page.evaluate(() => [1, 2, 3].forEach(() => window.sfm.redo()));
+  expect(await certNow()).toBe(signingKey!.certificate);
+  await expect(page.getByTestId('export-package')).toHaveValue('com.example.nightrun');
   // An update: same key, so it installs over the first one.
   const apk1 = resolve(OUT, 'Night Run (first).apk');
   copyFileSync(apk, apk1);

@@ -7,7 +7,7 @@
  * Random choices (enemy aim, weapon spread) come from a seeded generator, so
  * the same inputs always play out the same way.
  */
-import { BUILTIN_SPRITES, SPRITE_UNITS, VIEW_BASE, WEAPON_FRAMES } from '../assets/builtin';
+import { BUILTIN_SPRITES, decorationSize, SPRITE_UNITS, VIEW_BASE, WEAPON_FRAMES } from '../assets/builtin';
 import { DEFAULT_TEXTURES, defaultSettings } from '../project/defaults';
 import { findPlayerStart } from '../project/maps';
 import { doorAxis } from '../project/ops';
@@ -1217,7 +1217,7 @@ export class Game {
     } else if (t.type === 'decoration') {
       const art = typeof t.props.art === 'string' ? t.props.art : '';
       if (!art) return;
-      const size = typeof t.props.size === 'number' ? Math.max(0.1, Math.min(4, t.props.size)) : 1;
+      const size = typeof t.props.size === 'number' ? Math.max(0.1, Math.min(4, t.props.size)) : decorationSize(art);
       const deco: Sprite = { id: t.id, x: t.x, y: t.y, z, texture: art, size, light };
       if (t.props.solid === true) deco.body = { x: t.x, y: t.y, z, r: Math.min(0.45, size * 0.3), h: size / UNIT, solid: true };
       this.decorations.push(deco);
@@ -2745,6 +2745,8 @@ export class Game {
         this.weapon = this.switchTo;
         this.switchTo = null;
         this.spin = 0;
+        // The new weapon is ready once raised (the old one's rest does not carry over).
+        this.cooldown = 0;
         this.play('switch');
       }
       return;
@@ -3933,7 +3935,7 @@ export class Game {
     if (!this.canAim() || this.switchTo) this.aimWant = this.aimWant && s.mode === 'toggle' && this.canAim() && !this.switchTo;
     const target = can && this.aimWant ? 1 : 0;
     const step = dt / Math.max(0.02, s.speed);
-    this.aimT = target > this.aimT ? Math.min(1, this.aimT + step) : Math.max(0, this.aimT - step);
+    this.aimT = target > this.aimT ? Math.min(target, this.aimT + step) : Math.max(target, this.aimT - step);
     // Holding the breath steadies a scope for a while; it comes back slowly.
     if (this.breathHeld()) this.breath = Math.max(0, this.breath - dt);
     else this.breath = Math.min(BREATH_TIME, this.breath + dt * 0.5);
@@ -4320,6 +4322,12 @@ export class Game {
   private weaponOverlay(): OverlayItem[] | null {
     this.viewFrame = null;
     if (this.dead) return null;
+    // Through a scope the weapon is out of sight.
+    const scoped = this.weaponAim();
+    if (this.aimEase() > 0.75 && scoped && isScope(scoped.style)) {
+      this.viewFrame = 'scope';
+      return null;
+    }
     const own = this.lookOf(`hand_${this.weapon}`);
     if (own) return this.ownWeaponOverlay(own);
     const frames = WEAPON_FRAMES[this.weapon];
@@ -4333,13 +4341,8 @@ export class Game {
     else if (this.drawing) name = this.drawn < 0.55 ? 'draw1' : 'draw2';
     else if (reloadT >= 0 && reloadFrames) name = reloadT < 0.5 ? 'reload1' : 'reload2';
     else if (this.weapon === 'minigun' && this.spin > 0 && this.spin < 1) name = Math.floor(this.time * 24) % 2 ? 'fire2' : 'idle';
-    // Aiming: through a scope the weapon is out of sight; otherwise its aim picture, or the weapon moved towards the middle.
+    // Aiming: the weapon's aim picture, or the weapon moved towards the middle.
     const aimE = this.aimEase();
-    const wa = this.weaponAim();
-    if (aimE > 0.75 && wa && isScope(wa.style)) {
-      this.viewFrame = 'scope';
-      return null;
-    }
     const aimPic = aimE >= 0.5 && !!frames.aim && !this.drawing;
     if (aimPic) name = this.anim && frames.aimfire ? 'aimfire' : 'aim';
     if (!frames[name]) name = 'idle';

@@ -70,7 +70,7 @@ export const CLASSIC_WEAPONS: readonly WeaponId[] = ['knife', 'pistol', 'shotgun
 export const MELEE_WEAPONS: readonly WeaponId[] = ['knife', 'axe'];
 export const isMelee = (w: WeaponId): boolean => MELEE_WEAPONS.includes(w);
 export const ENEMY_IDS: readonly EnemyId[] = ['soldier', 'zombie', 'demon', 'skitter', 'boss', 'alien', 'gunner', 'hound', 'bloater'];
-export const AMMO_TYPES: readonly AmmoType[] = ['bullets', 'shells', 'rockets', 'heavy', 'grenades', 'cells'];
+export const AMMO_TYPES: readonly AmmoType[] = ['bullets', 'shells', 'rockets', 'heavy', 'grenades', 'cells', 'arrows', 'bolts'];
 
 export const AMMO_NAMES: Record<AmmoType, string> = {
   bullets: 'Bullets',

@@ -40,9 +40,9 @@ test('places weapons and pickups on the map from the library', async ({ page }) 
   const errors = collectErrors(page);
   await starterRoom(page, 'Armory');
 
-  // Weapons tab: six weapon cards; clicking one picks the Place Object tool.
+  // Weapons tab: 28 weapon cards (guns, bows, crossbows); clicking one picks the Place Object tool.
   await openTab(page, 'weapons');
-  await expect(page.getByTestId('thing-grid-weapons').locator('.thing-card')).toHaveCount(6);
+  await expect(page.getByTestId('thing-grid-weapons').locator('.thing-card')).toHaveCount(28);
   await page.getByTestId('thing-weapon_shotgun').click();
   await expect(page.getByTestId('tool-options')).toContainText('Place Object');
   await clickCell(page, 22, 23);
@@ -54,9 +54,9 @@ test('places weapons and pickups on the map from the library', async ({ page }) 
   things = await page.evaluate(() => window.sfm.things());
   expect(things.filter((t) => t.type !== 'player_start')).toHaveLength(1);
 
-  // Objects tab: health, armor, 3 ammo boxes, 3 keys, switch, button, exit, barrel, teleporter and its destination; drag the health pack onto the room.
+  // Objects tab: health and armor (5), 9 ammo boxes, a battery, 3 keys, switch, button, exit, barrel, teleporter and its destination, 2 wall stations; drag the health pack onto the room.
   await openTab(page, 'objects');
-  await expect(page.getByTestId('thing-grid-objects').locator('.thing-card')).toHaveCount(14);
+  await expect(page.getByTestId('thing-grid-objects').locator('.thing-card')).toHaveCount(25);
   const box = (await page.getByTestId('map-canvas').boundingBox())!;
   const at = await cellPoint(page, 24, 21);
   await page.getByTestId('thing-pickup_health').dragTo(page.getByTestId('map-canvas'), {

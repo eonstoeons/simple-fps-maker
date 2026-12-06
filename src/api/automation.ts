@@ -51,12 +51,16 @@ function needFloor(): Floor {
 
 export const automation = {
   /**
+   * 7: new weapons, bows and crossbows (archery settings, drawAndRelease), aiming down the sights
+   *    (settings.aim, weapons[w].aim), the flashlight (settings.flashlight, play.flashlight), number-key
+   *    slots (play.slot), four enemies, wall stations (charger, medic_station), more pickups.
+   * 6: multiplayer (Advanced mode), bots, play.match and play.respawn.
    * 5: lifts, secret areas, floors that hurt, light effects, exploding barrels, teleporters,
    *    power-ups (and their settings), the Warlord boss, copy and paste, quick save, the automap.
    * 4: enemies, keys, switches and exits; game settings and difficulty; pixel art.
    * 3: weapons and pickups (placeThing), jumping, shooting. 2: maps have floors.
    */
-  version: 6,
+  version: 7,
 
   // --- reading
   /** A copy of the open project (changes to it do nothing). */
@@ -674,7 +678,7 @@ export const automation = {
   },
 };
 
-type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] };
+type DeepPartial<T> = { [K in keyof T]?: NonNullable<T[K]> extends object ? DeepPartial<NonNullable<T[K]>> : T[K] };
 
 let quickSaved: QuickSave | null = null;
 

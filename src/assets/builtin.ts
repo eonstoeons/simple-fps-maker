@@ -114,6 +114,8 @@ export interface SpriteInfo {
   box: [number, number, number, number];
   /** Decorations: players cannot walk through it (the default when placed). */
   solid?: boolean;
+  /** Decorations drawn smaller or bigger than a wall is tall (map units; 1 when absent). */
+  units?: number;
   /** Lamps and other lights: they light what is round them (colour, reach in map cells, strength 0 to 3). */
   glow?: SpriteGlow;
   /** Asset packs it belongs to (industrial, military, scifi, horror...) and words to find it by. */
@@ -137,7 +139,7 @@ const spriteUrls = import.meta.glob('./builtin/sprites/*.png', {
 export const BUILTIN_SPRITES: readonly SpriteInfo[] = Object.entries(
   spriteManifest.sprites as Record<
     string,
-    { name: string; kind: SpriteKind; box?: number[]; solid?: boolean; glow?: SpriteGlow; packs?: string[]; tags?: string[] }
+    { name: string; kind: SpriteKind; box?: number[]; solid?: boolean; units?: number; glow?: SpriteGlow; packs?: string[]; tags?: string[] }
   >,
 ).map(([id, s]) => ({
   id,
@@ -145,6 +147,7 @@ export const BUILTIN_SPRITES: readonly SpriteInfo[] = Object.entries(
   kind: s.kind,
   ...(s.kind === 'decoration' || s.kind === 'terminal' ? { solid: s.solid === true } : {}),
   ...(s.glow ? { glow: s.glow } : {}),
+  ...(s.kind === 'decoration' && typeof s.units === 'number' && s.units !== 1 ? { units: s.units } : {}),
   ...(s.packs ? { packs: s.packs } : {}),
   ...(s.tags ? { tags: s.tags } : {}),
   url: spriteUrls[`./builtin/sprites/${id}.png`] ?? '',
@@ -211,3 +214,8 @@ export const WEAPON_FRAMES: Record<string, Record<string, WeaponFrame>> = Object
     ],
   ),
 );
+
+/** How tall a decoration stands when its size is not set: a built-in picture's own size, otherwise 1 map cell. */
+export function decorationSize(art: string): number {
+  return BUILTIN_SPRITES.find((s) => s.id === art)?.units ?? 1;
+}

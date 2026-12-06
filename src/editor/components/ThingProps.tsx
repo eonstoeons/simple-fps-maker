@@ -2,6 +2,7 @@
  * The Properties panel for a selected object: the player start, weapons and
  * pickups, enemies, switches and buttons, the level exit and decorations.
  */
+import { decorationSize } from '../../assets/builtin';
 import { Crosshair, Link2, Settings2, Trash2, Unlink, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { DIFFICULTIES, LIMITS } from '../../project/rules';
@@ -678,7 +679,8 @@ function DecorationProps({ thing }: { thing: Thing }) {
   const assets = useEditor((s) => s.project?.assets);
   const sprites = (assets ?? []).filter((a) => a.kind === 'sprite');
   const art = typeof thing.props.art === 'string' ? thing.props.art : '';
-  const size = typeof thing.props.size === 'number' ? thing.props.size : 1;
+  const natural = decorationSize(art);
+  const size = typeof thing.props.size === 'number' ? thing.props.size : natural;
   return (
     <div className="prop-sections">
       <section className="prop-section">
@@ -710,7 +712,7 @@ function DecorationProps({ thing }: { thing: Thing }) {
             min={0.25}
             max={3}
             step={0.25}
-            onChange={(v) => commands.setThingProps(thing.id, { size: v === 1 ? undefined : v }, 'Resize decoration')}
+            onChange={(v) => commands.setThingProps(thing.id, { size: v === natural ? undefined : v }, 'Resize decoration')}
             testId="prop-deco-size"
           />
         </Field>

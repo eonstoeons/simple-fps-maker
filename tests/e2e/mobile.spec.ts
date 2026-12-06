@@ -69,7 +69,7 @@ test('the editor works on a phone: panels slide over the map, touch drawing, pin
   await page.getByTestId('tab-walls').tap();
   await expect(page.locator('.side-panel')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/02-library.png` });
-  await page.locator('.side-panel [data-testid^="tex-"]').nth(2).tap();
+  await page.locator('.side-panel .tex-card').nth(2).tap();
   await expect(page.locator('.side-panel')).toBeHidden();
 
   // Draw a room with one finger on an empty part of Floor 2.

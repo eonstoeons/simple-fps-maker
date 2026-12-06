@@ -205,7 +205,7 @@ test('ammunition runs out, ammo boxes refill it, and weapons share ammo', async 
   let s = await play(page);
   expect(s.weapon).toBe('pistol');
   expect(s.ammo).toBe(12);
-  expect(s.reserve).toEqual({ bullets: 50, shells: 0, rockets: 0 });
+  expect(s.reserve).toEqual({ bullets: 50, shells: 0, rockets: 0, heavy: 0, grenades: 0, cells: 0, arrows: 0, bolts: 0 });
   await expect(page.getByTestId('play-reserve')).toHaveText('/ 50');
 
   // Empty the pistol with no spare bullets: it clicks, says so, and takes out the knife.
@@ -497,7 +497,7 @@ test('a placed enemy can have its own numbers, and appear only on some difficult
   const errors = collectErrors(page);
   await arena(page, 'Own numbers');
   await openTab(page, 'enemies');
-  await expect(page.getByTestId('thing-grid-enemies').locator('.thing-card')).toHaveCount(5);
+  await expect(page.getByTestId('thing-grid-enemies').locator('.thing-card')).toHaveCount(9);
   await page.getByTestId('thing-enemy_demon').click();
   await clickCell(page, 15, 8);
   const demon = await page.evaluate(() => window.sfm.things().find((t) => t.type === 'enemy_demon')!);

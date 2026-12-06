@@ -25,7 +25,12 @@ export const AIM_STYLES: { id: AimStyle; name: string; hint: string; scope: bool
   { id: 'future', name: 'Targeting display', hint: 'A futuristic display with corner marks.', scope: false },
   { id: 'scope', name: 'Scope', hint: 'Looks through a round scope with a cross.', scope: true },
   { id: 'longscope', name: 'Long-range scope', hint: 'A scope with distance marks.', scope: true },
-  { id: 'thermal', name: 'Thermal scope', hint: 'A scope that shows warm bodies bright.', scope: true },
+  {
+    id: 'thermal',
+    name: 'Thermal-look scope',
+    hint: 'A scope that shows the view in hot greys, like a heat camera (a look only: it does not find hidden enemies).',
+    scope: true,
+  },
 ];
 export const isScope = (s: AimStyle): boolean => AIM_STYLES.find((a) => a.id === s)?.scope ?? false;
 

@@ -5,8 +5,8 @@ You draw rooms, corridors, stairs and doors on a grid, stack up to 64 floors, pa
 floors and ceilings, and press Play to walk around what you built. It works on a computer
 and on a phone.
 
-**Status: Alpha prototype, version 0.8.0** (editor, 64 floors, playtesting, four skies,
-rain, phone layout, six weapons, five enemies including a boss, ammunition, keys and locked doors, switches,
+**Status: Alpha prototype, version 0.9.0** (editor, 64 floors, playtesting, four skies,
+rain, phone layout, 28 weapons (13 guns and close-combat weapons, 7 bows, 8 crossbows), nine enemies including a boss, ammunition, keys and locked doors, switches,
 windows, level exit, four difficulty levels, a pixel art maker, 120 textures and 56 props, your own
 sounds, music, sprite sheets and adjusted textures; story sequences, notes, computers,
 signs, artifacts, events and cutscenes; episodes and campaigns with a title screen; on-screen
@@ -16,7 +16,11 @@ teleporters, copy and paste, twelve power-ups with their own settings, flickerin
 quick save and load; new in 0.8: **Advanced mode** with multiplayer (deathmatch, team deathmatch,
 co-op campaigns and missions, horde) against bots or online with up to 8 players through
 invite codes and no server, Android apps (.apk) made right in the browser, adjustable
-player speed and head bob, and better hands on the guns). See [PROGRESS.md](PROGRESS.md) for what works today and what comes next.
+player speed and head bob, and better hands on the guns; new in 0.9: bows (hold to draw) and
+crossbows with arrows and bolts that fly, drop, go through enemies and can be picked up again, seven
+more guns, four more enemies, a flashlight, optional aiming down the sights with sniper scopes,
+game controller support, lamps that light the room, recharge and health stations, and a library
+sorted into theme packs with a "recently used" row). See [PROGRESS.md](PROGRESS.md) for what works today and what comes next.
 
 **New here? Read the [user manual](MANUAL.md)**: every part of the app, with pictures.
 

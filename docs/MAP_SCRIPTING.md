@@ -2,7 +2,7 @@
 
 This guide is for scripts and coding agents (such as Codex) that build maps for
 Simple FPS Maker. Everything goes through `window.sfm`, the app's automation API
-(version 5). It uses the same commands and undo history as the mouse. So a script
+(version 7). It uses the same commands and undo history as the mouse. So a script
 cannot make a map the editor can't, and the owner can undo, edit and play
 whatever it builds.
 
@@ -120,12 +120,26 @@ Every call works on the map and floor being edited. "Cells" means a list of
 
 Object types (`thingTypes()` lists them all with names):
 
-- Weapons: `weapon_knife`, `weapon_pistol`, `weapon_shotgun`, `weapon_rifle`,
-  `weapon_minigun`, `weapon_rocket`
+- Weapons: `weapon_knife`, `weapon_axe`, `weapon_pistol`, `weapon_magnum`,
+  `weapon_shotgun`, `weapon_double`, `weapon_rifle`, `weapon_smg`,
+  `weapon_minigun`, `weapon_rocket`, `weapon_grenade`, `weapon_sniper`,
+  `weapon_plasma`
+- Bows (version 7): `weapon_shortbow`, `weapon_longbow`, `weapon_recurve`,
+  `weapon_compound`, `weapon_huntbow`, `weapon_fantasybow`, `weapon_crudebow`
+- Crossbows (version 7): `weapon_crossbow`, `weapon_heavyxbow`,
+  `weapon_repeater`, `weapon_handxbow`, `weapon_medievalxbow`,
+  `weapon_huntxbow`, `weapon_fantasyxbow`, `weapon_crudexbow`
 - Enemies: `enemy_soldier`, `enemy_zombie`, `enemy_demon`, `enemy_skitter`,
-  `enemy_boss` (the Warlord: a boss bar, rocket volleys)
-- Pickups: `pickup_health`, `pickup_armor`, `ammo_bullets`, `ammo_shells`,
-  `ammo_rockets`, `key_red`, `key_blue`, `key_yellow`
+  `enemy_boss` (the Warlord: a boss bar, rocket volleys), and (version 7)
+  `enemy_alien` (the Stalker: energy bolts from a distance), `enemy_gunner`
+  (bursts), `enemy_hound` (fast, pounces), `enemy_bloater` (bursts when it
+  dies, hurting everything close)
+- Pickups: `pickup_vial` (+10), `pickup_health` (+25), `pickup_medkit` (+50),
+  `pickup_helmet` (+25 armor), `pickup_armor`, `pickup_battery` (flashlight),
+  `ammo_bullets`, `ammo_shells`, `ammo_rockets`, `ammo_heavy`, `ammo_grenades`,
+  `ammo_cells`, `ammo_arrows`, `ammo_bolts`, `key_red`, `key_blue`, `key_yellow`
+- Wall stations (version 7, beside a wall like a switch): `charger` (fills the
+  flashlight battery), `medic_station` (heals; holds 100 health)
 - Power-ups: `power_invuln`, `power_berserk`, `power_damage`, `power_speed`,
   `power_suit` (hazard suit), `power_invis` (shadow cloak), `power_goggles`,
   `power_map`, `power_mega`, `power_backpack`, `power_health_bonus`,
@@ -165,6 +179,31 @@ sfm.hazards();  // slime, acid and lava with their damage
 
 A power-up's `seconds` of 0 means "until the end of the map".
 
+Bows, crossbows, aiming and the flashlight (version 7):
+
+```js
+sfm.setGameSettings({
+  weapons: {
+    longbow: { damage: 60, archery: { draw: 1.2, minPower: 30, speed: 40, drop: 80 } },
+    recurve: { archery: { minPower: 100 } },   // fixed damage: a quick shot does full damage
+    shortbow: { archery: { draw: 0 } },        // no drawing: shoots when fire is pressed
+    crossbow: { reload: 1.5, archery: { pierce: 2, recover: 80 } },
+    sniper: { aim: { on: true, style: 'scope', zoom: 6 } },
+  },
+  aim: { mode: 'hold' },                         // 'off' (hip-fire only, the default), 'hold' or 'toggle'
+  flashlight: { enabled: true, battery: true, capacity: 120, pickup: 50, recharge: 25 },
+});
+```
+
+`archery` numbers: `draw` seconds to full draw (0: no drawing), `minPower` how
+strong a quick shot is in percent (100: fixed damage), `speed` cells a second,
+`drop` how much it falls in percent, `spread` degrees of wander, `headshot`
+damage times on the head, `crit` percent chance of a critical hit and `critMult`
+its damage times, `pierce` how many enemies it goes through, `recover` percent
+chance it can be picked up after hitting a wall or the floor. Aim styles: `iron`,
+`reflex`, `holo`, `precision`, `zoom`, `energy`, `future`, `scope`,
+`longscope`, `thermal`.
+
 Multiplayer (Advanced mode) and the player's speed:
 
 ```js
@@ -185,10 +224,12 @@ sfm.setGameSettings({
 | `problems()` | The map checker: `{ severity, message, hint, at }` |
 | `await play.start()` | Play the current map. Resolves when the game is running |
 | `play.holdTime(true)` | Game time moves only with `simulate`, so a test is the same every run |
-| `play.simulate(controls, seconds)` | Run the game. Held: `forward`, `strafe`, `turn` (−1 to 1), `run`, `fire`. Pressed once: `use`, `jump`, `reload`, `weapon` |
+| `play.simulate(controls, seconds)` | Run the game. Held: `forward`, `strafe`, `turn` (−1 to 1), `run`, `fire`, `aim`. Pressed once: `use`, `jump`, `reload`, `weapon` |
+| `play.drawAndRelease(seconds)` (version 7) | Hold fire on a bow for `seconds`, then let go |
+| `play.slot(n)`, `play.flashlight()` (version 7) | Press a number key (1–9, 0 is 10); press F |
 | `play.teleport(x, y, floor)`, `play.face(angle, pitch)` | Move the player (map units: the centre of a cell is x.5, y.5; `floor` is the floor's number from 0) |
 | `play.use(seconds)`, `play.fire(seconds)` | Press E, or shoot |
-| `play.state()` | Position, health, enemies, doors, `lifts`, `barrels`, `teleporters`, `powers`, `secrets`, `hazard`, `finished` … |
+| `play.state()` | Position, health, enemies, doors, `lifts`, `barrels`, `teleporters`, `powers`, `secrets`, `hazard`, `finished` … and (version 7) `draw` (how far a bow is drawn), `aim` (`t` how far raised, `zoom`), `torch` (flashlight `on`, `battery`, `charging`), `shotsFlying` (arrows, bolts, grenades, rockets, plasma in the air), `lastShotNote` (`head` or `crit`), `stations` |
 | `play.automap()`, `play.quickSave()`, `play.quickLoad()` | The Tab map, F5 and F9 |
 | `play.wakeAll()`, `play.give(weapon)`, `play.setCondition(health)` | Test helpers |
 | `play.match()`, `play.respawn()` (version 6) | A multiplayer game: the mode, scores, clock or wave, and every player and bot (`fighters`); come back after dying |

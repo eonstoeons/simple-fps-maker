@@ -1,6 +1,6 @@
 # Simple FPS Maker: User Manual
 
-Version 0.8.0. This manual covers everything in the app: building maps, filling them with enemies, items and story, lifts, secrets and power-ups, putting maps together into episodes and campaigns, testing, multiplayer (deathmatch, team, co-op and horde, with bots or online), and exporting the finished game for players.
+Version 0.9.0. This manual covers everything in the app: building maps, filling them with enemies, items and story, lifts, secrets and power-ups, putting maps together into episodes and campaigns, testing, multiplayer (deathmatch, team, co-op and horde, with bots or online), and exporting the finished game for players.
 
 All the pictures were taken from the app itself, with a small demo project called *Relay Station*.
 
@@ -141,6 +141,9 @@ With nothing selected, the right panel sets the map's **sky** (Sunny, Cloudy, Du
 ![The Textures tab](docs/manual/images/textures.jpg)
 
 - **Textures, Floors, Ceilings:** click a texture to paint with it, or drag it onto a room to repaint all its walls, its floor or its ceiling. Right-click to make it a favourite, put it in a collection, or make an adjusted copy (colour, brightness, size).
+- **Theme packs:** the buttons under the search box show only one kind of place: Classic, Industrial, Military, Sci-fi, Horror, Urban, Nature and so on. **All** shows everything again. The same buttons are on the Decorations tab.
+- **Search** finds things by name or by kind: "metal", "hospital", "scifi", "wood".
+- **Recently used:** the last textures and decorations you picked sit in a row at the top, so you can go back to them in one click.
 - **Draw one** opens the pixel art maker; **From a picture** turns any picture into a texture.
 - **Asset Library:** your own pictures, sprites, sprite sheets (animated enemies) and sounds. You can record sounds with the microphone, and copy pictures and sounds from your other projects.
 - **Game settings → Sounds** replaces the game's sounds (shots, doors, pickups…) with your own; **Looks** gives enemies and weapons your own pictures.
@@ -155,9 +158,13 @@ Click an enemy, weapon or object in its tab, then click open floor to place it (
 
 ![The Objects tab](docs/manual/images/objects.jpg)
 
-- **Enemies:** Soldier, Zombie, Demon, Skitter and the **Warlord**, a boss. They face the player start when placed; turn them in the Properties panel.
-- **Weapons:** Knife, Pistol, Shotgun, Assault rifle, Minigun and Rocket launcher.
-- **Objects:** health, armour, ammunition, keys, switches and buttons, the **exit**, **exploding barrels**, **teleporters** and **teleport destinations**. Switches and buttons go beside a wall; select one and pick the doors and lifts it works.
+- **Enemies:** Soldier, Zombie, Demon, Skitter, the **Warlord** (a boss), and four more: the **Stalker** (keeps its distance and fires energy bolts), the **Heavy gunner** (fires bursts), the **Hellhound** (fast; bites and pounces) and the **Bloater** (slow; bursts when it dies and hurts everything close, other enemies too). They face the player start when placed; turn them in the Properties panel.
+- **Weapons**, in three groups:
+  - *Guns and close combat:* Knife, Fire axe, Pistol, Magnum revolver, Shotgun, Double-barrel shotgun, Assault rifle, Submachine gun, Minigun, Rocket launcher, Grenade launcher (grenades bounce and go off after two seconds, or at once when they hit an enemy), Sniper rifle and Plasma rifle.
+  - *Bows:* Shortbow, Longbow, Recurve, Compound, Hunting, Fantasy and Improvised bow.
+  - *Crossbows:* Crossbow, Heavy, Repeating, Compact, Medieval, Hunting, Fantasy and Improvised crossbow. See [Bows and crossbows](#bows-and-crossbows).
+- **Objects:** health (vial 10, health pack 25, medkit 50), armour (helmet +25, armour 100), ammunition for every weapon (bullets, shells, rockets, heavy rounds, grenades, energy cells, arrows, bolts), a flashlight **battery**, keys, switches and buttons, the **exit**, **exploding barrels**, **teleporters** and **teleport destinations**, and two wall stations: a **recharge station** (fills the flashlight battery while the player stands at it) and a **health station** (heals the player; it holds 100 health in all). Switches, buttons and stations go beside a wall; select a switch and pick the doors and lifts it works.
+- **Decorations:** 56 props in theme packs. Lamps, emergency lights, work lights, light pillars, candelabras, braziers, reactor cores and searchlights **light up what is round them** in their own colour.
 - **Power-ups:** their own tab. See the next chapter.
 
 Select something to change it in the **Properties** panel:
@@ -165,6 +172,14 @@ Select something to change it in the **Properties** panel:
 ![Properties of a selected enemy](docs/manual/images/properties.jpg)
 
 An enemy can have its own health, damage and speed, wait in ambush, appear only on some difficulties, or start **hidden** (an event shows it later; see [Events](#12-events)). Turn on **Boss** to give any enemy a health bar at the top of the screen, with a name you choose.
+
+### Bows and crossbows
+
+- **Bows:** hold the fire button to draw, let go to shoot. The longer you draw (up to the bow's draw time), the harder, faster and straighter the arrow flies. A bar under the crosshair shows the draw. After each shot the next arrow is put on the string by itself.
+- **Crossbows:** press fire to shoot a bolt; then the crossbow is wound and loaded again (it shows this). The **Repeating crossbow** shoots eight bolts before it needs loading.
+- Arrows and bolts **fly and drop** (they are not instant), stop at walls, can **go through** enemies (the Longbow, Compound bow, Crossbow, Medieval and Hunting crossbows go through one; the Fantasy bow, Heavy and Fantasy crossbows through two), hit harder on the **head**, and sometimes land a **critical hit**. Arrows and bolts that hit a wall or the floor can often be **picked up again**.
+- Bows use **arrows** and crossbows use **bolts**: there are no other kinds of arrow.
+- **Game settings → Weapons → Arrows… / Bolts…** changes each one: draw time (0 makes a bow shoot at once), how weak a quick shot is (100 = always full damage), how fast and how much they drop, how much they wander, head-shot and critical-hit damage, how many enemies they go through, and how often they can be picked up again.
 
 ---
 
@@ -240,7 +255,9 @@ Open them from the right panel (with nothing selected) → **Difficulty, weapons
 ![Game settings](docs/manual/images/game-settings.jpg)
 
 - **Difficulty:** four levels (Easy, Medium, Hard, Insane), how much damage enemies do and take, ammunition, and whether players choose.
-- **Weapons:** damage, fire rate, magazines, and which weapons players start with.
+- **Weapons:** damage, fire rate, magazines, and which weapons players start with. Bows and crossbows have their own **Arrows… / Bolts…** settings (see [Bows and crossbows](#bows-and-crossbows)).
+- **Aiming:** off at first (**Hip-fire only**: players shoot from the hip, as in classic shooters). Choose **Hold to aim** or **Press to aim** to let players raise their weapon to their eye (right mouse button, LT on a controller, the aim button on a phone). Aiming zooms in a little, steadies shots and slows walking; you set how much of each. Each weapon can aim or not, with its own sight (iron sights, red dot, holographic, precision, energy, targeting display, simple zoom) or a **scope** (the weapon disappears and the view is seen through a round scope; holding **Shift** steadies it for 3 seconds). The **Sniper rifle** and the **Hunting crossbow** have scopes.
+- **Flashlight:** whether players have one (they do unless you turn it off), presets (standard, narrow, wide, weak, bright, futuristic, coloured, horror, damaged, rechargeable), brightness, reach, beam width and softness, colour and flicker. The battery never runs out unless you turn on **The battery runs down**; then you choose how long it lasts, how much a battery pickup puts back and how fast a recharge station fills it.
 - **Enemies:** health, damage, speed and sight for each kind.
 - **Power-ups:** how long each power-up lasts and how strong it is; how much slime, acid and lava hurt; how strong barrels are.
 - **Player:** starting ammunition, **walking and running speed**, and **head bob** (how much the view rises and falls with each step; 0 turns it off).
@@ -259,11 +276,15 @@ In-game controls (standard layout):
 - **Mouse:** look (click the game first). **Left click:** shoot.
 - **W A S D:** move. **Shift:** run. **Space:** jump.
 - **E:** open doors, press switches, call lifts, read notes, use computers, pick up artifacts.
-- **R:** reload. **1 to 6:** weapons. **T:** next weapon. **J:** journal. **Esc:** pause.
+- **R:** reload. **1 to 9 and 0:** weapons (press a number again for the next weapon on that number: 2 is the pistol and magnum, 9 the bows, 0 the crossbows). **T:** next weapon. **J:** journal. **Esc:** pause.
+- **F:** the flashlight, on and off (when the game has one).
+- **Right mouse button:** aim down the sights (when the game allows it).
 - **Tab** (or **M**): the map. It shows the places you have seen, doors, lifts, teleporters and the exit.
 - **F5:** quick save. **F9:** load it again (also from the pause menu, and after dying). The save is for the map you are on.
 
 Players can turn **head bob** off in Options (on the title screen and in the pause menu).
+
+**Controllers.** Plug in a game controller (Xbox, PlayStation or similar) and press a button: it works straight away, alongside the keyboard and mouse, and the hints on screen change to controller buttons. Left stick: move (push it all the way, or click it, to run). Right stick: look. **RT** shoot, **LT** aim, **A** jump, **X** use, **B** reload, **Y**/**RB** next weapon, **LB** previous weapon, **D-pad up** flashlight, **Start** pause, **Back** the map. While a controller is connected, the pause menu has its settings: look speed, dead zone, invert up and down, and vibration. Unplugging it lets go of everything it was holding. The menus themselves still need a mouse, a keyboard or a touch screen.
 
 ![The in-game map](docs/manual/images/game-automap.jpg)
 
@@ -549,7 +570,10 @@ Good to know:
 | E | Use: doors, switches, lifts, notes, computers, artifacts |
 | Tab, M | The map |
 | F5 / F9 | Quick save / load |
-| R / T / 1-6 | Reload / next weapon / choose a weapon |
+| R / T / 1-9, 0 | Reload / next weapon / choose a weapon |
+| F | Flashlight on or off |
+| Right mouse button | Aim down the sights (when the game allows it) |
+| Shift (aiming with a scope) | Hold your breath to steady it |
 | J | Journal |
 | Esc, P | Pause |
 

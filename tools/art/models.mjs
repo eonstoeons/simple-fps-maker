@@ -5,6 +5,7 @@
 // Usage: npm run art:models               (everything, takes several minutes)
 //        npm run art:models -- pistol     (only the listed weapon or pickup models)
 //        npm run art:models -- enemies    (only the enemies)
+//        npm run art:models -- players    (only the multiplayer player characters)
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -29,8 +30,8 @@ const run = (cmd, args) => {
   const r = spawnSync(cmd, args, { stdio: 'inherit' });
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
-if (only !== 'enemies')
+if (only !== 'enemies' && only !== 'players')
   run(blender, ['--background', '--factory-startup', '--python', 'tools/art/models.py', '--', 'tools/art/out/renders', ...(only ? [only] : [])]);
-if (!only || only === 'enemies')
-  run(blender, ['--background', '--factory-startup', '--python', 'tools/art/enemies.py', '--', 'tools/art/out/enemies']);
+if (!only || only === 'enemies' || only === 'players')
+  run(blender, ['--background', '--factory-startup', '--python', 'tools/art/enemies.py', '--', 'tools/art/out/enemies', ...(only ? [only] : [])]);
 run('python', ['tools/art/sprites.py', 'tools/art/out/renders', 'tools/art/out/enemies']);

@@ -90,7 +90,10 @@ All **original**, made for this project in two steps by our own scripts:
 1. `tools/art/models.py` builds every model in code from simple shapes: boxes, cylinders,
    spheres and extruded outlines, with plain colour materials. It renders them with
    Blender 5 (`npm run art:models`). The script includes the six weapons, the hands and
-   sleeves holding them, the muzzle flashes, the health pack and the armor vest.
+   sleeves holding them, the muzzle flashes, the health pack and the armor vest. The gloved
+   hands are modelled in code too: a smoothed palm, three-jointed fingers and a two-jointed
+   thumb that the script closes round each weapon's grip until they touch it, seams, a
+   cuff and a folded sleeve.
 2. `tools/art/sprites.py` shrinks the renders into pixel art. It reduces the colours and
    adds a dark outline to pickups. It also draws the effects from seeded noise: bullet
    puffs, the explosion and the rocket.
@@ -131,6 +134,16 @@ mirrored in the game. `tools/art/sprites.py` turns the renders into one sheet pe
 The same rules as the weapons apply: no downloaded models, libraries, reference images or
 AI generation; the designs are generic (no character from another game). Their sounds are
 made in code in `src/runtime/sound.ts`.
+
+## Player characters (src/assets/builtin/players/)
+
+The multiplayer player character, the **Operative** (an armoured soldier with a helmet,
+an amber visor and the project's own rifle), is **original**, made the same way as the
+enemies by `tools/art/enemies.py` (`npm run art:models -- players`) and `tools/art/sprites.py`:
+`operative.png` holds its standing, walking, aiming and firing frames from five angles,
+plus pain and death, and `players.json` describes the sheet like `enemies.json`. Its
+armour panels are pure green so the game can recolour them for each player; `key` in
+`players.json` gives the colour range. The same rules and the MIT License apply.
 
 The editor's logo and the custom tool icons (`src/editor/components/icons.tsx`) are
 original SVG drawn for this project.

@@ -14,6 +14,8 @@ Writes:
   src/assets/builtin/sprites/sprites.json            names and world sizes
   src/assets/builtin/enemies/<enemy>.png             each enemy's frames in one sheet
   src/assets/builtin/enemies/enemies.json            frame names, sheet layout, sizes
+  src/assets/builtin/players/<player>.png            multiplayer characters, the same kind of sheet
+  src/assets/builtin/players/players.json            the same layout, plus each one's team colour key
   tools/art/out/sprites_sheet.png                    review sheet
 """
 import json
@@ -30,8 +32,9 @@ ENEMY_RENDERS = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / 'tools' / 'ar
 ENEMY_DIR = ROOT / 'src' / 'assets' / 'builtin' / 'enemies'
 WEAPON_DIR = ROOT / 'src' / 'assets' / 'builtin' / 'weapons'
 SPRITE_DIR = ROOT / 'src' / 'assets' / 'builtin' / 'sprites'
+PLAYER_DIR = ROOT / 'src' / 'assets' / 'builtin' / 'players'
 OUT_DIR = ROOT / 'tools' / 'art' / 'out'
-for d in (WEAPON_DIR, SPRITE_DIR, OUT_DIR, ENEMY_DIR):
+for d in (WEAPON_DIR, SPRITE_DIR, OUT_DIR, ENEMY_DIR, PLAYER_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
 BASE_W, BASE_H = 640, 400  # first-person frames are stored at this screen size
@@ -104,7 +107,7 @@ for name, frames in meta['view'].items():
         if frame in ('idle', 'fire1'):
             sheet_items.append(small)
     weapons['weapons'][name] = entry
-(WEAPON_DIR / 'weapons.json').write_text(json.dumps(weapons, indent=1) + '\n')
+(WEAPON_DIR / 'weapons.json').write_text(json.dumps(weapons, indent=1) + '\n', newline='\n')
 
 # --------------------------------------------------------------------- pickups
 
@@ -215,59 +218,159 @@ for wid, label in WALL.items():
 # --------------------------------------------------------------------- enemies
 # Every frame of one enemy shares one palette, so colours do not flicker as it moves.
 
-enemy_meta = json.loads((ENEMY_RENDERS / 'enemies.json').read_text())
 ENEMY_NAMES = {'soldier': 'Soldier', 'zombie': 'Zombie', 'demon': 'Fire demon', 'skitter': 'Skitter', 'boss': 'Warlord'}
 COLS = 8
 DEATH_ELEV = {'death2': 20, 'death3': 38, 'death4': 38}  # the same as in enemies.py
-enemies_out = {'canvas': CANVAS, 'enemies': {}}
-for eid, info in enemy_meta.items():
+
+
+def figure_sheet(eid, info, prefix, groups=None):
+    """
+    Every frame of one figure in one sheet, COLS frames a row. Returns the sheet, the frames
+    and their sources. `groups` (players) is (split, sizes): split(picture) numbers each pixel's
+    colour group, and each group gets its own palette of that many colours, so colours of
+    different groups never mix.
+    """
     names = info['frames']
     # A big enemy (tiles 2) gets 128 x 128 frames, drawn in the game as 2 x 2 textures.
     tiles = info.get('tiles', 1)
     cell = CANVAS * tiles
     smalls = []
     for name in names:
-        src = Image.open(ENEMY_RENDERS / f'enemy_{eid}_{name}.png').convert('RGBA')
+        src = Image.open(ENEMY_RENDERS / f'{prefix}_{eid}_{name}.png').convert('RGBA')
         smalls.append(harden(src.resize((cell, cell), Image.Resampling.BOX), 100))
     # One palette from all frames together.
     strip = Image.new('RGBA', (cell * len(smalls), cell))
     for k, im in enumerate(smalls):
         strip.paste(im, (k * cell, 0))
     vis = np.array(strip)[:, :, 3] > 0
-    pal_src = Image.fromarray(np.array(strip)[:, :, :3][vis].reshape(1, -1, 3).astype(np.uint8), 'RGB')
-    palette = pal_src.quantize(colors=48, method=Image.Quantize.MEDIANCUT)
+    if groups is None:
+        pal_src = Image.fromarray(np.array(strip)[:, :, :3][vis].reshape(1, -1, 3).astype(np.uint8), 'RGB')
+        palettes = [pal_src.quantize(colors=48, method=Image.Quantize.MEDIANCUT)]
+    else:
+        split, sizes = groups
+        which = split(strip)
+        palettes = []
+        for g, n in enumerate(sizes):
+            px = np.array(strip)[:, :, :3][vis & (which == g)]
+            palettes.append(Image.fromarray(px.reshape(1, -1, 3).astype(np.uint8), 'RGB').quantize(colors=n, method=Image.Quantize.MEDIANCUT) if len(px) else None)
     rows = math.ceil(len(names) / COLS)
     atlas = Image.new('RGBA', (COLS * cell, rows * cell), (0, 0, 0, 0))
+    frames = []
     for k, im in enumerate(smalls):
         a = im.getchannel('A')
-        q = im.convert('RGB').quantize(palette=palette, dither=Image.Dither.NONE).convert('RGBA')
+        if groups is None:
+            q = im.convert('RGB').quantize(palette=palettes[0], dither=Image.Dither.NONE).convert('RGBA')
+        else:
+            which = split(im)
+            q = np.zeros((cell, cell, 4), np.uint8)
+            for g, pal in enumerate(palettes):
+                if pal is not None:
+                    part = np.array(im.convert('RGB').quantize(palette=pal, dither=Image.Dither.NONE).convert('RGBA'))
+                    q[which == g] = part[which == g]
+            q = Image.fromarray(q)
         q.putalpha(a)
         arr = np.array(q)
         arr[arr[:, :, 3] == 0, :3] = 0
         frame = outline(Image.fromarray(arr), (10, 8, 8, 255))
         atlas.paste(frame, ((k % COLS) * cell, (k // COLS) * cell))
-        if name_is_icon := (names[k] == 'idle_r0'):
-            if tiles > 1:
-                frame = outline(quantize(harden(smalls[k].resize((CANVAS, CANVAS), Image.Resampling.BOX), 100), 40), (10, 8, 8, 255))
-            frame.save(SPRITE_DIR / f'enemy_{eid}.png', optimize=True)
-            b = bbox(frame)
-            sprites['sprites'][f'enemy_{eid}'] = {'name': ENEMY_NAMES[eid], 'kind': 'enemy', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]]}
-    atlas.save(ENEMY_DIR / f'{eid}.png', optimize=True)
-    enemies_out['enemies'][eid] = {
-        'name': ENEMY_NAMES[eid],
+        frames.append(frame)
+    return atlas, frames, smalls
+
+
+def figure_entry(eid, info, name):
+    names = info['frames']
+    return {
+        'name': name,
         'file': f'{eid}.png',
         'cols': COLS,
         # The 64 x 64 picture covers `size` map units; the figure stands `height` units tall.
         'size': info['size'],
         'height': info['height'],
-        'tiles': tiles,
+        'tiles': info.get('tiles', 1),
         'frames': names,
         # Pixels from the bottom of each picture to the ground (enemies.py leaves more room
         # under the death frames, which are seen from higher up), counted in 64-pixel units.
         'ground': [round(1.5 + 7 * math.sin(math.radians(DEATH_ELEV[n])), 2) if n in DEATH_ELEV else 1.5 for n in names],
     }
+
+
+enemy_meta = json.loads((ENEMY_RENDERS / 'enemies.json').read_text())
+enemies_out = {'canvas': CANVAS, 'enemies': {}}
+for eid, info in enemy_meta.items():
+    atlas, frames, smalls = figure_sheet(eid, info, 'enemy')
+    k = info['frames'].index('idle_r0')
+    frame = frames[k]
+    if info.get('tiles', 1) > 1:
+        frame = outline(quantize(harden(smalls[k].resize((CANVAS, CANVAS), Image.Resampling.BOX), 100), 40), (10, 8, 8, 255))
+    frame.save(SPRITE_DIR / f'enemy_{eid}.png', optimize=True)
+    b = bbox(frame)
+    sprites['sprites'][f'enemy_{eid}'] = {'name': ENEMY_NAMES[eid], 'kind': 'enemy', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]]}
+    atlas.save(ENEMY_DIR / f'{eid}.png', optimize=True)
+    enemies_out['enemies'][eid] = figure_entry(eid, info, ENEMY_NAMES[eid])
     sheet_items.append(atlas.resize((atlas.width * 2, atlas.height * 2), Image.Resampling.NEAREST))
-(ENEMY_DIR / 'enemies.json').write_text(json.dumps(enemies_out, indent=1) + '\n')
+(ENEMY_DIR / 'enemies.json').write_text(json.dumps(enemies_out, indent=1) + '\n', newline='\n')
+
+# --------------------------------------------------------------------- players
+# Multiplayer characters, sheets laid out like the enemies'. Their armour panels are pure
+# green; `key` gives the HSV range (hue in degrees, saturation 0..1) of those pixels, so the
+# game can turn them into each player's colour and keep their shading. Nothing else on a
+# player falls in that range.
+
+PLAYER_NAMES = {'operative': 'Operative'}
+PLAYER_KEY = {'hueMin': 90, 'hueMax': 150, 'satMin': 0.3}
+
+
+def hsv(im):
+    """Hue (degrees), saturation and value (0..1) of every pixel of an RGBA picture."""
+    rgb = np.array(im)[:, :, :3].astype(np.float32) / 255
+    mx, mn = rgb.max(axis=2), rgb.min(axis=2)
+    d = np.maximum(mx - mn, 1e-6)
+    r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
+    hue = np.where(mx == r, (g - b) / d % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) * 60
+    return hue, np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0), mx
+
+
+def key_mask(im):
+    """The visible pixels of an RGBA picture that fall in PLAYER_KEY."""
+    h, s, _ = hsv(im)
+    return (np.array(im)[:, :, 3] > 0) & (s >= PLAYER_KEY['satMin']) & (h >= PLAYER_KEY['hueMin']) & (h <= PLAYER_KEY['hueMax'])
+
+
+def player_split(im):
+    """Colour groups of a player picture: 0 the green panels, 1 bright accents (visor, flash, blood), 2 the rest."""
+    h, s, v = hsv(im)
+    key = key_mask(im)
+    return np.where(key, 0, np.where((s >= 0.35) & (v >= 0.25), 1, 2))
+
+
+def recolour(im, hue):
+    """What the game does: the key pixels turned to another hue, keeping their shading."""
+    arr = np.array(im)
+    m = key_mask(im)
+    _, s, v = hsv(im)
+    c = v * s
+    x = c * (1 - abs((hue / 60) % 2 - 1))
+    k = int(hue // 60) % 6
+    rgb = [(c, x, 0 * c), (x, c, 0 * c), (0 * c, c, x), (0 * c, x, c), (x, 0 * c, c), (c, 0 * c, x)][k]
+    for ch in range(3):
+        arr[:, :, ch] = np.where(m, np.clip((rgb[ch] + v - c) * 255 + 0.5, 0, 255), arr[:, :, ch])
+    return Image.fromarray(arr)
+
+
+player_meta_path = ENEMY_RENDERS / 'players.json'
+players_out = {'canvas': CANVAS, 'players': {}}
+for pid, info in (json.loads(player_meta_path.read_text()) if player_meta_path.exists() else {}).items():
+    atlas, frames, smalls = figure_sheet(pid, info, 'player', (player_split, (16, 8, 24)))
+    atlas.save(PLAYER_DIR / f'{pid}.png', optimize=True)
+    players_out['players'][pid] = {**figure_entry(pid, info, PLAYER_NAMES[pid]), 'key': PLAYER_KEY}
+    sheet_items.append(atlas.resize((atlas.width * 2, atlas.height * 2), Image.Resampling.NEAREST))
+    # Review: the sheet as it is, then recoloured red and blue, to check that the panels and nothing else change.
+    review = Image.new('RGBA', (atlas.width, atlas.height * 3), (96, 92, 88, 255))
+    for k, im in enumerate((atlas, recolour(atlas, 0), recolour(atlas, 220))):
+        review.alpha_composite(im, (0, k * atlas.height))
+    review.resize((review.width * 3, review.height * 3), Image.Resampling.NEAREST).save(OUT_DIR / f'player_{pid}_key.png')
+if players_out['players']:
+    (PLAYER_DIR / 'players.json').write_text(json.dumps(players_out, indent=1) + '\n', newline='\n')
 
 # --------------------------------------------------------------------- effects
 # Painted in code with a fixed random seed, so every run gives the same pixels.
@@ -573,7 +676,7 @@ if canvas is not None:
     sheet_items.append(canvas.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.NEAREST))
     decor_items.append(('terminal_console', canvas))
 
-(SPRITE_DIR / 'sprites.json').write_text(json.dumps(sprites, indent=1) + '\n')
+(SPRITE_DIR / 'sprites.json').write_text(json.dumps(sprites, indent=1) + '\n', newline='\n')
 
 # Decorations review sheet: 4x, on mid grey, the 1 x 1 unit picture outlined, with ids.
 if decor_items:

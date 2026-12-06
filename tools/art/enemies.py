@@ -1,7 +1,7 @@
 """
 Original enemies for Simple FPS Maker: an armed soldier, a hospital zombie, a
 fireball-throwing demon, the Skitter and the Warlord (a boss), creatures made
-for this project.
+for this project; and the multiplayer player character, an armoured operative.
 
 Each one is built in code from simple shapes (boxes, cylinders, spheres) on a
 skeleton of joints, posed for every animation frame, and rendered with Blender.
@@ -9,7 +9,7 @@ Walking and standing frames are rendered from five angles (front, front-side,
 side, back-side, back); the game mirrors them for the other three directions.
 No downloaded models, asset libraries, reference images or AI tools are used.
 
-  blender --background --factory-startup --python tools/art/enemies.py -- <outDir> [soldier,zombie]
+  blender --background --factory-startup --python tools/art/enemies.py -- <outDir> [soldier,zombie|enemies|players]
 
 tools/art/sprites.py turns the renders into the game's sprite sheets.
 """
@@ -252,6 +252,81 @@ def soldier_frames():
         frames[f'walk{k}'] = merge(w, hold)
     frames['attack0'] = merge(aim, hold)
     frames['attack1'] = merge(aim, {'@gun': (-0.05, -0.1, 0.26)}, hold, {'show': ('flash',)})
+    frames['pain'] = merge({'spine': (14, 0, 0), 'head': (22, 0, 0), 'gun': (-18, 0, 0)}, hold)
+    for k, p in enumerate(death_humanoid(side=-1, extra={'gun': (-30, 0, 0)})):
+        frames[f'death{k}'] = p
+    return frames
+
+
+# --------------------------------------------------------------------- operative
+# The multiplayer player character: an armoured operative. Its armour panels are
+# one strongly saturated pure green (hue 120) and nothing else on it is green, so
+# the game can recolour the panels per player while keeping their shading.
+
+TEAM_GREEN = (0.006, 0.4, 0.006)
+
+
+def build_operative(rig):
+    team = mat('op_team', TEAM_GREEN, 0.0, 0.5, spec=0.3)
+    team_dark = mat('op_team_dark', (0.003, 0.17, 0.003), 0.0, 0.6, spec=0.2)  # the same hue, darker
+    suit = mat('op_suit', (0.03, 0.031, 0.036), 0.0, 0.85)
+    suit_dark = mat('op_suit_dark', (0.017, 0.017, 0.02), 0.0, 0.9)
+    black = mat('op_black', (0.012, 0.012, 0.014), 0.0, 0.55)
+    trim = mat('op_trim', (0.1, 0.1, 0.105), 0.7, 0.4)
+    webbing = mat('op_webbing', (0.07, 0.06, 0.05), 0.0, 0.9)
+    visor = mat('op_visor', (0.9, 0.2, 0.02), 0.0, 0.15, emit=(1.0, 0.22, 0.02), strength=2.4)
+    m = {'legs': suit, 'torso': suit, 'skin': suit_dark, 'arm': suit, 'forearm': suit, 'hand': black, 'shin': suit, 'feet': black}
+    hips, spine, head = humanoid(rig, m, chest=(0.4, 0.24, 0.3), arm_r=0.066, leg_r=0.1)
+    # Chest and back plates, a collar, belt and pouches, a small pack.
+    box(spine, (0.44, 0.28, 0.27), (0, 0, 0.385), m=team, bev=0.05, name='plate')
+    box(spine, (0.2, 0.06, 0.05), (0, -0.125, 0.3), m=trim, bev=0.012, name='plate_vent')
+    box(spine, (0.36, 0.26, 0.14), (0, 0, 0.15), m=suit_dark, bev=0.04, name='abdomen')
+    box(spine, (0.46, 0.05, 0.06), (0, -0.13, 0.475), m=webbing, bev=0.015, name='strap_top')
+    cyl(spine, 0.085, 0.06, (0, 0, 0.52), m=suit_dark, seg=14, name='collar', axis='Z')
+    box(spine, (0.3, 0.13, 0.28), (0, 0.18, 0.32), m=suit_dark, bev=0.035, name='pack')
+    box(spine, (0.22, 0.03, 0.1), (0, 0.25, 0.36), m=trim, bev=0.01, name='pack_lid')
+    cyl(spine, 0.008, 0.22, (0.1, 0.2, 0.55), m=black, seg=6, name='antenna', axis='Z')
+    box(hips, (0.35, 0.21, 0.06), (0, 0, 0.05), m=webbing, bev=0.012, name='belt')
+    for x in (-0.12, 0.12):
+        box(hips, (0.07, 0.06, 0.08), (x, -0.12, 0.03), m=webbing, bev=0.015, name=f'pouch{x}')
+    box(hips, (0.16, 0.06, 0.12), (0, -0.1, -0.04), m=team_dark, bev=0.02, name='groin')
+    for side, sx in (('R', -1), ('L', 1)):
+        j = rig.joints
+        # Shoulder pads, forearm guards, thigh plates, knee pads, shin guards.
+        ball(j['sh' + side], 0.1, (sx * 0.015, 0, 0.0), scale=(1.15, 1.05, 0.85), m=team, name='pad' + side)
+        box(j['sh' + side], (0.15, 0.15, 0.03), (sx * 0.015, 0, -0.07), m=trim, bev=0.01, name='pad_rim' + side)
+        box(j['el' + side], (0.11, 0.1, 0.17), (0, 0, -0.13), m=team, bev=0.03, name='bracer' + side)
+        box(j['hip' + side], (0.17, 0.16, 0.26), (0, -0.025, -0.19), m=team, bev=0.04, name='thigh_plate' + side)
+        box(j['kn' + side], (0.12, 0.08, 0.1), (0, -0.07, 0.0), m=trim, bev=0.03, name='knee' + side)
+        box(j['kn' + side], (0.13, 0.08, 0.24), (0, -0.045, -0.17), m=team, bev=0.03, name='shin_plate' + side)
+        box(j['an' + side], (0.14, 0.27, 0.1), (0, -0.05, -0.035), m=black, bev=0.03, name='boot' + side)
+        box(j['an' + side], (0.13, 0.12, 0.035), (0, -0.09, -0.075), m=trim, bev=0.01, name='sole' + side)
+    # Helmet with an amber visor and a dark jaw guard.
+    ball(head, 0.112, (0, 0, 0.1), scale=(0.92, 1.0, 1.08), m=suit_dark, name='face')
+    ball(head, 0.135, (0, 0.012, 0.15), scale=(0.98, 1.06, 0.86), m=team, name='helmet')
+    box(head, (0.035, 0.25, 0.03), (0, 0.01, 0.262), m=team_dark, bev=0.012, name='crest')
+    box(head, (0.2, 0.08, 0.06), (0, -0.095, 0.12), m=black, bev=0.02, name='visor_frame')
+    box(head, (0.18, 0.04, 0.05), (0, -0.128, 0.122), m=visor, bev=0.012, name='visor')
+    box(head, (0.15, 0.1, 0.07), (0, -0.075, 0.035), m=trim, bev=0.025, name='jaw')
+    for sx in (-1, 1):
+        cyl(head, 0.03, 0.03, (sx * 0.125, 0.0, 0.11), m=trim, seg=12, name=f'ear{sx}', axis='X')
+    # The rifle, carried in both hands.
+    gun = rig.joint('gun', spine, (-0.07, -0.18, 0.17), (-22, 0, 195))
+    rifle = empty('rifle', gun)
+    parts = M.build_rifle(rifle)
+    rig.named['rifle'] = rifle
+    rig.parts['flash'] = M.flash_star(rifle, parts['muzzle'], 0.1)
+
+
+def operative_frames():
+    hold = {'ik': [('shR', 'elR', ('rifle', (0, -0.03, -0.05)), (-0.35, 0.25, -0.3)),
+                   ('shL', 'elL', ('rifle', (0, 0.27, -0.01)), (0.35, 0.1, -0.35))]}
+    aim = {'@gun': (-0.05, -0.13, 0.25), 'gun': (22, 0, -12), 'head': (-6, 0, -5), 'spine': (-4, 0, 0), 'hipR': (-8, 0, 0), 'hipL': (6, 0, 0)}
+    frames = {'idle': hold}
+    for k, w in enumerate(walk(swing=24, knee=40, arm=0)):
+        frames[f'walk{k}'] = merge(w, hold)
+    frames['attack0'] = merge(aim, hold)
+    frames['attack1'] = merge(aim, {'@gun': (-0.05, -0.105, 0.26), 'spine': (-6, 0, 0)}, hold, {'show': ('flash',)})
     frames['pain'] = merge({'spine': (14, 0, 0), 'head': (22, 0, 0), 'gun': (-18, 0, 0)}, hold)
     for k, p in enumerate(death_humanoid(side=-1, extra={'gun': (-30, 0, 0)})):
         frames[f'death{k}'] = p
@@ -534,6 +609,11 @@ ENEMIES = {
 }
 # Enemies drawn from bigger pictures (tiles x tiles game textures per frame), so a big one stays sharp.
 TILES = {'boss': 2}
+# Multiplayer player characters: the same kind of sheet, kept apart from the enemies
+# (src/assets/builtin/players). Their attack frames are seen from all five angles too.
+PLAYERS = {
+    'operative': (build_operative, operative_frames, 0.8, 1.0, (0.16, 0.01, 0.01)),
+}
 
 
 def lights():
@@ -584,7 +664,8 @@ def snap(rig):
 
 
 def render_enemy(eid):
-    build, frames_fn, height_units, size_units, pool_color = ENEMIES[eid]
+    player = eid in PLAYERS
+    build, frames_fn, height_units, size_units, pool_color = PLAYERS[eid] if player else ENEMIES[eid]
     M.clear_scene()
     lights()
     rig = Rig()
@@ -606,7 +687,7 @@ def render_enemy(eid):
     for fname, pose in frames.items():
         if only_frames and fname not in only_frames.split(','):
             continue
-        turning = fname == 'idle' or fname.startswith('walk')
+        turning = fname == 'idle' or fname.startswith('walk') or (player and fname.startswith('attack'))
         for k, angle in enumerate(ANGLES if turning else (0,)):
             rig.turn.location = (0, 0, 0)
             rig.turn.rotation_euler = Euler((0, 0, R(angle)), 'XYZ')
@@ -629,23 +710,25 @@ def render_enemy(eid):
                 c = chest.matrix_world.translation
                 pool.location = (c.x, c.y, 0)
             name = f'{fname}_r{k}' if turning else fname
-            M.render(os.path.join(OUT, f'enemy_{eid}_{name}.png'))
+            M.render(os.path.join(OUT, f"{'player' if player else 'enemy'}_{eid}_{name}.png"))
             names.append(name)
     return {'height': height_units, 'size': size_units, 'frames': names, 'tiles': TILES.get(eid, 1)}
 
 
 def main():
-    meta_path = os.path.join(OUT, 'enemies.json')
-    meta = {}
-    if os.path.exists(meta_path):
-        with open(meta_path) as f:
-            meta = json.load(f)
-    for eid in ENEMIES:
-        if ONLY and eid not in ONLY:
-            continue
-        meta[eid] = render_enemy(eid)
-        with open(meta_path, 'w') as f:
-            json.dump(meta, f, indent=1)
+    # ONLY lists enemy or player ids; 'enemies' means every enemy, 'players' every player character.
+    for table, group in ((ENEMIES, 'enemies'), (PLAYERS, 'players')):
+        meta_path = os.path.join(OUT, f'{group}.json')
+        meta = {}
+        if os.path.exists(meta_path):
+            with open(meta_path) as f:
+                meta = json.load(f)
+        for eid in table:
+            if ONLY and eid not in ONLY and group not in ONLY:
+                continue
+            meta[eid] = render_enemy(eid)
+            with open(meta_path, 'w') as f:
+                json.dump(meta, f, indent=1)
     print('ENEMIES DONE', OUT)
 
 

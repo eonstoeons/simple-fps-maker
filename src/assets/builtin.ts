@@ -96,7 +96,7 @@ export function texturesFor(use: 'wall' | 'floor' | 'ceiling' | 'door' | 'step')
 // tools/art/sprites.py (pixel-art finishing and painted effects).
 
 
-export type SpriteKind = 'pickup' | 'effect' | 'wall' | 'enemy' | 'floor';
+export type SpriteKind = 'pickup' | 'effect' | 'wall' | 'enemy' | 'floor' | 'decoration';
 
 export interface SpriteInfo {
   id: string;
@@ -105,6 +105,8 @@ export interface SpriteInfo {
   url: string;
   /** The visible part of the 64 × 64 picture: x, y, width, height. */
   box: [number, number, number, number];
+  /** Decorations: players cannot walk through it (the default when placed). */
+  solid?: boolean;
 }
 
 const spriteUrls = import.meta.glob('./builtin/sprites/*.png', {
@@ -115,14 +117,23 @@ const spriteUrls = import.meta.glob('./builtin/sprites/*.png', {
 
 /** 64 × 64 world sprites: pickups and effects. */
 export const BUILTIN_SPRITES: readonly SpriteInfo[] = Object.entries(
-  spriteManifest.sprites as Record<string, { name: string; kind: SpriteKind; box?: number[] }>,
+  spriteManifest.sprites as Record<string, { name: string; kind: SpriteKind; box?: number[]; solid?: boolean }>,
 ).map(([id, s]) => ({
   id,
   name: s.name,
   kind: s.kind,
+  ...(s.kind === 'decoration' ? { solid: s.solid === true } : {}),
   url: spriteUrls[`./builtin/sprites/${id}.png`] ?? '',
   box: (s.box?.length === 4 ? s.box : [0, 0, 64, 64]) as [number, number, number, number],
 }));
+
+/** Built-in decorations (barrels, crates, lamps…): one map unit across, standing on the floor. */
+export const BUILTIN_DECORATIONS: readonly SpriteInfo[] = BUILTIN_SPRITES.filter((s) => s.kind === 'decoration');
+
+/** What a newly placed decoration starts with: its picture, and solid if a built-in one usually is. */
+export function decorationProps(art: string): Record<string, string | boolean> {
+  return BUILTIN_DECORATIONS.some((s) => s.id === art && s.solid) ? { art, solid: true } : { art };
+}
 
 /** How wide and tall a 64 × 64 sprite stands in the world, in map units. */
 export const SPRITE_UNITS: number = spriteManifest.unitsPerCanvas;

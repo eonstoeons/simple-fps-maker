@@ -42,6 +42,24 @@ function lampSprite(): HTMLCanvasElement {
   return c;
 }
 
+/**
+ * A picture made square for the world's texture array (which is square):
+ * a tall or wide one is centred, standing on the bottom edge.
+ */
+export function fitSquare(img: GameImage): GameImage {
+  const [w, h] = img.rect ? [img.rect[2], img.rect[3]] : [(img.source as { width: number }).width, (img.source as { height: number }).height];
+  if (!w || !h || w === h) return img;
+  const side = Math.max(w, h);
+  const c = document.createElement('canvas');
+  c.width = side;
+  c.height = side;
+  const g = c.getContext('2d')!;
+  g.imageSmoothingEnabled = false;
+  const [sx, sy] = img.rect ? [img.rect[0], img.rect[1]] : [0, 0];
+  g.drawImage(img.source as CanvasImageSource, sx, sy, w, h, Math.floor((side - w) / 2), side - h, w, h);
+  return { id: img.id, source: c };
+}
+
 /** Textures and 64 × 64 sprites, for the world's texture array. */
 export async function loadGameImages(): Promise<GameImage[]> {
   const loaded = await Promise.all(

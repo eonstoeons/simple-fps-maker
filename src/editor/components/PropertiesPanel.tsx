@@ -1,6 +1,6 @@
 /** Right panel: settings for whatever is selected, or for the map when nothing is. */
 import { SKIES, SKY_IDS, skyGradient } from '../../project/skies';
-import { ChevronRight, Flag, Settings2, Trash2 } from 'lucide-react';
+import { ChevronRight, Flag, Pause, Play, Settings2, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { KEY_COLORS, OPEN, PLAYER_HEIGHT, type Cell, type Floor, type KeyColor, type Level } from '../../project/types';
 import { thingInfo } from '../../project/things';
@@ -346,6 +346,34 @@ function LevelProps({ level, floor }: { level: Level; floor: Floor }) {
         <Field plain label="Rain" hint="Rain falls wherever the ceiling is open to the sky. Players can still turn it off in the game's pause menu.">
           <Toggle checked={env.rain} onChange={(rain) => store.setEnvironment({ rain })} label={env.rain ? 'On' : 'Off'} testId="prop-rain" />
         </Field>
+        <Field label="Music" hint="One of your sounds, played over and over while this map is played. Import sounds in the Asset Library.">
+          <div className="music-pick">
+            <select
+              className="select"
+              value={env.music ?? ''}
+              data-testid="prop-music"
+              onChange={(e) => {
+                if (e.target.value === '+import') {
+                  store.setSidebarTab('library');
+                  return;
+                }
+                store.setMusic(e.target.value || null);
+              }}
+            >
+              <option value="">No music</option>
+              {project.assets
+                .filter((a) => a.kind === 'sound' || a.kind === 'music')
+                .map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              {env.music && !project.assets.some((a) => a.id === env.music) && <option value={env.music}>Missing sound</option>}
+              <option value="+import">Import a sound…</option>
+            </select>
+            {env.music && project.assets.some((a) => a.id === env.music) && <MusicListen id={env.music} />}
+          </div>
+        </Field>
         <Field label="Fog" hint="How quickly distant things fade into the fog colour.">
           <Slider value={env.fogDensity} min={0} max={100} onChange={(fogDensity) => store.setEnvironment({ fogDensity })} testId="prop-fog" />
         </Field>
@@ -371,5 +399,15 @@ function LevelProps({ level, floor }: { level: Level; floor: Floor }) {
         </button>
       </section>
     </div>
+  );
+}
+
+/** Listen to the map's music in the editor. */
+function MusicListen({ id }: { id: string }) {
+  const playing = useEditor((s) => s.previewing === id);
+  return (
+    <button className={`icon-btn${playing ? ' on' : ''}`} aria-label={playing ? 'Stop' : 'Listen'} data-tip={playing ? 'Stop' : 'Listen'} data-testid="prop-music-play" onClick={() => store.previewSound(id)}>
+      {playing ? <Pause size={14} /> : <Play size={14} />}
+    </button>
   );
 }

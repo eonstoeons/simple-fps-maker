@@ -1,6 +1,7 @@
 /**
  * Game settings: how each difficulty changes the game, every weapon's and
- * enemy's numbers, and the player's starting ammunition. No code needed:
+ * enemy's numbers, the player's starting ammunition, the creator's own sounds
+ * and looks (GameMediaTabs.tsx). No code needed:
  * every number is a box with limits that keep the game playable.
  */
 import { RotateCcw } from 'lucide-react';
@@ -24,8 +25,9 @@ import { store, useEditor } from '../store';
 import { Modal } from './Dialogs';
 import { Segmented, Toggle } from './controls';
 import { SpriteThumb } from './SpriteThumb';
+import { LooksTab, SoundsTab } from './GameMediaTabs';
 
-type Tab = 'difficulty' | 'weapons' | 'enemies' | 'player';
+type Tab = 'difficulty' | 'weapons' | 'enemies' | 'player' | 'sounds' | 'looks';
 
 /** A number box that keeps its text while typing and saves on Enter or leaving it. */
 function NumBox({
@@ -122,6 +124,8 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
           { value: 'weapons', label: 'Weapons' },
           { value: 'enemies', label: 'Enemies' },
           { value: 'player', label: 'Player' },
+          { value: 'sounds', label: 'Sounds' },
+          { value: 'looks', label: 'Looks' },
         ]}
         onChange={setTab}
       />
@@ -341,6 +345,8 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
           </button>
         </div>
       )}
+      {tab === 'sounds' && <SoundsTab settings={settings} />}
+      {tab === 'looks' && <LooksTab settings={settings} />}
     </Modal>
   );
 }

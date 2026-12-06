@@ -3,7 +3,6 @@ import {
   BrickWall,
   Box,
   ChevronLeft,
-  Download,
   Ellipsis,
   Flag,
   Flower,
@@ -11,16 +10,18 @@ import {
   Library,
   Map as MapIcon,
   Paintbrush,
-  Pencil,
   Plus,
+  Search,
   Skull,
+  SlidersHorizontal,
+  Star,
   Swords,
-  Trash2,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { BUILTIN_TEXTURES, OPEN_TEXTURE, SKY_TEXTURE } from '../../assets/builtin';
-import { decodeImage, downloadCanvas } from '../art';
+import { BUILTIN_DECORATIONS, BUILTIN_TEXTURES, OPEN_TEXTURE, SKY_TEXTURE } from '../../assets/builtin';
 import { ArtThumb } from './ArtThumb';
+import { favouritesFirst, toggleFavourite, useFavourites } from '../favourites';
+import { LibraryPanel, importPicture, openMaker } from './LibraryPanel';
 import { setTextureDrag, TEXTURE_DRAG_TYPE } from '../map/MapCanvas';
 import { levelProblems } from '../problems';
 import { store, useEditor } from '../store';
@@ -30,7 +31,7 @@ import { CeilingIcon, FloorIcon } from './icons';
 import { TextureThumb, useProjectTextures, type TextureItem } from './TexturePicker';
 import { SpriteThumb } from './SpriteThumb';
 import { PLACEABLE } from '../../project/things';
-import type { AssetMeta, ThingType } from '../../project/types';
+import type { ThingType } from '../../project/types';
 
 interface TabInfo {
   id: SidebarTab;
@@ -82,29 +83,7 @@ export function Sidebar() {
           </div>
           <div className="panel-body">
             {tab === 'maps' && <MapsPanel />}
-            {tab === 'walls' && <WallsPanel />}
-            {tab === 'floors' && (
-              <>
-                <TextureGrid
-                  intro="Click a floor to paint with it. Drag one onto a room to repaint its whole floor. Opening cuts a hole down to the floor below."
-                  items={[...BUILTIN_TEXTURES.filter((t) => t.category === 'floor'), OPEN_TEXTURE]}
-                  slot="floor"
-                  tool="floor"
-                />
-                <MyTextures category="floor" />
-              </>
-            )}
-            {tab === 'ceilings' && (
-              <>
-                <TextureGrid
-                  intro="Click a ceiling to paint with it. Open Sky shows the level's sky above. Drag one onto a room to repaint its ceiling."
-                  items={[SKY_TEXTURE, ...BUILTIN_TEXTURES.filter((t) => t.category === 'ceiling')]}
-                  slot="ceiling"
-                  tool="ceiling"
-                />
-                <MyTextures category="ceiling" />
-              </>
-            )}
+            {(tab === 'walls' || tab === 'floors' || tab === 'ceilings') && <TexturesPanel key={tab} tab={tab} />}
             {tab === 'enemies' && (
               <ThingGrid tab="enemies" intro="Click an enemy, then click open floor to place it, or drag it onto a room. Enemies face the player start at first; turn them in the Properties panel.">
                 <p className="panel-note">
@@ -231,48 +210,91 @@ function MapsPanel() {
 
 // ---------------------------------------------------------------- textures
 
-function WallsPanel() {
+const INTROS = {
+  walls: 'Click a wall to paint with it. Drag one onto a room to repaint all of its walls. Right-click one to make it a favourite or an adjusted copy.',
+  floors: 'Click a floor to paint with it. Drag one onto a room to repaint its whole floor. Opening cuts a hole down to the floor below.',
+  ceilings: "Click a ceiling to paint with it. Open Sky shows the level's sky above. Drag one onto a room to repaint its ceiling.",
+};
+
+/** Walls, Floors or Ceilings: a search box, the built-in textures (favourites first), then the project's own. */
+function TexturesPanel({ tab }: { tab: 'walls' | 'floors' | 'ceilings' }) {
+  const [query, setQuery] = useState('');
+  const favs = useFavourites();
+  const q = query.trim().toLowerCase();
+  const find = (items: readonly TextureItem[]) => favouritesFirst(q ? items.filter((t) => t.name.toLowerCase().includes(q)) : items, favs);
+  const of = (c: string) => BUILTIN_TEXTURES.filter((t) => t.category === c);
+  const sections: { title?: string; items: TextureItem[]; slot: 'wall' | 'floor' | 'ceiling' | 'door' | 'step'; tool: ToolId }[] =
+    tab === 'walls'
+      ? [
+          { items: find(of('wall')), slot: 'wall', tool: 'wall' },
+          { title: 'Doors', items: find(of('door')), slot: 'door', tool: 'door' },
+          { title: 'Stair steps', items: find(of('trim')), slot: 'step', tool: 'stairs' },
+        ]
+      : tab === 'floors'
+        ? [{ items: find([...of('floor'), OPEN_TEXTURE]), slot: 'floor', tool: 'floor' }]
+        : [{ items: find([SKY_TEXTURE, ...of('ceiling')]), slot: 'ceiling', tool: 'ceiling' }];
+  const category = tab === 'walls' ? 'wall' : tab === 'floors' ? 'floor' : 'ceiling';
+  const found = sections.reduce((n, s) => n + s.items.length, 0);
   return (
     <>
-      <TextureGrid
-        intro="Click a wall to paint with it. Drag one onto a room to repaint all of its walls."
-        items={BUILTIN_TEXTURES.filter((t) => t.category === 'wall')}
-        slot="wall"
-        tool="wall"
-      />
-      <MyTextures category="wall" />
-      <h3 className="sub-head">Doors</h3>
-      <TextureGrid items={BUILTIN_TEXTURES.filter((t) => t.category === 'door')} slot="door" tool="door" />
-      <h3 className="sub-head">Stair steps</h3>
-      <TextureGrid items={BUILTIN_TEXTURES.filter((t) => t.category === 'trim')} slot="step" tool="stairs" />
+      <p className="panel-note">{INTROS[tab]}</p>
+      <label className="lib-search">
+        <Search size={14} />
+        <input type="search" placeholder="Search by name" value={query} onChange={(e) => setQuery(e.target.value)} data-testid="tex-search" aria-label="Search textures" />
+      </label>
+      {q && found === 0 && <p className="panel-note side-empty">No built-in textures with that name.</p>}
+      {sections.map(
+        (s) =>
+          s.items.length > 0 && (
+            <div key={s.slot}>
+              {s.title && <h3 className="sub-head">{s.title}</h3>}
+              <TextureGrid items={s.items} slot={s.slot} tool={s.tool} />
+            </div>
+          ),
+      )}
+      <MyTextures category={category} query={q} />
     </>
   );
 }
 
 function TextureGrid({
-  intro,
   items,
   slot,
   tool,
   mine,
 }: {
-  intro?: string;
   items: TextureItem[];
   slot: 'wall' | 'floor' | 'ceiling' | 'door' | 'step';
   tool: ToolId;
-  /** The project's own textures: right-click edits them. */
+  /** The project's own textures: double-click edits them. */
   mine?: boolean;
 }) {
   const current = useEditor((s) => s.brush[slot]);
+  const favs = useFavourites();
+  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const dragUse = slot === 'wall' || slot === 'floor' || slot === 'ceiling' ? slot : null;
+  const special = (id: string) => id === SKY_TEXTURE.id || id === OPEN_TEXTURE.id;
+  const itemsFor = (t: TextureItem): MenuItem[] => {
+    const own = store.getState().project?.assets.find((a) => a.id === t.id);
+    return [
+      ...(own
+        ? [{ label: 'Edit…', action: () => (own.adjust ? store.openDialog({ kind: 'adjust-texture', assetId: own.id }) : openMaker({ art: 'texture', assetId: own.id })) }]
+        : [{ label: favs.has(t.id) ? 'Remove from favourites' : 'Add to favourites', action: () => toggleFavourite(t.id) }]),
+      { label: 'Make an adjusted copy…', action: () => store.openDialog({ kind: 'adjust-texture', from: t.id }) },
+    ];
+  };
   return (
     <>
-      {intro && <p className="panel-note">{intro}</p>}
       <div className="tex-grid" data-testid={`tex-grid-${slot}`}>
         {items.map((t) => (
           <button
             key={t.id}
-            className={`tex-card${current === t.id ? ' on' : ''}`}
+            onContextMenu={(e) => {
+              if (special(t.id)) return;
+              e.preventDefault();
+              setMenu({ x: e.clientX, y: e.clientY, items: itemsFor(t) });
+            }}
+            className={`tex-card${current === t.id ? ' on' : ''}${favs.has(t.id) ? ' fav' : ''}`}
             data-testid={`tex-${t.id}`}
             data-tip={dragUse ? `${t.name}: click to paint, or drag onto the map` : t.name}
             draggable={!!dragUse}
@@ -283,7 +305,14 @@ function TextureGrid({
               setTextureDrag({ use: dragUse, id: t.id });
             }}
             onDragEnd={() => setTextureDrag(null)}
-            onDoubleClick={mine ? () => openMaker({ art: 'texture', assetId: t.id }) : undefined}
+            onDoubleClick={
+              mine
+                ? () =>
+                    store.getState().project?.assets.find((a) => a.id === t.id)?.adjust
+                      ? store.openDialog({ kind: 'adjust-texture', assetId: t.id })
+                      : openMaker({ art: 'texture', assetId: t.id })
+                : undefined
+            }
             onClick={() => {
               store.setBrush({ [slot]: t.id });
               store.setTool(tool);
@@ -292,9 +321,15 @@ function TextureGrid({
           >
             <TextureThumb id={t.id} size={64} />
             <span className="tex-card-name">{t.name}</span>
+            {favs.has(t.id) && (
+              <span className="fav-star" aria-label="Favourite" data-testid={`fav-${t.id}`}>
+                <Star size={11} fill="currentColor" />
+              </span>
+            )}
           </button>
         ))}
       </div>
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
     </>
   );
 }
@@ -344,30 +379,9 @@ function ThingGrid({ tab, intro, children }: { tab: 'weapons' | 'objects' | 'ene
 
 // ---------------------------------------------------------------- the project's own pixel art
 
-const openMaker = (o: { art: 'texture' | 'sprite'; assetId?: string; category?: 'wall' | 'floor' | 'ceiling'; source?: HTMLCanvasElement; name?: string }) =>
-  store.openDialog({ kind: 'pixel-art', ...o });
-
-/** Pick a picture file and open it in the pixel art maker, already turned into pixel art. */
-function importPicture(art: 'texture' | 'sprite', category?: 'wall' | 'floor' | 'ceiling') {
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = 'image/*';
-  input.onchange = async () => {
-    const f = input.files?.[0];
-    if (!f) return;
-    const img = await decodeImage(f);
-    if (!img) {
-      store.log('error', `"${f.name}" is not a picture this browser can read. Try a PNG or JPEG.`, true);
-      return;
-    }
-    openMaker({ art, category, source: img, name: f.name.replace(/\.[^.]+$/, '').slice(0, 40) });
-  };
-  input.click();
-}
-
 /** The project's textures for one use, under the built-in ones. */
-function MyTextures({ category }: { category: 'wall' | 'floor' | 'ceiling' }) {
-  const items = useProjectTextures(category);
+function MyTextures({ category, query = '' }: { category: 'wall' | 'floor' | 'ceiling'; query?: string }) {
+  const items = useProjectTextures(category).filter((t) => !query || t.name.toLowerCase().includes(query));
   const slot = category;
   return (
     <>
@@ -381,6 +395,14 @@ function MyTextures({ category }: { category: 'wall' | 'floor' | 'ceiling' }) {
           <ImageUp size={14} /> From a picture
         </button>
       </div>
+      <button
+        className="btn btn-small btn-block"
+        data-testid={`adjust-texture-${category}`}
+        data-tip="A copy of any texture with other colours, turned, shifted or bigger"
+        onClick={() => store.openDialog({ kind: 'adjust-texture', from: store.getState().brush[category] })}
+      >
+        <SlidersHorizontal size={14} /> Adjust a texture…
+      </button>
     </>
   );
 }
@@ -389,13 +411,64 @@ function DecorationsPanel() {
   const assets = useEditor((s) => s.project?.assets);
   const brush = useEditor((s) => s.brush);
   const tool = useEditor((s) => s.tool);
-  const sprites = (assets ?? []).filter((a) => a.kind === 'sprite');
+  const favs = useFavourites();
+  const [query, setQuery] = useState('');
+  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
+  const q = query.trim().toLowerCase();
+  const sprites = (assets ?? []).filter((a) => a.kind === 'sprite' && (!q || a.name.toLowerCase().includes(q)));
+  const builtins = favouritesFirst(
+    BUILTIN_DECORATIONS.filter((d) => !q || d.name.toLowerCase().includes(q)),
+    favs,
+  );
+  const pick = (art: string) => {
+    store.setBrush({ thing: 'decoration', art });
+    store.setTool('thing');
+    store.closeOverlays();
+  };
+  const on = (art: string) => tool === 'thing' && brush.thing === 'decoration' && brush.art === art;
   return (
     <>
       <p className="panel-note">
-        Decorations are your own pixel-art sprites: lamps, plants, crates, anything you draw. Click one, then click open floor to place it. Select a placed one to change its size or make it solid.
+        Click a decoration, then click open floor to place it. Select a placed one to change its size or whether players can walk through it. Right-click a built-in one to make it a favourite.
       </p>
-      {sprites.length === 0 && <p className="panel-note side-empty" data-testid="deco-empty">You have no sprites yet. Draw one, or turn a picture from your computer into one.</p>}
+      <label className="lib-search">
+        <Search size={14} />
+        <input type="search" placeholder="Search by name" value={query} onChange={(e) => setQuery(e.target.value)} data-testid="deco-search" aria-label="Search decorations" />
+      </label>
+      {builtins.length > 0 && (
+        <div className="tex-grid" data-testid="deco-builtin-grid">
+          {builtins.map((d) => (
+            <button
+              key={d.id}
+              className={`tex-card${on(d.id) ? ' on' : ''}${favs.has(d.id) ? ' fav' : ''}`}
+              data-testid={`deco-${d.id}`}
+              data-tip={`${d.name}${d.solid ? '' : ' (players walk through it)'}: click, then click the map`}
+              onClick={() => pick(d.id)}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                setMenu({ x: e.clientX, y: e.clientY, items: [{ label: favs.has(d.id) ? 'Remove from favourites' : 'Add to favourites', action: () => toggleFavourite(d.id) }] });
+              }}
+            >
+              <span className="tex-thumb deco-thumb">
+                <SpriteThumb id={d.id} size={64} />
+              </span>
+              <span className="tex-card-name">{d.name}</span>
+              {favs.has(d.id) && (
+                <span className="fav-star" aria-label="Favourite" data-testid={`fav-${d.id}`}>
+                  <Star size={11} fill="currentColor" />
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
+      <h3 className="sub-head">Your sprites</h3>
+      {sprites.length === 0 && (
+        <p className="panel-note side-empty" data-testid="deco-empty">
+          {q ? 'None of your sprites has that name.' : 'You have no sprites yet. Draw one, or turn a picture from your computer into one.'}
+        </p>
+      )}
       <div className="tex-grid" data-testid="deco-grid">
         {sprites.map((a) => (
           <button
@@ -428,98 +501,3 @@ function DecorationsPanel() {
   );
 }
 
-function LibraryPanel() {
-  // The whole project, so "used N×" stays right after map edits.
-  const project = useEditor((s) => s.project);
-  const assets = project?.assets;
-  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
-  const art = (assets ?? []).filter((a) => a.kind === 'texture' || a.kind === 'sprite');
-  const rename = (a: AssetMeta) =>
-    store.openDialog({
-      kind: 'prompt',
-      title: 'Rename picture',
-      label: 'Name',
-      value: a.name,
-      confirmLabel: 'Rename',
-      onConfirm: (v) => {
-        store.closeDialog();
-        store.renameArt(a.id, v);
-      },
-    });
-  const download = (a: AssetMeta, scale: number) => {
-    const img = store.artImage(a.id);
-    if (img) downloadCanvas(img, a.name, scale);
-  };
-  const itemsFor = (a: AssetMeta): MenuItem[] => [
-    { label: 'Edit…', action: () => openMaker({ art: a.kind as 'texture' | 'sprite', assetId: a.id }) },
-    { label: 'Rename…', action: () => rename(a) },
-    { label: 'Download PNG', action: () => download(a, 1) },
-    { label: 'Download PNG, 8 times bigger', action: () => download(a, 8) },
-    { separator: true },
-    { label: 'Delete…', danger: true, action: () => store.deleteArt(a.id) },
-  ];
-  const group = (title: string, list: AssetMeta[]) =>
-    list.length > 0 && (
-      <>
-        <h3 className="sub-head">{title}</h3>
-        <ul className="art-list">
-          {list.map((a) => {
-            const used = store.artUsage(a.id);
-            return (
-              <li
-                key={a.id}
-                className="art-row"
-                data-testid={`art-${a.id}`}
-                onDoubleClick={() => openMaker({ art: a.kind as 'texture' | 'sprite', assetId: a.id })}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  setMenu({ x: e.clientX, y: e.clientY, items: itemsFor(a) });
-                }}
-              >
-                <span className="tex-thumb deco-thumb">
-                  <ArtThumb id={a.id} size={40} tile={a.kind === 'texture'} />
-                </span>
-                <span className="art-row-text">
-                  <span className="art-name">{a.name}</span>
-                  <span className="art-meta">
-                    {a.width} × {a.height}
-                    {a.kind === 'texture' ? ` · ${a.category ?? 'wall'}` : ''} · {used ? `used ${used}×` : 'not used yet'}
-                  </span>
-                </span>
-                <button className="icon-btn" aria-label="Edit" data-tip="Edit in the pixel art maker" data-testid={`art-edit-${a.id}`} onClick={() => openMaker({ art: a.kind as 'texture' | 'sprite', assetId: a.id })}>
-                  <Pencil size={14} />
-                </button>
-                <button className="icon-btn" aria-label="Download PNG" data-tip="Download as a PNG file" data-testid={`art-download-${a.id}`} onClick={() => download(a, 1)}>
-                  <Download size={14} />
-                </button>
-                <button className="icon-btn" aria-label="Delete" data-tip="Delete" data-testid={`art-delete-${a.id}`} onClick={() => store.deleteArt(a.id)}>
-                  <Trash2 size={14} />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </>
-    );
-  return (
-    <div className="library-panel" data-testid="library">
-      <p className="panel-note">Your own pictures, made in the pixel art maker. Textures paint walls, floors and ceilings; sprites become decorations. Everything here is saved inside the project.</p>
-      <div className="btn-row">
-        <button className="btn btn-small" data-testid="lib-new-texture" onClick={() => openMaker({ art: 'texture' })}>
-          <Plus size={14} /> New texture
-        </button>
-        <button className="btn btn-small" data-testid="lib-new-sprite" onClick={() => openMaker({ art: 'sprite' })}>
-          <Plus size={14} /> New sprite
-        </button>
-      </div>
-      <button className="btn btn-block" data-testid="lib-import" onClick={() => importPicture('sprite')}>
-        <ImageUp size={14} /> Import a picture (PNG, JPEG…)
-      </button>
-      {art.length === 0 && <p className="panel-note side-empty">Nothing here yet.</p>}
-      {group('Textures', art.filter((a) => a.kind === 'texture'))}
-      {group('Sprites', art.filter((a) => a.kind === 'sprite'))}
-      <p className="panel-note">Double-click to edit, right-click for more. Importing your own sounds arrives in a later version.</p>
-      {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
-    </div>
-  );
-}

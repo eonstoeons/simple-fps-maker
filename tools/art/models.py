@@ -1,5 +1,5 @@
 """
-Original weapon, hand and pickup models for Simple FPS Maker, built from simple
+Original weapon, hand, pickup and decoration models for Simple FPS Maker, built from simple
 shapes in code and rendered with Blender (no downloaded models, no asset
 libraries, no reference images). Run with:
 
@@ -64,7 +64,7 @@ def _input(node, *names):
 MATS = {}
 
 
-def mat(name, color, metal=0.0, rough=0.5, emit=None, strength=0.0):
+def mat(name, color, metal=0.0, rough=0.5, emit=None, strength=0.0, spec=None):
     if name in MATS:
         return MATS[name]
     m = bpy.data.materials.new(name)
@@ -76,6 +76,8 @@ def mat(name, color, metal=0.0, rough=0.5, emit=None, strength=0.0):
     if emit:
         _input(b, 'Emission Color', 'Emission').default_value = (*emit, 1)
         _input(b, 'Emission Strength').default_value = strength
+    if spec is not None:  # dielectric shine; lower it for matte surfaces seen at a grazing angle
+        _input(b, 'Specular IOR Level', 'Specular').default_value = spec
     MATS[name] = m
     return m
 
@@ -790,11 +792,569 @@ def render_wall_item(wid, meta):
     meta[wid] = {'scale_m': WALL_SCALE}
 
 
+# --------------------------------------------------------------------- decorations
+# Floor-standing props (barrels, crates, lamps, furniture...). The game draws them
+# as billboards whose picture covers exactly 1 x 1 map unit, so they are built and
+# rendered at a fixed scale: 1 m in Blender = 1 map unit (about 2.2 real metres),
+# the object standing on the bottom edge of the picture, centred.
+
+DECOR_PX = 512  # later reduced to 64 x 64
+DECOR_UNITS = 1.0  # map units across (and up) the picture
+DECOR_MARGIN = 1 / 64  # one sprite pixel left free under and around the object for its outline
+
+
+def tube(parent, r_bot, r_top, thick, height, loc=(0, 0, 0), rot=(0, 0, 0), m=None, seg=32, name='tube'):
+    """An open tube along local Z (a rim, or a lampshade with r_top < r_bot), centred on loc."""
+    bm = bmesh.new()
+    loops = []
+    for rr, z in ((r_bot, -height / 2), (r_top, height / 2), (r_top - thick, height / 2), (r_bot - thick, -height / 2)):
+        loops.append([bm.verts.new((math.cos(i / seg * math.tau) * rr, math.sin(i / seg * math.tau) * rr, z)) for i in range(seg)])
+    for k in range(4):
+        a, b = loops[k], loops[(k + 1) % 4]
+        for i in range(seg):
+            j = (i + 1) % seg
+            f = bm.faces.new((a[i], a[j], b[j], b[i]))
+            f.smooth = k in (0, 2)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    return link(name, me, m, parent, loc, rot)
+
+
+def flat(ob):
+    """Flat shading for blocky shapes made with cyl (4-sided frustums and the like)."""
+    me = ob.data
+    if hasattr(me, 'shade_flat'):
+        me.shade_flat()
+    else:
+        for p in me.polygons:
+            p.use_smooth = False
+    return ob
+
+
+def rock(parent, size, loc=(0, 0, 0), rot=(0, 0, 0), m=None, seed=1, name='rock'):
+    """A faceted stone: a sphere with random slices cut off and a flat base, standing on loc."""
+    import random
+    rnd = random.Random(seed)
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.0)
+    planes = []
+    for _ in range(11):
+        n = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.2, 1))).normalized()
+        planes.append((n, rnd.uniform(0.66, 0.86)))
+    base = -0.55
+    for v in bm.verts:
+        p = v.co.copy()
+        for n, d in planes:
+            k = p.dot(n)
+            if k > d:
+                p -= n * (k - d)
+        p.z = max(p.z, base)
+        v.co = Vector((p.x * size[0], p.y * size[1], (p.z - base) * size[2]))
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    return link(name, me, m, parent, loc, rot)
+
+
+def point_light(name, parent, loc, power, color=(1.0, 0.75, 0.45), radius=0.02):
+    l = bpy.data.lights.new(name, 'POINT')
+    l.energy = power
+    l.color = color
+    l.shadow_soft_size = radius
+    ob = bpy.data.objects.new(name, l)
+    COLL.objects.link(ob)
+    ob.parent = parent
+    ob.location = loc
+    return ob
+
+
+def drum(root, body, band, lid, name='drum'):
+    """A steel drum, 0.4 tall: body, two rolling hoops, rims, a lid with two bungs."""
+    r, h = 0.13, 0.4
+    cyl(root, r, h - 0.02, (0, 0, h / 2), m=body, seg=32, axis='Z', name=f'{name}_body')
+    for z in (0.135, 0.265):
+        cyl(root, r + 0.007, 0.016, (0, 0, z), m=band, seg=32, axis='Z', bev=0.003, name=f'{name}_hoop{z}')
+    for z in (0.009, h - 0.009):
+        cyl(root, r + 0.004, 0.018, (0, 0, z), m=band, seg=32, axis='Z', bev=0.002, name=f'{name}_rim{z}')
+    cyl(root, r - 0.012, 0.004, (0, 0, h + 0.001), m=lid, seg=32, axis='Z', name=f'{name}_lid')
+    for x, y, rr in ((0.06, 0.035, 0.018), (-0.075, -0.02, 0.011)):
+        cyl(root, rr, 0.012, (x, y, h + 0.005), m=band, seg=14, axis='Z', bev=0.002, name=f'{name}_bung{x}')
+    return r, h
+
+
+def build_deco_barrel(root):
+    body = mat('drum_blue', (0.05, 0.12, 0.24), 0.45, 0.48)
+    band = mat('drum_band', (0.09, 0.17, 0.3), 0.55, 0.4)
+    lid = mat('drum_lid', (0.04, 0.09, 0.18), 0.45, 0.5)
+    r, h = drum(root, body, band, lid)
+    # A pale stencilled panel on the front and a little rust under the top rim.
+    box(root, (0.11, 0.01, 0.05), (0.0, -r + 0.002, 0.2), m=mat('drum_label', (0.55, 0.55, 0.5), 0.0, 0.6), bev=0.002, name='label')
+    rust = mat('rust', (0.22, 0.07, 0.02), 0.2, 0.9)
+    for a, z, w, hh in ((-122, 0.35, 0.03, 0.06), (-58, 0.06, 0.04, 0.05), (-100, 0.33, 0.016, 0.09)):
+        streak = empty(f'rust{a}', root, (math.cos(R(a)) * (r + 0.001), math.sin(R(a)) * (r + 0.001), z), (0, 0, a + 90))
+        box(streak, (w, 0.004, hh), m=rust, bev=0, name=f'rust{a}')
+
+
+def build_deco_barrel_toxic(root):
+    body = mat('drum_yellow', (0.62, 0.42, 0.03), 0.35, 0.5)
+    band = mat('drum_black', (0.025, 0.025, 0.025), 0.4, 0.5)
+    lid = mat('drum_yellow_lid', (0.45, 0.3, 0.02), 0.35, 0.55)
+    r, h = drum(root, body, band, lid, 'toxic')
+    goo = mat('toxic_goo', (0.2, 0.75, 0.05), 0.0, 0.25, emit=(0.3, 1.0, 0.08), strength=2.2)
+    # The lid pushed up by bubbling slime, which runs over the rim and down the front.
+    ball(root, r * 0.92, (0, 0, h + 0.004), scale=(1.0, 1.0, 0.3), m=goo, name='goo_top')
+    for k, (a, top, ln, w) in enumerate(((-100, h, 0.17, 0.024), (-72, h, 0.09, 0.02), (-128, h, 0.12, 0.019), (-50, h, 0.05, 0.016), (-150, h, 0.06, 0.016))):
+        x, y = math.cos(R(a)) * (r + 0.004), math.sin(R(a)) * (r + 0.004)
+        drip = empty(f'drip{k}', root, (x, y, top - ln / 2), (0, 0, a + 90))
+        ball(drip, ln / 2 + 0.01, (0, 0, 0), scale=(w / (ln / 2 + 0.01), 0.35, 1.0), m=goo, name=f'drip{k}')
+        ball(drip, w * 0.8, (0, 0, -ln / 2), m=goo, name=f'drop{k}')
+
+
+def crate(parent, s, loc, rot, name='crate'):
+    """A wooden crate s units on a side: planked faces, edge boards, diagonal braces."""
+    c = empty(name, parent, loc, rot)
+    core = mat('crate_gap', (0.13, 0.065, 0.022), 0.0, 0.9, spec=0.2)
+    planks = [mat('crate_plank_a', (0.5, 0.31, 0.13), 0.0, 0.7, spec=0.2), mat('crate_plank_b', (0.42, 0.25, 0.1), 0.0, 0.7, spec=0.2)]
+    frame = mat('crate_frame', (0.19, 0.095, 0.032), 0.0, 0.75, spec=0.2)
+    box(c, (s * 0.95, s * 0.95, s * 0.95), (0, 0, s / 2), m=core, bev=0, name=f'{name}_core')
+    t = s * 0.14
+    n = 3
+    # Faces: an empty whose local -Y is the face's outward normal.
+    for k, frot in enumerate(((0, 0, 0), (0, 0, 90), (0, 0, 180), (0, 0, 270), (-90, 0, 0))):
+        f = empty(f'{name}_face{k}', c, (0, 0, s / 2), frot)
+        ph = s / n
+        for i in range(n):
+            z = -s / 2 + ph * (i + 0.5)
+            box(f, (s * 0.96, 0.01, ph - 0.006), (0, -s * 0.48, z), m=planks[(i + k) % 2], bev=0.002, name=f'{name}_plank{k}{i}')
+        if k < 4:
+            inner = s - 2 * t
+            box(f, (math.sqrt(2) * inner, 0.01, t * 0.85), (0, -s * 0.485, 0), (0, 45 if k % 2 else -45, 0), frame, bev=0.003, name=f'{name}_brace{k}')
+    # Edge boards: corner posts a hair proud, rails only between them, so no two
+    # boards share a face (shared faces render as black patches).
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            box(c, (t + 0.004, t + 0.004, s), (sx * (s - t) / 2, sy * (s - t) / 2, s / 2), m=frame, bev=0.004, name=f'{name}_post')
+    for z in (t / 2, s - t / 2):
+        for sy in (-1, 1):
+            box(c, (s - 2 * t - 0.002, t, t), (0, sy * (s - t) / 2, z), m=frame, bev=0.004, name=f'{name}_rail')
+        for sx in (-1, 1):
+            box(c, (t, s - 2 * t - 0.002, t), (sx * (s - t) / 2, 0, z), m=frame, bev=0.004, name=f'{name}_rail')
+    return c
+
+
+def build_deco_crate(root):
+    crate(root, 0.4, (0, 0, 0), (0, 0, 0))
+
+
+def build_deco_crates(root):
+    crate(root, 0.42, (0, 0, 0), (0, 0, 0), 'crate_low')
+    crate(root, 0.32, (0.025, 0.02, 0.42), (0, 0, 17), 'crate_high')
+
+
+def build_deco_lamp(root):
+    metal = mat('lamp_bronze', (0.16, 0.09, 0.035), 0.8, 0.35)
+    cyl(root, 0.09, 0.024, (0, 0, 0.012), r2=0.075, m=metal, seg=28, axis='Z', bev=0.004, name='base')
+    cyl(root, 0.03, 0.02, (0, 0, 0.032), r2=0.02, m=metal, seg=16, axis='Z', name='foot')
+    cyl(root, 0.013, 0.64, (0, 0, 0.36), m=metal, seg=12, axis='Z', name='pole')
+    for z in (0.26, 0.5):
+        cyl(root, 0.02, 0.025, (0, 0, z), m=metal, seg=14, axis='Z', bev=0.004, name=f'knuckle{z}')
+    cyl(root, 0.022, 0.04, (0, 0, 0.69), m=metal, seg=14, axis='Z', name='socket')
+    bulb = mat('bulb', (1.0, 0.9, 0.7), 0.0, 0.2, emit=(1.0, 0.85, 0.55), strength=12.0)
+    ball(root, 0.03, (0, 0, 0.735), m=bulb, name='bulb')
+    shade = mat('lamp_shade', (0.85, 0.62, 0.36), 0.0, 0.8, emit=(1.0, 0.6, 0.25), strength=1.4)
+    tube(root, 0.125, 0.08, 0.006, 0.17, (0, 0, 0.755), m=shade, seg=36, name='shade')
+    tube(root, 0.128, 0.122, 0.008, 0.012, (0, 0, 0.676), m=metal, seg=36, name='shade_trim')
+    point_light('lamp_glow', root, (0, 0, 0.72), 3.0)
+
+
+def build_deco_street_light(root):
+    iron = mat('iron_green', (0.035, 0.075, 0.055), 0.6, 0.42)
+    glass = mat('lantern_glass', (1.0, 0.85, 0.55), 0.0, 0.2, emit=(1.0, 0.78, 0.4), strength=3.0)
+    flat(cyl(root, 0.085, 0.03, (0, 0, 0.015), m=iron, seg=8, axis='Z', bev=0.003, name='plinth'))
+    flat(cyl(root, 0.068, 0.1, (0, 0, 0.08), r2=0.048, m=iron, seg=8, axis='Z', bev=0.003, name='base'))
+    cyl(root, 0.034, 0.03, (0, 0, 0.145), m=iron, seg=16, axis='Z', bev=0.004, name='collar')
+    cyl(root, 0.021, 0.6, (0, 0, 0.44), r2=0.016, m=iron, seg=14, axis='Z', name='pole')
+    cyl(root, 0.027, 0.02, (0, 0, 0.36), m=iron, seg=16, axis='Z', bev=0.004, name='ring')
+    cyl(root, 0.018, 0.05, (0, 0, 0.75), r2=0.05, m=iron, seg=16, axis='Z', name='bracket')
+    lantern = empty('lantern', root, (0, 0, 0.775), (0, 0, 45))
+    flat(cyl(lantern, 0.075, 0.014, (0, 0, 0.007), m=iron, seg=4, axis='Z', bev=0.002, name='floor'))
+    flat(cyl(lantern, 0.062, 0.1, (0, 0, 0.064), r2=0.08, m=glass, seg=4, axis='Z', name='glass'))
+    for i in range(4):
+        a = R(i * 90)
+        cyl(lantern, 0.007, 0.104, (math.cos(a) * 0.071, math.sin(a) * 0.071, 0.064), m=iron, seg=8, axis='Z', name=f'post{i}')
+    flat(cyl(lantern, 0.095, 0.014, (0, 0, 0.12), m=iron, seg=4, axis='Z', bev=0.002, name='top_frame'))
+    flat(cyl(lantern, 0.105, 0.04, (0, 0, 0.147), r2=0.02, m=iron, seg=4, axis='Z', bev=0.002, name='roof'))
+    ball(lantern, 0.012, (0, 0, 0.172), m=iron, name='finial')
+    point_light('lantern_glow', lantern, (0, 0, 0.06), 2.0)
+
+
+def build_deco_plant(root):
+    import random
+    rnd = random.Random(5)
+    pot = mat('terracotta', (0.42, 0.13, 0.05), 0.0, 0.8)
+    pot_rim = mat('terracotta_rim', (0.5, 0.17, 0.07), 0.0, 0.75)
+    cyl(root, 0.08, 0.16, (0, 0, 0.08), r2=0.1, m=pot, seg=28, axis='Z', bev=0.003, name='pot')
+    tube(root, 0.112, 0.112, 0.02, 0.035, (0, 0, 0.165), m=pot_rim, seg=28, name='pot_rim')
+    cyl(root, 0.095, 0.012, (0, 0, 0.172), m=mat('soil', (0.06, 0.035, 0.02), 0.0, 1.0), seg=28, axis='Z', name='soil')
+    leaves = [mat('leaf_a', (0.05, 0.22, 0.04), 0.0, 0.55), mat('leaf_b', (0.1, 0.32, 0.05), 0.0, 0.55)]
+    n = 15
+    for i in range(n):
+        f = i / (n - 1)
+        az = i * 137.5 + rnd.uniform(-10, 10)
+        tilt = 8 + 62 * f + rnd.uniform(-5, 5)
+        ln = 0.33 - 0.12 * f + rnd.uniform(-0.02, 0.02)
+        stem = empty(f'leaf{i}', root, (0, 0, 0.17), (tilt, 0, az))
+        ball(stem, ln / 2, (0, 0, ln / 2), scale=(0.3, 0.09, 1.0), m=leaves[i % 2], name=f'leaf{i}')
+
+
+def build_deco_tree(root):
+    import random
+    rnd = random.Random(31)
+    bark = mat('bark', (0.17, 0.13, 0.1), 0.0, 0.9)
+
+    def limb(parent, length, r, depth, name):
+        r2 = r * 0.7
+        cyl(parent, r, length, (0, 0, length / 2), m=bark, r2=r2, seg=10, axis='Z', name=name)
+        if depth == 0:
+            return
+        ball(parent, r2 * 1.04, (0, 0, length), m=bark, name=f'{name}_knot')
+        n = 3 if depth == 3 else 2
+        start = rnd.uniform(0, 360)
+        for i in range(n):
+            az = start + i * 360 / n + rnd.uniform(-30, 30)
+            tilt = rnd.uniform(28, 48) if i else rnd.uniform(8, 22)
+            e = empty(f'{name}_{i}', parent, (0, 0, length * 0.97), (tilt, 0, az))
+            limb(e, length * rnd.uniform(0.6, 0.78) * (1.0 if i else 1.08), r2 * (0.92 if i == 0 else 0.8), depth - 1, f'{name}_{i}')
+
+    trunk = empty('trunk', root, (0, 0, 0), (5, 0, 30))
+    limb(trunk, 0.37, 0.064, 3, 'limb')
+    for k in range(5):
+        a = k * 72 + 20
+        e = empty(f'root{k}', root, (0, 0, 0.035), (0, 0, a))
+        cyl(e, 0.03, 0.12, (0.045, 0, -0.012), (0, 108, 0), m=bark, r2=0.008, seg=8, axis='Z', name=f'root{k}')
+
+
+def build_deco_rock(root):
+    stone = mat('stone', (0.2, 0.19, 0.17), 0.0, 0.9)
+    stone2 = mat('stone_dark', (0.15, 0.14, 0.125), 0.0, 0.92)
+    rock(root, (0.24, 0.2, 0.24), (-0.04, 0.03, 0), (0, 0, 20), stone, seed=3, name='boulder')
+    rock(root, (0.1, 0.09, 0.1), (0.19, -0.07, 0), (0, 0, 60), stone2, seed=8, name='stone')
+
+
+def build_deco_chair(root):
+    fabric = mat('chair_fabric', (0.07, 0.09, 0.16), 0.0, 0.85)
+    plastic = mat('chair_plastic', (0.035, 0.035, 0.04), 0.1, 0.5)
+    chrome = mat('chrome', (0.55, 0.57, 0.6), 0.9, 0.28)
+    for i in range(5):
+        arm = empty(f'leg{i}', root, (0, 0, 0.045), (0, 0, i * 72 + 18))
+        box(arm, (0.026, 0.155, 0.022), (0, 0.075, -0.008), (-8, 0, 0), plastic, bev=0.006, name=f'leg{i}')
+        cyl(arm, 0.019, 0.016, (0, 0.148, -0.026), m=plastic, seg=14, axis='X', name=f'wheel{i}')
+    cyl(root, 0.034, 0.035, (0, 0, 0.05), m=plastic, seg=16, axis='Z', bev=0.006, name='hub')
+    cyl(root, 0.023, 0.07, (0, 0, 0.09), m=plastic, seg=16, axis='Z', name='shroud')
+    cyl(root, 0.015, 0.09, (0, 0, 0.16), m=chrome, seg=14, axis='Z', name='gas_lift')
+    box(root, (0.11, 0.11, 0.025), (0, 0.01, 0.205), m=plastic, bev=0.005, name='mechanism')
+    box(root, (0.24, 0.23, 0.05), (0, 0, 0.24), m=fabric, bev=0.02, name='seat')
+    box(root, (0.05, 0.02, 0.16), (0, 0.125, 0.27), (-6, 0, 0), plastic, bev=0.005, name='back_bar')
+    box(root, (0.22, 0.045, 0.23), (0, 0.14, 0.39), (-9, 0, 0), fabric, bev=0.02, name='back')
+    for sx in (-1, 1):
+        box(root, (0.022, 0.03, 0.09), (sx * 0.12, 0.03, 0.295), m=plastic, bev=0.005, name=f'arm_post{sx}')
+        box(root, (0.035, 0.13, 0.022), (sx * 0.12, 0.015, 0.345), m=plastic, bev=0.008, name=f'arm_pad{sx}')
+
+
+def build_deco_table(root):
+    top = mat('table_top', (0.3, 0.14, 0.05), 0.0, 0.6, spec=0.15)
+    leg = mat('table_leg', (0.17, 0.075, 0.028), 0.0, 0.6, spec=0.3)
+    box(root, (0.6, 0.38, 0.032), (0, 0, 0.324), m=top, bev=0.007, name='top')
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            box(root, (0.036, 0.036, 0.31), (sx * 0.26, sy * 0.15, 0.155), m=leg, bev=0.004, name=f'leg{sx}{sy}')
+        box(root, (0.016, 0.27, 0.05), (sx * 0.26, 0, 0.283), m=leg, bev=0.003, name=f'apron_side{sx}')
+    for sy in (-1, 1):
+        box(root, (0.49, 0.016, 0.05), (0, sy * 0.15, 0.283), m=leg, bev=0.003, name=f'apron{sy}')
+
+
+def build_deco_cabinet(root):
+    steel = mat('cabinet_steel', (0.17, 0.2, 0.18), 0.5, 0.45)
+    face = mat('cabinet_face', (0.21, 0.245, 0.22), 0.5, 0.4)
+    card = mat('cabinet_card', (0.72, 0.68, 0.56), 0.0, 0.6)
+    W, D, H = 0.22, 0.28, 0.6
+    box(root, (W, D, H), (0, 0, H / 2), m=steel, bev=0.005, name='body')
+    box(root, (W - 0.03, 0.006, 0.02), (0, -D / 2 - 0.001, 0.012), m=mat('cabinet_kick', (0.04, 0.045, 0.04), 0.3, 0.6), bev=0, name='kick')
+    dh = (H - 0.035) / 4
+    for i in range(4):
+        z = 0.025 + dh * (i + 0.5)
+        out = 0.06 if i == 2 else 0.0
+        dr = empty(f'drawer{i}', root, (0, -D / 2 - out, z))
+        box(dr, (W - 0.018, 0.014, dh - 0.012), (0, -0.007, 0), m=face, bev=0.003, name=f'front{i}')
+        if out:
+            for sx in (-1, 1):
+                box(dr, (0.008, out + 0.01, dh - 0.04), (sx * (W / 2 - 0.02), out / 2, -0.005), m=steel, bev=0, name=f'side{i}{sx}')
+            box(dr, (W - 0.04, out + 0.01, 0.008), (0, out / 2, -dh / 2 + 0.03), m=steel, bev=0, name=f'bottom{i}')
+            box(dr, (W - 0.05, out, 0.02), (0, out / 2, dh / 2 - 0.035), m=card, bev=0.002, name=f'files{i}')
+        box(dr, (0.08, 0.016, 0.02), (0, -0.018, -0.012), m=chrome_mat(), bev=0.004, name=f'handle{i}')
+        box(dr, (0.055, 0.004, 0.028), (0, -0.015, 0.03), m=card, bev=0.001, name=f'label{i}')
+
+
+def chrome_mat():
+    return mat('chrome', (0.55, 0.57, 0.6), 0.9, 0.28)
+
+
+def build_deco_desk(root):
+    top = mat('desk_top', (0.36, 0.25, 0.14), 0.0, 0.45)
+    side = mat('desk_side', (0.24, 0.16, 0.085), 0.0, 0.55)
+    beige = mat('crt_beige', (0.52, 0.47, 0.36), 0.0, 0.5)
+    beige_dark = mat('crt_beige_dark', (0.36, 0.32, 0.24), 0.0, 0.55)
+    box(root, (0.64, 0.32, 0.026), (0, 0, 0.327), m=top, bev=0.005, name='top')
+    box(root, (0.022, 0.3, 0.314), (-0.3, 0, 0.157), m=side, bev=0.003, name='end_panel')
+    box(root, (0.19, 0.3, 0.314), (0.215, 0, 0.157), m=side, bev=0.003, name='pedestal')
+    for i in range(3):
+        z = 0.06 + i * 0.1
+        box(root, (0.17, 0.012, 0.088), (0.215, -0.152, z), m=top, bev=0.003, name=f'drawer{i}')
+        box(root, (0.05, 0.012, 0.012), (0.215, -0.162, z + 0.022), m=chrome_mat(), bev=0.003, name=f'pull{i}')
+    box(root, (0.4, 0.014, 0.2), (0.0 - 0.09, 0.135, 0.21), m=side, bev=0.002, name='modesty')
+    # The old CRT monitor: a deep box with a tapering back on a little swivel foot.
+    mon = empty('monitor', root, (-0.07, 0.035, 0.34), (0, 0, 8))
+    cyl(mon, 0.055, 0.012, (0, 0.0, 0.006), m=beige_dark, seg=20, axis='Z', name='foot')
+    box(mon, (0.06, 0.05, 0.025), (0, 0.0, 0.02), m=beige_dark, bev=0.005, name='neck')
+    box(mon, (0.2, 0.06, 0.175), (0, -0.04, 0.12), m=beige, bev=0.012, name='bezel')
+    flat(cyl(mon, 0.12, 0.13, (0, 0.05, 0.118), (0, 45, 0), beige, r2=0.07, seg=4, axis='Y', name='hood'))
+    screen = mat('crt_screen', (0.05, 0.2, 0.13), 0.0, 0.15, emit=(0.15, 0.55, 0.32), strength=1.2)
+    box(mon, (0.155, 0.006, 0.125), (0, -0.071, 0.125), m=screen, bev=0.004, name='screen')
+    text = mat('crt_text', (0.5, 1.0, 0.6), 0.0, 0.3, emit=(0.55, 1.0, 0.6), strength=3.0)
+    for k, (w, z) in enumerate(((0.1, 0.165), (0.07, 0.14), (0.11, 0.115), (0.05, 0.09))):
+        box(mon, (w, 0.004, 0.011), (-0.06 + w / 2, -0.0745, z), m=text, bev=0, name=f'text{k}')
+    box(mon, (0.02, 0.006, 0.01), (0.07, -0.0715, 0.047), m=mat('led', (0.1, 1.0, 0.2), 0.0, 0.3, emit=(0.1, 1.0, 0.2), strength=4.0), bev=0, name='power_led')
+    box(root, (0.19, 0.065, 0.014), (-0.07, -0.1, 0.347), (4, 0, 2), beige, bev=0.004, name='keyboard')
+    box(root, (0.17, 0.045, 0.004), (-0.07, -0.1, 0.355), (4, 0, 2), beige_dark, bev=0, name='keys')
+
+
+def build_deco_trash(root):
+    galv = mat('galvanized', (0.3, 0.31, 0.31), 0.6, 0.42)
+    galv_dark = mat('galvanized_dark', (0.18, 0.19, 0.19), 0.6, 0.5)
+    cyl(root, 0.1, 0.27, (0, 0, 0.135), r2=0.112, m=galv, seg=32, axis='Z', name='can')
+    for z in (0.075, 0.195):
+        rz = 0.1 + 0.012 * z / 0.27
+        cyl(root, rz + 0.006, 0.02, (0, 0, z), m=galv_dark, seg=32, axis='Z', bev=0.004, name=f'band{z}')
+    cyl(root, 0.105, 0.014, (0, 0, 0.007), m=galv_dark, seg=32, axis='Z', name='foot')
+    cyl(root, 0.124, 0.022, (0, 0, 0.281), r2=0.12, m=galv, seg=32, axis='Z', bev=0.004, name='lid_rim')
+    ball(root, 0.112, (0, 0, 0.29), scale=(1.0, 1.0, 0.27), m=galv, name='lid_dome')
+    box(root, (0.08, 0.018, 0.016), (0, 0, 0.338), m=galv_dark, bev=0.005, name='handle')
+    for sx in (-1, 1):
+        box(root, (0.014, 0.02, 0.03), (sx * 0.035, 0, 0.323), m=galv_dark, bev=0.003, name=f'handle_post{sx}')
+        box(root, (0.022, 0.06, 0.016), (sx * 0.12, 0, 0.235), m=galv_dark, bev=0.005, name=f'side_handle{sx}')
+
+
+def build_deco_cone(root):
+    orange = mat('cone_orange', (0.85, 0.15, 0.012), 0.0, 0.45)
+    base = mat('cone_base', (0.4, 0.07, 0.008), 0.0, 0.6)
+    white = mat('cone_white', (0.82, 0.82, 0.8), 0.0, 0.3)
+    box(root, (0.18, 0.18, 0.024), (0, 0, 0.012), m=base, bev=0.008, name='base')
+    z0, h, r0, r1 = 0.024, 0.3, 0.072, 0.014
+
+    def rad(z):
+        return r0 + (r1 - r0) * (z - z0) / h
+    cyl(root, r0, h, (0, 0, z0 + h / 2), r2=r1, m=orange, seg=28, axis='Z', name='cone')
+    for zc, bh in ((0.215, 0.05), (0.125, 0.035)):
+        cyl(root, rad(zc - bh / 2) + 0.003, bh, (0, 0, zc), r2=rad(zc + bh / 2) + 0.003, m=white, seg=28, axis='Z', name=f'band{zc}')
+
+
+def build_deco_sandbags(root):
+    import random
+    rnd = random.Random(11)
+    cloth = [mat('burlap_a', (0.36, 0.28, 0.15), 0.0, 1.0), mat('burlap_b', (0.3, 0.23, 0.12), 0.0, 1.0), mat('burlap_c', (0.4, 0.32, 0.18), 0.0, 1.0)]
+    L, D, H = 0.2, 0.13, 0.088
+    k = 0
+    for row in range(4):
+        z = H / 2 + row * (H - 0.004)
+        if row % 2 == 0:
+            bags = [(x, L) for x in (-0.3, -0.1, 0.1, 0.3)]
+        else:
+            bags = [(-0.35, L / 2), (-0.2, L), (0.0, L), (0.2, L), (0.35, L / 2)]
+        for x, ln in bags:
+            jitter = (rnd.uniform(-3, 3), rnd.uniform(-2, 2), rnd.uniform(-4, 4))
+            box(root, (ln - 0.006, D + rnd.uniform(-0.01, 0.01), H), (x, rnd.uniform(-0.012, 0.012), z), jitter, cloth[k % 3], bev=0.034, name=f'bag{row}{x}')
+            k += 1
+
+
+def build_deco_gurney(root):
+    chrome = chrome_mat()
+    rubber = mat('rubber', (0.025, 0.025, 0.025), 0.0, 0.7)
+    tray = mat('gurney_tray', (0.12, 0.13, 0.14), 0.6, 0.45)
+    vinyl = mat('mattress', (0.18, 0.36, 0.4), 0.0, 0.5, spec=0.3)
+    sheet = mat('sheet', (0.6, 0.62, 0.6), 0.0, 0.75, spec=0.25)
+    L, W, tr = 0.8, 0.28, 0.016  # tubes kept thick enough to survive at 64 pixels
+    for sy in (-1, 1):
+        cyl(root, tr, L - 0.04, (0, sy * (W / 2 - 0.02), 0.268), m=chrome, seg=12, axis='X', name=f'rail{sy}')
+    for sx in (-1, 1):
+        cyl(root, tr, W - 0.04, (sx * (L / 2 - 0.04), 0, 0.268), m=chrome, seg=12, axis='Y', name=f'end{sx}')
+    box(root, (L - 0.1, W - 0.03, 0.014), (0, 0, 0.1), m=tray, bev=0.004, name='tray')
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            x, y = sx * (L / 2 - 0.04), sy * (W / 2 - 0.02)
+            cyl(root, tr, 0.2, (x, y, 0.18), m=chrome, seg=12, axis='Z', name=f'leg{sx}{sy}')
+            box(root, (0.03, 0.03, 0.03), (x, y, 0.07), m=chrome, bev=0.005, name=f'fork{sx}{sy}')
+            cyl(root, 0.03, 0.02, (x, y, 0.03), m=rubber, seg=18, axis='Y', name=f'wheel{sx}{sy}')
+    box(root, (L - 0.02, W, 0.05), (0, 0, 0.305), m=vinyl, bev=0.016, name='mattress')
+    box(root, (L * 0.62, W + 0.012, 0.054), (0.11, 0, 0.307), m=sheet, bev=0.016, name='sheet')
+    box(root, (0.13, W * 0.78, 0.035), (-L / 2 + 0.1, 0, 0.345), m=sheet, bev=0.015, name='pillow')
+    # A push bar at the head end and a raised side rail.
+    for sy in (-1, 1):
+        cyl(root, 0.014, 0.15, (-L / 2 + 0.005, sy * (W / 2 - 0.03), 0.34), m=chrome, seg=12, axis='Z', name=f'push_post{sy}')
+    cyl(root, 0.015, W - 0.04, (-L / 2 + 0.005, 0, 0.415), m=chrome, seg=12, axis='Y', name='push_bar')
+    cyl(root, 0.013, 0.46, (0.02, -W / 2 - 0.014, 0.37), m=chrome, seg=12, axis='X', name='side_rail')
+    for x in (-0.18, 0.22):
+        cyl(root, 0.011, 0.09, (x, -W / 2 - 0.014, 0.33), m=chrome, seg=12, axis='Z', name=f'side_post{x}')
+
+
+def build_deco_pillar(root):
+    stone = mat('pillar_stone', (0.4, 0.38, 0.34), 0.0, 0.8)
+    stone_dark = mat('pillar_stone_dark', (0.25, 0.235, 0.21), 0.0, 0.85)
+    H = 0.96
+    box(root, (0.42, 0.42, 0.07), (0, 0, 0.035), m=stone, bev=0.006, name='plinth')
+    box(root, (0.37, 0.37, 0.035), (0, 0, 0.0875), m=stone_dark, bev=0.006, name='base_step')
+    cyl(root, 0.165, 0.03, (0, 0, 0.12), m=stone, seg=32, axis='Z', bev=0.008, name='torus')
+    # A many-sided shaft, flat shaded, so its faces read as flutes.
+    flat(cyl(root, 0.15, H - 0.26, (0, 0, 0.135 + (H - 0.26) / 2), r2=0.14, m=stone, seg=16, axis='Z', name='shaft'))
+    cyl(root, 0.16, 0.03, (0, 0, H - 0.11), m=stone, seg=32, axis='Z', bev=0.008, name='neck')
+    cyl(root, 0.2, 0.04, (0, 0, H - 0.075), r2=0.23, m=stone, seg=32, axis='Z', name='echinus')
+    box(root, (0.44, 0.44, 0.055), (0, 0, H - 0.0275), m=stone, bev=0.006, name='abacus')
+
+
+def build_deco_bones(root):
+    bone = mat('bone', (0.56, 0.5, 0.37), 0.0, 0.6)
+    old = mat('bone_old', (0.4, 0.35, 0.24), 0.0, 0.7)
+    dark = mat('bone_hollow', (0.04, 0.03, 0.02), 0.0, 1.0)
+    # Drawn larger than life (as the view weapons are) so the pile still reads at 64 pixels.
+    pile = empty('pile', root)
+    pile.scale = (1.6, 1.6, 1.6)
+
+    def long_bone(loc, rz, length, r=0.014, tilt=0.0, m=bone, name='bone'):
+        e = empty(name, pile, loc, (0, tilt, rz))
+        cyl(e, r, length, (0, 0, 0), m=m, seg=12, axis='X', name=name)
+        for sx in (-1, 1):
+            for dy in (-1, 1):
+                ball(e, r * 1.45, (sx * length / 2, dy * r * 0.85, 0), m=m, name=f'{name}_knob')
+
+    long_bone((-0.06, 0.04, 0.021), 25, 0.24, m=old, name='femur')
+    long_bone((0.08, 0.07, 0.021), -40, 0.2, name='shin')
+    long_bone((-0.02, -0.03, 0.05), -8, 0.2, 0.013, -6, name='arm')
+    long_bone((0.15, -0.04, 0.018), 70, 0.14, 0.012, m=old, name='rib_bone')
+    long_bone((-0.15, -0.06, 0.016), -65, 0.13, 0.011, m=old, name='small_bone')
+    # Ribs: a few curved arcs lying on the pile.
+    for k in range(3):
+        e = empty(f'rib{k}', pile, (0.04 + k * 0.035, 0.1, 0.009), (0, 0, 15))
+        for s in range(5):
+            a = R(-60 + s * 30)
+            cyl(e, 0.008, 0.035, (math.sin(a) * 0.06, math.cos(a) * 0.06 - 0.06, 0.0), (0, 0, -math.degrees(a)), bone, seg=8, axis='X', name=f'rib{k}{s}')
+    # The skull rests tipped back, face turned up towards the viewer.
+    skull = empty('skull', pile, (0.0, -0.07, 0.016), (-24, 0, -16))
+    ball(skull, 0.058, (0, 0.012, 0.062), scale=(0.88, 1.0, 0.9), m=bone, name='cranium')
+    box(skull, (0.072, 0.05, 0.05), (0, -0.03, 0.03), m=bone, bev=0.016, name='face')
+    box(skull, (0.055, 0.035, 0.02), (0, -0.03, 0.009), m=bone, bev=0.008, name='jaw')
+    for sx in (-1, 1):
+        ball(skull, 0.018, (sx * 0.021, -0.044, 0.046), m=dark, name=f'eye{sx}')
+    ball(skull, 0.009, (0, -0.05, 0.025), scale=(0.8, 1.0, 1.2), m=dark, name='nose')
+
+
+DECOR = {
+    # id: (builder, turn about the vertical axis in degrees, camera elevation in degrees)
+    'deco_barrel': (build_deco_barrel, 0, 12),
+    'deco_barrel_toxic': (build_deco_barrel_toxic, 0, 12),
+    'deco_crate': (build_deco_crate, 30, 12),
+    'deco_crates': (build_deco_crates, 28, 12),
+    'deco_lamp': (build_deco_lamp, 0, 6),
+    'deco_street_light': (build_deco_street_light, 0, 4),
+    'deco_plant': (build_deco_plant, 0, 12),
+    'deco_tree': (build_deco_tree, 0, 5),
+    'deco_rock': (build_deco_rock, 0, 14),
+    'deco_chair': (build_deco_chair, 32, 12),
+    'deco_table': (build_deco_table, 24, 12),
+    'deco_cabinet': (build_deco_cabinet, 26, 10),
+    'deco_desk': (build_deco_desk, -18, 12),
+    'deco_trash': (build_deco_trash, 0, 12),
+    'deco_cone': (build_deco_cone, 22, 12),
+    'deco_sandbags': (build_deco_sandbags, 12, 12),
+    'deco_gurney': (build_deco_gurney, 24, 14),
+    'deco_pillar': (build_deco_pillar, 0, 0),
+    'deco_bones': (build_deco_bones, 0, 22),
+}
+
+
+def lights_decor(height):
+    """The pickup lights, moved out round the taller props so they fall off the same way."""
+    centre = Vector((0, 0, height / 2))
+    k = 1.6
+
+    def area(name, off, power, size):
+        l = bpy.data.lights.new(name, 'AREA')
+        l.energy = power * k * k
+        l.size = size * k
+        ob = bpy.data.objects.new(name, l)
+        COLL.objects.link(ob)
+        ob.location = centre + Vector(off) * k
+        ob.rotation_euler = (-Vector(off)).to_track_quat('-Z', 'Y').to_euler()
+    area('key', (-1.2, -1.6, 2.0), 75, 1.5)
+    area('fill', (1.6, -0.8, 0.8), 14, 2.0)
+    area('rim', (0.5, 1.8, 1.4), 45, 1.0)
+
+
+def mesh_points():
+    deps = bpy.context.evaluated_depsgraph_get()
+    pts = []
+    for ob in COLL.objects:
+        if ob.type != 'MESH':
+            continue
+        ev = ob.evaluated_get(deps)
+        me = ev.to_mesh()
+        pts.extend(ev.matrix_world @ v.co for v in me.vertices)
+        ev.to_mesh_clear()
+    return pts
+
+
+def render_decor(did, meta):
+    clear_scene()
+    build, turn, elev = DECOR[did]
+    root = empty('item', None, (0, 0, 0), (0, 0, turn))
+    build(root)
+    bpy.context.view_layer.update()
+    e = R(elev)
+    right = Vector((1, 0, 0))
+    up = Vector((0, math.sin(e), math.cos(e)))
+    fwd = Vector((0, math.cos(e), -math.sin(e)))
+    pts = mesh_points()
+    us = [p.dot(right) for p in pts]
+    vs = [p.dot(up) for p in pts]
+    room = DECOR_UNITS - 2 * DECOR_MARGIN
+    w, h = max(us) - min(us), max(vs) - min(vs)
+    if w > room or h > room:
+        print(f'WARNING {did}: {w:.3f} x {h:.3f} units does not fit in {room:.3f}')
+    top = max(p.z for p in pts)
+    lights_decor(top)
+    cam = bpy.data.cameras.new('decor')
+    cam.type = 'ORTHO'
+    cam.ortho_scale = DECOR_UNITS
+    ob = bpy.data.objects.new('decor', cam)
+    COLL.objects.link(ob)
+    # Centred across; the lowest point of the object one sprite pixel above the bottom edge.
+    a = (min(us) + max(us)) / 2
+    b = min(vs) - DECOR_MARGIN + DECOR_UNITS / 2
+    ob.location = right * a + up * b - fwd * 6.0
+    ob.rotation_euler = Euler((R(90) - e, 0, 0), 'XYZ')
+    scene.camera = ob
+    scene.render.resolution_x = DECOR_PX
+    scene.render.resolution_y = DECOR_PX
+    render(os.path.join(OUT, f'{did}.png'))
+    meta[did] = {'units': DECOR_UNITS, 'elevation': elev, 'width': round(w, 4), 'height': round(h, 4), 'top': round(top, 4)}
+
+
 # --------------------------------------------------------------------- main
 
 
 def main():
-    meta = {'view': {}, 'pickups': {}, 'wall': {}}
+    meta = {'view': {}, 'pickups': {}, 'wall': {}, 'decor': {}}
     for name in BUILDERS:
         if ONLY and f'view_{name}' not in ONLY and name not in ONLY:
             continue
@@ -808,12 +1368,17 @@ def main():
         if ONLY and wid not in ONLY:
             continue
         render_wall_item(wid, meta['wall'])
+    for did in DECOR:
+        # 'deco' (or 'decor') in the list renders every decoration.
+        if ONLY and did not in ONLY and 'deco' not in ONLY and 'decor' not in ONLY:
+            continue
+        render_decor(did, meta['decor'])
     meta_path = os.path.join(OUT, 'renders.json')
     old = {}
     if os.path.exists(meta_path):
         with open(meta_path) as f:
             old = json.load(f)
-    for k in ('view', 'pickups', 'wall'):
+    for k in ('view', 'pickups', 'wall', 'decor'):
         old.setdefault(k, {}).update(meta[k])
     with open(meta_path, 'w') as f:
         json.dump(old, f, indent=1)

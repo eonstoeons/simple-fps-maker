@@ -6,6 +6,7 @@
  * happened instead of failing or silently changing their work. It throws
  * ProjectError only when there is nothing recognisable to recover.
  */
+import { TEXTURE_SCALES, normalizeAdjust, normalizeSheet } from './media';
 import { normalizeSky } from './skies';
 import { DEFAULT_LIGHT, DEFAULT_TEXTURES, EMPTY_CELL, createLevel, defaultEnvironment, defaultFloorName } from './defaults';
 import { makeId } from './ids';
@@ -291,6 +292,18 @@ function normAsset(raw: unknown, usedIds: Set<string>): AssetMeta | null {
   if (typeof raw.file === 'string' && raw.file) meta.file = raw.file;
   if (raw.category === 'wall' || raw.category === 'floor' || raw.category === 'ceiling') meta.category = raw.category;
   if (raw.pixelArt === true) meta.pixelArt = true;
+  if (kind === 'sound' || kind === 'music') {
+    if (typeof raw.duration === 'number' && Number.isFinite(raw.duration) && raw.duration >= 0) meta.duration = raw.duration;
+  }
+  if (kind === 'sprite' && raw.sheet !== undefined) {
+    const sheet = normalizeSheet(raw.sheet, meta.width, meta.height);
+    if (sheet) meta.sheet = sheet;
+  }
+  if (kind === 'texture') {
+    const adjust = normalizeAdjust(raw.adjust);
+    if (adjust) meta.adjust = adjust;
+    if (typeof raw.scale === 'number' && (TEXTURE_SCALES as readonly number[]).includes(raw.scale) && raw.scale !== 1) meta.scale = raw.scale;
+  }
   return meta;
 }
 
@@ -335,6 +348,18 @@ export function normalizeProject(raw: unknown): NormalizeResult {
     if (startLevelId) repairs.push('The start map was missing; the first map is now the start map.');
     startLevelId = levels[0].id;
   }
+  // Own sounds and looks chosen in Game settings must still be in the project.
+  const rules = normalizeRules(settingsRaw);
+  const kindOf = new Map(assets.map((a) => [a.id, a.kind]));
+  for (const [k, v] of Object.entries(rules.sounds)) {
+    const kind = kindOf.get(v!);
+    if (kind !== 'sound' && kind !== 'music') delete rules.sounds[k as keyof typeof rules.sounds];
+  }
+  for (const [k, v] of Object.entries(rules.looks)) if (kindOf.get(v!) !== 'sprite') delete rules.looks[k as keyof typeof rules.looks];
+  for (const l of levels) {
+    const m = l.environment.music;
+    if (m && kindOf.get(m) !== 'sound' && kindOf.get(m) !== 'music') l.environment.music = null;
+  }
   const now = Date.now();
   const project: Project = {
     format: PROJECT_FORMAT,
@@ -347,7 +372,7 @@ export function normalizeProject(raw: unknown): NormalizeResult {
       title: str(settingsRaw.title, name),
       startLevelId,
       allowJump: settingsRaw.allowJump !== false,
-      ...normalizeRules(settingsRaw),
+      ...rules,
     },
     levels,
     assets,

@@ -3,7 +3,7 @@
  * sheets, texture adjustments, and managing a project's own assets.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { collectErrors } from './helpers';
+import { clickCell, collectErrors, openTab } from './helpers';
 
 const SHOTS = process.env.SFM_SHOTS ?? 'test-results/play-shots';
 
@@ -90,5 +90,386 @@ test('four skies: each looks and lights the open courtyard differently', async (
   });
   await page.screenshot({ path: `${SHOTS}/a-sky-dusk-rain.png` });
   await stop(page);
+  expect(errors).toEqual([]);
+});
+
+// ---------------------------------------------------------------- helpers for files
+
+/** A short WAV file: a tone, `seconds` long. */
+function wav(seconds: number, freq = 440): Buffer {
+  const rate = 8000;
+  const n = Math.round(seconds * rate);
+  const b = Buffer.alloc(44 + n * 2);
+  b.write('RIFF', 0);
+  b.writeUInt32LE(36 + n * 2, 4);
+  b.write('WAVE', 8);
+  b.write('fmt ', 12);
+  b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(1, 20);
+  b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24);
+  b.writeUInt32LE(rate * 2, 28);
+  b.writeUInt16LE(2, 32);
+  b.writeUInt16LE(16, 34);
+  b.write('data', 36);
+  b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin((2 * Math.PI * freq * i) / rate) * 8000), 44 + i * 2);
+  return b;
+}
+
+/** A sprite sheet: one row of 32 × 32 frames filled with these colours. */
+async function sheetPng(page: Page, colors: string[]): Promise<Buffer> {
+  const url = await page.evaluate((colors) => {
+    const c = document.createElement('canvas');
+    c.width = 32 * colors.length;
+    c.height = 32;
+    const g = c.getContext('2d')!;
+    colors.forEach((col, i) => {
+      g.fillStyle = col;
+      g.fillRect(i * 32 + 2, 2, 28, 30);
+    });
+    return c.toDataURL('image/png');
+  }, colors);
+  return Buffer.from(url.split(',')[1], 'base64');
+}
+
+/** Press a button that opens a file chooser, and give it these files. */
+async function chooseFiles(page: Page, testId: string, files: { name: string; mimeType: string; buffer: Buffer }[]): Promise<void> {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId(testId).click();
+  await (await chooser).setFiles(files);
+}
+
+/** A plain lit room (5…16 × 5…12), start at (7, 8) facing east. */
+async function room(page: Page, name: string): Promise<void> {
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.evaluate(async (name) => {
+    const sfm = window.sfm;
+    await sfm.newProject(name, 'empty');
+    sfm.createRoom(4, 4, 14, 10);
+    sfm.placePlayerStart(7, 8, 0);
+  }, name);
+  await expect(page.getByTestId('editor')).toBeVisible();
+}
+
+// ---------------------------------------------------------------- sounds
+
+test('sounds: import, listen, map music and replacing game sounds', async ({ page }) => {
+  const errors = collectErrors(page);
+  await room(page, 'Sounds');
+  await openTab(page, 'library');
+  // A file that is not a sound is refused with the reason.
+  await chooseFiles(page, 'lib-import-sound', [{ name: 'notes.wav', mimeType: 'audio/wav', buffer: Buffer.from('not really a sound') }]);
+  await expect(page.getByTestId('notice-dialog')).toContainText('could not be read as sound');
+  await page.keyboard.press('Escape');
+  // Two real ones at once.
+  await chooseFiles(page, 'lib-import-sound', [
+    { name: 'Bang.wav', mimeType: 'audio/wav', buffer: wav(0.5, 220) },
+    { name: 'Theme.wav', mimeType: 'audio/wav', buffer: wav(2, 330) },
+  ]);
+  await expect.poll(() => page.evaluate(() => window.sfm.getProject()!.assets.filter((a) => a.kind === 'sound').length)).toBe(2);
+  const sounds = await page.evaluate(() => window.sfm.getProject()!.assets.filter((a) => a.kind === 'sound'));
+  const bang = sounds.find((a) => a.name === 'Bang')!;
+  const theme = sounds.find((a) => a.name === 'Theme')!;
+  expect(bang.duration).toBeCloseTo(0.5, 1);
+  expect(theme.duration).toBeCloseTo(2, 1);
+  await expect(page.getByTestId(`sound-${bang.id}`)).toContainText('0.5 s');
+  await expect(page.getByTestId(`sound-${bang.id}`)).toContainText('not used yet');
+  // Listen: the button shows it playing.
+  await page.getByTestId(`sound-play-${theme.id}`).click();
+  await expect(page.getByTestId(`sound-play-${theme.id}`)).toHaveClass(/\bon\b/);
+  await page.getByTestId(`sound-play-${theme.id}`).click();
+  await expect(page.getByTestId(`sound-play-${theme.id}`)).not.toHaveClass(/\bon\b/);
+  // Search finds by name.
+  await page.getByTestId('lib-search').fill('ban');
+  await expect(page.getByTestId(`sound-${bang.id}`)).toBeVisible();
+  await expect(page.getByTestId(`sound-${theme.id}`)).toBeHidden();
+  await page.getByTestId('lib-search').fill('');
+  await page.getByTestId('library').screenshot({ path: `${SHOTS}/a-library-sounds.png` });
+
+  // The map's music.
+  await page.keyboard.press('Escape');
+  await page.getByTestId('prop-music').selectOption(theme.id);
+  expect(await page.evaluate(() => window.sfm.getLevel()!.environment.music)).toBe(theme.id);
+  await expect(page.getByTestId('prop-music-play')).toBeVisible();
+  // Game settings, Sounds: Bang instead of the pistol.
+  await page.getByTestId('open-game-settings').click();
+  await page.getByTestId('game-settings-tabs').getByText('Sounds').click();
+  await page.getByTestId('gs-sound-pistol').selectOption(bang.id);
+  await page.getByTestId('gs-sounds').screenshot({ path: `${SHOTS}/a-gs-sounds.png` });
+  expect(await page.evaluate(() => window.sfm.gameSettings().sounds)).toEqual({ pistol: bang.id });
+  await page.getByTestId('game-settings-done').click();
+  await openTab(page, 'library');
+  await expect(page.getByTestId(`sound-${bang.id}`)).toContainText('used 1×');
+  await expect(page.getByTestId(`sound-${theme.id}`)).toContainText('used 1×');
+
+  // In the game: the music plays, and the pistol makes the new sound.
+  await play(page);
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()!.audio.music)).toBe('playing');
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()!.audio.custom)).toEqual(['pistol']);
+  const s = await page.evaluate(() => window.sfm.play.fire(0.05));
+  expect(s.audio.last).toEqual({ id: 'pistol', custom: true });
+  // Other sounds are still the game's own.
+  const s2 = await page.evaluate(() => {
+    window.sfm.play.give('shotgun');
+    window.sfm.play.simulate({ weapon: 'shotgun' }, 1.5);
+    return window.sfm.play.fire(0.05);
+  });
+  expect(s2.audio.last).toEqual({ id: 'shotgun', custom: false });
+  // The pause menu has a Music switch, remembered for next time.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('play-menu')).toBeVisible();
+  await page.getByTestId('play-menu').getByText('Music', { exact: true }).click();
+  expect(await page.evaluate(() => window.sfm.play.state()!.audio.musicOn)).toBe(false);
+  expect(await page.evaluate(() => localStorage.getItem('sfm.play.music'))).toBe('off');
+  await page.getByTestId('play-menu').getByText('Music', { exact: true }).click();
+  await stop(page);
+
+  // Saved with the project, and in its backup file.
+  expect(await page.evaluate(() => window.sfm.save())).toBe(true);
+  await page.reload();
+  await expect(page.getByTestId('editor')).toBeVisible();
+  await openTab(page, 'library');
+  await page.getByTestId(`sound-play-${bang.id}`).click();
+  await expect(page.getByTestId(`sound-play-${bang.id}`)).toHaveClass(/\bon\b/);
+  // Deleting a used sound asks first; the game falls back to its own sound.
+  await page.getByTestId(`sound-delete-${bang.id}`).click();
+  await expect(page.getByTestId('confirm-dialog')).toContainText('used in 1 place');
+  await page.getByTestId('confirm-ok').click();
+  await play(page);
+  const s3 = await page.evaluate(() => window.sfm.play.fire(0.05));
+  expect(s3.audio.last).toEqual({ id: 'pistol', custom: false });
+  await stop(page);
+  expect(errors).toEqual([]);
+});
+
+// ---------------------------------------------------------------- sprite sheets
+
+test('sprite sheets: frames, animations, preview, animated decorations and enemy looks', async ({ page }) => {
+  const errors = collectErrors(page);
+  await room(page, 'Sheets');
+  await openTab(page, 'library');
+  const png = await sheetPng(page, ['#e02020', '#20d040', '#2050f0', '#f0d020']);
+  await chooseFiles(page, 'lib-import-sheet', [{ name: 'Blob.png', mimeType: 'image/png', buffer: png }]);
+  await expect(page.getByTestId('sprite-sheet')).toBeVisible();
+  // The frame size is guessed from the picture.
+  await expect(page.getByTestId('sheet-frame-w').locator('input')).toHaveValue('32');
+  await expect(page.getByTestId('sheet-frame-h').locator('input')).toHaveValue('32');
+  await expect(page.getByTestId('sheet-name')).toHaveValue('Blob');
+  // No frames yet: cannot save.
+  await expect(page.getByTestId('sheet-problems')).toContainText('no frames yet');
+  await expect(page.getByTestId('sheet-save')).toBeDisabled();
+  // idle: click frames 0 and 1.
+  const grid = page.getByTestId('sheet-grid');
+  const box = (await grid.boundingBox())!;
+  const at = (n: number) => ({ x: (box.width / 4) * (n + 0.5), y: box.height / 2 });
+  await grid.click({ position: at(0) });
+  await grid.click({ position: at(1) });
+  await grid.click({ position: at(3) });
+  // Shift-click takes one out again.
+  await grid.click({ position: at(3), modifiers: ['Shift'] });
+  await expect(page.getByTestId('sheet-frames')).toContainText('0');
+  await expect(page.getByTestId('sheet-chip-1')).toBeVisible();
+  await expect(page.getByTestId('sheet-chip-2')).toBeHidden();
+  // walk: frames 2 and 3, faster.
+  await page.getByTestId('sheet-add-anim').click();
+  await expect(page.getByTestId('sheet-anim-name')).toHaveValue('walk');
+  await grid.click({ position: at(2) });
+  await grid.click({ position: at(3) });
+  await page.getByTestId('sheet-fps').locator('input').fill('12');
+  await page.getByTestId('sheet-fps').locator('input').press('Enter');
+  // The preview plays the walk frames.
+  await expect.poll(() => page.getByTestId('sheet-preview').getAttribute('data-frame')).toMatch(/^[23]$/);
+  await page.screenshot({ path: `${SHOTS}/a-sheet-dialog.png` });
+  // A wrong frame size is explained.
+  await page.getByTestId('sheet-frame-w').locator('input').fill('48');
+  await page.getByTestId('sheet-frame-w').locator('input').press('Enter');
+  await expect(page.getByTestId('sheet-problems')).toContainText('not in the picture');
+  await page.getByTestId('sheet-frame-w').locator('input').fill('32');
+  await page.getByTestId('sheet-frame-w').locator('input').press('Enter');
+  await expect(page.getByTestId('sheet-save')).toBeEnabled();
+  await page.getByTestId('sheet-save').click();
+  await expect(page.getByTestId('sprite-sheet')).toBeHidden();
+  const sheet = await page.evaluate(() => window.sfm.art().find((a) => a.sheet)!);
+  expect(sheet.sheet).toEqual({
+    frameW: 32,
+    frameH: 32,
+    animations: [
+      { name: 'idle', frames: [0, 1], fps: 8, loop: true },
+      { name: 'walk', frames: [2, 3], fps: 12, loop: true },
+    ],
+  });
+  await expect(page.getByTestId(`art-${sheet.id}`)).toContainText('sprite sheet · 2 animations, 4 frames');
+
+  // As a decoration it plays its idle animation (red, green, red…).
+  await page.evaluate((art) => window.sfm.placeThing(9, 8, 'decoration', { props: { art } }), sheet.id);
+  // As the zombie's look it walks with the walk frames.
+  await page.getByTestId('open-game-settings').click();
+  await page.getByTestId('game-settings-tabs').getByText('Looks').click();
+  await page.getByTestId('gs-look-enemy_zombie').selectOption(sheet.id);
+  await expect(page.getByTestId('gs-look-row-enemy_zombie')).toContainText('Uses walk, idle');
+  await page.getByTestId('gs-looks').screenshot({ path: `${SHOTS}/a-gs-looks.png` });
+  await page.getByTestId('game-settings-done').click();
+  // Facing away, so it stands idle until woken.
+  await page.evaluate(() => window.sfm.placeThing(14, 8, 'enemy_zombie', { angle: 0 }));
+
+  await play(page);
+  const colors: number[][] = [];
+  for (let i = 0; i < 2; i++) {
+    const c = await page.evaluate(() => {
+      window.sfm.play.face(0, -0.15);
+      window.sfm.play.simulate({}, 0.125);
+      return window.sfm.play.sample().center;
+    });
+    colors.push(c);
+  }
+  await page.screenshot({ path: `${SHOTS}/a-sheet-play.png` });
+  const red = (c: number[]) => c[0] > c[1] * 1.5 && c[0] > c[2] * 1.5;
+  const green = (c: number[]) => c[1] > c[0] * 1.5 && c[1] > c[2] * 1.5;
+  expect(colors.some(red) && colors.some(green)).toBe(true);
+  // The zombie stands idle in its own frames, then walks in its walk frames.
+  let z = (await page.evaluate(() => window.sfm.play.state()!.enemies[0])).frame;
+  expect([`${sheet.id}#0`, `${sheet.id}#1`]).toContain(z);
+  z = await page.evaluate(() => {
+    window.sfm.play.wakeAll();
+    window.sfm.play.simulate({}, 0.4);
+    return window.sfm.play.state()!.enemies[0].frame;
+  });
+  expect([`${sheet.id}#2`, `${sheet.id}#3`]).toContain(z);
+  await stop(page);
+
+  // Editing the sheet again keeps the picture and changes the animations.
+  await openTab(page, 'library');
+  await page.getByTestId(`art-edit-${sheet.id}`).click();
+  await expect(page.getByTestId('sprite-sheet')).toBeVisible();
+  await page.getByTestId('sheet-anim-1').click();
+  await page.getByTestId('sheet-loop').uncheck({ force: true });
+  await page.getByTestId('sheet-save').click();
+  await expect(page.getByTestId('sprite-sheet')).toBeHidden();
+  expect(await page.evaluate((id) => window.sfm.art().find((a) => a.id === id)!.sheet!.animations[1].loop, sheet.id)).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+// ---------------------------------------------------------------- texture adjustments
+
+test('adjusting a texture: colours, turn, scale, and it paints like any texture', async ({ page }) => {
+  const errors = collectErrors(page);
+  await room(page, 'Adjust');
+  await openTab(page, 'walls');
+  const from = await page.evaluate(() => window.sfm.getCell(4, 4)!.wall);
+  await page.getByTestId(`tex-${from}`).click({ button: 'right' });
+  await page.getByText('Make an adjusted copy…').click();
+  await expect(page.getByTestId('adjust-texture')).toBeVisible();
+  await expect(page.getByTestId('adjust-from')).toHaveValue(from);
+  const before = await page.evaluate(() => Array.from(document.querySelector<HTMLCanvasElement>('[data-testid="adjust-after"]')!.getContext('2d')!.getImageData(0, 0, 128, 128).data));
+  await page.getByTestId('adjust-brightness').fill('60');
+  await page.getByTestId('adjust-tint-amount').fill('50');
+  await page.getByTestId('adjust-rotate').getByText('90°').click();
+  await page.getByTestId('adjust-scale').getByText('2 cells').click();
+  await page.getByTestId('adjust-name').fill('Bright bricks');
+  const after = await page.evaluate(() => Array.from(document.querySelector<HTMLCanvasElement>('[data-testid="adjust-after"]')!.getContext('2d')!.getImageData(0, 0, 128, 128).data));
+  const mean = (a: number[]) => a.reduce((s, v, i) => (i % 4 === 3 ? s : s + v), 0) / (a.length * 0.75);
+  expect(mean(after)).toBeGreaterThan(mean(before) + 20);
+  await page.screenshot({ path: `${SHOTS}/a-adjust-dialog.png` });
+  await page.getByTestId('adjust-save').click();
+  await expect(page.getByTestId('adjust-texture')).toBeHidden();
+  const tex = await page.evaluate(() => window.sfm.art().find((a) => a.adjust)!);
+  expect(tex).toMatchObject({ name: 'Bright bricks', kind: 'texture', category: 'wall', scale: 2 });
+  expect(tex.adjust).toMatchObject({ from, brightness: 60, tintAmount: 50, rotate: 90 });
+  // It is ready to paint with, and listed with the wall textures.
+  await expect(page.getByTestId(`tex-${tex.id}`)).toBeVisible();
+  await page.evaluate((id) => window.sfm.paint([{ x: 4, y: 7 }, { x: 4, y: 8 }, { x: 4, y: 9 }, { x: 17, y: 7 }, { x: 17, y: 8 }, { x: 17, y: 9 }], 'wall', id), tex.id);
+  expect(await page.evaluate(() => window.sfm.getCell(4, 8)!.wall)).toBe(tex.id);
+  // Changing it later opens the same window with the same settings.
+  await page.getByTestId(`tex-${tex.id}`).dblclick();
+  await expect(page.getByTestId('adjust-texture')).toBeVisible();
+  await expect(page.getByTestId('adjust-brightness')).toHaveValue('60');
+  await page.getByTestId('adjust-scale').getByText('4 cells').click();
+  await page.getByTestId('adjust-save').click();
+  await expect(page.getByTestId('adjust-texture')).toBeHidden();
+  expect(await page.evaluate((id) => window.sfm.art().find((a) => a.id === id)!.scale, tex.id)).toBe(4);
+  // In the game.
+  await play(page);
+  await page.evaluate(() => window.sfm.play.face(0, 0));
+  await page.screenshot({ path: `${SHOTS}/a-adjust-play.png` });
+  expect((await page.evaluate(() => window.sfm.play.sample())).coverage).toBeGreaterThan(0.6);
+  await stop(page);
+  expect(errors).toEqual([]);
+});
+
+// ---------------------------------------------------------------- library: built-in props, search, favourites, reuse
+
+test('library: built-in decorations, search, favourites and copying between projects', async ({ page }) => {
+  const errors = collectErrors(page);
+  await room(page, 'First');
+  // Built-in decorations: placed solid when they usually are.
+  await openTab(page, 'decorations');
+  await expect(page.getByTestId('deco-deco_barrel')).toBeVisible();
+  await page.getByTestId('deco-search').fill('bon');
+  await expect(page.getByTestId('deco-deco_bones')).toBeVisible();
+  await expect(page.getByTestId('deco-deco_barrel')).toBeHidden();
+  await page.getByTestId('deco-search').fill('');
+  await page.getByTestId('deco-deco_barrel').click();
+  await clickCell(page, 10, 8);
+  await page.getByTestId('deco-deco_bones').click();
+  await clickCell(page, 12, 10);
+  const things = await page.evaluate(() => window.sfm.getLevel()!.floors[0].things.filter((t) => t.type === 'decoration').map((t) => t.props));
+  expect(things).toEqual([{ art: 'deco_barrel', solid: true }, { art: 'deco_bones' }]);
+  expect(await page.evaluate(() => window.sfm.problems().filter((p) => p.severity === 'error'))).toEqual([]);
+  await page.getByTestId('editor').screenshot({ path: `${SHOTS}/a-deco-editor.png` });
+  await play(page);
+  await page.evaluate(() => window.sfm.play.face(0, -0.1));
+  await page.screenshot({ path: `${SHOTS}/a-deco-play.png` });
+  // The barrel blocks the way.
+  const s = await page.evaluate(() => {
+    window.sfm.play.teleport(8.5, 8.5);
+    window.sfm.play.face(0, 0);
+    return window.sfm.play.simulate({ forward: 1 }, 1.5);
+  });
+  expect(s.x).toBeLessThan(10);
+  await stop(page);
+
+  // Favourites: a built-in wall texture goes first, in every project.
+  await openTab(page, 'walls');
+  const cards = page.getByTestId('tex-grid-wall').locator('.tex-card');
+  const last = await cards.last().getAttribute('data-testid');
+  await cards.last().click({ button: 'right' });
+  await page.getByText('Add to favourites').click();
+  await expect(cards.first()).toHaveAttribute('data-testid', last!);
+  await expect(page.getByTestId(`fav-${last!.slice(4)}`)).toBeVisible();
+  // Search.
+  await page.getByTestId('tex-search').fill('zzzz');
+  await expect(page.getByText('No built-in textures with that name.')).toBeVisible();
+  await page.getByTestId('tex-search').fill('');
+
+  // Something of this project's own to copy later: a sound and a sprite.
+  await openTab(page, 'library');
+  await chooseFiles(page, 'lib-import-sound', [{ name: 'Door creak.wav', mimeType: 'audio/wav', buffer: wav(0.3) }]);
+  await expect.poll(() => page.evaluate(() => window.sfm.getProject()!.assets.length)).toBe(1);
+  await page.evaluate(() => window.sfm.addArt('Tiny lamp', 'sprite', Array.from({ length: 16 }, () => Array.from({ length: 16 }, () => '#ffcc44'))));
+  expect(await page.evaluate(() => window.sfm.save())).toBe(true);
+
+  await page.evaluate(() => window.sfm.newProject('Second', 'empty'));
+  await expect(page.getByTestId('editor')).toBeVisible();
+  await openTab(page, 'walls');
+  await expect(page.getByTestId('tex-grid-wall').locator('.tex-card').first()).toHaveAttribute('data-testid', last!);
+  await openTab(page, 'library');
+  await page.getByTestId('lib-copy-from').click();
+  await expect(page.getByTestId('copy-assets')).toBeVisible();
+  await expect(page.getByTestId('copy-assets-from')).toContainText('First');
+  await page.getByTestId('copy-assets').getByText('Choose all').click();
+  await page.screenshot({ path: `${SHOTS}/a-copy-assets.png` });
+  await page.getByTestId('copy-assets-go').click();
+  await expect(page.getByTestId('copy-assets')).toBeHidden();
+  const copied = await page.evaluate(() => window.sfm.getProject()!.assets.map((a) => `${a.kind}:${a.name}`).sort());
+  expect(copied).toEqual(['sound:Door creak', 'sprite:Tiny lamp']);
+  const snd = await page.evaluate(() => window.sfm.getProject()!.assets.find((a) => a.kind === 'sound')!.id);
+  await page.getByTestId(`sound-play-${snd}`).click();
+  await expect(page.getByTestId(`sound-play-${snd}`)).toHaveClass(/\bon\b/);
+  // Undo takes the copies out again.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+z');
+  expect(await page.evaluate(() => window.sfm.getProject()!.assets.length)).toBe(0);
   expect(errors).toEqual([]);
 });

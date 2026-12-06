@@ -77,14 +77,15 @@ export class MeshBuilder {
     ix[k++] = base + 3;
     this.indexCount = k;
   }
-  /** Horizontal quad over cell (x, z) at height h (world units). */
-  flat(x: number, z: number, h: number, layer: number, light: number, outdoor = 0): void {
+  /** Horizontal quad over cell (x, z) at height h (world units). `scale`: cells per repeat of the texture. */
+  flat(x: number, z: number, h: number, layer: number, light: number, outdoor = 0, scale = 1): void {
+    const k = 1 / scale;
     this.quad(
       [
-        [x, h, z, x, z],
-        [x + 1, h, z, x + 1, z],
-        [x + 1, h, z + 1, x + 1, z + 1],
-        [x, h, z + 1, x, z + 1],
+        [x, h, z, x * k, z * k],
+        [x + 1, h, z, (x + 1) * k, z * k],
+        [x + 1, h, z + 1, (x + 1) * k, (z + 1) * k],
+        [x, h, z + 1, x * k, (z + 1) * k],
       ],
       layer,
       light,
@@ -95,7 +96,8 @@ export class MeshBuilder {
    * Vertical face on the edge of cell (x, z) towards side (dx, dz), from
    * height y0 to y1 (world units), facing back into the cell.
    */
-  face(x: number, z: number, dx: number, dz: number, y0: number, y1: number, layer: number, light: number, outdoor = 0): void {
+  face(x: number, z: number, dx: number, dz: number, y0: number, y1: number, layer: number, light: number, outdoor = 0, scale = 1): void {
+    const k = 1 / scale;
     // Edge endpoints, ordered so the texture reads left to right from inside the cell.
     let ax: number, az: number, bx: number, bz: number;
     if (dx === 1) [ax, az, bx, bz] = [x + 1, z, x + 1, z + 1];
@@ -106,10 +108,10 @@ export class MeshBuilder {
     const ub = dx !== 0 ? bz * dx : -bx * dz;
     this.quad(
       [
-        [ax, y1, az, ua, -y1],
-        [bx, y1, bz, ub, -y1],
-        [bx, y0, bz, ub, -y0],
-        [ax, y0, az, ua, -y0],
+        [ax, y1, az, ua * k, -y1 * k],
+        [bx, y1, bz, ub * k, -y1 * k],
+        [bx, y0, bz, ub * k, -y0 * k],
+        [ax, y0, az, ua * k, -y0 * k],
       ],
       layer,
       light,
@@ -134,9 +136,8 @@ export interface MapMeshInfo {
 }
 
 /** Build the static geometry of a whole map. */
-export function buildMapMesh(space: Space, layerOf: LayerOf, out = new MeshBuilder(4096)): MapMeshInfo {
+export function buildMapMesh(space: Space, layerOf: LayerOf, out = new MeshBuilder(4096), scaleOf: (textureId: string) => number = () => 1): MapMeshInfo {
   const { level, width, height } = space;
-  const fallbackWall = layerOf(DEFAULT_TEXTURES.wall);
   const elevations = level.floors.map((f) => f.elevation);
   const lightOf = (cell: Cell | null) => (cell ? cell.light / 100 : 0.8);
 
@@ -181,7 +182,7 @@ export function buildMapMesh(space: Space, layerOf: LayerOf, out = new MeshBuild
           let tex: string;
           if (roof) tex = fCell.kind === 'floor' && fCell.ceiling !== SKY ? fCell.ceiling : fCell.wall;
           else tex = fCell.floor === OPEN ? fCell.wall : fCell.floor;
-          out.flat(x, z, bottom * UNIT, layerOf(tex), light, outdoor);
+          out.flat(x, z, bottom * UNIT, layerOf(tex), light, outdoor, scaleOf(tex));
         }
         // Ceiling surface.
         if (!(flags & SPAN_SKY) && Number.isFinite(top)) {
@@ -191,7 +192,7 @@ export function buildMapMesh(space: Space, layerOf: LayerOf, out = new MeshBuild
             if (flags & SPAN_UNDERSIDE) tex = cCell.kind === 'wall' ? cCell.wall : cCell.floor === OPEN ? cCell.wall : cCell.floor;
             else tex = cCell.ceiling;
           }
-          out.flat(x, z, top * UNIT, layerOf(tex), light);
+          out.flat(x, z, top * UNIT, layerOf(tex), light, 0, scaleOf(tex));
         }
 
         // Walls towards each neighbour.
@@ -229,11 +230,11 @@ export function buildMapMesh(space: Space, layerOf: LayerOf, out = new MeshBuild
               const end2 = next > a ? next : b;
               const n = inside ? level.floors[f].cells[nc] : null;
               const mine = level.floors[f].cells[c];
-              let layer = fallbackWall;
-              if (n && n.kind !== 'empty') layer = layerOf(n.wall);
-              else if (mine.kind !== 'empty') layer = layerOf(mine.wall);
-              else if (fCell && fCell.kind !== 'empty') layer = layerOf(fCell.wall);
-              out.face(x, z, dx, dz, a * UNIT, end2 * UNIT, layer, light * shade, outdoor);
+              let tex: string = DEFAULT_TEXTURES.wall;
+              if (n && n.kind !== 'empty') tex = n.wall;
+              else if (mine.kind !== 'empty') tex = mine.wall;
+              else if (fCell && fCell.kind !== 'empty') tex = fCell.wall;
+              out.face(x, z, dx, dz, a * UNIT, end2 * UNIT, layerOf(tex), light * shade, outdoor, scaleOf(tex));
               a = end2;
             }
           }

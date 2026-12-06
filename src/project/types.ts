@@ -11,6 +11,7 @@
  * Heights are whole numbers of "height steps". HEIGHT_STEPS_PER_WALL (8)
  * steps make one standard wall, which is as tall as a cell is wide.
  */
+import type { LookId, SoundId, SpriteSheet, TextureAdjust } from './media';
 import type { SkyId } from './skies';
 
 export const PROJECT_FORMAT = 'simple-fps-maker/project';
@@ -208,6 +209,14 @@ export interface AssetMeta {
   category?: 'wall' | 'floor' | 'ceiling';
   /** Made in the pixel art maker (rather than imported as it is). */
   pixelArt?: boolean;
+  /** Sounds: length in seconds. */
+  duration?: number;
+  /** Sprites cut into frames: frame size and animations. */
+  sheet?: SpriteSheet;
+  /** Textures made in the Adjust texture window: what they were made from and how. */
+  adjust?: TextureAdjust;
+  /** Textures: how many cells one repeat covers in the game (default 1). */
+  scale?: number;
 }
 
 export type Difficulty = 'easy' | 'medium' | 'hard' | 'insane';
@@ -290,7 +299,14 @@ export interface GameSettings {
   weapons: Record<WeaponId, WeaponSettings>;
   enemies: Record<EnemyId, EnemySettings>;
   player: PlayerSettings;
+  /** The creator's own sounds in place of the game's (sound asset ids). */
+  sounds: Partial<Record<SoundId, string>>;
+  /** The creator's own pictures or sprite sheets for enemies, weapons and objects (sprite asset ids). */
+  looks: Partial<Record<LookId, string>>;
 }
+
+/** The parts of the game settings edited in the Game settings window. */
+export type GameRules = Pick<GameSettings, 'difficulty' | 'weapons' | 'enemies' | 'player' | 'sounds' | 'looks'>;
 
 export interface Project {
   format: typeof PROJECT_FORMAT;

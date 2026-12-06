@@ -534,7 +534,9 @@ function drawThing(ctx: CanvasRenderingContext2D, p: DrawParams, t: Thing, selec
     const art = typeof t.props.art === 'string' ? t.props.art : '';
     const img = art ? p.textures.get(art) : null;
     const size = Math.max(10, z * 0.92);
-    if (img) {
+    const builtin = getSprite(art);
+    if (img && builtin) drawPicture(ctx, img, builtin.box, cx, cy, size);
+    else if (img) {
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(img, cx - size / 2, cy - size / 2, size, size);
     } else {

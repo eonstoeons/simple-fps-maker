@@ -307,6 +307,234 @@
     62,
     62
    ]
+  },
+  "deco_barrel": {
+   "name": "Barrel",
+   "kind": "decoration",
+   "box": [
+    22,
+    33,
+    20,
+    31
+   ],
+   "units": 1,
+   "solid": true
+  },
+  "deco_barrel_toxic": {
+   "name": "Toxic barrel",
+   "kind": "decoration",
+   "box": [
+    22,
+    32,
+    20,
+    32
+   ],
+   "units": 1,
+   "solid": true
+  },
+  "deco_crate": {
+   "name": "Wooden crate",
+   "kind": "decoration",
+   "box": [
+    13,
+    30,
+    38,
+    34
+   ],
+   "units": 1,
+   "solid": true
+  },
+  "deco_crates": {
+   "name": "Stacked crates",
+   "kind": "decoration",
+   "box": [
+    13,
+    9,
+    38,
+    55
+   ],
+   "units": 1,
+   "solid": true
+  },
+  "deco_lamp": {
+   "name": "Floor lamp",
+   "kind": "decoration",
+   "box": [
+    23,
+    7,
+    18,
+    57
+   ],
+   "units": 1,
+   "solid": true
+  },
+  "deco_street_light": {
+   "name": "Street light",
+   "kind": "decoration",
+   "box": [
+    25,
+    1,
+    14,
+    63
+   ],
+   "units": 1,
+   "solid": true
+  },
+  "deco_plant": {
+   "name": "Potted plant",
+   "kind": "decoration",
+   "box": [
+    20,
+    29,
+    24,
+    35
+   ],
+   "units": 1,
+   "solid": true
+  },
+  "deco_tree": {
+   "name": "Dead tree",
+   "kind": "decoration",
+   "box": [
+    8,
+    2,
+    48,
+    62
+   ],
+   "units": 1,
+   "solid": true
+  },
+  "deco_rock": {
+   "name": "Boulder",
+   "kind": "decoration",
+   "box": [
+    13,
+    36,
+    38,
+    28
+   ],
+   "units": 1,
+   "solid": true
+  },
+  "deco_chair": {
+   "name": "Office chair",
+   "kind": "decoration",
+   "box": [
+    20,
+    26,
+    24,
+    38
+   ],
+   "units": 1,
+   "solid": true
+  },
+  "deco_table": {
+   "name": "Table",
+   "kind": "decoration",
+   "box": [
+    9,
+    33,
+    46,
+    31
+   ],
+   "units": 1,
+   "solid": true
+  },
+  "deco_cabinet": {
+   "name": "Filing cabinet",
+   "kind": "decoration",
+   "box": [
+    20,
+    20,
+    24,
+    44
+   ],
+   "units": 1,
+   "solid": true
+  },
+  "deco_desk": {
+   "name": "Computer desk",
+   "kind": "decoration",
+   "box": [
+    8,
+    24,
+    48,
+    40
+   ],
+   "units": 1,
+   "solid": true
+  },
+  "deco_trash": {
+   "name": "Trash can",
+   "kind": "decoration",
+   "box": [
+    23,
+    39,
+    18,
+    25
+   ],
+   "units": 1,
+   "solid": true
+  },
+  "deco_cone": {
+   "name": "Traffic cone",
+   "kind": "decoration",
+   "box": [
+    24,
+    40,
+    16,
+    24
+   ],
+   "units": 1,
+   "solid": true
+  },
+  "deco_sandbags": {
+   "name": "Sandbags",
+   "kind": "decoration",
+   "box": [
+    5,
+    38,
+    54,
+    26
+   ],
+   "units": 1,
+   "solid": true
+  },
+  "deco_gurney": {
+   "name": "Gurney",
+   "kind": "decoration",
+   "box": [
+    4,
+    32,
+    56,
+    32
+   ],
+   "units": 1,
+   "solid": true
+  },
+  "deco_pillar": {
+   "name": "Pillar",
+   "kind": "decoration",
+   "box": [
+    17,
+    0,
+    30,
+    64
+   ],
+   "units": 1,
+   "solid": true
+  },
+  "deco_bones": {
+   "name": "Pile of bones",
+   "kind": "decoration",
+   "box": [
+    10,
+    47,
+    44,
+    17
+   ],
+   "units": 1,
+   "solid": false
   }
  }
 }

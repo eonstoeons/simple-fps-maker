@@ -117,7 +117,23 @@ export interface Toast {
 }
 
 export type DialogState =
-  | { kind: 'game-settings'; tab?: 'difficulty' | 'weapons' | 'enemies' | 'player' }
+  | { kind: 'game-settings'; tab?: 'difficulty' | 'weapons' | 'enemies' | 'player' | 'sounds' | 'looks' }
+  | {
+      kind: 'sprite-sheet';
+      /** Edit this sheet of the project's; absent for a new one. */
+      assetId?: string;
+      /** The imported picture, for a new sheet. */
+      source?: HTMLCanvasElement;
+      name?: string;
+    }
+  | {
+      kind: 'adjust-texture';
+      /** Change this adjusted texture of the project's; absent for a new one. */
+      assetId?: string;
+      /** Start from this texture (built-in or the project's own). */
+      from?: string;
+    }
+  | { kind: 'copy-assets' }
   | {
       kind: 'pixel-art';
       /** Edit this picture of the project's; absent for a new one. */

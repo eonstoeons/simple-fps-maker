@@ -45,7 +45,10 @@ import { FAR, Nav } from './nav';
 import { EYE_HEIGHT, Mover, PLAYER_RADIUS, RUN_SPEED, WALK_SPEED, type Blocker, type Body, type PlayerState } from './player';
 import { Renderer, TEX_SIZE, skyLook, type OverlayItem, type Preset } from './renderer';
 import { Sounds, type SoundId } from './sound';
-import { loadEnemyImages, loadGameImages, loadWeaponImages, type GameImage } from './textures';
+import { frameAt, frameId, pickAnimation, type SpriteSheet } from '../project/media';
+
+const IDLE = ['idle'] as const;
+import { fitSquare, loadEnemyImages, loadGameImages, loadWeaponImages, type GameImage } from './textures';
 import { SWITCH_TIME, WEAPONS, type WeaponDef } from './weapons';
 
 const TICK = 1 / 60;
@@ -265,6 +268,14 @@ export interface GameOptions {
   carry?: PlayerCarry | null;
   /** Extra pictures: the creator's own pixel art (textures and decorations). */
   images?: GameImage[];
+  /** The creator's own sound files, by asset id: replacements for game sounds and map music. */
+  audio?: ReadonlyMap<string, Uint8Array>;
+  /** The player's Music switch (default on). */
+  music?: boolean;
+  /** How many cells one repeat of each of the creator's textures covers (only those not 1). */
+  textureScales?: Readonly<Record<string, number>>;
+  /** Frames and animations of the creator's sprite sheets, by asset id (their frames are in `images` as "id#n"). */
+  sheets?: Readonly<Record<string, SpriteSheet>>;
 }
 
 export interface GameState {
@@ -303,6 +314,7 @@ export interface GameState {
   rockets: number;
   fireballs: number;
   pickups: { type: ThingType; x: number; y: number; taken: boolean }[];
+  /** `frame`: the built-in picture (e.g. "walk2_r0"), or the creator's own one ("spr_x#3") when Looks gives it one. */
   enemies: { id: string; type: EnemyId; x: number; y: number; z: number; health: number; mode: string; awake: boolean; sees: boolean; frame: string }[];
   switches: { type: 'switch' | 'button'; x: number; y: number; on: boolean }[];
   keys: KeyColor[];
@@ -310,6 +322,8 @@ export interface GameState {
   kills: number;
   finished: boolean;
   stats: LevelStats;
+  /** Sound: which game sounds use the creator's recordings, the last sound played, the map's music. */
+  audio: { on: boolean; custom: SoundId[]; last: { id: SoundId; custom: boolean } | null; played: number; music: 'none' | 'loading' | 'playing'; musicOn: boolean };
   /** The weapon picture drawn last frame, e.g. "pistol/fire1" (null when none). */
   viewFrame: string | null;
 }
@@ -422,6 +436,15 @@ export class Game {
   private rainVerts = new Float32Array(RAIN_DROPS * 8);
   private rainCount = 0;
   private audio: { ctx: AudioContext; gain: GainNode } | null = null;
+  private audioFiles: ReadonlyMap<string, Uint8Array>;
+  private sheets: Readonly<Record<string, SpriteSheet>>;
+  /** The creator's pictures the game has, with their sizes in pixels. */
+  readonly ownImages = new Map<string, [number, number]>();
+  /** The own picture each enemy with a Look showed last frame. */
+  private drawnLooks = new Map<string, string>();
+  private music: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private musicState: 'none' | 'loading' | 'playing' = 'none';
+  musicOn = true;
   private sounds: Sounds | null = null;
   /** Called with short messages for the player (locked doors, pickups). */
   onMessage: (text: string) => void = () => {};
@@ -451,9 +474,13 @@ export class Game {
     this.nav = new Nav(this.space);
     this.brain = new EnemyBrain(this.enemyHost());
     this.rain = options.rain ?? level.environment.rain;
+    this.audioFiles = options.audio ?? new Map();
+    this.sheets = options.sheets ?? {};
+    this.musicOn = options.music !== false;
     renderer.setPreset(options.preset);
     const mesh = new MeshBuilder(8192);
-    buildMapMesh(this.space, renderer.layerOf, mesh);
+    const scales = options.textureScales ?? {};
+    buildMapMesh(this.space, renderer.layerOf, mesh, (id) => scales[id] ?? 1);
     renderer.setStaticMesh(mesh);
     this.collectDoors();
     this.player = { x: 0, y: 0, z: 0, vz: 0, yaw: 0, pitch: 0, onGround: true, eyeZ: 0 };
@@ -467,10 +494,19 @@ export class Game {
     const enemyIds = new Set<EnemyId>();
     for (const f of level.floors) for (const t of f.things) if (isEnemy(t.type)) enemyIds.add(thingInfo(t.type).enemy!);
     const [images, enemies, weapons] = await Promise.all([loadGameImages(), loadEnemyImages(enemyIds), loadWeaponImages()]);
+    const own = options.images ?? [];
     // The creator's own pictures come before the enemy frames, so a very full map never loses them.
-    renderer.setTextures([...images, ...(options.images ?? []), ...enemies]);
-    renderer.setOverlayImages(weapons);
-    return new Game(canvas, level, renderer, options);
+    renderer.setTextures([...images, ...own.map(fitSquare), ...enemies]);
+    // Own pictures for weapons in hand are drawn over the view at their own size.
+    const hands = new Set(Object.entries(options.settings?.looks ?? {}).flatMap(([k, v]) => (k.startsWith('hand_') && v ? [v] : [])));
+    const handImages = own.filter((i) => hands.has(i.id.split('#')[0])).map((i) => ({ id: `own/${i.id}`, source: i.source }));
+    renderer.setOverlayImages([...weapons, ...handImages]);
+    const game = new Game(canvas, level, renderer, options);
+    for (const i of own) {
+      const s = i.source as { width: number; height: number };
+      game.ownImages.set(i.id, [s.width, s.height]);
+    }
+    return game;
   }
 
   private collectDoors(): void {
@@ -703,6 +739,7 @@ export class Game {
     void this.audio?.ctx.close();
     this.audio = null;
     this.sounds = null;
+    this.music = null;
     this.renderer.dispose();
   }
 
@@ -1699,6 +1736,7 @@ export class Game {
       this.audio = { ctx, gain };
       this.sounds = new Sounds(ctx);
       this.updateAudio();
+      void this.loadAudio(ctx);
     } catch {
       this.audio = null;
     }
@@ -1731,6 +1769,49 @@ export class Game {
     if (!this.audio) return;
     const on = this.rain && !this.paused;
     this.audio.gain.gain.setTargetAtTime(on ? 0.22 : 0, this.audio.ctx.currentTime, 0.3);
+    // Music keeps playing quietly in the pause menu.
+    if (this.music) this.music.gain.gain.setTargetAtTime(this.musicOn ? (this.paused ? 0.12 : 0.42) : 0, this.audio.ctx.currentTime, 0.25);
+  }
+
+  /** Decode the creator's sounds for this game: replacements for game sounds, and the map's music (looped). */
+  private async loadAudio(ctx: AudioContext): Promise<void> {
+    const decode = async (assetId: string | null | undefined): Promise<AudioBuffer | null> => {
+      const bytes = assetId ? this.audioFiles.get(assetId) : undefined;
+      if (!bytes) return null;
+      try {
+        return await ctx.decodeAudioData(bytes.slice().buffer);
+      } catch {
+        return null;
+      }
+    };
+    for (const [id, assetId] of Object.entries(this.settings.sounds) as [SoundId, string][]) {
+      const buf = await decode(assetId);
+      if (buf && this.sounds && this.audio?.ctx === ctx) this.sounds.custom.set(id, buf);
+    }
+    const musicId = this.level.environment.music;
+    if (!musicId) return;
+    this.musicState = 'loading';
+    const buf = await decode(musicId);
+    if (!buf || this.audio?.ctx !== ctx) {
+      this.musicState = 'none';
+      return;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    src.connect(gain).connect(ctx.destination);
+    src.start();
+    this.music = { src, gain };
+    this.musicState = 'playing';
+    this.updateAudio();
+  }
+
+  /** The player's Music switch in the pause menu. */
+  setMusic(on: boolean): void {
+    this.musicOn = on;
+    this.updateAudio();
   }
 
   // ------------------------------------------------------------ drawing
@@ -1753,8 +1834,12 @@ export class Game {
     for (const x of this.exits) this.exitPad(x);
     for (const s of this.switches) this.switchPlate(s);
     for (const s of this.sprites) this.billboard(s.x, s.y, s.z * UNIT, s.size, s.texture, s.light);
-    for (const s of this.decorations) this.billboard(s.x, s.y, s.z * UNIT, s.size, s.texture, s.light);
-    for (const pk of this.pickups) if (!pk.taken) this.billboard(pk.x, pk.y, pk.z * UNIT, SPRITE_UNITS, pk.sprite, pk.light);
+    for (const s of this.decorations) this.billboard(s.x, s.y, s.z * UNIT, s.size, this.ownFrame(s.texture, IDLE, this.time) ?? s.texture, s.light);
+    for (const pk of this.pickups) {
+      if (pk.taken) continue;
+      const own = this.lookOf(pk.type);
+      this.billboard(pk.x, pk.y, pk.z * UNIT, SPRITE_UNITS, (own && this.ownFrame(own, IDLE, this.time)) ?? pk.sprite, pk.light);
+    }
     for (const e of this.enemies) this.drawEnemy(e);
     for (const e of this.effects) {
       if (e.kind === 'puff') {
@@ -1788,7 +1873,41 @@ export class Game {
     this.frames++;
   }
 
+  /** The creator's picture chosen in Game settings, Looks, for something (if the game has it). */
+  private lookOf(id: string): string | null {
+    const a = (this.settings.looks as Record<string, string | undefined>)[id];
+    return a && this.ownImages.has(a) ? a : null;
+  }
+
+  /**
+   * The picture to show for one of the creator's pictures: itself, or for a
+   * sprite sheet the frame of the first of `names` it has, `t` seconds in.
+   * `once`: the animation stops on its last frame even if it is set to loop.
+   */
+  private ownFrame(assetId: string, names: readonly string[], t: number, once = false): string | null {
+    const sheet = this.sheets[assetId];
+    if (!sheet) return this.ownImages.has(assetId) ? assetId : null;
+    const anim = pickAnimation(sheet, names);
+    if (!anim) return assetId;
+    const n = frameAt(once ? { ...anim, loop: false } : anim, t);
+    const id = frameId(assetId, n);
+    return this.ownImages.has(id) ? id : assetId;
+  }
+
   private drawEnemy(e: Enemy): void {
+    const own = this.lookOf(`enemy_${e.def.id}`);
+    if (own) {
+      let tex: string | null;
+      if (e.mode === 'dead') tex = this.ownFrame(own, ['death', 'pain'], e.modeTime, true);
+      else if (e.mode === 'pain') tex = this.ownFrame(own, ['pain', 'idle', 'walk'], e.modeTime, true);
+      else if (e.mode === 'attack') tex = this.ownFrame(own, ['attack', 'idle', 'walk'], e.modeTime, true);
+      else if (e.mode === 'chase' && e.walk > 0) tex = this.ownFrame(own, ['walk', 'idle'], this.time);
+      else tex = this.ownFrame(own, ['idle', 'walk'], this.time);
+      const light = Math.min(1.6, this.lightAt(e.x, e.y, e.z));
+      this.drawnLooks.set(e.id, tex ?? own);
+      this.billboard(e.x, e.y, e.z * UNIT, ENEMY_SHEETS[e.def.id].size, tex ?? own, light);
+      return;
+    }
     const p = this.player;
     const { frame, flip } = enemyFrame(e, p.x, p.y, this.time);
     const sheet = ENEMY_SHEETS[e.def.id];
@@ -1865,6 +1984,8 @@ export class Game {
   private weaponOverlay(): OverlayItem[] | null {
     this.viewFrame = null;
     if (this.dead) return null;
+    const own = this.lookOf(`hand_${this.weapon}`);
+    if (own) return this.ownWeaponOverlay(own);
     const frames = WEAPON_FRAMES[this.weapon];
     if (!frames) return null;
     let name = 'idle';
@@ -1888,6 +2009,40 @@ export class Game {
     const bw = VIEW_BASE.w;
     const bh = VIEW_BASE.h;
     return [{ id: this.viewFrame, x: bw / 2 + (f.x - bw / 2) * k + dx, y: bh - (bh - f.y) * k + dy, w: f.w * k, h: f.h * k }];
+  }
+
+  /** The creator's own picture for the weapon in hand: idle, or its fire animation while firing. */
+  private ownWeaponOverlay(assetId: string): OverlayItem[] {
+    const sheet = this.sheets[assetId];
+    let tex: string = assetId;
+    if (sheet) {
+      const fire = this.anim ? sheet.animations.find((a) => a.name === 'fire' && a.frames.length) : null;
+      if (fire && this.anim) {
+        // Spread the fire animation over the weapon's own firing time.
+        const progress = (this.anim.i + Math.min(1, this.anim.t / Math.max(1e-3, this.anim.frames[this.anim.i][1]))) / this.anim.frames.length;
+        const id = frameId(assetId, fire.frames[Math.min(fire.frames.length - 1, Math.floor(progress * fire.frames.length))]);
+        if (this.ownImages.has(id)) tex = id;
+      } else tex = this.ownFrame(assetId, IDLE, this.time) ?? assetId;
+    }
+    const [w, h] = this.ownImages.get(tex) ?? [64, 64];
+    const b = this.bob;
+    let dx = Math.sin(b.phase) * 9 * b.amount;
+    let dy = Math.abs(Math.cos(b.phase)) * 7 * b.amount + this.lowered * 300;
+    const def = this.defs[this.weapon];
+    if (this.reloadLeft > 0 && def.reload > 0) {
+      const t = 1 - this.reloadLeft / def.reload;
+      dy += Math.sin(t * Math.PI) * 190;
+      dx += Math.sin(t * Math.PI) * 30;
+    }
+    // A kick while firing when there is no fire animation.
+    if (this.anim && !sheet?.animations.some((a) => a.name === 'fire')) dy += this.anim.i === 0 ? 10 : 0;
+    dy += Math.max(-10, Math.min(16, this.player.vz * 0.35));
+    const bw = VIEW_BASE.w;
+    const bh = VIEW_BASE.h;
+    // As big as fits in the lower middle of the screen, keeping its shape.
+    const k = Math.min((bw * 0.5) / w, (bh * 0.55) / h) * (def.viewScale ?? 1);
+    this.viewFrame = `own/${tex}`;
+    return [{ id: this.viewFrame, x: bw / 2 - (w * k) / 2 + dx, y: bh - h * k + dy, w: w * k, h: h * k }];
   }
 
   /** How bright the weapon looks: the light where the player stands, plus muzzle flash. */
@@ -1980,7 +2135,7 @@ export class Game {
         mode: e.mode,
         awake: e.awake,
         sees: e.seesPlayer,
-        frame: enemyFrame(e, p.x, p.y, this.time).frame,
+        frame: this.drawnLooks.get(e.id) ?? enemyFrame(e, p.x, p.y, this.time).frame,
       })),
       switches: this.switches.map((s) => ({ type: s.type, x: s.x, y: s.y, on: s.type === 'button' ? s.pressed > 0 : s.on })),
       keys: [...this.keys],
@@ -1988,6 +2143,14 @@ export class Game {
       kills: this.kills,
       finished: this.finished,
       stats: this.stats(),
+      audio: {
+        on: !!this.audio,
+        custom: this.sounds ? [...this.sounds.custom.keys()] : [],
+        last: this.sounds?.last ?? null,
+        played: this.sounds?.played ?? 0,
+        music: this.musicState,
+        musicOn: this.musicOn,
+      },
       viewFrame: this.viewFrame,
     };
   }

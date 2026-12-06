@@ -3384,3 +3384,349 @@ kbd {
   height: 22px;
   border-radius: 3px;
 }
+
+/* Phase 4: the Asset Library's search, sounds and drop target. */
+.library-panel {
+  position: relative;
+  border-radius: var(--radius);
+  outline: 2px dashed transparent;
+  outline-offset: 2px;
+  transition: outline-color 0.12s;
+}
+.library-panel.dropping {
+  outline-color: var(--accent);
+  background: var(--accent-soft);
+}
+.lib-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 4px;
+  padding: 0 8px;
+  height: 30px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--bg-1);
+  color: var(--text-3);
+}
+.lib-search:focus-within {
+  border-color: var(--accent);
+  color: var(--text-2);
+}
+.lib-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.sound-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 4px;
+  background: linear-gradient(135deg, var(--bg-4), var(--bg-3));
+  color: var(--accent);
+}
+.icon-btn.on {
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+.icon-btn-space {
+  display: inline-block;
+  width: 28px;
+  flex: none;
+}
+.lib-copy {
+  margin-top: 14px;
+}
+.music-pick {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.music-pick .select {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Game settings: Sounds and Looks. */
+.gs-media-group h4 {
+  margin: 14px 0 6px;
+  font: 700 11px var(--ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.gs-media-row {
+  display: grid;
+  grid-template-columns: 1fr auto minmax(140px, 220px) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--line);
+}
+[data-testid='gs-looks'] .gs-media-row {
+  grid-template-columns: 36px 1fr minmax(140px, 200px) 36px minmax(0, 1.2fr);
+}
+.gs-media-name {
+  font-size: 13px;
+}
+.gs-look-thumb {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 4px;
+  background: var(--bg-1);
+  overflow: hidden;
+}
+.gs-look-hand {
+  max-width: 34px;
+  max-height: 34px;
+  image-rendering: pixelated;
+}
+.gs-look-note {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+/* The sprite sheet window. */
+.modal:has([data-testid='sheet-grid']),
+.modal:has([data-testid='adjust-after']) {
+  width: min(980px, calc(100vw - 40px));
+}
+.sheet-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr);
+  gap: 18px;
+}
+.sheet-view {
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+  max-height: 420px;
+  overflow: auto;
+  padding: 10px;
+  border-radius: var(--radius);
+  background:
+    repeating-conic-gradient(#1a1d22 0% 25%, #121417 0% 50%) 0 0 / 16px 16px;
+}
+.sheet-grid {
+  image-rendering: pixelated;
+  cursor: crosshair;
+}
+.sheet-head {
+  margin: 14px 0 6px;
+  font: 700 11px var(--ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.sheet-anims {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sheet-anim {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--line-2);
+  border-radius: 13px;
+  background: var(--bg-2);
+  color: var(--text-2);
+  font: 600 12.5px var(--ui);
+  cursor: pointer;
+}
+.sheet-anim small {
+  color: var(--text-3);
+  font-weight: 500;
+}
+.sheet-anim.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.sheet-anim.add {
+  padding: 0 7px;
+}
+.sheet-anim-edit {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-1);
+}
+.sheet-frames {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-height: 26px;
+  margin: 8px 0;
+}
+.sheet-frame-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--bg-3);
+  font: 600 11.5px var(--mono);
+  color: var(--accent-2);
+}
+.sheet-frame-chip .icon-btn {
+  width: 18px;
+  height: 18px;
+}
+.sheet-preview-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+.sheet-preview {
+  width: 128px;
+  height: 128px;
+  border-radius: 4px;
+  image-rendering: pixelated;
+  background:
+    repeating-conic-gradient(#1a1d22 0% 25%, #121417 0% 50%) 0 0 / 16px 16px;
+}
+.sheet-problems {
+  margin: 12px 0 0;
+  padding: 8px 10px 8px 26px;
+  border-radius: var(--radius);
+  background: var(--bg-1);
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.sheet-problems .error {
+  color: var(--danger);
+}
+
+/* The adjust texture window. */
+.adj-layout {
+  display: grid;
+  grid-template-columns: auto minmax(280px, 1fr);
+  gap: 18px;
+}
+.adj-previews {
+  display: grid;
+  grid-template-columns: 128px 128px;
+  gap: 8px;
+  align-content: start;
+}
+.adj-previews figure {
+  margin: 0;
+}
+.adj-previews figcaption {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.adj-tiled {
+  grid-column: 1 / -1;
+}
+.adj-canvas {
+  display: block;
+  width: 128px;
+  height: 128px;
+  border-radius: 4px;
+  image-rendering: pixelated;
+  background: var(--bg-1);
+}
+.adj-tiled .adj-canvas {
+  width: 264px;
+  height: 264px;
+}
+.adj-range {
+  display: grid;
+  grid-template-columns: 96px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.adj-range input {
+  accent-color: var(--accent);
+}
+.adj-range output {
+  font: 12px var(--mono);
+  text-align: right;
+  color: var(--text);
+}
+.adj-tint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.adj-tint .adj-range {
+  flex: 1;
+}
+.adj-tint input[type='color'] {
+  width: 32px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 4px;
+  background: none;
+}
+
+/* Copy from another project. */
+.copy-list {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.copy-list label {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.copy-list li:last-child label {
+  border-bottom: 0;
+}
+.copy-list svg {
+  color: var(--text-3);
+}
+
+@media (max-width: 760px) {
+  .sheet-layout,
+  .adj-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Favourite textures. */
+.tex-card {
+  position: relative;
+}
+.fav-star {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(8, 9, 11, 0.78);
+  color: var(--accent-2);
+  pointer-events: none;
+}

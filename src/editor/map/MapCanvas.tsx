@@ -3,6 +3,7 @@
  * actions. Drawing happens on requestAnimationFrame whenever the store,
  * the hover cell or a texture changes.
  */
+import { decorationProps } from '../../assets/builtin';
 import { useEffect, useRef, useState } from 'react';
 import {
   brushFootprint,
@@ -390,7 +391,7 @@ export function MapCanvas() {
         const toward = Math.abs(fx) > Math.abs(fy) ? (fx > 0 ? 0 : 180) : fy > 0 ? 90 : 270;
         commands.placeThing(cell, type, {
           toward: isWallThing(type) ? toward : undefined,
-          props: type === 'decoration' && s.brush.art ? { art: s.brush.art } : undefined,
+          props: type === 'decoration' && s.brush.art ? decorationProps(s.brush.art) : undefined,
         });
         return;
       }

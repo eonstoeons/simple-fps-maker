@@ -5,6 +5,7 @@
  * works out what applies on one difficulty. The game (src/runtime) reads the
  * result; the Game settings dialog edits the stored values.
  */
+import { isLookId, isSoundId } from './media';
 import type {
   AmmoType,
   Difficulty,
@@ -12,6 +13,7 @@ import type {
   DifficultySettings,
   EnemyId,
   EnemySettings,
+  GameRules,
   GameSettings,
   PlayerSettings,
   Thing,
@@ -158,17 +160,19 @@ export function clampNum(v: unknown, [lo, hi]: readonly [number, number], fallba
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-export function defaultRules(): Pick<GameSettings, 'difficulty' | 'weapons' | 'enemies' | 'player'> {
+export function defaultRules(): GameRules {
   return structuredClone({
     difficulty: { default: 'medium' as Difficulty, playerChooses: true, levels: DEFAULT_DIFFICULTY_LEVELS },
     weapons: DEFAULT_WEAPONS,
     enemies: DEFAULT_ENEMIES,
     player: DEFAULT_PLAYER,
+    sounds: {},
+    looks: {},
   });
 }
 
 /** Repair game rules read from a file: anything missing or out of range gets its default. */
-export function normalizeRules(raw: Record<string, unknown>): Pick<GameSettings, 'difficulty' | 'weapons' | 'enemies' | 'player'> {
+export function normalizeRules(raw: Record<string, unknown>): GameRules {
   const d = defaultRules();
   const dr = isObj(raw.difficulty) ? raw.difficulty : {};
   const difficulty: DifficultySettings = {
@@ -221,7 +225,12 @@ export function normalizeRules(raw: Record<string, unknown>): Pick<GameSettings,
   const ar = isObj(pr.startAmmo) ? pr.startAmmo : {};
   const player: PlayerSettings = { startAmmo: { ...d.player.startAmmo } };
   for (const a of AMMO_TYPES) player.startAmmo[a] = Math.round(clampNum(ar[a], LIMITS.startAmmo, d.player.startAmmo[a]));
-  return { difficulty, weapons, enemies, player };
+  // Own sounds and looks: only known names, pointing at an asset id (checked against the assets by the caller).
+  const sounds: GameRules['sounds'] = {};
+  if (isObj(raw.sounds)) for (const [k, v] of Object.entries(raw.sounds)) if (isSoundId(k) && typeof v === 'string' && v) sounds[k] = v;
+  const looks: GameRules['looks'] = {};
+  if (isObj(raw.looks)) for (const [k, v] of Object.entries(raw.looks)) if (isLookId(k) && typeof v === 'string' && v) looks[k] = v;
+  return { difficulty, weapons, enemies, player, sounds, looks };
 }
 
 /** Does a placed thing appear on this difficulty (its own tick boxes)? */

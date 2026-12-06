@@ -3,29 +3,9 @@
  * files): filtered noise for shots and blasts, short tones for pickups. Every
  * sound here is original to this project.
  */
-import type { EnemyId, WeaponId } from '../project/types';
+import type { SoundId } from '../project/media';
 
-export type EnemySound = `${EnemyId}_${'sight' | 'attack' | 'pain' | 'death' | 'idle'}`;
-export type SoundId =
-  | WeaponId
-  | EnemySound
-  | 'explosion'
-  | 'pickup'
-  | 'health'
-  | 'armor'
-  | 'ammo'
-  | 'key'
-  | 'reload'
-  | 'empty'
-  | 'switch'
-  | 'hurt'
-  | 'spin'
-  | 'lever'
-  | 'button'
-  | 'locked'
-  | 'fireball_hit'
-  | 'exit'
-  | 'death';
+export type { EnemySound, SoundId } from '../project/media';
 
 /** Where a sound comes from: quieter further away, and to the left or right. */
 export interface SoundPlace {
@@ -38,6 +18,11 @@ export interface SoundPlace {
 export class Sounds {
   private noise: AudioBuffer;
   readonly out: GainNode;
+  /** The creator's own recordings, played instead of the made-in-code sounds. */
+  readonly custom = new Map<SoundId, AudioBuffer>();
+  /** The last sound played, and whether it was the creator's own (for tests and the debug panel). */
+  last: { id: SoundId; custom: boolean } | null = null;
+  played = 0;
 
   constructor(private ctx: AudioContext) {
     const len = ctx.sampleRate;
@@ -131,6 +116,13 @@ export class Sounds {
 
   /** Play a sound; `place` makes it come from somewhere in the world. */
   play(id: SoundId, delay = 0, place?: SoundPlace): void {
+    const own = this.custom.get(id);
+    this.last = { id, custom: !!own };
+    this.played++;
+    if (own) {
+      this.recording(own, delay, place);
+      return;
+    }
     if (!place) {
       this.dest = null;
       this.make(id, delay);
@@ -146,6 +138,24 @@ export class Sounds {
     this.dest = null;
     // Let the nodes go once the longest sound is over.
     setTimeout(() => g.disconnect(), 3000);
+  }
+
+  /** One of the creator's recordings, from a place in the world or straight to the speakers. */
+  private recording(buffer: AudioBuffer, delay: number, place?: SoundPlace): void {
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    let end: AudioNode = this.out;
+    if (place) {
+      const g = this.ctx.createGain();
+      g.gain.value = place.vol;
+      const pan = this.ctx.createStereoPanner();
+      pan.pan.value = Math.max(-1, Math.min(1, place.pan));
+      g.connect(pan).connect(this.out);
+      end = g;
+      src.onended = () => g.disconnect();
+    }
+    src.connect(end);
+    src.start(this.ctx.currentTime + delay);
   }
 
   private make(id: SoundId, delay: number): void {

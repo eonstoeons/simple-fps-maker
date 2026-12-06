@@ -382,7 +382,83 @@ img.save(SPRITE_DIR / 'floor_exit.png', optimize=True)
 sprites['sprites']['floor_exit'] = {'name': 'Level exit', 'kind': 'floor', 'box': [1, 1, 62, 62]}
 sheet_items.append(img.resize((S * 4, S * 4), Image.Resampling.NEAREST))
 
+# --------------------------------------------------------------------- decorations
+# Floor-standing props, drawn as billboards. models.py renders each at a fixed scale:
+# the picture covers DECOR_UNITS x DECOR_UNITS map units, the object standing on its
+# bottom edge. Shrink straight to 64 x 64, then make sure it stands on the bottom row
+# (above its outline) and is centred. If a render is missing, the sprite already in
+# the project is kept as it is.
+
+DECOR_UNITS = 1
+DECOR = {
+    # id: (name, whether the player bumps into it)
+    'deco_barrel': ('Barrel', True),
+    'deco_barrel_toxic': ('Toxic barrel', True),
+    'deco_crate': ('Wooden crate', True),
+    'deco_crates': ('Stacked crates', True),
+    'deco_lamp': ('Floor lamp', True),
+    'deco_street_light': ('Street light', True),
+    'deco_plant': ('Potted plant', True),
+    'deco_tree': ('Dead tree', True),
+    'deco_rock': ('Boulder', True),
+    'deco_chair': ('Office chair', True),
+    'deco_table': ('Table', True),
+    'deco_cabinet': ('Filing cabinet', True),
+    'deco_desk': ('Computer desk', True),
+    'deco_trash': ('Trash can', True),
+    'deco_cone': ('Traffic cone', True),
+    'deco_sandbags': ('Sandbags', True),
+    'deco_gurney': ('Gurney', True),
+    'deco_pillar': ('Pillar', True),
+    'deco_bones': ('Pile of bones', False),
+}
+decor_items = []
+for did, (label, solid) in DECOR.items():
+    src_path = RENDERS / f'{did}.png'
+    out_path = SPRITE_DIR / f'{did}.png'
+    if src_path.exists():
+        src = Image.open(src_path).convert('RGBA')
+        mid = src.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.LANCZOS)
+        small = mid.resize((CANVAS, CANVAS), Image.Resampling.BOX)
+        small = quantize(harden(small, 100), 40)
+        b = bbox(small)
+        if b is None:
+            raise SystemExit(f'{did} rendered empty')
+        dx = (CANVAS - b[0] - b[2]) // 2
+        dy = (CANVAS - 1) - b[3]
+        if b[1] + dy < 1 or b[0] + dx < 1 or b[2] + dx > CANVAS - 1:
+            print(f'WARNING {did}: no room for the outline', b)
+        canvas = Image.new('RGBA', (CANVAS, CANVAS), (0, 0, 0, 0))
+        canvas.paste(small, (dx, dy))
+        canvas = outline(canvas)
+        canvas.save(out_path, optimize=True)
+    elif out_path.exists():
+        canvas = Image.open(out_path).convert('RGBA')
+    else:
+        print(f'skipped {did}: no render and no sprite yet')
+        continue
+    b = bbox(canvas)
+    # units: the world size of the 64-pixel picture. solid: the player cannot walk through it.
+    sprites['sprites'][did] = {'name': label, 'kind': 'decoration', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]], 'units': DECOR_UNITS, 'solid': solid}
+    sheet_items.append(canvas.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.NEAREST))
+    decor_items.append((did, canvas))
+
 (SPRITE_DIR / 'sprites.json').write_text(json.dumps(sprites, indent=1) + '\n')
+
+# Decorations review sheet: 4x, on mid grey, the 1 x 1 unit picture outlined, with ids.
+if decor_items:
+    cols, cell, pad = 5, CANVAS * 4, 18
+    rows = math.ceil(len(decor_items) / cols)
+    dsheet = Image.new('RGB', (cols * (cell + 8) + 8, rows * (cell + pad + 8) + 8), (128, 128, 128))
+    draw = ImageDraw.Draw(dsheet)
+    for k, (did, im) in enumerate(decor_items):
+        x = 8 + (k % cols) * (cell + 8)
+        y = 8 + (k // cols) * (cell + pad + 8)
+        draw.rectangle([x - 1, y - 1, x + cell, y + cell], outline=(110, 110, 110))
+        big = im.resize((cell, cell), Image.Resampling.NEAREST)
+        dsheet.paste(big, (x, y), big)
+        draw.text((x + 2, y + cell + 4), did, fill=(20, 20, 20))
+    dsheet.save(OUT_DIR / 'decor_sheet.png')
 
 # --------------------------------------------------------------------- review sheet
 

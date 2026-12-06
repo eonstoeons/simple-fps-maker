@@ -13,6 +13,22 @@
  * there are unsaved changes, a recovery copy is written a few seconds after
  * each change; it never replaces the saved project on its own.
  */
+import {
+  GAME_SOUNDS,
+  LOOKS,
+  MAX_AUDIO_BYTES,
+  MAX_AUDIO_SECONDS,
+  frameId,
+  pickAnimation,
+  type LookId,
+  type SoundId,
+  type SpriteSheet,
+  type TextureAdjust,
+} from '../project/media';
+import { cutFrame } from './adjust';
+
+import { Sounds } from '../runtime/sound';
+import { audioDuration, audioMime } from './media';
 import { SKIES, type SkyId } from '../project/skies';
 import { useSyncExternalStore } from 'react';
 import { DEFAULT_TEXTURES } from '../project/defaults';
@@ -66,12 +82,21 @@ import type {
   View,
 } from './types';
 
+/** The frame a sprite sheet shows when it stands still: the first of its idle animation (or of its first one). */
+const firstFrame = (sheet: SpriteSheet) => pickAnimation(sheet, ['idle'])?.frames[0] ?? 0;
+
 /** A playtest: a copy of the map, the game settings, every map (for "Next map") and the creator's own pictures. */
 export interface PlayState {
   level: Level;
   settings: GameSettings;
   levels: Level[];
   images: GameImage[];
+  /** The creator's sound files the game needs (replacements and every map's music), by asset id. */
+  audio: Map<string, Uint8Array>;
+  /** Cells per repeat for the creator's textures that are not 1. */
+  textureScales: Record<string, number>;
+  /** Frames and animations of the creator's sprite sheets, by asset id. */
+  sheets: Record<string, SpriteSheet>;
 }
 
 export interface EditorState {
@@ -105,6 +130,10 @@ export interface EditorState {
   highlight: number[] | null;
   /** A playtest is running on this map (a copy taken when Play was pressed). */
   play: PlayState | null;
+  /** The sound being listened to in the editor (an asset id, or `game:<sound>` for a built-in one). */
+  previewing: string | null;
+  /** When a microphone recording started (ms), or null. */
+  recording: number | null;
   /** Id of the switch or button whose doors are being picked on the map (clicks link and unlink doors). */
   linking: string | null;
   /**
@@ -165,6 +194,13 @@ export class EditorStore {
 
   /** Decoded pictures of the project's own art, by stored file key. */
   readonly art = new Map<string, HTMLCanvasElement>();
+  /** The project's sound files, by file key. */
+  readonly soundFiles = new Map<string, Uint8Array>();
+  private previewAudio: { stop: () => void } | null = null;
+  private previewCtx: AudioContext | null = null;
+  private recorder: MediaRecorder | null = null;
+  /** Cut-out frames of sprite sheets, by file key, frame size and number. */
+  private readonly frames = new Map<string, HTMLCanvasElement>();
 
   constructor() {
     // Decide the small-screen layout before the first draw, so the map is
@@ -211,6 +247,8 @@ export class EditorStore {
       highlight: null,
       linking: null,
       play: null,
+      previewing: null,
+      recording: null,
       compact,
     };
   }
@@ -361,9 +399,10 @@ export class EditorStore {
 
   // ------------------------------------------------------------ the project's own pictures
 
-  /** Read and decode the project's pixel art from browser storage. */
+  /** Read and decode the project's pixel art (and fetch its sounds) from browser storage. */
   private async loadArt(project: Project): Promise<void> {
-    const wanted = project.assets.filter((a) => (a.kind === 'texture' || a.kind === 'sprite') && !this.art.has(a.file ?? a.id));
+    const isPicture = (a: AssetMeta) => a.kind === 'texture' || a.kind === 'sprite';
+    const wanted = project.assets.filter((a) => (isPicture(a) ? !this.art.has(a.file ?? a.id) : !this.soundFiles.has(a.file ?? a.id)));
     if (!wanted.length || !this.db) return;
     let files: Map<string, Uint8Array>;
     try {
@@ -374,7 +413,12 @@ export class EditorStore {
     for (const a of wanted) {
       const key = a.file ?? a.id;
       const bytes = files.get(key);
-      const img = bytes ? await decodeImage(bytes, a.mime) : null;
+      if (!bytes) continue;
+      if (!isPicture(a)) {
+        this.soundFiles.set(key, bytes);
+        continue;
+      }
+      const img = await decodeImage(bytes, a.mime);
       if (img) this.art.set(key, img);
     }
     if (this.state.project?.id === project.id) this.syncArt();
@@ -389,13 +433,291 @@ export class EditorStore {
     for (const a of p?.assets ?? []) {
       if (a.kind !== 'texture' && a.kind !== 'sprite') continue;
       ids.add(a.id);
-      const img = this.art.get(a.file ?? a.id) ?? null;
-      if (!img) missing.push(a);
+      const full = this.art.get(a.file ?? a.id) ?? null;
+      if (!full) missing.push(a);
+      // A sprite sheet shows its first frame on the map and in lists.
+      const img = full && a.sheet ? this.sheetFrame(a, full, firstFrame(a.sheet)) : full;
       cache.setCustom(a.id, img, img ? averageColor(img) : '#808080');
     }
     cache.retainCustom(ids);
     if (setProjectTextures((p?.assets ?? []).filter((a) => a.kind === 'texture').map((a) => a.id))) resetProblems();
-    if (p && missing.length) void this.loadArt(p);
+    const soundsMissing = (p?.assets ?? []).some((a) => (a.kind === 'sound' || a.kind === 'music') && !this.soundFiles.has(a.file ?? a.id));
+    if (p && (missing.length || soundsMissing)) void this.loadArt(p);
+  }
+
+  /** One frame of a sprite sheet (cut once, then kept). */
+  private sheetFrame(a: AssetMeta, img: HTMLCanvasElement, n: number): HTMLCanvasElement {
+    const key = `${a.file ?? a.id}|${a.sheet!.frameW}x${a.sheet!.frameH}|${n}`;
+    let c = this.frames.get(key);
+    if (!c) {
+      c = cutFrame(img, a.sheet!, n);
+      this.frames.set(key, c);
+    }
+    return c;
+  }
+
+  /** One frame of one of the project's sprite sheets, for the editor's previews. */
+  frameImage(id: string, n: number): HTMLCanvasElement | null {
+    const a = this.state.project?.assets.find((x) => x.id === id);
+    const img = a ? this.art.get(a.file ?? a.id) : null;
+    return a?.sheet && img ? this.sheetFrame(a, img, n) : null;
+  }
+
+  /**
+   * Save a sprite sheet: the picture (stored as a PNG) with its frame size and
+   * animations. Editing an existing sheet without a new picture only changes
+   * its frames and animations. One undoable step. Returns the asset id.
+   */
+  async saveSheet(o: { id?: string; name: string; canvas?: HTMLCanvasElement; sheet: SpriteSheet }): Promise<string | null> {
+    const p = this.state.project;
+    if (!p) return null;
+    const old = o.id ? p.assets.find((a) => a.id === o.id) : undefined;
+    if (!o.canvas && old) {
+      const meta: AssetMeta = { ...old, name: o.name.trim() || old.name, sheet: o.sheet };
+      this.edit(`Edit "${meta.name}"`, (proj) => ({ ...proj, assets: proj.assets.map((a) => (a.id === old.id ? meta : a)) }));
+      this.log('success', `Saved sprite sheet "${meta.name}".`, true);
+      return old.id;
+    }
+    if (!o.canvas) return null;
+    return this.saveArt({ id: o.id, name: o.name || 'My sprite sheet', kind: 'sprite', canvas: o.canvas, extra: { sheet: o.sheet, pixelArt: false } });
+  }
+
+  /** Save an adjusted texture (a new one, or a change to one made before). */
+  async saveAdjusted(o: { id?: string; name: string; canvas: HTMLCanvasElement; adjust: TextureAdjust; scale: number; category: 'wall' | 'floor' | 'ceiling' }): Promise<string | null> {
+    return this.saveArt({
+      id: o.id,
+      name: o.name,
+      kind: 'texture',
+      category: o.category,
+      canvas: o.canvas,
+      extra: { adjust: o.adjust, scale: o.scale === 1 ? undefined : o.scale, pixelArt: false },
+    });
+  }
+
+  /** How many cells one repeat of one of the project's textures covers. */
+  setTextureScale(id: string, scale: number): void {
+    const a = this.state.project?.assets.find((x) => x.id === id && x.kind === 'texture');
+    if (!a || (a.scale ?? 1) === scale) return;
+    this.edit(`Scale "${a.name}"`, (p) => ({
+      ...p,
+      assets: p.assets.map((x) => {
+        if (x.id !== id) return x;
+        const { scale: _old, ...rest } = x;
+        void _old;
+        return scale === 1 ? rest : { ...rest, scale };
+      }),
+    }));
+  }
+
+  /** Other saved projects that have pictures or sounds to copy. */
+  async otherProjectAssets(): Promise<{ id: string; name: string; assets: AssetMeta[] }[]> {
+    const db = this.requireDb();
+    const here = this.state.project?.id;
+    const out: { id: string; name: string; assets: AssetMeta[] }[] = [];
+    for (const s of await db.list()) {
+      if (s.id === here) continue;
+      try {
+        const { project } = await db.load(s.id);
+        if (project.assets.length) out.push({ id: s.id, name: project.name, assets: project.assets });
+      } catch {
+        /* a damaged project is skipped here */
+      }
+    }
+    return out;
+  }
+
+  /** Copy pictures and sounds from another saved project into this one (one undoable step). Returns how many were copied. */
+  async copyAssetsFrom(projectId: string, ids: string[]): Promise<number> {
+    const p = this.state.project;
+    if (!p || !ids.length) return 0;
+    const db = this.requireDb();
+    const { project: other } = await db.load(projectId);
+    const files = await db.getFiles(projectId);
+    const taken = new Set(p.assets.map((a) => a.id));
+    const copies: AssetMeta[] = [];
+    const bytes = new Map<string, Uint8Array>();
+    for (const a of other.assets) {
+      if (!ids.includes(a.id)) continue;
+      const data = files.get(a.file ?? a.id);
+      if (!data) continue;
+      const id = taken.has(a.id) ? makeId(a.id.split('_')[0] || 'asset') : a.id;
+      taken.add(id);
+      const file = `${id}.${Date.now().toString(36)}`;
+      bytes.set(file, data);
+      copies.push({ ...a, id, file });
+    }
+    if (!copies.length) return 0;
+    await db.putFiles(p.id, bytes);
+    for (const c of copies) {
+      const data = bytes.get(c.file!)!;
+      if (c.kind === 'sound' || c.kind === 'music') this.soundFiles.set(c.file!, data);
+      else {
+        const img = await decodeImage(data, c.mime);
+        if (img) this.art.set(c.file!, img);
+      }
+    }
+    this.edit(`Copy ${copies.length} from "${other.name}"`, (proj) => ({ ...proj, assets: [...proj.assets, ...copies] }));
+    this.log('success', `Copied ${copies.length} picture${copies.length === 1 ? '' : 's'} and sound${copies.length === 1 ? '' : 's'} from "${other.name}".`, true);
+    return copies.length;
+  }
+
+  // ------------------------------------------------------------ the project's own sounds
+
+  /** The bytes of one of the project's sounds (null until loaded). */
+  soundData(id: string): Uint8Array | null {
+    const a = this.state.project?.assets.find((x) => x.id === id);
+    return a ? (this.soundFiles.get(a.file ?? a.id) ?? null) : null;
+  }
+
+  /**
+   * Import a sound file (WAV, MP3, OGG…) or a microphone recording. It is
+   * checked first; a file that cannot be used is refused with the reason.
+   * Returns the new asset id.
+   */
+  async importSound(file: Blob, fileName: string, name?: string): Promise<string | null> {
+    const p = this.state.project;
+    if (!p) return null;
+    const refuse = (message: string) => {
+      this.openDialog({ kind: 'notice', title: 'This sound cannot be used', message });
+      this.log('error', message);
+      return null;
+    };
+    const mime = audioMime(file, fileName);
+    if (!mime) return refuse(`"${fileName}" is not a sound file. Use WAV, MP3 or OGG.`);
+    if (file.size > MAX_AUDIO_BYTES) return refuse(`"${fileName}" is ${(file.size / 1048576).toFixed(1)} MB. Sounds can be up to ${MAX_AUDIO_BYTES / 1048576} MB.`);
+    if (file.size === 0) return refuse(`"${fileName}" is empty.`);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const duration = await audioDuration(bytes);
+    if (duration === null) return refuse(`"${fileName}" could not be read as sound. It may be damaged, or in a format this browser cannot play.`);
+    if (duration > MAX_AUDIO_SECONDS) return refuse(`"${fileName}" is ${Math.round(duration / 60)} minutes long. Sounds can be up to ${MAX_AUDIO_SECONDS / 60} minutes.`);
+    const db = this.requireDb();
+    const id = makeId('snd');
+    const key = `${id}.${Date.now().toString(36)}`;
+    await db.putFiles(p.id, new Map([[key, bytes]]));
+    this.soundFiles.set(key, bytes);
+    const meta: AssetMeta = {
+      id,
+      name: (name ?? fileName.replace(/\.[^.]+$/, '')).trim().slice(0, 40) || 'My sound',
+      kind: 'sound',
+      mime,
+      size: bytes.length,
+      duration: Math.round(duration * 100) / 100,
+      file: key,
+    };
+    this.edit(`Add sound "${meta.name}"`, (proj) => ({ ...proj, assets: [...proj.assets, meta] }));
+    this.log('success', `Added sound "${meta.name}".`, true);
+    return id;
+  }
+
+  /** Listen to one of the project's sounds in the editor; the same id again (or null) stops it. */
+  previewSound(id: string | null): void {
+    const again = id !== null && this.state.previewing === id;
+    this.previewAudio?.stop();
+    this.previewAudio = null;
+    if (!id || again) {
+      this.set({ previewing: null });
+      return;
+    }
+    const a = this.state.project?.assets.find((x) => x.id === id);
+    const bytes = this.soundData(id);
+    if (!a || !bytes) return;
+    const url = URL.createObjectURL(new Blob([bytes.slice()], { type: a.mime }));
+    const el = new Audio(url);
+    const done = () => {
+      URL.revokeObjectURL(url);
+      if (this.state.previewing === id) this.set({ previewing: null });
+    };
+    el.onended = done;
+    el.onerror = done;
+    this.previewAudio = {
+      stop: () => {
+        el.pause();
+        done();
+      },
+    };
+    this.set({ previewing: id });
+    void el.play().catch(done);
+  }
+
+  /** Listen to one of the game's own (made in code) sounds. */
+  previewGameSound(id: SoundId): void {
+    this.previewAudio?.stop();
+    this.previewAudio = null;
+    try {
+      this.previewCtx ??= new AudioContext();
+      if (this.previewCtx.state === 'suspended') void this.previewCtx.resume();
+      new Sounds(this.previewCtx).play(id);
+      this.set({ previewing: `game:${id}` });
+      setTimeout(() => this.state.previewing === `game:${id}` && this.set({ previewing: null }), 900);
+    } catch {
+      /* no sound in this browser */
+    }
+  }
+
+  /** Record from the microphone (a voice line, say). stopRecording() adds it to the project's sounds. */
+  async startRecording(): Promise<boolean> {
+    if (this.recorder || !this.state.project) return false;
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      this.openDialog({
+        kind: 'notice',
+        title: 'No microphone',
+        message: 'The browser did not let Simple FPS Maker use a microphone. Check that one is connected, and allow it when the browser asks.',
+      });
+      return false;
+    }
+    const rec = new MediaRecorder(stream);
+    const chunks: Blob[] = [];
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    rec.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      this.recorder = null;
+      this.set({ recording: null });
+      const type = rec.mimeType || 'audio/webm';
+      const n = (this.state.project?.assets.filter((a) => a.name.startsWith('Recording')).length ?? 0) + 1;
+      void this.importSound(new Blob(chunks, { type }), `recording.${type.includes('ogg') ? 'ogg' : 'webm'}`, `Recording ${n}`);
+    };
+    this.recorder = rec;
+    rec.start();
+    this.set({ recording: Date.now() });
+    return true;
+  }
+
+  stopRecording(): void {
+    if (this.recorder?.state === 'recording') this.recorder.stop();
+  }
+
+  /** The current map's music (a sound asset id), or none. */
+  setMusic(id: string | null): boolean {
+    const name = id ? this.state.project?.assets.find((a) => a.id === id)?.name : null;
+    if (id && !name) return false;
+    return this.editLevel(name ? `Music: ${name}` : 'No music', (l) => (l.environment.music === id ? l : { ...l, environment: { ...l.environment, music: id } }));
+  }
+
+  /** Use one of the project's sounds in place of a game sound (null: back to the game's own). */
+  setGameSound(sound: SoundId, id: string | null): void {
+    const info = GAME_SOUNDS.find((s) => s.id === sound);
+    this.updateGameSettings(id ? `Own sound for "${info?.name ?? sound}"` : `Game sound for "${info?.name ?? sound}"`, (s) => {
+      if ((s.sounds[sound] ?? null) === id) return s;
+      const sounds = { ...s.sounds };
+      if (id) sounds[sound] = id;
+      else delete sounds[sound];
+      return { ...s, sounds };
+    });
+  }
+
+  /** Use one of the project's sprites (or sprite sheets) for an enemy, a weapon or an object (null: the built-in look). */
+  setLook(look: LookId, id: string | null): void {
+    const info = LOOKS.find((l) => l.id === look);
+    this.updateGameSettings(id ? `Own look for "${info?.name ?? look}"` : `Built-in look for "${info?.name ?? look}"`, (s) => {
+      if ((s.looks[look] ?? null) === id) return s;
+      const looks = { ...s.looks };
+      if (id) looks[look] = id;
+      else delete looks[look];
+      return { ...s, looks };
+    });
   }
 
   /** The current picture of one of the project's own assets. */
@@ -409,7 +731,15 @@ export class EditorStore {
    * version of one (`id`). The file is stored at once; the project change is
    * one undoable step. Returns the asset id.
    */
-  async saveArt(o: { id?: string; name: string; kind: 'texture' | 'sprite'; category?: 'wall' | 'floor' | 'ceiling'; canvas: HTMLCanvasElement }): Promise<string | null> {
+  async saveArt(o: {
+    id?: string;
+    name: string;
+    kind: 'texture' | 'sprite';
+    category?: 'wall' | 'floor' | 'ceiling';
+    canvas: HTMLCanvasElement;
+    /** Sprite sheet, adjustments, scale; absent fields are dropped, except a texture keeps its scale. */
+    extra?: Pick<AssetMeta, 'sheet' | 'adjust' | 'scale' | 'pixelArt'>;
+  }): Promise<string | null> {
     const p = this.state.project;
     if (!p) return null;
     const db = this.requireDb();
@@ -429,8 +759,16 @@ export class EditorStore {
       file,
       pixelArt: true,
     };
+    const old = p.assets.find((a) => a.id === id);
     if (o.kind === 'texture') meta.category = o.category ?? 'wall';
-    const exists = p.assets.some((a) => a.id === id);
+    if (o.kind === 'texture' && old?.scale) meta.scale = old.scale;
+    if (o.extra) {
+      for (const [k, v] of Object.entries(o.extra) as [keyof AssetMeta, never][]) {
+        if (v === undefined || v === false) delete meta[k];
+        else meta[k] = v;
+      }
+    }
+    const exists = !!old;
     this.edit(exists ? `Edit "${meta.name}"` : `Add "${meta.name}"`, (proj) => ({
       ...proj,
       assets: exists ? proj.assets.map((a) => (a.id === id ? meta : a)) : [...proj.assets, meta],
@@ -439,14 +777,23 @@ export class EditorStore {
     return id;
   }
 
-  /** How many cells (textures) or decorations (sprites) use one of the project's pictures, on every map. */
+  /**
+   * How many places use one of the project's assets: cells painted with a texture,
+   * decorations, map music, sounds and looks chosen in Game settings.
+   */
   artUsage(id: string): number {
+    const p = this.state.project;
+    if (!p) return 0;
     let n = 0;
-    for (const l of this.state.project?.levels ?? [])
+    for (const l of p.levels) {
+      if (l.environment.music === id) n++;
       for (const f of l.floors) {
         for (const c of f.cells) if (c.wall === id || c.floor === id || c.ceiling === id || c.door?.texture === id) n++;
         for (const t of f.things) if (t.props.art === id) n++;
       }
+    }
+    for (const v of Object.values(p.settings.sounds)) if (v === id) n++;
+    for (const v of Object.values(p.settings.looks)) if (v === id) n++;
     return n;
   }
 
@@ -1194,7 +1541,19 @@ export class EditorStore {
     }
     void this.flushAutosave();
     const project = this.state.project!;
-    this.set({ play: { level, settings: project.settings, levels: project.levels, images: this.artImages() } });
+    const audio = new Map<string, Uint8Array>();
+    for (const id of [...Object.values(project.settings.sounds), ...project.levels.map((l) => l.environment.music)]) {
+      const bytes = id ? this.soundData(id) : null;
+      if (id && bytes) audio.set(id, bytes);
+    }
+    const textureScales: Record<string, number> = {};
+    const sheets: Record<string, SpriteSheet> = {};
+    for (const a of project.assets) {
+      if (a.kind === 'texture' && a.scale && a.scale !== 1) textureScales[a.id] = a.scale;
+      if (a.sheet) sheets[a.id] = a.sheet;
+    }
+    this.previewSound(null);
+    this.set({ play: { level, settings: project.settings, levels: project.levels, images: this.artImages(), audio, textureScales, sheets } });
     this.log('info', `Playtest of "${level.name}" started.`);
     return true;
   }
@@ -1213,7 +1572,14 @@ export class EditorStore {
     for (const a of p.assets) {
       if (a.kind !== 'texture' && a.kind !== 'sprite') continue;
       const img = this.art.get(a.file ?? a.id);
-      if (img) out.push({ id: a.id, source: img });
+      if (!img) continue;
+      if (!a.sheet) {
+        out.push({ id: a.id, source: img });
+        continue;
+      }
+      // A sprite sheet: its first frame under its own id, and every frame its animations use.
+      out.push({ id: a.id, source: this.sheetFrame(a, img, firstFrame(a.sheet)) });
+      for (const n of new Set(a.sheet.animations.flatMap((x) => x.frames))) out.push({ id: frameId(a.id, n), source: this.sheetFrame(a, img, n) });
     }
     return out;
   }

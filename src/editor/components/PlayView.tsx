@@ -7,6 +7,7 @@ import {
   ArrowRight,
   ArrowUpFromLine,
   CloudRain,
+  Music,
   Crosshair,
   Flag,
   Gauge,
@@ -49,6 +50,7 @@ export function getActiveGame(): Game | null {
 const LS_PRESET = 'sfm.play.preset';
 const LS_TOUCH = 'sfm.play.touch';
 const LS_CONTROLS = 'sfm.play.controls';
+const LS_MUSIC = 'sfm.play.music';
 
 /**
  * Keyboard layouts. Standard: Space jumps and the mouse shoots. Alternative:
@@ -143,6 +145,7 @@ function PlaySession({ play }: { play: PlayState }) {
   const [preset, setPresetState] = useState<Preset>(savedPreset);
   const [scheme, setSchemeState] = useState<ControlScheme>(savedScheme);
   const [rain, setRainState] = useState(level.environment.rain);
+  const [music, setMusicState] = useState(() => localStorage.getItem(LS_MUSIC) !== 'off');
   const [touch, setTouchState] = useState(touchDefault);
   const [hint, setHint] = useState(true);
   const allowJump = settings.allowJump;
@@ -215,6 +218,10 @@ function PlaySession({ play }: { play: PlayState }) {
       difficulty,
       carry: run.carry,
       images: play.images,
+      audio: play.audio,
+      music: localStorage.getItem(LS_MUSIC) !== 'off',
+      textureScales: play.textureScales,
+      sheets: play.sheets,
     })
       .then((g) => {
         if (cancelled) return g.stop();
@@ -403,6 +410,11 @@ function PlaySession({ play }: { play: PlayState }) {
   const setRain = (on: boolean) => {
     setRainState(on);
     gameRef.current?.setRain(on);
+  };
+  const setMusic = (on: boolean) => {
+    setMusicState(on);
+    localStorage.setItem(LS_MUSIC, on ? 'on' : 'off');
+    gameRef.current?.setMusic(on);
   };
   const setTouch = (on: boolean) => {
     setTouchState(on);
@@ -609,6 +621,14 @@ function PlaySession({ play }: { play: PlayState }) {
                     <input type="checkbox" checked={rain} data-testid="play-rain" onChange={(e) => setRain(e.target.checked)} />
                     <span className="play-switch" aria-hidden />
                   </label>
+                  {level.environment.music && (
+                    <label className="play-option">
+                      <Music size={15} />
+                      <span>Music</span>
+                      <input type="checkbox" checked={music} data-testid="play-music" onChange={(e) => setMusic(e.target.checked)} />
+                      <span className="play-switch" aria-hidden />
+                    </label>
+                  )}
                   <label className="play-option">
                     <Hand size={15} />
                     <span>Touch controls</span>

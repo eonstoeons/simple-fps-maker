@@ -1,14 +1,4 @@
-import {
-  FilePlus,
-  FolderOpen,
-  Package,
-  Play,
-  Redo2,
-  Save,
-  Settings,
-  Undo2,
-  FileArchive,
-} from 'lucide-react';
+import { FilePlus, FolderOpen, Package, Play, Redo2, Save, Settings, Undo2, FileArchive } from 'lucide-react';
 import { store, useEditor } from '../store';
 import { LogoMark } from './icons';
 
@@ -42,7 +32,12 @@ export function Toolbar() {
       </div>
 
       <div className="tb-group">
-        <button className="tb-btn" data-tip="New project" data-key="Ctrl+N" onClick={() => store.guardUnsaved(() => store.openDialog({ kind: 'new-project' }), 'start a new project')}>
+        <button
+          className="tb-btn"
+          data-tip="New project"
+          data-key="Ctrl+N"
+          onClick={() => store.guardUnsaved(() => store.openDialog({ kind: 'new-project' }), 'start a new project')}
+        >
           <FilePlus size={17} />
           <span>New</span>
         </button>
@@ -87,12 +82,16 @@ export function Toolbar() {
           <Play size={17} />
           <span>Play</span>
         </button>
-        <span className="tb-soon" data-tip="Exporting games arrives in Phase 10 (HTML first, then Windows, macOS, Linux and Android).">
-          <button className="tb-btn" disabled>
-            <Package size={17} />
-            <span>Export</span>
-          </button>
-        </span>
+        <button
+          className="tb-btn"
+          data-tip="Make your finished game: a web page, or a program for Windows, Mac, Linux or Android."
+          data-testid="export-button"
+          disabled={!project}
+          onClick={() => store.openDialog({ kind: 'export' })}
+        >
+          <Package size={17} />
+          <span>Export</span>
+        </button>
       </div>
 
       <div className="tb-spacer" />
@@ -125,7 +124,12 @@ export function Toolbar() {
         </div>
       )}
 
-      <button className="tb-btn icon" data-testid="open-settings" data-tip="Settings and keyboard shortcuts" onClick={() => store.openDialog({ kind: 'settings' })}>
+      <button
+        className="tb-btn icon"
+        data-testid="open-settings"
+        data-tip="Settings and keyboard shortcuts"
+        onClick={() => store.openDialog({ kind: 'settings' })}
+      >
         <Settings size={17} />
       </button>
     </header>

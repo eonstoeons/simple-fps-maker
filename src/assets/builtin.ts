@@ -28,9 +28,11 @@ const urls = import.meta.glob('./builtin/textures/*.png', {
   import: 'default',
 }) as Record<string, string>;
 
-export const BUILTIN_TEXTURES: readonly TextureInfo[] = (
-  manifest as { id: string; name: string; category: TextureCategory; avg: string }[]
-).map((t) => ({ ...t, url: urls[`./builtin/textures/${t.id}.png`] ?? '', builtin: true as const }));
+export const BUILTIN_TEXTURES: readonly TextureInfo[] = (manifest as { id: string; name: string; category: TextureCategory; avg: string }[]).map((t) => ({
+  ...t,
+  url: urls[`./builtin/textures/${t.id}.png`] ?? '',
+  builtin: true as const,
+}));
 
 /** The "sky" ceiling choice: not a picture, it shows the level's sky. */
 export const SKY_TEXTURE: TextureInfo = {
@@ -95,8 +97,7 @@ export function texturesFor(use: 'wall' | 'floor' | 'ceiling' | 'door' | 'step')
 // Original art made by tools/art/models.py (Blender, shapes built in code) and
 // tools/art/sprites.py (pixel-art finishing and painted effects).
 
-
-export type SpriteKind = 'pickup' | 'effect' | 'wall' | 'enemy' | 'floor' | 'decoration';
+export type SpriteKind = 'pickup' | 'effect' | 'wall' | 'enemy' | 'floor' | 'decoration' | 'document' | 'artifact' | 'terminal';
 
 export interface SpriteInfo {
   id: string;
@@ -122,7 +123,7 @@ export const BUILTIN_SPRITES: readonly SpriteInfo[] = Object.entries(
   id,
   name: s.name,
   kind: s.kind,
-  ...(s.kind === 'decoration' ? { solid: s.solid === true } : {}),
+  ...(s.kind === 'decoration' || s.kind === 'terminal' ? { solid: s.solid === true } : {}),
   url: spriteUrls[`./builtin/sprites/${id}.png`] ?? '',
   box: (s.box?.length === 4 ? s.box : [0, 0, 64, 64]) as [number, number, number, number],
 }));
@@ -175,15 +176,15 @@ export const VIEW_BASE = { w: weaponManifest.base[0], h: weaponManifest.base[1] 
 
 /** First-person pictures for each weapon: idle, fire1, fire2 (and fire3). */
 export const WEAPON_FRAMES: Record<string, Record<string, WeaponFrame>> = Object.fromEntries(
-  Object.entries(
-    weaponManifest.weapons as Record<string, Record<string, { file: string; x: number; y: number; w: number; h: number; muzzle: number[] }>>,
-  ).map(([weapon, frames]) => [
-    weapon,
-    Object.fromEntries(
-      Object.entries(frames).map(([frame, f]) => [
-        frame,
-        { url: weaponUrls[`./builtin/weapons/${f.file}`] ?? '', x: f.x, y: f.y, w: f.w, h: f.h, muzzle: [f.muzzle[0], f.muzzle[1]] as [number, number] },
-      ]),
-    ),
-  ]),
+  Object.entries(weaponManifest.weapons as Record<string, Record<string, { file: string; x: number; y: number; w: number; h: number; muzzle: number[] }>>).map(
+    ([weapon, frames]) => [
+      weapon,
+      Object.fromEntries(
+        Object.entries(frames).map(([frame, f]) => [
+          frame,
+          { url: weaponUrls[`./builtin/weapons/${f.file}`] ?? '', x: f.x, y: f.y, w: f.w, h: f.h, muzzle: [f.muzzle[0], f.muzzle[1]] as [number, number] },
+        ]),
+      ),
+    ],
+  ),
 );

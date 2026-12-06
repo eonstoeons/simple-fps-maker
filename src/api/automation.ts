@@ -7,7 +7,22 @@
  */
 import { BUILTIN_TEXTURES } from '../assets/builtin';
 import { commands } from '../editor/commands';
-import { getActiveGame, requestDifficulty, type GameState } from '../editor/components/PlayView';
+import type { GameState } from '../editor/components/PlayView';
+import { getActiveGame, getShell, requestDifficulty } from '../player/active';
+import { newCampaign, newEpisode, parseTarget, type Campaign, type Episode } from '../project/campaign';
+import {
+  newCutscene,
+  newDocument,
+  newEvent,
+  newSequence,
+  newSlide,
+  type Cutscene,
+  type GameEvent,
+  type Slide,
+  type StoryDocument,
+  type StorySequence,
+} from '../project/story';
+import { placeWindow, type WindowSize } from '../project/ops';
 import type { Actions, Controls } from '../runtime/game';
 import type { Preset } from '../runtime/renderer';
 import { store } from '../editor/store';
@@ -125,14 +140,24 @@ export const automation = {
   },
 
   // --- building (each call is one undo step)
-  createRoom(x: number, y: number, w: number, h: number, opts?: { wall?: string; floor?: string; ceiling?: string; floorHeight?: number; roomHeight?: number }): boolean {
+  createRoom(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    opts?: { wall?: string; floor?: string; ceiling?: string; floorHeight?: number; roomHeight?: number },
+  ): boolean {
     applyBrush(opts);
     if (opts?.floorHeight !== undefined) store.setOptions({ roomFloorHeight: opts.floorHeight });
     if (opts?.roomHeight !== undefined) store.setOptions({ roomCeilingHeight: opts.roomHeight });
     return commands.room({ x, y, w, h });
   },
   /** Connect two points with a corridor; it cuts through walls on the way. */
-  connect(from: CellPos, to: CellPos, opts?: { width?: number; bend?: 'horizontal-first' | 'vertical-first'; wall?: string; floor?: string; ceiling?: string }): boolean {
+  connect(
+    from: CellPos,
+    to: CellPos,
+    opts?: { width?: number; bend?: 'horizontal-first' | 'vertical-first'; wall?: string; floor?: string; ceiling?: string },
+  ): boolean {
     applyBrush(opts);
     if (opts?.width) store.setOptions({ corridorWidth: opts.width });
     if (opts?.bend) store.setOptions({ corridorBend: opts.bend });
@@ -163,7 +188,12 @@ export const automation = {
    * Returns its id, or null if it cannot go there. Switches and buttons need a wall beside the cell;
    * angle picks which wall (0 east, 90 south, 180 west, 270 north). Decorations need props.art.
    */
-  placeThing(x: number, y: number, type: Exclude<ThingType, 'player_start'>, opts?: { angle?: number; props?: Record<string, string | number | boolean> }): string | null {
+  placeThing(
+    x: number,
+    y: number,
+    type: Exclude<ThingType, 'player_start'>,
+    opts?: { angle?: number; props?: Record<string, string | number | boolean> },
+  ): string | null {
     if (!commands.placeThing({ x, y }, type, { props: opts?.props })) return null;
     const t = needFloor().things.find((th) => th.type === type && Math.floor(th.x) === x && Math.floor(th.y) === y);
     if (!t) return null;
@@ -188,7 +218,9 @@ export const automation = {
   },
   /** The project's own pictures (pixel art). */
   art() {
-    return needProject().assets.filter((a) => a.kind === 'texture' || a.kind === 'sprite').map((a) => clone(a));
+    return needProject()
+      .assets.filter((a) => a.kind === 'texture' || a.kind === 'sprite')
+      .map((a) => clone(a));
   },
   /** Make a picture for the project from rows of colours ('#rrggbb', or '' for see-through), as a texture or sprite. Returns its id. */
   async addArt(name: string, kind: 'texture' | 'sprite', rows: string[][], category?: 'wall' | 'floor' | 'ceiling'): Promise<string | null> {
@@ -264,6 +296,66 @@ export const automation = {
   setTool(tool: ToolId): void {
     store.setTool(tool);
   },
+  /** Cut a window into the wall at x, y. Returns the reason when it cannot go there. */
+  placeWindow(x: number, y: number, size: WindowSize = 'small'): true | string {
+    const floor = store.floor;
+    if (!floor) return 'No map is open.';
+    const next = placeWindow(floor, { x, y }, size);
+    if (typeof next === 'string') return next;
+    store.editFloor('Cut window', () => next);
+    return true;
+  },
+  /** Story, episodes and campaigns: add them in code. Each returns the new id. */
+  story: {
+    addSequence(name: string, slides: Partial<Slide>[] = [{}], patch: Partial<StorySequence> = {}): string {
+      const q = { ...newSequence(name), ...patch, slides: slides.map((sl) => newSlide(sl)) };
+      store.editStory('New story sequence', (s) => ({ ...s, sequences: [...s.sequences, q] }));
+      return q.id;
+    },
+    addDocument(name: string, patch: Partial<StoryDocument> = {}): string {
+      const d = { ...newDocument(name), ...patch };
+      store.editStory('New document', (s) => ({ ...s, documents: [...s.documents, d] }));
+      return d.id;
+    },
+    addEvent(name: string, trigger: GameEvent['trigger'], actions: GameEvent['actions'], once = true): string {
+      const e = { ...newEvent(name, trigger.kind), trigger, actions, once };
+      store.editLevelStory('New event', (s) => ({ ...s, events: [...s.events, e] }));
+      return e.id;
+    },
+    addCutscene(name: string, steps: Cutscene['steps'], skippable = true): string {
+      const c = { ...newCutscene(name), steps, skippable };
+      store.editLevelStory('New cutscene', (s) => ({ ...s, cutscenes: [...s.cutscenes, c] }));
+      return c.id;
+    },
+    setMapStory(patch: { intro?: string | null; outro?: string | null }): void {
+      store.editLevelStory('Change map story', (s) => ({ ...s, ...patch }));
+    },
+    addEpisode(name: string, levels: string[], patch: Partial<Episode> = {}): string {
+      const e = { ...newEpisode(name, levels), ...patch };
+      store.editEpisodes('New episode', (list) => [...list, e]);
+      return e.id;
+    },
+    addCampaign(name: string, episodes: string[], patch: Partial<Campaign> = {}): string {
+      const c = { ...newCampaign(name, episodes), ...patch };
+      store.editCampaigns('New campaign', (list) => [...list, c]);
+      return c.id;
+    },
+  },
+  /** The game's own screens (title, story, episode cards) while playing from the title screen. */
+  shell: {
+    screen(): string | null {
+      return getShell()?.screen() ?? null;
+    },
+    skipStory(): boolean {
+      return getShell()?.skipStory() ?? false;
+    },
+    position() {
+      return getShell()?.position() ?? null;
+    },
+    journal(): string[] {
+      return getShell()?.journal() ?? [];
+    },
+  },
   /** The playtest: start it, drive it and read it. */
   play: {
     /** Start playing the current map. Resolves once the game is running (false if it cannot start). */
@@ -277,8 +369,24 @@ export const automation = {
       }
       return false;
     },
+    /** Play the whole game ('maps', 'episode:<id>', 'campaign:<id>') from its title screen. Resolves when the title screen shows. */
+    async startGame(target = 'maps', timeoutMs = 10_000): Promise<boolean> {
+      if (!store.startPlay(parseTarget(target), true)) return false;
+      const until = Date.now() + timeoutMs;
+      while (Date.now() < until) {
+        if (getShell()?.screen() === 'title') return true;
+        await new Promise((r) => setTimeout(r, 30));
+      }
+      return false;
+    },
     stop(): void {
       store.stopPlay();
+    },
+    playCutscene(id: string): boolean {
+      return needGame().playCutscene(id);
+    },
+    skipCutscene(): void {
+      needGame().skipCutscene();
     },
     state(): GameState | null {
       return getActiveGame()?.state() ?? null;

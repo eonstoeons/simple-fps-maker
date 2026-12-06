@@ -1,0 +1,846 @@
+/**
+ * Playing one map: the real game full-screen, with the health and ammo
+ * display, a pause menu, on-screen controls on touch screens, and the story
+ * on top of it (the map's intro and outro, documents, artifacts, story
+ * screens and cutscenes from events). The game shell (GameShell) decides
+ * which map comes next.
+ */
+import { ArrowRight, BookOpen, CloudRain, FastForward, Flag, Gauge, Hand, KeyRound, Pause, Play, Plus, RotateCcw, Shield, Undo2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import type { CarryRules } from '../project/campaign';
+import { DIFFICULTIES } from '../project/rules';
+import type { ArtifactInfo } from '../project/story';
+import { WEAPON_IDS } from '../project/things';
+import { defaultTouchLayout, type TouchLayout } from '../project/touch';
+import type { Difficulty, Level } from '../project/types';
+import { Game, type Hud, type LevelStats, type PlayerCarry } from '../runtime/game';
+import type { CutsceneView } from '../runtime/storyRunner';
+import { WEAPONS } from '../runtime/weapons';
+import { setActiveGame, getActiveGame } from './active';
+import { ArtifactView } from './ArtifactView';
+import type { GameBundle } from './bundle';
+import { DocumentReader } from './DocumentReader';
+import { KeyboardOptions, PresetOptions, SoundOptions, TouchOptions } from './Options';
+import { coarsePointer, prefs, setPrefs, usePrefs, type ControlScheme } from './prefs';
+import { SequencePlayer } from './SequencePlayer';
+import { TouchControls, TouchLayoutEditor, vibrate } from './TouchControls';
+
+export function formatTime(seconds: number): string {
+  const s = Math.round(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+const KEYS: Record<string, 'forward' | 'back' | 'left' | 'right' | 'turnLeft' | 'turnRight'> = {
+  KeyW: 'forward',
+  ArrowUp: 'forward',
+  KeyS: 'back',
+  ArrowDown: 'back',
+  KeyA: 'left',
+  KeyD: 'right',
+  ArrowLeft: 'turnLeft',
+  ArrowRight: 'turnRight',
+};
+
+const EMPTY_HUD: Hud = {
+  floorName: '',
+  prompt: null,
+  health: 100,
+  armor: 0,
+  weapon: 'pistol',
+  weaponName: 'Pistol',
+  ammo: 12,
+  magazine: 12,
+  reserve: 0,
+  reloading: false,
+  owned: ['knife', 'pistol'],
+  keys: [],
+  dead: false,
+};
+
+const KEY_COLORS_CSS = { red: '#e0473c', blue: '#3f7fe8', yellow: '#e8c43c' } as const;
+
+/** Does the game start with on-screen controls? */
+export function touchWanted(bundle: GameBundle, test: boolean): boolean {
+  const t = bundle.project.settings.touch;
+  const own = prefs().touch;
+  if (!test && t.mode === 'off') return false;
+  if (own !== null && (test || t.playerCanChange)) return own;
+  if (t.mode === 'on') return true;
+  return coarsePointer();
+}
+
+/** The on-screen control layout in use: the player's own when allowed, else the creator's. */
+export function useTouchLayout(bundle: GameBundle, test: boolean): TouchLayout {
+  const p = usePrefs();
+  const t = bundle.project.settings.touch;
+  return (test || t.playerCanChange) && p.layout ? p.layout : (t.layout ?? defaultTouchLayout());
+}
+
+export interface SessionProps {
+  bundle: GameBundle;
+  level: Level;
+  carry: PlayerCarry | null;
+  keep: CarryRules | null;
+  difficulty: Difficulty;
+  /** Changes to start the map again from scratch. */
+  runKey: string;
+  /** A playtest from the editor (the creator can try every difficulty). */
+  test: boolean;
+  /** The map that comes next (and why it cannot be played yet), or null at the end of the game. */
+  next: { name: string; problem: string | null } | null;
+  /** Show the score at the end of the map. */
+  showStats: boolean;
+  exitLabel: string;
+  canChooseDifficulty: boolean;
+  journal: readonly string[];
+  onRead: (docId: string) => void;
+  onNext: (carry: PlayerCarry, stats: LevelStats) => void;
+  onFromStart: () => void;
+  onDifficulty: (d: Difficulty) => void;
+  onExit: () => void;
+}
+
+type Overlay =
+  | { kind: 'intro'; id: string }
+  | { kind: 'outro'; id: string }
+  | { kind: 'sequence'; id: string }
+  | { kind: 'doc'; id: string; screen: boolean; fromJournal?: boolean }
+  | { kind: 'artifact'; thing: string; info: ArtifactInfo }
+  | { kind: 'layout' };
+
+export function Session(props: SessionProps) {
+  const { bundle, level, test } = props;
+  const settings = bundle.project.settings;
+  const story = bundle.project.story;
+  const prefsNow = usePrefs();
+  const scheme: ControlScheme = prefsNow.scheme;
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const gameRef = useRef<Game | null>(null);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [error, setError] = useState('');
+  const [paused, setPaused] = useState(false);
+  const [hud, setHud] = useState<Hud>(EMPTY_HUD);
+  const [message, setMessage] = useState<string | null>(null);
+  const [flash, setFlash] = useState<{ kind: 'pickup' | 'hurt'; n: number } | null>(null);
+  const [rain, setRainState] = useState(level.environment.rain);
+  const [touch, setTouchState] = useState(() => touchWanted(bundle, test));
+  const layout = useTouchLayout(bundle, test);
+  const [hint, setHint] = useState(true);
+  const [done, setDone] = useState<LevelStats | null>(null);
+  const [overlay, setOverlay] = useState<Overlay | null>(() => {
+    const intro = level.story.intro;
+    return intro && story.sequences.some((q) => q.id === intro) ? { kind: 'intro', id: intro } : null;
+  });
+  /** Story screens and documents that wait for the current one to close. */
+  const queue = useRef<Overlay[]>([]);
+  const [cutscene, setCutscene] = useState<CutsceneView | null>(null);
+  const [journalOpen, setJournalOpen] = useState(false);
+  const allowJump = settings.allowJump;
+  const finishedStats = useRef<LevelStats | null>(null);
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
+
+  const held = overlay !== null && overlay.kind !== 'layout';
+  const heldRef = useRef(held);
+  heldRef.current = held || cutscene !== null;
+  // The game waits while a story screen, document or artifact is open.
+  useEffect(() => {
+    const g = gameRef.current;
+    if (g) g.timeHeld = held;
+    if (held && document.pointerLockElement) document.exitPointerLock();
+  }, [held, status]);
+
+  const pause = (on: boolean) => {
+    const g = gameRef.current;
+    setPaused(on);
+    g?.setPaused(on);
+    if (!on) setJournalOpen(false);
+    if (on && document.pointerLockElement) document.exitPointerLock();
+  };
+  const restart = () => {
+    gameRef.current?.restart();
+    setMessage(null);
+    setDone(null);
+    finishedStats.current = null;
+    queue.current = [];
+    setOverlayNow(null);
+    pause(false);
+  };
+  const nextProblem = props.next?.problem ?? null;
+  const goNext = () => {
+    const g = gameRef.current;
+    if (!g || !finishedStats.current) return;
+    if (props.next && nextProblem) return;
+    props.onNext(g.carryOut(), finishedStats.current);
+  };
+  /** Show a story screen now, or after the one that is open. */
+  const overlayRef = useRef(overlay);
+  overlayRef.current = overlay;
+  const setOverlayNow = (o: Overlay | null) => {
+    overlayRef.current = o;
+    setOverlay(o);
+  };
+  const show = (o: Overlay) => {
+    const cur = overlayRef.current;
+    if (cur && cur.kind !== 'layout') queue.current.push(o);
+    else setOverlayNow(o);
+  };
+  const closeOverlay = () => {
+    const cur = overlayRef.current;
+    setOverlayNow(queue.current.shift() ?? null);
+    if (cur?.kind === 'outro') afterOutro();
+  };
+  /** The map is over and its outro (if any) has been shown. */
+  const afterOutro = () => {
+    if (props.showStats || test || !finishedStats.current) setDone(finishedStats.current);
+    else setTimeout(() => goNextRef.current(), 0);
+  };
+  const goNextRef = useRef(goNext);
+  goNextRef.current = goNext;
+  const doneRef = useRef({ goNext, restart });
+  doneRef.current = { goNext: props.next && !nextProblem ? goNext : restart, restart };
+
+  // Create the game.
+  useEffect(() => {
+    const canvas = canvasRef.current!;
+    let game: Game | null = null;
+    let cancelled = false;
+    const fit = () => {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr));
+      canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(canvas);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    setStatus('loading');
+    setMessage(null);
+    const p = prefs();
+    Game.create(canvas, level, {
+      preset: p.preset,
+      rain: null,
+      allowJump: settings.allowJump,
+      settings,
+      difficulty: props.difficulty,
+      carry: props.carry,
+      keep: props.keep ?? undefined,
+      images: bundle.images,
+      audio: bundle.audio,
+      music: p.music,
+      textureScales: bundle.textureScales,
+      sheets: bundle.sheets,
+      story,
+      volumes: { music: p.volMusic, sfx: p.volSfx },
+    })
+      .then((g) => {
+        if (cancelled) return g.stop();
+        game = g;
+        gameRef.current = g;
+        setActiveGame(g);
+        g.timeHeld = heldRef.current;
+        g.onHud = setHud;
+        g.onFinish = (stats) => {
+          finishedStats.current = stats;
+          if (document.pointerLockElement) document.exitPointerLock();
+          const outro = level.story.outro;
+          if (outro && story.sequences.some((q) => q.id === outro)) {
+            queue.current = [];
+            setOverlayNow({ kind: 'outro', id: outro });
+          } else afterOutroRef.current();
+        };
+        g.onMessage = (text) => {
+          setMessage(text);
+          clearTimeout(timer);
+          timer = setTimeout(() => setMessage(null), 2600);
+        };
+        g.onFlash = (kind) => {
+          setFlash((f) => ({ kind, n: (f?.n ?? 0) + 1 }));
+          if (kind === 'hurt') vibrate(layoutRef.current, 40);
+        };
+        g.onRead = (docId, _thing, screen) => {
+          if (!story.documents.some((d) => d.id === docId)) return;
+          props.onRead(docId);
+          show({ kind: 'doc', id: docId, screen });
+        };
+        g.onInspect = (thing, info) => show({ kind: 'artifact', thing, info });
+        g.onStory = (id) => {
+          if (story.sequences.some((q) => q.id === id)) show({ kind: 'sequence', id });
+        };
+        g.onCutscene = (v) => {
+          setCutscene(v);
+          if (v) {
+            // Mark the game as held before letting go of the mouse, so losing mouse-look is not taken for Esc (a pause).
+            heldRef.current = true;
+            if (document.pointerLockElement) document.exitPointerLock();
+          }
+        };
+        g.refreshHud();
+        g.enableAudio();
+        g.start();
+        setStatus('ready');
+      })
+      .catch((e: Error) => {
+        setError(e.message);
+        setStatus('error');
+      });
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      ro.disconnect();
+      game?.stop();
+      if (getActiveGame() === game) setActiveGame(null);
+      gameRef.current = null;
+      if (document.pointerLockElement) document.exitPointerLock();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.runKey]);
+  const afterOutroRef = useRef(afterOutro);
+  afterOutroRef.current = afterOutro;
+
+  // Volumes follow the options.
+  useEffect(() => {
+    gameRef.current?.setVolumes({ music: prefsNow.volMusic, sfx: prefsNow.volSfx });
+    gameRef.current?.setMusic(prefsNow.music);
+  }, [prefsNow.volMusic, prefsNow.volSfx, prefsNow.music, status]);
+
+  // Keyboard and mouse.
+  useEffect(() => {
+    const held = new Set<string>();
+    const fire = { key: false, mouse: false };
+    const apply = () => {
+      const g = gameRef.current;
+      if (!g) return;
+      const has = (k: string) => [...held].some((code) => KEYS[code] === k);
+      g.controls.forward = (has('forward') ? 1 : 0) - (has('back') ? 1 : 0);
+      g.controls.strafe = (has('right') ? 1 : 0) - (has('left') ? 1 : 0);
+      g.controls.turn = (has('turnRight') ? 1 : 0) - (has('turnLeft') ? 1 : 0);
+      g.controls.run = held.has('ShiftLeft') || held.has('ShiftRight');
+      g.controls.fire = !g.paused && (fire.key || fire.mouse);
+    };
+    const down = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
+      const g = gameRef.current;
+      if (g?.storyRunner.cutscene) {
+        if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space') {
+          e.preventDefault();
+          g.skipCutscene();
+        }
+        return;
+      }
+      if (g?.finished) {
+        if (e.code === 'Enter') {
+          e.preventDefault();
+          doneRef.current.goNext();
+        }
+        return;
+      }
+      if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'KeyP') {
+        e.preventDefault();
+        if (g?.dead && e.code === 'Enter') doneRef.current.restart();
+        else pause(!g?.paused);
+        return;
+      }
+      if (!g || g.paused) return;
+      if (e.code === 'Space') e.preventDefault();
+      if (e.repeat && !KEYS[e.code]) return;
+      const slot = /^Digit([1-6])$/.exec(e.code);
+      if (slot) {
+        g.selectWeapon(WEAPON_IDS[Number(slot[1]) - 1]);
+        return;
+      }
+      switch (e.code) {
+        case 'KeyE':
+          g.use();
+          return;
+        case 'Space':
+          if (scheme === 'alternative') {
+            fire.key = true;
+            apply();
+          } else g.jump();
+          setHint(false);
+          return;
+        case 'KeyV':
+          g.jump();
+          return;
+        case 'KeyR':
+          g.reload();
+          return;
+        case 'KeyT':
+          g.cycleWeapon(1);
+          return;
+        case 'KeyJ':
+          if (props.journal.length) {
+            pause(true);
+            setJournalOpen(true);
+          }
+          return;
+      }
+      if (KEYS[e.code] || e.code.startsWith('Shift')) {
+        e.preventDefault();
+        held.add(e.code);
+        setHint(false);
+        apply();
+      }
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.code === 'Space') fire.key = false;
+      held.delete(e.code);
+      apply();
+    };
+    const blur = () => {
+      held.clear();
+      fire.key = false;
+      fire.mouse = false;
+      apply();
+    };
+    const locked = () => document.pointerLockElement === canvasRef.current;
+    const move = (e: MouseEvent) => {
+      if (locked()) gameRef.current?.addLook(e.movementX, e.movementY);
+    };
+    const mouseDown = (e: MouseEvent) => {
+      if (e.button === 0 && locked()) {
+        fire.mouse = true;
+        apply();
+      }
+    };
+    const mouseUp = (e: MouseEvent) => {
+      if (e.button === 0) {
+        fire.mouse = false;
+        apply();
+      }
+    };
+    let lastWheel = 0;
+    const wheel = (e: WheelEvent) => {
+      const g = gameRef.current;
+      if (!g || g.paused || !locked() || !e.deltaY) return;
+      const now = performance.now();
+      if (now - lastWheel < 120) return;
+      lastWheel = now;
+      g.cycleWeapon(e.deltaY > 0 ? 1 : -1);
+    };
+    const lockChange = () => {
+      if (!locked()) {
+        fire.mouse = false;
+        apply();
+      }
+      // Leaving mouse-look with Esc pauses the game, like most PC games (not when a story screen took the mouse).
+      const g = gameRef.current;
+      if (!document.pointerLockElement && g && !g.paused && !g.dead && !g.finished && !touch && !heldRef.current) pause(true);
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', blur);
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mousedown', mouseDown);
+    document.addEventListener('mouseup', mouseUp);
+    document.addEventListener('wheel', wheel, { passive: true });
+    document.addEventListener('pointerlockchange', lockChange);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', blur);
+      document.removeEventListener('mousemove', move);
+      document.removeEventListener('mousedown', mouseDown);
+      document.removeEventListener('mouseup', mouseUp);
+      document.removeEventListener('wheel', wheel);
+      document.removeEventListener('pointerlockchange', lockChange);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [touch, scheme, props.journal.length]);
+
+  const lockMouse = () => {
+    if (touch || paused || done || held || cutscene) return;
+    setHint(false);
+    const c = canvasRef.current;
+    if (c && document.pointerLockElement !== c) void Promise.resolve(c.requestPointerLock()).catch(() => {});
+  };
+  /** After closing a story screen with a click, go back to mouse-look. */
+  const relock = () => {
+    if (touch) return;
+    const c = canvasRef.current;
+    if (c && !gameRef.current?.paused && !gameRef.current?.finished && document.pointerLockElement !== c)
+      void Promise.resolve(c.requestPointerLock()).catch(() => {});
+  };
+
+  const setRain = (on: boolean) => {
+    setRainState(on);
+    gameRef.current?.setRain(on);
+  };
+  const setTouch = (on: boolean) => {
+    setTouchState(on);
+    setPrefs({ touch: on });
+  };
+  const canChangeTouch = test || (settings.touch.playerCanChange && settings.touch.mode !== 'off');
+
+  const healthClass = hud.health > 50 ? 'good' : hud.health > 25 ? 'warn' : 'bad';
+  const docOf = (id: string) => story.documents.find((d) => d.id === id);
+  const seqOf = (id: string) => story.sequences.find((q) => q.id === id);
+  const hasMusic = !!level.environment.music;
+  const levels = settings.difficulty.levels;
+
+  return (
+    <div className={`play-view${touch ? ' touch' : ''}${cutscene ? ' in-cutscene' : ''}`} data-testid="play-view">
+      {/* A fresh canvas for every game: a stopped game gives its graphics memory back, which ends its canvas's drawing context. */}
+      <canvas key={props.runKey} ref={canvasRef} className="play-canvas" data-testid="play-canvas" onClick={lockMouse} />
+      {flash && <div key={flash.n} className={`play-flash ${flash.kind}`} aria-hidden />}
+      {status === 'loading' && !overlay && <div className="play-center">Building the level…</div>}
+      {status === 'error' && (
+        <div className="play-center play-error">
+          <p>{error}</p>
+          <button className="btn" onClick={props.onExit}>
+            {props.exitLabel}
+          </button>
+        </div>
+      )}
+      {status === 'ready' && !cutscene && (
+        <>
+          <div className="play-hud-top">
+            <span className="play-map">{level.name}</span>
+            {level.floors.length > 1 && (
+              <span className="play-floor" data-testid="play-floor">
+                {hud.floorName}
+              </span>
+            )}
+            <span className="play-difficulty" data-testid="play-difficulty">
+              {levels[props.difficulty].name}
+            </span>
+          </div>
+          {!hud.dead && <div className="play-crosshair" aria-hidden />}
+          <div className="play-status" data-testid="play-status">
+            <div className={`play-stat health ${healthClass}`} data-tip="Health">
+              <Plus size={20} strokeWidth={3.5} />
+              <span data-testid="play-health">{hud.health}</span>
+            </div>
+            <div className={`play-stat armor${hud.armor ? '' : ' none'}`} data-tip="Armor">
+              <Shield size={18} strokeWidth={2.5} />
+              <span data-testid="play-armor">{hud.armor}</span>
+            </div>
+            {hud.keys.length > 0 && (
+              <div className="play-keys" data-testid="play-keys">
+                {hud.keys.map((k) => (
+                  <KeyRound key={k} size={18} strokeWidth={2.6} color={KEY_COLORS_CSS[k]} aria-label={`${k} key`} data-testid={`play-key-${k}`} />
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="play-weapon-box">
+            <div className="play-slots">
+              {WEAPON_IDS.map((w, i) => {
+                const has = hud.owned.includes(w);
+                return (
+                  <button
+                    key={w}
+                    className={`play-slot${has ? ' has' : ''}${hud.weapon === w ? ' on' : ''}`}
+                    data-testid={`play-slot-${w}`}
+                    aria-label={`${WEAPONS[w].name}${has ? '' : ' (not found yet)'}`}
+                    disabled={!has}
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      gameRef.current?.selectWeapon(w);
+                    }}
+                  >
+                    {i + 1}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="play-weapon" data-testid="play-weapon">
+              {hud.weaponName}
+            </div>
+            <div className="play-ammo" data-testid="play-ammo">
+              {hud.reloading ? (
+                <span className="reloading">Reloading…</span>
+              ) : hud.ammo === null ? (
+                <span className="dim">—</span>
+              ) : (
+                <>
+                  <span className={hud.ammo === 0 ? 'empty' : ''}>{hud.ammo}</span>
+                  <span className={`dim${hud.reserve === 0 ? ' empty' : ''}`} data-testid="play-reserve">
+                    {' '}
+                    / {hud.reserve}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+          {hud.prompt && !paused && !held && (
+            <div className="play-prompt" data-testid="play-prompt">
+              {touch ? <Hand size={14} /> : <kbd>E</kbd>} {hud.prompt}
+            </div>
+          )}
+          {message && !hud.dead && !done && (
+            <div className="play-message" data-testid="play-message">
+              {message}
+            </div>
+          )}
+          {hint && !paused && !touch && !done && !held && <ControlsHint scheme={scheme} allowJump={allowJump} />}
+          <button className="play-pause-btn" aria-label="Pause" data-testid="play-pause" onClick={() => pause(true)}>
+            <Pause size={18} />
+          </button>
+          {touch && !paused && !hud.dead && !done && !held && (
+            <TouchControls game={gameRef} layout={layout} allowJump={allowJump} owned={hud.owned} weapon={hud.weapon} onPause={() => pause(true)} />
+          )}
+          {done && (
+            <div className="play-menu-wrap">
+              <div className="play-menu play-done" role="dialog" aria-label="Map complete" data-testid="play-done">
+                <Flag size={26} className="play-done-flag" />
+                <h2>{props.next ? 'Map complete' : 'You finished the game!'}</h2>
+                <p className="play-done-map">{level.name}</p>
+                <dl className="play-stats">
+                  <div>
+                    <dt>Enemies</dt>
+                    <dd data-testid="play-done-kills">
+                      {done.kills} / {done.enemies}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Items</dt>
+                    <dd data-testid="play-done-items">
+                      {done.items} / {done.itemsTotal}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Time</dt>
+                    <dd data-testid="play-done-time">{formatTime(done.time)}</dd>
+                  </div>
+                </dl>
+                {props.next && (
+                  <button className="btn btn-primary" data-testid="play-next" disabled={!!nextProblem} onClick={goNext}>
+                    <ArrowRight size={15} /> Next map: {props.next.name}
+                  </button>
+                )}
+                {props.next && nextProblem && (
+                  <p className="play-option-note" data-testid="play-next-problem">
+                    "{props.next.name}" is not ready to play yet: {nextProblem}
+                  </p>
+                )}
+                {!props.next && (
+                  <button className="btn btn-primary" data-testid="play-from-start" onClick={test ? props.onFromStart : goNext}>
+                    {test ? <RotateCcw size={15} /> : <ArrowRight size={15} />} {test ? 'Play from the start' : 'Continue'}
+                  </button>
+                )}
+                <button className="btn" data-testid="play-again" onClick={restart}>
+                  <RotateCcw size={15} /> Play this map again
+                </button>
+                <button className="btn" data-testid="play-done-exit" onClick={props.onExit}>
+                  <Undo2 size={15} /> {props.exitLabel}
+                </button>
+                {!touch && props.next && !nextProblem && (
+                  <p className="play-option-note">
+                    or press <kbd>Enter</kbd> for the next map
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+          {hud.dead && !paused && !done && (
+            <div className="play-dead" data-testid="play-dead">
+              <h2>You died</h2>
+              <button className="btn btn-primary" data-testid="play-dead-restart" onClick={restart}>
+                <RotateCcw size={15} /> Restart
+              </button>
+              {!touch && (
+                <p>
+                  or press <kbd>Enter</kbd>
+                </p>
+              )}
+            </div>
+          )}
+          {paused && !journalOpen && (
+            <div className="play-menu-wrap">
+              <div className="play-menu" role="dialog" aria-label="Paused" data-testid="play-menu">
+                <h2>Paused</h2>
+                <button className="btn btn-primary" data-testid="play-resume" onClick={() => pause(false)}>
+                  <Play size={15} /> Resume
+                </button>
+                <button className="btn" data-testid="play-restart" onClick={restart}>
+                  <RotateCcw size={15} /> Restart
+                </button>
+                {props.journal.length > 0 && (
+                  <button className="btn" data-testid="play-journal" onClick={() => setJournalOpen(true)}>
+                    <BookOpen size={15} /> Journal ({props.journal.length})
+                  </button>
+                )}
+                <div className="play-options">
+                  {(test || props.canChooseDifficulty) && (
+                    <div className="play-option column">
+                      <span className="play-option-title">
+                        <Gauge size={15} /> Difficulty
+                      </span>
+                      <div className="play-presets">
+                        {DIFFICULTIES.map((d) => (
+                          <button
+                            key={d}
+                            className={`play-preset${props.difficulty === d ? ' on' : ''}`}
+                            aria-pressed={props.difficulty === d}
+                            data-testid={`play-difficulty-${d}`}
+                            onClick={() => props.difficulty !== d && props.onDifficulty(d)}
+                          >
+                            {levels[d].name}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="play-option-note" data-testid="play-difficulty-note">
+                        {levels[props.difficulty].description} Changing it starts the map again.
+                        {test &&
+                          !settings.difficulty.playerChooses &&
+                          ` Players of your game always get ${levels[settings.difficulty.default].name}; you can still test the others here.`}
+                      </p>
+                    </div>
+                  )}
+                  <label className="play-option">
+                    <CloudRain size={15} />
+                    <span>Rain</span>
+                    <input type="checkbox" checked={rain} data-testid="play-rain" onChange={(e) => setRain(e.target.checked)} />
+                    <span className="play-switch" aria-hidden />
+                  </label>
+                  <SoundOptions hasMusic={hasMusic} />
+                  <TouchOptions touch={touch} onTouch={setTouch} canChange={canChangeTouch} onLayout={() => setOverlayNow({ kind: 'layout' })} />
+                  <KeyboardOptions allowJump={allowJump} />
+                  <PresetOptions onPreset={(p) => gameRef.current?.setPreset(p)} />
+                </div>
+                <button className="btn" data-testid="play-exit" onClick={props.onExit}>
+                  <Undo2 size={15} /> {props.exitLabel}
+                </button>
+              </div>
+            </div>
+          )}
+          {paused && journalOpen && (
+            <div className="play-menu-wrap">
+              <div className="play-menu journal" role="dialog" aria-label="Journal" data-testid="journal">
+                <h2>
+                  <BookOpen size={20} /> Journal
+                </h2>
+                <p className="play-option-note">Everything you have read in this game.</p>
+                <ul className="journal-list">
+                  {props.journal.map((id) => {
+                    const d = docOf(id);
+                    if (!d) return null;
+                    return (
+                      <li key={id}>
+                        <button
+                          className="journal-item"
+                          data-testid={`journal-item-${id}`}
+                          onClick={() => setOverlayNow({ kind: 'doc', id, screen: false, fromJournal: true })}
+                        >
+                          <span className="journal-title">{d.title || d.name}</span>
+                          {d.author && <span className="journal-meta">{d.author}</span>}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <button className="btn" data-testid="journal-close" onClick={() => setJournalOpen(false)}>
+                  <Undo2 size={15} /> Back
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+      {cutscene && (
+        <div className="cutscene" data-testid="cutscene">
+          <div className="cutscene-bar top" />
+          <div className="cutscene-bar bottom" />
+          <div className="cutscene-fade" style={{ opacity: cutscene.fade }} />
+          {message && (
+            <div className="play-message" data-testid="play-message">
+              {message}
+            </div>
+          )}
+          {cutscene.caption && (
+            <div className="cutscene-caption" data-testid="cutscene-caption">
+              {cutscene.caption}
+            </div>
+          )}
+          {cutscene.skippable && (
+            <button
+              className="story-btn cutscene-skip"
+              data-testid="cutscene-skip"
+              onClick={() => {
+                gameRef.current?.skipCutscene();
+                relock();
+              }}
+            >
+              <FastForward size={14} /> Skip
+            </button>
+          )}
+        </div>
+      )}
+      {overlay && (overlay.kind === 'intro' || overlay.kind === 'outro' || overlay.kind === 'sequence') && seqOf(overlay.id) && (
+        <SequencePlayer
+          key={`${overlay.kind}-${overlay.id}`}
+          bundle={bundle}
+          sequence={seqOf(overlay.id)!}
+          onDone={() => {
+            closeOverlay();
+            if (overlay.kind !== 'outro') relock();
+          }}
+        />
+      )}
+      {overlay?.kind === 'doc' && docOf(overlay.id) && (
+        <DocumentReader
+          key={overlay.id}
+          bundle={bundle}
+          doc={docOf(overlay.id)!}
+          screen={overlay.screen}
+          onClose={() => {
+            const fromJournal = overlay.fromJournal;
+            closeOverlay();
+            if (!fromJournal) relock();
+          }}
+        />
+      )}
+      {overlay?.kind === 'artifact' && (
+        <ArtifactView
+          bundle={bundle}
+          info={overlay.info}
+          onTake={() => {
+            gameRef.current?.takeArtifact(overlay.thing);
+            closeOverlay();
+            relock();
+          }}
+          onClose={() => {
+            closeOverlay();
+            relock();
+          }}
+        />
+      )}
+      {overlay?.kind === 'layout' && (
+        <TouchLayoutEditor
+          layout={layout}
+          onChange={(l) => setPrefs({ layout: l })}
+          onClose={() => setOverlayNow(queue.current.shift() ?? null)}
+          title="Your on-screen controls"
+        />
+      )}
+    </div>
+  );
+}
+
+function ControlsHint({ scheme, allowJump }: { scheme: ControlScheme; allowJump: boolean }) {
+  const alt = scheme === 'alternative';
+  return (
+    <div className="play-hint" data-testid="play-hint">
+      Click to look around · <kbd>W</kbd>
+      <kbd>A</kbd>
+      <kbd>S</kbd>
+      <kbd>D</kbd> move ·{' '}
+      {alt ? (
+        <>
+          <kbd>Space</kbd> shoot
+        </>
+      ) : (
+        <>click shoot</>
+      )}
+      {allowJump && (
+        <>
+          {' '}
+          · <kbd>{alt ? 'V' : 'Space'}</kbd> jump
+        </>
+      )}{' '}
+      · <kbd>R</kbd> reload · <kbd>1</kbd>–<kbd>6</kbd> weapons · <kbd>E</kbd> doors, switches, reading · <kbd>Esc</kbd> pause
+    </div>
+  );
+}

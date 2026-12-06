@@ -14,6 +14,10 @@ import { CopyAssetsDialog } from './CopyAssetsDialog';
 import { SpriteSheetDialog } from './SpriteSheetDialog';
 import { GameSettingsDialog } from './GameSettingsDialog';
 import { PixelArtDialog } from './PixelArtDialog';
+import { CutsceneDialog, DocumentDialog, EventDialog, SequenceDialog } from './StoryDialogs';
+import { CampaignDialog, EpisodeDialog } from './CampaignDialogs';
+import { ExportDialog } from './ExportDialog';
+import { ImportPartsDialog } from './ImportPartsDialog';
 
 export function Modal({
   title,
@@ -76,6 +80,22 @@ export function DialogHost() {
       return <AdjustTextureDialog key={d.assetId ?? d.from ?? 'new'} assetId={d.assetId} from={d.from} />;
     case 'copy-assets':
       return <CopyAssetsDialog />;
+    case 'story-doc':
+      return <DocumentDialog key={d.id} id={d.id} />;
+    case 'story-seq':
+      return <SequenceDialog key={d.id} id={d.id} />;
+    case 'story-event':
+      return <EventDialog key={d.id} id={d.id} />;
+    case 'story-cutscene':
+      return <CutsceneDialog key={d.id} id={d.id} />;
+    case 'episode':
+      return <EpisodeDialog key={d.id} id={d.id} />;
+    case 'campaign':
+      return <CampaignDialog key={d.id} id={d.id} />;
+    case 'export':
+      return <ExportDialog />;
+    case 'import-parts':
+      return <ImportPartsDialog source={d.source} fileName={d.fileName} />;
     case 'pixel-art':
       return <PixelArtDialog key={d.assetId ?? 'new'} assetId={d.assetId} art={d.art} size={d.size} source={d.source} name={d.name} category={d.category} />;
     case 'new-project':
@@ -94,7 +114,9 @@ export function DialogHost() {
           testId="confirm-dialog"
           footer={
             <>
-              <button className="btn" onClick={close}>Cancel</button>
+              <button className="btn" onClick={close}>
+                Cancel
+              </button>
               {d.altLabel && (
                 <button className="btn" onClick={d.onAlt} data-testid="confirm-alt">
                   {d.altLabel}
@@ -113,7 +135,16 @@ export function DialogHost() {
       return <PromptDialog {...d} />;
     case 'notice':
       return (
-        <Modal title={d.title} onClose={close} testId="notice-dialog" footer={<button className="btn btn-primary" data-autofocus onClick={close}>OK</button>}>
+        <Modal
+          title={d.title}
+          onClose={close}
+          testId="notice-dialog"
+          footer={
+            <button className="btn btn-primary" data-autofocus onClick={close}>
+              OK
+            </button>
+          }
+        >
           <p>{d.message}</p>
           {d.items && (
             <ul className="notice-list">
@@ -141,8 +172,8 @@ export function DialogHost() {
           }
         >
           <p>
-            "{d.projectName}" has changes from <strong>{new Date(d.savedAt).toLocaleString()}</strong> that were never saved,
-            probably because the page was closed or refreshed.
+            "{d.projectName}" has changes from <strong>{new Date(d.savedAt).toLocaleString()}</strong> that were never saved, probably because the page was
+            closed or refreshed.
           </p>
           <p className="muted">Recovering opens them as unsaved changes. Your saved copy is not touched until you press Save.</p>
         </Modal>
@@ -155,7 +186,9 @@ export function DialogHost() {
           testId="load-error-dialog"
           footer={
             <>
-              <button className="btn" onClick={close}>Close</button>
+              <button className="btn" onClick={close}>
+                Close
+              </button>
               {d.hasBackup && (
                 <button className="btn btn-primary" onClick={() => void store.openBackup(d.projectId)}>
                   Open the backup copy
@@ -180,7 +213,9 @@ export function DialogHost() {
           testId="import-conflict-dialog"
           footer={
             <>
-              <button className="btn" onClick={close}>Cancel</button>
+              <button className="btn" onClick={close}>
+                Cancel
+              </button>
               <button className="btn btn-danger" onClick={d.onReplace} data-testid="import-replace">
                 Replace it
               </button>
@@ -209,7 +244,9 @@ function PromptDialog(d: { title: string; label: string; value: string; confirmL
       testId="prompt-dialog"
       footer={
         <>
-          <button className="btn" onClick={close}>Cancel</button>
+          <button className="btn" onClick={close}>
+            Cancel
+          </button>
           <button className="btn btn-primary" disabled={!ok} onClick={() => d.onConfirm(v)} data-testid="prompt-ok">
             {d.confirmLabel}
           </button>
@@ -233,8 +270,7 @@ function PromptDialog(d: { title: string; label: string; value: string; confirmL
 
 function TemplatePicker({ value, onChange }: { value: TemplateId; onChange: (t: TemplateId) => void }) {
   const thumbs = useRef(new Map<TemplateId, string>());
-  for (const t of TEMPLATES)
-    if (!thumbs.current.has(t.id)) thumbs.current.set(t.id, drawThumbnail(buildTemplateLevel(t.id), textureCache(), 192, 112) ?? '');
+  for (const t of TEMPLATES) if (!thumbs.current.has(t.id)) thumbs.current.set(t.id, drawThumbnail(buildTemplateLevel(t.id), textureCache(), 192, 112) ?? '');
   return (
     <div className="template-grid" role="radiogroup">
       {TEMPLATES.map((t) => (
@@ -277,7 +313,9 @@ function NewProjectDialog() {
       testId="new-project-dialog"
       footer={
         <>
-          <button className="btn" onClick={close}>Cancel</button>
+          <button className="btn" onClick={close}>
+            Cancel
+          </button>
           <button className="btn btn-primary" disabled={!name.trim() || busy} onClick={() => void go()} data-testid="create-project">
             Create project
           </button>
@@ -286,7 +324,15 @@ function NewProjectDialog() {
     >
       <label className="field stacked">
         <span className="field-label">Project name</span>
-        <input className="text-input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.target.select()} onKeyDown={(e) => e.key === 'Enter' && void go()} data-testid="project-name-input" />
+        <input
+          className="text-input"
+          value={name}
+          maxLength={80}
+          onChange={(e) => setName(e.target.value)}
+          onFocus={(e) => e.target.select()}
+          onKeyDown={(e) => e.key === 'Enter' && void go()}
+          data-testid="project-name-input"
+        />
       </label>
       <span className="field-label">Start from</span>
       <TemplatePicker value={template} onChange={setTemplate} />
@@ -311,7 +357,9 @@ function NewMapDialog() {
       testId="new-map-dialog"
       footer={
         <>
-          <button className="btn" onClick={close}>Cancel</button>
+          <button className="btn" onClick={close}>
+            Cancel
+          </button>
           <button className="btn btn-primary" disabled={!name.trim()} onClick={go} data-testid="create-map">
             Add map
           </button>
@@ -320,7 +368,14 @@ function NewMapDialog() {
     >
       <label className="field stacked">
         <span className="field-label">Map name</span>
-        <input className="text-input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.target.select()} onKeyDown={(e) => e.key === 'Enter' && go()} />
+        <input
+          className="text-input"
+          value={name}
+          maxLength={80}
+          onChange={(e) => setName(e.target.value)}
+          onFocus={(e) => e.target.select()}
+          onKeyDown={(e) => e.key === 'Enter' && go()}
+        />
       </label>
       <span className="field-label">Start from</span>
       <TemplatePicker value={template} onChange={setTemplate} />
@@ -346,7 +401,9 @@ function ResizeDialog() {
       testId="resize-dialog"
       footer={
         <>
-          <button className="btn" onClick={close}>Cancel</button>
+          <button className="btn" onClick={close}>
+            Cancel
+          </button>
           <button
             className={`btn ${cuts ? 'btn-danger' : 'btn-primary'}`}
             onClick={() => {
@@ -389,7 +446,9 @@ function ResizeDialog() {
       {cuts ? (
         <p className="warn-text">The new size cuts off part of what you have built. You can undo it afterwards.</p>
       ) : (
-        <p className="muted">Maps can be {MIN_MAP_SIZE} to {MAX_MAP_SIZE} cells on each side.</p>
+        <p className="muted">
+          Maps can be {MIN_MAP_SIZE} to {MAX_MAP_SIZE} cells on each side.
+        </p>
       )}
     </Modal>
   );
@@ -418,7 +477,17 @@ function SettingsDialog() {
   const settings = useEditor((s) => s.settings);
   const [tab, setTab] = useState<'editor' | 'keys'>('editor');
   return (
-    <Modal title="Settings" onClose={close} wide testId="settings-dialog" footer={<button className="btn btn-primary" onClick={close}>Done</button>}>
+    <Modal
+      title="Settings"
+      onClose={close}
+      wide
+      testId="settings-dialog"
+      footer={
+        <button className="btn btn-primary" onClick={close}>
+          Done
+        </button>
+      }
+    >
       <Segmented
         value={tab}
         options={[
@@ -435,12 +504,22 @@ function SettingsDialog() {
             label="Keep a recovery copy of unsaved changes (recommended)"
           />
           <p className="muted indent">
-            A few seconds after each change, unsaved work is copied aside. If the page closes before you save, you are offered the copy next time. It never replaces your saved project by itself.
+            A few seconds after each change, unsaved work is copied aside. If the page closes before you save, you are offered the copy next time. It never
+            replaces your saved project by itself.
           </p>
-          <Toggle checked={settings.reopenLast} onChange={(reopenLast) => store.updateSettings({ reopenLast })} label="Open the last project when Simple FPS Maker starts" />
-          <Toggle checked={settings.confirmDeletes} onChange={(confirmDeletes) => store.updateSettings({ confirmDeletes })} label="Ask before deleting maps and projects" />
+          <Toggle
+            checked={settings.reopenLast}
+            onChange={(reopenLast) => store.updateSettings({ reopenLast })}
+            label="Open the last project when Simple FPS Maker starts"
+          />
+          <Toggle
+            checked={settings.confirmDeletes}
+            onChange={(confirmDeletes) => store.updateSettings({ confirmDeletes })}
+            label="Ask before deleting maps and projects"
+          />
           <p className="muted">
-            The visual style, rain, difficulty and touch controls are in the game's pause menu (press Esc while playing). Difficulty levels, weapon and enemy numbers are in{' '}
+            The visual style, rain, difficulty and touch controls are in the game's pause menu (press Esc while playing). Difficulty levels, weapon and enemy
+            numbers are in{' '}
             <button className="link-btn" onClick={() => store.openDialog({ kind: 'game-settings' })}>
               Game settings
             </button>
@@ -453,7 +532,9 @@ function SettingsDialog() {
             <tbody>
               {TOOLS.map((t) => (
                 <tr key={t.id}>
-                  <td><kbd>{t.key}</kbd></td>
+                  <td>
+                    <kbd>{t.key}</kbd>
+                  </td>
                   <td>{t.name} tool</td>
                 </tr>
               ))}
@@ -463,7 +544,9 @@ function SettingsDialog() {
             <tbody>
               {SHORTCUTS.map(([k, v]) => (
                 <tr key={k}>
-                  <td><kbd>{k}</kbd></td>
+                  <td>
+                    <kbd>{k}</kbd>
+                  </td>
                   <td>{v}</td>
                 </tr>
               ))}

@@ -10,7 +10,7 @@ import type { AmmoType, EnemyId, KeyColor, ThingType, WeaponId } from './types';
 export type { EnemyId, WeaponId } from './types';
 export { ENEMY_IDS, WEAPON_IDS };
 
-export type LibraryTab = 'weapons' | 'objects' | 'enemies' | 'decorations';
+export type LibraryTab = 'weapons' | 'objects' | 'enemies' | 'decorations' | 'story';
 
 export interface ThingInfo {
   type: ThingType;
@@ -34,27 +34,119 @@ export interface ThingInfo {
 export const THINGS: readonly ThingInfo[] = [
   { type: 'player_start', name: 'Player start', tab: null, sprite: '', hint: 'Where the player begins.', facing: true },
   { type: 'weapon_knife', name: 'Knife', tab: 'weapons', sprite: 'pickup_knife', weapon: 'knife', hint: 'Close-range stab. Never runs out.' },
-  { type: 'weapon_pistol', name: 'Pistol', tab: 'weapons', sprite: 'pickup_pistol', weapon: 'pistol', hint: 'Accurate, 12 shots, quick to reload. Uses bullets.' },
-  { type: 'weapon_shotgun', name: 'Shotgun', tab: 'weapons', sprite: 'pickup_shotgun', weapon: 'shotgun', hint: 'A spread of pellets. Strong up close. Uses shells.' },
+  {
+    type: 'weapon_pistol',
+    name: 'Pistol',
+    tab: 'weapons',
+    sprite: 'pickup_pistol',
+    weapon: 'pistol',
+    hint: 'Accurate, 12 shots, quick to reload. Uses bullets.',
+  },
+  {
+    type: 'weapon_shotgun',
+    name: 'Shotgun',
+    tab: 'weapons',
+    sprite: 'pickup_shotgun',
+    weapon: 'shotgun',
+    hint: 'A spread of pellets. Strong up close. Uses shells.',
+  },
   { type: 'weapon_rifle', name: 'Assault rifle', tab: 'weapons', sprite: 'pickup_rifle', weapon: 'rifle', hint: 'Fully automatic, 30 rounds. Uses bullets.' },
-  { type: 'weapon_minigun', name: 'Minigun', tab: 'weapons', sprite: 'pickup_minigun', weapon: 'minigun', hint: 'Spins up, then fires very fast. Uses bullets.' },
-  { type: 'weapon_rocket', name: 'Rocket launcher', tab: 'weapons', sprite: 'pickup_rocket', weapon: 'rocket', hint: 'Slow rockets that explode. Mind the blast. Uses rockets.' },
-  { type: 'enemy_soldier', name: 'Soldier', tab: 'enemies', sprite: 'enemy_soldier', enemy: 'soldier', facing: true, hint: 'Fires short bursts from a distance. Drops bullets.' },
+  {
+    type: 'weapon_minigun',
+    name: 'Minigun',
+    tab: 'weapons',
+    sprite: 'pickup_minigun',
+    weapon: 'minigun',
+    hint: 'Spins up, then fires very fast. Uses bullets.',
+  },
+  {
+    type: 'weapon_rocket',
+    name: 'Rocket launcher',
+    tab: 'weapons',
+    sprite: 'pickup_rocket',
+    weapon: 'rocket',
+    hint: 'Slow rockets that explode. Mind the blast. Uses rockets.',
+  },
+  {
+    type: 'enemy_soldier',
+    name: 'Soldier',
+    tab: 'enemies',
+    sprite: 'enemy_soldier',
+    enemy: 'soldier',
+    facing: true,
+    hint: 'Fires short bursts from a distance. Drops bullets.',
+  },
   { type: 'enemy_zombie', name: 'Zombie', tab: 'enemies', sprite: 'enemy_zombie', enemy: 'zombie', facing: true, hint: 'Slow and tough. Hits hard up close.' },
-  { type: 'enemy_demon', name: 'Fire demon', tab: 'enemies', sprite: 'enemy_demon', enemy: 'demon', facing: true, hint: 'Throws fireballs you can dodge, and claws up close.' },
-  { type: 'enemy_skitter', name: 'Skitter', tab: 'enemies', sprite: 'enemy_skitter', enemy: 'skitter', facing: true, hint: 'Fast and fragile. Leaps at the player.' },
+  {
+    type: 'enemy_demon',
+    name: 'Fire demon',
+    tab: 'enemies',
+    sprite: 'enemy_demon',
+    enemy: 'demon',
+    facing: true,
+    hint: 'Throws fireballs you can dodge, and claws up close.',
+  },
+  {
+    type: 'enemy_skitter',
+    name: 'Skitter',
+    tab: 'enemies',
+    sprite: 'enemy_skitter',
+    enemy: 'skitter',
+    facing: true,
+    hint: 'Fast and fragile. Leaps at the player.',
+  },
   { type: 'pickup_health', name: 'Health pack', tab: 'objects', sprite: 'pickup_health', hint: 'Gives 25 health, up to 100.' },
   { type: 'pickup_armor', name: 'Armor', tab: 'objects', sprite: 'pickup_armor', hint: 'Sets armor to 100. Armor takes a third of the damage.' },
-  { type: 'ammo_bullets', name: 'Bullets', tab: 'objects', sprite: 'ammo_bullets', ammo: 'bullets', hint: '30 bullets, for the pistol, assault rifle and minigun.' },
+  {
+    type: 'ammo_bullets',
+    name: 'Bullets',
+    tab: 'objects',
+    sprite: 'ammo_bullets',
+    ammo: 'bullets',
+    hint: '30 bullets, for the pistol, assault rifle and minigun.',
+  },
   { type: 'ammo_shells', name: 'Shells', tab: 'objects', sprite: 'ammo_shells', ammo: 'shells', hint: '8 shells, for the shotgun.' },
   { type: 'ammo_rockets', name: 'Rockets', tab: 'objects', sprite: 'ammo_rockets', ammo: 'rockets', hint: '3 rockets, for the rocket launcher.' },
   { type: 'key_red', name: 'Red key', tab: 'objects', sprite: 'key_red', key: 'red', hint: 'Opens doors locked with the red key.' },
   { type: 'key_blue', name: 'Blue key', tab: 'objects', sprite: 'key_blue', key: 'blue', hint: 'Opens doors locked with the blue key.' },
   { type: 'key_yellow', name: 'Yellow key', tab: 'objects', sprite: 'key_yellow', key: 'yellow', hint: 'Opens doors locked with the yellow key.' },
-  { type: 'switch', name: 'Switch', tab: 'objects', sprite: 'wall_switch_off', wall: true, hint: 'Goes on a wall. Flip it to open its doors and keep them open; flip it back to close them.' },
-  { type: 'button', name: 'Button', tab: 'objects', sprite: 'wall_button_off', wall: true, hint: 'Goes on a wall. Press it to open its doors for a few seconds.' },
+  {
+    type: 'switch',
+    name: 'Switch',
+    tab: 'objects',
+    sprite: 'wall_switch_off',
+    wall: true,
+    hint: 'Goes on a wall. Flip it to open its doors and keep them open; flip it back to close them.',
+  },
+  {
+    type: 'button',
+    name: 'Button',
+    tab: 'objects',
+    sprite: 'wall_button_off',
+    wall: true,
+    hint: 'Goes on a wall. Press it to open its doors for a few seconds.',
+  },
   { type: 'exit', name: 'Level exit', tab: 'objects', sprite: 'floor_exit', hint: 'Walking onto it finishes the map.' },
   { type: 'decoration', name: 'Decoration', tab: 'decorations', sprite: '', hint: 'One of your own pixel-art sprites, standing on the floor.' },
+  { type: 'sign', name: 'Wall sign', tab: 'story', sprite: '', wall: true, hint: 'A sign on a wall: EXIT, WARNING, a floor number, or your own words.' },
+  { type: 'sign_post', name: 'Sign on a post', tab: 'story', sprite: '', hint: 'A free-standing sign for big rooms and open ground.' },
+  { type: 'document', name: 'Document', tab: 'story', sprite: 'doc_paper', hint: 'A note, journal, letter or report the player can read.' },
+  {
+    type: 'terminal',
+    name: 'Wall computer',
+    tab: 'story',
+    sprite: 'wall_terminal',
+    wall: true,
+    hint: 'A screen on a wall. Using it shows one of your documents.',
+  },
+  { type: 'computer', name: 'Computer console', tab: 'story', sprite: 'terminal_console', hint: 'A standing computer. Using it shows one of your documents.' },
+  {
+    type: 'artifact',
+    name: 'Artifact',
+    tab: 'story',
+    sprite: 'artifact_idol',
+    hint: 'A special object to look at closely and take. It can open doors like a key.',
+  },
 ];
 
 const byType = new Map(THINGS.map((t) => [t.type, t]));
@@ -80,6 +172,10 @@ export function enemyThing(enemy: EnemyId): ThingInfo {
 
 export const isEnemy = (type: ThingType): boolean => type.startsWith('enemy_');
 export const isWallThing = (type: ThingType): boolean => !!byType.get(type)?.wall;
+/** Switches and buttons: wall things that work doors. */
+export const isSwitch = (type: ThingType): boolean => type === 'switch' || type === 'button';
+/** Story objects (signs, documents, computers, artifacts). */
+export const isStoryThing = (type: ThingType): boolean => byType.get(type)?.tab === 'story';
 /** Things that count as items for the end-of-map score (health, armor, ammo, weapons, keys). */
 export const isItem = (type: ThingType): boolean =>
   type.startsWith('weapon_') || type.startsWith('pickup_') || type.startsWith('ammo_') || type.startsWith('key_');

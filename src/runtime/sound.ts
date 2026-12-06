@@ -84,8 +84,17 @@ export class Sounds {
    */
   private voice(
     at: number,
-    { len, from, to, vol, formant, wobble = 7, depth = 0.06, rough = 0.3, type = 'sawtooth' }:
-      { len: number; from: number; to: number; vol: number; formant: number; wobble?: number; depth?: number; rough?: number; type?: OscillatorType },
+    {
+      len,
+      from,
+      to,
+      vol,
+      formant,
+      wobble = 7,
+      depth = 0.06,
+      rough = 0.3,
+      type = 'sawtooth',
+    }: { len: number; from: number; to: number; vol: number; formant: number; wobble?: number; depth?: number; rough?: number; type?: OscillatorType },
   ): void {
     const { ctx } = this;
     const o = ctx.createOscillator();
@@ -138,6 +147,12 @@ export class Sounds {
     this.dest = null;
     // Let the nodes go once the longest sound is over.
     setTimeout(() => g.disconnect(), 3000);
+  }
+
+  /** Play a decoded recording once, straight to the speakers (event sounds). */
+  playBuffer(buffer: AudioBuffer): void {
+    this.played++;
+    this.recording(buffer, 0);
   }
 
   /** One of the creator's recordings, from a place in the world or straight to the speakers. */

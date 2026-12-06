@@ -14,13 +14,25 @@ import { automation } from './api/automation';
 import { store } from './editor/store';
 import { textureCache } from './editor/map/textureCache';
 import { drawThumbnail } from './editor/map/render';
+import { captureAppHtml, embeddedGame } from './export/game';
+import { PlayerApp } from './player/PlayerApp';
+
+// The page's own HTML, kept before React changes it: an exported game is a copy of it.
+captureAppHtml();
 
 window.sfm = automation;
+const root = createRoot(document.getElementById('root')!);
+const game = embeddedGame();
 
-store.thumbnailer = (project) => {
-  const level = project.levels.find((l) => l.id === project.settings.startLevelId) ?? project.levels[0];
-  return drawThumbnail(level, textureCache());
-};
-
-createRoot(document.getElementById('root')!).render(<App />);
-void store.init();
+if (game) {
+  // An exported game: no editor, straight to the title screen.
+  document.body.classList.add('sfm-player');
+  root.render(<PlayerApp pkg={game.pkg} play={game.play} />);
+} else {
+  store.thumbnailer = (project) => {
+    const level = project.levels.find((l) => l.id === project.settings.startLevelId) ?? project.levels[0];
+    return drawThumbnail(level, textureCache());
+  };
+  root.render(<App />);
+  void store.init();
+}

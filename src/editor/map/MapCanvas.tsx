@@ -187,8 +187,7 @@ export function MapCanvas() {
     const h = hoverStore.get();
     const s = store.getState();
     if (!h || drag.current) return null;
-    if (['wall', 'floor', 'ceiling', 'erase'].includes(s.tool) && s.brush.size > 1)
-      return { cells: brushFootprint(h, s.brush.size) };
+    if (['wall', 'floor', 'ceiling', 'erase'].includes(s.tool) && s.brush.size > 1) return { cells: brushFootprint(h, s.brush.size) };
     return null;
   }
 
@@ -336,6 +335,23 @@ export function MapCanvas() {
       commands.toggleLink(s.linking, cell);
       return;
     }
+    if (s.picking) {
+      // A story window asked for a place, an object or an area on the map.
+      const base = { floorId: level.id, x: cell.x, y: cell.y, fx: mx, fy: my, w: 1, h: 1, thing: null };
+      if (s.picking.kind === 'cell') {
+        if (cell.x < 0 || cell.y < 0 || cell.x >= level.width || cell.y >= level.height) return;
+        store.finishPick(base);
+      } else if (s.picking.kind === 'thing') {
+        const t = thingAt(level, mx, my);
+        if (t) store.finishPick({ ...base, thing: t });
+        else store.log('info', 'Click right on an object or enemy.', true);
+      } else {
+        const d: Drag = { kind: 'shape', tool: 'select', start: cell, cur: cell, add: false };
+        drag.current = d;
+        updateShapePreview(d);
+      }
+      return;
+    }
     const paint = paintFor(s.tool);
     if (paint) {
       store.beginStroke(PAINT_LABEL[s.tool]);
@@ -378,6 +394,9 @@ export function MapCanvas() {
         commands.door(cell);
         return;
       }
+      case 'window':
+        commands.window(cell);
+        return;
       case 'start':
         store.beginStroke('Place player start');
         store.strokeLevel((l) => setMapPlayerStart(l, store.floor!.id, cell));
@@ -474,6 +493,14 @@ export function MapCanvas() {
     if (d.tool === 'select') {
       const level = store.floor!;
       const r = normRect(d.start, d.cur);
+      if (store.getState().picking?.kind === 'area') {
+        const x = Math.max(0, r.x);
+        const y = Math.max(0, r.y);
+        const w = Math.min(level.width, r.x + r.w) - x;
+        const h = Math.min(level.height, r.y + r.h) - y;
+        if (w > 0 && h > 0) store.finishPick({ floorId: level.id, x, y, fx: x + w / 2, fy: y + h / 2, w, h, thing: null });
+        return;
+      }
       const cells: number[] = [];
       for (let y = Math.max(0, r.y); y < Math.min(level.height, r.y + r.h); y++)
         for (let x = Math.max(0, r.x); x < Math.min(level.width, r.x + r.w); x++) cells.push(y * level.width + x);
@@ -559,8 +586,7 @@ export function MapCanvas() {
       // The dropped object also becomes the one the Place Object tool puts down.
       store.setBrush({ thing: t.id as Exclude<ThingType, 'player_start'> });
       commands.placeThing(t.cell, t.id as Exclude<ThingType, 'player_start'>);
-    }
-    else commands.dropTexture(t.cell, t.use as 'wall' | 'floor' | 'ceiling', t.id);
+    } else commands.dropTexture(t.cell, t.use as 'wall' | 'floor' | 'ceiling', t.id);
   };
 
   return (
@@ -584,6 +610,7 @@ export function MapCanvas() {
       />
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
       <LinkBanner />
+      <PickBanner />
     </div>
   );
 }
@@ -602,6 +629,20 @@ function LinkBanner() {
       </span>
       <button className="btn btn-primary" data-testid="link-done" onClick={() => store.setLinking(null)}>
         Done
+      </button>
+    </div>
+  );
+}
+
+/** Shown while a story window waits for a click on the map. */
+function PickBanner() {
+  const picking = useEditor((s) => s.picking);
+  if (!picking) return null;
+  return (
+    <div className="map-banner pick" data-testid="pick-banner">
+      <span>{picking.prompt} You can switch floors first.</span>
+      <button className="btn" data-testid="pick-cancel" onClick={() => store.finishPick(null)}>
+        Cancel
       </button>
     </div>
   );
@@ -660,8 +701,7 @@ function contextItems(level: Floor, cell: CellPos, mx: number, my: number): Menu
     if (!inSel) store.setSelection({ cells: [idx] });
   };
   const what = inSel ? `${s.selection.cells.length} selected cells` : 'this cell';
-  if (c.kind === 'floor' && !inSel)
-    items.push({ label: 'Select this room', shortcut: 'Dbl-click', action: () => commands.selectRoom(cell) });
+  if (c.kind === 'floor' && !inSel) items.push({ label: 'Select this room', shortcut: 'Dbl-click', action: () => commands.selectRoom(cell) });
   items.push(
     { label: `Make wall (${what})`, action: () => (target(), commands.paintSelection('wall')) },
     { label: `Make floor (${what})`, action: () => (target(), commands.paintSelection('floor')) },
@@ -682,9 +722,6 @@ function contextItems(level: Floor, cell: CellPos, mx: number, my: number): Menu
     items.push({ label: `Put ${pick.name.toLowerCase()} here`, shortcut: 'O', action: () => commands.placeThing(cell) });
   }
   if (c.kind !== 'empty') items.push({ label: 'Pick textures from here', shortcut: 'I', action: () => commands.pick(cell) });
-  items.push(
-    { separator: true },
-    { label: `Erase ${what}`, danger: true, shortcut: 'Del', action: () => (target(), commands.eraseSelection()) },
-  );
+  items.push({ separator: true }, { label: `Erase ${what}`, danger: true, shortcut: 'Del', action: () => (target(), commands.eraseSelection()) });
   return items;
 }

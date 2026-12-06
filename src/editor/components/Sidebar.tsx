@@ -3,8 +3,10 @@ import {
   BrickWall,
   Box,
   ChevronLeft,
+  BookOpen,
   Ellipsis,
   Flag,
+  Layers,
   Flower,
   ImageUp,
   Library,
@@ -32,6 +34,11 @@ import { TextureThumb, useProjectTextures, type TextureItem } from './TexturePic
 import { SpriteThumb } from './SpriteThumb';
 import { PLACEABLE } from '../../project/things';
 import type { ThingType } from '../../project/types';
+import { SIGN_TEMPLATES } from '../../project/story';
+import { SignPreview } from './storyControls';
+import { StoryPanel } from './StoryPanel';
+import { CampaignsPanel } from './CampaignDialogs';
+import { ImportPartsButton } from './ImportPartsDialog';
 
 interface TabInfo {
   id: SidebarTab;
@@ -48,6 +55,8 @@ const TABS: TabInfo[] = [
   { id: 'weapons', label: 'Weapons', icon: <Swords size={18} /> },
   { id: 'objects', label: 'Objects', icon: <Box size={18} /> },
   { id: 'decorations', label: 'Decorations', icon: <Flower size={18} /> },
+  { id: 'story', label: 'Story', icon: <BookOpen size={18} /> },
+  { id: 'campaigns', label: 'Episodes & campaigns', icon: <Layers size={18} /> },
   { id: 'library', label: 'Asset Library', icon: <Library size={18} /> },
 ];
 
@@ -116,6 +125,16 @@ export function Sidebar() {
               />
             )}
             {tab === 'decorations' && <DecorationsPanel />}
+            {tab === 'story' && (
+              <>
+                <ThingGrid
+                  tab="story"
+                  intro="Signs, notes, computers and artifacts. Click one, then click the map. Wall signs and wall computers go beside a wall, like switches."
+                />
+                <StoryPanel />
+              </>
+            )}
+            {tab === 'campaigns' && <CampaignsPanel />}
             {tab === 'library' && <LibraryPanel />}
           </div>
         </div>
@@ -208,7 +227,8 @@ function MapsPanel() {
       <button className="btn btn-block" data-testid="add-map" onClick={() => store.openDialog({ kind: 'new-map' })}>
         <Plus size={15} /> Add map
       </button>
-      <p className="panel-note">Double-click a map to rename it. Right-click for more.</p>
+      <ImportPartsButton label="Bring in maps from another project…" testId="import-maps" />
+      <p className="panel-note">Double-click a map to rename it. Right-click for more. Put maps in order for your game in the Episodes &amp; campaigns tab.</p>
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
     </div>
   );
@@ -357,7 +377,7 @@ function TextureGrid({
 
 // ---------------------------------------------------------------- weapons and objects
 
-function ThingGrid({ tab, intro, children }: { tab: 'weapons' | 'objects' | 'enemies'; intro: string; children?: ReactNode }) {
+function ThingGrid({ tab, intro, children }: { tab: 'weapons' | 'objects' | 'enemies' | 'story'; intro: string; children?: ReactNode }) {
   const current = useEditor((s) => s.brush.thing);
   const tool = useEditor((s) => s.tool);
   return (
@@ -384,7 +404,11 @@ function ThingGrid({ tab, intro, children }: { tab: 'weapons' | 'objects' | 'ene
             }}
           >
             <span className="thing-card-pic">
-              <SpriteThumb id={t.sprite} size={64} />
+              {t.sprite ? (
+                <SpriteThumb id={t.sprite} size={64} />
+              ) : (
+                <SignPreview style={SIGN_TEMPLATES[0].style} post={t.type === 'sign_post'} image={null} width={64} />
+              )}
             </span>
             <span className="thing-card-text">
               <span className="thing-card-name">{t.name}</span>

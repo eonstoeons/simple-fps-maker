@@ -17,6 +17,8 @@ import {
   placeDoor,
   placeThing,
   removeDoor,
+  placeWindow,
+  removeWindow,
   removeThings,
   roomRegion,
   setThingProps,
@@ -101,6 +103,19 @@ export const commands = {
   door(pos: CellPos): boolean {
     return store.editFloor('Place door', (l) => placeDoor(l, pos, doorOptions()));
   },
+  /** Cut a window into the wall at pos (or fill a window there back in). */
+  window(pos: CellPos): boolean {
+    const floor = store.floor;
+    const cell = floor && cellAt(floor, pos.x, pos.y);
+    if (!floor || !cell) return false;
+    if (cell.kind === 'floor' && cell.window) return store.editFloor('Fill in window', (l) => removeWindow(l, pos));
+    const next = placeWindow(floor, pos, s().options.windowSize);
+    if (typeof next === 'string') {
+      store.log('info', next, true);
+      return false;
+    }
+    return store.editFloor('Cut window', () => next);
+  },
   removeDoor(pos: CellPos): boolean {
     return store.editFloor('Remove door', (l) => removeDoor(l, pos));
   },
@@ -123,7 +138,7 @@ export const commands = {
     const level = store.level;
     const cell = floor && cellAt(floor, pos.x, pos.y);
     if (!cell || !floor || !level) return false;
-    if (cell.kind !== 'floor' || cell.floor === OPEN) {
+    if (cell.kind !== 'floor' || cell.floor === OPEN || cell.window) {
       store.log('info', 'Objects go on open floor: click inside a room.', true);
       return false;
     }
@@ -209,8 +224,7 @@ export const commands = {
     const { selection } = s();
     if (!level) return false;
     let changed = false;
-    if (selection.cells.length)
-      changed = store.editFloor('Erase', (l) => paintCells(l, indicesToPositions(l, selection.cells), { mode: 'erase' }));
+    if (selection.cells.length) changed = store.editFloor('Erase', (l) => paintCells(l, indicesToPositions(l, selection.cells), { mode: 'erase' }));
     if (selection.things.length) changed = store.editFloor('Delete object', (l) => removeThings(l, selection.things)) || changed;
     store.clearSelection();
     return changed;
@@ -257,8 +271,7 @@ export const commands = {
     const { selection } = s();
     const level = store.floor;
     if (!level) return false;
-    if (door === null)
-      return store.editFloor('Remove door', (l) => updateCells(l, selection.cells, (c) => (c.door ? { ...c, door: null } : c)));
+    if (door === null) return store.editFloor('Remove door', (l) => updateCells(l, selection.cells, (c) => (c.door ? { ...c, door: null } : c)));
     // Turning cells into doors goes through placeDoor so heights are set sensibly.
     return store.editFloor('Change door', (l) => {
       let out = l;
@@ -278,7 +291,7 @@ export const commands = {
     if (t && floor && isWallThing(t.type)) {
       // Switches only turn to face a wall beside them.
       const sides = wallSides(floor, { x: Math.floor(t.x), y: Math.floor(t.y) });
-      if (!sides.includes(((Math.round(angle / 90) * 90) % 360 + 360) % 360)) return false;
+      if (!sides.includes((((Math.round(angle / 90) * 90) % 360) + 360) % 360)) return false;
       angle = Math.round(angle / 90) * 90;
     }
     return store.editFloor(`Turn ${t ? thingInfo(t.type).name.toLowerCase() : 'object'}`, (l) => updateThing(l, id, { angle }));

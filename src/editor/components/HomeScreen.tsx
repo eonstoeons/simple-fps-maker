@@ -62,7 +62,7 @@ export function HomeScreen() {
           <input
             ref={file}
             type="file"
-            accept=".sfm,.zip,.json"
+            accept=".sfm,.zip,.json,.html,.htm,.exe,.sh,.apk"
             hidden
             data-testid="import-input"
             onChange={(e) => {
@@ -73,9 +73,15 @@ export function HomeScreen() {
           />
         </div>
         <ol className="home-steps">
-          <li><b>Draw</b> rooms, corridors and stairs on the grid.</li>
-          <li><b>Paint</b> walls, floors and ceilings with the texture library.</li>
-          <li><b>Save</b> in this browser, and download a backup file any time.</li>
+          <li>
+            <b>Draw</b> rooms, corridors and stairs on the grid.
+          </li>
+          <li>
+            <b>Paint</b> walls, floors and ceilings with the texture library.
+          </li>
+          <li>
+            <b>Save</b> in this browser, and download a backup file any time.
+          </li>
         </ol>
       </div>
 

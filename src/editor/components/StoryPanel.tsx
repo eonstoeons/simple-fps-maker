@@ -1,0 +1,260 @@
+/**
+ * Story tab, under the story objects: this map's introduction, ending,
+ * events and cutscenes, and the project's story sequences and documents.
+ */
+import { BookOpen, Clapperboard, Copy, Film, Plus, Trash2, Zap } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { makeId } from '../../project/ids';
+import { TRIGGERS, newCutscene, newDocument, newEvent, newSequence } from '../../project/story';
+import { store, useEditor } from '../store';
+import { SequencePick } from './storyControls';
+
+function uniqueName(base: string, taken: string[]): string {
+  if (!taken.includes(base)) return base;
+  for (let i = 2; ; i++) if (!taken.includes(`${base} ${i}`)) return `${base} ${i}`;
+}
+
+function StoryList({
+  title,
+  icon,
+  items,
+  empty,
+  testId,
+  onOpen,
+  onNew,
+  onCopy,
+  onDelete,
+  newLabel,
+}: {
+  title: string;
+  icon: ReactNode;
+  items: { id: string; name: string; note?: string }[];
+  empty: string;
+  testId: string;
+  onOpen: (id: string) => void;
+  onNew: () => void;
+  onCopy: (id: string) => void;
+  onDelete: (id: string) => void;
+  newLabel: string;
+}) {
+  return (
+    <section className="story-list" data-testid={testId}>
+      <h3 className="sub-head">
+        {icon} {title}
+      </h3>
+      {items.length === 0 && <p className="panel-note">{empty}</p>}
+      <ul>
+        {items.map((it) => (
+          <li key={it.id} className="story-item">
+            <button className="story-item-name" data-testid={`${testId}-open-${it.id}`} onClick={() => onOpen(it.id)}>
+              <span>{it.name}</span>
+              {it.note && <small>{it.note}</small>}
+            </button>
+            <button className="icon-btn" aria-label={`Copy ${it.name}`} data-tip="Make a copy" onClick={() => onCopy(it.id)}>
+              <Copy size={13} />
+            </button>
+            <button className="icon-btn danger" aria-label={`Delete ${it.name}`} data-tip="Delete (Ctrl+Z brings it back)" onClick={() => onDelete(it.id)}>
+              <Trash2 size={13} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button className="btn btn-small" data-testid={`${testId}-new`} onClick={onNew}>
+        <Plus size={13} /> {newLabel}
+      </button>
+    </section>
+  );
+}
+
+export function StoryPanel() {
+  const project = useEditor((s) => s.project);
+  const level = useEditor((s) => s.project?.levels.find((l) => l.id === s.levelId));
+  if (!project || !level) return null;
+  const ls = level.story;
+  const story = project.story;
+  return (
+    <div className="story-panel">
+      <section className="story-list">
+        <h3 className="sub-head">
+          <Film size={14} /> This map: before and after
+        </h3>
+        <label className="field stacked">
+          <span className="field-label">Story before the map</span>
+          <SequencePick
+            value={ls.intro}
+            testId="story-map-intro"
+            onChange={(v) => store.editLevelStory('Change map introduction', (s) => ({ ...s, intro: v }))}
+          />
+        </label>
+        <label className="field stacked">
+          <span className="field-label">Story when it is finished</span>
+          <SequencePick value={ls.outro} testId="story-map-outro" onChange={(v) => store.editLevelStory('Change map ending', (s) => ({ ...s, outro: v }))} />
+        </label>
+      </section>
+
+      <StoryList
+        title="Events on this map"
+        icon={<Zap size={14} />}
+        testId="story-events"
+        empty="Events make things happen: when the player walks somewhere, picks something up or kills an enemy, show a message, open a door, play a cutscene…"
+        items={ls.events.map((e) => ({
+          id: e.id,
+          name: e.name,
+          note: `${TRIGGERS.find((t) => t.id === e.trigger.kind)?.name ?? ''} · ${e.actions.length} thing${e.actions.length === 1 ? '' : 's'} to do`,
+        }))}
+        newLabel="New event"
+        onOpen={(id) => store.openDialog({ kind: 'story-event', id })}
+        onNew={() => {
+          const ev = newEvent(
+            uniqueName(
+              'Event',
+              ls.events.map((e) => e.name),
+            ),
+            'enter',
+          );
+          if (store.editLevelStory('New event', (s) => ({ ...s, events: [...s.events, ev] }))) store.openDialog({ kind: 'story-event', id: ev.id });
+        }}
+        onCopy={(id) => {
+          const src = ls.events.find((e) => e.id === id);
+          if (src)
+            store.editLevelStory('Copy event', (s) => ({
+              ...s,
+              events: [
+                ...s.events,
+                {
+                  ...structuredClone(src),
+                  id: makeId('evt'),
+                  name: uniqueName(
+                    src.name,
+                    s.events.map((e) => e.name),
+                  ),
+                },
+              ],
+            }));
+        }}
+        onDelete={(id) => store.editLevelStory('Delete event', (s) => ({ ...s, events: s.events.filter((e) => e.id !== id) }))}
+      />
+
+      <StoryList
+        title="Cutscenes on this map"
+        icon={<Clapperboard size={14} />}
+        testId="story-cutscenes"
+        empty="A cutscene moves the camera through the map and makes things happen while the player watches. Start one from an event."
+        items={ls.cutscenes.map((c) => ({ id: c.id, name: c.name, note: `${c.steps.length} step${c.steps.length === 1 ? '' : 's'}` }))}
+        newLabel="New cutscene"
+        onOpen={(id) => store.openDialog({ kind: 'story-cutscene', id })}
+        onNew={() => {
+          const c = newCutscene(
+            uniqueName(
+              'Cutscene',
+              ls.cutscenes.map((x) => x.name),
+            ),
+          );
+          if (store.editLevelStory('New cutscene', (s) => ({ ...s, cutscenes: [...s.cutscenes, c] }))) store.openDialog({ kind: 'story-cutscene', id: c.id });
+        }}
+        onCopy={(id) => {
+          const src = ls.cutscenes.find((c) => c.id === id);
+          if (src)
+            store.editLevelStory('Copy cutscene', (s) => ({
+              ...s,
+              cutscenes: [
+                ...s.cutscenes,
+                {
+                  ...structuredClone(src),
+                  id: makeId('cut'),
+                  name: uniqueName(
+                    src.name,
+                    s.cutscenes.map((c) => c.name),
+                  ),
+                },
+              ],
+            }));
+        }}
+        onDelete={(id) =>
+          store.editLevelStory('Delete cutscene', (s) => ({
+            ...s,
+            cutscenes: s.cutscenes.filter((c) => c.id !== id),
+            events: s.events.map((e) => ({ ...e, actions: e.actions.filter((a) => !(a.do === 'cutscene' && a.id === id)) })),
+          }))
+        }
+      />
+
+      <StoryList
+        title="Story sequences (all maps)"
+        icon={<Film size={14} />}
+        testId="story-seqs"
+        empty="Slides with pictures, text, music and narration: for the opening, between maps, the ending, or from an event."
+        items={story.sequences.map((q) => ({ id: q.id, name: q.name, note: `${q.slides.length} slide${q.slides.length === 1 ? '' : 's'}` }))}
+        newLabel="New story sequence"
+        onOpen={(id) => store.openDialog({ kind: 'story-seq', id })}
+        onNew={() => {
+          const q = newSequence(
+            uniqueName(
+              'Story',
+              story.sequences.map((x) => x.name),
+            ),
+          );
+          if (store.editStory('New story sequence', (s) => ({ ...s, sequences: [...s.sequences, q] }))) store.openDialog({ kind: 'story-seq', id: q.id });
+        }}
+        onCopy={(id) => {
+          const src = story.sequences.find((q) => q.id === id);
+          if (src)
+            store.editStory('Copy story sequence', (s) => ({
+              ...s,
+              sequences: [
+                ...s.sequences,
+                {
+                  ...structuredClone(src),
+                  id: makeId('seq'),
+                  name: uniqueName(
+                    src.name,
+                    s.sequences.map((q) => q.name),
+                  ),
+                  slides: src.slides.map((sl) => ({ ...sl, id: makeId('sld') })),
+                },
+              ],
+            }));
+        }}
+        onDelete={(id) => store.editStory('Delete story sequence', (s) => ({ ...s, sequences: s.sequences.filter((q) => q.id !== id) }))}
+      />
+
+      <StoryList
+        title="Documents (all maps)"
+        icon={<BookOpen size={14} />}
+        testId="story-docs"
+        empty="Notes, journals, letters, reports and computer files. Put a Document or a computer on the map and choose which one it shows."
+        items={story.documents.map((d) => ({ id: d.id, name: d.name, note: d.title || undefined }))}
+        newLabel="New document"
+        onOpen={(id) => store.openDialog({ kind: 'story-doc', id })}
+        onNew={() => {
+          const d = newDocument(
+            uniqueName(
+              'Note',
+              story.documents.map((x) => x.name),
+            ),
+          );
+          if (store.editStory('New document', (s) => ({ ...s, documents: [...s.documents, d] }))) store.openDialog({ kind: 'story-doc', id: d.id });
+        }}
+        onCopy={(id) => {
+          const src = story.documents.find((d) => d.id === id);
+          if (src)
+            store.editStory('Copy document', (s) => ({
+              ...s,
+              documents: [
+                ...s.documents,
+                {
+                  ...structuredClone(src),
+                  id: makeId('doc'),
+                  name: uniqueName(
+                    src.name,
+                    s.documents.map((d) => d.name),
+                  ),
+                },
+              ],
+            }));
+        }}
+        onDelete={(id) => store.editStory('Delete document', (s) => ({ ...s, documents: s.documents.filter((d) => d.id !== id) }))}
+      />
+    </div>
+  );
+}

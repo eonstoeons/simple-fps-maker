@@ -5,7 +5,8 @@
 import { Link2, Settings2, Trash2, Unlink, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { DIFFICULTIES, LIMITS } from '../../project/rules';
-import { isEnemy, isWallThing, thingInfo } from '../../project/things';
+import { isEnemy, isStoryThing, isWallThing, thingInfo } from '../../project/things';
+import { StoryThingProps } from './StoryThingProps';
 import type { EnemySettings, Thing } from '../../project/types';
 import { wallSides } from '../../project/ops';
 import { commands } from '../commands';
@@ -28,13 +29,14 @@ const DIRS = [
 export function ThingBody({ thing }: { thing: Thing }) {
   if (thing.type === 'player_start') return <StartProps thing={thing} />;
   if (isEnemy(thing.type)) return <EnemyProps thing={thing} />;
+  if (isStoryThing(thing.type)) return <StoryThingProps thing={thing} />;
   if (isWallThing(thing.type)) return <SwitchProps thing={thing} />;
   if (thing.type === 'exit') return <ExitProps thing={thing} />;
   if (thing.type === 'decoration') return <DecorationProps thing={thing} />;
   return <PickupProps thing={thing} />;
 }
 
-function Compass({ thing, hint }: { thing: Thing; hint: string }) {
+export function Compass({ thing, hint }: { thing: Thing; hint: string }) {
   return (
     <Field label="Facing" hint={hint}>
       <div className="compass" data-testid="compass">
@@ -55,7 +57,7 @@ function Compass({ thing, hint }: { thing: Thing; hint: string }) {
   );
 }
 
-function Position({ thing }: { thing: Thing }) {
+export function Position({ thing }: { thing: Thing }) {
   return (
     <Field label="Position" hint="Drag it with the Select tool to move it.">
       <span className="prop-readout" data-testid="prop-thing-pos">
@@ -65,7 +67,7 @@ function Position({ thing }: { thing: Thing }) {
   );
 }
 
-function DeleteButton({ thing }: { thing: Thing }) {
+export function DeleteButton({ thing }: { thing: Thing }) {
   return (
     <section className="prop-section">
       <button
@@ -82,13 +84,32 @@ function DeleteButton({ thing }: { thing: Thing }) {
   );
 }
 
+/** Hidden objects are left out of the map until an event shows them (an ambush, a reward…). */
+export function HiddenToggle({ thing }: { thing: Thing }) {
+  const hidden = thing.props.hidden === true;
+  return (
+    <Field label="Hidden" plain hint="A hidden object is not in the map at first. An event (Story tab) can show it: enemies appear in a burst of fire.">
+      <Toggle
+        checked={hidden}
+        testId="prop-hidden"
+        label={hidden ? 'Hidden until an event shows it' : 'In the map from the start'}
+        onChange={(v) => commands.setThingProps(thing.id, { hidden: v ? true : undefined }, v ? 'Hide object until an event' : 'Show object from the start')}
+      />
+    </Field>
+  );
+}
+
 /** Tick boxes for the difficulties an object appears on. */
-function AppearsOn({ thing }: { thing: Thing }) {
+export function AppearsOn({ thing }: { thing: Thing }) {
   const levels = useEditor((s) => s.project?.settings.difficulty.levels);
   if (!levels) return null;
   const on = DIFFICULTIES.filter((d) => thing.props[d] !== false);
   return (
-    <Field label="Appears on" stacked hint="Untick a difficulty to leave this object out of the game on it. The Game settings can also thin out enemies and supplies by difficulty.">
+    <Field
+      label="Appears on"
+      stacked
+      hint="Untick a difficulty to leave this object out of the game on it. The Game settings can also thin out enemies and supplies by difficulty."
+    >
       <div className="chip-row" data-testid="prop-appears">
         {DIFFICULTIES.map((d) => {
           const checked = thing.props[d] !== false;
@@ -98,7 +119,9 @@ function AppearsOn({ thing }: { thing: Thing }) {
                 type="checkbox"
                 checked={checked}
                 data-testid={`prop-appears-${d}`}
-                onChange={(e) => commands.setThingProps(thing.id, { [d]: e.target.checked ? undefined : false }, `${e.target.checked ? 'Show' : 'Hide'} on ${levels[d].name}`)}
+                onChange={(e) =>
+                  commands.setThingProps(thing.id, { [d]: e.target.checked ? undefined : false }, `${e.target.checked ? 'Show' : 'Hide'} on ${levels[d].name}`)
+                }
               />
               {levels[d].name}
             </label>
@@ -160,6 +183,7 @@ function PickupProps({ thing }: { thing: Thing }) {
       {!info.key && (
         <section className="prop-section">
           <AppearsOn thing={thing} />
+          <HiddenToggle thing={thing} />
         </section>
       )}
       <DeleteButton thing={thing} />
@@ -213,7 +237,12 @@ function OverrideNumber({
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
         />
         {own !== null && (
-          <button className="icon-btn" aria-label={`Use the game setting (${base})`} data-tip={`Back to the game setting (${base})`} onClick={() => commands.setThingProps(thing.id, { [field]: undefined }, `Reset ${label.toLowerCase()}`)}>
+          <button
+            className="icon-btn"
+            aria-label={`Use the game setting (${base})`}
+            data-tip={`Back to the game setting (${base})`}
+            onClick={() => commands.setThingProps(thing.id, { [field]: undefined }, `Reset ${label.toLowerCase()}`)}
+          >
             <X size={13} />
           </button>
         )}
@@ -250,9 +279,30 @@ function EnemyProps({ thing }: { thing: Thing }) {
         <h3>This {info.name.toLowerCase()}</h3>
         <p className="panel-note">Empty boxes use the numbers in Game settings → Enemies. Difficulty then makes them stronger or weaker.</p>
         <OverrideNumber thing={thing} field="health" label="Health" hint="How much damage it takes to kill." base={base.health} step={1} />
-        <OverrideNumber thing={thing} field="damage" label="Damage" hint="Damage per hit (per bullet for the soldier, per fireball for the demon)." base={base.damage} step={1} />
-        <OverrideNumber thing={thing} field="speed" label="Speed" hint="Map cells per second. The player walks at 3.4 and runs at 5.6." base={base.speed} step={0.1} />
-        <OverrideNumber thing={thing} field="aggression" label="Aggression" hint="0 to 100: how quickly it reacts and how often it attacks." base={base.aggression} step={1} />
+        <OverrideNumber
+          thing={thing}
+          field="damage"
+          label="Damage"
+          hint="Damage per hit (per bullet for the soldier, per fireball for the demon)."
+          base={base.damage}
+          step={1}
+        />
+        <OverrideNumber
+          thing={thing}
+          field="speed"
+          label="Speed"
+          hint="Map cells per second. The player walks at 3.4 and runs at 5.6."
+          base={base.speed}
+          step={0.1}
+        />
+        <OverrideNumber
+          thing={thing}
+          field="aggression"
+          label="Aggression"
+          hint="0 to 100: how quickly it reacts and how often it attacks."
+          base={base.aggression}
+          step={1}
+        />
         <OverrideNumber thing={thing} field="sight" label="Sight" hint="How far it can see the player, in map cells." base={base.sight} step={1} />
         <button className="mini-btn" onClick={() => store.openDialog({ kind: 'game-settings', tab: 'enemies' })}>
           <Settings2 size={13} /> Game settings for all enemies
@@ -260,6 +310,7 @@ function EnemyProps({ thing }: { thing: Thing }) {
       </section>
       <section className="prop-section">
         <AppearsOn thing={thing} />
+        <HiddenToggle thing={thing} />
       </section>
       <DeleteButton thing={thing} />
     </div>
@@ -395,7 +446,14 @@ function DecorationProps({ thing }: { thing: Thing }) {
           </select>
         </Field>
         <Field label="Size" hint="How wide and tall it stands, in map cells (a wall is 1 tall).">
-          <Stepper value={size} min={0.25} max={3} step={0.25} onChange={(v) => commands.setThingProps(thing.id, { size: v === 1 ? undefined : v }, 'Resize decoration')} testId="prop-deco-size" />
+          <Stepper
+            value={size}
+            min={0.25}
+            max={3}
+            step={0.25}
+            onChange={(v) => commands.setThingProps(thing.id, { size: v === 1 ? undefined : v }, 'Resize decoration')}
+            testId="prop-deco-size"
+          />
         </Field>
         <Field plain label="Solid" hint="Players and enemies bump into it instead of walking through.">
           <Toggle
@@ -408,6 +466,7 @@ function DecorationProps({ thing }: { thing: Thing }) {
       </section>
       <section className="prop-section">
         <AppearsOn thing={thing} />
+        <HiddenToggle thing={thing} />
       </section>
       <DeleteButton thing={thing} />
     </div>

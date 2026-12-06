@@ -1,0 +1,296 @@
+/**
+ * Episodes and campaigns.
+ *
+ * An episode is an ordered list of the project's maps, with its own name,
+ * description, pictures, introduction and ending. A campaign is an ordered
+ * list of episodes played as one game, with its title screen, introduction,
+ * ending, difficulty rules and what the player keeps between maps and
+ * between episodes. Maps and episodes are referred to by id, so one map can
+ * be in several episodes and one episode in several campaigns without copies.
+ *
+ * `makePlan` turns "what to play" (a campaign, an episode, one map, or all the
+ * maps in order) into the list the game goes through.
+ */
+import { makeId } from './ids';
+import { DIFFICULTIES } from './rules';
+import type { Difficulty, Project } from './types';
+
+export interface Episode {
+  id: string;
+  name: string;
+  description: string;
+  /** Map ids, in play order. */
+  levels: string[];
+  /** Small picture for menus (own picture asset id). */
+  cover: string | null;
+  /** Full-screen picture behind the episode's title card. */
+  titleImage: string | null;
+  /** Story sequence before the first map. */
+  intro: string | null;
+  /** Story sequence after the last map. */
+  ending: string | null;
+  /** Difficulty to start on when this episode is played on its own (null: the game's default). */
+  difficulty: Difficulty | null;
+}
+
+/** What the player keeps when going on. */
+export interface CarryRules {
+  health: boolean;
+  ammo: boolean;
+  weapons: boolean;
+}
+
+export interface CampaignDifficulty {
+  /** Players pick a difficulty when they start (otherwise everyone gets `default`). */
+  choose: boolean;
+  default: Difficulty;
+  /** Players may pick again at the start of each episode. */
+  changeBetweenEpisodes: boolean;
+}
+
+export interface Campaign {
+  id: string;
+  name: string;
+  description: string;
+  /** Episode ids, in play order. */
+  episodes: string[];
+  cover: string | null;
+  /** Picture behind the campaign's title screen. */
+  titleImage: string | null;
+  /** Music on the title screen. */
+  titleMusic: string | null;
+  intro: string | null;
+  ending: string | null;
+  difficulty: CampaignDifficulty;
+  /** Kept from one map to the next inside an episode. */
+  carryMaps: CarryRules;
+  /** Kept from the end of one episode into the next. */
+  carryEpisodes: CarryRules;
+  /** Show each episode's title card before it starts. */
+  titleCards: boolean;
+  /** Show the score (enemies, items, time) at the end of each map and episode. */
+  stats: boolean;
+  /** The end-of-episode screen shows what comes next. */
+  preview: boolean;
+  /** Music on title cards and completion screens. */
+  transitionMusic: string | null;
+}
+
+export const KEEP_ALL: CarryRules = { health: true, ammo: true, weapons: true };
+export const KEEP_NONE: CarryRules = { health: false, ammo: false, weapons: false };
+
+export function newEpisode(name: string, levels: string[] = []): Episode {
+  return { id: makeId('eps'), name, description: '', levels, cover: null, titleImage: null, intro: null, ending: null, difficulty: null };
+}
+
+export function newCampaign(name: string, episodes: string[] = [], difficulty: Difficulty = 'medium'): Campaign {
+  return {
+    id: makeId('cmp'),
+    name,
+    description: '',
+    episodes,
+    cover: null,
+    titleImage: null,
+    titleMusic: null,
+    intro: null,
+    ending: null,
+    difficulty: { choose: true, default: difficulty, changeBetweenEpisodes: false },
+    carryMaps: { ...KEEP_ALL },
+    carryEpisodes: { ...KEEP_NONE },
+    titleCards: true,
+    stats: true,
+    preview: true,
+    transitionMusic: null,
+  };
+}
+
+// ---------------------------------------------------------------- what to play
+
+/** What a playtest or an exported game plays. */
+export type PlayTarget = { kind: 'maps' } | { kind: 'map'; id: string } | { kind: 'episode'; id: string } | { kind: 'campaign'; id: string };
+
+export function targetKey(t: PlayTarget): string {
+  return t.kind === 'maps' ? 'maps' : `${t.kind}:${t.id}`;
+}
+
+export function parseTarget(key: unknown): PlayTarget {
+  if (typeof key !== 'string') return { kind: 'maps' };
+  const m = /^(map|episode|campaign):(.+)$/.exec(key);
+  return m ? ({ kind: m[1], id: m[2] } as PlayTarget) : { kind: 'maps' };
+}
+
+export interface PlanEpisode {
+  /** The episode, or null for a plain list of maps. */
+  episode: Episode | null;
+  name: string;
+  levels: string[];
+}
+
+export interface GamePlan {
+  title: string;
+  campaign: Campaign | null;
+  episodes: PlanEpisode[];
+  difficulty: CampaignDifficulty;
+  carryMaps: CarryRules;
+  carryEpisodes: CarryRules;
+  titleCards: boolean;
+  stats: boolean;
+  preview: boolean;
+}
+
+/** The maps in play order when there are no episodes: the start map first, then the rest as listed. */
+export function mapsInOrder(project: Project): string[] {
+  const ids = project.levels.map((l) => l.id);
+  const start = ids.indexOf(project.settings.startLevelId);
+  return start > 0 ? [...ids.slice(start), ...ids.slice(0, start)] : ids;
+}
+
+export function makePlan(project: Project, target: PlayTarget): GamePlan {
+  const s = project.settings;
+  const base: Omit<GamePlan, 'episodes' | 'title'> = {
+    campaign: null,
+    difficulty: { choose: s.difficulty.playerChooses, default: s.difficulty.default, changeBetweenEpisodes: false },
+    carryMaps: { ...KEEP_ALL },
+    carryEpisodes: { ...KEEP_NONE },
+    titleCards: true,
+    stats: true,
+    preview: true,
+  };
+  const known = new Set(project.levels.map((l) => l.id));
+  const levelsOf = (e: Episode) => e.levels.filter((id) => known.has(id));
+  if (target.kind === 'campaign') {
+    const c = project.campaigns.find((x) => x.id === target.id);
+    if (c) {
+      const episodes = c.episodes
+        .map((id) => project.episodes.find((e) => e.id === id))
+        .filter((e): e is Episode => !!e)
+        .map((e) => ({ episode: e, name: e.name, levels: levelsOf(e) }))
+        .filter((e) => e.levels.length > 0);
+      return {
+        ...base,
+        title: c.name,
+        campaign: c,
+        episodes,
+        difficulty: { ...c.difficulty },
+        carryMaps: { ...c.carryMaps },
+        carryEpisodes: { ...c.carryEpisodes },
+        titleCards: c.titleCards,
+        stats: c.stats,
+        preview: c.preview,
+      };
+    }
+  }
+  if (target.kind === 'episode') {
+    const e = project.episodes.find((x) => x.id === target.id);
+    if (e)
+      return {
+        ...base,
+        title: e.name,
+        difficulty: { ...base.difficulty, default: e.difficulty ?? base.difficulty.default },
+        episodes: levelsOf(e).length ? [{ episode: e, name: e.name, levels: levelsOf(e) }] : [],
+      };
+  }
+  if (target.kind === 'map' && known.has(target.id)) {
+    const l = project.levels.find((x) => x.id === target.id)!;
+    return { ...base, title: l.name, episodes: [{ episode: null, name: l.name, levels: [l.id] }] };
+  }
+  return { ...base, title: s.title || project.name, episodes: [{ episode: null, name: s.title || project.name, levels: mapsInOrder(project) }] };
+}
+
+/** Where the player is in a plan. */
+export interface PlanPos {
+  episode: number;
+  level: number;
+}
+
+/** The next place after finishing the map at `pos`, or null when the game is over. */
+export function nextPos(plan: GamePlan, pos: PlanPos): { pos: PlanPos; newEpisode: boolean } | null {
+  const ep = plan.episodes[pos.episode];
+  if (!ep) return null;
+  if (pos.level + 1 < ep.levels.length) return { pos: { episode: pos.episode, level: pos.level + 1 }, newEpisode: false };
+  if (pos.episode + 1 < plan.episodes.length) return { pos: { episode: pos.episode + 1, level: 0 }, newEpisode: true };
+  return null;
+}
+
+export function levelAt(plan: GamePlan, pos: PlanPos): string | null {
+  return plan.episodes[pos.episode]?.levels[pos.level] ?? null;
+}
+
+// ---------------------------------------------------------------- reading from files
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+const text = (v: unknown, max: number, d = '') => (typeof v === 'string' ? v.slice(0, max) : d);
+const idList = (v: unknown, ok: (id: string) => boolean) => {
+  if (!Array.isArray(v)) return [];
+  return v.filter((x): x is string => typeof x === 'string' && ok(x)).slice(0, 500);
+};
+const carry = (v: unknown, d: CarryRules): CarryRules => {
+  const r = isObj(v) ? v : {};
+  return {
+    health: typeof r.health === 'boolean' ? r.health : d.health,
+    ammo: typeof r.ammo === 'boolean' ? r.ammo : d.ammo,
+    weapons: typeof r.weapons === 'boolean' ? r.weapons : d.weapons,
+  };
+};
+const diff = (v: unknown): Difficulty | null => (DIFFICULTIES.includes(v as Difficulty) ? (v as Difficulty) : null);
+
+export type Refs = {
+  picture: (v: unknown) => string | null;
+  sound: (v: unknown) => string | null;
+  sequence: (v: unknown) => string | null;
+};
+
+export function normalizeEpisodes(raw: unknown, levelIds: Set<string>, refs: Refs): Episode[] {
+  const out: Episode[] = [];
+  const used = new Set<string>();
+  for (const r of Array.isArray(raw) ? raw.slice(0, 200) : []) {
+    if (!isObj(r)) continue;
+    let id = typeof r.id === 'string' && r.id ? r.id : '';
+    if (!id || used.has(id)) id = makeId('eps');
+    used.add(id);
+    out.push({
+      id,
+      name: text(r.name, 80, 'Episode') || 'Episode',
+      description: text(r.description, 2000),
+      levels: idList(r.levels, (x) => levelIds.has(x)),
+      cover: refs.picture(r.cover),
+      titleImage: refs.picture(r.titleImage),
+      intro: refs.sequence(r.intro),
+      ending: refs.sequence(r.ending),
+      difficulty: diff(r.difficulty),
+    });
+  }
+  return out;
+}
+
+export function normalizeCampaigns(raw: unknown, episodeIds: Set<string>, refs: Refs, defaultDifficulty: Difficulty): Campaign[] {
+  const out: Campaign[] = [];
+  const used = new Set<string>();
+  for (const r of Array.isArray(raw) ? raw.slice(0, 100) : []) {
+    if (!isObj(r)) continue;
+    let id = typeof r.id === 'string' && r.id ? r.id : '';
+    if (!id || used.has(id)) id = makeId('cmp');
+    used.add(id);
+    const d = isObj(r.difficulty) ? r.difficulty : {};
+    out.push({
+      id,
+      name: text(r.name, 80, 'Campaign') || 'Campaign',
+      description: text(r.description, 2000),
+      episodes: idList(r.episodes, (x) => episodeIds.has(x)),
+      cover: refs.picture(r.cover),
+      titleImage: refs.picture(r.titleImage),
+      titleMusic: refs.sound(r.titleMusic),
+      intro: refs.sequence(r.intro),
+      ending: refs.sequence(r.ending),
+      difficulty: { choose: d.choose !== false, default: diff(d.default) ?? defaultDifficulty, changeBetweenEpisodes: d.changeBetweenEpisodes === true },
+      carryMaps: carry(r.carryMaps, KEEP_ALL),
+      carryEpisodes: carry(r.carryEpisodes, KEEP_NONE),
+      titleCards: r.titleCards !== false,
+      stats: r.stats !== false,
+      preview: r.preview !== false,
+      transitionMusic: refs.sound(r.transitionMusic),
+    });
+  }
+  return out;
+}

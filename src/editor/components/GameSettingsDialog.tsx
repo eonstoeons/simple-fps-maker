@@ -26,8 +26,9 @@ import { Modal } from './Dialogs';
 import { Segmented, Toggle } from './controls';
 import { SpriteThumb } from './SpriteThumb';
 import { LooksTab, SoundsTab } from './GameMediaTabs';
+import { TouchTab } from './TouchTab';
 
-type Tab = 'difficulty' | 'weapons' | 'enemies' | 'player' | 'sounds' | 'looks';
+type Tab = 'difficulty' | 'weapons' | 'enemies' | 'player' | 'sounds' | 'looks' | 'touch';
 
 /** A number box that keeps its text while typing and saves on Enter or leaving it. */
 function NumBox({
@@ -81,13 +82,37 @@ const DIFF_ROWS: { key: keyof DifficultyRules; label: string; hint: string; suff
   { key: 'enemySpeed', label: 'Enemy speed', hint: 'How fast enemies move.', suffix: '%', lim: LIMITS.percent },
   { key: 'enemyAggression', label: 'Enemy aggression', hint: 'How quickly enemies react and how often they attack.', suffix: '%', lim: LIMITS.percent },
   { key: 'enemySight', label: 'Enemy sight', hint: 'How far enemies can see the player.', suffix: '%', lim: LIMITS.percent },
-  { key: 'enemyCount', label: 'Enemies that appear', hint: 'Share of the enemies you placed that are in the game. Which ones are left out is always the same.', suffix: '%', lim: LIMITS.enemyCount },
-  { key: 'playerDamage', label: 'Damage the player takes', hint: 'From everything: enemies, fireballs and the player\'s own rockets.', suffix: '%', lim: LIMITS.percent },
-  { key: 'startHealth', label: 'Starting health', hint: 'Health at the start of the game (health packs fill up to 100).', suffix: 'hp', lim: LIMITS.startHealth },
+  {
+    key: 'enemyCount',
+    label: 'Enemies that appear',
+    hint: 'Share of the enemies you placed that are in the game. Which ones are left out is always the same.',
+    suffix: '%',
+    lim: LIMITS.enemyCount,
+  },
+  {
+    key: 'playerDamage',
+    label: 'Damage the player takes',
+    hint: "From everything: enemies, fireballs and the player's own rockets.",
+    suffix: '%',
+    lim: LIMITS.percent,
+  },
+  {
+    key: 'startHealth',
+    label: 'Starting health',
+    hint: 'Health at the start of the game (health packs fill up to 100).',
+    suffix: 'hp',
+    lim: LIMITS.startHealth,
+  },
   { key: 'startAmmo', label: 'Starting ammo', hint: 'Of the starting ammunition set on the Player tab.', suffix: '%', lim: LIMITS.percent },
   { key: 'healthPickups', label: 'Health pack strength', hint: 'How much each health pack heals (normally 25).', suffix: '%', lim: LIMITS.percent },
   { key: 'ammoPickups', label: 'Ammo pickup size', hint: 'How much ammunition each ammo pickup and weapon pickup gives.', suffix: '%', lim: LIMITS.percent },
-  { key: 'pickupCount', label: 'Supplies that appear', hint: 'Share of the health packs, armor and ammo you placed that are in the game.', suffix: '%', lim: LIMITS.pickupCount },
+  {
+    key: 'pickupCount',
+    label: 'Supplies that appear',
+    hint: 'Share of the health packs, armor and ammo you placed that are in the game.',
+    suffix: '%',
+    lim: LIMITS.pickupCount,
+  },
 ];
 
 export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
@@ -126,6 +151,7 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
           { value: 'player', label: 'Player' },
           { value: 'sounds', label: 'Sounds' },
           { value: 'looks', label: 'Looks' },
+          { value: 'touch', label: 'Phone controls' },
         ]}
         onChange={setTab}
       />
@@ -144,7 +170,9 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
           <div className="gs-row">
             <Toggle
               checked={settings.difficulty.playerChooses}
-              onChange={(on) => update(on ? 'Let players choose difficulty' : 'Fix the difficulty', (s) => ({ ...s, difficulty: { ...s.difficulty, playerChooses: on } }))}
+              onChange={(on) =>
+                update(on ? 'Let players choose difficulty' : 'Fix the difficulty', (s) => ({ ...s, difficulty: { ...s.difficulty, playerChooses: on } }))
+              }
               label="Players choose the difficulty when they start"
               testId="gs-player-chooses"
             />
@@ -157,7 +185,12 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
           <hr className="gs-rule" />
           <div className="gs-row">
             <span className="gs-label">Edit</span>
-            <Segmented value={diff} testId="gs-edit-difficulty" options={DIFFICULTIES.map((d) => ({ value: d, label: settings.difficulty.levels[d].name }))} onChange={setDiff} />
+            <Segmented
+              value={diff}
+              testId="gs-edit-difficulty"
+              options={DIFFICULTIES.map((d) => ({ value: d, label: settings.difficulty.levels[d].name }))}
+              onChange={setDiff}
+            />
           </div>
           <div className="gs-grid">
             <label className="gs-field wide">
@@ -168,7 +201,9 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
                 key={`${diff}-name-${lv.name}`}
                 maxLength={40}
                 data-testid="gs-diff-name"
-                onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== lv.name && setLevel(diff, { name: e.target.value.trim() }, 'Rename difficulty')}
+                onBlur={(e) =>
+                  e.target.value.trim() && e.target.value.trim() !== lv.name && setLevel(diff, { name: e.target.value.trim() }, 'Rename difficulty')
+                }
                 onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
               />
             </label>
@@ -198,11 +233,7 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
               </label>
             ))}
           </div>
-          <button
-            className="mini-btn"
-            data-testid="gs-diff-reset"
-            onClick={() => setLevel(diff, { ...DEFAULT_DIFFICULTY_LEVELS[diff] }, `Reset ${lv.name}`)}
-          >
+          <button className="mini-btn" data-testid="gs-diff-reset" onClick={() => setLevel(diff, { ...DEFAULT_DIFFICULTY_LEVELS[diff] }, `Reset ${lv.name}`)}>
             <RotateCcw size={13} /> Reset {lv.name} to the usual numbers
           </button>
         </div>
@@ -239,22 +270,63 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
                       <small>{WEAPON_AMMO[w] ? `uses ${AMMO_NAMES[WEAPON_AMMO[w]!].toLowerCase()}` : 'no ammo'}</small>
                     </th>
                     <td>
-                      <NumBox value={ws.damage} min={LIMITS.weapon.damage[0]} max={LIMITS.weapon.damage[1]} testId={`gs-weapon-${w}-damage`} onChange={(v) => set({ damage: v }, 'damage')} />
+                      <NumBox
+                        value={ws.damage}
+                        min={LIMITS.weapon.damage[0]}
+                        max={LIMITS.weapon.damage[1]}
+                        testId={`gs-weapon-${w}-damage`}
+                        onChange={(v) => set({ damage: v }, 'damage')}
+                      />
                     </td>
                     <td>
-                      <NumBox value={ws.shotsPerSecond} min={LIMITS.weapon.shotsPerSecond[0]} max={LIMITS.weapon.shotsPerSecond[1]} step={0.05} testId={`gs-weapon-${w}-rate`} onChange={(v) => set({ shotsPerSecond: v }, 'fire rate')} />
+                      <NumBox
+                        value={ws.shotsPerSecond}
+                        min={LIMITS.weapon.shotsPerSecond[0]}
+                        max={LIMITS.weapon.shotsPerSecond[1]}
+                        step={0.05}
+                        testId={`gs-weapon-${w}-rate`}
+                        onChange={(v) => set({ shotsPerSecond: v }, 'fire rate')}
+                      />
                     </td>
                     <td>
-                      <NumBox value={ws.magazine} min={LIMITS.weapon.magazine[0]} max={LIMITS.weapon.magazine[1]} disabled={knife} testId={`gs-weapon-${w}-magazine`} onChange={(v) => set({ magazine: v }, 'magazine')} />
+                      <NumBox
+                        value={ws.magazine}
+                        min={LIMITS.weapon.magazine[0]}
+                        max={LIMITS.weapon.magazine[1]}
+                        disabled={knife}
+                        testId={`gs-weapon-${w}-magazine`}
+                        onChange={(v) => set({ magazine: v }, 'magazine')}
+                      />
                     </td>
                     <td>
-                      <NumBox value={ws.reload} min={LIMITS.weapon.reload[0]} max={LIMITS.weapon.reload[1]} step={0.05} suffix="s" disabled={knife} testId={`gs-weapon-${w}-reload`} onChange={(v) => set({ reload: v }, 'reload time')} />
+                      <NumBox
+                        value={ws.reload}
+                        min={LIMITS.weapon.reload[0]}
+                        max={LIMITS.weapon.reload[1]}
+                        step={0.05}
+                        suffix="s"
+                        disabled={knife}
+                        testId={`gs-weapon-${w}-reload`}
+                        onChange={(v) => set({ reload: v }, 'reload time')}
+                      />
                     </td>
                     <td>
-                      <NumBox value={ws.range} min={LIMITS.weapon.range[0]} max={LIMITS.weapon.range[1]} step={0.05} testId={`gs-weapon-${w}-range`} onChange={(v) => set({ range: v }, 'range')} />
+                      <NumBox
+                        value={ws.range}
+                        min={LIMITS.weapon.range[0]}
+                        max={LIMITS.weapon.range[1]}
+                        step={0.05}
+                        testId={`gs-weapon-${w}-range`}
+                        onChange={(v) => set({ range: v }, 'range')}
+                      />
                     </td>
                     <td className="center">
-                      <input type="checkbox" checked={ws.start} data-testid={`gs-weapon-${w}-start`} onChange={(e) => set({ start: e.target.checked }, e.target.checked ? 'at the start' : 'not at the start')} />
+                      <input
+                        type="checkbox"
+                        checked={ws.start}
+                        data-testid={`gs-weapon-${w}-start`}
+                        onChange={(e) => set({ start: e.target.checked }, e.target.checked ? 'at the start' : 'not at the start')}
+                      />
                     </td>
                   </tr>
                 );
@@ -262,7 +334,11 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
             </tbody>
           </table>
           <p className="muted">If no weapon is ticked under "Start with", the player starts with the knife.</p>
-          <button className="mini-btn" data-testid="gs-weapons-reset" onClick={() => update('Reset weapons', (s) => ({ ...s, weapons: structuredClone(DEFAULT_WEAPONS) }))}>
+          <button
+            className="mini-btn"
+            data-testid="gs-weapons-reset"
+            onClick={() => update('Reset weapons', (s) => ({ ...s, weapons: structuredClone(DEFAULT_WEAPONS) }))}
+          >
             <RotateCcw size={13} /> Reset every weapon
           </button>
         </div>
@@ -296,27 +372,65 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
                       </span>
                     </th>
                     <td>
-                      <NumBox value={es.health} min={LIMITS.enemy.health[0]} max={LIMITS.enemy.health[1]} testId={`gs-enemy-${e}-health`} onChange={(v) => set({ health: v }, 'health')} />
+                      <NumBox
+                        value={es.health}
+                        min={LIMITS.enemy.health[0]}
+                        max={LIMITS.enemy.health[1]}
+                        testId={`gs-enemy-${e}-health`}
+                        onChange={(v) => set({ health: v }, 'health')}
+                      />
                     </td>
                     <td>
-                      <NumBox value={es.damage} min={LIMITS.enemy.damage[0]} max={LIMITS.enemy.damage[1]} testId={`gs-enemy-${e}-damage`} onChange={(v) => set({ damage: v }, 'damage')} />
+                      <NumBox
+                        value={es.damage}
+                        min={LIMITS.enemy.damage[0]}
+                        max={LIMITS.enemy.damage[1]}
+                        testId={`gs-enemy-${e}-damage`}
+                        onChange={(v) => set({ damage: v }, 'damage')}
+                      />
                     </td>
                     <td>
-                      <NumBox value={es.speed} min={LIMITS.enemy.speed[0]} max={LIMITS.enemy.speed[1]} step={0.1} testId={`gs-enemy-${e}-speed`} onChange={(v) => set({ speed: v }, 'speed')} />
+                      <NumBox
+                        value={es.speed}
+                        min={LIMITS.enemy.speed[0]}
+                        max={LIMITS.enemy.speed[1]}
+                        step={0.1}
+                        testId={`gs-enemy-${e}-speed`}
+                        onChange={(v) => set({ speed: v }, 'speed')}
+                      />
                     </td>
                     <td>
-                      <NumBox value={es.aggression} min={LIMITS.enemy.aggression[0]} max={LIMITS.enemy.aggression[1]} testId={`gs-enemy-${e}-aggression`} onChange={(v) => set({ aggression: v }, 'aggression')} />
+                      <NumBox
+                        value={es.aggression}
+                        min={LIMITS.enemy.aggression[0]}
+                        max={LIMITS.enemy.aggression[1]}
+                        testId={`gs-enemy-${e}-aggression`}
+                        onChange={(v) => set({ aggression: v }, 'aggression')}
+                      />
                     </td>
                     <td>
-                      <NumBox value={es.sight} min={LIMITS.enemy.sight[0]} max={LIMITS.enemy.sight[1]} testId={`gs-enemy-${e}-sight`} onChange={(v) => set({ sight: v }, 'sight')} />
+                      <NumBox
+                        value={es.sight}
+                        min={LIMITS.enemy.sight[0]}
+                        max={LIMITS.enemy.sight[1]}
+                        testId={`gs-enemy-${e}-sight`}
+                        onChange={(v) => set({ sight: v }, 'sight')}
+                      />
                     </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-          <p className="muted">These are the numbers on Medium; the Difficulty tab makes them stronger or weaker. A placed enemy can have its own numbers too (select it on the map).</p>
-          <button className="mini-btn" data-testid="gs-enemies-reset" onClick={() => update('Reset enemies', (s) => ({ ...s, enemies: structuredClone(DEFAULT_ENEMIES) }))}>
+          <p className="muted">
+            These are the numbers on Medium; the Difficulty tab makes them stronger or weaker. A placed enemy can have its own numbers too (select it on the
+            map).
+          </p>
+          <button
+            className="mini-btn"
+            data-testid="gs-enemies-reset"
+            onClick={() => update('Reset enemies', (s) => ({ ...s, enemies: structuredClone(DEFAULT_ENEMIES) }))}
+          >
             <RotateCcw size={13} /> Reset every enemy
           </button>
         </div>
@@ -324,7 +438,9 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
 
       {tab === 'player' && (
         <div className="gs-body" data-testid="gs-player">
-          <p className="muted">Spare ammunition the player starts the game with (on Medium; the Difficulty tab scales it). Magazines of starting weapons start full.</p>
+          <p className="muted">
+            Spare ammunition the player starts the game with (on Medium; the Difficulty tab scales it). Magazines of starting weapons start full.
+          </p>
           <div className="gs-grid">
             {AMMO_TYPES.map((a) => (
               <label key={a} className="gs-field">
@@ -334,7 +450,9 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
                   min={LIMITS.startAmmo[0]}
                   max={LIMITS.startAmmo[1]}
                   testId={`gs-player-${a}`}
-                  onChange={(v) => update(`Change starting ${AMMO_NAMES[a].toLowerCase()}`, (s) => ({ ...s, player: { startAmmo: { ...s.player.startAmmo, [a]: v } } }))}
+                  onChange={(v) =>
+                    update(`Change starting ${AMMO_NAMES[a].toLowerCase()}`, (s) => ({ ...s, player: { startAmmo: { ...s.player.startAmmo, [a]: v } } }))
+                  }
                 />
               </label>
             ))}
@@ -347,6 +465,7 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
       )}
       {tab === 'sounds' && <SoundsTab settings={settings} />}
       {tab === 'looks' && <LooksTab settings={settings} />}
+      {tab === 'touch' && <TouchTab settings={settings} />}
     </Modal>
   );
 }

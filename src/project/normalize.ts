@@ -13,6 +13,10 @@ import { makeId } from './ids';
 import { maxFloorsFor } from './maps';
 import { clampHeight, normAngle } from './ops';
 import { normalizeRules } from './rules';
+import { normalizeCampaigns, normalizeEpisodes } from './campaign';
+import { normalizeExportSettings } from './exporting';
+import { dropMissingStoryRefs, normalizeLevelStory, normalizeStory, type AssetCheck } from './story';
+import { normalizeTouchSettings } from './touch';
 import { isThingType } from './things';
 import {
   FLOOR_SPACING,
@@ -65,7 +69,7 @@ const ASSET_KINDS: readonly AssetKind[] = ['texture', 'sky', 'sprite', 'sound', 
  * cells but only a few hundred different ones, so this keeps memory small.
  */
 export function cellKey(c: Cell): string {
-  return `${c.kind}|${c.wall}|${c.floor}|${c.ceiling}|${c.floorHeight}|${c.ceilingHeight}|${c.light}|${c.door ? `${c.door.key}|${c.door.texture}|${c.door.remote ? 1 : 0}` : ''}`;
+  return `${c.kind}|${c.wall}|${c.floor}|${c.ceiling}|${c.floorHeight}|${c.ceilingHeight}|${c.light}|${c.door ? `${c.door.key}|${c.door.texture}|${c.door.remote ? 1 : 0}` : ''}${c.window ? '|w' : ''}`;
 }
 
 class CellInterner {
@@ -100,7 +104,7 @@ function normCell(raw: unknown, note: (msg: string) => void): Cell {
     door = { key, texture: str(raw.door.texture, DEFAULT_TEXTURES.door) };
     if (raw.door.remote === true) door.remote = true;
   }
-  return {
+  const cell: Cell = {
     kind,
     wall: str(raw.wall, DEFAULT_TEXTURES.wall),
     floor: str(raw.floor, DEFAULT_TEXTURES.floor),
@@ -110,6 +114,8 @@ function normCell(raw: unknown, note: (msg: string) => void): Cell {
     light: clamp(Math.round(num(raw.light, DEFAULT_LIGHT)), 0, 100),
     door,
   };
+  if (raw.window === true && kind === 'floor' && !door) cell.window = true;
+  return cell;
 }
 
 function normEnvironment(raw: unknown): Environment {
@@ -138,8 +144,7 @@ function normThing(raw: unknown, level: { width: number; height: number }, usedI
   usedIds.add(id);
   const props: Thing['props'] = {};
   if (isObj(raw.props))
-    for (const [k, v] of Object.entries(raw.props))
-      if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') props[k] = v;
+    for (const [k, v] of Object.entries(raw.props)) if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') props[k] = v;
   const thing: Thing = { id, type: raw.type, x, y, angle: normAngle(num(raw.angle, 0)), props };
   if (Array.isArray(raw.links)) {
     const links: Thing['links'] = [];
@@ -195,11 +200,9 @@ function normFloor(
   let badCells = 0;
   let badHeights = 0;
   const note = (what: string) => (what === 'height' ? badHeights++ : badCells++);
-  for (let i = 0; i < count; i++)
-    cells[i] = cellsRaw && i < cellsRaw.length ? intern.get(normCell(cellsRaw[i], note)) : EMPTY_CELL;
+  for (let i = 0; i < count; i++) cells[i] = cellsRaw && i < cellsRaw.length ? intern.get(normCell(cellsRaw[i], note)) : EMPTY_CELL;
   if (!cellsRaw) repairs.push(`${where} was missing its map grid; it starts empty.`);
-  else if (cellsRaw.length !== count)
-    repairs.push(`${where} had ${cellsRaw.length} cells instead of ${count}; the grid was fixed to fit.`);
+  else if (cellsRaw.length !== count) repairs.push(`${where} had ${cellsRaw.length} cells instead of ${count}; the grid was fixed to fit.`);
   if (badCells) repairs.push(`${where}: ${badCells} damaged cell${badCells === 1 ? ' was' : 's were'} cleared.`);
   if (badHeights) repairs.push(`${where}: ${badHeights} ceiling${badHeights === 1 ? ' was' : 's were'} below the floor and were raised.`);
 
@@ -215,16 +218,14 @@ function normFloor(
   return { id, name, elevation, width, height, cells, things };
 }
 
-function normLevel(raw: unknown, index: number, usedIds: Set<string>, repairs: string[]): Level | null {
+function normLevel(raw: unknown, index: number, usedIds: Set<string>, repairs: string[], asset: AssetCheck): Level | null {
   if (!isObj(raw)) {
     repairs.push(`Map ${index + 1} was unreadable and has been left out.`);
     return null;
   }
   const name = str(raw.name, `Map ${index + 1}`);
   // Version 1 maps had one grid; they become a map with one floor.
-  const floorsRaw: Obj[] = Array.isArray(raw.floors)
-    ? raw.floors.filter(isObj)
-    : [{ id: '', name: '', elevation: 0, cells: raw.cells, things: raw.things }];
+  const floorsRaw: Obj[] = Array.isArray(raw.floors) ? raw.floors.filter(isObj) : [{ id: '', name: '', elevation: 0, cells: raw.cells, things: raw.things }];
   if (Array.isArray(raw.floors) && floorsRaw.length < raw.floors.length)
     repairs.push(`"${name}": ${raw.floors.length - floorsRaw.length} unreadable floor(s) were left out.`);
 
@@ -270,7 +271,7 @@ function normLevel(raw: unknown, index: number, usedIds: Set<string>, repairs: s
     }
   if (fixed) repairs.push(`"${name}": the floors were out of order and have been sorted from bottom to top.`);
 
-  return { id, name, width, height, floors: sorted, environment: normEnvironment(raw.environment) };
+  return { id, name, width, height, floors: sorted, environment: normEnvironment(raw.environment), story: normalizeLevelStory(raw.story, asset) };
 }
 
 function normAsset(raw: unknown, usedIds: Set<string>): AssetMeta | null {
@@ -310,27 +311,10 @@ function normAsset(raw: unknown, usedIds: Set<string>): AssetMeta | null {
 export function normalizeProject(raw: unknown): NormalizeResult {
   if (!isObj(raw)) throw new ProjectError('This file does not contain a Simple FPS Maker project.');
   const repairs: string[] = [];
-  if (raw.format !== undefined && raw.format !== PROJECT_FORMAT)
-    throw new ProjectError('This file is not a Simple FPS Maker project.');
-  if (raw.format === undefined && !Array.isArray(raw.levels))
-    throw new ProjectError('This file does not contain a Simple FPS Maker project.');
+  if (raw.format !== undefined && raw.format !== PROJECT_FORMAT) throw new ProjectError('This file is not a Simple FPS Maker project.');
+  if (raw.format === undefined && !Array.isArray(raw.levels)) throw new ProjectError('This file does not contain a Simple FPS Maker project.');
   const version = num(raw.version, PROJECT_VERSION);
-  if (version > PROJECT_VERSION)
-    throw new ProjectError(
-      'This project was made with a newer version of Simple FPS Maker. Update the app to open it.',
-    );
-
-  const usedIds = new Set<string>();
-  const levels: Level[] = [];
-  const levelsRaw = Array.isArray(raw.levels) ? raw.levels : [];
-  levelsRaw.forEach((l, i) => {
-    const lvl = normLevel(l, i, usedIds, repairs);
-    if (lvl) levels.push(lvl);
-  });
-  if (!levels.length) {
-    repairs.push('The project had no readable maps, so an empty map was added.');
-    levels.push(createLevel('Map 1'));
-  }
+  if (version > PROJECT_VERSION) throw new ProjectError('This project was made with a newer version of Simple FPS Maker. Update the app to open it.');
 
   const assets: AssetMeta[] = [];
   const assetIds = new Set<string>();
@@ -340,6 +324,26 @@ export function normalizeProject(raw: unknown): NormalizeResult {
       if (m) assets.push(m);
       else repairs.push('An unreadable imported-asset entry was removed.');
     }
+  const kindOf = new Map(assets.map((a) => [a.id, a.kind]));
+  /** An own picture or sound reference, kept only when it points at an asset of that kind. */
+  const asset: AssetCheck = (v, want) => {
+    if (typeof v !== 'string' || !v) return null;
+    const k = kindOf.get(v);
+    const ok = want === 'picture' ? k === 'texture' || k === 'sprite' || k === 'sky' : k === 'sound' || k === 'music';
+    return ok ? v : null;
+  };
+
+  const usedIds = new Set<string>();
+  const levels: Level[] = [];
+  const levelsRaw = Array.isArray(raw.levels) ? raw.levels : [];
+  levelsRaw.forEach((l, i) => {
+    const lvl = normLevel(l, i, usedIds, repairs, asset);
+    if (lvl) levels.push(lvl);
+  });
+  if (!levels.length) {
+    repairs.push('The project had no readable maps, so an empty map was added.');
+    levels.push(createLevel('Map 1'));
+  }
 
   const name = str(raw.name, 'Untitled Project');
   const settingsRaw = isObj(raw.settings) ? raw.settings : {};
@@ -350,7 +354,6 @@ export function normalizeProject(raw: unknown): NormalizeResult {
   }
   // Own sounds and looks chosen in Game settings must still be in the project.
   const rules = normalizeRules(settingsRaw);
-  const kindOf = new Map(assets.map((a) => [a.id, a.kind]));
   for (const [k, v] of Object.entries(rules.sounds)) {
     const kind = kindOf.get(v!);
     if (kind !== 'sound' && kind !== 'music') delete rules.sounds[k as keyof typeof rules.sounds];
@@ -360,6 +363,16 @@ export function normalizeProject(raw: unknown): NormalizeResult {
     const m = l.environment.music;
     if (m && kindOf.get(m) !== 'sound' && kindOf.get(m) !== 'music') l.environment.music = null;
   }
+  const story = normalizeStory(raw.story, asset);
+  for (const l of levels) dropMissingStoryRefs(l.story, story);
+  const seqIds = new Set(story.sequences.map((q) => q.id));
+  const refs = {
+    picture: (v: unknown) => asset(v, 'picture'),
+    sound: (v: unknown) => asset(v, 'sound'),
+    sequence: (v: unknown) => (typeof v === 'string' && seqIds.has(v) ? v : null),
+  };
+  const episodes = normalizeEpisodes(raw.episodes, new Set(levels.map((l) => l.id)), refs);
+  const campaigns = normalizeCampaigns(raw.campaigns, new Set(episodes.map((e) => e.id)), refs, rules.difficulty.default);
   const now = Date.now();
   const project: Project = {
     format: PROJECT_FORMAT,
@@ -373,9 +386,14 @@ export function normalizeProject(raw: unknown): NormalizeResult {
       startLevelId,
       allowJump: settingsRaw.allowJump !== false,
       ...rules,
+      touch: normalizeTouchSettings(settingsRaw.touch),
+      export: normalizeExportSettings(settingsRaw.export, str(settingsRaw.title, name), refs.picture),
     },
     levels,
     assets,
+    story,
+    episodes,
+    campaigns,
   };
   return { project, repairs };
 }
@@ -417,8 +435,7 @@ export function packCells(cells: readonly Cell[]): { palette: Cell[]; runs: numb
   return { palette, runs };
 }
 
-const packReplacer = (key: string, value: unknown) =>
-  key === 'cells' && Array.isArray(value) ? packCells(value as Cell[]) : value;
+const packReplacer = (key: string, value: unknown) => (key === 'cells' && Array.isArray(value) ? packCells(value as Cell[]) : value);
 
 /** A string that is equal for maps with equal content (cheap even for big maps). */
 export function levelsFingerprint(levels: readonly Level[]): string {

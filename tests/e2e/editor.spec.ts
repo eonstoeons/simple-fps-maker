@@ -93,7 +93,12 @@ test('painting tools, brush strokes as one undo step, fill and eraser', async ({
   await page.keyboard.press(']');
   await page.keyboard.press(']');
   await clickCell(page, 24, 24);
-  for (const [x, y] of [[23, 23], [25, 25], [24, 24]]) expect((await cell(page, x, y))!.kind).toBe('empty');
+  for (const [x, y] of [
+    [23, 23],
+    [25, 25],
+    [24, 24],
+  ])
+    expect((await cell(page, x, y))!.kind).toBe('empty');
   expect((await cell(page, 22, 24))!.kind).toBe('floor');
 });
 
@@ -201,7 +206,7 @@ test('a damaged import is refused with a clear message', async ({ page }, info) 
   const file = info.outputPath('broken.sfm');
   writeFileSync(file, 'this is not a project');
   await page.getByTestId('import-input').setInputFiles(file);
-  await expect(page.getByTestId('notice-dialog')).toContainText(/not a project package|not valid|not a ZIP/i);
+  await expect(page.getByTestId('notice-dialog')).toContainText(/not a project package|not valid|not a ZIP|not a Simple FPS Maker project/i);
 });
 
 test('the single-file build works straight from disk', async ({ browser }) => {

@@ -2,30 +2,9 @@ import type { Project, ThingType } from '../project/types';
 import type { FillLayer } from '../project/ops';
 
 export type ToolId =
-  | 'select'
-  | 'wall'
-  | 'floor'
-  | 'ceiling'
-  | 'erase'
-  | 'room'
-  | 'corridor'
-  | 'fill'
-  | 'door'
-  | 'stairs'
-  | 'start'
-  | 'thing'
-  | 'pick';
+  'select' | 'wall' | 'floor' | 'ceiling' | 'erase' | 'room' | 'corridor' | 'fill' | 'door' | 'window' | 'stairs' | 'start' | 'thing' | 'pick';
 
-export type SidebarTab =
-  | 'maps'
-  | 'walls'
-  | 'floors'
-  | 'ceilings'
-  | 'enemies'
-  | 'weapons'
-  | 'objects'
-  | 'decorations'
-  | 'library';
+export type SidebarTab = 'maps' | 'walls' | 'floors' | 'ceilings' | 'enemies' | 'weapons' | 'objects' | 'decorations' | 'story' | 'campaigns' | 'library';
 
 export type BottomTab = 'problems' | 'activity' | 'info' | 'debug';
 
@@ -55,6 +34,7 @@ export interface ToolOptions {
   stairsDirection: 'up' | 'down' | 'next-floor';
   fillLayer: FillLayer;
   doorKey: 'none' | 'red' | 'blue' | 'yellow';
+  windowSize: 'small' | 'large';
 }
 
 export interface Selection {
@@ -117,7 +97,17 @@ export interface Toast {
 }
 
 export type DialogState =
-  | { kind: 'game-settings'; tab?: 'difficulty' | 'weapons' | 'enemies' | 'player' | 'sounds' | 'looks' }
+  | { kind: 'game-settings'; tab?: 'difficulty' | 'weapons' | 'enemies' | 'player' | 'sounds' | 'looks' | 'touch' }
+  /** Story editors: a document, a story sequence (slides), and the current map's events and cutscenes. */
+  | { kind: 'story-doc'; id: string }
+  | { kind: 'story-seq'; id: string }
+  | { kind: 'story-event'; id: string }
+  | { kind: 'story-cutscene'; id: string }
+  | { kind: 'episode'; id: string }
+  | { kind: 'campaign'; id: string }
+  | { kind: 'export' }
+  /** Take maps, episodes and story from another project or exported game. */
+  | { kind: 'import-parts'; source: import('../project/package').ImportedPackage; fileName: string }
   | {
       kind: 'sprite-sheet';
       /** Edit this sheet of the project's; absent for a new one. */

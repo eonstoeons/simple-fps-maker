@@ -113,8 +113,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, p: DrawParams): void {
   }
 
   const detail = z >= 7;
-  const cellAt = (x: number, y: number): Cell | null =>
-    x < 0 || y < 0 || x >= level.width || y >= level.height ? null : level.cells[y * W + x];
+  const cellAt = (x: number, y: number): Cell | null => (x < 0 || y < 0 || x >= level.width || y >= level.height ? null : level.cells[y * W + x]);
 
   const below = layers.below !== false ? p.below : null;
   const ghostBelow = (x: number, y: number, px: number, py: number, alpha: number) => {
@@ -226,7 +225,8 @@ export function drawMap(ctx: CanvasRenderingContext2D, p: DrawParams): void {
       if (c.kind !== 'floor') continue;
       const px = mx + x * z;
       const py = my + y * z;
-      if (c.door) drawDoor(ctx, p, c, x, y, px, py, z);
+      if (c.window) drawWindow(ctx, p, c, x, y, px, py, z);
+      else if (c.door) drawDoor(ctx, p, c, x, y, px, py, z);
       else if (!layers.ceilings && z >= 12) drawStairArrow(ctx, cellAt, c, x, y, px, py, z);
       if (layers.heights && z >= 16) {
         const text = layers.ceilings ? String(c.ceilingHeight) : String(c.floorHeight);
@@ -243,8 +243,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, p: DrawParams): void {
     const pat = hatch(ctx);
     if (pat) {
       ctx.fillStyle = pat;
-      for (let y = y0; y <= y1; y++)
-        for (let x = x0; x <= x1; x++) if (p.problemCells[y * W + x]) ctx.fillRect(mx + x * z, my + y * z, z, z);
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (p.problemCells[y * W + x]) ctx.fillRect(mx + x * z, my + y * z, z, z);
     }
   }
 
@@ -311,15 +310,7 @@ function drawBorder(ctx: CanvasRenderingContext2D, p: DrawParams): void {
   ctx.strokeRect(Math.round(p.view.x) - 0.5, Math.round(p.view.y) - 0.5, p.level.width * z + 1, p.level.height * z + 1);
 }
 
-function drawTex(
-  ctx: CanvasRenderingContext2D,
-  textures: TextureCache,
-  id: string,
-  px: number,
-  py: number,
-  z: number,
-  detail: boolean,
-): void {
+function drawTex(ctx: CanvasRenderingContext2D, textures: TextureCache, id: string, px: number, py: number, z: number, detail: boolean): void {
   const img = detail ? textures.get(id) : null;
   if (img) {
     // Snap to whole pixels so neighbouring cells meet without seams.
@@ -332,16 +323,7 @@ function drawTex(
   }
 }
 
-function drawDoor(
-  ctx: CanvasRenderingContext2D,
-  p: DrawParams,
-  c: Cell,
-  x: number,
-  y: number,
-  px: number,
-  py: number,
-  z: number,
-): void {
+function drawDoor(ctx: CanvasRenderingContext2D, p: DrawParams, c: Cell, x: number, y: number, px: number, py: number, z: number): void {
   const door = c.door!;
   const axis = doorAxis(p.level, { x, y });
   const img = p.textures.get(door.texture);
@@ -373,6 +355,24 @@ function drawDoor(
     ctx.strokeStyle = '#000';
     ctx.stroke();
   }
+}
+
+/** A window: the wall piece with a pane of glass across it. */
+function drawWindow(ctx: CanvasRenderingContext2D, p: DrawParams, c: Cell, x: number, y: number, px: number, py: number, z: number): void {
+  const img = p.textures.get(c.wall);
+  if (img && z >= 7) ctx.drawImage(img, px, py, z, z);
+  else {
+    ctx.fillStyle = p.textures.avg(c.wall);
+    ctx.fillRect(px, py, z, z);
+  }
+  const axis = doorAxis(p.level, { x, y });
+  const t = Math.max(2, z * 0.22);
+  const r: [number, number, number, number] = axis === 'x' ? [px + (z - t) / 2, py + z * 0.1, t, z * 0.8] : [px + z * 0.1, py + (z - t) / 2, z * 0.8, t];
+  ctx.fillStyle = 'rgba(150, 215, 255, 0.85)';
+  ctx.fillRect(...r);
+  ctx.strokeStyle = 'rgba(0,0,0,0.9)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(r[0] + 0.5, r[1] + 0.5, r[2] - 1, r[3] - 1);
 }
 
 function drawStairArrow(
@@ -676,10 +676,7 @@ function drawGhost(ctx: CanvasRenderingContext2D, p: DrawParams, g: Ghost): void
 /** A small picture of a map for the project browser (PNG data URL). */
 export function drawThumbnail(map: Level, textures: TextureCache, w = 192, h = 128): string | undefined {
   // Show the floor the player starts on (or the ground floor).
-  const level =
-    map.floors.find((f) => f.things.some((t) => t.type === 'player_start')) ??
-    map.floors.find((f) => f.elevation === 0) ??
-    map.floors[0];
+  const level = map.floors.find((f) => f.things.some((t) => t.type === 'player_start')) ?? map.floors.find((f) => f.elevation === 0) ?? map.floors[0];
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;

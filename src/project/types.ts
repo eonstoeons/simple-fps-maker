@@ -11,8 +11,12 @@
  * Heights are whole numbers of "height steps". HEIGHT_STEPS_PER_WALL (8)
  * steps make one standard wall, which is as tall as a cell is wide.
  */
+import type { Campaign, Episode } from './campaign';
+import type { ExportSettings } from './exporting';
 import type { LookId, SoundId, SpriteSheet, TextureAdjust } from './media';
 import type { SkyId } from './skies';
+import type { LevelStory, Story } from './story';
+import type { TouchSettings } from './touch';
 
 export const PROJECT_FORMAT = 'simple-fps-maker/project';
 /** 2: maps hold a stack of floors (was one grid per map in version 1). */
@@ -91,6 +95,12 @@ export interface Cell {
   /** Brightness, 0 (black) to 100 (full). */
   light: number;
   door: Door | null;
+  /**
+   * A window cut into a wall: an open floor cell whose floor is raised to the
+   * sill and whose ceiling is lowered to the top of the window, so it can be
+   * seen and shot through but not walked through. Its wall texture is the frame.
+   */
+  window?: boolean;
 }
 
 export type WeaponId = 'knife' | 'pistol' | 'shotgun' | 'rifle' | 'minigun' | 'rocket';
@@ -120,7 +130,13 @@ export type ThingType =
   | 'switch'
   | 'button'
   | 'exit'
-  | 'decoration';
+  | 'decoration'
+  | 'sign'
+  | 'sign_post'
+  | 'document'
+  | 'artifact'
+  | 'terminal'
+  | 'computer';
 
 /**
  * Things are placed objects. Common `props`:
@@ -129,6 +145,10 @@ export type ThingType =
  *   setting for that enemy) and ambush (waits until it sees the player)
  * - switch, button: exit (true = ends the map instead of working doors)
  * - decoration: art (id of a pixel-art sprite), size (map units), solid
+ * - hidden (boolean): not there until an event shows it (enemies appear with a flash)
+ * - sign, sign_post: template, text, fg, bg, border, font, icon, size, image (see story.ts signStyle)
+ * - document, terminal, computer: doc (a story document id); document: art (its sprite)
+ * - artifact: name, text, detail, art, image, collect, key, sequence, sound (see story.ts artifactInfo)
  */
 export interface Thing {
   id: string;
@@ -190,6 +210,8 @@ export interface Level {
   height: number;
   floors: Floor[];
   environment: Environment;
+  /** Intro and outro sequences, events and cutscenes of this map. */
+  story: LevelStory;
 }
 
 export type AssetKind = 'texture' | 'sky' | 'sprite' | 'sound' | 'music';
@@ -303,6 +325,10 @@ export interface GameSettings {
   sounds: Partial<Record<SoundId, string>>;
   /** The creator's own pictures or sprite sheets for enemies, weapons and objects (sprite asset ids). */
   looks: Partial<Record<LookId, string>>;
+  /** On-screen controls for players on phones and tablets. */
+  touch: TouchSettings;
+  /** What the last export used (what to play, version, app id, icon…). */
+  export: ExportSettings;
 }
 
 /** The parts of the game settings edited in the Game settings window. */
@@ -318,6 +344,10 @@ export interface Project {
   settings: GameSettings;
   levels: Level[];
   assets: AssetMeta[];
+  /** Story sequences and documents, usable on any map. */
+  story: Story;
+  episodes: Episode[];
+  campaigns: Campaign[];
 }
 
 export interface CellPos {

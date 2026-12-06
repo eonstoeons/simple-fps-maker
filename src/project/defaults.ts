@@ -1,5 +1,8 @@
 import { makeId } from './ids';
+import { defaultExportSettings } from './exporting';
 import { defaultRules } from './rules';
+import { emptyLevelStory, emptyStory } from './story';
+import { defaultTouchSettings } from './touch';
 import {
   DEFAULT_CEILING_HEIGHT,
   DEFAULT_FLOOR_HEIGHT,
@@ -8,6 +11,7 @@ import {
   type Cell,
   type Environment,
   type Floor,
+  type GameSettings,
   type Level,
   type Project,
 } from './types';
@@ -78,7 +82,13 @@ export function createLevel(name: string, width = DEFAULT_MAP_SIZE, height = DEF
     height,
     floors: [createFloor(width, height)],
     environment: defaultEnvironment(),
+    story: emptyLevelStory(),
   };
+}
+
+/** Game settings for a new project (also what the game uses when it is given none). */
+export function defaultSettings(title: string, startLevelId: string): GameSettings {
+  return { title, startLevelId, allowJump: true, ...defaultRules(), touch: defaultTouchSettings(), export: defaultExportSettings(title) };
 }
 
 export function createProject(name: string, firstLevel?: Level): Project {
@@ -91,8 +101,11 @@ export function createProject(name: string, firstLevel?: Level): Project {
     name,
     createdAt: now,
     updatedAt: now,
-    settings: { title: name, startLevelId: level.id, allowJump: true, ...defaultRules() },
+    settings: defaultSettings(name, level.id),
     levels: [level],
     assets: [],
+    story: emptyStory(),
+    episodes: [],
+    campaigns: [],
   };
 }

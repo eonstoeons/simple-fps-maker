@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createLevel } from './defaults';
+import { createLevel, defaultSettings } from './defaults';
 import { createRoom, placeDoor, placeThing, setThingProps, toggleLink, updateCells, wallSides } from './ops';
 import { DEFAULT_ENEMIES, DIFFICULTIES, appearsOn, defaultRules, enemyStats, keptByCount, normalizeRules } from './rules';
 import type { GameSettings, Thing } from './types';
 
-const settings = (): GameSettings => ({ title: 't', startLevelId: 'x', allowJump: true, ...defaultRules() });
+const settings = (): GameSettings => defaultSettings('t', 'x');
 const thing = (id: string, props: Thing['props'] = {}): Thing => ({ id, type: 'enemy_zombie', x: 1.5, y: 1.5, angle: 0, props });
 const tex = { wall: 'wall_concrete', floor: 'floor_concrete', ceiling: 'ceil_panels' };
 

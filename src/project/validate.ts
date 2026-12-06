@@ -5,7 +5,7 @@
  * as the game.
  */
 import { allPlayerStarts } from './maps';
-import { isWallThing, thingInfo } from './things';
+import { isSwitch, isWallThing, thingInfo } from './things';
 import { DIFFICULTIES } from './rules';
 import { cellAt, doorAxis, inBounds, wallSides } from './ops';
 import { SPAN_PIT, buildSpace, cellSpan, reachableSpans, spanAt, type Space } from './space';
@@ -137,9 +137,11 @@ export function progressReach(level: Level, space: Space, start: number): Progre
     for (const t of floor.things) {
       const span = cellSpan(space, f, Math.floor(t.x), Math.floor(t.y));
       if (span < 0) continue;
-      const key = thingInfo(t.type).key;
+      const k = t.props.key;
+      const key =
+        thingInfo(t.type).key ?? (t.type === 'artifact' && t.props.collect !== false && (k === 'red' || k === 'blue' || k === 'yellow') ? k : undefined);
       if (key) keys.push({ span, color: key });
-      if (isWallThing(t.type) && t.links?.length) switches.push({ span, f, links: t.links });
+      if (isSwitch(t.type) && t.links?.length) switches.push({ span, f, links: t.links });
     }
   });
   const have = new Set<KeyColor>();
@@ -244,7 +246,7 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
       const unreached = new Uint8Array(floor.cells.length);
       let any = false;
       floor.cells.forEach((c, i) => {
-        if (c.kind === 'floor' && c.floor !== OPEN && !reach[f][i]) {
+        if (c.kind === 'floor' && c.floor !== OPEN && !c.window && !reach[f][i]) {
           unreached[i] = 1;
           any = true;
         }
@@ -308,7 +310,7 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
   let exitReached = false;
   const switchedDoors = new Set<string>();
   level.floors.forEach((floor, f) => {
-    for (const t of floor.things) if (isWallThing(t.type)) for (const l of t.links ?? []) switchedDoors.add(`${f}:${l.x}:${l.y}`);
+    for (const t of floor.things) if (isSwitch(t.type)) for (const l of t.links ?? []) switchedDoors.add(`${f}:${l.x}:${l.y}`);
   });
   level.floors.forEach((floor, f) => {
     for (const t of floor.things) {
@@ -327,7 +329,7 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
           cells: [i],
         });
       }
-      const exitSwitch = isWallThing(t.type) && t.props.exit === true;
+      const exitSwitch = isSwitch(t.type) && t.props.exit === true;
       if (t.type === 'exit' || exitSwitch) {
         exits++;
         if (!progress || (span >= 0 && progress.reach[span])) exitReached = true;
@@ -339,11 +341,12 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
           floorId: floor.id,
           severity: 'warning',
           message: `A ${name}${on(floor)} is not beside a wall.`,
-          hint: 'Switches and buttons hang on a wall. Move it next to one with the Select tool.',
+          hint: 'Switches, buttons, wall signs and wall computers hang on a wall. Move it next to one with the Select tool.',
           at: p,
           cells: [i],
         });
       }
+      if (!isSwitch(t.type)) continue;
       const links = t.links ?? [];
       if (!links.length && !exitSwitch) {
         add({
@@ -388,10 +391,12 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
       if (!progress) return;
       const span = cellSpan(space, f, p.x, p.y);
       // Only doors the player can walk up to: the others are already reported as unreachable areas.
-      const near = span >= 0 && N4.some(([dx, dy]) => {
-        const n = cellSpan(space, f, p.x + dx, p.y + dy);
-        return n >= 0 && progress.reach[n];
-      });
+      const near =
+        span >= 0 &&
+        N4.some(([dx, dy]) => {
+          const n = cellSpan(space, f, p.x + dx, p.y + dy);
+          return n >= 0 && progress.reach[n];
+        });
       if (!near || progress.opened.has(id)) return;
       if (c.door.remote) {
         add({

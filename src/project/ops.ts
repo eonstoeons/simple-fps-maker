@@ -61,8 +61,8 @@ export function cellsEqual(a: Cell, b: Cell): boolean {
     a.floorHeight === b.floorHeight &&
     a.ceilingHeight === b.ceilingHeight &&
     a.light === b.light &&
-    (a.door === b.door ||
-      (!!a.door && !!b.door && a.door.key === b.door.key && a.door.texture === b.door.texture && !!a.door.remote === !!b.door.remote))
+    (a.door === b.door || (!!a.door && !!b.door && a.door.key === b.door.key && a.door.texture === b.door.texture && !!a.door.remote === !!b.door.remote)) &&
+    !!a.window === !!b.window
   );
 }
 
@@ -77,8 +77,7 @@ export function brushFootprint(pos: CellPos, size: number): CellPos[] {
   const s = Math.max(1, Math.round(size));
   const start = -Math.floor((s - 1) / 2);
   const out: CellPos[] = [];
-  for (let dy = 0; dy < s; dy++)
-    for (let dx = 0; dx < s; dx++) out.push({ x: pos.x + start + dx, y: pos.y + start + dy });
+  for (let dy = 0; dy < s; dy++) for (let dx = 0; dx < s; dx++) out.push({ x: pos.x + start + dx, y: pos.y + start + dy });
   return out;
 }
 
@@ -295,8 +294,7 @@ export function createCorridor(floor: Floor, a: CellPos, b: CellPos, o: Corridor
   const width = Math.max(1, Math.min(4, Math.round(o.width)));
   const path = corridorPath(a, b, o.bend);
   const carved = new Map<number, CellPos>();
-  for (const p of path)
-    for (const q of brushFootprint(p, width)) if (inBounds(floor, q.x, q.y)) carved.set(cellIndex(floor, q.x, q.y), q);
+  for (const p of path) for (const q of brushFootprint(p, width)) if (inBounds(floor, q.x, q.y)) carved.set(cellIndex(floor, q.x, q.y), q);
 
   const startCell = cellAt(floor, a.x, a.y);
   const endCell = cellAt(floor, b.x, b.y);
@@ -364,8 +362,7 @@ export function planStairs(floor: Floor, a: CellPos, b: CellPos, o: StairsOption
   const baseCeiling = ref ? ref.ceilingHeight : startHeight + HEIGHT_STEPS_PER_WALL;
   const target = o.targetHeight;
   const stepH = target !== undefined ? (target < startHeight ? -rise : rise) : o.direction === 'down' ? -rise : rise;
-  const steps =
-    target !== undefined ? Math.max(1, Math.ceil(Math.abs(target - startHeight) / rise)) : Math.abs(delta) + 1;
+  const steps = target !== undefined ? Math.max(1, Math.ceil(Math.abs(target - startHeight) / rise)) : Math.abs(delta) + 1;
 
   const first = -Math.floor((width - 1) / 2);
   const cells: StairsPlan['cells'] = [];
@@ -422,8 +419,10 @@ export interface DoorOptions {
  * most one standard wall tall.
  */
 export function placeDoor(grid: Floor, pos: CellPos, o: DoorOptions): Floor {
-  const cell = cellAt(grid, pos.x, pos.y);
-  if (!cell) return grid;
+  const found = cellAt(grid, pos.x, pos.y);
+  if (!found) return grid;
+  // A door in a window replaces the window: treat it as the wall it was cut into.
+  const cell: Cell = found.kind === 'floor' && found.window ? (({ window: _w, ...rest }) => (void _w, { ...rest, kind: 'wall' as const }))(found) : found;
   let floorHeight = cell.floorHeight;
   let ceilingHeight = cell.ceilingHeight;
   let floor = cell.floor;
@@ -456,6 +455,79 @@ export function placeDoor(grid: Floor, pos: CellPos, o: DoorOptions): Floor {
     ceilingHeight,
     door: o.remote ? { texture: o.texture, key: o.key, remote: true } : { texture: o.texture, key: o.key },
   });
+  return w.result();
+}
+
+// ---------------------------------------------------------------- windows
+
+export type WindowSize = 'small' | 'large';
+
+/** Sill and top of a window, in height steps above the floor beside it. */
+export const WINDOW_SIZES: Record<WindowSize, { sill: number; top: number }> = {
+  small: { sill: 3, top: 6 },
+  large: { sill: 3, top: 7 },
+};
+
+/**
+ * Where a window can go: a wall piece with open floor on two opposite sides
+ * (two rooms, a room and a corridor, inside and outside). Returns the two
+ * sides' floor and ceiling, or a reason it cannot go there.
+ */
+export function windowSpot(grid: Floor, pos: CellPos): { floor: number; ceiling: number; floorTex: string; ceilingTex: string } | string {
+  const cell = cellAt(grid, pos.x, pos.y);
+  if (!cell) return 'Click inside the map.';
+  if (cell.kind === 'floor' && cell.window) return 'There is a window here already.';
+  if (cell.kind !== 'wall') return 'Windows go in walls: click a wall between two open spaces.';
+  for (const [a, b] of [
+    [cellAt(grid, pos.x - 1, pos.y), cellAt(grid, pos.x + 1, pos.y)],
+    [cellAt(grid, pos.x, pos.y - 1), cellAt(grid, pos.x, pos.y + 1)],
+  ] as const) {
+    if (!isOpen(a) || !isOpen(b) || a!.door || b!.door || a!.window || b!.window) continue;
+    return {
+      floor: Math.max(a!.floorHeight, b!.floorHeight),
+      ceiling: Math.min(a!.ceilingHeight, b!.ceilingHeight),
+      floorTex: a!.floor,
+      ceilingTex: a!.ceiling,
+    };
+  }
+  return 'A window needs open floor on both sides of the wall (two rooms, or a room and the outside).';
+}
+
+/**
+ * Cut a window into a wall. The cell becomes floor raised to the sill with
+ * its ceiling lowered to the window's top, so players and enemies can see and
+ * shoot through it but cannot climb through. The wall texture frames it.
+ */
+export function placeWindow(grid: Floor, pos: CellPos, size: WindowSize): Floor | string {
+  const spot = windowSpot(grid, pos);
+  if (typeof spot === 'string') return spot;
+  const cell = cellAt(grid, pos.x, pos.y)!;
+  const z = WINDOW_SIZES[size];
+  const sill = spot.floor + z.sill;
+  const top = Math.min(spot.floor + z.top, spot.ceiling - 1);
+  if (top - sill < 2) return 'The ceiling here is too low for a window. Raise the ceilings on both sides, or use a small window.';
+  const w = new CellWriter(grid);
+  w.set(pos.x, pos.y, {
+    ...cell,
+    kind: 'floor',
+    floor: spot.floorTex,
+    ceiling: spot.ceilingTex,
+    floorHeight: clampHeight(sill),
+    ceilingHeight: clampHeight(top),
+    door: null,
+    window: true,
+  });
+  return w.result();
+}
+
+/** Fill a window back in with wall. */
+export function removeWindow(grid: Floor, pos: CellPos): Floor {
+  const cell = cellAt(grid, pos.x, pos.y);
+  if (!cell?.window || cell.kind !== 'floor') return grid;
+  const w = new CellWriter(grid);
+  const { window: _w, ...rest } = cell;
+  void _w;
+  w.set(pos.x, pos.y, { ...rest, kind: 'wall', floorHeight: DEFAULT_FLOOR_HEIGHT, ceilingHeight: DEFAULT_CEILING_HEIGHT });
   return w.result();
 }
 
@@ -579,11 +651,7 @@ export function roomRegion(floor: Floor, pos: CellPos): number[] {
   const c = cellAt(floor, pos.x, pos.y);
   if (!c || c.kind !== 'floor') return [];
   if (c.door) return [cellIndex(floor, pos.x, pos.y)];
-  return floodRegion(
-    floor,
-    pos,
-    (n) => n.kind === 'floor' && !n.door && n.floorHeight === c.floorHeight && n.floor === c.floor,
-  );
+  return floodRegion(floor, pos, (n) => n.kind === 'floor' && !n.door && n.floorHeight === c.floorHeight && n.floor === c.floor);
 }
 
 export function indicesToPositions(floor: Floor, indices: Iterable<number>): CellPos[] {
@@ -626,11 +694,7 @@ export function shiftCeilings(floor: Floor, indices: Iterable<number>, delta: nu
 }
 
 /** Set floor and/or ceiling heights directly; the ceiling is pushed up if needed. */
-export function setHeights(
-  floor: Floor,
-  indices: Iterable<number>,
-  h: { floorHeight?: number; ceilingHeight?: number },
-): Floor {
+export function setHeights(floor: Floor, indices: Iterable<number>, h: { floorHeight?: number; ceilingHeight?: number }): Floor {
   return updateCells(floor, indices, (c) => {
     if (c.kind !== 'floor') return c;
     const floorHeight = clampHeight(h.floorHeight ?? c.floorHeight);
@@ -796,9 +860,7 @@ export function resizeFloor(floor: Floor, width: number, height: number, offsetX
       if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
       cells[ny * width + nx] = floor.cells[y * floor.width + x];
     }
-  const things = floor.things
-    .map((t) => ({ ...t, x: t.x + offsetX, y: t.y + offsetY }))
-    .filter((t) => t.x >= 0 && t.y >= 0 && t.x < width && t.y < height);
+  const things = floor.things.map((t) => ({ ...t, x: t.x + offsetX, y: t.y + offsetY })).filter((t) => t.x >= 0 && t.y >= 0 && t.x < width && t.y < height);
   return { ...floor, width, height, cells, things };
 }
 

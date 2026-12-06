@@ -37,8 +37,12 @@ export function ToolOptionsBar() {
       opts = selCount ? (
         <>
           <span className="opt-note">{selCount} selected</span>
-          <button className="mini-btn" onClick={() => commands.paintSelection('wall')}>Make wall</button>
-          <button className="mini-btn" onClick={() => commands.paintSelection('floor')}>Make floor</button>
+          <button className="mini-btn" onClick={() => commands.paintSelection('wall')}>
+            Make wall
+          </button>
+          <button className="mini-btn" onClick={() => commands.paintSelection('floor')}>
+            Make floor
+          </button>
           <button className="mini-btn danger" onClick={() => commands.eraseSelection()}>
             <Eraser size={13} /> Erase
           </button>
@@ -48,21 +52,39 @@ export function ToolOptionsBar() {
     case 'room':
       opts = (
         <>
-          <Opt label="Walls"><TexturePicker compact use="wall" value={brush.wall} onChange={(wall) => setB({ wall })} testId="opt-wall" /></Opt>
-          <Opt label="Floor"><TexturePicker compact use="floor" value={brush.floor} onChange={(floor) => setB({ floor })} testId="opt-floor" /></Opt>
-          <Opt label="Ceiling"><TexturePicker compact use="ceiling" value={brush.ceiling} onChange={(ceiling) => setB({ ceiling })} /></Opt>
-          <Opt label="Floor height"><Stepper value={o.roomFloorHeight} min={-32} max={64} onChange={(v) => setO({ roomFloorHeight: v })} testId="opt-room-floor" /></Opt>
-          <Opt label="Room height"><Stepper value={o.roomCeilingHeight} min={6} max={64} onChange={(v) => setO({ roomCeilingHeight: v })} /></Opt>
+          <Opt label="Walls">
+            <TexturePicker compact use="wall" value={brush.wall} onChange={(wall) => setB({ wall })} testId="opt-wall" />
+          </Opt>
+          <Opt label="Floor">
+            <TexturePicker compact use="floor" value={brush.floor} onChange={(floor) => setB({ floor })} testId="opt-floor" />
+          </Opt>
+          <Opt label="Ceiling">
+            <TexturePicker compact use="ceiling" value={brush.ceiling} onChange={(ceiling) => setB({ ceiling })} />
+          </Opt>
+          <Opt label="Floor height">
+            <Stepper value={o.roomFloorHeight} min={-32} max={64} onChange={(v) => setO({ roomFloorHeight: v })} testId="opt-room-floor" />
+          </Opt>
+          <Opt label="Room height">
+            <Stepper value={o.roomCeilingHeight} min={6} max={64} onChange={(v) => setO({ roomCeilingHeight: v })} />
+          </Opt>
         </>
       );
       break;
     case 'corridor':
       opts = (
         <>
-          <Opt label="Walls"><TexturePicker compact use="wall" value={brush.wall} onChange={(wall) => setB({ wall })} /></Opt>
-          <Opt label="Floor"><TexturePicker compact use="floor" value={brush.floor} onChange={(floor) => setB({ floor })} /></Opt>
-          <Opt label="Ceiling"><TexturePicker compact use="ceiling" value={brush.ceiling} onChange={(ceiling) => setB({ ceiling })} /></Opt>
-          <Opt label="Width"><Segmented value={o.corridorWidth} options={WIDTHS} onChange={(corridorWidth) => setO({ corridorWidth })} testId="opt-corridor-width" /></Opt>
+          <Opt label="Walls">
+            <TexturePicker compact use="wall" value={brush.wall} onChange={(wall) => setB({ wall })} />
+          </Opt>
+          <Opt label="Floor">
+            <TexturePicker compact use="floor" value={brush.floor} onChange={(floor) => setB({ floor })} />
+          </Opt>
+          <Opt label="Ceiling">
+            <TexturePicker compact use="ceiling" value={brush.ceiling} onChange={(ceiling) => setB({ ceiling })} />
+          </Opt>
+          <Opt label="Width">
+            <Segmented value={o.corridorWidth} options={WIDTHS} onChange={(corridorWidth) => setO({ corridorWidth })} testId="opt-corridor-width" />
+          </Opt>
           <Opt label="Turn">
             <Segmented
               value={o.corridorBend}
@@ -79,16 +101,26 @@ export function ToolOptionsBar() {
     case 'stairs':
       opts = (
         <>
-          <Opt label="Steps"><TexturePicker compact use="step" value={brush.step} onChange={(step) => setB({ step })} /></Opt>
-          <Opt label="Floor"><TexturePicker compact use="floor" value={brush.floor} onChange={(floor) => setB({ floor })} /></Opt>
-          <Opt label="Side walls"><TexturePicker compact use="wall" value={brush.wall} onChange={(wall) => setB({ wall })} /></Opt>
+          <Opt label="Steps">
+            <TexturePicker compact use="step" value={brush.step} onChange={(step) => setB({ step })} />
+          </Opt>
+          <Opt label="Floor">
+            <TexturePicker compact use="floor" value={brush.floor} onChange={(floor) => setB({ floor })} />
+          </Opt>
+          <Opt label="Side walls">
+            <TexturePicker compact use="wall" value={brush.wall} onChange={(wall) => setB({ wall })} />
+          </Opt>
           <Opt label="Direction">
             <Segmented
               value={o.stairsDirection}
               options={[
                 { value: 'up', label: 'Up' },
                 { value: 'down', label: 'Down' },
-                { value: 'next-floor', label: 'To floor above', tip: 'Climb exactly to the floor above. Drag to choose the direction; the stairs get as long as they need. To go down a floor, build the stairs on the floor below.' },
+                {
+                  value: 'next-floor',
+                  label: 'To floor above',
+                  tip: 'Climb exactly to the floor above. Drag to choose the direction; the stairs get as long as they need. To go down a floor, build the stairs on the floor below.',
+                },
               ]}
               onChange={(stairsDirection) => setO({ stairsDirection })}
               testId="opt-stairs-dir"
@@ -104,14 +136,18 @@ export function ToolOptionsBar() {
               onChange={(stairsStep) => setO({ stairsStep })}
             />
           </Opt>
-          <Opt label="Width"><Segmented value={o.stairsWidth} options={WIDTHS} onChange={(stairsWidth) => setO({ stairsWidth })} /></Opt>
+          <Opt label="Width">
+            <Segmented value={o.stairsWidth} options={WIDTHS} onChange={(stairsWidth) => setO({ stairsWidth })} />
+          </Opt>
         </>
       );
       break;
     case 'door':
       opts = (
         <>
-          <Opt label="Door"><TexturePicker compact use="door" value={brush.door} onChange={(door) => setB({ door })} /></Opt>
+          <Opt label="Door">
+            <TexturePicker compact use="door" value={brush.door} onChange={(door) => setB({ door })} />
+          </Opt>
           <Opt label="Needs key">
             <Segmented
               value={o.doorKey}
@@ -127,28 +163,59 @@ export function ToolOptionsBar() {
         </>
       );
       break;
+    case 'window':
+      opts = (
+        <>
+          <Opt label="Size">
+            <Segmented
+              value={o.windowSize}
+              testId="opt-window-size"
+              options={[
+                { value: 'small', label: 'Small', tip: 'A small window at eye height' },
+                { value: 'large', label: 'Large', tip: 'A taller window' },
+              ]}
+              onChange={(windowSize) => setO({ windowSize })}
+            />
+          </Opt>
+        </>
+      );
+      break;
     case 'wall':
       opts = (
         <>
-          <Opt label="Wall"><TexturePicker use="wall" value={brush.wall} onChange={(wall) => setB({ wall })} testId="opt-wall-brush" /></Opt>
-          <Opt label="Brush"><Segmented value={brush.size} options={SIZES} onChange={(size) => setB({ size })} /></Opt>
+          <Opt label="Wall">
+            <TexturePicker use="wall" value={brush.wall} onChange={(wall) => setB({ wall })} testId="opt-wall-brush" />
+          </Opt>
+          <Opt label="Brush">
+            <Segmented value={brush.size} options={SIZES} onChange={(size) => setB({ size })} />
+          </Opt>
         </>
       );
       break;
     case 'floor':
       opts = (
         <>
-          <Opt label="Floor"><TexturePicker use="floor" value={brush.floor} onChange={(floor) => setB({ floor })} /></Opt>
-          <Opt label="New ceilings"><TexturePicker compact use="ceiling" value={brush.ceiling} onChange={(ceiling) => setB({ ceiling })} /></Opt>
-          <Opt label="Brush"><Segmented value={brush.size} options={SIZES} onChange={(size) => setB({ size })} /></Opt>
+          <Opt label="Floor">
+            <TexturePicker use="floor" value={brush.floor} onChange={(floor) => setB({ floor })} />
+          </Opt>
+          <Opt label="New ceilings">
+            <TexturePicker compact use="ceiling" value={brush.ceiling} onChange={(ceiling) => setB({ ceiling })} />
+          </Opt>
+          <Opt label="Brush">
+            <Segmented value={brush.size} options={SIZES} onChange={(size) => setB({ size })} />
+          </Opt>
         </>
       );
       break;
     case 'ceiling':
       opts = (
         <>
-          <Opt label="Ceiling"><TexturePicker use="ceiling" value={brush.ceiling} onChange={(ceiling) => setB({ ceiling })} /></Opt>
-          <Opt label="Brush"><Segmented value={brush.size} options={SIZES} onChange={(size) => setB({ size })} /></Opt>
+          <Opt label="Ceiling">
+            <TexturePicker use="ceiling" value={brush.ceiling} onChange={(ceiling) => setB({ ceiling })} />
+          </Opt>
+          <Opt label="Brush">
+            <Segmented value={brush.size} options={SIZES} onChange={(size) => setB({ size })} />
+          </Opt>
         </>
       );
       break;
@@ -188,29 +255,33 @@ export function ToolOptionsBar() {
             </span>
           </Opt>
         ) : (
-        <Opt label="Object">
-          <div className="thing-picks" role="radiogroup" aria-label="Object to place">
-            {/* Only the group the chosen object is in (enemies, weapons or objects), so the bar stays short. */}
-            {PLACEABLE.filter((t) => t.tab === thingInfo(brush.thing).tab).map((t) => (
-              <button
-                key={t.type}
-                role="radio"
-                aria-checked={brush.thing === t.type}
-                aria-label={t.name}
-                className={`thing-pick${brush.thing === t.type ? ' on' : ''}`}
-                data-tip={t.name}
-                data-testid={`pick-${t.type}`}
-                onClick={() => setB({ thing: t.type as typeof brush.thing })}
-              >
-                <SpriteThumb id={t.sprite} size={24} />
-              </button>
-            ))}
-          </div>
-        </Opt>
-      );
+          <Opt label="Object">
+            <div className="thing-picks" role="radiogroup" aria-label="Object to place">
+              {/* Only the group the chosen object is in (enemies, weapons or objects), so the bar stays short. */}
+              {PLACEABLE.filter((t) => t.tab === thingInfo(brush.thing).tab).map((t) => (
+                <button
+                  key={t.type}
+                  role="radio"
+                  aria-checked={brush.thing === t.type}
+                  aria-label={t.name}
+                  className={`thing-pick${brush.thing === t.type ? ' on' : ''}`}
+                  data-tip={t.name}
+                  data-testid={`pick-${t.type}`}
+                  onClick={() => setB({ thing: t.type as typeof brush.thing })}
+                >
+                  <SpriteThumb id={t.sprite} size={24} />
+                </button>
+              ))}
+            </div>
+          </Opt>
+        );
       break;
     case 'erase':
-      opts = <Opt label="Brush"><Segmented value={brush.size} options={SIZES} onChange={(size) => setB({ size })} /></Opt>;
+      opts = (
+        <Opt label="Brush">
+          <Segmented value={brush.size} options={SIZES} onChange={(size) => setB({ size })} />
+        </Opt>
+      );
       break;
     default:
       opts = null;
@@ -223,7 +294,11 @@ export function ToolOptionsBar() {
         <kbd>{info.key}</kbd>
       </div>
       <div className="tool-opts">{opts ?? <span className="tool-hint">{info.hint}</span>}</div>
-      {opts && <span className="tool-hint-icon" data-tip={info.hint}>?</span>}
+      {opts && (
+        <span className="tool-hint-icon" data-tip={info.hint}>
+          ?
+        </span>
+      )}
     </div>
   );
 }
@@ -232,7 +307,15 @@ export function ViewControls() {
   const zoom = useEditor((s) => (s.levelId && s.views[s.levelId]?.zoom) || 20);
   const layers = useEditor((s) => s.layers);
   const toggle = (k: keyof typeof layers, icon: ReactNode, tip: string, key?: string) => (
-    <button className={`vc-btn${layers[k] !== false ? ' on' : ''}`} aria-pressed={layers[k] !== false} data-testid={`layer-${k}`} data-tip={tip} data-key={key} data-tip-side="above" onClick={() => store.toggleLayer(k)}>
+    <button
+      className={`vc-btn${layers[k] !== false ? ' on' : ''}`}
+      aria-pressed={layers[k] !== false}
+      data-testid={`layer-${k}`}
+      data-tip={tip}
+      data-key={key}
+      data-tip-side="above"
+      onClick={() => store.toggleLayer(k)}
+    >
       {icon}
     </button>
   );

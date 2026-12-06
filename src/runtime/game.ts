@@ -8,7 +8,7 @@
  * the same inputs always play out the same way.
  */
 import { SPRITE_UNITS, VIEW_BASE, WEAPON_FRAMES } from '../assets/builtin';
-import { DEFAULT_TEXTURES } from '../project/defaults';
+import { DEFAULT_TEXTURES, defaultSettings } from '../project/defaults';
 import { findPlayerStart } from '../project/maps';
 import { doorAxis } from '../project/ops';
 import {
@@ -21,7 +21,6 @@ import {
   WEAPON_AMMO,
   WEAPON_PICKUP_AMMO,
   appearsOn,
-  defaultRules,
   enemyStats,
   keptByCount,
 } from '../project/rules';
@@ -47,6 +46,20 @@ import { EYE_HEIGHT, Mover, PLAYER_RADIUS, RUN_SPEED, WALK_SPEED, type Blocker, 
 import { Renderer, TEX_SIZE, skyLook, type OverlayItem, type Preset } from './renderer';
 import { Sounds, type SoundId } from './sound';
 import { frameAt, frameId, pickAnimation, type SpriteSheet } from '../project/media';
+import type { CarryRules } from '../project/campaign';
+import {
+  SIGN_SIZES,
+  artifactInfo,
+  docKindInfo,
+  gameSoundOf,
+  signStyle,
+  type ArtifactInfo,
+  type EventAction,
+  type GiveItem,
+  type Story,
+} from '../project/story';
+import { StoryRunner, type Cam, type CutsceneView, type StoryHost } from './storyRunner';
+import { drawSign, loadSignFonts, signTiles } from './signs';
 
 const IDLE = ['idle'] as const;
 import { fitSquare, loadEnemyImages, loadGameImages, loadWeaponImages, type GameImage } from './textures';
@@ -144,6 +157,56 @@ interface Sprite {
   texture: string;
   size: number;
   light: number;
+  body?: Body;
+  /** The placed object it comes from (decorations). */
+  id?: string;
+}
+
+/** A sign or a computer screen on a wall. */
+interface WallItem {
+  id: string;
+  kind: 'sign' | 'terminal';
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  floor: number;
+  /** Floor height of its cell, height steps. */
+  z: number;
+  light: number;
+  /** Texture: a sign's tile prefix, or the terminal picture. */
+  tex: string;
+  /** Size in map units, and how high its bottom edge is above the floor. */
+  w: number;
+  h: number;
+  base: number;
+  doc: string | null;
+}
+
+/** A sign standing on a post (drawn facing the player, like other sprites). */
+interface Post {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  light: number;
+  prefix: string;
+  size: number;
+}
+
+/** Something on the floor the player can use: a document, an artifact or a computer. */
+interface Usable {
+  id: string;
+  type: 'document' | 'artifact' | 'computer';
+  x: number;
+  y: number;
+  z: number;
+  light: number;
+  sprite: string;
+  size: number;
+  doc: string | null;
+  artifact: ArtifactInfo | null;
+  gone: boolean;
   body?: Body;
 }
 
@@ -277,6 +340,12 @@ export interface GameOptions {
   textureScales?: Readonly<Record<string, number>>;
   /** Frames and animations of the creator's sprite sheets, by asset id (their frames are in `images` as "id#n"). */
   sheets?: Readonly<Record<string, SpriteSheet>>;
+  /** The project's documents and story sequences (for computers, notes and events). */
+  story?: Story;
+  /** What to keep from `carry` (default: everything). */
+  keep?: CarryRules;
+  /** Music and sound-effect volume, 0 to 1 (default 1). */
+  volumes?: { music: number; sfx: number };
 }
 
 export interface GameState {
@@ -324,9 +393,28 @@ export interface GameState {
   finished: boolean;
   stats: LevelStats;
   /** Sound: which game sounds use the creator's recordings, the last sound played, the map's music. */
-  audio: { on: boolean; custom: SoundId[]; last: { id: SoundId; custom: boolean } | null; played: number; music: 'none' | 'loading' | 'playing'; musicOn: boolean };
+  audio: {
+    on: boolean;
+    custom: SoundId[];
+    last: { id: SoundId; custom: boolean } | null;
+    played: number;
+    music: 'none' | 'loading' | 'playing';
+    musicOn: boolean;
+  };
   /** The weapon picture drawn last frame, e.g. "pistol/fire1" (null when none). */
   viewFrame: string | null;
+  /** Story: events that have happened, documents read and artifacts taken (object ids), the cutscene playing, hidden objects. */
+  story: {
+    fired: string[];
+    read: string[];
+    collected: string[];
+    cutscene: string | null;
+    hidden: string[];
+    darkness: number;
+    walls: number;
+    usables: number;
+    posts: number;
+  };
 }
 
 /** A small, fast random number generator with a fixed start, so games replay the same way. */
@@ -455,6 +543,38 @@ export class Game {
   onFlash: (kind: 'pickup' | 'hurt') => void = () => {};
   /** Called once when the player reaches the level exit. */
   onFinish: (stats: LevelStats) => void = () => {};
+  /** The player opened a document (a note on the floor, a computer, or an event). `screen`: shown on a computer. */
+  onRead: (docId: string, thingId: string | null, screen: boolean) => void = () => {};
+  /** The player looks at an artifact up close; the shell calls takeArtifact() if they take it. */
+  onInspect: (thingId: string, info: ArtifactInfo) => void = () => {};
+  /** An event wants a story sequence shown. */
+  onStory: (id: string) => void = () => {};
+  /** A cutscene started, changed (fade, caption) or ended (null). */
+  onCutscene: (view: CutsceneView | null) => void = () => {};
+  private wallItems: WallItem[] = [];
+  private posts: Post[] = [];
+  private usables: Usable[] = [];
+  /** Objects that are not in the world now (hidden until an event shows them, or hidden by one). */
+  private hiddenThings = new Map<string, { thing: Thing; floor: number }>();
+  readonly storyRunner: StoryRunner;
+  private story: Story;
+  private keep: CarryRules | null;
+  private storyStarted = false;
+  /** Darkness set by an event (null: the map's own). */
+  private ambient: number | null = null;
+  private envCache: { from: Level['environment']; ambient: number; env: Level['environment'] } | null = null;
+  /** Enemies walking somewhere in a cutscene. */
+  private walkers = new Map<string, { x: number; y: number }>();
+  /** Documents read and artifacts taken on this map (object ids). */
+  readonly readThings = new Set<string>();
+  readonly collected = new Set<string>();
+  private cutKey = '';
+  private decoded = new Map<string, Promise<AudioBuffer | null>>();
+  private volumes = { music: 1, sfx: 1 };
+  private giveCount = 0;
+  /** On-screen control helpers (set by the touch controls). */
+  assist = { autoFire: false, aim: false };
+  private assistFire = false;
   private hudKey = '';
 
   private constructor(
@@ -462,18 +582,27 @@ export class Game {
     readonly level: Level,
     renderer: Renderer,
     options: GameOptions,
+    private signPrefix: ReadonlyMap<string, string> = new Map(),
   ) {
     this.renderer = renderer;
-    this.settings = options.settings ?? { title: '', startLevelId: level.id, allowJump: true, ...defaultRules() };
+    this.settings = options.settings ?? defaultSettings('', level.id);
     this.difficulty = options.difficulty && DIFFICULTIES.includes(options.difficulty) ? options.difficulty : this.settings.difficulty.default;
     this.rules = this.settings.difficulty.levels[this.difficulty];
     this.defs = weaponDefs(this.settings);
     this.carry = options.carry ?? null;
     this.allowJump = options.allowJump ?? this.settings.allowJump;
     this.space = buildSpace(level);
-    this.mover = new Mover(this.space, () => this.blockers, () => this.bodies);
+    this.mover = new Mover(
+      this.space,
+      () => this.blockers,
+      () => this.bodies,
+    );
     this.nav = new Nav(this.space);
     this.brain = new EnemyBrain(this.enemyHost());
+    this.story = options.story ?? { sequences: [], documents: [] };
+    this.keep = options.keep ?? null;
+    if (options.volumes) this.volumes = { ...options.volumes };
+    this.storyRunner = new StoryRunner(this.storyHost(), level.story?.events ?? [], level.story?.cutscenes ?? []);
     this.rain = options.rain ?? level.environment.rain;
     this.audioFiles = options.audio ?? new Map();
     this.sheets = options.sheets ?? {};
@@ -501,15 +630,36 @@ export class Game {
         used.add(c.wall).add(c.floor).add(c.ceiling);
         if (c.door) used.add(c.door.texture);
       }
+    const signs: Thing[] = [];
+    for (const f of level.floors) for (const t of f.things) if (t.type === 'sign' || t.type === 'sign_post') signs.push(t);
     const [images, enemies, weapons] = await Promise.all([loadGameImages(used), loadEnemyImages(enemyIds), loadWeaponImages()]);
     const own = options.images ?? [];
-    // The creator's own pictures come before the enemy frames, so a very full map never loses them.
-    renderer.setTextures([...images, ...own.map(fitSquare), ...enemies]);
+    // Signs: each different look is drawn once and cut into 64 × 64 tiles.
+    await loadSignFonts(signs.map((t) => signStyle(t.props).font));
+    const ownById = new Map(own.map((i) => [i.id, i.source]));
+    const signPrefix = new Map<string, string>();
+    const signLooks = new Map<string, string>();
+    const signImages: GameImage[] = [];
+    for (const t of signs) {
+      const st = signStyle(t.props);
+      const post = t.type === 'sign_post';
+      const key = JSON.stringify([st, post]);
+      let prefix = signLooks.get(key);
+      if (!prefix) {
+        prefix = `sign/${signLooks.size}`;
+        signLooks.set(key, prefix);
+        const picture = st.image ? ((ownById.get(st.image) as CanvasImageSource | undefined) ?? null) : null;
+        signImages.push(...signTiles(prefix, drawSign(st, post, picture)));
+      }
+      signPrefix.set(t.id, prefix);
+    }
+    // The creator's own pictures and signs come before the enemy frames, so a very full map never loses them.
+    renderer.setTextures([...images, ...own.map(fitSquare), ...signImages, ...enemies]);
     // Own pictures for weapons in hand are drawn over the view at their own size.
     const hands = new Set(Object.entries(options.settings?.looks ?? {}).flatMap(([k, v]) => (k.startsWith('hand_') && v ? [v] : [])));
     const handImages = own.filter((i) => hands.has(i.id.split('#')[0])).map((i) => ({ id: `own/${i.id}`, source: i.source }));
     renderer.setOverlayImages([...weapons, ...handImages]);
-    const game = new Game(canvas, level, renderer, options);
+    const game = new Game(canvas, level, renderer, options, signPrefix);
     for (const i of own) {
       const s = i.source as { width: number; height: number };
       game.ownImages.set(i.id, [s.width, s.height]);
@@ -560,43 +710,154 @@ export class Game {
     return cell && cell.kind === 'floor' ? cell.light / 100 : 1;
   }
 
-  /** Put every enemy, pickup, switch, exit and decoration of the map in place, for this difficulty. */
+  /** Put every enemy, pickup, switch, exit, decoration and story object of the map in place, for this difficulty. */
   private collectThings(): void {
     this.pickups = [];
     this.enemies = [];
     this.switches = [];
     this.exits = [];
     this.decorations = [];
+    this.wallItems = [];
+    this.posts = [];
+    this.usables = [];
+    this.hiddenThings.clear();
     const d = this.difficulty;
     this.level.floors.forEach((floor, f) => {
       for (const t of floor.things) {
         if (t.type === 'player_start' || !appearsOn(t, d)) continue;
-        const z = standHeight(this.space, f, t.x, t.y);
-        const light = this.lightAt(t.x, t.y, z);
-        const info = thingInfo(t.type);
-        if (info.enemy) {
-          if (!keptByCount(t, this.rules.enemyCount)) continue;
-          const stats = enemyStats(this.settings, info.enemy, t, d);
-          this.enemies.push(makeEnemy(t.id, info.enemy, stats, t.x, t.y, z, t.angle, t.props.ambush === true));
-        } else if (t.type === 'switch' || t.type === 'button') {
-          this.switches.push(this.makeSwitch(t, f, z, light));
-        } else if (t.type === 'exit') {
-          this.exits.push({ x: t.x, y: t.y, z, light });
-        } else if (t.type === 'decoration') {
-          const art = typeof t.props.art === 'string' ? t.props.art : '';
-          if (!art) continue;
-          const size = typeof t.props.size === 'number' ? Math.max(0.1, Math.min(4, t.props.size)) : 1;
-          const deco: Sprite = { x: t.x, y: t.y, z, texture: art, size, light };
-          if (t.props.solid === true) deco.body = { x: t.x, y: t.y, z, r: Math.min(0.45, size * 0.3), h: size / UNIT, solid: true };
-          this.decorations.push(deco);
-        } else if (isItem(t.type)) {
-          const resource = t.type.startsWith('pickup_') || t.type.startsWith('ammo_');
-          if (resource && !keptByCount(t, this.rules.pickupCount)) continue;
-          this.pickups.push({ id: t.id, type: t.type, x: t.x, y: t.y, z, sprite: info.sprite, light, taken: false });
+        if (t.props.hidden === true) {
+          this.hiddenThings.set(t.id, { thing: t, floor: f });
+          continue;
         }
+        this.spawn(t, f, false);
       }
     });
-    this.bodies = [this.playerBody, ...this.enemies.map((e) => e.body), ...this.decorations.flatMap((s) => (s.body ? [s.body] : []))];
+    this.updateBodies();
+  }
+
+  private updateBodies(): void {
+    this.bodies = [
+      this.playerBody,
+      ...this.enemies.map((e) => e.body),
+      ...this.decorations.flatMap((s) => (s.body ? [s.body] : [])),
+      ...this.usables.flatMap((u) => (u.body && !u.gone ? [u.body] : [])),
+    ];
+  }
+
+  /** Put one placed object into the world. `shown`: an event made it appear, so difficulty counts do not apply. */
+  private spawn(t: Thing, f: number, shown: boolean): void {
+    const z = standHeight(this.space, f, t.x, t.y);
+    const light = this.lightAt(t.x, t.y, z);
+    const info = thingInfo(t.type);
+    if (info.enemy) {
+      if (!shown && !keptByCount(t, this.rules.enemyCount)) return;
+      const stats = enemyStats(this.settings, info.enemy, t, this.difficulty);
+      this.enemies.push(makeEnemy(t.id, info.enemy, stats, t.x, t.y, z, t.angle, t.props.ambush === true));
+    } else if (t.type === 'switch' || t.type === 'button') {
+      this.switches.push(this.makeSwitch(t, f, z, light));
+    } else if (t.type === 'exit') {
+      this.exits.push({ x: t.x, y: t.y, z, light });
+    } else if (t.type === 'decoration') {
+      const art = typeof t.props.art === 'string' ? t.props.art : '';
+      if (!art) return;
+      const size = typeof t.props.size === 'number' ? Math.max(0.1, Math.min(4, t.props.size)) : 1;
+      const deco: Sprite = { id: t.id, x: t.x, y: t.y, z, texture: art, size, light };
+      if (t.props.solid === true) deco.body = { x: t.x, y: t.y, z, r: Math.min(0.45, size * 0.3), h: size / UNIT, solid: true };
+      this.decorations.push(deco);
+    } else if (t.type === 'sign' || t.type === 'terminal') {
+      const { dx, dy } = angleDir(t.angle);
+      const sign = t.type === 'sign';
+      const w = sign ? SIGN_SIZES[signStyle(t.props).size] : 0.5;
+      this.wallItems.push({
+        id: t.id,
+        kind: t.type,
+        x: Math.floor(t.x),
+        y: Math.floor(t.y),
+        dx,
+        dy,
+        floor: f,
+        z,
+        light,
+        tex: sign ? (this.signPrefix.get(t.id) ?? '') : 'wall_terminal',
+        w,
+        h: sign ? w / 2 : 0.5,
+        base: sign ? 0.62 : 0.3,
+        doc: sign ? null : typeof t.props.doc === 'string' && t.props.doc ? t.props.doc : null,
+      });
+    } else if (t.type === 'sign_post') {
+      this.posts.push({ id: t.id, x: t.x, y: t.y, z, light, prefix: this.signPrefix.get(t.id) ?? '', size: SIGN_SIZES[signStyle(t.props).size] * 1.3 });
+    } else if (t.type === 'document' || t.type === 'artifact' || t.type === 'computer') {
+      const artifact = t.type === 'artifact' ? artifactInfo(t.props) : null;
+      const docId = typeof t.props.doc === 'string' && t.props.doc ? t.props.doc : null;
+      const doc = docId ? this.story.documents.find((x) => x.id === docId) : undefined;
+      const sprite =
+        t.type === 'computer'
+          ? 'terminal_console'
+          : artifact
+            ? artifact.art
+            : typeof t.props.art === 'string' && t.props.art
+              ? t.props.art
+              : docKindInfo(doc?.kind ?? 'note').art;
+      const u: Usable = {
+        id: t.id,
+        type: t.type,
+        x: t.x,
+        y: t.y,
+        z,
+        light,
+        sprite,
+        size: t.type === 'computer' ? 1 : SPRITE_UNITS,
+        doc: docId,
+        artifact,
+        gone: false,
+      };
+      if (t.type === 'computer') u.body = { x: t.x, y: t.y, z, r: 0.32, h: 1 / UNIT, solid: true };
+      this.usables.push(u);
+    } else if (isItem(t.type)) {
+      const resource = t.type.startsWith('pickup_') || t.type.startsWith('ammo_');
+      if (!shown && resource && !keptByCount(t, this.rules.pickupCount)) return;
+      this.pickups.push({ id: t.id, type: t.type, x: t.x, y: t.y, z, sprite: info.sprite, light, taken: false });
+    }
+  }
+
+  /** Where a placed object is in the map. */
+  private findThing(id: string): { thing: Thing; floor: number } | null {
+    for (let f = 0; f < this.level.floors.length; f++) {
+      const thing = this.level.floors[f].things.find((t) => t.id === id);
+      if (thing) return { thing, floor: f };
+    }
+    return null;
+  }
+
+  /** An event shows a hidden object: enemies appear in a burst of fire and come looking. */
+  private showThing(id: string): void {
+    const h = this.hiddenThings.get(id);
+    if (!h) return;
+    this.hiddenThings.delete(id);
+    this.spawn(h.thing, h.floor, true);
+    const e = this.enemies.find((q) => q.id === id);
+    if (e) {
+      this.effects.push({ kind: 'fire', x: e.x, y: e.y, z: e.z * UNIT + 0.35, age: 0 });
+      this.playAt('fireball_hit', e.x, e.y);
+      this.brain.wake(e);
+    }
+    this.updateBodies();
+  }
+
+  /** An event hides an object (it can be shown again later). */
+  private hideThing(id: string): void {
+    if (this.hiddenThings.has(id)) return;
+    const found = this.findThing(id);
+    if (!found) return;
+    this.enemies = this.enemies.filter((e) => e.id !== id);
+    this.pickups = this.pickups.filter((p) => p.id !== id);
+    this.decorations = this.decorations.filter((d) => d.id !== id);
+    this.switches = this.switches.filter((w) => w.id !== id);
+    this.wallItems = this.wallItems.filter((w) => w.id !== id);
+    this.posts = this.posts.filter((w) => w.id !== id);
+    this.usables = this.usables.filter((u) => u.id !== id);
+    this.hiddenThings.set(id, found);
+    this.updateBodies();
   }
 
   private makeSwitch(t: Thing, f: number, z: number, light: number): SwitchState {
@@ -631,7 +892,25 @@ export class Game {
 
   /** What the player has at the start of this map: brought along, or fresh from the game settings and difficulty. */
   private startKit(): PlayerCarry {
+    if (this.carry && this.keep && !(this.keep.health && this.keep.ammo && this.keep.weapons)) {
+      // Keep only some of what was brought: the rest starts fresh.
+      const fresh = this.freshKit();
+      const c = structuredClone(this.carry);
+      return {
+        health: this.keep.health ? c.health : fresh.health,
+        armor: this.keep.health ? c.armor : fresh.armor,
+        owned: this.keep.weapons ? c.owned : fresh.owned,
+        weapon: this.keep.weapons ? c.weapon : fresh.weapon,
+        mags: this.keep.ammo ? c.mags : fresh.mags,
+        reserve: this.keep.ammo ? c.reserve : fresh.reserve,
+      };
+    }
     if (this.carry) return structuredClone(this.carry);
+    return this.freshKit();
+  }
+
+  /** What a player starts a game with: from the game settings and difficulty. */
+  private freshKit(): PlayerCarry {
     const owned = WEAPON_IDS.filter((w) => this.settings.weapons[w].start);
     if (!owned.length) owned.push('knife');
     const mags = {} as Record<WeaponId, number>;
@@ -676,6 +955,12 @@ export class Game {
     this.updateBlockers();
     this.rand = seeded(1);
     this.rainCount = 0;
+    this.readThings.clear();
+    this.collected.clear();
+    this.walkers.clear();
+    this.ambient = null;
+    this.storyStarted = false;
+    this.storyRunner?.reset();
     this.collectThings();
     this.effects = [];
     this.rockets = [];
@@ -878,11 +1163,21 @@ export class Game {
   private tick(dt: number): void {
     if (this.finished) return;
     this.time += dt;
-    if (!this.dead) this.playTime += dt;
+    if (!this.storyStarted) {
+      this.storyStarted = true;
+      this.storyRunner.start();
+    }
+    // During a cutscene the player cannot act and enemies wait (except those walking in it).
+    const scene = this.storyRunner.cutscene !== null;
+    if (scene) {
+      this.storyRunner.tickCutscene(dt);
+      this.tickWalkers(dt);
+    }
+    if (!this.dead && !scene) this.playTime += dt;
     const p = this.player;
     const c = this.controls;
     // Look.
-    if (!this.dead) {
+    if (!this.dead && !scene) {
       p.yaw += this.look.x * 0.0026 + c.turn * TURN_SPEED * dt;
       p.pitch = Math.max(-1.15, Math.min(1.15, p.pitch - this.look.y * 0.0026));
     }
@@ -891,10 +1186,10 @@ export class Game {
     // Jump.
     if (this.jumpQueued) {
       this.jumpQueued = false;
-      if (this.allowJump && !this.dead) this.mover.jump(p);
+      if (this.allowJump && !this.dead && !scene) this.mover.jump(p);
     }
     // Move.
-    const speed = this.dead ? 0 : (c.run ? RUN_SPEED : WALK_SPEED) * dt;
+    const speed = this.dead || scene ? 0 : (c.run ? RUN_SPEED : WALK_SPEED) * dt;
     let fx = c.forward;
     let sx = c.strafe;
     const len = Math.hypot(fx, sx);
@@ -916,28 +1211,32 @@ export class Game {
     this.bob.amount += ((walking ? 1 : 0) - this.bob.amount) * Math.min(1, dt * 8);
     if (walking) this.bob.phase += dt * (c.run ? 11 : 8);
     // Weapons, rockets, effects, pickups.
-    if (!this.dead) this.tickWeapon(dt);
+    this.assistFire = false;
+    if (!this.dead && !scene && (this.assist.aim || this.assist.autoFire)) this.applyAssist(dt);
+    if (!this.dead && !scene) this.tickWeapon(dt);
     this.tickRockets(dt);
     this.tickFireballs(dt);
     this.effects = this.effects.filter((e) => (e.age += dt) < this.effectTime(e.kind));
     this.flash = Math.max(0, this.flash - dt * 9);
-    if (!this.dead) this.collect();
+    if (!this.dead && !scene) this.collect();
     // Enemies.
-    this.updateNav(dt);
-    if (this.noise) {
-      this.noise = false;
-      for (const e of this.enemies) if (!e.awake && e.span >= 0 && this.nav.dist[e.span] <= HEARING) this.brain.wake(e, true);
-    }
-    for (const e of this.enemies) {
-      this.enemyMoved = false;
-      this.brain.update(e, dt);
-      // Anything that did not walk this step still falls (off a ledge, after a leap, when killed in the air).
-      if (!this.enemyMoved && (!e.onGround || e.vz !== 0)) this.mover.move(e, 0, 0, dt, e.body);
+    if (!scene) {
+      this.updateNav(dt);
+      if (this.noise) {
+        this.noise = false;
+        for (const e of this.enemies) if (!e.awake && e.span >= 0 && this.nav.dist[e.span] <= HEARING) this.brain.wake(e, true);
+      }
+      for (const e of this.enemies) {
+        this.enemyMoved = false;
+        this.brain.update(e, dt);
+        // Anything that did not walk this step still falls (off a ledge, after a leap, when killed in the air).
+        if (!this.enemyMoved && (!e.onGround || e.vz !== 0)) this.mover.move(e, 0, 0, dt, e.body);
+      }
     }
     // Switches, doors and the exit.
     if (this.useQueued) {
       this.useQueued = false;
-      if (!this.dead) this.tryUse();
+      if (!this.dead && !scene) this.tryUse();
     }
     for (const s of this.switches) s.pressed = Math.max(0, s.pressed - dt);
     let moved = false;
@@ -947,6 +1246,7 @@ export class Game {
         if (d.wait <= 0 && !this.someoneUnder(d)) d.target = 0;
       }
       const goal = d.target;
+      if (d.open === 0 && goal === 1) this.storyRunner.notify('door', { door: { floor: this.level.floors[d.floor].id, x: d.x, y: d.y } });
       if (d.open !== goal) {
         const step = DOOR_SPEED * dt * (goal ? 1 : -1);
         let next = Math.max(0, Math.min(1, d.open + step));
@@ -959,9 +1259,150 @@ export class Game {
       }
     }
     if (moved) this.updateBlockers();
-    if (!this.dead) this.checkExit();
+    if (!this.dead && !scene) this.checkExit();
+    if (!this.dead && !scene && !this.finished) this.storyRunner.tick(dt);
     this.stepRain(dt);
     this.updateHud();
+    this.emitCutscene();
+  }
+
+  /** On-screen controls help: turn a little towards an enemy near the crosshair, and shoot one under it. */
+  private applyAssist(dt: number): void {
+    const p = this.player;
+    let best: { a: number; d: number } | null = null;
+    for (const e of this.enemies) {
+      if (e.mode === 'dead' || !e.seesPlayer) continue;
+      const dx = e.x - p.x;
+      const dy = e.y - p.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 18 || d < 0.01) continue;
+      let a = Math.atan2(dy, dx) - p.yaw;
+      a = Math.atan2(Math.sin(a), Math.cos(a));
+      if (!best || Math.abs(a) < Math.abs(best.a)) best = { a, d };
+    }
+    if (!best) return;
+    if (this.assist.aim && Math.abs(best.a) < 0.16) p.yaw += Math.max(-1.1 * dt, Math.min(1.1 * dt, best.a * 0.5));
+    if (this.assist.autoFire && Math.abs(best.a) < Math.max(0.04, 0.35 / best.d)) this.assistFire = true;
+  }
+
+  /** Tell the shell when the cutscene's fade or caption changes. */
+  private emitCutscene(): void {
+    const v = this.storyRunner.cutscene;
+    const key = v ? `${v.name}|${v.fade.toFixed(2)}|${v.caption ?? ''}` : '';
+    if (key === this.cutKey) return;
+    this.cutKey = key;
+    this.onCutscene(v);
+  }
+
+  /** Skip the cutscene playing (Esc, Enter or the Skip button). */
+  skipCutscene(): void {
+    this.storyRunner.skip();
+    this.emitCutscene();
+  }
+
+  /** Start a map's cutscene now (the editor's preview, tests). */
+  playCutscene(id: string): boolean {
+    const ok = this.storyRunner.playById(id);
+    this.emitCutscene();
+    return ok;
+  }
+
+  private tickWalkers(dt: number): void {
+    for (const [id, to] of this.walkers) {
+      const e = this.enemies.find((q) => q.id === id && q.mode !== 'dead');
+      const dx = e ? to.x - e.x : 0;
+      const dy = e ? to.y - e.y : 0;
+      const d = Math.hypot(dx, dy);
+      if (!e || d < 0.08) {
+        this.walkers.delete(id);
+        continue;
+      }
+      const step = Math.min(d, e.stats.speed * dt);
+      e.yaw = Math.atan2(dy, dx);
+      e.mode = 'chase';
+      e.walk += step;
+      this.mover.move(e, (dx / d) * step, (dy / d) * step, dt, e.body);
+    }
+  }
+
+  private storyHost(): StoryHost {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const game = this;
+    return {
+      playerAt: () => ({ x: game.player.x, y: game.player.y, floor: bandAt(game.level, game.player.z + 1) }),
+      floorIndex: (id) => game.level.floors.findIndex((f) => f.id === id),
+      enemiesLeft: () => game.enemies.filter((e) => e.mode !== 'dead').length + [...game.hiddenThings.values()].filter((h) => isEnemy(h.thing.type)).length,
+      act: (a) => game.act(a),
+      camera: (): Cam => ({ x: game.player.x, y: game.player.y, z: game.player.eyeZ * UNIT, yaw: game.player.yaw, pitch: game.player.pitch }),
+      eyeAt: (f, x, y) => (standHeight(game.space, f, x, y) + EYE_HEIGHT) * UNIT,
+      walk: (thing, x, y) => {
+        if (game.enemies.some((e) => e.id === thing)) game.walkers.set(thing, { x, y });
+      },
+    };
+  }
+
+  /** Do one event or cutscene action. */
+  private act(a: EventAction): void {
+    switch (a.do) {
+      case 'message':
+        if (a.text) this.onMessage(a.text);
+        return;
+      case 'sequence':
+        if (a.id) this.onStory(a.id);
+        return;
+      case 'document':
+        if (a.id) this.onRead(a.id, null, false);
+        return;
+      case 'cutscene':
+        this.storyRunner.playById(a.id);
+        return;
+      case 'sound': {
+        const g = gameSoundOf(a.sound);
+        if (g) this.play(g);
+        else this.playAsset(a.sound);
+        return;
+      }
+      case 'music':
+        void this.setMusicAsset(a.asset);
+        return;
+      case 'door': {
+        const f = this.level.floors.findIndex((fl) => fl.id === a.floor);
+        for (const d of this.doors) {
+          if (d.floor !== f || d.x !== a.x || d.y !== a.y) continue;
+          if (a.open) {
+            d.target = 1;
+            d.held = true;
+          } else {
+            d.held = false;
+            d.wait = 0;
+            d.target = 0;
+          }
+        }
+        return;
+      }
+      case 'show':
+        this.showThing(a.thing);
+        return;
+      case 'hide':
+        this.hideThing(a.thing);
+        return;
+      case 'light':
+        this.ambient = a.level;
+        return;
+      case 'give':
+        this.give(a.item);
+        return;
+      case 'end':
+        this.finish();
+        return;
+    }
+  }
+
+  /** Hand the player an item: it lands at their feet and is picked up as usual. */
+  private give(item: GiveItem): void {
+    const type = (item === 'health' ? 'pickup_health' : item === 'armor' ? 'pickup_armor' : item) as ThingType;
+    const p = this.player;
+    this.pickups.push({ id: `give-${++this.giveCount}`, type, x: p.x, y: p.y, z: p.z, sprite: thingInfo(type).sprite, light: 1, taken: false, dropped: true });
   }
 
   private effectTime(kind: Effect['kind']): number {
@@ -979,8 +1420,7 @@ export class Game {
     this.nav.build(span, (column, k) => {
       const list = this.doorsByColumn.get(column);
       if (!list) return false;
-      for (const d of list)
-        if ((d.key || d.remote) && d.open < 0.99 && Math.abs(this.space.bottom[k] - d.bottom) < 0.5) return true;
+      for (const d of list) if ((d.key || d.remote) && d.open < 0.99 && Math.abs(this.space.bottom[k] - d.bottom) < 0.5) return true;
       return false;
     });
     for (const e of this.enemies) e.span = spanAt(this.space, Math.floor(e.x), Math.floor(e.y), e.z + 0.01);
@@ -1047,9 +1487,7 @@ export class Game {
     for (let t = 0.2; t <= USE_REACH; t += 0.1) {
       const x = Math.floor(p.x + Math.cos(p.yaw) * t);
       const y = Math.floor(p.y + Math.sin(p.yaw) * t);
-      const d = this.doors.find(
-        (q) => q.x === x && q.y === y && q.bottom <= p.z + MAX_STEP_UP && q.top >= p.z + PLAYER_HEIGHT - 1,
-      );
+      const d = this.doors.find((q) => q.x === x && q.y === y && q.bottom <= p.z + MAX_STEP_UP && q.top >= p.z + PLAYER_HEIGHT - 1);
       if (d) return { door: d, dist: t };
       const c = columnIndex(this.space, x, y);
       if (c < 0 || spanAt(this.space, x, y, p.z + 1) < 0) return null;
@@ -1079,10 +1517,88 @@ export class Game {
     return best;
   }
 
+  /** A document, artifact or computer the player is looking at within reach, or a computer screen on a wall. */
+  private usableAhead(): { u: Usable | WallItem; dist: number } | null {
+    const p = this.player;
+    const fx = Math.cos(p.yaw);
+    const fy = Math.sin(p.yaw);
+    let best: { u: Usable | WallItem; dist: number } | null = null;
+    const look = (u: Usable | WallItem, px: number, py: number, z: number, reach: number, minDot: number) => {
+      if (Math.abs(z - p.z) > MAX_STEP_UP + 1) return;
+      const vx = px - p.x;
+      const vy = py - p.y;
+      const dist = Math.hypot(vx, vy);
+      if (dist > reach || (dist > 0.05 && (vx * fx + vy * fy) / dist < minDot)) return;
+      if (!best || dist < best.dist) best = { u, dist };
+    };
+    for (const u of this.usables) if (!u.gone) look(u, u.x, u.y, u.z, USE_REACH, 0.55);
+    for (const w of this.wallItems) {
+      if (w.kind !== 'terminal') continue;
+      const px = w.x + 0.5 + w.dx * 0.5;
+      const py = w.y + 0.5 + w.dy * 0.5;
+      if ((px - p.x) * w.dx + (py - p.y) * w.dy <= 0) continue;
+      look(w, px, py, w.z, USE_REACH, 0.6);
+    }
+    return best;
+  }
+
+  /** Is this a computer (a screen on a wall or a console)? */
+  private isComputer(u: Usable | WallItem): boolean {
+    return ('kind' in u && u.kind === 'terminal') || ('type' in u && u.type === 'computer');
+  }
+
+  /** Use a document, artifact or computer. */
+  private useThing(u: Usable | WallItem): void {
+    this.storyRunner.notify('use', { thing: u.id });
+    if ('artifact' in u && u.artifact) {
+      this.play('switch');
+      this.onInspect(u.id, u.artifact);
+      return;
+    }
+    const doc = u.doc;
+    const computer = this.isComputer(u);
+    if (!doc || !this.story.documents.some((d) => d.id === doc)) {
+      this.onMessage(computer ? 'The screen is blank.' : 'Nothing is written here.');
+      return;
+    }
+    this.play(computer ? 'button' : 'pickup');
+    this.readThings.add(u.id);
+    this.storyRunner.notify('read', { thing: u.id });
+    this.onRead(doc, u.id, computer);
+  }
+
+  /** The player takes an artifact they are looking at (after inspecting it). */
+  takeArtifact(id: string): boolean {
+    const u = this.usables.find((x) => x.id === id && x.type === 'artifact' && !x.gone);
+    if (!u?.artifact || !u.artifact.collect) return false;
+    u.gone = true;
+    this.collected.add(id);
+    this.itemsTaken++;
+    if (u.artifact.key) {
+      this.keys.add(u.artifact.key);
+      this.onMessage(`${u.artifact.name}: it opens the ${u.artifact.key} doors.`);
+    } else this.onMessage(`You took the ${u.artifact.name.toLowerCase()}.`);
+    if (u.artifact.sound) this.playAsset(u.artifact.sound);
+    else this.play('key');
+    this.onFlash('pickup');
+    this.updateBodies();
+    this.storyRunner.notify('artifact', { thing: id });
+    if (u.artifact.sequence) this.onStory(u.artifact.sequence);
+    this.hudKey = '';
+    this.updateHud();
+    return true;
+  }
+
   private tryUse(): void {
     const sw = this.switchAhead();
     const door = this.doorAhead();
+    const thing = this.usableAhead();
+    if (thing && (!sw || thing.dist <= sw.dist) && (!door || thing.dist <= door.dist + 0.2)) {
+      this.useThing(thing.u);
+      return;
+    }
     if (sw && (!door || sw.dist <= door.dist + 0.2)) {
+      this.storyRunner.notify('use', { thing: sw.sw.id });
       this.useSwitch(sw.sw);
       return;
     }
@@ -1165,10 +1681,17 @@ export class Game {
     const p = this.player;
     const floor = this.level.floors[bandAt(this.level, p.z + 1)];
     let prompt: string | null = null;
-    if (!this.dead && !this.finished) {
+    if (!this.dead && !this.finished && !this.storyRunner.cutscene) {
       const sw = this.switchAhead();
       const door = this.doorAhead();
-      if (sw && (!door || sw.dist <= door.dist + 0.2))
+      const thing = this.usableAhead();
+      if (thing && (!sw || thing.dist <= sw.dist) && (!door || thing.dist <= door.dist + 0.2)) {
+        const u = thing.u;
+        const doc = u.doc ? this.story.documents.find((d) => d.id === u.doc) : undefined;
+        if ('artifact' in u && u.artifact) prompt = `Look at: ${u.artifact.name}`;
+        else if (this.isComputer(u)) prompt = doc ? `Use the computer: ${doc.title || doc.name}` : 'Use the computer';
+        else prompt = doc ? `Read: ${doc.title || doc.name}` : 'Read';
+      } else if (sw && (!door || sw.dist <= door.dist + 0.2))
         prompt = sw.sw.type === 'button' ? 'Press the button' : sw.sw.on ? 'Switch it off' : 'Flip the switch';
       else if (door && door.door.open < 0.5) {
         const d = door.door;
@@ -1214,7 +1737,7 @@ export class Game {
   // ------------------------------------------------------------ weapons
 
   private tickWeapon(dt: number): void {
-    const c = this.controls;
+    const c = this.assistFire && !this.controls.fire ? { ...this.controls, fire: true } : this.controls;
     this.cooldown = Math.max(0, this.cooldown - dt);
     if (this.anim) {
       this.anim.t += dt;
@@ -1362,6 +1885,7 @@ export class Game {
   private hurtEnemy(e: Enemy, amount: number): void {
     if (this.brain.hurt(e, amount)) {
       this.kills++;
+      this.storyRunner.notify('kill', { thing: e.id });
       if (e.def.drop) {
         const info = thingInfo(e.def.drop.type);
         this.pickups.push({
@@ -1637,6 +2161,7 @@ export class Game {
       pk.taken = true;
       if (!pk.dropped) this.itemsTaken++;
       this.onFlash('pickup');
+      this.storyRunner.notify('pickup', { thing: pk.id });
     }
   }
 
@@ -1778,32 +2303,64 @@ export class Game {
     const on = this.rain && !this.paused;
     this.audio.gain.gain.setTargetAtTime(on ? 0.22 : 0, this.audio.ctx.currentTime, 0.3);
     // Music keeps playing quietly in the pause menu.
-    if (this.music) this.music.gain.gain.setTargetAtTime(this.musicOn ? (this.paused ? 0.12 : 0.42) : 0, this.audio.ctx.currentTime, 0.25);
+    if (this.music) this.music.gain.gain.setTargetAtTime(this.musicOn ? (this.paused ? 0.12 : 0.42) * this.volumes.music : 0, this.audio.ctx.currentTime, 0.25);
+    if (this.sounds) this.sounds.out.gain.setTargetAtTime(0.5 * this.volumes.sfx, this.audio.ctx.currentTime, 0.05);
   }
 
-  /** Decode the creator's sounds for this game: replacements for game sounds, and the map's music (looped). */
-  private async loadAudio(ctx: AudioContext): Promise<void> {
-    const decode = async (assetId: string | null | undefined): Promise<AudioBuffer | null> => {
-      const bytes = assetId ? this.audioFiles.get(assetId) : undefined;
-      if (!bytes) return null;
-      try {
-        return await ctx.decodeAudioData(bytes.slice().buffer);
-      } catch {
-        return null;
-      }
-    };
-    for (const [id, assetId] of Object.entries(this.settings.sounds) as [SoundId, string][]) {
-      const buf = await decode(assetId);
-      if (buf && this.sounds && this.audio?.ctx === ctx) this.sounds.custom.set(id, buf);
+  /** The player's music and sound-effect volume, 0 to 1. */
+  setVolumes(v: { music: number; sfx: number }): void {
+    this.volumes = { music: Math.max(0, Math.min(1, v.music)), sfx: Math.max(0, Math.min(1, v.sfx)) };
+    this.updateAudio();
+  }
+
+  /** Decode one of the creator's sound files (once). */
+  private decodeAsset(ctx: AudioContext, assetId: string | null | undefined): Promise<AudioBuffer | null> {
+    if (!assetId) return Promise.resolve(null);
+    let job = this.decoded.get(assetId);
+    if (!job) {
+      const bytes = this.audioFiles.get(assetId);
+      job = bytes ? ctx.decodeAudioData(bytes.slice().buffer).catch(() => null) : Promise.resolve(null);
+      this.decoded.set(assetId, job);
     }
-    const musicId = this.level.environment.music;
-    if (!musicId) return;
+    return job;
+  }
+
+  /** Play one of the creator's sounds once (events, artifacts). */
+  private playAsset(assetId: string): void {
+    const a = this.audio;
+    if (!a || !this.sounds || a.ctx.state === 'closed') return;
+    if (a.ctx.state === 'suspended') void a.ctx.resume();
+    const ctx = a.ctx;
+    void this.decodeAsset(ctx, assetId).then((buf) => {
+      if (buf && this.audio?.ctx === ctx && this.sounds) this.sounds.playBuffer(buf);
+    });
+  }
+
+  /** Change the music (an event): another of the creator's sounds, or none. */
+  private async setMusicAsset(assetId: string | null): Promise<void> {
+    const a = this.audio;
+    if (this.music) {
+      const old = this.music;
+      this.music = null;
+      try {
+        old.gain.gain.setTargetAtTime(0, a?.ctx.currentTime ?? 0, 0.3);
+        setTimeout(() => old.src.stop(), 1200);
+      } catch {
+        /* already stopped */
+      }
+    }
+    this.musicState = 'none';
+    if (!a || !assetId) return;
     this.musicState = 'loading';
-    const buf = await decode(musicId);
-    if (!buf || this.audio?.ctx !== ctx) {
+    const buf = await this.decodeAsset(a.ctx, assetId);
+    if (!buf || this.audio !== a) {
       this.musicState = 'none';
       return;
     }
+    this.startMusic(a.ctx, buf);
+  }
+
+  private startMusic(ctx: AudioContext, buf: AudioBuffer): void {
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.loop = true;
@@ -1814,6 +2371,24 @@ export class Game {
     this.music = { src, gain };
     this.musicState = 'playing';
     this.updateAudio();
+  }
+
+  /** Decode the creator's sounds for this game: replacements for game sounds, and the map's music (looped). */
+  private async loadAudio(ctx: AudioContext): Promise<void> {
+    const decode = (assetId: string | null | undefined) => this.decodeAsset(ctx, assetId);
+    for (const [id, assetId] of Object.entries(this.settings.sounds) as [SoundId, string][]) {
+      const buf = await decode(assetId);
+      if (buf && this.sounds && this.audio?.ctx === ctx) this.sounds.custom.set(id, buf);
+    }
+    const musicId = this.level.environment.music;
+    if (!musicId) return;
+    this.musicState = 'loading';
+    const buf = await decode(musicId);
+    if (!buf || this.audio?.ctx !== ctx || this.musicState !== 'loading') {
+      if (this.musicState === 'loading') this.musicState = 'none';
+      return;
+    }
+    this.startMusic(ctx, buf);
   }
 
   /** The player's Music switch in the pause menu. */
@@ -1835,12 +2410,40 @@ export class Game {
       const layer = this.renderer.layerOf(d.texture);
       const light = (this.level.floors[d.floor].cells[d.column].light / 100) * 0.95;
       // Faces towards the open sides; the sides against walls are hidden anyway.
-      const sides: [number, number][] = d.axis === 'y' ? [[0, 1], [0, -1]] : d.axis === 'x' ? [[1, 0], [-1, 0]] : [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      const sides: [number, number][] =
+        d.axis === 'y'
+          ? [
+              [0, 1],
+              [0, -1],
+            ]
+          : d.axis === 'x'
+            ? [
+                [1, 0],
+                [-1, 0],
+              ]
+            : [
+                [1, 0],
+                [-1, 0],
+                [0, 1],
+                [0, -1],
+              ];
       for (const [sx, sy] of sides) this.doorFace(d, sx, sy, b, t, layer, light);
       dyn.flat(d.x, d.y, b, layer, light * 0.7);
     }
     for (const x of this.exits) this.exitPad(x);
     for (const s of this.switches) this.switchPlate(s);
+    for (const w of this.wallItems) this.wallItem(w);
+    for (const s of this.posts) this.tiledBillboard(s.x, s.y, s.z * UNIT, s.size, s.prefix, s.light);
+    for (const u of this.usables)
+      if (!u.gone)
+        this.billboard(
+          u.x,
+          u.y,
+          u.z * UNIT,
+          u.size,
+          this.ownFrame(u.sprite, IDLE, this.time) ?? u.sprite,
+          Math.max(u.light, u.type === 'computer' ? 0.6 : 0.4),
+        );
     for (const s of this.sprites) this.billboard(s.x, s.y, s.z * UNIT, s.size, s.texture, s.light);
     for (const s of this.decorations) this.billboard(s.x, s.y, s.z * UNIT, s.size, this.ownFrame(s.texture, IDLE, this.time) ?? s.texture, s.light);
     for (const pk of this.pickups) {
@@ -1868,15 +2471,17 @@ export class Game {
     for (const f of this.fireballs) this.billboard(f.x, f.y, f.z * UNIT - 0.2, 0.4, `fx_fireball${Math.floor(this.time * 12) % 2}`, 2.4);
     const rainCount = this.rain ? this.buildRainVerts() : 0;
     const overlay = this.weaponOverlay();
+    const scene = this.storyRunner.cutscene;
+    const cam = scene ? scene.cam : { x: p.x, y: p.y, z: p.eyeZ * UNIT, yaw: p.yaw, pitch: p.pitch };
     this.renderer.render({
-      camera: { eye: [p.x, p.eyeZ * UNIT, p.y], yaw: p.yaw, pitch: p.pitch },
-      env: this.level.environment,
+      camera: { eye: [cam.x, cam.z, cam.y], yaw: cam.yaw, pitch: cam.pitch },
+      env: this.environment(),
       time: this.time,
       rain: this.rain ? this.rainVerts : null,
       rainCount,
       dynamic: dyn,
       flash: this.flash,
-      overlay: overlay ? { items: overlay, light: this.viewLight(), base: VIEW_BASE } : undefined,
+      overlay: overlay && !scene ? { items: overlay, light: this.viewLight(), base: VIEW_BASE } : undefined,
     });
     this.frames++;
   }
@@ -1969,6 +2574,88 @@ export class Game {
       Math.max(0.35, s.light),
       this.outdoorAt(s.x + 0.5, s.y + 0.5, s.z + 1),
     );
+  }
+
+  /** The map's atmosphere, with the darkness an event may have changed. */
+  private environment(): Level['environment'] {
+    const env = this.level.environment;
+    if (this.ambient === null) return env;
+    const c = this.envCache;
+    if (c && c.from === env && c.ambient === this.ambient) return c.env;
+    const next = { ...env, ambientLight: this.ambient };
+    this.envCache = { from: env, ambient: this.ambient, env: next };
+    return next;
+  }
+
+  /** A sign or computer screen flat on its wall. */
+  private wallItem(w: WallItem): void {
+    const cx = w.x + 0.5 + w.dx * (0.5 - 0.014);
+    const cy = w.y + 0.5 + w.dy * (0.5 - 0.014);
+    const b = w.z * UNIT + w.base;
+    const light = Math.max(w.kind === 'terminal' ? 0.7 : 0.35, w.light);
+    const outdoor = this.outdoorAt(w.x + 0.5, w.y + 0.5, w.z + 1);
+    // The viewer's right when facing the wall.
+    const ux = -w.dy;
+    const uy = w.dx;
+    if (w.kind === 'terminal') {
+      const r = w.w / 2;
+      this.dynamic.quad(
+        [
+          [cx - ux * r, b + w.h, cy - uy * r, 0, 0],
+          [cx + ux * r, b + w.h, cy + uy * r, 1, 0],
+          [cx + ux * r, b, cy + uy * r, 1, 1],
+          [cx - ux * r, b, cy - uy * r, 0, 1],
+        ],
+        this.renderer.layerOf(w.tex),
+        light,
+        outdoor,
+      );
+      return;
+    }
+    // A sign: two tiles side by side.
+    const half = w.w / 2;
+    for (let i = 0; i < 2; i++) {
+      const l = -half + i * half;
+      const r = l + half;
+      this.dynamic.quad(
+        [
+          [cx + ux * l, b + w.h, cy + uy * l, 0, 0],
+          [cx + ux * r, b + w.h, cy + uy * r, 1, 0],
+          [cx + ux * r, b, cy + uy * r, 1, 1],
+          [cx + ux * l, b, cy + uy * l, 0, 1],
+        ],
+        this.renderer.layerOf(`${w.tex}#${i},0`),
+        light,
+        outdoor,
+      );
+    }
+  }
+
+  /** A picture made of 2 × 2 tiles standing on the floor and facing the camera (signs on posts). */
+  private tiledBillboard(x: number, y: number, y0: number, size: number, prefix: string, light: number): void {
+    const outdoor = this.outdoorAt(x, y, y0 / UNIT + 1);
+    const yaw = this.player.yaw;
+    const rx = -Math.sin(yaw);
+    const rz = Math.cos(yaw);
+    const half = size / 2;
+    for (let row = 0; row < 2; row++)
+      for (let col = 0; col < 2; col++) {
+        const l = -half + col * half;
+        const r = l + half;
+        const top = y0 + size - row * half;
+        const bottom = top - half;
+        this.dynamic.quad(
+          [
+            [x + rx * l, top, y + rz * l, 0, 0],
+            [x + rx * r, top, y + rz * r, 1, 0],
+            [x + rx * r, bottom, y + rz * r, 1, 1],
+            [x + rx * l, bottom, y + rz * l, 0, 1],
+          ],
+          this.renderer.layerOf(`${prefix}#${col},${row}`),
+          Math.max(0.35, light),
+          outdoor,
+        );
+      }
   }
 
   /** The level exit: a glowing pad on the floor. */
@@ -2103,7 +2790,7 @@ export class Game {
       z: p.z,
       floor: f,
       floorName: this.level.floors[f].name,
-      yaw: (((p.yaw * 180) / Math.PI) % 360 + 360) % 360,
+      yaw: ((((p.yaw * 180) / Math.PI) % 360) + 360) % 360,
       pitch: p.pitch,
       onGround: p.onGround,
       paused: this.paused,
@@ -2160,6 +2847,17 @@ export class Game {
         musicOn: this.musicOn,
       },
       viewFrame: this.viewFrame,
+      story: {
+        fired: [...this.storyRunner.fired],
+        read: [...this.readThings],
+        collected: [...this.collected],
+        cutscene: this.storyRunner.cutscene?.name ?? null,
+        hidden: [...this.hiddenThings.keys()],
+        darkness: this.ambient ?? this.level.environment.ambientLight,
+        walls: this.wallItems.length,
+        usables: this.usables.filter((u) => !u.gone).length,
+        posts: this.posts.length,
+      },
     };
   }
 

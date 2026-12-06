@@ -47,17 +47,18 @@ import {
   resizeMap,
   setFloorElevation,
 } from '../project/maps';
-import { levelsFingerprint } from '../project/normalize';
+import { levelsFingerprint, normalizeProject, serializeProject } from '../project/normalize';
 import { levelProblems } from './problems';
 import { ProjectError } from '../project/normalize';
-import { buildPackage, packageFileName, readPackage } from '../project/package';
+import { buildPackage, packageFileName, type ImportedPackage } from '../project/package';
+import { readAnyProject } from '../export/game';
 import { ProjectLoadError, ProjectStore, type ProjectSummary } from '../project/storage';
-import {
-  buildTemplateLevel,
-  createProjectFromTemplate,
-  type TemplateId,
-} from '../project/templates';
-import type { AssetMeta, Floor, GameSettings, Level, Project } from '../project/types';
+import { buildTemplateLevel, createProjectFromTemplate, type TemplateId } from '../project/templates';
+import type { AssetMeta, Floor, GameSettings, Level, Project, Thing } from '../project/types';
+import { makePlan, type Campaign, type Episode, type PlayTarget } from '../project/campaign';
+import type { LevelStory, Story } from '../project/story';
+import { dropMissingStoryRefs } from '../project/story';
+import { makeBundle, type GameBundle } from '../player/bundle';
 import { setProjectTextures } from '../assets/builtin';
 import { averageColor, cloneCanvas, decodeImage, encodePng } from './art';
 import { textureCache } from './map/textureCache';
@@ -85,19 +86,32 @@ import type {
 /** The frame a sprite sheet shows when it stands still: the first of its idle animation (or of its first one). */
 const firstFrame = (sheet: SpriteSheet) => pickAnimation(sheet, ['idle'])?.frames[0] ?? 0;
 
-/** A playtest: a copy of the map, the game settings, every map (for "Next map") and the creator's own pictures. */
+/**
+ * A playtest: a copy of the project with its pictures and sounds (the bundle),
+ * what is played (the maps in order, an episode or a campaign) and where it
+ * starts: on the map Play was pressed on, or at the game's title screen.
+ */
 export interface PlayState {
   level: Level;
-  settings: GameSettings;
-  levels: Level[];
-  images: GameImage[];
-  /** The creator's sound files the game needs (replacements and every map's music), by asset id. */
-  audio: Map<string, Uint8Array>;
-  /** Cells per repeat for the creator's textures that are not 1. */
-  textureScales: Record<string, number>;
-  /** Frames and animations of the creator's sprite sheets, by asset id. */
-  sheets: Record<string, SpriteSheet>;
+  bundle: GameBundle;
+  target: PlayTarget;
+  fromTitle: boolean;
 }
+
+/** What "pick on the map" gave: a cell (and the exact point), an area, or an object. */
+export interface PickResult {
+  floorId: string;
+  x: number;
+  y: number;
+  /** The exact point clicked (map units). */
+  fx: number;
+  fy: number;
+  w: number;
+  h: number;
+  thing: Thing | null;
+}
+
+export type PickKind = 'cell' | 'thing' | 'area';
 
 export interface EditorState {
   ready: boolean;
@@ -136,6 +150,8 @@ export interface EditorState {
   recording: number | null;
   /** Id of the switch or button whose doors are being picked on the map (clicks link and unlink doors). */
   linking: string | null;
+  /** Picking a place, an area or an object on the map for a story editor (its window waits meanwhile). */
+  picking: { kind: PickKind; prompt: string } | null;
   /**
    * Small screen (phone, or a small window): side panels slide over the map
    * instead of taking room from it, and start closed.
@@ -230,6 +246,7 @@ export class EditorStore {
         stairsDirection: 'up',
         fillLayer: 'floor',
         doorKey: 'none',
+        windowSize: 'small',
       },
       selection: { cells: [], things: [] },
       views: {},
@@ -246,6 +263,7 @@ export class EditorStore {
       focusPropsTick: 0,
       highlight: null,
       linking: null,
+      picking: null,
       play: null,
       previewing: null,
       recording: null,
@@ -375,9 +393,7 @@ export class EditorStore {
   }
 
   private loadIntoEditor(project: Project): void {
-    const levelId = project.levels.some((l) => l.id === project.settings.startLevelId)
-      ? project.settings.startLevelId
-      : project.levels[0].id;
+    const levelId = project.levels.some((l) => l.id === project.settings.startLevelId) ? project.settings.startLevelId : project.levels[0].id;
     this.cancelAutosave();
     this.set({
       screen: 'editor',
@@ -483,7 +499,14 @@ export class EditorStore {
   }
 
   /** Save an adjusted texture (a new one, or a change to one made before). */
-  async saveAdjusted(o: { id?: string; name: string; canvas: HTMLCanvasElement; adjust: TextureAdjust; scale: number; category: 'wall' | 'floor' | 'ceiling' }): Promise<string | null> {
+  async saveAdjusted(o: {
+    id?: string;
+    name: string;
+    canvas: HTMLCanvasElement;
+    adjust: TextureAdjust;
+    scale: number;
+    category: 'wall' | 'floor' | 'ceiling';
+  }): Promise<string | null> {
     return this.saveArt({
       id: o.id,
       name: o.name,
@@ -557,8 +580,108 @@ export class EditorStore {
       }
     }
     this.edit(`Copy ${copies.length} from "${other.name}"`, (proj) => ({ ...proj, assets: [...proj.assets, ...copies] }));
-    this.log('success', `Copied ${copies.length} picture${copies.length === 1 ? '' : 's'} and sound${copies.length === 1 ? '' : 's'} from "${other.name}".`, true);
+    this.log(
+      'success',
+      `Copied ${copies.length} picture${copies.length === 1 ? '' : 's'} and sound${copies.length === 1 ? '' : 's'} from "${other.name}".`,
+      true,
+    );
     return copies.length;
+  }
+
+  // ------------------------------------------------------------ bringing in parts of another project
+
+  /** Read another project (a backup or an exported game) and offer its maps, episodes and story to copy in. */
+  async importPartsFile(file: Blob, fileName: string): Promise<void> {
+    try {
+      const source = await readAnyProject(new Uint8Array(await file.arrayBuffer()));
+      this.openDialog({ kind: 'import-parts', source, fileName });
+    } catch (e) {
+      const msg = e instanceof ProjectError ? e.message : `Could not read "${fileName}".`;
+      this.openDialog({ kind: 'notice', title: 'Could not read that file', message: msg });
+    }
+  }
+
+  /**
+   * Copy maps, episodes, story sequences and documents from another project
+   * into this one (one undoable step). What they use comes too: an episode
+   * brings its maps, a map the sequences, documents, pictures and sounds it
+   * refers to. Anything whose id is already used here gets a new one.
+   */
+  async importParts(source: ImportedPackage, pick: { levels: string[]; episodes: string[]; sequences: string[]; documents: string[] }): Promise<number> {
+    const p = this.state.project;
+    if (!p) return 0;
+    const src = source.project;
+    const episodes = src.episodes.filter((e) => pick.episodes.includes(e.id));
+    const levelIds = new Set([...pick.levels, ...episodes.flatMap((e) => e.levels)]);
+    const levels = src.levels.filter((l) => levelIds.has(l.id));
+    const uses = (text: string, id: string) => text.includes(`"${id}"`);
+    const used = JSON.stringify([levels, episodes]);
+    const sequences = src.story.sequences.filter((q) => pick.sequences.includes(q.id) || uses(used, q.id));
+    const documents = src.story.documents.filter((d) => pick.documents.includes(d.id) || uses(used, d.id));
+    const all = JSON.stringify([levels, episodes, sequences, documents]);
+    const assets = src.assets.filter((a) => uses(all, a.id));
+    if (!levels.length && !episodes.length && !sequences.length && !documents.length) return 0;
+    // New ids for anything that would clash.
+    const taken = new Set<string>([
+      ...p.levels.map((l) => l.id),
+      ...p.episodes.map((e) => e.id),
+      ...p.story.sequences.map((q) => q.id),
+      ...p.story.documents.map((d) => d.id),
+      ...p.assets.map((a) => a.id),
+    ]);
+    const remap = new Map<string, string>();
+    for (const x of [...levels, ...episodes, ...sequences, ...documents, ...assets]) if (taken.has(x.id)) remap.set(x.id, makeId(x.id.split('_')[0] || 'id'));
+    const fix = <T>(v: T): T => {
+      if (!remap.size) return structuredClone(v);
+      const text = JSON.stringify(v).replace(/"([A-Za-z0-9_-]+)"/g, (m, id: string) => (remap.has(id) ? `"${remap.get(id)}"` : m));
+      return JSON.parse(text) as T;
+    };
+    const names = new Set(p.levels.map((l) => l.name));
+    const unique = (n: string, set: Set<string>) => {
+      let out = n;
+      for (let i = 2; set.has(out); i++) out = `${n} (${i})`;
+      set.add(out);
+      return out;
+    };
+    const newLevels = levels.map((l) => ({ ...fix(l), name: unique(l.name, names) }));
+    const epNames = new Set(p.episodes.map((e) => e.name));
+    const newEpisodes = episodes.map((e) => ({ ...fix(e), name: unique(e.name, epNames) }));
+    const newSeqs = sequences.map(fix);
+    const newDocs = documents.map(fix);
+    // Files for the pictures and sounds.
+    const db = this.requireDb();
+    const bytes = new Map<string, Uint8Array>();
+    const newAssets = assets.flatMap((a) => {
+      const data = source.files.get(a.file ?? a.id);
+      if (!data) return [];
+      const id = remap.get(a.id) ?? a.id;
+      const file = `${id}.${Date.now().toString(36)}`;
+      bytes.set(file, data);
+      return [{ ...a, id, file }];
+    });
+    if (bytes.size) await db.putFiles(p.id, bytes);
+    for (const a of newAssets) {
+      const data = bytes.get(a.file)!;
+      if (a.kind === 'sound' || a.kind === 'music') this.soundFiles.set(a.file, data);
+      else {
+        const img = await decodeImage(data, a.mime);
+        if (img) this.art.set(a.file, img);
+      }
+    }
+    const count = newLevels.length + newEpisodes.length + newSeqs.length + newDocs.length;
+    this.edit(`Bring in ${count} part${count === 1 ? '' : 's'} from "${src.name}"`, (proj) => {
+      const merged = {
+        ...proj,
+        levels: [...proj.levels, ...newLevels],
+        episodes: [...proj.episodes, ...newEpisodes],
+        story: { ...proj.story, sequences: [...proj.story.sequences, ...newSeqs], documents: [...proj.story.documents, ...newDocs] },
+        assets: [...proj.assets, ...newAssets],
+      };
+      // Run it through the same checks as any loaded project, so nothing broken gets in.
+      return normalizeProject(JSON.parse(serializeProject(merged))).project;
+    });
+    this.log('success', `Brought in ${count} part${count === 1 ? '' : 's'} from "${src.name}".`, true);
+    return count;
   }
 
   // ------------------------------------------------------------ the project's own sounds
@@ -584,12 +707,14 @@ export class EditorStore {
     };
     const mime = audioMime(file, fileName);
     if (!mime) return refuse(`"${fileName}" is not a sound file. Use WAV, MP3 or OGG.`);
-    if (file.size > MAX_AUDIO_BYTES) return refuse(`"${fileName}" is ${(file.size / 1048576).toFixed(1)} MB. Sounds can be up to ${MAX_AUDIO_BYTES / 1048576} MB.`);
+    if (file.size > MAX_AUDIO_BYTES)
+      return refuse(`"${fileName}" is ${(file.size / 1048576).toFixed(1)} MB. Sounds can be up to ${MAX_AUDIO_BYTES / 1048576} MB.`);
     if (file.size === 0) return refuse(`"${fileName}" is empty.`);
     const bytes = new Uint8Array(await file.arrayBuffer());
     const duration = await audioDuration(bytes);
     if (duration === null) return refuse(`"${fileName}" could not be read as sound. It may be damaged, or in a format this browser cannot play.`);
-    if (duration > MAX_AUDIO_SECONDS) return refuse(`"${fileName}" is ${Math.round(duration / 60)} minutes long. Sounds can be up to ${MAX_AUDIO_SECONDS / 60} minutes.`);
+    if (duration > MAX_AUDIO_SECONDS)
+      return refuse(`"${fileName}" is ${Math.round(duration / 60)} minutes long. Sounds can be up to ${MAX_AUDIO_SECONDS / 60} minutes.`);
     const db = this.requireDb();
     const id = makeId('snd');
     const key = `${id}.${Date.now().toString(36)}`;
@@ -693,7 +818,9 @@ export class EditorStore {
   setMusic(id: string | null): boolean {
     const name = id ? this.state.project?.assets.find((a) => a.id === id)?.name : null;
     if (id && !name) return false;
-    return this.editLevel(name ? `Music: ${name}` : 'No music', (l) => (l.environment.music === id ? l : { ...l, environment: { ...l.environment, music: id } }));
+    return this.editLevel(name ? `Music: ${name}` : 'No music', (l) =>
+      l.environment.music === id ? l : { ...l, environment: { ...l.environment, music: id } },
+    );
   }
 
   /** Use one of the project's sounds in place of a game sound (null: back to the game's own). */
@@ -933,7 +1060,14 @@ export class EditorStore {
     this.storageKeptAsked = true;
     void navigator.storage
       ?.persist?.()
-      .then((kept) => this.log('info', kept ? 'The browser will keep saved projects even when the disk is low.' : 'The browser may clear saved projects if the disk gets very low. Backup files (.sfm) keep them safe.'))
+      .then((kept) =>
+        this.log(
+          'info',
+          kept
+            ? 'The browser will keep saved projects even when the disk is low.'
+            : 'The browser may clear saved projects if the disk gets very low. Backup files (.sfm) keep them safe.',
+        ),
+      )
       .catch(() => {});
   }
 
@@ -1000,7 +1134,7 @@ export class EditorStore {
     const db = this.requireDb();
     let pkg;
     try {
-      pkg = await readPackage(new Uint8Array(await file.arrayBuffer()));
+      pkg = await readAnyProject(new Uint8Array(await file.arrayBuffer()));
     } catch (e) {
       const msg = e instanceof ProjectError ? e.message : `Could not read "${fileName}".`;
       this.log('error', `Import failed: ${msg}`, true);
@@ -1138,9 +1272,7 @@ export class EditorStore {
     const base = this.strokeBase;
     this.strokeBase = null;
     if (!base || base.project === this.state.project) return;
-    const past = [...this.state.past, { project: base.project, levelId: base.levelId, floorId: base.floorId, label: base.label }].slice(
-      -HISTORY_LIMIT,
-    );
+    const past = [...this.state.past, { project: base.project, levelId: base.levelId, floorId: base.floorId, label: base.label }].slice(-HISTORY_LIMIT);
     this.set({ past, future: [] });
   }
 
@@ -1182,11 +1314,7 @@ export class EditorStore {
   /** After undo/redo, show the map and floor the change was made on and drop a stale selection. */
   private levelAfterHistory(p: Project, entry: HistoryEntry, current: string | null): Partial<EditorState> {
     const changedLevel = entry.levelId;
-    const target = p.levels.some((l) => l.id === changedLevel)
-      ? changedLevel
-      : p.levels.some((l) => l.id === current)
-        ? current
-        : p.levels[0].id;
+    const target = p.levels.some((l) => l.id === changedLevel) ? changedLevel : p.levels.some((l) => l.id === current) ? current : p.levels[0].id;
     const lvl = p.levels.find((l) => l.id === target)!;
     const curFloor = this.state.floorId;
     const floorId =
@@ -1232,8 +1360,7 @@ export class EditorStore {
   }
 
   clearSelection(): void {
-    if (this.state.selection.cells.length || this.state.selection.things.length)
-      this.set({ selection: { cells: [], things: [] } });
+    if (this.state.selection.cells.length || this.state.selection.things.length) this.set({ selection: { cells: [], things: [] } });
   }
 
   /** Jump to a problem on the map and flash the cells involved. */
@@ -1314,8 +1441,7 @@ export class EditorStore {
 
   /** On a small screen, close the panel covering the map so the user can work on it. */
   closeOverlays(): void {
-    if (this.state.compact && (this.state.panels.left || this.state.panels.right))
-      this.set({ panels: { ...this.state.panels, left: false, right: false } });
+    if (this.state.compact && (this.state.panels.left || this.state.panels.right)) this.set({ panels: { ...this.state.panels, left: false, right: false } });
   }
 
   setSidebarTab(tab: SidebarTab): void {
@@ -1443,12 +1569,16 @@ export class EditorStore {
     const src = p?.levels.find((l) => l.id === id);
     if (!p || !src) return;
     const copy = duplicateMap(src, `${src.name} (copy)`);
-    this.edit('Duplicate map', (proj) => {
-      const i = proj.levels.findIndex((l) => l.id === id);
-      const levels = [...proj.levels];
-      levels.splice(i + 1, 0, copy);
-      return { ...proj, levels };
-    }, copy.id);
+    this.edit(
+      'Duplicate map',
+      (proj) => {
+        const i = proj.levels.findIndex((l) => l.id === id);
+        const levels = [...proj.levels];
+        levels.splice(i + 1, 0, copy);
+        return { ...proj, levels };
+      },
+      copy.id,
+    );
     this.switchLevel(copy.id);
     this.log('info', `Duplicated map as "${copy.name}".`);
   }
@@ -1469,11 +1599,16 @@ export class EditorStore {
     }
     const run = () => {
       this.closeDialog();
-      this.edit('Delete map', (proj) => {
-        const levels = proj.levels.filter((l) => l.id !== id);
-        const startLevelId = proj.settings.startLevelId === id ? levels[0].id : proj.settings.startLevelId;
-        return { ...proj, levels, settings: { ...proj.settings, startLevelId } };
-      }, id);
+      this.edit(
+        'Delete map',
+        (proj) => {
+          const levels = proj.levels.filter((l) => l.id !== id);
+          const startLevelId = proj.settings.startLevelId === id ? levels[0].id : proj.settings.startLevelId;
+          const episodes = proj.episodes.map((e) => (e.levels.includes(id) ? { ...e, levels: e.levels.filter((x) => x !== id) } : e));
+          return { ...proj, levels, episodes, settings: { ...proj.settings, startLevelId } };
+        },
+        id,
+      );
       if (this.state.levelId === id) this.switchLevel(this.state.project!.levels[0].id);
       this.log('info', `Deleted map "${lvl.name}". Undo brings it back.`, true);
     };
@@ -1489,20 +1624,22 @@ export class EditorStore {
   }
 
   moveLevel(id: string, delta: number): void {
-    this.edit('Reorder maps', (p) => {
-      const i = p.levels.findIndex((l) => l.id === id);
-      const j = i + delta;
-      if (i < 0 || j < 0 || j >= p.levels.length) return p;
-      const levels = [...p.levels];
-      [levels[i], levels[j]] = [levels[j], levels[i]];
-      return { ...p, levels };
-    }, id);
+    this.edit(
+      'Reorder maps',
+      (p) => {
+        const i = p.levels.findIndex((l) => l.id === id);
+        const j = i + delta;
+        if (i < 0 || j < 0 || j >= p.levels.length) return p;
+        const levels = [...p.levels];
+        [levels[i], levels[j]] = [levels[j], levels[i]];
+        return { ...p, levels };
+      },
+      id,
+    );
   }
 
   setStartLevel(id: string): void {
-    this.edit('Set start map', (p) =>
-      p.settings.startLevelId === id ? p : { ...p, settings: { ...p.settings, startLevelId: id } },
-    );
+    this.edit('Set start map', (p) => (p.settings.startLevelId === id ? p : { ...p, settings: { ...p.settings, startLevelId: id } }));
   }
 
   resizeCurrentLevel(width: number, height: number, anchor: { x: number; y: number }): void {
@@ -1525,37 +1662,111 @@ export class EditorStore {
 
   // ------------------------------------------------------------ playtest
 
-  /** Play the current map in the real game. Errors (like no player start) are shown instead. */
-  startPlay(): boolean {
+  /**
+   * Play the current map in the real game (the maps after it follow in order).
+   * With a target (an episode or campaign), the game starts at its title
+   * screen, as players will see it. Errors (like no player start) are shown instead.
+   */
+  startPlay(target: PlayTarget = { kind: 'maps' }, fromTitle = false): boolean {
     const level = this.level;
-    if (!level || this.state.play) return false;
-    const errors = levelProblems(level).filter((p) => p.severity === 'error');
+    const project = this.state.project;
+    if (!level || !project || this.state.play) return false;
+    const plan = makePlan(project, target);
+    const ids = fromTitle ? [...new Set(plan.episodes.flatMap((e) => e.levels))] : [level.id];
+    const errors: string[] = [];
+    for (const id of ids) {
+      const l = project.levels.find((x) => x.id === id);
+      if (!l) continue;
+      for (const p of levelProblems(l).filter((q) => q.severity === 'error'))
+        errors.push(`${fromTitle ? `"${l.name}": ` : ''}${p.hint ? `${p.message} ${p.hint}` : p.message}`);
+    }
+    if (fromTitle && !ids.length) errors.push('There are no maps in it yet. Add some first.');
     if (errors.length) {
-      this.openDialog({
-        kind: 'notice',
-        title: 'Not ready to play yet',
-        message: 'Fix this first, then press Play again:',
-        items: errors.map((p) => (p.hint ? `${p.message} ${p.hint}` : p.message)),
-      });
+      this.openDialog({ kind: 'notice', title: 'Not ready to play yet', message: 'Fix this first, then press Play again:', items: errors });
       return false;
     }
     void this.flushAutosave();
-    const project = this.state.project!;
-    const audio = new Map<string, Uint8Array>();
-    for (const id of [...Object.values(project.settings.sounds), ...project.levels.map((l) => l.environment.music)]) {
-      const bytes = id ? this.soundData(id) : null;
-      if (id && bytes) audio.set(id, bytes);
-    }
-    const textureScales: Record<string, number> = {};
-    const sheets: Record<string, SpriteSheet> = {};
-    for (const a of project.assets) {
-      if (a.kind === 'texture' && a.scale && a.scale !== 1) textureScales[a.id] = a.scale;
-      if (a.sheet) sheets[a.id] = a.sheet;
-    }
     this.previewSound(null);
-    this.set({ play: { level, settings: project.settings, levels: project.levels, images: this.artImages(), audio, textureScales, sheets } });
-    this.log('info', `Playtest of "${level.name}" started.`);
+    this.set({ play: { level, bundle: this.bundle(project), target, fromTitle } });
+    this.log('info', fromTitle ? `Playing "${plan.title}" from its title screen.` : `Playtest of "${level.name}" started.`);
     return true;
+  }
+
+  /** Every stored file of the open project (pictures and sounds), by file key. */
+  async projectFiles(): Promise<Map<string, Uint8Array>> {
+    const p = this.state.project;
+    if (!p || !this.db) return new Map();
+    return this.db.getFiles(p.id);
+  }
+
+  /** The project with its pictures and sounds, ready for the game (playtests and exports). */
+  bundle(project = this.state.project!): GameBundle {
+    return makeBundle(
+      project,
+      (a) => this.art.get(a.file ?? a.id) ?? null,
+      (a) => this.soundFiles.get(a.file ?? a.id) ?? null,
+      (a, img, n) => this.sheetFrame(a, img, n),
+    );
+  }
+
+  // ------------------------------------------------------------ picking on the map
+
+  private pickDone: ((v: PickResult) => void) | null = null;
+  private pickStash: DialogState | null = null;
+
+  /** Hide the open window and let the creator click the map; `done` gets what they picked. */
+  startPick(kind: PickKind, prompt: string, done: (v: PickResult) => void): void {
+    this.pickStash = this.state.dialog;
+    this.pickDone = done;
+    this.set({ picking: { kind, prompt }, dialog: null, linking: null });
+  }
+
+  /** The creator picked something (or cancelled with null): the window comes back. */
+  finishPick(v: PickResult | null): void {
+    const done = this.pickDone;
+    const dialog = this.pickStash;
+    this.pickDone = null;
+    this.pickStash = null;
+    this.set({ picking: null, dialog });
+    if (v && done) done(v);
+  }
+
+  // ------------------------------------------------------------ story, episodes and campaigns
+
+  /** Change the project's story library (sequences and documents). Removed ones are taken out of every map. */
+  editStory(label: string, fn: (s: Story) => Story): boolean {
+    return this.edit(label, (p) => {
+      const story = fn(p.story);
+      const levels = p.levels.map((l) => {
+        const ls = structuredClone(l.story);
+        dropMissingStoryRefs(ls, story);
+        return JSON.stringify(ls) === JSON.stringify(l.story) ? l : { ...l, story: ls };
+      });
+      const seqs = new Set(story.sequences.map((q) => q.id));
+      const fix = <T extends { intro: string | null; ending: string | null }>(x: T): T =>
+        (x.intro && !seqs.has(x.intro)) || (x.ending && !seqs.has(x.ending))
+          ? { ...x, intro: x.intro && seqs.has(x.intro) ? x.intro : null, ending: x.ending && seqs.has(x.ending) ? x.ending : null }
+          : x;
+      return { ...p, story, levels, episodes: p.episodes.map(fix), campaigns: p.campaigns.map(fix) };
+    });
+  }
+
+  /** Change the current map's story (intro, outro, events, cutscenes). */
+  editLevelStory(label: string, fn: (s: LevelStory) => LevelStory): boolean {
+    return this.editLevel(label, (l) => ({ ...l, story: fn(l.story) }));
+  }
+
+  editEpisodes(label: string, fn: (e: Episode[]) => Episode[]): boolean {
+    return this.edit(label, (p) => {
+      const episodes = fn(p.episodes);
+      const ids = new Set(episodes.map((e) => e.id));
+      const campaigns = p.campaigns.map((c) => (c.episodes.every((id) => ids.has(id)) ? c : { ...c, episodes: c.episodes.filter((id) => ids.has(id)) }));
+      return { ...p, episodes, campaigns };
+    });
+  }
+
+  editCampaigns(label: string, fn: (c: Campaign[]) => Campaign[]): boolean {
+    return this.edit(label, (p) => ({ ...p, campaigns: fn(p.campaigns) }));
   }
 
   /** Start (an id) or stop (null) picking the doors a switch or button works. */
@@ -1597,7 +1808,13 @@ export class EditorStore {
   /** Change the current map's atmosphere (sky, fog, light, rain). */
   setEnvironment(patch: Partial<Level['environment']>): boolean {
     const label =
-      patch.rain !== undefined ? (patch.rain ? 'Turn rain on' : 'Turn rain off') : patch.sky !== undefined ? `Sky: ${SKIES[patch.sky].name}` : 'Change atmosphere';
+      patch.rain !== undefined
+        ? patch.rain
+          ? 'Turn rain on'
+          : 'Turn rain off'
+        : patch.sky !== undefined
+          ? `Sky: ${SKIES[patch.sky].name}`
+          : 'Change atmosphere';
     return this.editLevel(label, (l) => {
       const env = { ...l.environment, ...patch };
       const same = (Object.keys(patch) as (keyof typeof env)[]).every((k) => l.environment[k] === env[k]);

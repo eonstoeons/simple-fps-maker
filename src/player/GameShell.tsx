@@ -1,0 +1,676 @@
+/**
+ * A whole game: the title screen, story sequences, episode title cards, each
+ * map in turn (carrying health, ammo and weapons as the creator chose), the
+ * end of each episode and the end of the game.
+ *
+ * In the editor, Play starts straight on the current map (a playtest) and
+ * "Back to the editor" leaves. An exported game, or a campaign previewed from
+ * the editor, starts at the title screen.
+ */
+import { ArrowRight, Flag, Gauge, Play, RotateCcw, Settings2, Undo2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { makePlan, nextPos, KEEP_ALL, type CarryRules, type GamePlan, type PlanPos, type PlayTarget, targetKey } from '../project/campaign';
+import { DIFFICULTIES } from '../project/rules';
+import type { Difficulty, Level } from '../project/types';
+import type { LevelStats, PlayerCarry } from '../runtime/game';
+import { setDifficultyHook, setShell } from './active';
+import { isPixelArt, pictureUrl, soundUrl, type GameBundle } from './bundle';
+import { KeyboardOptions, PresetOptions, SoundOptions, TouchOptions } from './Options';
+import { prefs, setPrefs, usePrefs } from './prefs';
+import { SequencePlayer } from './SequencePlayer';
+import { Session, formatTime, touchWanted, useTouchLayout } from './Session';
+import { TouchLayoutEditor } from './TouchControls';
+
+type Step =
+  | { kind: 'title' }
+  | { kind: 'sequence'; id: string }
+  | { kind: 'card'; episode: number }
+  | { kind: 'play' }
+  | { kind: 'episode-done'; episode: number }
+  | { kind: 'the-end' };
+
+interface Totals {
+  kills: number;
+  enemies: number;
+  items: number;
+  itemsTotal: number;
+  time: number;
+  maps: number;
+}
+
+const ZERO: Totals = { kills: 0, enemies: 0, items: 0, itemsTotal: 0, time: 0, maps: 0 };
+const add = (t: Totals, s: LevelStats): Totals => ({
+  kills: t.kills + s.kills,
+  enemies: t.enemies + s.enemies,
+  items: t.items + s.items,
+  itemsTotal: t.itemsTotal + s.itemsTotal,
+  time: t.time + s.time,
+  maps: t.maps + 1,
+});
+
+interface Run {
+  pos: PlanPos;
+  carry: PlayerCarry | null;
+  keep: CarryRules | null;
+  n: number;
+}
+
+interface Saved {
+  target: string;
+  pos: PlanPos;
+  difficulty: Difficulty;
+}
+
+const saveKey = (projectId: string) => `sfm.save.${projectId}`;
+
+function readSave(projectId: string, target: string): Saved | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(saveKey(projectId)) ?? 'null') as Saved | null;
+    return raw && raw.target === target && DIFFICULTIES.includes(raw.difficulty) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSave(projectId: string, s: Saved | null): void {
+  try {
+    if (s) localStorage.setItem(saveKey(projectId), JSON.stringify(s));
+    else localStorage.removeItem(saveKey(projectId));
+  } catch {
+    /* storage blocked: no Continue next time */
+  }
+}
+
+export interface ShellProps {
+  bundle: GameBundle;
+  target: PlayTarget;
+  /** A playtest from the editor: start on this map with no title screen. */
+  startLevel?: string | null;
+  /** In the editor: leave the game. Absent in exported games (they go back to their title screen). */
+  onExit?: () => void;
+  /** Why a map cannot be played yet (the editor's checks), or null. */
+  notReady?: (level: Level) => string | null;
+}
+
+export function GameShell({ bundle, target, startLevel = null, onExit, notReady }: ShellProps) {
+  const project = bundle.project;
+  const plan = useMemo(() => makePlan(project, target), [project, target]);
+  const test = !!startLevel;
+  const inEditor = !!onExit;
+  const startPos = useMemo<PlanPos>(() => {
+    if (startLevel)
+      for (let e = 0; e < plan.episodes.length; e++) {
+        const l = plan.episodes[e].levels.indexOf(startLevel);
+        if (l >= 0) return { episode: e, level: l };
+      }
+    return { episode: 0, level: 0 };
+  }, [plan, startLevel]);
+  const [difficulty, setDifficulty] = useState<Difficulty>(plan.difficulty.default);
+  const [run, setRun] = useState<Run>({ pos: startPos, carry: null, keep: null, n: 0 });
+  const [steps, setSteps] = useState<Step[]>(() => (test ? [{ kind: 'play' }] : [{ kind: 'title' }]));
+  const [episodeTotals, setEpisodeTotals] = useState<Totals>(ZERO);
+  const [gameTotals, setGameTotals] = useState<Totals>(ZERO);
+  const [journal, setJournal] = useState<string[]>([]);
+  const step = steps[0] ?? { kind: 'title' };
+  const stepsRef = useRef(steps);
+  stepsRef.current = steps;
+
+  const levelOf = (pos: PlanPos): Level | null => {
+    const id = plan.episodes[pos.episode]?.levels[pos.level];
+    return project.levels.find((l) => l.id === id) ?? null;
+  };
+  const seq = (id: string | null | undefined) => (id && project.story.sequences.some((q) => q.id === id) ? id : null);
+  const exit = () => {
+    if (onExit) onExit();
+    else setSteps([{ kind: 'title' }]);
+  };
+  const advance = () => setSteps((s) => (s.length > 1 ? s.slice(1) : [{ kind: 'title' }]));
+
+  /** What happens before an episode's first map. */
+  const episodeIntro = (e: number): Step[] => {
+    const ep = plan.episodes[e]?.episode;
+    const out: Step[] = [];
+    if (ep && plan.titleCards) out.push({ kind: 'card', episode: e });
+    const intro = seq(ep?.intro);
+    if (intro) out.push({ kind: 'sequence', id: intro });
+    return out;
+  };
+
+  /** Start a new game at an episode (from the title screen). */
+  const newGame = (episode = 0, from: PlanPos | null = null) => {
+    const pos = from ?? { episode, level: 0 };
+    const out: Step[] = [];
+    const intro = seq(plan.campaign?.intro);
+    if (intro && !from && episode === 0) out.push({ kind: 'sequence', id: intro });
+    if (pos.level === 0) out.push(...episodeIntro(pos.episode));
+    out.push({ kind: 'play' });
+    setEpisodeTotals(ZERO);
+    setGameTotals(ZERO);
+    setJournal([]);
+    setRun((r) => ({ pos, carry: null, keep: null, n: r.n + 1 }));
+    setSteps(out);
+    if (!inEditor && project.settings.export.fullscreen && touchWanted(bundle, false) && document.fullscreenElement === null)
+      void document.documentElement.requestFullscreen?.().catch(() => {});
+  };
+
+  // Remember where the player got to (exported games: Continue on the title screen).
+  useEffect(() => {
+    if (inEditor || step.kind !== 'play') return;
+    writeSave(project.id, { target: targetKey(target), pos: run.pos, difficulty });
+  }, [inEditor, step.kind, run.pos, difficulty, project.id, target]);
+
+  /** The map at run.pos is finished. */
+  const mapDone = (carry: PlayerCarry, stats: LevelStats) => {
+    const ep = plan.episodes[run.pos.episode];
+    setEpisodeTotals((t) => add(t, stats));
+    setGameTotals((t) => add(t, stats));
+    const n = nextPos(plan, run.pos);
+    if (!n) {
+      const out: Step[] = [];
+      const epEnd = seq(ep?.episode?.ending);
+      if (epEnd) out.push({ kind: 'sequence', id: epEnd });
+      const end = seq(plan.campaign?.ending);
+      if (end) out.push({ kind: 'sequence', id: end });
+      out.push({ kind: 'the-end' });
+      if (!inEditor) writeSave(project.id, null);
+      setSteps(out);
+      return;
+    }
+    if (!n.newEpisode) {
+      setRun((r) => ({ pos: n.pos, carry, keep: plan.carryMaps, n: r.n + 1 }));
+      setSteps([{ kind: 'play' }]);
+      return;
+    }
+    const out: Step[] = [];
+    const epEnd = seq(ep?.episode?.ending);
+    if (epEnd) out.push({ kind: 'sequence', id: epEnd });
+    if (ep?.episode && (plan.stats || plan.preview)) out.push({ kind: 'episode-done', episode: run.pos.episode });
+    out.push(...episodeIntro(n.pos.episode));
+    out.push({ kind: 'play' });
+    const keep = plan.carryEpisodes;
+    const keepsAny = keep.health || keep.ammo || keep.weapons;
+    setRun((r) => ({ pos: n.pos, carry: keepsAny ? carry : null, keep, n: r.n + 1 }));
+    setSteps(out);
+  };
+
+  // Hooks for the automation API.
+  useEffect(() => {
+    setDifficultyHook((d) => {
+      setDifficulty(d);
+      setRun((r) => ({ ...r, n: r.n + 1 }));
+    });
+    return () => setDifficultyHook(null);
+  }, []);
+  useEffect(() => {
+    setShell({
+      screen: () => stepsRef.current[0]?.kind ?? 'title',
+      skipStory: () => {
+        const s = stepsRef.current[0];
+        if (s && s.kind !== 'play' && s.kind !== 'title') {
+          advance();
+          return true;
+        }
+        const btn = document.querySelector<HTMLElement>('[data-testid="story-skip"], [data-testid="doc-close"], [data-testid="artifact-leave"]');
+        if (btn) {
+          btn.click();
+          return true;
+        }
+        return false;
+      },
+      position: () => ({ ...runRef.current.pos, levelId: plan.episodes[runRef.current.pos.episode]?.levels[runRef.current.pos.level] ?? null }),
+      journal: () => journalRef.current,
+    });
+    return () => setShell(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan]);
+  const runRef = useRef(run);
+  runRef.current = run;
+  const journalRef = useRef(journal);
+  journalRef.current = journal;
+
+  const level = levelOf(run.pos);
+  const nextInfo = (() => {
+    const n = nextPos(plan, run.pos);
+    if (!n) return null;
+    const l = levelOf(n.pos);
+    if (!l) return null;
+    return { name: l.name, problem: notReady ? notReady(l) : null };
+  })();
+
+  if (step.kind === 'title')
+    return (
+      <TitleScreen bundle={bundle} plan={plan} difficulty={difficulty} setDifficulty={setDifficulty} inEditor={inEditor} onExit={onExit} onStart={newGame} />
+    );
+  if (step.kind === 'sequence') {
+    const q = project.story.sequences.find((x) => x.id === step.id);
+    if (!q) {
+      advance();
+      return null;
+    }
+    return (
+      <div className="play-view shell">
+        <SequencePlayer key={`${steps.length}-${step.id}`} bundle={bundle} sequence={q} onDone={advance} />
+      </div>
+    );
+  }
+  if (step.kind === 'card')
+    return (
+      <EpisodeCard
+        bundle={bundle}
+        plan={plan}
+        episode={step.episode}
+        difficulty={difficulty}
+        canChoose={plan.difficulty.choose && plan.difficulty.changeBetweenEpisodes && step.episode > 0}
+        setDifficulty={setDifficulty}
+        onGo={advance}
+      />
+    );
+  if (step.kind === 'episode-done')
+    return <EpisodeDone bundle={bundle} plan={plan} episode={step.episode} totals={episodeTotals} onGo={() => (setEpisodeTotals(ZERO), advance())} />;
+  if (step.kind === 'the-end')
+    return (
+      <TheEnd
+        bundle={bundle}
+        plan={plan}
+        totals={gameTotals}
+        inEditor={inEditor}
+        onAgain={() => newGame(0)}
+        onTitle={() => setSteps([{ kind: 'title' }])}
+        onExit={onExit}
+      />
+    );
+  if (!level)
+    return (
+      <div className="play-view shell">
+        <div className="play-center play-error">
+          <p>There is no map to play here.</p>
+          <button className="btn" onClick={exit}>
+            {inEditor ? 'Back to the editor' : 'Back to the title screen'}
+          </button>
+        </div>
+      </div>
+    );
+  return (
+    <Session
+      key={run.n}
+      bundle={bundle}
+      level={level}
+      carry={run.carry}
+      keep={run.keep ?? KEEP_ALL}
+      difficulty={difficulty}
+      runKey={`${run.n}-${difficulty}`}
+      test={test}
+      next={nextInfo}
+      showStats={plan.stats}
+      exitLabel={inEditor ? 'Back to the editor' : 'Quit to the title screen'}
+      canChooseDifficulty={plan.difficulty.choose}
+      journal={journal}
+      onRead={(id) => setJournal((j) => (j.includes(id) ? j : [...j, id]))}
+      onNext={mapDone}
+      onFromStart={() => {
+        setRun((r) => ({ pos: { episode: 0, level: 0 }, carry: null, keep: null, n: r.n + 1 }));
+        setSteps([...episodeIntro(0), { kind: 'play' }]);
+      }}
+      onDifficulty={(d) => {
+        setDifficulty(d);
+        setRun((r) => ({ ...r, n: r.n + 1 }));
+      }}
+      onExit={exit}
+    />
+  );
+}
+
+// ---------------------------------------------------------------- screens
+
+/** A picture behind a menu screen. */
+function Backdrop({ bundle, id }: { bundle: GameBundle; id: string | null | undefined }) {
+  const url = pictureUrl(bundle, id);
+  if (!url) return <div className="shell-backdrop plain" />;
+  return <img className={`shell-backdrop${isPixelArt(bundle, id) ? ' pixel' : ''}`} src={url} alt="" draggable={false} />;
+}
+
+/** Music on menu screens (the title, cards). */
+function useMenuMusic(bundle: GameBundle, id: string | null | undefined) {
+  const p = usePrefs();
+  const ref = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => {
+    const url = soundUrl(bundle, id);
+    if (!url) return;
+    const a = new Audio(url);
+    a.loop = true;
+    a.volume = 0.45 * prefs().volMusic * (prefs().music ? 1 : 0);
+    // Browsers only play sound after the first click or key: try again then.
+    const start = () => void a.play().catch(() => {});
+    start();
+    window.addEventListener('pointerdown', start, { once: true });
+    window.addEventListener('keydown', start, { once: true });
+    ref.current = a;
+    return () => {
+      a.pause();
+      window.removeEventListener('pointerdown', start);
+      window.removeEventListener('keydown', start);
+      ref.current = null;
+    };
+  }, [bundle, id]);
+  useEffect(() => {
+    if (ref.current) ref.current.volume = 0.45 * p.volMusic * (p.music ? 1 : 0);
+  }, [p.volMusic, p.music]);
+}
+
+function DifficultyPicker({
+  plan,
+  bundle,
+  difficulty,
+  setDifficulty,
+  prefix,
+}: {
+  plan: GamePlan;
+  bundle: GameBundle;
+  difficulty: Difficulty;
+  setDifficulty: (d: Difficulty) => void;
+  prefix: string;
+}) {
+  const levels = bundle.project.settings.difficulty.levels;
+  void plan;
+  return (
+    <div className="shell-difficulty">
+      <span className="shell-label">
+        <Gauge size={14} /> Difficulty
+      </span>
+      <div className="play-presets">
+        {DIFFICULTIES.map((d) => (
+          <button
+            key={d}
+            className={`play-preset${difficulty === d ? ' on' : ''}`}
+            aria-pressed={difficulty === d}
+            data-testid={`${prefix}-difficulty-${d}`}
+            onClick={() => setDifficulty(d)}
+          >
+            {levels[d].name}
+          </button>
+        ))}
+      </div>
+      <p className="play-option-note">{levels[difficulty].description}</p>
+    </div>
+  );
+}
+
+function TitleScreen({
+  bundle,
+  plan,
+  difficulty,
+  setDifficulty,
+  inEditor,
+  onExit,
+  onStart,
+}: {
+  bundle: GameBundle;
+  plan: GamePlan;
+  difficulty: Difficulty;
+  setDifficulty: (d: Difficulty) => void;
+  inEditor: boolean;
+  onExit?: () => void;
+  onStart: (episode?: number, from?: PlanPos | null) => void;
+}) {
+  const project = bundle.project;
+  const c = plan.campaign;
+  const firstEp = plan.episodes[0]?.episode;
+  const title = c?.name || project.settings.title || project.name;
+  const description = c?.description || project.settings.export.description || '';
+  useMenuMusic(bundle, c?.titleMusic);
+  const [options, setOptions] = useState(false);
+  const [layoutOpen, setLayoutOpen] = useState(false);
+  const [episode, setEpisode] = useState(0);
+  const saved = inEditor
+    ? null
+    : readSave(
+        project.id,
+        targetKey(c ? { kind: 'campaign', id: c.id } : plan.episodes.length === 1 && firstEp ? { kind: 'episode', id: firstEp.id } : { kind: 'maps' }),
+      );
+  const savedLevel = saved ? plan.episodes[saved.pos.episode]?.levels[saved.pos.level] : null;
+  const savedName = savedLevel ? project.levels.find((l) => l.id === savedLevel)?.name : null;
+  const many = plan.episodes.length > 1 && plan.episodes.every((e) => e.episode);
+  const touchAllowed = project.settings.touch.mode !== 'off' && project.settings.touch.playerCanChange;
+  const [touch, setTouch] = useState(() => touchWanted(bundle, false));
+  const layout = useTouchLayout(bundle, false);
+
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.code === 'Enter' && !options) {
+        e.preventDefault();
+        onStart(episode);
+      }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [episode, onStart, options]);
+
+  return (
+    <div className="play-view shell title-screen" data-testid="title-screen">
+      <Backdrop bundle={bundle} id={c?.titleImage ?? firstEp?.titleImage ?? c?.cover ?? null} />
+      <div className="title-panel">
+        <h1 className="title-name" data-testid="title-name">
+          {title}
+        </h1>
+        {description && <p className="title-desc">{description}</p>}
+        {!options && (
+          <>
+            {many && (
+              <div className="title-episodes">
+                <span className="shell-label">Episode</span>
+                {plan.episodes.map((e, i) => (
+                  <button key={i} className={`title-episode${episode === i ? ' on' : ''}`} data-testid={`title-episode-${i}`} onClick={() => setEpisode(i)}>
+                    {pictureUrl(bundle, e.episode?.cover) && (
+                      <img src={pictureUrl(bundle, e.episode?.cover)!} alt="" className={isPixelArt(bundle, e.episode?.cover) ? 'pixel' : ''} />
+                    )}
+                    <span>
+                      <strong>{e.name}</strong>
+                      {e.episode?.description && <small>{e.episode.description}</small>}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {plan.difficulty.choose && <DifficultyPicker plan={plan} bundle={bundle} difficulty={difficulty} setDifficulty={setDifficulty} prefix="title" />}
+            <div className="title-actions">
+              {saved && savedName && (
+                <button
+                  className="btn btn-primary"
+                  data-testid="title-continue"
+                  onClick={() => {
+                    setDifficulty(saved.difficulty);
+                    onStart(saved.pos.episode, saved.pos);
+                  }}
+                >
+                  <Play size={15} /> Continue: {savedName}
+                </button>
+              )}
+              <button className={`btn${saved ? '' : ' btn-primary'}`} data-testid="title-new" onClick={() => onStart(episode)}>
+                <Play size={15} /> {saved ? 'New game' : 'Start'}
+              </button>
+              <button className="btn" data-testid="title-options" onClick={() => setOptions(true)}>
+                <Settings2 size={15} /> Options
+              </button>
+              {onExit && (
+                <button className="btn" data-testid="title-exit" onClick={onExit}>
+                  <Undo2 size={15} /> Back to the editor
+                </button>
+              )}
+            </div>
+          </>
+        )}
+        {options && (
+          <div className="play-options title-options" data-testid="title-options-panel">
+            <SoundOptions hasMusic={true} />
+            <TouchOptions
+              touch={touch}
+              onTouch={(on) => {
+                setTouch(on);
+                setPrefs({ touch: on });
+              }}
+              canChange={touchAllowed}
+              onLayout={() => setLayoutOpen(true)}
+            />
+            <KeyboardOptions allowJump={project.settings.allowJump} />
+            <PresetOptions />
+            <button className="btn" data-testid="title-options-done" onClick={() => setOptions(false)}>
+              <X size={15} /> Close options
+            </button>
+          </div>
+        )}
+      </div>
+      {layoutOpen && (
+        <TouchLayoutEditor layout={layout} onChange={(l) => setPrefs({ layout: l })} onClose={() => setLayoutOpen(false)} title="Your on-screen controls" />
+      )}
+    </div>
+  );
+}
+
+function EpisodeCard({
+  bundle,
+  plan,
+  episode,
+  difficulty,
+  canChoose,
+  setDifficulty,
+  onGo,
+}: {
+  bundle: GameBundle;
+  plan: GamePlan;
+  episode: number;
+  difficulty: Difficulty;
+  canChoose: boolean;
+  setDifficulty: (d: Difficulty) => void;
+  onGo: () => void;
+}) {
+  const e = plan.episodes[episode];
+  useMenuMusic(bundle, plan.campaign?.transitionMusic);
+  const go = useRef(onGo);
+  go.current = onGo;
+  useEffect(() => {
+    const key = (ev: KeyboardEvent) => {
+      if (ev.code === 'Enter' || ev.code === 'Space') {
+        ev.preventDefault();
+        go.current();
+      }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
+  return (
+    <div className="play-view shell episode-card" data-testid="episode-card">
+      <Backdrop bundle={bundle} id={e?.episode?.titleImage ?? e?.episode?.cover} />
+      <div className="card-panel">
+        {plan.episodes.length > 1 && <div className="card-kicker">Episode {episode + 1}</div>}
+        <h1 className="card-title" data-testid="episode-card-title">
+          {e?.name}
+        </h1>
+        {e?.episode?.description && <p className="card-desc">{e.episode.description}</p>}
+        {canChoose && <DifficultyPicker plan={plan} bundle={bundle} difficulty={difficulty} setDifficulty={setDifficulty} prefix="card" />}
+        <button className="btn btn-primary" data-testid="episode-card-go" onClick={onGo}>
+          <Play size={15} /> Begin
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Stats({ totals }: { totals: Totals }) {
+  return (
+    <dl className="play-stats">
+      <div>
+        <dt>Enemies</dt>
+        <dd>
+          {totals.kills} / {totals.enemies}
+        </dd>
+      </div>
+      <div>
+        <dt>Items</dt>
+        <dd>
+          {totals.items} / {totals.itemsTotal}
+        </dd>
+      </div>
+      <div>
+        <dt>Time</dt>
+        <dd>{formatTime(totals.time)}</dd>
+      </div>
+    </dl>
+  );
+}
+
+function EpisodeDone({ bundle, plan, episode, totals, onGo }: { bundle: GameBundle; plan: GamePlan; episode: number; totals: Totals; onGo: () => void }) {
+  const e = plan.episodes[episode];
+  const next = plan.episodes[episode + 1];
+  useMenuMusic(bundle, plan.campaign?.transitionMusic);
+  return (
+    <div className="play-view shell" data-testid="episode-done">
+      <Backdrop bundle={bundle} id={e?.episode?.titleImage ?? e?.episode?.cover} />
+      <div className="play-menu-wrap">
+        <div className="play-menu play-done">
+          <Flag size={26} className="play-done-flag" />
+          <h2>Episode complete</h2>
+          <p className="play-done-map">{e?.name}</p>
+          {plan.stats && <Stats totals={totals} />}
+          {plan.preview && next && (
+            <p className="shell-next" data-testid="episode-done-next">
+              Next: <strong>{next.name}</strong>
+              {next.episode?.description ? ` — ${next.episode.description}` : ''}
+            </p>
+          )}
+          <button className="btn btn-primary" data-testid="episode-done-go" onClick={onGo}>
+            <ArrowRight size={15} /> Continue
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TheEnd({
+  bundle,
+  plan,
+  totals,
+  inEditor,
+  onAgain,
+  onTitle,
+  onExit,
+}: {
+  bundle: GameBundle;
+  plan: GamePlan;
+  totals: Totals;
+  inEditor: boolean;
+  onAgain: () => void;
+  onTitle: () => void;
+  onExit?: () => void;
+}) {
+  useMenuMusic(bundle, plan.campaign?.transitionMusic);
+  return (
+    <div className="play-view shell" data-testid="the-end">
+      <Backdrop bundle={bundle} id={plan.campaign?.titleImage ?? plan.episodes[0]?.episode?.titleImage} />
+      <div className="play-menu-wrap">
+        <div className="play-menu play-done">
+          <Flag size={26} className="play-done-flag" />
+          <h2>The end</h2>
+          <p className="play-done-map">You finished {plan.title}!</p>
+          {plan.stats && totals.maps > 0 && <Stats totals={totals} />}
+          <button className="btn btn-primary" data-testid="the-end-again" onClick={onAgain}>
+            <RotateCcw size={15} /> Play again
+          </button>
+          {!inEditor && (
+            <button className="btn" data-testid="the-end-title" onClick={onTitle}>
+              <Undo2 size={15} /> Title screen
+            </button>
+          )}
+          {onExit && (
+            <button className="btn" data-testid="the-end-exit" onClick={onExit}>
+              <Undo2 size={15} /> Back to the editor
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

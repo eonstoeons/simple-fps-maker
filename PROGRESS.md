@@ -2,6 +2,90 @@
 
 Status of each phase against [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Newest first.
 
+## Bows and crossbows, new weapons and enemies, flashlight, aiming, controllers, bigger library (0.9.0). Built, waiting for the owner's review
+
+Date: 2026-12-06. Version `0.9.0-alpha.prototype`.
+
+The owner asked for: a flashlight that F turns on and off when the game has one; everything
+in the Expanded Asset Library Specification that this round covers (its first-priority
+assets, the flashlight system, optional aiming down the sights with a sniper scope,
+controllers when one is connected, library packs and tags, search, favourites and recently
+used); and a complete bow and crossbow system (7 bows, 8 crossbows, arrows and bolts only,
+hold to draw, every number adjustable, reloads, a repeating crossbow, piercing, picking
+arrows up again, scopes, editor settings, saving and exporting, tests).
+
+### What works
+
+- **Bows** (key 9; press again for the next): Shortbow, Longbow, Recurve, Compound, Hunting,
+  Fantasy and Improvised bow. Hold fire to draw, let go to shoot. A longer draw shoots
+  harder, faster and straighter; a bar under the crosshair shows it; a full draw trembles a
+  little. The next arrow is nocked by itself.
+- **Crossbows** (key 0): Crossbow, Heavy, Repeating (8 bolts before loading), Compact,
+  Medieval, Hunting (with a scope), Fantasy and Improvised crossbow. Fire, then a wind and
+  load, with its own sound.
+- **Arrows and bolts** fly and fall (not instant), stop at walls, go through enemies on the
+  weapons that pierce, do more damage on the head (shown as "Head shot!"), sometimes land a
+  critical hit, and often drop where they land so they can be picked up again.
+- **Every number can be changed** (Game settings → Weapons → Arrows… / Bolts…): damage, rate,
+  magazine, reload, range, draw time, how strong a quick shot is (100 = fixed damage), speed,
+  drop, wander, head-shot and critical damage, piercing, recovery. A draw time of 0 makes a
+  bow shoot the moment fire is pressed.
+- **Seven more guns:** Fire axe, Magnum revolver, Double-barrel shotgun, Submachine gun,
+  Grenade launcher (grenades bounce and go off after two seconds, or on an enemy), Sniper
+  rifle (4× scope) and Plasma rifle (glowing bolts). 28 weapons in all; number keys 1–9 and
+  0 pick a group and pressing again picks the next in it.
+- **Four more enemies:** Stalker (keeps away, fires energy bolts), Heavy gunner (bursts),
+  Hellhound (fast, pounces), Bloater (bursts when it dies and hurts everything close,
+  enemies too). They also come in horde mode.
+- **Flashlight:** F, a phone button, or D-pad up. On in every game unless the creator turns
+  it off. Presets and every look setting; the battery never runs out unless the creator
+  wants it to; batteries and recharge stations.
+- **Aiming down the sights:** off by default (hip-fire, like classic shooters). Hold or press
+  to aim: zoom, steadier shots, slower walking. Each weapon has its own sight or scope; a
+  scope hides the weapon and Shift holds the breath. Right mouse, LT, or a phone button.
+- **Controllers:** work as soon as one is connected, alongside keyboard, mouse and touch;
+  the hints switch to controller buttons; settings in the pause menu; rumble when hurt.
+- **New things to place:** health vial, medkit, helmet, battery, ammo for every weapon,
+  recharge and health stations on walls, and 37 new props in Industrial, Military, Sci-fi
+  and Horror packs. Lamps, emergency lights, work lights, braziers and the like **light the
+  room** in their own colour.
+- **Library:** theme pack buttons on the textures and decorations, search by kind ("metal",
+  "hospital"), a "Recently used" row, and the weapons in three groups.
+- Scripts can do all of it (API version 7): see docs/MAP_SCRIPTING.md.
+
+### Tested
+
+- 184 unit tests.
+- Browser tests (features09.spec.ts): every new gun hurts; grenades bounce and go off;
+  bows draw and release, a full draw beats a quick one, arrows drop, out of arrows switches
+  weapon; fixed damage and no-draw bows; crossbows reload, the heavy bolt goes through two
+  targets, the repeater shoots eight, bolts stop at walls and can be picked up, head shots
+  do about three times the damage; aiming is off by default and on it zooms and slows; the
+  sniper scope; a pretend controller moves, looks, fires and turns on the flashlight, and
+  unplugging it stops the player; the flashlight battery, a battery pickup, the recharge and
+  health stations; the new enemies attack; the Bloater's burst; the library packs, search
+  and recently used; settings kept after saving; a brazier lights a dark room; a project
+  with the new things saved, opened again, exported and played as a web page.
+- The older tests still pass, with their counts updated for the bigger library.
+
+### Not done yet / limits
+
+- **No real controller was tried.** The tests use a pretend one in the browser. The menus
+  cannot be worked with a controller yet (Start pauses and resumes; the rest needs a mouse,
+  keyboard or touch).
+- **Lamp light goes through walls** (a lamp in the next room can brighten this one a little).
+  At most the 16 nearest lights count at once.
+- Bows have no stamina: a bow can be held drawn as long as you like.
+- The thermal-look scope only changes the colours; it does not show hidden enemies.
+- A health station's 100 health is counted per player online, not shared.
+- The bow and crossbow numbers were set by hand, not tuned by playing.
+- Some new pictures are weaker than the rest at game size (the Hellhound seen from the
+  front, the Heavy gunner's gun from the front, the weapon rack, the body bag).
+
+### Questions for the owner
+
+1. The GitHub history question from earlier rounds is still open.
+
 ## Multiplayer (Advanced mode), bots, online play, Android app, speed and head bob, better hands (0.8.0). Built, waiting for the owner's review
 
 Date: 2026-12-06. Version `0.8.0-alpha.prototype`.

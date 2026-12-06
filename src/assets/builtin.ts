@@ -178,6 +178,8 @@ export interface WeaponFrame {
   w: number;
   h: number;
   muzzle: [number, number];
+  /** Aim pictures: the screen point where the sights line up (drawn on the crosshair). */
+  aim?: [number, number];
 }
 
 const enemyUrls = import.meta.glob('./builtin/enemies/*.png', {
@@ -202,17 +204,25 @@ export const VIEW_BASE = { w: weaponManifest.base[0], h: weaponManifest.base[1] 
 
 /** First-person pictures for each weapon: idle, fire1, fire2 (and fire3). */
 export const WEAPON_FRAMES: Record<string, Record<string, WeaponFrame>> = Object.fromEntries(
-  Object.entries(weaponManifest.weapons as Record<string, Record<string, { file: string; x: number; y: number; w: number; h: number; muzzle: number[] }>>).map(
-    ([weapon, frames]) => [
-      weapon,
-      Object.fromEntries(
-        Object.entries(frames).map(([frame, f]) => [
-          frame,
-          { url: weaponUrls[`./builtin/weapons/${f.file}`] ?? '', x: f.x, y: f.y, w: f.w, h: f.h, muzzle: [f.muzzle[0], f.muzzle[1]] as [number, number] },
-        ]),
-      ),
-    ],
-  ),
+  Object.entries(
+    weaponManifest.weapons as Record<string, Record<string, { file: string; x: number; y: number; w: number; h: number; muzzle: number[]; aim?: number[] }>>,
+  ).map(([weapon, frames]) => [
+    weapon,
+    Object.fromEntries(
+      Object.entries(frames).map(([frame, f]) => [
+        frame,
+        {
+          url: weaponUrls[`./builtin/weapons/${f.file}`] ?? '',
+          x: f.x,
+          y: f.y,
+          w: f.w,
+          h: f.h,
+          muzzle: [f.muzzle[0], f.muzzle[1]] as [number, number],
+          ...(f.aim?.length === 2 ? { aim: [f.aim[0], f.aim[1]] as [number, number] } : {}),
+        },
+      ]),
+    ),
+  ]),
 );
 
 /** How tall a decoration stands when its size is not set: a built-in picture's own size, otherwise 1 map cell. */

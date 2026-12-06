@@ -75,11 +75,11 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   },
   axe: {
     id: 'axe', name: 'Fire axe', slot: 1, rate: 0.75, magazine: 0, reload: 0, pellets: 1, spread: 0, range: 1.5, damage: 55,
-    frames: [['fire1', 0.12], ['fire2', 0.1], ['fire3', 0.2]], flash: 0,
+    frames: [['fire1', 0.12], ['fire2', 0.1], ['fire3', 0.2]], flash: 0, viewScale: 0.85,
   },
   magnum: {
     id: 'magnum', name: 'Magnum revolver', slot: 2, rate: 0.6, magazine: 6, reload: 1.9, pellets: 1, spread: 0.006, range: 50, damage: 45,
-    frames: [['fire1', 0.07], ['fire2', 0.22]], flash: 0.9, aims: true,
+    frames: [['fire1', 0.07], ['fire2', 0.22]], flash: 0.9, aims: true, viewScale: 0.78,
   },
   double: {
     id: 'double', name: 'Double-barrel shotgun', slot: 3, rate: 1.4, magazine: 2, reload: 1.6, pellets: 16, spread: 0.12, range: 20, damage: 9,

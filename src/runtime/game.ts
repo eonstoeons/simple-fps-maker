@@ -4364,10 +4364,16 @@ export class Game {
     }
     dy += Math.max(-10, Math.min(16, this.player.vz * 0.35));
     this.viewFrame = `${this.weapon}/${name}`;
-    // Shrink towards the bottom centre of the screen, where the arms come in.
-    const k = def.viewScale ?? 1;
     const bw = VIEW_BASE.w;
     const bh = VIEW_BASE.h;
+    // An aim picture is drawn at full size with its sights on the crosshair.
+    if (aimPic && f.aim) {
+      dx += bw / 2 - f.aim[0];
+      dy += bh / 2 - f.aim[1];
+      return [{ id: this.viewFrame, x: f.x + dx, y: f.y + dy, w: f.w, h: f.h }];
+    }
+    // Shrink towards the bottom centre of the screen, where the arms come in.
+    const k = def.viewScale ?? 1;
     return [{ id: this.viewFrame, x: bw / 2 + (f.x - bw / 2) * k + dx, y: bh - (bh - f.y) * k + dy, w: f.w * k, h: f.h * k }];
   }
 

@@ -29,7 +29,7 @@ was built before v3 arrived. That work carries over into the phases below.
 | 7 | Classic features (replaces AI editing, dropped by the owner) | Done for review (0.7.0): lifts, secret areas, the automap, floors that hurt, exploding barrels, teleporters, copy and paste, twelve power-ups with settings, light effects, quick save, a boss. `window.sfm` version 5 and a guide so coding agents can build maps |
 | 8 | Episodes and campaigns | Done for review (0.6.0): episodes, campaigns, title screen, difficulty choice, title cards, what is kept, score screens, Continue |
 | 9 | Touchscreen game controls | Done for review (0.6.0): layout editor for the creator and the player, size, see-through, sensitivity, dead zone, left-handed, aim help, auto-fire, vibration. Needs testing on real phones |
-| 10 | Exports: HTML, Windows, macOS, Linux, Android | Done for review (0.6.0): HTML, Windows .exe, Mac app zip, Linux .sh, Android Studio project; import of every one. **APK export: planned, waiting for the owner's decision** on getting the Android build tools once (see Phase 10) |
+| 10 | Exports: HTML, Windows, macOS, Linux, Android | Done for review (0.6.0): HTML, Windows .exe, Mac app zip, Linux .sh, Android Studio project; import of every one. APK export: built (a shell app built on GitHub, signed in the browser; see EXPORT_GUIDE.md E) |
 | 11 | Demonstration level | Not started |
 | 12 | Final Alpha checks | Not started |
 | 13 | Online play with a share code | Later, after the demo level and final checks |

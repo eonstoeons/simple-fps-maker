@@ -55,7 +55,9 @@ src/
                on-screen controls and their layout editor, Options, the player's own
                choices (prefs.ts). Used by the editor's Play and by exported games.
   export/      Exported games (game.ts), desktop wrappers (desktop/: Windows, macOS,
-               Linux, and reading games back out of them), the Android project (android.ts).
+               Linux, and reading games back out of them), the Android app (apk/: the
+               shell APK, manifest patching, ZIP alignment, v2 signing) and the Android
+               Studio project (android.ts).
 ```
 
 Dependency direction: `project` depends on nothing else. `editor` and `api` depend on
@@ -603,13 +605,16 @@ assets), because building needs the Android SDK and a JDK, which aren't installe
 them, the same project could be built on this PC. Signing is unchanged: a key made once and
 kept by the owner. See EXPORT_GUIDE.md, section E.
 
-The owner asked for a ready-to-install `.apk` as well (2026-12-06). The plan: build a
-small "shell" APK once (a full-screen WebView that loads `assets/game.html`) and ship
-it inside Simple FPS Maker. An export then copies the shell, puts the game page and an
-app name and icon in, and signs it in the browser (APK signature scheme v2, with a key
-made in the browser and kept by the creator). No tools are needed on the creator's
-computer. Building the shell itself needs a JDK and the Android SDK once; how to get
-them (on this PC, or on GitHub's build machines) is waiting for the owner's decision.
+The owner asked for a ready-to-install `.apk` as well (2026-12-06), and it is now the
+main Android choice. A small "shell" app (`android-shell/`: a full-screen WebView that
+serves `assets/game.html` from `https://appassets.androidplatform.net/`) is built once
+on GitHub's build machines (`.github/workflows/android-shell.yml`) and committed as
+`src/export/apk/shell.apk`, which the editor carries inside. An export copies the shell,
+patches its binary manifest (app id, name, version, orientation), puts the game page and
+icon in, writes the ZIP aligned, and signs it in the browser (APK Signature Scheme v2,
+RSA 2048 through WebCrypto). The key is made at the first APK export and kept in the
+project (`settings.export.signingKey`), never in exported games. Nothing is installed on
+the creator's computer. See EXPORT_GUIDE.md, section E.
 
 ### Online play with a share code (later)
 

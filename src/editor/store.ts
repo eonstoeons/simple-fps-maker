@@ -57,6 +57,7 @@ import { buildTemplateLevel, createProjectFromTemplate, type TemplateId } from '
 import type { AssetMeta, Floor, GameSettings, Level, Project, Thing } from '../project/types';
 import type { MapModes } from '../project/multiplayer';
 import { makePlan, type Campaign, type Episode, type PlayTarget } from '../project/campaign';
+import type { AndroidSigningKey } from '../project/exporting';
 import type { LevelStory, Story } from '../project/story';
 import { dropMissingStoryRefs } from '../project/story';
 import { makeBundle, type GameBundle } from '../player/bundle';
@@ -1862,6 +1863,36 @@ export class EditorStore {
       const settings = fn(p.settings);
       return settings === p.settings ? p : { ...p, settings };
     });
+  }
+
+  /**
+   * Keep a new Android signing key in the project. Not an undo step, and put
+   * into every undo snapshot and the saved copy at once: losing it would mean
+   * the next APK no longer installs over the last one.
+   */
+  async keepSigningKey(key: AndroidSigningKey): Promise<void> {
+    const { project, savedProject, past, future } = this.state;
+    if (!project) return;
+    // The same snapshot becomes the same new object, so "unsaved changes" still compares right.
+    const done = new Map<Project, Project>();
+    const add = (p: Project): Project => {
+      let n = done.get(p);
+      if (!n) done.set(p, (n = { ...p, settings: { ...p.settings, export: { ...p.settings.export, signingKey: key } } }));
+      return n;
+    };
+    const next = add(project);
+    const saved = savedProject ? add(savedProject) : null;
+    this.set({
+      project: next,
+      savedProject: saved,
+      past: past.map((e) => ({ ...e, project: add(e.project) })),
+      future: future.map((e) => ({ ...e, project: add(e.project) })),
+    });
+    if (saved && this.db) {
+      await this.db.save(saved, this.thumbnailer?.(saved));
+      // Saving clears the recovery copy; unsaved changes need a new one.
+      await this.flushAutosave();
+    }
   }
 
   setAllowJump(allowJump: boolean): void {

@@ -3,9 +3,11 @@
  * app from disk, as people use it.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { mkdirSync, readFileSync, statSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { verifyApk } from '../../src/export/apk/apksign';
+import { readZip } from '../../src/project/zip';
 import { collectErrors, openTab } from './helpers';
 
 const SHOTS = process.env.SFM_SHOTS ?? 'test-results/export-shots';
@@ -53,15 +55,70 @@ test('export a game for every system, play the web page on its own, and open the
   const exe = await exportAs(page, 'windows');
   const mac = await exportAs(page, 'mac');
   const sh = await exportAs(page, 'linux');
+  // Android: a signed app (.apk) by default, the Android Studio project as the other choice.
   await page.getByTestId('export-platform-android').click();
-  await page.getByTestId('export-package').fill('com.example.nightrun');
+  await expect(page.getByTestId('export-apk-help')).toContainText('allow installing apps');
+  await expect(page.getByTestId('export-apk-key')).toContainText('The first export makes a signing key');
+  // The app id comes from the title in one click, and a bad one is refused.
+  await page.getByTestId('export-package').fill('my game');
   await page.getByTestId('export-package').blur();
+  await expect(page.getByTestId('export-problems')).toContainText('The Android app id must look like');
+  await expect(page.getByTestId('export-go')).toBeDisabled();
+  await page.getByTestId('export-package-from-title').click();
+  await expect(page.getByTestId('export-package')).toHaveValue('com.example.nightrun');
+  await expect(page.getByTestId('export-package-from-title')).toHaveCount(0);
+  await page.screenshot({ path: `${SHOTS}/05-export-android.png` });
   const apk = await exportAs(page, 'android');
+  expect(apk.endsWith('Night Run.apk')).toBe(true);
+  const signingKey = await page.evaluate(() => window.sfm.getProject()!.settings.export.signingKey);
+  expect(signingKey?.certificate.length).toBeGreaterThan(500);
+  await expect(page.getByTestId('export-apk-key')).toContainText('Signed with this project’s own key');
+  // The key is in the saved copy at once, and undo never takes it away.
+  const savedCert = await page.evaluate(
+    (id) =>
+      new Promise<string | null>((done, fail) => {
+        const open = indexedDB.open('simple-fps-maker');
+        open.onerror = () => fail(open.error);
+        open.onsuccess = () => {
+          const get = open.result.transaction('data').objectStore('data').get(id);
+          get.onerror = () => fail(get.error);
+          get.onsuccess = () => done(get.result?.project?.settings?.export?.signingKey?.certificate ?? null);
+        };
+      }),
+    await page.evaluate(() => window.sfm.getProject()!.id),
+  );
+  expect(savedCert).toBe(signingKey!.certificate);
+  const certNow = () => page.evaluate(() => window.sfm.getProject()!.settings.export.signingKey?.certificate);
+  await page.evaluate(() => [1, 2, 3].forEach(() => window.sfm.undo()));
+  expect(await certNow()).toBe(signingKey!.certificate);
+  await page.evaluate(() => [1, 2, 3].forEach(() => window.sfm.redo()));
+  expect(await certNow()).toBe(signingKey!.certificate);
+  await expect(page.getByTestId('export-package')).toHaveValue('com.example.nightrun');
+  // An update: same key, so it installs over the first one.
+  const apk1 = resolve(OUT, 'Night Run (first).apk');
+  copyFileSync(apk, apk1);
+  await page.getByTestId('export-version-code').fill('2');
+  await page.getByTestId('export-version-code').blur();
+  expect(await exportAs(page, 'android')).toBe(apk);
+  const first = await verifyApk(new Uint8Array(readFileSync(apk1)));
+  const second = await verifyApk(new Uint8Array(readFileSync(apk)));
+  expect(first.ok && second.ok).toBe(true);
+  expect(Buffer.from(first.certificate).toString('base64')).toBe(signingKey!.certificate);
+  expect(second.certificate).toEqual(first.certificate);
+  expect(await page.evaluate(() => window.sfm.getProject()!.settings.export.signingKey)).toEqual(signingKey);
+  // The key never goes inside a game.
+  for (const f of [html, apk]) expect(readFileSync(f).toString('latin1')).not.toContain(signingKey!.privateKey.slice(0, 64));
+  const gameInApk = (await readZip(new Uint8Array(readFileSync(apk)))).get('assets/game.html')!;
+  expect(Buffer.from(gameInApk).toString('latin1')).not.toContain(signingKey!.privateKey.slice(0, 64));
+  await page.getByTestId('export-android-kind').getByText('Android Studio project (.zip)').click();
+  await expect(page.getByTestId('export-apk-help')).toHaveCount(0);
+  const studio = await exportAs(page, 'android');
+  expect(studio.endsWith('Night Run (Android Studio project).zip')).toBe(true);
   expect(html.endsWith('Night Run.html')).toBe(true);
   expect(exe.endsWith('Night Run.exe')).toBe(true);
   const htmlSize = statSync(html).size;
   expect(htmlSize).toBeGreaterThan(1_000_000);
-  for (const f of [exe, mac, sh, apk]) expect(statSync(f).size).toBeGreaterThan(htmlSize * 0.5);
+  for (const f of [exe, mac, sh, apk, studio]) expect(statSync(f).size).toBeGreaterThan(htmlSize * 0.5);
   expect(readFileSync(exe).subarray(0, 2).toString('latin1')).toBe('MZ');
   expect(readFileSync(sh).subarray(0, 2).toString('latin1')).toBe('#!');
   await page.keyboard.press('Escape');
@@ -92,13 +149,15 @@ test('export a game for every system, play the web page on its own, and open the
   await page.evaluate(() => window.sfm.save());
   await page.locator('[data-tip="Open another project"]').click();
   await expect(page.getByTestId('home')).toBeVisible();
-  for (const f of [html, exe, mac, sh, apk]) {
+  for (const f of [html, exe, mac, sh, apk, studio]) {
     await page.getByTestId('import-input').setInputFiles(f);
     await page.getByTestId('import-copy').click();
     await expect(page.getByTestId('import-conflict-dialog')).toBeHidden();
   }
-  const names = await page.evaluate(() => window.sfm.listProjects().map((p) => p.name));
-  expect(names.filter((n) => n.startsWith('Export Test')).length).toBe(6);
+  // The last import may still be saving.
+  await expect
+    .poll(async () => (await page.evaluate(() => window.sfm.listProjects().map((p) => p.name))).filter((n) => n.startsWith('Export Test')).length)
+    .toBe(7);
 
   // Bring the map and its story into another project.
   await page.evaluate(async () => {

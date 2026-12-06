@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'org.simplefpsmaker.shell'
+    compileSdk 35
+
+    defaultConfig {
+        // Placeholders. Every export patches these in the APK's binary manifest
+        // (src/export/apk.ts, SHELL_PLACEHOLDERS), so keep the values unique and
+        // in step with that list.
+        applicationId 'org.simplefpsmaker.placeholder'
+        minSdk 24
+        targetSdk 35
+        versionCode 1234567890
+        versionName 'SFM_VERSION_NAME_PLACEHOLDER'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            vcsInfo {
+                include false
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    dependenciesInfo {
+        includeInApk false
+        includeInBundle false
+    }
+}

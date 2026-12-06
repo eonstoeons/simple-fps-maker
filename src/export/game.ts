@@ -8,7 +8,8 @@
  * offline, and can be opened again as a project.
  *
  * Windows, macOS and Linux wrap that HTML (src/export/desktop); Android gets
- * an Android Studio project with it inside (src/export/android.ts).
+ * a signed APK (src/export/apk) or an Android Studio project (src/export/android.ts)
+ * with it inside.
  */
 import { ProjectError } from '../project/normalize';
 import { buildPackage, readPackage, type ImportedPackage } from '../project/package';

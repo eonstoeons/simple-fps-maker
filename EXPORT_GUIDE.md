@@ -4,9 +4,8 @@ How Simple FPS Maker turns a project into a game players can run, for each syste
 Built in 0.6.0 (Phase 10). For the steps a creator follows, see the
 [manual](MANUAL.md#15-exporting-your-game).
 
-Everything happens in the browser, with no build tools, servers or accounts. The one
-exception is Android: the editor makes a ready-to-build Android Studio project, and the
-APK is built from it in Android Studio (see E below).
+Everything happens in the browser, with no build tools, servers or accounts. That
+includes the Android app (.apk): it is made and signed in the browser too (see E below).
 
 ## How an export is put together
 
@@ -95,11 +94,81 @@ Running it:
 
 `--extract-only DIR` only writes the game page; `--print-command` shows what it would run.
 
-## E. Android (Android Studio project)
+## E. Android app (.apk)
 
-`src/export/android.ts`. A browser cannot run the Android build tools (a Java JDK,
-the Android SDK and Gradle, about 500 MB together), so the export is a zip that
-**Android Studio** (free) opens and builds:
+The Export window's main Android choice: **Android → Make: Android app (.apk)**. It
+makes one `.apk` file that installs on Android phones and tablets (Android 7.0 or newer),
+signed and ready. Nothing needs to be installed on the computer.
+
+**Installing it on a phone.** Copy the `.apk` to the phone (by USB cable, a cloud drive,
+a chat message to yourself, or download it on the phone) and tap it. The first time, the
+phone asks you to allow installing apps from that place (for example your file manager
+or your browser): tap **Settings**, turn on **Allow from this source**, go back and tap
+**Install**. Google Play Protect may say it doesn't know the developer: choose to install
+anyway (**More details → Install anyway**). If your computer's browser asks whether to
+keep the downloaded `.apk`, choose **Keep**.
+
+**Updates.** An update installs over the old app, keeping the player's saves, when it has:
+
+- the same **app id** (like `com.yourname.yourgame`; the **App id from the title** button
+  makes one from the game's title),
+- a higher **version number** (a whole number: raise it by one for every update), and
+- the same **signing key**. The first APK export makes the key and saves it in the
+  project (`settings.export.signingKey`), so every later export of that project uses it.
+  The key goes into the project's backups (`.sfm`), but never into exported games. Keep
+  a backup of the project: a project without the key (for example one opened again from
+  an exported game) makes a new key, and its apps then install only after the old app is
+  removed.
+
+**How it works.**
+
+1. **The shell.** `android-shell/` is a tiny Android app: one full-screen WebView
+   (`MainActivity.java`, a plain Activity with no extra libraries) that keeps the screen
+   on, follows the chosen orientation, turns the Back button into Esc (pause), plays
+   sounds without a tap, and keeps its state when the phone rotates. It shows
+   `assets/game.html` from the address `https://appassets.androidplatform.net/game.html`
+   (served from inside the app, not the internet), so the game runs as a secure page:
+   saves, IndexedDB and WebRTC (for multiplayer later) all work.
+2. **Built once on GitHub.** `.github/workflows/android-shell.yml` builds the shell on
+   GitHub's machines (Java 17, Gradle, the Android SDK they already have) whenever
+   `android-shell/` changes. The result is downloaded with
+   `gh run download <run id> -n shell-apk -D src/export/apk` and committed as
+   `src/export/apk/shell.apk`. The editor carries it inside (Vite inlines it, about 74 KB).
+   The shell's manifest holds placeholders (`SHELL_PLACEHOLDERS` in
+   `src/export/apk/apk.ts`): the app id `org.simplefpsmaker.placeholder`, version code
+   `1234567890`, version name `SFM_VERSION_NAME_PLACEHOLDER`, the app name
+   `SFM_APP_LABEL_PLACEHOLDER` and the orientation `sensorLandscape`.
+3. **Each export** (`buildApk()` in `src/export/apk/apk.ts`):
+   - patches the binary `AndroidManifest.xml` (`axml.ts`): app id, version code and
+     name, app name and orientation. New strings go at the end of the string pool, which
+     is written again with its sizes and offsets;
+   - replaces the icon pictures (`ICON_SIZES`: 48 dp launcher icons and 108 dp adaptive
+     icon layers, told apart by size) with the game's icon;
+   - puts the game page in `assets/game.html`;
+   - drops any old signature files in `META-INF/` and writes the ZIP the way Android
+     wants it (`apkzip.ts`, like `zipalign`): uncompressed files start on 4-byte
+     boundaries, `resources.arsc` is stored uncompressed;
+   - signs it with **APK Signature Scheme v2** (`apksign.ts`): an RSA 2048 key made by
+     the browser (WebCrypto), a self-signed certificate written by hand (`der.ts`),
+     SHA-256 digests over 1 MB chunks, and the signing block placed before the ZIP's
+     file list. It then checks its own signature before saving the file.
+
+**Checked on GitHub.** The same workflow builds a test game with this code from the
+committed shell and checks it with Android's own tools: `apksigner verify`, `aapt2 dump
+badging` and `zipalign -c`. It also runs the export test (`tests/e2e/export.spec.ts`)
+on the built single-file app and checks the real game it exports the same way. Then it
+installs both on an Android 14 emulator and opens them: the test page must report that
+it runs as a secure page with saves, IndexedDB and WebRTC, and the real game must be on
+screen with no errors in its log.
+
+## F. Android Studio project (.zip)
+
+The other Android choice: **Android → Make: Android Studio project (.zip)**, for
+building the app yourself (for example for the Google Play Store, which wants an app
+bundle signed with your upload key).
+
+`src/export/android.ts`. The export is a zip that **Android Studio** (free) opens and
+builds:
 
 - a Gradle project (Android Gradle Plugin 8.5, Gradle 8.7, compile SDK 34, minimum
   Android 7.0 / SDK 24) with the game in `app/src/main/assets/game.html`;
@@ -117,39 +186,32 @@ for every update.
 
 **Signing:** every APK must be signed. Android Studio makes a debug key for testing. For
 Google Play the creator makes an upload key once and keeps it safe; the same key is needed
-for every update.
-
-**A ready-to-install APK (planned, not built yet).** The owner asked on 2026-12-06 for
-the Export window to make an `.apk` directly. The plan needs no tools on the creator's
-computer:
-
-1. A small "shell" APK (the same full-screen WebView, loading `assets/game.html`) is
-   built once and shipped inside Simple FPS Maker.
-2. Exporting copies the shell, puts in the game page, the name, the icon, the app id and
-   the version, and signs it in the browser with the creator's own key (made once in
-   the browser and saved as a file to keep).
-3. The result installs on a phone directly (after allowing "install unknown apps").
-
-Step 1 needs a JDK 17 and the Android SDK one time, either installed on this PC (about
-500 MB, and accepting Google's SDK licence) or on GitHub's build machines, which have
-them already. That choice is waiting for the owner. Until then, use the Android Studio
-project above.
+for every update. (This key is Android Studio's own, not the one the `.apk` export keeps
+in the project.)
 
 ## Importing games back
 
 `extractGameHtml()` (`src/export/desktop/extract.ts`) finds the game page inside any of
-the five exports (`.html`, `.exe`, `.sh`, the Mac `.zip`, the Android `.zip`, or a built
-`.apk`). `packageFromExport()` reads the embedded package out of it. The home screen's
+the exports (`.html`, `.exe`, `.sh`, the Mac `.zip`, the Android `.apk` or Android Studio
+`.zip`). `packageFromExport()` reads the embedded package out of it. The home screen's
 **Import project** and **Bring in…** (maps, episodes, story) both accept all of them.
 
 ## Tests
 
 - `src/export/desktop/desktop.test.ts`, `zip-mode.test.ts`: the files each exporter
   writes, and getting the game back out of each.
+- `src/export/apk/*.test.ts`: the manifest patcher (reads the real shell, writes it back
+  byte for byte, patches and reads again, UTF-8 and UTF-16 string pools), ZIP alignment,
+  the v2 signature (the block parses, the signature verifies, the digest matches one
+  worked out separately with Node's SHA-256, any change is noticed), and a whole APK.
 - `tests/e2e/export.spec.ts`: exports a game with story and a campaign to all five
-  systems from the released single-file app. It plays the exported web page on its own
-  (title screen, story, the map, no editor), imports every file back as a project, and
-  brings a map and its story into another project, then undoes it.
+  systems from the released single-file app, both Android choices included (two APKs
+  in a row carry the same certificate, and the key is in neither game). It plays the
+  exported web page on its own (title screen, story, the map, no editor), imports every
+  file back as a project, and brings a map and its story into another project, then
+  undoes it.
+- `.github/workflows/android-shell.yml`: builds the shell, and checks an APK made by the
+  TypeScript code with `apksigner`, `aapt2` and `zipalign` and on an emulator (see E).
 - `tools/launchers/smoke.mjs`: builds a small game for Windows, macOS and Linux and runs
   each launcher for real, with `--extract-only` and `--print-command` (and fake browsers
   and Mac tools), so no window opens. Opening a real window is left to a person.

@@ -4,8 +4,8 @@
  * screen, with saves kept. Open the folder in Android Studio and choose
  * Build → Build APK(s), or Generate Signed Bundle / APK for the Play Store.
  *
- * (Building the APK right here would need Java and the Android SDK on this
- * computer; this project is the part that can be made in the browser.)
+ * This is the second Android choice. The main one, a signed .apk made right
+ * in the browser, is in apk/.
  */
 import { createZip, type ZipEntry } from '../project/zip';
 import { defaultIconPng, safeFileName, xmlEscape } from './desktop/common';

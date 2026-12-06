@@ -2,12 +2,23 @@
  * Export the game: choose what it plays (every map, an episode or a
  * campaign) and for which system, check it, and download it.
  */
-import { AlertTriangle, CircleCheck, Download, MonitorPlay, OctagonX, Package } from 'lucide-react';
+import { AlertTriangle, CircleCheck, Download, KeyRound, MonitorPlay, OctagonX, Package } from 'lucide-react';
 import { useState } from 'react';
 import { parseTarget, targetKey } from '../../project/campaign';
-import { PLATFORMS, exportProblems, packageIdProblem, type ExportPlatform, type ExportSettings } from '../../project/exporting';
+import {
+  PLATFORMS,
+  defaultPackageId,
+  exportProblems,
+  packageIdProblem,
+  withoutSigningKey,
+  type ExportPlatform,
+  type ExportSettings,
+} from '../../project/exporting';
 import { buildPackage } from '../../project/package';
 import { buildAndroidProject } from '../../export/android';
+import { buildApk, type IconMaker } from '../../export/apk/apk';
+import { createSigningKey } from '../../export/apk/apksign';
+import { loadShell } from '../../export/apk/shell';
 import { buildGameHtml } from '../../export/game';
 import { buildLinuxSh, buildMacZip, buildWindowsExe, safeFileName } from '../../export/desktop';
 import { encodePng, makeCanvas, ctx2d } from '../art';
@@ -33,9 +44,30 @@ async function iconPng(id: string | null): Promise<Uint8Array | null> {
   return encodePng(c);
 }
 
+/** The chosen icon picture at the Android icon sizes (null: the standard icon). */
+function apkIcon(id: string | null): IconMaker | undefined {
+  const img = id ? store.artImage(id) : null;
+  if (!img) return undefined;
+  return (size, kind) => {
+    const c = makeCanvas(size, size);
+    const g = ctx2d(c);
+    // Adaptive icons (Android 8+) show the middle two thirds of the picture.
+    const box = kind === 'foreground' ? Math.round((size * 2) / 3) : size;
+    g.imageSmoothingEnabled = Math.max(img.width, img.height) > 128;
+    const k = box / Math.max(img.width, img.height);
+    const w = img.width * k;
+    const h = img.height * k;
+    g.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+    return encodePng(c);
+  };
+}
+
+type AndroidKind = 'apk' | 'studio';
+
 export function ExportDialog() {
   const project = useEditor((s) => s.project);
   const [platform, setPlatform] = useState<ExportPlatform>('html');
+  const [androidKind, setAndroidKind] = useState<AndroidKind>('apk');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   if (!project) return null;
@@ -66,7 +98,8 @@ export function ExportDialog() {
     setDone(null);
     try {
       const files = await store.projectFiles();
-      const pkg = await buildPackage(project, files);
+      // The signing key stays in the project; it never goes inside the game.
+      const pkg = await buildPackage(withoutSigningKey(project), files);
       const icon = await iconPng(ex.icon);
       const html = await buildGameHtml(pkg, { title, play: targetKey(target), description: ex.description, iconPng: icon });
       const name = safeFileName(title);
@@ -95,6 +128,26 @@ export function ExportDialog() {
           mime = 'application/x-sh';
           break;
         case 'android':
+          if (androidKind === 'apk') {
+            let key = ex.signingKey;
+            if (!key) {
+              // Made once; every later APK of this project is signed with it.
+              key = await createSigningKey(ex.author.trim() || title);
+              await store.keepSigningKey(key);
+            }
+            out = await buildApk(await loadShell(), html, {
+              title,
+              packageId: ex.packageId,
+              versionName: ex.version,
+              versionCode: ex.versionCode,
+              orientation: ex.orientation,
+              key,
+              icon: apkIcon(ex.icon),
+            });
+            file = `${name}.apk`;
+            mime = 'application/vnd.android.package-archive';
+            break;
+          }
           out = await buildAndroidProject(html, {
             title,
             packageId: ex.packageId,
@@ -180,8 +233,23 @@ export function ExportDialog() {
             ' Windows may warn that the program is from an unknown publisher (choose More info → Run anyway). Share the web page too, for anyone whose PC blocks it.'}
           {platform === 'mac' &&
             ' The first time, the player right-clicks the app and chooses Open (or allows it in Privacy & Security). The zip has a READ ME with the steps.'}
-          {platform === 'android' && ' Open it in Android Studio (free) and build the APK there; the zip has a READ ME with the steps.'}
+          {platform === 'android' &&
+            androidKind === 'studio' &&
+            ' The Android Studio project: open it in Android Studio (free) and build the app there; the zip has a READ ME with the steps.'}
         </p>
+        {platform === 'android' && (
+          <Field label="Make" plain>
+            <Segmented<AndroidKind>
+              value={androidKind}
+              testId="export-android-kind"
+              options={[
+                { value: 'apk', label: 'Android app (.apk)', tip: 'A signed app, ready to install on a phone or tablet.' },
+                { value: 'studio', label: 'Android Studio project (.zip)', tip: 'To build the app yourself, for example for the Google Play Store.' },
+              ]}
+              onChange={setAndroidKind}
+            />
+          </Field>
+        )}
         <div className="story-grid">
           <Field label="Game title" stacked>
             <CommitText value={project.settings.title} maxLength={80} testId="export-title" onCommit={(v) => store.setGameTitle(v)} />
@@ -211,7 +279,7 @@ export function ExportDialog() {
         </div>
         {platform === 'android' && (
           <div className="story-grid">
-            <Field label="App id" stacked hint="Unique, like com.yourname.yourgame. It can never change once the game is on a store.">
+            <Field label="App id" stacked hint="Unique, like com.yourname.yourgame. Keep it the same for every update: a different id makes a different app.">
               <CommitText value={ex.packageId} maxLength={150} testId="export-package" onCommit={(v) => set('Change app id', { packageId: v.trim() })} />
             </Field>
             <Field label="Version number" stacked hint="A whole number. Raise it by one for every update.">
@@ -234,7 +302,34 @@ export function ExportDialog() {
                 onChange={(v) => set('Change screen direction', { orientation: v })}
               />
             </Field>
+            {ex.packageId !== defaultPackageId(title) && (
+              <div className="story-row">
+                <button
+                  className="btn"
+                  data-testid="export-package-from-title"
+                  onClick={() => set('Change app id', { packageId: defaultPackageId(title) })}
+                  data-tip={`Use ${defaultPackageId(title)}`}
+                >
+                  App id from the title
+                </button>
+              </div>
+            )}
             {packageIdProblem(ex.packageId) && <p className="panel-note warn">{packageIdProblem(ex.packageId)}</p>}
+          </div>
+        )}
+        {platform === 'android' && androidKind === 'apk' && (
+          <div data-testid="export-apk-help">
+            <p className="panel-note">
+              <strong>Installing it on a phone:</strong> copy the .apk file to the phone (or download it there) and tap it. The first time, the phone asks you
+              to allow installing apps from that place (your file manager or browser): allow it, go back and tap Install. Google Play Protect may say it does
+              not know the developer; choose to install anyway.
+            </p>
+            <p className="panel-note" data-testid="export-apk-key">
+              <KeyRound size={13} />{' '}
+              {ex.signingKey
+                ? `Signed with this project’s own key (made ${new Date(ex.signingKey.created).toLocaleDateString()}). An update installs over the old app when it has the same app id and a higher version number. The key is saved in this project and its backups (.sfm), so keep a backup.`
+                : 'The first export makes a signing key and saves it in this project. Every later version is signed with it, so updates install over the old app. Keep a backup of the project (.sfm): it holds the key.'}
+            </p>
           </div>
         )}
         <h3 className="sub-head">Checks</h3>

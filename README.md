@@ -5,10 +5,15 @@ You draw rooms, corridors, stairs and doors on a grid, stack up to 64 floors, pa
 floors and ceilings, and press Play to walk around what you built. It works on a computer
 and on a phone.
 
-**Status: Alpha prototype, version 0.5.0** (editor, 64 floors, playtesting, four skies,
+**Status: Alpha prototype, version 0.6.0** (editor, 64 floors, playtesting, four skies,
 rain, phone layout, six weapons, four enemies, ammunition, keys and locked doors, switches,
-level exit, four difficulty levels, a pixel art maker, 65 textures and 19 props, your own
-sounds, music, sprite sheets and adjusted textures). See [PROGRESS.md](PROGRESS.md) for what works today and what comes next.
+windows, level exit, four difficulty levels, a pixel art maker, 65 textures and 19 props, your own
+sounds, music, sprite sheets and adjusted textures; story sequences, notes, computers,
+signs, artifacts, events and cutscenes; episodes and campaigns with a title screen; on-screen
+phone controls; exporting games for the web, Windows, macOS, Linux and Android, and importing
+them back). See [PROGRESS.md](PROGRESS.md) for what works today and what comes next.
+
+**New here? Read the [user manual](MANUAL.md)**: every part of the app, with pictures.
 
 The full product brief (version 3) is kept word for word in [docs/MASTER_SPEC.md](docs/MASTER_SPEC.md).
 Earlier versions are in `docs/spec-history/`.
@@ -18,6 +23,7 @@ Earlier versions are in `docs/spec-history/`.
 | File | What it is |
 | --- | --- |
 | [Simple-FPS-Maker.html](https://github.com/eonstoeons/simple-fps-maker/releases/latest/download/Simple-FPS-Maker.html) | The whole app in one file. Open it in Google Chrome or Microsoft Edge (double-click it). No install and no internet needed |
+| [Simple-FPS-Maker-Manual.html](https://github.com/eonstoeons/simple-fps-maker/releases/latest/download/Simple-FPS-Maker-Manual.html) | The user manual with its pictures, in one file you can read offline |
 | [simple-fps-maker.zip](https://github.com/eonstoeons/simple-fps-maker/releases/latest/download/simple-fps-maker.zip) | Every file of the project (source code, art, tools, documents) plus the HTML file |
 
 Older versions are on the [Releases](https://github.com/eonstoeons/simple-fps-maker/releases) page.
@@ -45,6 +51,7 @@ screen opens them again.
 | Sky, rain, fog, darkness, music | Press Esc so nothing is selected; the properties panel then shows the map, with Atmosphere. Four skies (sunny, cloudy, dusk, night) light every place open to the sky |
 | Play | **Play** (F5). Esc pauses: rain on/off, visual style, back to the editor |
 | Add a door | Door tool (D), click a piece of wall to turn it into a doorway, or click a narrow passage |
+| Add a window | Window tool (W), choose Small or Large, click a piece of wall with open floor on both sides. Players and enemies see and shoot through it but cannot climb through. Click it again to fill it in |
 | Set where the player starts | Start tool (P), click, or drag to aim |
 | Put down enemies, weapons, ammo, health, armor, keys, the exit | Library: **Enemies**, **Weapons** or **Objects** tab. Click a card, then click open floor, or drag the card onto a room. Place Object tool (O) |
 | Make a switch open a door | Put a **Switch** or **Button** (Objects tab) beside a wall. Select it, press **Pick doors on the map**, click the doors, then **Done**. Tick "Opens only with a switch" on a door so it cannot be opened by hand |
@@ -57,6 +64,12 @@ screen opens them again.
 | Animated sprites | **Asset Library** → **Import a sprite sheet**: set the frame size, click frames in order, name the animations. Use them as decorations, or for enemies, weapons in hand and pickups (Game settings → Looks) |
 | A texture in other colours, turned or bigger | Right-click any texture → **Make an adjusted copy…** |
 | Favourites, collections, search, copying | Right-click a texture or prop to make it a favourite (shown first) or put it in a named collection; both are kept for every project. Each tab has a search box and a **Show** choice. **Copy from another project…** in the Asset Library |
+| Signs, notes, computers, artifacts | **Story** tab: place a wall sign, a sign on a post, a document, a wall computer, a console or an artifact. Select it to set its words or choose which document it shows |
+| Story slides, events, cutscenes | **Story** tab, below the objects: story sequences (slides with pictures, text, music, narration or the device's voice), documents, this map's opening and ending, events (when… do this…) and cutscenes |
+| Episodes and campaigns | **Episodes & campaigns** tab: put maps in order as episodes, and episodes in order as a campaign with a title screen, difficulty choice and score screens |
+| Phone controls | Game settings → **Phone controls**: when they show, and **Arrange the controls…** |
+| Export the game | **Export** in the top bar: web page, Windows, macOS, Linux or Android (an Android Studio project). It checks the game first |
+| Bring in maps or story from another project | **Bring in maps from another project…** (Maps tab), from a backup or any exported game |
 | Paint | Pick a texture in the left panel, then paint with Wall (B), Floor (F) or Ceiling (C) |
 | Repaint a whole room's walls | Drag a wall texture from the left panel onto the room |
 | Change heights, light, doors | Select tool (V), click or double-click a room, edit on the right |
@@ -78,9 +91,10 @@ All keyboard shortcuts are listed under the gear icon (Settings → Keyboard sho
 
 Both layouts: W A S D or the arrow keys to walk, the mouse to look (click the game first),
 Shift to run, E to open doors and work switches, R to reload, 1 to 6, T or the mouse wheel
-to change weapons, Esc to pause (the pause menu also changes the difficulty). Walking onto
-the exit finishes the map; Enter or **Next map** goes on to the next map in the Maps list,
-keeping health, weapons and ammunition. Choose the layout in the pause menu (Keyboard controls); it is
+to change weapons, J for the journal (everything read so far), Esc to pause (the pause menu
+also changes the difficulty). E also reads notes, uses computers and picks up artifacts.
+Walking onto the exit finishes the map; Enter or **Next map** goes on to the next map (in the
+Maps list, or the episode or campaign being played), keeping what the campaign says to keep. Choose the layout in the pause menu (Keyboard controls); it is
 remembered. A creator can turn jumping off for the whole game (Properties → Game →
 Players can jump).
 
@@ -88,7 +102,8 @@ Players can jump).
 map, and holding a finger down opens the menu. The library (left icons) and the
 properties (the button at the top right of the map) slide over the map. In the game, drag
 on the left half to walk and on the right half to look. Buttons on the right fire (hold
-it), jump, reload, switch weapons and open doors (the hand).
+it), jump, reload, switch weapons and open doors (the hand). The creator sets the controls'
+starting layout (Game settings → Phone controls); players can move and resize them in Options.
 
 ## For developers
 
@@ -109,6 +124,8 @@ npm run art          # regenerate the built-in textures (tools/art/textures.py)
 npm run art:models   # render the weapons, hands, pickups and enemies with Blender, then make the sprites
 npm run art:sprites  # only remake the sprites from the last renders (tools/art/sprites.py)
 node tools/shots.mjs # screenshot tour of the built app into test-results/shots
+npm run manual:shots # retake the manual's pictures (docs/manual/images) from the built app
+npm run manual:html  # make release/Simple FPS Maker - Manual.html (add -- --ship to copy it to Downloads)
 ```
 
 Start with [ARCHITECTURE.md](ARCHITECTURE.md) for how the code fits together, then
@@ -119,11 +136,12 @@ Start with [ARCHITECTURE.md](ARCHITECTURE.md) for how the code fits together, th
 
 | File | What it covers |
 | --- | --- |
+| [MANUAL.md](MANUAL.md) | The user manual: how to use every part of the app, with pictures |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Modules, data model, floors and the space model, the game, storage, automation API, plans for campaigns, Android and AI editing |
 | [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) | The twelve phases, their status and what each one delivers |
 | [PROGRESS.md](PROGRESS.md) | What is done, what was tested, what remains, known limits |
 | [TESTING.md](TESTING.md) | How to run the tests and what they cover |
-| [EXPORT_GUIDE.md](EXPORT_GUIDE.md) | How games will be exported (HTML first, then desktop, then Android) |
+| [EXPORT_GUIDE.md](EXPORT_GUIDE.md) | How exported games are put together for each system, and what players see |
 | [ASSET_LICENSES.md](ASSET_LICENSES.md) | Where every bundled picture, sound, font and library comes from |
 
 ## Licence

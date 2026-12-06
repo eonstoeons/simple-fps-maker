@@ -47,15 +47,56 @@ src/
   api/         window.sfm automation API (scripts, tests, future AI tools).
   app/         App shell: home screen vs editor, global handlers.
   runtime/     The game: mesh building, WebGL renderer, player movement, doors, rain,
-               weapons, pickups, sounds.
-               Reads a map only, never editor state.
-  export/      (Phase 10) HTML exporter, desktop and Android packaging.
+               weapons, pickups, sounds, signs, the event and cutscene runner
+               (storyRunner.ts). Reads a map only, never editor state.
+  player/      Everything around the game that players see: the title screen, story
+               sequences, documents, artifacts, the journal, episode cards, score and
+               end screens (GameShell.tsx), one map being played (Session.tsx),
+               on-screen controls and their layout editor, Options, the player's own
+               choices (prefs.ts). Used by the editor's Play and by exported games.
+  export/      Exported games (game.ts), desktop wrappers (desktop/: Windows, macOS,
+               Linux, and reading games back out of them), the Android project (android.ts).
 ```
 
 Dependency direction: `project` depends on nothing else. `editor` and `api` depend on
 `project` and `assets`. `runtime` depends only on `project` and `assets`, never on
-`editor`: that is what will let an exported game run without the editor. (The playtest
-screen, `editor/components/PlayView.tsx`, is the editor's wrapper around the runtime.)
+`editor`: that is what lets an exported game run without the editor. `player` depends
+on `project`, `runtime` and a few picture helpers. (The playtest screen,
+`editor/components/PlayView.tsx`, is the editor's wrapper around `player/GameShell`.)
+
+### Story, episodes and campaigns (0.6.0)
+
+- `project/story.ts`: the project's story sequences (slides) and documents
+  (`project.story`), and each map's story (`level.story`: opening, ending, events,
+  cutscenes). Events are `{ trigger, actions, once }`; cutscene steps are camera moves,
+  waits, fades, captions, walks, or any event action. `normalizeStory` repairs damaged
+  data and drops references to deleted story.
+- `project/campaign.ts`: `project.episodes` (map ids in order) and `project.campaigns`
+  (episode ids in order, difficulty, what is kept between maps and between episodes,
+  screens, music, story). A map can be in many episodes. `makePlan(project, target)`
+  turns "every map", an episode, a campaign or one map into the same plan, and
+  `nextPos` walks through it. Without episodes the game plays every map, start map first.
+- `runtime/storyRunner.ts`: runs a map's events and cutscenes against a small host
+  interface (where the player is, how many enemies are left, do this action, the
+  camera), so it is unit-tested without WebGL.
+- Signs, documents, computers and artifacts are ordinary map objects (`sign`,
+  `sign_post`, `document`, `terminal`, `computer`, `artifact`) with their settings in
+  `props`. Objects can start hidden until an event shows them.
+- Windows are not a special case in the game. A window is a floor cell marked
+  `window: true` with its floor raised to the sill (3) and its ceiling lowered to the top
+  (6, or 7 for a large one), keeping the wall texture as the frame. The engine's rules
+  for climbing (2 steps) and headroom (6) make it impossible to walk through, while
+  sight and shots pass the opening. `ops.placeWindow` needs open floor on two opposite
+  sides; the checks skip window cells.
+
+### Exported games (0.6.0)
+
+An exported game is the app's own page with the project package inside it (see
+[EXPORT_GUIDE.md](EXPORT_GUIDE.md)). `main.tsx` looks for that package first: with one, it
+renders only `player/PlayerApp` and the editor never starts.
+`store.importParts()` brings maps, episodes, story sequences and documents in from
+another project or game in one undoable edit, with whatever they use, renaming ids and
+names that clash.
 
 ## The data model (`src/project/types.ts`)
 
@@ -492,18 +533,10 @@ sfm.problems().map((p) => p.id);   // → ['no-exit'] (a note: the map has no ex
 
 ### Episodes and campaigns (Phase 8)
 
-Maps already live in `project.levels`. Episodes and campaigns will be lists of IDs on
-top of them, so a map can be edited once and used anywhere:
-
-```ts
-interface Episode { id; name; levelIds: string[]; intro?: StoryRef }
-interface Campaign { id; name; episodeIds: string[]; difficulty; carryOver: { health; weapons; ammo; keys: false } }
-project.episodes: Episode[]; project.campaigns: Campaign[]
-```
-
-A map's exit names what comes next ("next map in the episode" by default), and the
-validator checks that every exit leads somewhere. Old projects get one episode holding
-all their maps, in order.
+Built in 0.6.0, close to this plan: episodes and campaigns are lists of ids on top of
+`project.levels`, so a map is edited once and used anywhere (see "Story, episodes and
+campaigns" above). Old projects have none and play every map in order. Keys are never
+carried to the next map.
 
 ### One project format for desktop and phone
 
@@ -516,11 +549,11 @@ folder the user picks).
 
 ### Android APK (Phase 10)
 
-The exported HTML game is wrapped in a native Android app with **Capacitor** (an
-Android WebView with the game files inside the app, so it runs offline). The build needs
-the Android SDK and a Java JDK; they install on this PC, and Gradle produces the APK. The
-APK is signed with a key made once and kept by the owner (losing it means you can't
-update the app on Google Play). The full steps will go into EXPORT_GUIDE.md when built.
+Built in 0.6.0 differently from this plan: instead of Capacitor, the export writes a
+small Android Studio project by itself (a full-screen WebView with the game page in its
+assets), because building needs the Android SDK and a JDK, which aren't installed. With
+them, the same project could be built on this PC. Signing is unchanged: a key made once and
+kept by the owner. See EXPORT_GUIDE.md, section E.
 
 ### AI editing that cannot break a project (Phase 7)
 

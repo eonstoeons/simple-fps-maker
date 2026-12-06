@@ -163,7 +163,7 @@ test.describe('on a phone', () => {
     const moved = (await page.evaluate(() => window.sfm.play.state()))!;
     expect(Math.hypot(moved.x - start.x, moved.y - start.y)).toBeGreaterThan(0.3);
     await page.screenshot({ path: `${SHOTS}/07-phone.png` });
-    await page.getByTestId('play-pause').tap();
+    await page.getByTestId('touch-pause').tap();
     await expect(page.getByTestId('play-menu')).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/08-phone-menu.png` });
     expect(errors).toEqual([]);

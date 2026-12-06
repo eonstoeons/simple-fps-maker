@@ -477,7 +477,7 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
             cells: [i],
           });
         }
-      } else if (c.ceilingHeight - c.floorHeight < PLAYER_HEIGHT && c.floor !== OPEN) {
+      } else if (c.ceilingHeight - c.floorHeight < PLAYER_HEIGHT && c.floor !== OPEN && !c.window) {
         const sp = cellSpan(space, f, p.x, p.y);
         // Joined with the floor above (stairs into the next floor) it can be fine.
         if (sp < 0 || space.top[sp] - space.bottom[sp] < PLAYER_HEIGHT) lowCeilings.push(i);

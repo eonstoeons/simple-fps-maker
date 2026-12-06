@@ -2,6 +2,89 @@
 
 Status of each phase against [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Newest first.
 
+## Story, episodes and campaigns, phone controls, exports and imports, windows, a manual (0.6.0). Built, waiting for the owner's review
+
+Date: 2026-12-06. Version `0.6.0-alpha.prototype`.
+Try it: `Downloads\Simple FPS Maker.html` in Chrome or Edge. The manual is
+`Downloads\Simple FPS Maker - Manual.html` and [MANUAL.md](MANUAL.md).
+
+The owner asked for exports and imports, episodes and campaigns, phone game controls,
+cutscenes, notes "and all that stuff" (Phase 6), doors and windows in walls ("simple and
+not confusing"), the owner's notes kept off the public copy, and a manual with pictures,
+on GitHub and on the PC, kept up to date.
+
+### What works
+
+- **Story (Phase 6).** Story tab with six things to place: wall sign, sign on a post,
+  document, wall computer, computer console, artifact. Documents in eight kinds and seven
+  paper styles, with pages, pictures and an audio log. A journal of everything read (J).
+  Artifacts to inspect, take, use as keys. Story sequences: slides with title, small line,
+  text, background, portrait, sound, narration or the device's voice (choose a voice and
+  speed), on a click, timed or after the voice; skippable or not. Each map's opening and
+  ending. Events: 10 kinds of "when" and 16 kinds of "do", once or every time, with areas,
+  objects and doors picked on the map. Cutscenes: camera moves, waits, fades, captions,
+  enemies walking, and any event action; skipping still does the actions.
+- **Episodes and campaigns (Phase 8).** Episodes (maps in order, cover, title card,
+  opening and ending), campaigns (episodes in order): difficulty chosen or fixed, what is
+  kept between maps and between episodes, title cards, score screens, title picture and
+  music, music between maps. Title screen with Continue (saved progress), Options, and the
+  end screen. Play any episode or campaign from the editor.
+- **Phone controls (Phase 9).** Game settings → Phone controls: when they show (touch
+  screens, always, never), whether players may change them, and a layout editor
+  (drag, size, see-through, look speed, stick throw, dead zone, left-handed, auto-fire,
+  aim help, vibration). Players have the same editor in Options.
+- **Exports (Phase 10).** One Export window: what to play, the system, title, version,
+  author, icon, description, full screen, Android app id and version code, and checks.
+  Web page, Windows `.exe`, Mac app `.zip`, Linux `.sh`, Android Studio project `.zip`.
+  "Play it as players will" first. See [EXPORT_GUIDE.md](EXPORT_GUIDE.md).
+- **Imports.** Any exported game (all five) opens as a project. "Bring in…" takes maps,
+  episodes, story sequences and documents from another project or game, with everything
+  they use; names that clash get a number; one Ctrl+Z undoes it.
+- **Windows.** Window tool (W), small or large, in a wall with open floor on both sides.
+  See and shoot through, not walk through. Click again to fill it in. Doors already went
+  on walls (Door tool, D).
+- **Manual.** [MANUAL.md](MANUAL.md) with 42 pictures taken from the app
+  (`npm run manual:shots`), and a one-file HTML copy (`npm run manual:html`).
+- **Owner's notes** are no longer in the public repository's current files (see the
+  question below about old versions).
+
+### Tested
+
+- 141 unit tests (13 new in `src/project/story.test.ts`: story data saved and repaired,
+  plans for every map, campaigns and targets, export checks, Android app ids, phone layout
+  repair and the stick, windows placed, refused, checked and filled in, the event and
+  cutscene runner; plus the desktop exporters' own tests).
+- 47 browser tests (6 new): a map with an opening, a note, an event and a cutscene played
+  through, checking the game is not left paused after the cutscene; signs, a wall computer
+  and an artifact used as a key; two episodes in a campaign played to the end screen;
+  windows seen and shot through but not walked through; phone controls settings; and
+  exporting to all five systems from the released file, playing the exported web page on its
+  own, importing every export back and bringing a map with its story into another project.
+- I looked at all 42 manual pictures, and at the manual page itself.
+- Found and fixed while making the manual: windows were listed as "ceiling too low"
+  problems; phones showed two pause buttons on top of each other.
+
+### Questions for the owner
+
+- **Old versions of the owner's notes.** `docs/OWNER_NOTES.md` is gone from the current
+  files, but GitHub still has it in the history (older commits and the 0.4.0 and 0.5.0
+  zips). Removing it there means rewriting the history and force-pushing, which was not
+  allowed this round. A backup of the full history is kept on this PC. Say if it should be done.
+- **Android.** The export makes an Android Studio project. To make the APK directly,
+  this PC needs a Java JDK and the Android SDK (about 500 MB, and Google's licence).
+  Say if they should be installed.
+
+### Not done yet / limits
+
+- The Windows `.exe` has the standard icon; the creator's icon is used on Mac, Linux and
+  Android.
+- The tests run the Windows, Mac and Linux launchers without opening a window. Opening
+  them for real (and on a real Mac or Linux PC) is left to try by hand.
+- Unsigned programs: Windows SmartScreen warns, and Smart App Control blocks them;
+  macOS asks before the first launch.
+- Phone controls have been tested in Chrome's phone mode, not on a real phone.
+- Reading aloud uses the device's own voices, which differ between devices.
+
 ## Phase 4 finished, four skies, public GitHub repository. Built, waiting for the owner's review
 
 Date: 2026-12-06. Version `0.5.0-alpha.prototype`.

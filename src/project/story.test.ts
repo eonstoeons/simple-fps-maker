@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { createProject } from './defaults';
 import { makePlan, newCampaign, newEpisode, nextPos, parseTarget, targetKey } from './campaign';
 import { exportProblems, packageIdProblem } from './exporting';
+import { validateLevel as levelProblems } from './validate';
 import { normalizeProject, serializeProject } from './normalize';
 import { cellAt, createRoom, placeWindow, removeWindow } from './ops';
+import { setMapPlayerStart } from './maps';
 import { newCutscene, newDocument, newEvent, newSequence, newSlide } from './story';
 import { defaultTouchLayout, normalizeTouchLayout, stickInput } from './touch';
 import { buildTemplateLevel } from './templates';
@@ -174,6 +176,11 @@ describe('windows', () => {
     const large = placeWindow(f, { x: 7, y: 4 }, 'large');
     if (typeof large === 'string') throw new Error(large);
     expect(cellAt(large, 7, 4)!.ceilingHeight).toBe(7);
+    // A window is not a problem: not a low ceiling, not a place the player cannot reach.
+    const base = buildTemplateLevel('empty', 'W');
+    const level = setMapPlayerStart({ ...base, floors: [{ ...w, id: base.floors[0].id }] }, base.floors[0].id, { x: 4, y: 4 }, 0);
+    const probs = levelProblems(level, () => true).filter((x) => (x.cells ?? []).includes(4 * w.width + 7));
+    expect(probs.map((x) => x.message)).toEqual([]);
     const back = removeWindow(w, { x: 7, y: 4 });
     expect(cellAt(back, 7, 4)!.kind).toBe('wall');
     expect(cellAt(back, 7, 4)!.window).toBeFalsy();

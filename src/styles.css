@@ -4857,3 +4857,7 @@ textarea.text-input {
 body.sfm-player {
   background: #000;
 }
+/* With on-screen controls, their own (movable) pause button is the one shown. */
+.play-view.touch .play-pause-btn {
+  display: none;
+}

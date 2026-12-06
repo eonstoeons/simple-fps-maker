@@ -217,6 +217,10 @@ Playwright (Apache-2.0), fake-indexeddb (Apache-2.0), @vitejs/plugin-react (MIT)
 | Every game sound: each weapon, the explosion, pickups, reload, switching, getting hurt | made from tones and filtered noise in `src/runtime/sound.ts`; no sound files |
 | Test sprite: a standing lamp | drawn on a canvas in `src/runtime/textures.ts` |
 | "Opening" swatch (a hole in the floor) | CSS in the editor |
+| Signs in the game: their boards, letters and symbols (exit, warning, danger, arrows, floor numbers) | drawn on a canvas in `src/runtime/signs.ts` |
+| Paper styles for documents (aged, typed, medical, classified with its stamp, newspaper, computer screen) | CSS in `src/styles.css` |
+| The standard icon of exported games (Windows, Mac, Linux, Android) | drawn in code in `src/export/desktop/icon.ts`; `tools/launchers/windows/AppIcon.ico` is made from the same drawing by `tools/launchers/build.mjs` |
+| Story narration "read aloud" | the player's own device voices (the browser's speech feature); no voice files are bundled |
 
 All original to this project. Nothing was taken from RAYOFDOOM, Doom, Wolfenstein or any
 other game.
@@ -227,6 +231,12 @@ Textures and sprites that users draw in the pixel art maker, or import and turn 
 art, are stored inside their project and its `.sfm` backup file. They belong to the user.
 A picture imported from elsewhere needs the user's right to use it, especially in games
 they share. Nothing a user makes is added to the built-in library.
+
+## Exported games
+
+An exported game contains the app's own code (MIT), the built-in assets it uses (MIT,
+listed above), the fonts (OFL), and the creator's project with their own pictures and
+sounds. The creator's work stays theirs.
 
 ## Imported assets: pictures, sprite sheets, sounds, recordings
 

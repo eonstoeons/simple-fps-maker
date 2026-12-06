@@ -22,13 +22,13 @@ was built before v3 arrived. That work carries over into the phases below.
 | 1 | Foundation: projects, saving, undo, data model, 64-floor architecture, responsive shell | Done (Phase 1 of the first plan, plus floors and the phone layout) |
 | 2 | Rendering and vertical engine | Prototype done: walls, floors, ceilings, textures, movement, collision, doors, sprites, light, floors, stairs, the weapon in hand, muzzle-flash light |
 | 3 | Desktop and mobile editor | Desktop done. Phone layout and touch drawing done; needs testing on real devices |
-| 4 | Assets and importing | Started: a simple pixel art maker (16, 32, 64 px textures and sprites), importing any picture as pixel art, PNG export. Sound import, sprite sheets and texture adjustments to do |
+| 4 | Assets and importing | Done in 0.5.0: pixel art maker, pictures as pixel art, sounds and recording, music, sprite sheets, looks, adjusted textures, favourites and collections, copying between projects |
 | 5 | Gameplay | Done for review: six weapons, four enemies with AI, ammunition, health, armor, keys and locked doors, switches and buttons, level exit and next map, four difficulty levels, game settings without code |
-| 6 | Storytelling and events | Not started |
+| 6 | Storytelling and events | Done for review (0.6.0): signs, documents, computers, artifacts, story sequences with narration and the device's voice, events, cutscenes, map openings and endings, journal |
 | 7 | AI point-and-click editing | Not started (the safe edit operations it needs exist: `window.sfm`) |
-| 8 | Episodes and campaigns | Not started (data plan in ARCHITECTURE.md) |
-| 9 | Touchscreen game controls | Move, look, use, fire, jump, reload, switch weapon, pause, on/off. Layout editor and left-handed mode to do |
-| 10 | Exports: HTML, Windows, macOS, Linux, Android | Not started (plan in EXPORT_GUIDE.md) |
+| 8 | Episodes and campaigns | Done for review (0.6.0): episodes, campaigns, title screen, difficulty choice, title cards, what is kept, score screens, Continue |
+| 9 | Touchscreen game controls | Done for review (0.6.0): layout editor for the creator and the player, size, see-through, sensitivity, dead zone, left-handed, aim help, auto-fire, vibration. Needs testing on real phones |
+| 10 | Exports: HTML, Windows, macOS, Linux, Android | Done for review (0.6.0): HTML, Windows .exe, Mac app zip, Linux .sh, Android Studio project; import of every one. A ready-made APK needs the Android tools on this PC (owner's decision) |
 | 11 | Demonstration level | Not started |
 | 12 | Final Alpha checks | Not started |
 
@@ -127,14 +127,18 @@ ammunition). Tested with a complete multi-episode campaign.
 ## Phase 9: Touchscreen game controls
 
 Builds on the prototype's stick, look area, use and pause buttons. Fire, jump, reload
-and weapon switching are built. Still to do: a layout editor, left-handed mode, sensitivity. Tested in exported
-games on phones.
+and weapon switching are built, and in 0.6.0 the layout editor, left-handed mode, sensitivity,
+aim help, auto-fire and vibration. Still to do: testing in exported games on real phones.
 
 ## Phase 10: Exports
 
 In the owner's order: standalone HTML first (built and checked), then the desktop
-pipeline (Windows on this PC; macOS and Linux need their own machines), then Android
-APK. Campaign exports and export checks. See EXPORT_GUIDE.md.
+pipeline, then Android APK. Campaign exports and export checks. See EXPORT_GUIDE.md.
+
+Built in 0.6.0 without any build machine: an exported game is the app itself with the
+project inside, and the desktop versions wrap that page with a small launcher (Windows),
+an app bundle (macOS) or a self-extracting script (Linux). Android is an Android Studio
+project, because building an APK needs a JDK and the Android SDK.
 
 ## Phase 11: Demonstration level
 

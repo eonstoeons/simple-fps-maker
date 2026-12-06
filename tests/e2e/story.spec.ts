@@ -269,9 +269,14 @@ test('windows: cut into a wall with the Window tool, seen and shot through, not 
   let s = await at(page, 11.5, 8.5, 0);
   expect((await page.evaluate(() => window.sfm.play.sample())).coverage).toBeGreaterThan(0.5);
   await page.screenshot({ path: `${SHOTS}/15-window-game.png` });
-  // The soldier on the other side sees the player through it.
+  // The soldier on the other side sees the player through it, and a shot through it hits him.
   s = await page.evaluate(() => window.sfm.play.simulate({}, 0.5));
   expect(s.enemies[0].sees).toBe(true);
+  const before = s.enemies[0].health;
+  await page.evaluate(() => window.sfm.play.setCondition(100, 100));
+  s = await page.evaluate(() => window.sfm.play.fire(0.05));
+  s = await page.evaluate(() => window.sfm.play.simulate({}, 0.3));
+  expect(s.enemies[0].health).toBeLessThan(before);
   // Walking into it goes nowhere.
   s = await page.evaluate(() => window.sfm.play.simulate({ forward: 1 }, 2));
   expect(s.x).toBeLessThan(13);

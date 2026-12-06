@@ -34,6 +34,8 @@ somewhere else.
 | `things.test.ts` | the weapons and pickups list; placing objects (middle of the cell, never in walls, empty space or openings, one per cell, removed by painting a wall); saving and loading objects and the "Players can jump" setting (unknown object kinds are dropped, older saves allow jumping); the Problems warnings for an object in a wall or out of reach |
 | `runtime/player.test.ts` | jumping: the height of a full jump, bumping the ceiling in a normal room, no second jump in mid-air, the view following the jump |
 | `media.test.ts` | sprite sheets (frames in a grid, looping and one-shot animations, picking an animation by name, repairing sheets read from files), texture adjustment values kept in range, own sounds and looks in a project file kept only when they point at the right kind of asset |
+| `story.test.ts` | 0.6 rules: story sequences, documents, events and cutscenes saved and loaded, and repaired when damaged or pointing at deleted story; the play plan for every map, an episode and a campaign, moving through it episode by episode, and reading what to play; deleted maps and episodes dropped from episodes and campaigns; export checks (an empty episode stops the export, map errors are listed); Android app ids; phone control layouts repaired and kept on screen, the stick's dead zone and running; windows cut, refused where they cannot go, not counted as problems, and filled back in; the event runner (start, area, time, use; once or every time) and cutscenes (step by step, and the remaining actions run when skipped) |
+| `export/desktop/desktop.test.ts`, `zip-mode.test.ts` | the Windows, Mac and Linux files: what each contains, file permissions in the Mac zip, and getting the game back out of each (and out of an APK) |
 | `editor/adjust.test.ts` | texture adjustments on pixels: nothing set changes nothing, brighter, darker, grey, tinted; turns, flips and shifts (four quarter turns are no turn); sprite sheet frame-size guesses and the checks that stop a sheet being saved |
 
 ## Browser tests (`tests/e2e/`)
@@ -166,6 +168,37 @@ A microphone recording (Chrome's fake microphone) becomes one of the project's s
 Touch input is sent through Chrome's DevTools protocol (`Input.dispatchTouchEvent`), so
 the page receives real touch pointer events, as on a phone.
 
+### `story.spec.ts` (Phase 6, 8 and 9)
+
+1. Story: a map with an opening sequence (slides), a note, an event and a cutscene,
+   played from the title screen: the slides, reading the note, the event firing once, the
+   cutscene and its caption, and the journal. After the cutscene the game is running,
+   not paused.
+2. Signs (seen in the game), a wall computer showing a document, and an artifact looked
+   at and taken, which gives the red key.
+3. An episode and a campaign made in their editor windows (the first episode gets every
+   map), then played: title screen, Hard chosen, the episode's title card, the first map's
+   exit, the second map, "You finished the game!" and the end screen, back to the editor.
+4. Windows: cut with the Window tool, refused in the middle of a room, not listed as a
+   place the player cannot reach; in the game the enemy behind it sees the player, a shot
+   through it hits him, the player cannot walk through or around; clicked again, it is wall.
+5. Phone controls settings: when they show, dragging a control in the layout editor,
+   saved in the game settings.
+
+### `export.spec.ts` (Phase 10 and imports)
+
+Runs from the released single file (`release/Simple FPS Maker.html`, opened as a file).
+Exports a game with story and a campaign to all five systems. The exported web page is
+opened on its own: title screen, description, the opening story and the game, with no
+editor in it. Every exported file is imported back as a project. A map and its story are
+brought into another project, and one Ctrl+Z takes them out again. Screenshots go to
+`test-results/export-shots/`.
+
+### `manual.spec.ts` (only for the manual)
+
+Skipped in normal runs. `npm run manual:shots` (after `npm run build`) builds the demo
+project *Relay Station* and takes every picture in `docs/manual/images/`.
+
 ## What is not covered yet
 
 - Browsers other than Chrome (Edge uses the same engine; Firefox and Safari are untested).
@@ -177,4 +210,8 @@ the page receives real touch pointer events, as on a phone.
   microphone only.
 - Fights are tested in small arenas with one enemy at a time and a few in a row; nobody
   has played a big map full of enemies for balance yet.
-- Story tools, AI editing, campaigns and exports (later phases).
+- AI editing (a later phase).
+- Opening the exported Windows, Mac and Linux games in a real window, and on a real Mac
+  or Linux PC (the launchers are run with `--extract-only` and `--print-command`).
+- Building the Android project (needs Android Studio, or a JDK and the Android SDK).
+- Reading aloud (it depends on the device's voices; tests check the text, not the speech).

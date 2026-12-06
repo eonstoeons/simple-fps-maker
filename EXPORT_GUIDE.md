@@ -1,94 +1,143 @@
 # Export guide
 
-Exporting a finished game is Phase 10 of the current plan. Nothing in this file is built yet. It records the
-plan and the build requirements, so they are settled before the work starts. The
-**Export** button in the editor is greyed out until then, with a tooltip saying so.
+How Simple FPS Maker turns a project into a game players can run, for each system.
+Built in 0.6.0 (Phase 10). For the steps a creator follows, see the
+[manual](MANUAL.md#15-exporting-your-game).
 
-The owner's instruction: build and test the **HTML exporter first**, then set up the
-desktop packaging pipeline.
+Everything happens in the browser, with no build tools, servers or accounts. The one
+exception is Android: the editor makes a ready-to-build Android Studio project, and the
+APK is built from it in Android Studio (see E below).
 
 ## How an export is put together
 
-The game runtime (`src/runtime/`) is built on its own, without the editor. It already
-runs inside the editor as the playtest.
-An export is:
+**An exported game is the app itself, with the project inside.**
 
-1. the runtime bundle (JavaScript, no React, no editor code);
-2. the project data (`project.json`) after validation; an export with errors is refused
-   with the list of problems;
-3. every texture, sprite and sound the project uses, and nothing it doesn't use.
+1. When the app starts, it keeps a copy of its own page (`captureAppHtml()` in
+   `src/export/game.ts`). The released app is one HTML file, so that copy holds
+   all its code and styles. When it runs from the development server, the script and
+   styles are fetched and put inline first.
+2. The Export window checks the game (`exportProblems()` in `src/project/exporting.ts`,
+   plus every map's own checks). Errors stop the export. Warnings are listed but don't.
+3. The project is packed as for a backup (`buildPackage()`: `project.json` plus every
+   texture, sprite and sound it uses) and placed in the page as base64, in
+   `<script type="application/x-sfm-game" id="sfm-game" data-play="…">`. `data-play`
+   says what to play: every map, a campaign, an episode or one map.
+4. When that page opens, `main.tsx` finds the embedded game (`embeddedGame()`) and
+   shows only the player (`src/player/PlayerApp.tsx`): the title screen, story,
+   maps, saves and options. The editor isn't shown.
 
-The exporter checks its own output before calling it a success: the file exists, it
-loads, and the game reaches its first frame (automated in tests with headless Chrome).
+So an exported game plays exactly like **Play it as players will** in the editor. Each
+file also holds the whole project, so **Import project** can open any exported game
+again as a project (`readAnyProject()`).
 
-## A. Standalone HTML (first target)
+The game needs WebGL 2, which every current desktop and phone browser has. Saves (Continue)
+and the player's options are kept in the browser's storage (`sfm.save.<project id>`). The
+desktop versions give every game its own browser profile, named after the game's id
+(`<name>-<6 characters of the project id>`), so games never share saves.
 
-One `.html` file with everything embedded (images and sounds as data URLs, the project
-as JSON). It runs by double-clicking it, offline, in any current browser. It doesn't need
-the editor or a server.
+## A. Web page (.html)
 
-Fallback for very large games: a ZIP containing `index.html` plus an `assets/` folder,
-offered only when the single file would be very large (the limit will be set by testing
-in Phase 10). Single-file HTML stays the main target. The game needs WebGL 2, which every
-current desktop and phone browser has.
-
-The editor app itself already ships this way (`release/Simple FPS Maker.html`, made by
-`tools/single-file.mjs`), so the method is proven.
+One file, everything inside, about 2.5 MB plus the project's own pictures and sounds.
+Players double-click it. It works offline in any modern browser, on computers and phones,
+and can be put on any website as it is.
 
 ## B. Windows (.exe)
 
-- Electron + electron-builder wrap the same runtime bundle in a desktop window.
-- Formats: portable `.exe` (one file, no install) and an NSIS installer.
-- Build machine: Windows (this PC works). Electron and electron-builder are installed
-  with npm; nothing else is required.
-- Without a code-signing certificate, Windows SmartScreen shows a warning on first launch
-  ("Windows protected your PC" → More info → Run anyway). Removing the warning needs a
-  paid code-signing certificate (OV or EV). That is optional and only matters for public distribution.
+`src/export/desktop/windows.ts`. A small launcher program, prebuilt from
+`tools/launchers/windows/Launcher.cs` with the C# compiler that comes with Windows
+(`node tools/launchers/build.mjs`). The prebuilt program is stored base64 in
+`windows-stub.gen.ts`. The export is that launcher with the game HTML and a short
+settings block (title, game id, version, full screen, window size) appended. The `.exe`
+has the standard Simple FPS Maker icon; the creator's own icon is used for the Mac,
+Linux and Android versions. Putting it in the `.exe` too is on the list for later.
 
-## C. macOS (.dmg)
+When it runs, the launcher:
 
-- Same Electron packaging, DMG output.
-- **Needs a Mac** (or a hosted macOS build machine, e.g. GitHub Actions `macos-latest`).
-  A DMG cannot be built and signed reliably on Windows.
-- Public distribution needs an Apple Developer account (paid yearly), signing with a
-  "Developer ID Application" certificate, and **notarization** (Apple's automated malware
-  scan, done with `notarytool`). Without them, macOS blocks the app by default and users
-  must right-click → Open.
-- Both Apple Silicon (arm64) and Intel (x64) builds, or one universal build.
+- copies the game to `%LOCALAPPDATA%\Simple FPS Maker Games\<game id>\game.html`;
+- opens it as an app window (no address bar) in Microsoft Edge, which every
+  Windows 10 and 11 has, with its own browser profile next to it so saves are kept
+  per game. If Edge is missing it uses Chrome, Brave or Chromium, and failing those
+  the default browser.
 
-## D. Linux (AppImage)
+**Signing:** the program is not signed. Windows SmartScreen says "Windows protected your
+PC" the first time, and players choose **More info → Run anyway**. On PCs with Smart App
+Control turned on, unsigned programs are blocked completely, so share the web page too.
+Removing the warning needs a paid code-signing certificate, which is optional and only
+matters for public distribution.
 
-- Same Electron packaging, AppImage output (one file, runs on most distributions).
-- Build on Linux, or on Windows inside WSL2 or Docker. Signing is not required.
+## C. macOS (.zip with an app)
 
-## How the editor will drive desktop builds
+`src/export/desktop/mac.ts`. A zip holding:
 
-A web page cannot run a compiler. Two ways around that, both planned:
+- **`<Title>.app`**: an app bundle whose program is a shell script
+  (`scripts/mac-launcher.sh`) with the game beside it. It copies the game to
+  `~/Library/Application Support/<game id>/` and opens it as an app window in Google
+  Chrome, Microsoft Edge, Brave or Chromium (whichever is installed), with its own
+  profile. With none of those it opens in Safari.
+- **`Make DMG.command`**: makes a `.dmg` disk image from the app on a Mac (`hdiutil`).
+- **`READ ME FIRST.txt`**: the first launch, explained.
 
-1. **Packaging companion** (local): a small command-line tool in this repository
-   (`npm run package-game -- <exported game folder> --win`) that runs electron-builder on
-   the machine. It is used for Windows on this PC, and for macOS/Linux on those machines.
-2. **Build pipeline** (remote, optional): the same script run by a CI service with
-   Windows, macOS and Linux machines, producing all three from one export. This needs a
-   code-hosting account and is only set up if the owner wants it.
+The zip keeps the Unix file permissions, so the app runs once unzipped. It is not signed
+or notarized, which needs a paid Apple Developer account. The first time, players
+right-click the app and choose **Open**. On macOS 15 and later they go to System Settings →
+Privacy & Security → **Open Anyway**.
 
-In both cases the editor's Export screen produces the HTML game first; the desktop
-formats are made from that, so every target runs the same game code.
+## D. Linux (.sh)
 
-## E. Android (.apk)
+`src/export/desktop/linux.ts`. One self-extracting shell script
+(`scripts/linux-game.sh`) with the game appended, checked with `cksum` before use.
+Running it:
 
-Added by spec v3.
+- copies the game to `~/.local/share/simple-fps-maker-games/<game id>/`;
+- adds it to the applications menu (`~/.local/share/applications/`) with its icon;
+- opens it as an app window in Chromium, Chrome, Brave or Edge, with its own profile,
+  or in the default browser (`xdg-open`).
 
-- The exported HTML game goes inside a native Android app made with **Capacitor**
-  (an Android WebView with the game's files bundled in the app, so it works offline).
-  The touch controls already in the game are what the player uses.
-- Build machine: this PC can do it. It needs the **Android SDK** (command-line tools
-  are enough; Android Studio is optional) and a **Java JDK 17 or newer**. Gradle,
-  run by Capacitor, produces the APK.
-- **Signing:** every APK must be signed. A signing key (keystore file and password) is
-  made once and kept safe by the owner. The same key is needed for every update of the
-  same game; if it is lost, the game cannot be updated on Google Play.
-- Installing on a phone for testing: copy the APK to the phone and allow "install unknown
-  apps" for the file manager, or use `adb install` over USB.
-- Google Play needs an Android App Bundle (`.aab`) instead of an APK, and a Google Play
-  developer account (one-time fee). The same build makes both.
+`--extract-only DIR` only writes the game page; `--print-command` shows what it would run.
+
+## E. Android (Android Studio project)
+
+`src/export/android.ts`. A browser cannot run the Android build tools (a Java JDK,
+the Android SDK and Gradle, about 500 MB together), so the export is a zip that
+**Android Studio** (free) opens and builds:
+
+- a Gradle project (Android Gradle Plugin 8.5, Gradle 8.7, compile SDK 34, minimum
+  Android 7.0 / SDK 24) with the game in `app/src/main/assets/game.html`;
+- `MainActivity.java`: a full-screen WebView that loads the game offline, keeps the
+  screen on, follows the chosen orientation, and turns the Back button into Esc (pause);
+- the icon, and the app's name, id and version;
+- `READ ME FIRST.txt`: open, build (Build → Build App Bundle(s) / APK(s) → Build APK(s)),
+  install on a phone, and sign for Google Play (Build → Generate Signed App Bundle / APK).
+
+The game uses its own on-screen controls (Phase 9) on phones.
+
+**App id:** like `com.yourname.yourgame`. The Export window checks it. Once a game is on a
+store its id can never change. **Version code:** a whole number that must go up by one
+for every update.
+
+**Signing:** every APK must be signed. Android Studio makes a debug key for testing. For
+Google Play the creator makes an upload key once and keeps it safe; the same key is needed
+for every update.
+
+**Building it on this PC instead:** possible once a JDK 17 and the Android SDK are
+installed (not done; it needs the owner's permission, about 500 MB, and accepting
+Google's SDK licence). The export would then be able to make the APK directly.
+
+## Importing games back
+
+`extractGameHtml()` (`src/export/desktop/extract.ts`) finds the game page inside any of
+the five exports (`.html`, `.exe`, `.sh`, the Mac `.zip`, the Android `.zip`, or a built
+`.apk`). `packageFromExport()` reads the embedded package out of it. The home screen's
+**Import project** and **Bring in…** (maps, episodes, story) both accept all of them.
+
+## Tests
+
+- `src/export/desktop/desktop.test.ts`, `zip-mode.test.ts`: the files each exporter
+  writes, and getting the game back out of each.
+- `tests/e2e/export.spec.ts`: exports a game with story and a campaign to all five
+  systems from the released single-file app. It plays the exported web page on its own
+  (title screen, story, the map, no editor), imports every file back as a project, and
+  brings a map and its story into another project, then undoes it.
+- `tools/launchers/smoke.mjs`: builds a small game for Windows, macOS and Linux and runs
+  each launcher for real, with `--extract-only` and `--print-command` (and fake browsers
+  and Mac tools), so no window opens. Opening a real window is left to a person.

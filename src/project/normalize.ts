@@ -6,6 +6,7 @@
  * happened instead of failing or silently changing their work. It throws
  * ProjectError only when there is nothing recognisable to recover.
  */
+import { normalizeSky } from './skies';
 import { DEFAULT_LIGHT, DEFAULT_TEXTURES, EMPTY_CELL, createLevel, defaultEnvironment, defaultFloorName } from './defaults';
 import { makeId } from './ids';
 import { maxFloorsFor } from './maps';
@@ -114,7 +115,7 @@ function normEnvironment(raw: unknown): Environment {
   const d = defaultEnvironment();
   if (!isObj(raw)) return d;
   return {
-    sky: str(raw.sky, d.sky),
+    sky: normalizeSky(raw.sky),
     fogColor: color(raw.fogColor, d.fogColor),
     fogDensity: clamp(num(raw.fogDensity, d.fogDensity), 0, 100),
     ambientLight: clamp(num(raw.ambientLight, d.ambientLight), 0, 100),

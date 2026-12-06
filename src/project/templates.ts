@@ -2,6 +2,7 @@
  * Starter templates offered when making a new project or map. They are
  * built with the same operations the editor tools use.
  */
+import { SKIES } from './skies';
 import { DEFAULT_TEXTURES, createLevel, createProject } from './defaults';
 import { addFloor, replaceFloor, setMapPlayerStart } from './maps';
 import {
@@ -108,7 +109,7 @@ export function buildTemplateLevel(id: TemplateId, name = 'Map 1'): Level {
  * open to the rainy sky, with a covered colonnade under a balcony.
  */
 function courtyardHouse(level: Level): Level {
-  level = { ...level, environment: { ...level.environment, rain: true } };
+  level = { ...level, environment: { ...level.environment, rain: true, sky: 'cloudy', fogColor: SKIES.cloudy.fog } };
   level = addFloor(level, 'top', 'Floor 2').level;
   const ground = level.floors[0].id;
   const brick = 'wall_brick';

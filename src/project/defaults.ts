@@ -42,7 +42,7 @@ export const EMPTY_CELL: Cell = Object.freeze(emptyCell()) as Cell;
 
 export function defaultEnvironment(): Environment {
   return {
-    sky: 'sky_night',
+    sky: 'night',
     fogColor: '#0c0e12',
     fogDensity: 30,
     ambientLight: 12,

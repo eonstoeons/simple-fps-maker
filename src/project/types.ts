@@ -11,6 +11,7 @@
  * Heights are whole numbers of "height steps". HEIGHT_STEPS_PER_WALL (8)
  * steps make one standard wall, which is as tall as a cell is wide.
  */
+import type { SkyId } from './skies';
 
 export const PROJECT_FORMAT = 'simple-fps-maker/project';
 /** 2: maps hold a stack of floors (was one grid per map in version 1). */
@@ -143,8 +144,8 @@ export interface Thing {
 
 /** Atmosphere settings, used by the game runtime. */
 export interface Environment {
-  /** Sky picture shown where ceilings are SKY. */
-  sky: string;
+  /** The sky shown where ceilings are open: sunny, cloudy, dusk or night (see skies.ts). */
+  sky: SkyId;
   fogColor: string;
   /** 0 = no fog, 100 = very thick. */
   fogDensity: number;

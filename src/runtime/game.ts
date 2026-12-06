@@ -24,7 +24,7 @@ import {
   enemyStats,
   keptByCount,
 } from '../project/rules';
-import { SPAN_SKY, bandAt, buildSpace, columnIndex, spanAt, standHeight, type Space } from '../project/space';
+import { SPAN_ROOF, SPAN_SKY, bandAt, buildSpace, columnIndex, spanAt, standHeight, type Space } from '../project/space';
 import { WEAPON_IDS, angleDir, isEnemy, isItem, thingInfo, type WeaponId } from '../project/things';
 import {
   MAX_STEP_UP,
@@ -43,7 +43,7 @@ import { ENEMY_SHEETS, EnemyBrain, HEARING, enemyFrame, enemyMiddle, makeEnemy, 
 import { MeshBuilder, UNIT, buildMapMesh } from './mesh';
 import { FAR, Nav } from './nav';
 import { EYE_HEIGHT, Mover, PLAYER_RADIUS, RUN_SPEED, WALK_SPEED, type Blocker, type Body, type PlayerState } from './player';
-import { Renderer, TEX_SIZE, type OverlayItem, type Preset } from './renderer';
+import { Renderer, TEX_SIZE, skyLook, type OverlayItem, type Preset } from './renderer';
 import { Sounds, type SoundId } from './sound';
 import { loadEnemyImages, loadGameImages, loadWeaponImages, type GameImage } from './textures';
 import { SWITCH_TIME, WEAPONS, type WeaponDef } from './weapons';
@@ -502,6 +502,12 @@ export class Game {
       });
     });
     this.updateBlockers();
+  }
+
+  /** 1 where (x, y) at height z (steps) is open to the sky or on a rooftop, so the sky lights it; else 0. */
+  private outdoorAt(x: number, y: number, z: number): number {
+    const s = spanAt(this.space, Math.floor(x), Math.floor(y), z);
+    return s >= 0 && (!Number.isFinite(this.space.top[s]) || (this.space.flags[s] & SPAN_ROOF) !== 0) ? 1 : 0;
   }
 
   private lightAt(x: number, y: number, z: number): number {
@@ -1795,6 +1801,7 @@ export class Game {
 
   /** A flat picture standing at (x, y) with its bottom at height y0 (world units), always facing the camera. */
   private billboard(x: number, y: number, y0: number, size: number, texture: string, light: number, flip = false): void {
+    const outdoor = this.outdoorAt(x, y, y0 / UNIT + 1);
     const yaw = this.player.yaw;
     const rx = -Math.sin(yaw) * (size / 2);
     const rz = Math.cos(yaw) * (size / 2);
@@ -1809,6 +1816,7 @@ export class Game {
       ],
       this.renderer.layerOf(texture),
       light,
+      outdoor,
     );
   }
 
@@ -1832,6 +1840,7 @@ export class Game {
       ],
       this.renderer.layerOf(tex),
       Math.max(0.35, s.light),
+      this.outdoorAt(s.x + 0.5, s.y + 0.5, s.z + 1),
     );
   }
 
@@ -1886,7 +1895,12 @@ export class Game {
     const p = this.player;
     const floor = this.level.floors[bandAt(this.level, p.z + 1)];
     const cell = floor.cells[Math.floor(p.y) * floor.width + Math.floor(p.x)];
-    const cellLight = cell ? cell.light / 100 : 1;
+    let cellLight = cell ? cell.light / 100 : 1;
+    if (this.outdoorAt(p.x, p.y, p.z + 1)) {
+      // Outdoors the sky's light counts too: bright in the sun, dark at night.
+      const l = skyLook(this.level.environment.sky, this.rain).light;
+      cellLight *= l[0] * 0.3 + l[1] * 0.55 + l[2] * 0.15;
+    }
     const ambient = (this.level.environment.ambientLight / 100) * 0.75;
     return Math.min(1.7, Math.max(ambient, cellLight) + this.flash * 0.6);
   }

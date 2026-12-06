@@ -1,4 +1,5 @@
 /** Right panel: settings for whatever is selected, or for the map when nothing is. */
+import { SKIES, SKY_IDS, skyGradient } from '../../project/skies';
 import { ChevronRight, Flag, Settings2, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { KEY_COLORS, OPEN, PLAYER_HEIGHT, type Cell, type Floor, type KeyColor, type Level } from '../../project/types';
@@ -323,6 +324,25 @@ function LevelProps({ level, floor }: { level: Level; floor: Floor }) {
       </section>
       <section className="prop-section" data-testid="atmosphere">
         <h3>Atmosphere</h3>
+        <Field plain label="Sky" hint="What players see where the ceiling is open to the sky, and how brightly it lights those places. The fog colour changes to suit it.">
+          <div className="sky-picks" role="radiogroup" aria-label="Sky" data-testid="prop-sky">
+            {SKY_IDS.map((id) => (
+              <button
+                key={id}
+                role="radio"
+                aria-checked={env.sky === id}
+                aria-label={SKIES[id].name}
+                className={`sky-pick${env.sky === id ? ' on' : ''}`}
+                data-tip={SKIES[id].hint}
+                data-testid={`prop-sky-${id}`}
+                onClick={() => store.setSky(id)}
+              >
+                <span className="sky-swatch" style={{ background: skyGradient(id) }} />
+                <span>{SKIES[id].name}</span>
+              </button>
+            ))}
+          </div>
+        </Field>
         <Field plain label="Rain" hint="Rain falls wherever the ceiling is open to the sky. Players can still turn it off in the game's pause menu.">
           <Toggle checked={env.rain} onChange={(rain) => store.setEnvironment({ rain })} label={env.rain ? 'On' : 'Off'} testId="prop-rain" />
         </Field>

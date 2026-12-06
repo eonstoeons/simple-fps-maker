@@ -13,6 +13,7 @@
  * there are unsaved changes, a recovery copy is written a few seconds after
  * each change; it never replaces the saved project on its own.
  */
+import { SKIES, type SkyId } from '../project/skies';
 import { useSyncExternalStore } from 'react';
 import { DEFAULT_TEXTURES } from '../project/defaults';
 import {
@@ -1222,9 +1223,15 @@ export class EditorStore {
     this.set({ play: null });
   }
 
+  /** Choose the map's sky. The fog colour follows it, so far-away open areas fade into the sky. */
+  setSky(sky: SkyId): boolean {
+    return this.setEnvironment({ sky, fogColor: SKIES[sky].fog });
+  }
+
   /** Change the current map's atmosphere (sky, fog, light, rain). */
   setEnvironment(patch: Partial<Level['environment']>): boolean {
-    const label = patch.rain !== undefined ? (patch.rain ? 'Turn rain on' : 'Turn rain off') : 'Change atmosphere';
+    const label =
+      patch.rain !== undefined ? (patch.rain ? 'Turn rain on' : 'Turn rain off') : patch.sky !== undefined ? `Sky: ${SKIES[patch.sky].name}` : 'Change atmosphere';
     return this.editLevel(label, (l) => {
       const env = { ...l.environment, ...patch };
       const same = (Object.keys(patch) as (keyof typeof env)[]).every((k) => l.environment[k] === env[k]);

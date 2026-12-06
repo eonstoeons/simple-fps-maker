@@ -24,8 +24,8 @@ import { FLOOR_SPACING, HEIGHT_STEPS_PER_WALL, OPEN, SKY, type Cell, type Level 
 
 /** World units per height step. */
 export const UNIT = 1 / HEIGHT_STEPS_PER_WALL;
-/** Floats per vertex: position (3), uv (2), texture layer, light. */
-export const VERTEX_FLOATS = 7;
+/** Floats per vertex: position (3), uv (2), texture layer, light, outdoor (1 = lit by the sky). */
+export const VERTEX_FLOATS = 8;
 
 export type LayerOf = (textureId: string) => number;
 
@@ -51,7 +51,7 @@ export class MeshBuilder {
     this.indexCount = 0;
   }
   /** Four corners, each [x, y, z, u, v], in order around the quad. */
-  quad(c: readonly (readonly number[])[], layer: number, light: number): void {
+  quad(c: readonly (readonly number[])[], layer: number, light: number, outdoor = 0): void {
     if ((this.vertexCount + 4) * VERTEX_FLOATS > this.vertices.length || this.indexCount + 6 > this.indices.length) this.grow();
     const base = this.vertexCount;
     let o = base * VERTEX_FLOATS;
@@ -64,6 +64,7 @@ export class MeshBuilder {
       v[o++] = p[4];
       v[o++] = layer;
       v[o++] = light;
+      v[o++] = outdoor;
     }
     this.vertexCount += 4;
     const ix = this.indices;
@@ -77,7 +78,7 @@ export class MeshBuilder {
     this.indexCount = k;
   }
   /** Horizontal quad over cell (x, z) at height h (world units). */
-  flat(x: number, z: number, h: number, layer: number, light: number): void {
+  flat(x: number, z: number, h: number, layer: number, light: number, outdoor = 0): void {
     this.quad(
       [
         [x, h, z, x, z],
@@ -87,13 +88,14 @@ export class MeshBuilder {
       ],
       layer,
       light,
+      outdoor,
     );
   }
   /**
    * Vertical face on the edge of cell (x, z) towards side (dx, dz), from
    * height y0 to y1 (world units), facing back into the cell.
    */
-  face(x: number, z: number, dx: number, dz: number, y0: number, y1: number, layer: number, light: number): void {
+  face(x: number, z: number, dx: number, dz: number, y0: number, y1: number, layer: number, light: number, outdoor = 0): void {
     // Edge endpoints, ordered so the texture reads left to right from inside the cell.
     let ax: number, az: number, bx: number, bz: number;
     if (dx === 1) [ax, az, bx, bz] = [x + 1, z, x + 1, z + 1];
@@ -111,6 +113,7 @@ export class MeshBuilder {
       ],
       layer,
       light,
+      outdoor,
     );
   }
 }
@@ -170,13 +173,15 @@ export function buildMapMesh(space: Space, layerOf: LayerOf, out = new MeshBuild
         const fCell = cellOf(level, space.floorOf[s], c);
         const roof = (flags & SPAN_ROOF) !== 0;
         const light = roof ? 0.85 : lightOf(fCell);
+        // Open to the sky (or a rooftop): lit by the map's sky as well as the cell's own light.
+        const outdoor = roof || !Number.isFinite(top) ? 1 : 0;
 
         // Floor surface.
         if (!(flags & SPAN_PIT) && fCell) {
           let tex: string;
           if (roof) tex = fCell.kind === 'floor' && fCell.ceiling !== SKY ? fCell.ceiling : fCell.wall;
           else tex = fCell.floor === OPEN ? fCell.wall : fCell.floor;
-          out.flat(x, z, bottom * UNIT, layerOf(tex), light);
+          out.flat(x, z, bottom * UNIT, layerOf(tex), light, outdoor);
         }
         // Ceiling surface.
         if (!(flags & SPAN_SKY) && Number.isFinite(top)) {
@@ -228,7 +233,7 @@ export function buildMapMesh(space: Space, layerOf: LayerOf, out = new MeshBuild
               if (n && n.kind !== 'empty') layer = layerOf(n.wall);
               else if (mine.kind !== 'empty') layer = layerOf(mine.wall);
               else if (fCell && fCell.kind !== 'empty') layer = layerOf(fCell.wall);
-              out.face(x, z, dx, dz, a * UNIT, end2 * UNIT, layer, light * shade);
+              out.face(x, z, dx, dz, a * UNIT, end2 * UNIT, layer, light * shade, outdoor);
               a = end2;
             }
           }

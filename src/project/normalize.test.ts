@@ -56,6 +56,21 @@ describe('normalizeProject', () => {
     expect(repairs.join('\n')).toMatch(/start map/);
   });
 
+  it('opens older skies as night and keeps the four skies', () => {
+    for (const [raw, want] of [
+      ['sky_night', 'night'],
+      ['made-up', 'night'],
+      [42, 'night'],
+      ['dusk', 'dusk'],
+      ['sunny', 'sunny'],
+    ] as const) {
+      const p = createProjectFromTemplate('Sky', 'starter-room');
+      const json = JSON.parse(serializeProject(p));
+      json.levels[0].environment.sky = raw;
+      expect(normalizeProject(json).project.levels[0].environment.sky).toBe(want);
+    }
+  });
+
   it('adds a map when none survive', () => {
     const { project, repairs } = normalizeProject({ format: 'simple-fps-maker/project', levels: [] });
     expect(project.levels).toHaveLength(1);

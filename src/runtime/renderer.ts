@@ -9,6 +9,7 @@
  *   Enhanced 90s: about 400 lines, smoother distant textures.
  *   High-Resolution Retro: full screen resolution, still crisp pixel textures.
  */
+import { SKIES, type SkyId } from '../project/skies';
 import type { Environment } from '../project/types';
 import { compile, hexToRgb, invert, lookDir, multiply, perspective, uniforms, type Mat4 } from './gl';
 import { MeshBuilder, VERTEX_FLOATS } from './mesh';
@@ -28,15 +29,18 @@ layout(location=0) in vec3 aPos;
 layout(location=1) in vec2 aUV;
 layout(location=2) in float aLayer;
 layout(location=3) in float aLight;
+layout(location=4) in float aOutdoor;
 uniform mat4 uViewProj;
 out vec2 vUV;
 flat out float vLayer;
 out float vLight;
+out float vOutdoor;
 out vec3 vWorld;
 void main() {
   vUV = aUV;
   vLayer = aLayer;
   vLight = aLight;
+  vOutdoor = aOutdoor;
   vWorld = aPos;
   gl_Position = uViewProj * vec4(aPos, 1.0);
 }`;
@@ -73,7 +77,9 @@ uniform sampler2DArray uTex;
 in vec2 vUV;
 flat in float vLayer;
 in float vLight;
+in float vOutdoor;
 in vec3 vWorld;
+uniform vec3 uSkyLight;
 out vec4 outColor;
 ${SHADE}
 void main() {
@@ -81,9 +87,11 @@ void main() {
   if (t.a < 0.5) discard;
   float d = distance(vWorld, uEye);
   float lit = vLight * clamp(1.18 - d * 0.045, 0.35, 1.0);
+  // Under the open sky, the sky's own light (bright sun, grey cloud, warm dusk, dark night).
+  vec3 light = max(vec3(lit) * mix(vec3(1.0), uSkyLight, vOutdoor), vec3(uAmbient));
   // Muzzle flash: a quick warm light around the player.
-  lit += uFlash * clamp(1.0 - d * 0.16, 0.0, 1.0);
-  vec3 c = t.rgb * max(lit, uAmbient) * uTint * mix(vec3(1.0), vec3(1.12, 1.0, 0.8), clamp(uFlash, 0.0, 1.0));
+  light += uFlash * clamp(1.0 - d * 0.16, 0.0, 1.0);
+  vec3 c = t.rgb * light * uTint * mix(vec3(1.0), vec3(1.12, 1.0, 0.8), clamp(uFlash, 0.0, 1.0));
   outColor = vec4(finish(c, vWorld), 1.0);
 }`;
 
@@ -122,11 +130,19 @@ precision highp float;
 in vec2 vNdc;
 uniform mat4 uInvViewProj;
 uniform float uTime;
-uniform float uOvercast;
+uniform vec3 uZenith;
 uniform vec3 uHorizon;
+uniform vec3 uSun;
+uniform vec3 uSunDir;
+uniform float uSunSize;
+uniform float uSunGlow;
+uniform float uClouds;
+uniform vec3 uCloudColor;
+uniform float uStars;
 uniform float uDither;
 out vec4 outColor;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float noise(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
@@ -143,17 +159,24 @@ void main() {
   vec4 near = uInvViewProj * vec4(vNdc, -1.0, 1.0);
   vec3 dir = normalize(far.xyz / far.w - near.xyz / near.w);
   float up = clamp(dir.y, -0.2, 1.0);
-  vec3 zenith = mix(vec3(0.035, 0.05, 0.10), vec3(0.06, 0.065, 0.075), uOvercast);
-  vec3 horizon = mix(uHorizon * 0.6 + vec3(0.09, 0.11, 0.16), uHorizon * 0.7 + vec3(0.11, 0.12, 0.13), uOvercast);
-  vec3 c = mix(horizon, zenith, smoothstep(-0.05, 0.6, up));
-  // Clouds drifting across a flat sky plane.
+  vec3 c = mix(uHorizon, uZenith, smoothstep(-0.05, 0.6, up));
+  // Glow around the sun (or the moon), then its disc with a hard edge, like pixel art.
+  float s = max(dot(dir, uSunDir), 0.0);
+  c += uSun * uSunGlow * (pow(s, 6.0) * 0.45 + pow(s, 48.0) * 0.6);
+  float disc = step(uSunSize, s);
+  // Clouds drifting across a flat sky plane; uClouds is how much of the sky they cover.
   vec2 uv = dir.xz / max(0.08, dir.y + 0.12) * 0.6 + vec2(uTime * 0.012, uTime * 0.004);
-  float cl = smoothstep(0.42 - uOvercast * 0.3, 0.9, fbm(uv * 1.4));
-  c = mix(c, mix(vec3(0.12, 0.13, 0.17), vec3(0.16, 0.165, 0.17), uOvercast), cl * (0.55 + uOvercast * 0.4) * smoothstep(-0.02, 0.2, up));
-  // Stars, hidden by cloud and rain.
-  vec2 sp = vec2(atan(dir.z, dir.x) * 120.0, dir.y * 260.0);
-  float st = step(0.996, hash(floor(sp))) * (1.0 - cl) * (1.0 - uOvercast) * smoothstep(0.05, 0.3, up);
-  c += vec3(0.75, 0.8, 0.95) * st;
+  float n = fbm(uv * 1.4);
+  float cl = smoothstep(0.78 - uClouds * 0.6, 0.98 - uClouds * 0.3, n) * smoothstep(-0.02, 0.2, up);
+  c = mix(c + uSun * disc, uCloudColor * (0.82 + 0.36 * n), cl * 0.92);
+  // Stars: one small round dot in some cells of a 3D grid around the viewer, so they
+  // are spread evenly over the sky. Hidden by cloud and wherever the sky is bright.
+  vec3 sp = dir * 90.0;
+  vec3 g = floor(sp);
+  vec3 pos = vec3(hash3(g + 1.3), hash3(g + 7.7), hash3(g + 3.1)) * 0.6 + 0.2;
+  float st = step(0.94, hash3(g)) * step(length(fract(sp) - pos), 0.3) * (0.45 + 0.55 * hash3(g + 9.1));
+  st *= (1.0 - cl) * uStars * smoothstep(0.02, 0.25, up) * (1.0 - smoothstep(0.1, 0.28, dot(c, vec3(0.3, 0.55, 0.15))));
+  c += vec3(0.78, 0.82, 0.95) * st;
   if (uDither > 0.0) c = floor(c * 20.0 + bayer4(gl_FragCoord.xy)) / 20.0;
   outColor = vec4(c, 1.0);
 }`;
@@ -205,9 +228,63 @@ in vec2 vUV;
 out vec4 outColor;
 void main() { outColor = texture(uImage, vUV * uScale); }`;
 
-const WORLD_UNIFORMS = ['uViewProj', 'uTex', 'uEye', 'uFogColor', 'uFogDensity', 'uAmbient', 'uTint', 'uDither', 'uFlash'] as const;
+const WORLD_UNIFORMS = ['uViewProj', 'uTex', 'uEye', 'uFogColor', 'uFogDensity', 'uAmbient', 'uTint', 'uDither', 'uFlash', 'uSkyLight'] as const;
+const SKY_UNIFORMS = [
+  'uInvViewProj',
+  'uTime',
+  'uZenith',
+  'uHorizon',
+  'uSun',
+  'uSunDir',
+  'uSunSize',
+  'uSunGlow',
+  'uClouds',
+  'uCloudColor',
+  'uStars',
+  'uDither',
+] as const;
 const LINE_UNIFORMS = ['uViewProj', 'uColor', 'uEye', 'uFogColor', 'uFogDensity', 'uAmbient', 'uTint', 'uDither', 'uFlash'] as const;
 const OVERLAY_UNIFORMS = ['uRect', 'uImage', 'uLight', 'uTint', 'uDither'] as const;
+
+type Vec3 = [number, number, number];
+const mixV = (a: readonly number[], b: readonly number[], t: number): Vec3 => [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * t) as Vec3;
+const greyOf = (c: readonly number[], k: number): Vec3 => {
+  const g = (c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15) * k;
+  return [g, g * 1.02, g * 1.06];
+};
+
+/** What the sky shader and the outdoor light use for a sky; rain pulls any sky towards a dark overcast. */
+export function skyLook(id: SkyId, rain: boolean) {
+  const s = SKIES[id] ?? SKIES.night;
+  const h = s.sunHeight;
+  const az = 0.75;
+  const sunDir: Vec3 = [Math.cos(az) * Math.sqrt(1 - h * h), h, Math.sin(az) * Math.sqrt(1 - h * h)];
+  if (!rain)
+    return {
+      zenith: [...s.zenith] as Vec3,
+      horizon: [...s.horizon] as Vec3,
+      sun: [...s.sun] as Vec3,
+      sunDir,
+      sunSize: s.sunSize,
+      sunGlow: s.sunGlow,
+      clouds: s.clouds,
+      cloudColor: [...s.cloudColor] as Vec3,
+      stars: s.stars,
+      light: [...s.light] as Vec3,
+    };
+  return {
+    zenith: mixV(s.zenith, greyOf(s.zenith, 0.75), 0.8),
+    horizon: mixV(s.horizon, greyOf(s.horizon, 0.7), 0.75),
+    sun: [...s.sun] as Vec3,
+    sunDir,
+    sunSize: 1.01,
+    sunGlow: s.sunGlow * 0.2,
+    clouds: 1,
+    cloudColor: mixV(s.cloudColor, greyOf(s.horizon, 0.55), 0.7),
+    stars: 0,
+    light: s.light.map((v) => v * 0.8) as Vec3,
+  };
+}
 
 /** A picture drawn over the world, placed on a 640 × 400 screen (see VIEW_BASE). */
 export interface OverlayItem {
@@ -256,7 +333,7 @@ export class Renderer {
   private lines: WebGLProgram;
   private linesU: Record<(typeof LINE_UNIFORMS)[number], WebGLUniformLocation | null>;
   private sky: WebGLProgram;
-  private skyU: Record<'uInvViewProj' | 'uTime' | 'uOvercast' | 'uHorizon' | 'uDither', WebGLUniformLocation | null>;
+  private skyU: Record<(typeof SKY_UNIFORMS)[number], WebGLUniformLocation | null>;
   private blit: WebGLProgram;
   private blitU: Record<'uImage' | 'uScale', WebGLUniformLocation | null>;
   private overlayProg: WebGLProgram;
@@ -287,7 +364,7 @@ export class Renderer {
     this.lines = compile(gl, LINE_VS, LINE_FS);
     this.linesU = uniforms(gl, this.lines, LINE_UNIFORMS);
     this.sky = compile(gl, SKY_VS, SKY_FS);
-    this.skyU = uniforms(gl, this.sky, ['uInvViewProj', 'uTime', 'uOvercast', 'uHorizon', 'uDither'] as const);
+    this.skyU = uniforms(gl, this.sky, SKY_UNIFORMS);
     this.blit = compile(gl, BLIT_VS, BLIT_FS);
     this.blitU = uniforms(gl, this.blit, ['uImage', 'uScale'] as const);
     this.overlayProg = compile(gl, OVERLAY_VS, OVERLAY_FS);
@@ -321,6 +398,8 @@ export class Renderer {
     gl.vertexAttribPointer(2, 1, gl.FLOAT, false, stride, 20);
     gl.enableVertexAttribArray(3);
     gl.vertexAttribPointer(3, 1, gl.FLOAT, false, stride, 24);
+    gl.enableVertexAttribArray(4);
+    gl.vertexAttribPointer(4, 1, gl.FLOAT, false, stride, 28);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
     gl.bindVertexArray(null);
     return { vao, vbo, ibo, count: 0 };
@@ -476,6 +555,7 @@ export class Renderer {
     gl.uniform3fv(u.uTint, hexToRgb(env.lightTint));
     gl.uniform1f(u.uDither, this.preset === 'dos' ? 1 : 0);
     gl.uniform1f(u.uFlash, f.flash ?? 0);
+    gl.uniform3fv(u.uSkyLight ?? null, skyLook(env.sky, !!f.rain).light);
   }
 
   render(f: FrameInput): void {
@@ -505,8 +585,16 @@ export class Renderer {
     gl.useProgram(this.sky);
     gl.uniformMatrix4fv(this.skyU.uInvViewProj, false, invert(viewProj));
     gl.uniform1f(this.skyU.uTime, f.time);
-    gl.uniform1f(this.skyU.uOvercast, f.rain ? 1 : 0);
-    gl.uniform3fv(this.skyU.uHorizon, hexToRgb(f.env.fogColor));
+    const look = skyLook(f.env.sky, !!f.rain);
+    gl.uniform3fv(this.skyU.uZenith, look.zenith);
+    gl.uniform3fv(this.skyU.uHorizon, look.horizon);
+    gl.uniform3fv(this.skyU.uSun, look.sun);
+    gl.uniform3fv(this.skyU.uSunDir, look.sunDir);
+    gl.uniform1f(this.skyU.uSunSize, look.sunSize);
+    gl.uniform1f(this.skyU.uSunGlow, look.sunGlow);
+    gl.uniform1f(this.skyU.uClouds, look.clouds);
+    gl.uniform3fv(this.skyU.uCloudColor, look.cloudColor);
+    gl.uniform1f(this.skyU.uStars, look.stars);
     gl.uniform1f(this.skyU.uDither, this.preset === 'dos' ? 1 : 0);
     gl.bindVertexArray(this.emptyVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

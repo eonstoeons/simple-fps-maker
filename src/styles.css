@@ -3349,3 +3349,38 @@ kbd {
   font: 800 24px/1 var(--display);
   color: var(--accent-2);
 }
+
+/* ---------------------------------------------------------------- skies */
+.sky-picks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+.sky-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-2);
+  font-size: 11px;
+  cursor: pointer;
+}
+.sky-pick:hover {
+  border-color: var(--line-2);
+  color: var(--text);
+}
+.sky-pick.on {
+  border-color: var(--accent);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+.sky-swatch {
+  display: block;
+  height: 22px;
+  border-radius: 3px;
+}

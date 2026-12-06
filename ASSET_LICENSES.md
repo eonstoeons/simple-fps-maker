@@ -8,8 +8,8 @@ from Doom, Wolfenstein, RAYOFDOOM or any other commercial game is used.
 All 20 textures are **original**. They were made for this project by the script
 `tools/art/textures.py`, which draws them from code: noise, shapes and colour
 palettes, with no source images. Running `npm run art` regenerates them exactly (the
-script is seeded). They belong to the project owner and can be used, changed and
-shipped in exported games without restriction.
+script is seeded). Like everything in this repository, they are released under the MIT
+License (see LICENSE): they can be used, changed and shipped in exported games.
 
 | ID | Name |
 | --- | --- |
@@ -49,8 +49,8 @@ All **original**, made for this project in two steps by our own scripts:
 No downloaded models, asset libraries (such as Poly Haven or Sketchfab), reference
 images, photos or AI image or 3D generation were used. The weapons are generic designs,
 not copies of real products or of weapons from other games. Blender's own licence (GPL)
-covers the program, not the pictures it renders. Like the textures, these belong to
-the project owner and can be used in exported games without restriction.
+covers the program, not the pictures it renders. Like the textures, these are released
+under the MIT License and can be used in exported games.
 
 | Files | What |
 | --- | --- |

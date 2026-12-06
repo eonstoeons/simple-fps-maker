@@ -13,13 +13,20 @@ The full product brief (version 3) is kept word for word in [docs/MASTER_SPEC.md
 Earlier versions are in `docs/spec-history/`.
 The owner's working rules are in [docs/OWNER_NOTES.md](docs/OWNER_NOTES.md).
 
+## Download
+
+| File | What it is |
+| --- | --- |
+| [Simple-FPS-Maker.html](https://github.com/eonstoeons/simple-fps-maker/releases/latest/download/Simple-FPS-Maker.html) | The whole app in one file. Open it in Google Chrome or Microsoft Edge (double-click it). No install and no internet needed |
+| [simple-fps-maker.zip](https://github.com/eonstoeons/simple-fps-maker/releases/latest/download/simple-fps-maker.zip) | Every file of the project (source code, art, tools, documents) plus the HTML file |
+
+Older versions are on the [Releases](https://github.com/eonstoeons/simple-fps-maker/releases) page.
+On a phone, copy the HTML file to the phone and open it in Chrome.
+
 ## Using it
 
-The easiest way is the single file:
-
-- `release/Simple FPS Maker.html`, also copied to `Downloads\Simple FPS Maker.html`.
-- Open it in Google Chrome or Microsoft Edge (double-click it). No install and no internet needed.
-- On a phone, copy the file to the phone and open it in Chrome.
+Building from source makes the same single file at `release/Simple FPS Maker.html`
+(`npm run ship` also copies it to your Downloads folder).
 
 Projects are saved inside the browser. **Backup** in the toolbar downloads a `.sfm` file
 holding the whole project. Keep those files somewhere safe: they are what you move between
@@ -89,6 +96,7 @@ npm install
 npm run dev          # editor at http://localhost:5190 with live reload
 npm run build        # typecheck, build to dist/, then release/Simple FPS Maker.html
 npm run ship         # build, then copy the single file to Downloads
+npm run release      # build, then make release/Simple-FPS-Maker.html and release/simple-fps-maker.zip
 npm test             # unit tests (Vitest)
 npm run test:e2e     # browser tests (Playwright + Chrome) against the built app
 npm run test:all     # all of the above in order
@@ -112,3 +120,10 @@ Start with [ARCHITECTURE.md](ARCHITECTURE.md) for how the code fits together, th
 | [TESTING.md](TESTING.md) | How to run the tests and what they cover |
 | [EXPORT_GUIDE.md](EXPORT_GUIDE.md) | How games will be exported (HTML first, then desktop, then Android) |
 | [ASSET_LICENSES.md](ASSET_LICENSES.md) | Where every bundled picture, sound, font and library comes from |
+
+## Licence
+
+Simple FPS Maker is released under the [MIT License](LICENSE): code, built-in textures,
+models, sprites and sounds alike. All of them are original to this project (see
+[ASSET_LICENSES.md](ASSET_LICENSES.md)). The bundled fonts (Barlow, Big Shoulders Display,
+JetBrains Mono) keep their own SIL Open Font License. Games you make with it are yours.

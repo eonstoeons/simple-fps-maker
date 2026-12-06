@@ -3,11 +3,17 @@
   "version": "0.4.0",
   "private": true,
   "description": "Simple FPS Maker: a browser-based studio for making retro 2.5D first-person shooters without writing code.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/eonstoeons/simple-fps-maker.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node tools/single-file.mjs",
     "ship": "npm run build && node tools/single-file.mjs --ship",
+    "release": "npm run build && node tools/release.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

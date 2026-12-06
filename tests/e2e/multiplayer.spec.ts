@@ -1,0 +1,267 @@
+/**
+ * 0.8: Advanced mode (multiplayer). Bots in deathmatch and horde on one
+ * computer, and a real online game between two browsers that connect with
+ * invite and reply codes (WebRTC, no server), where the guest has another
+ * version of the game and gets the host's copy.
+ */
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { collectErrors } from './helpers';
+
+// Two browsers on one computer: use plain local addresses (not private mDNS names) so they find each other without a network.
+test.use({ launchOptions: { args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] } });
+
+type Info = NonNullable<Awaited<ReturnType<typeof info>>>;
+const info = (page: Page) => page.evaluate(() => window.sfm.play.match());
+
+/** An empty project with one big room (inside x 5…24, y 5…16), multiplayer on, starts and weapons placed. */
+async function arena(page: Page, name: string, extra: { horde?: boolean } = {}): Promise<void> {
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.evaluate(
+    async ({ name, horde }) => {
+      const sfm = window.sfm;
+      await sfm.newProject(name, 'empty');
+      sfm.createRoom(4, 4, 22, 14, { roomHeight: 32 });
+      sfm.placePlayerStart(6, 10, 0);
+      sfm.setGameSettings({
+        multiplayer: {
+          enabled: true,
+          internet: false,
+          deathmatch: { fragLimit: 0, timeLimit: 0 },
+          horde: { waves: 3, firstWave: 3, breakTime: 3, bossEvery: 0 },
+        },
+      });
+      for (const [x, y, a] of [
+        [22, 6, 180],
+        [22, 15, 180],
+        [13, 6, 90],
+        [13, 15, 270],
+      ] as const)
+        sfm.placeThing(x, y, 'start_dm', { angle: a });
+      sfm.placeThing(10, 7, 'weapon_shotgun');
+      sfm.placeThing(16, 13, 'weapon_rifle');
+      sfm.placeThing(18, 8, 'pickup_health');
+      if (horde) {
+        sfm.placeThing(23, 10, 'horde_spawn');
+        sfm.placeThing(5, 5, 'horde_spawn');
+      }
+    },
+    { name, horde: !!extra.horde },
+  );
+  await expect(page.getByTestId('editor')).toBeVisible();
+}
+
+async function openMultiplayer(page: Page, name: string): Promise<void> {
+  expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
+  await page.getByTestId('title-multiplayer').click();
+  await expect(page.getByTestId('mp-screen')).toBeVisible();
+  await page.getByTestId('mp-name').fill(name);
+}
+
+test('Advanced mode adds the multiplayer tools to the editor and the Multiplayer menu to the game', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.evaluate(async () => {
+    await window.sfm.newProject('Tools', 'starter-room');
+  });
+  await expect(page.getByTestId('tab-multiplayer')).toHaveCount(0);
+  await page.getByTestId('open-game-settings').click();
+  await page.getByTestId('game-settings-tabs').getByText('Multiplayer').click();
+  await page.getByTestId('gs-mp-advanced').check({ force: true });
+  await expect(page.getByTestId('gs-mp-dm-frags')).toBeVisible();
+  await page.getByTestId('game-settings-done').click();
+  await page.getByTestId('tab-multiplayer').click();
+  await expect(page.getByTestId('thing-start_dm')).toBeVisible();
+  await expect(page.getByTestId('thing-horde_spawn')).toBeVisible();
+  await expect(page.getByTestId('prop-map-modes')).toBeVisible();
+  expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
+  await expect(page.getByTestId('title-multiplayer')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('deathmatch with bots: they arm themselves, fight and score; the scores show', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await arena(page, 'Bots DM');
+  await openMultiplayer(page, 'Tester');
+  await page.getByTestId('mp-bots-menu').click();
+  await page.getByTestId('mp-mode-deathmatch').click();
+  await page.getByTestId('mp-bots').fill('3');
+  await page.getByTestId('mp-skill-hard').click();
+  await page.getByTestId('mp-start-bots').click();
+  await expect(page.getByTestId('play-view')).toBeVisible();
+  await expect.poll(async () => (await info(page))?.fighters.length).toBe(4);
+  await page.evaluate(() => window.sfm.play.holdTime(true));
+  const start: Info = (await info(page))!;
+  expect(start.mode).toBe('deathmatch');
+  expect(start.fighters.filter((f) => f.kind === 'bot')).toHaveLength(3);
+  // Everyone starts in a different place.
+  const spots = new Set(start.fighters.map((f) => `${Math.round(f.x)},${Math.round(f.y)}`));
+  expect(spots.size).toBe(4);
+  let now: Info = start;
+  let moved = false;
+  for (let i = 0; i < 12; i++) {
+    await page.evaluate(() => window.sfm.play.simulate({}, 5));
+    now = (await info(page))!;
+    if (!moved)
+      moved = now.fighters.some((f) => {
+        const b = start.fighters.find((x) => x.slot === f.slot)!;
+        return f.kind === 'bot' && Math.hypot(f.x - b.x, f.y - b.y) > 2;
+      });
+    // Come back when killed (a player standing still is an easy target).
+    await page.evaluate(() => window.sfm.play.simulate({ fire: true }, 0.05));
+    const deaths = now.status!.scores.reduce((n, l) => n + l.deaths, 0);
+    if (moved && deaths >= 2) break;
+  }
+  expect(moved).toBe(true);
+  const st = now.status!;
+  expect(st.scores.reduce((n, l) => n + l.deaths, 0)).toBeGreaterThanOrEqual(2);
+  expect(st.scores.some((l) => l.bot && l.frags > 0)).toBe(true);
+  await expect(page.getByTestId('match-strip')).toContainText('Deathmatch');
+  await expect(page.getByTestId('kill-feed')).toBeVisible();
+  // Hold Tab for the scores.
+  await page.keyboard.down('Tab');
+  await expect(page.getByTestId('scoreboard')).toBeVisible();
+  await expect(page.getByTestId('score-0')).toContainText('Tester');
+  await page.keyboard.up('Tab');
+  await expect(page.getByTestId('scoreboard')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/play-shots/mp-bots-deathmatch.png' });
+  expect(errors).toEqual([]);
+});
+
+test('horde with a bot: waves come in at the entry markers, and beating a wave brings the next', async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors = collectErrors(page);
+  await arena(page, 'Bots Horde', { horde: true });
+  await openMultiplayer(page, 'Tester');
+  await page.getByTestId('mp-bots-menu').click();
+  await page.getByTestId('mp-mode-horde').click();
+  await page.getByTestId('mp-bots').fill('2');
+  await page.getByTestId('mp-skill-hard').click();
+  await page.getByTestId('mp-start-bots').click();
+  await expect(page.getByTestId('play-view')).toBeVisible();
+  await expect.poll(async () => (await info(page))?.fighters.length).toBe(3);
+  await page.evaluate(() => {
+    window.sfm.play.holdTime(true);
+    // A strong player, so the wave does not end the game at once.
+    window.sfm.play.give('rifle');
+  });
+  // It starts with a short rest.
+  expect((await info(page))!.status!.phase).toBe('break');
+  await page.evaluate(() => window.sfm.play.simulate({}, 6));
+  let now: Info = (await info(page))!;
+  expect(now.status!.wave).toBe(1);
+  expect(now.status!.phase).toBe('playing');
+  expect(now.enemies).toBeGreaterThan(0);
+  await expect(page.getByTestId('match-wave')).toContainText('Wave 1');
+  // The bots (and the player, firing straight ahead now and then) beat the wave.
+  for (let i = 0; i < 40 && now.status!.wave < 2 && now.status!.phase !== 'over'; i++) {
+    await page.evaluate(() => {
+      window.sfm.play.setCondition(100, 100);
+      window.sfm.play.simulate({}, 3);
+    });
+    now = (await info(page))!;
+  }
+  expect(now.status!.scores.reduce((n, l) => n + l.kills, 0)).toBeGreaterThan(0);
+  expect(now.status!.wave >= 2 || now.status!.phase === 'break').toBe(true);
+  expect(errors).toEqual([]);
+});
+
+/** A second browser (its own profile) with its own, different copy of a game. */
+async function secondBrowser(browser: Browser) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  return { ctx, page };
+}
+
+test('online: two browsers connect with codes, the guest gets the host’s version, and they see and hit each other', async ({ page, browser }) => {
+  test.setTimeout(180_000);
+  const errors = collectErrors(page);
+  // The host's game.
+  await arena(page, 'Host copy');
+  await openMultiplayer(page, 'Hosty');
+  await page.getByTestId('mp-host-menu').click();
+  await expect(page.getByTestId('mp-roster')).toContainText('Hosty');
+  await page.getByTestId('mp-mode-deathmatch').click();
+  await expect(page.getByTestId('mp-internet')).not.toBeChecked();
+  await page.getByTestId('mp-invite').click();
+  const invite = await page.getByTestId('mp-invite-code').inputValue();
+  expect(invite).toMatch(/^SFM1-I-/);
+
+  // The guest has another game (a different version), with multiplayer on.
+  const { ctx, page: guest } = await secondBrowser(browser);
+  const guestErrors = collectErrors(guest);
+  await guest.goto('/');
+  await expect(guest.getByTestId('home')).toBeVisible();
+  await guest.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Guest copy', 'starter-room');
+    sfm.setGameSettings({ multiplayer: { enabled: true, internet: false } });
+  });
+  await openMultiplayer(guest, 'Guesty');
+  await guest.getByTestId('mp-join-menu').click();
+  await guest.getByTestId('mp-invite-input').fill(invite);
+  await guest.getByTestId('mp-make-reply').click();
+  const reply = await guest.getByTestId('mp-reply-code').inputValue({ timeout: 20_000 });
+  expect(reply).toMatch(/^SFM1-R-/);
+
+  // The host pastes the reply: connected. The guest gets the host's copy of the game.
+  await page.getByTestId('mp-reply-input').fill(reply);
+  await page.getByTestId('mp-connect').click();
+  await expect(page.getByTestId('mp-roster')).toContainText('Guesty', { timeout: 30_000 });
+  await expect(guest.getByTestId('mp-guest-ready')).toBeVisible({ timeout: 30_000 });
+  await expect(guest.getByTestId('mp-guest-ready')).toContainText("host's version");
+  await expect(guest.getByTestId('mp-roster')).toContainText('Hosty');
+  await expect(page.getByTestId('mp-start-online')).toBeEnabled();
+
+  // Start: both play the host's map.
+  await page.getByTestId('mp-start-online').click();
+  await expect(page.getByTestId('play-view')).toBeVisible();
+  await expect(guest.getByTestId('play-view')).toBeVisible({ timeout: 20_000 });
+  await expect.poll(async () => (await info(guest))?.online).toBe('guest');
+  expect((await info(page))!.online).toBe('host');
+  expect((await info(guest))!.fighters.map((f) => f.name).sort()).toEqual(['Guesty', 'Hosty']);
+
+  // The host sees the guest move.
+  const gs = await guest.evaluate(() => window.sfm.play.teleport(16.5, 10.5));
+  await expect
+    .poll(
+      async () => {
+        const g = (await info(page))!.fighters.find((f) => f.name === 'Guesty')!;
+        return Math.hypot(g.x - gs.x, g.y - gs.y) < 0.3;
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+
+  // The guest shoots the host: the host is hurt.
+  const hs = await page.evaluate(() => {
+    window.sfm.play.teleport(10.5, 10.5);
+    return window.sfm.play.face(0);
+  });
+  await expect
+    .poll(
+      async () => {
+        const h = (await info(guest))!.fighters.find((f) => f.name === 'Hosty')!;
+        return Math.hypot(h.x - hs.x, h.y - hs.y) < 0.3;
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+  const before = (await page.evaluate(() => window.sfm.play.state()!)).health;
+  await guest.evaluate(() => {
+    window.sfm.play.face(180);
+    for (let i = 0; i < 6; i++) window.sfm.play.fire(0.4);
+  });
+  await expect.poll(async () => (await page.evaluate(() => window.sfm.play.state()!)).health, { timeout: 10_000 }).toBeLessThan(before);
+
+  // The guest leaves: the host's game goes on without them.
+  await guest.getByTestId('play-pause').click();
+  await guest.getByTestId('play-exit').click();
+  await expect.poll(async () => (await info(page))!.fighters.find((f) => f.name === 'Guesty')!.left, { timeout: 15_000 }).toBe(true);
+  await page.screenshot({ path: 'test-results/play-shots/mp-online-host.png' });
+  expect(errors).toEqual([]);
+  expect(guestErrors).toEqual([]);
+  await ctx.close();
+});

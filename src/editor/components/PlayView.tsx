@@ -28,6 +28,7 @@ export function PlayView() {
       startLevel={play.fromTitle ? null : play.level.id}
       onExit={() => store.stopPlay()}
       notReady={notReady}
+      getPackage={async () => (await store.packageBytes()).bytes}
     />
   );
 }

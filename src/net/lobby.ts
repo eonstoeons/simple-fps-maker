@@ -1,0 +1,506 @@
+/**
+ * The online game's lobby: who is in, which copy of the game everyone plays,
+ * and starting each map together. One computer hosts; each other player has
+ * a direct connection to the host (see peer.ts) and none to each other.
+ *
+ * Joining: the guest says hello with its name and a fingerprint (hash) of its
+ * copy of the game. When the host's copy is different (another version of the
+ * same game, or another game), the host sends its copy over the connection
+ * first, so everyone always plays the host's version. Nothing is installed:
+ * the guest keeps it only while the game is open.
+ *
+ * Playing: the lobby carries the game's messages (protocol.ts) between the
+ * host's Game and the guests' Games.
+ */
+import { BOT_NAMES, MAX_PLAYERS, PLAYER_COLORS, type BotSkill, type MatchMode } from '../project/multiplayer';
+import type { Difficulty } from '../project/types';
+import type { RosterEntry } from '../runtime/match';
+import type { Pipe } from './peer';
+import { NET_PROTOCOL, type NetEvent, type NetLink, type NetSnapshot, type NetState } from './protocol';
+
+/** What the host chose to play. */
+export interface GameTarget {
+  mode: MatchMode;
+  levelId: string;
+  difficulty: Difficulty;
+  /** Co-op: go on to the next map after this one (the whole campaign), or stop after it (one mission). */
+  campaign: boolean;
+}
+
+/** Everything a computer needs to start the same map as everyone else. */
+export interface StartInfo extends GameTarget {
+  roster: RosterEntry[];
+  /** This computer's player. */
+  slot: number;
+  seed: number;
+  /** Counts the maps played in this lobby (each start is a new one). */
+  round: number;
+}
+
+/** The part of the Game the lobby talks to. */
+export interface NetGame {
+  net: NetLink | null;
+  onNetEvent(from: number, ev: NetEvent): void;
+  onNetState(from: number, st: NetState): void;
+  onNetSnapshot(snap: NetSnapshot): void;
+  fighterLeft(slot: number): void;
+}
+
+type Msg =
+  | { t: 'hello'; name: string; proto: number; hash: string }
+  | { t: 'welcome'; slot: number; size: number; chunks: number }
+  | { t: 'refuse'; why: string }
+  | { t: 'pkg'; i: number; d: string }
+  | { t: 'have' }
+  | { t: 'lobby'; roster: RosterEntry[]; waiting: number[]; target: GameTarget | null; host: string }
+  | { t: 'start'; info: StartInfo }
+  | { t: 'back' }
+  | { t: 'ev'; ev: NetEvent }
+  | { t: 'st'; st: NetState }
+  | { t: 'sn'; sn: NetSnapshot }
+  | { t: 'bye'; why: string };
+
+const CHUNK = 16 * 1024;
+const NAME_MAX = 16;
+
+/** A short fingerprint of a game package: two copies match only when they are the same version. */
+export async function packageHash(bytes: Uint8Array): Promise<string> {
+  if (globalThis.crypto?.subtle) {
+    const d = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>));
+    return [...d.slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  // FNV-1a when the browser has no crypto (very old browsers).
+  let h = 0x811c9dc5;
+  for (const b of bytes) h = Math.imul(h ^ b, 0x01000193);
+  return `f${(h >>> 0).toString(16)}${bytes.length.toString(16)}`;
+}
+
+export const cleanName = (name: string): string => name.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX) || 'Player';
+
+function toB64(bytes: Uint8Array): string {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+function fromB64(text: string): Uint8Array {
+  const s = atob(text);
+  const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+
+const parse = (data: string): Msg | null => {
+  try {
+    const m = JSON.parse(data) as Msg;
+    return m && typeof m.t === 'string' ? m : null;
+  } catch {
+    return null;
+  }
+};
+
+export interface LobbyGuest {
+  slot: number;
+  name: string;
+  pipe: Pipe;
+  /** hello: just connected; download: getting the host's copy of the game; ready: can play. */
+  state: 'hello' | 'download' | 'ready';
+  progress: number;
+}
+
+/** The host's side. */
+export class HostLobby {
+  roster: RosterEntry[];
+  readonly guests = new Map<number, LobbyGuest>();
+  target: GameTarget | null = null;
+  playing = false;
+  round = 0;
+  /** Something changed (someone joined or left, a download moved on). */
+  onChange: () => void = () => {};
+  /** Something to tell the host ("Sam joined."). */
+  onNote: (text: string) => void = () => {};
+  private game: NetGame | null = null;
+  private chunks: string[] | null = null;
+
+  constructor(
+    name: string,
+    readonly pkg: Uint8Array,
+    readonly hash: string,
+  ) {
+    this.roster = [{ slot: 0, name: cleanName(name), color: 0, team: 0, bot: false }];
+  }
+
+  get full(): boolean {
+    return this.roster.length >= MAX_PLAYERS;
+  }
+
+  /** Everyone connected has the game ready. */
+  get allReady(): boolean {
+    return [...this.guests.values()].every((g) => g.state === 'ready');
+  }
+
+  private freeSlot(): number {
+    for (let s = 1; s < MAX_PLAYERS; s++) if (!this.roster.some((r) => r.slot === s)) return s;
+    return -1;
+  }
+
+  private freeColor(): number {
+    for (let c = 0; c < PLAYER_COLORS.length; c++) if (!this.roster.some((r) => r.color === c)) return c;
+    return 0;
+  }
+
+  private smallerTeam(): number {
+    const red = this.roster.filter((r) => r.team === 0).length;
+    const blue = this.roster.filter((r) => r.team === 1).length;
+    return red <= blue ? 0 : 1;
+  }
+
+  private uniqueName(name: string): string {
+    const base = cleanName(name);
+    let n = base;
+    for (let i = 2; this.roster.some((r) => r.name.toLowerCase() === n.toLowerCase()); i++) n = `${base.slice(0, NAME_MAX - 2)} ${i}`;
+    return n;
+  }
+
+  /** A player connected (their pipe is open): wait for their hello. */
+  addGuest(pipe: Pipe): void {
+    const send = (m: Msg) => pipe.send(JSON.stringify(m));
+    if (this.full || this.playing) {
+      send({ t: 'refuse', why: this.playing ? 'The game has already started. Ask the host to invite you after this map.' : 'The game is full (8 players).' });
+      setTimeout(() => pipe.close(), 500);
+      return;
+    }
+    let guest: LobbyGuest | null = null;
+    pipe.onmessage = (data, reliable) => {
+      const m = parse(data);
+      if (!m) return;
+      if (!guest) {
+        if (m.t !== 'hello') return;
+        if (m.proto !== NET_PROTOCOL) {
+          send({
+            t: 'refuse',
+            why: 'Your copy of the game is too old or too new to play online with this host. Both players need a game made with the same Simple FPS Maker version.',
+          });
+          setTimeout(() => pipe.close(), 500);
+          return;
+        }
+        const slot = this.freeSlot();
+        if (slot < 0 || this.playing) {
+          send({ t: 'refuse', why: 'The game is full (8 players).' });
+          setTimeout(() => pipe.close(), 500);
+          return;
+        }
+        const same = m.hash === this.hash;
+        guest = { slot, name: this.uniqueName(m.name), pipe, state: same ? 'ready' : 'download', progress: same ? 1 : 0 };
+        this.guests.set(slot, guest);
+        this.roster.push({ slot, name: guest.name, color: this.freeColor(), team: this.smallerTeam(), bot: false });
+        this.roster.sort((a, b) => a.slot - b.slot);
+        const chunks = same ? [] : this.packageChunks();
+        send({ t: 'welcome', slot, size: same ? 0 : this.pkg.length, chunks: chunks.length });
+        this.onNote(`${guest.name} joined${same ? '' : ' (getting your copy of the game)'}.`);
+        if (!same) void this.sendPackage(guest, chunks);
+        this.broadcastLobby();
+        return;
+      }
+      this.fromGuest(guest, m, reliable);
+    };
+    pipe.onclose = () => {
+      if (!guest) return;
+      this.guests.delete(guest.slot);
+      this.onNote(`${guest.name} left.`);
+      if (this.playing && this.game) this.game.fighterLeft(guest.slot);
+      else this.roster = this.roster.filter((r) => r.slot !== guest!.slot);
+      this.broadcastLobby();
+    };
+  }
+
+  private packageChunks(): string[] {
+    if (!this.chunks) {
+      this.chunks = [];
+      for (let i = 0; i < this.pkg.length; i += CHUNK) this.chunks.push(toB64(this.pkg.subarray(i, i + CHUNK)));
+    }
+    return this.chunks;
+  }
+
+  private async sendPackage(g: LobbyGuest, chunks: string[]): Promise<void> {
+    for (let i = 0; i < chunks.length; i++) {
+      if (!g.pipe.open) return;
+      g.pipe.send(JSON.stringify({ t: 'pkg', i, d: chunks[i] } satisfies Msg));
+      if (i % 8 === 7) {
+        await g.pipe.drain();
+        g.progress = (i + 1) / chunks.length;
+        this.onChange();
+      }
+    }
+  }
+
+  private fromGuest(g: LobbyGuest, m: Msg, reliable: boolean): void {
+    switch (m.t) {
+      case 'have':
+        g.state = 'ready';
+        g.progress = 1;
+        this.broadcastLobby();
+        return;
+      case 'ev':
+        if (reliable && this.game) this.game.onNetEvent(g.slot, m.ev);
+        return;
+      case 'st':
+        this.game?.onNetState(g.slot, m.st);
+        return;
+      case 'bye':
+        g.pipe.close();
+        return;
+    }
+  }
+
+  private send(slot: number, m: Msg, reliable = true): void {
+    this.guests.get(slot)?.pipe.send(JSON.stringify(m), reliable);
+  }
+
+  private broadcast(m: Msg, reliable = true): void {
+    const data = JSON.stringify(m);
+    for (const g of this.guests.values()) if (g.state === 'ready') g.pipe.send(data, reliable);
+  }
+
+  broadcastLobby(): void {
+    const waiting = [...this.guests.values()].filter((g) => g.state !== 'ready').map((g) => g.slot);
+    const host = this.roster.find((r) => r.slot === 0)!.name;
+    const data = JSON.stringify({ t: 'lobby', roster: this.roster, waiting, target: this.target, host } satisfies Msg);
+    for (const g of this.guests.values()) g.pipe.send(data);
+    this.onChange();
+  }
+
+  setTarget(t: GameTarget): void {
+    this.target = t;
+    this.broadcastLobby();
+  }
+
+  addBot(skill: BotSkill): void {
+    const slot = this.freeSlot();
+    if (slot < 0) return;
+    const name = BOT_NAMES.find((n) => !this.roster.some((r) => r.name === n)) ?? `Bot ${slot}`;
+    this.roster.push({ slot, name, color: this.freeColor(), team: this.smallerTeam(), bot: true, skill });
+    this.roster.sort((a, b) => a.slot - b.slot);
+    this.broadcastLobby();
+  }
+
+  /** Take a bot out, or send a player away. */
+  remove(slot: number): void {
+    if (slot === 0) return;
+    const g = this.guests.get(slot);
+    if (g) {
+      g.pipe.send(JSON.stringify({ t: 'bye', why: 'The host removed you from the game.' } satisfies Msg));
+      setTimeout(() => g.pipe.close(), 300);
+      return;
+    }
+    this.roster = this.roster.filter((r) => r.slot !== slot);
+    this.broadcastLobby();
+  }
+
+  setTeam(slot: number, team: number): void {
+    const r = this.roster.find((x) => x.slot === slot);
+    if (!r) return;
+    r.team = team;
+    this.broadcastLobby();
+  }
+
+  /** Start a map for everyone who is ready. Returns the host's own start. */
+  start(t: GameTarget): StartInfo {
+    this.target = t;
+    this.round++;
+    // Players still downloading wait for the next map.
+    const roster = this.roster.filter((r) => r.bot || r.slot === 0 || this.guests.get(r.slot)?.state === 'ready');
+    const seed = Math.floor(Math.random() * 2 ** 31);
+    this.playing = true;
+    this.game = null;
+    const info = (slot: number): StartInfo => ({ ...t, roster, slot, seed, round: this.round });
+    for (const g of this.guests.values()) if (g.state === 'ready') this.send(g.slot, { t: 'start', info: info(g.slot) });
+    return info(0);
+  }
+
+  /** The host's game for this map: it now sends and gets the game's messages. */
+  attach(game: NetGame): void {
+    this.game = game;
+    game.net = {
+      role: 'host',
+      event: (ev, to) => {
+        if (to === undefined) this.broadcast({ t: 'ev', ev });
+        else if (to !== 0) this.send(to, { t: 'ev', ev });
+      },
+      state: () => {},
+      snapshot: (sn) => this.broadcast({ t: 'sn', sn }, false),
+    };
+  }
+
+  /** Back to the lobby (the match or campaign is over). */
+  back(): void {
+    this.playing = false;
+    if (this.game) this.game.net = null;
+    this.game = null;
+    // Players who left during the game are gone now.
+    this.roster = this.roster.filter((r) => r.bot || r.slot === 0 || this.guests.has(r.slot));
+    this.broadcast({ t: 'back' });
+    this.broadcastLobby();
+  }
+
+  close(): void {
+    if (this.game) this.game.net = null;
+    this.game = null;
+    for (const g of this.guests.values()) {
+      g.pipe.send(JSON.stringify({ t: 'bye', why: 'The host closed the game.' } satisfies Msg));
+      const p = g.pipe;
+      setTimeout(() => p.close(), 300);
+    }
+    this.guests.clear();
+  }
+}
+
+/** A player's side, after joining a host. */
+export class GuestLobby {
+  slot = -1;
+  roster: RosterEntry[] = [];
+  waiting: number[] = [];
+  target: GameTarget | null = null;
+  hostName = 'Host';
+  /** hello: waiting for the host; download: getting the host's copy; loading: opening it; ready: in the lobby. */
+  state: 'hello' | 'download' | 'loading' | 'ready' | 'playing' | 'closed' = 'hello';
+  progress = 0;
+  /** Why it closed, in plain words. */
+  closedWhy = '';
+  onChange: () => void = () => {};
+  /** The host started a map. */
+  onStart: (info: StartInfo) => void = () => {};
+  /** The host went back to the lobby. */
+  onBack: () => void = () => {};
+  private game: NetGame | null = null;
+  private queue: NetEvent[] = [];
+  private parts: string[] = [];
+  private expect = 0;
+
+  constructor(
+    private readonly pipe: Pipe,
+    name: string,
+    hash: string,
+    /** Open the host's copy of the game (when it differs from this one). Throws a plain-language Error. */
+    private readonly load: (pkg: Uint8Array) => Promise<void>,
+  ) {
+    pipe.onmessage = (data, reliable) => {
+      const m = parse(data);
+      if (m) void this.fromHost(m, reliable);
+    };
+    pipe.onclose = () => {
+      if (this.state === 'closed') return;
+      this.state = 'closed';
+      this.closedWhy ||= 'The connection to the host was lost.';
+      if (this.game) this.game.net = null;
+      this.onChange();
+    };
+    pipe.send(JSON.stringify({ t: 'hello', name: cleanName(name), proto: NET_PROTOCOL, hash } satisfies Msg));
+  }
+
+  private async fromHost(m: Msg, reliable: boolean): Promise<void> {
+    switch (m.t) {
+      case 'welcome':
+        this.slot = m.slot;
+        if (m.size > 0) {
+          this.state = 'download';
+          this.expect = m.chunks;
+          this.parts = [];
+        } else this.state = 'ready';
+        this.onChange();
+        return;
+      case 'refuse':
+        this.closedWhy = m.why;
+        this.pipe.close();
+        return;
+      case 'pkg': {
+        this.parts[m.i] = m.d;
+        const got = this.parts.filter(Boolean).length;
+        this.progress = got / Math.max(1, this.expect);
+        if (got % 8 === 0 || got === this.expect) this.onChange();
+        if (got < this.expect) return;
+        this.state = 'loading';
+        this.onChange();
+        const bytes = this.parts.map(fromB64);
+        this.parts = [];
+        const all = new Uint8Array(bytes.reduce((n, b) => n + b.length, 0));
+        let at = 0;
+        for (const b of bytes) {
+          all.set(b, at);
+          at += b.length;
+        }
+        try {
+          await this.load(all);
+        } catch (e) {
+          this.closedWhy = `The host's game could not be opened: ${(e as Error).message}`;
+          this.pipe.close();
+          return;
+        }
+        this.state = 'ready';
+        this.pipe.send(JSON.stringify({ t: 'have' } satisfies Msg));
+        this.onChange();
+        return;
+      }
+      case 'lobby':
+        this.roster = m.roster;
+        this.waiting = m.waiting;
+        this.target = m.target;
+        this.hostName = m.host;
+        this.onChange();
+        return;
+      case 'start':
+        this.state = 'playing';
+        this.game = null;
+        this.queue = [];
+        this.onStart(m.info);
+        this.onChange();
+        return;
+      case 'back':
+        if (this.game) this.game.net = null;
+        this.game = null;
+        this.state = 'ready';
+        this.onBack();
+        this.onChange();
+        return;
+      case 'ev':
+        if (!reliable) return;
+        if (this.game) this.game.onNetEvent(0, m.ev);
+        else if (this.state === 'playing') this.queue.push(m.ev);
+        return;
+      case 'sn':
+        this.game?.onNetSnapshot(m.sn);
+        return;
+      case 'bye':
+        this.closedWhy = m.why;
+        this.pipe.close();
+        return;
+    }
+  }
+
+  /** This computer's game for the map: it now sends and gets the game's messages. */
+  attach(game: NetGame): void {
+    this.game = game;
+    game.net = {
+      role: 'guest',
+      event: (ev) => this.pipe.send(JSON.stringify({ t: 'ev', ev } satisfies Msg)),
+      state: (st) => this.pipe.send(JSON.stringify({ t: 'st', st } satisfies Msg), false),
+      snapshot: () => {},
+    };
+    const q = this.queue;
+    this.queue = [];
+    for (const ev of q) game.onNetEvent(0, ev);
+  }
+
+  detach(game: NetGame): void {
+    if (this.game !== game) return;
+    game.net = null;
+    this.game = null;
+  }
+
+  leave(): void {
+    this.closedWhy = 'You left the game.';
+    this.pipe.send(JSON.stringify({ t: 'bye', why: '' } satisfies Msg));
+    const p = this.pipe;
+    setTimeout(() => p.close(), 200);
+  }
+}

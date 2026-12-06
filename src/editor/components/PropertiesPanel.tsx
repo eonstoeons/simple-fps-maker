@@ -17,6 +17,7 @@ import {
 } from '../../project/types';
 import { HAZARDS, LIGHT_FX_NAMES } from '../../project/powers';
 import { thingInfo } from '../../project/things';
+import { MATCH_MODES, MODE_NAMES, mapModes } from '../../project/multiplayer';
 import { ThingBody } from './ThingProps';
 import { elevationRange, findPlayerStart } from '../../project/maps';
 import { commands } from '../commands';
@@ -537,6 +538,33 @@ function LevelProps({ level, floor }: { level: Level; floor: Floor }) {
           <Slider value={env.ambientLight} min={0} max={100} onChange={(ambientLight) => store.setEnvironment({ ambientLight })} testId="prop-ambient" />
         </Field>
       </section>
+      {project.settings.multiplayer.enabled && (
+        <section className="prop-section" data-testid="prop-map-modes">
+          <h3>Multiplayer</h3>
+          <Field
+            label="Can be played in"
+            stacked
+            hint="Which multiplayer modes offer this map. Starts and horde entries are in the Multiplayer tab of the library."
+          >
+            <div className="chip-row">
+              {MATCH_MODES.map((m) => {
+                const modes = mapModes(level);
+                return (
+                  <label key={m} className={`chip${modes[m] ? ' on' : ''}`}>
+                    <input
+                      type="checkbox"
+                      checked={modes[m]}
+                      data-testid={`prop-map-mode-${m}`}
+                      onChange={(e) => store.setMapModes({ ...modes, [m]: e.target.checked })}
+                    />
+                    {MODE_NAMES[m]}
+                  </label>
+                );
+              })}
+            </div>
+          </Field>
+        </section>
+      )}
       <section className="prop-section">
         <h3>Game</h3>
         <Field label="Game title" hint="Shown on the title screen of the exported game.">

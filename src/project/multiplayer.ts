@@ -1,0 +1,212 @@
+/**
+ * Advanced mode: multiplayer. The creator turns it on in Game settings; then
+ * the editor shows the multiplayer tools (start points, horde entry points,
+ * which modes each map and object is in) and the game gets a Multiplayer menu:
+ * deathmatch, team deathmatch, co-op and horde, with bots and/or other people
+ * joining online with a join code.
+ *
+ * This file holds the creator's settings for it, their defaults and limits,
+ * and the small rules the editor, the map checker and the game share.
+ */
+import { ENEMY_IDS } from './rules';
+import type { EnemyId, Level, Thing } from './types';
+
+export type MatchMode = 'coop' | 'deathmatch' | 'team' | 'horde';
+export const MATCH_MODES: readonly MatchMode[] = ['coop', 'deathmatch', 'team', 'horde'];
+/** "single" is the normal one-player game; the rest are multiplayer modes. */
+export type PlayMode = 'single' | MatchMode;
+export const PLAY_MODES: readonly PlayMode[] = ['single', ...MATCH_MODES];
+
+export const MODE_NAMES: Record<PlayMode, string> = {
+  single: 'Single player',
+  coop: 'Co-op',
+  deathmatch: 'Deathmatch',
+  team: 'Team deathmatch',
+  horde: 'Horde',
+};
+
+export const MODE_HINTS: Record<MatchMode, string> = {
+  coop: 'Play the maps together against the enemies. Anyone reaching the exit ends the map for everyone.',
+  deathmatch: 'Everyone against everyone. Most kills wins.',
+  team: 'Red team against blue team. The team with the most kills wins.',
+  horde: 'Survive waves of enemies together. Each wave is bigger.',
+};
+
+export type BotSkill = 'easy' | 'normal' | 'hard';
+export const BOT_SKILLS: readonly BotSkill[] = ['easy', 'normal', 'hard'];
+export const BOT_SKILL_NAMES: Record<BotSkill, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+
+/** Most players in one game (people and bots together). */
+export const MAX_PLAYERS = 8;
+
+export interface DeathmatchSettings {
+  /** Kills to win (0: no limit). */
+  fragLimit: number;
+  /** Minutes (0: no limit). */
+  timeLimit: number;
+  /** Seconds before a taken item comes back. */
+  itemRespawn: number;
+  /** Weapons stay where they are when taken (everyone can take each one). */
+  weaponsStay: boolean;
+  /** The map's enemies are there too. */
+  enemies: boolean;
+}
+
+export interface TeamSettings extends DeathmatchSettings {
+  /** Shots hurt team mates. */
+  friendlyFire: boolean;
+}
+
+export interface CoopSettings {
+  /** Shots hurt other players. */
+  friendlyFire: boolean;
+  /** Seconds before a player who died comes back (at the start). */
+  respawnTime: number;
+  /** A player who comes back keeps their weapons (otherwise they start again with the starting weapons). */
+  keepWeapons: boolean;
+}
+
+export interface HordeSettings {
+  /** Waves to win (0: endless). */
+  waves: number;
+  /** Enemies in the first wave. */
+  firstWave: number;
+  /** How many more enemies each wave has, percent. */
+  growth: number;
+  /** Seconds of rest between waves. */
+  breakTime: number;
+  /** A boss every this many waves (0: never). */
+  bossEvery: number;
+  /** Which enemies come (the boss comes on its own). */
+  enemies: EnemyId[];
+}
+
+export interface MultiplayerSettings {
+  /** Advanced mode is on: the editor shows the multiplayer tools and the game has a Multiplayer menu. */
+  enabled: boolean;
+  deathmatch: DeathmatchSettings;
+  team: TeamSettings;
+  coop: CoopSettings;
+  horde: HordeSettings;
+  /** What the Play with bots screen starts with. */
+  bots: { count: number; skill: BotSkill };
+  /**
+   * Online games across the internet use a free public address book (a STUN
+   * server) so the two computers can find each other; nothing of the game goes
+   * through it. Off: only players on the same network can join.
+   */
+  internet: boolean;
+}
+
+/** Which modes a map can be played in. */
+export type MapModes = Record<MatchMode, boolean>;
+export const ALL_MODES: MapModes = { coop: true, deathmatch: true, team: true, horde: true };
+
+export const MP_LIMITS = {
+  fragLimit: [0, 999],
+  timeLimit: [0, 120],
+  itemRespawn: [5, 300],
+  respawnTime: [0, 60],
+  waves: [0, 99],
+  firstWave: [1, 60],
+  growth: [0, 200],
+  breakTime: [3, 120],
+  bossEvery: [0, 50],
+  bots: [0, MAX_PLAYERS - 1],
+} as const;
+
+export const DEFAULT_MULTIPLAYER: MultiplayerSettings = {
+  enabled: false,
+  deathmatch: { fragLimit: 20, timeLimit: 10, itemRespawn: 30, weaponsStay: true, enemies: false },
+  team: { fragLimit: 30, timeLimit: 10, itemRespawn: 30, weaponsStay: true, enemies: false, friendlyFire: false },
+  coop: { friendlyFire: false, respawnTime: 5, keepWeapons: true },
+  horde: { waves: 10, firstWave: 6, growth: 30, breakTime: 12, bossEvery: 5, enemies: ['soldier', 'zombie', 'demon', 'skitter'] },
+  bots: { count: 3, skill: 'normal' },
+  internet: true,
+};
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const num = (v: unknown, [lo, hi]: readonly [number, number], d: number) =>
+  Math.round(Math.max(lo, Math.min(hi, typeof v === 'number' && Number.isFinite(v) ? v : d)));
+const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
+
+/** Repair multiplayer settings read from a file. */
+export function normalizeMultiplayer(raw: unknown): MultiplayerSettings {
+  const d = structuredClone(DEFAULT_MULTIPLAYER);
+  const r = isObj(raw) ? raw : {};
+  const dm = isObj(r.deathmatch) ? r.deathmatch : {};
+  const tm = isObj(r.team) ? r.team : {};
+  const co = isObj(r.coop) ? r.coop : {};
+  const ho = isObj(r.horde) ? r.horde : {};
+  const bo = isObj(r.bots) ? r.bots : {};
+  const match = (x: Record<string, unknown>, base: DeathmatchSettings): DeathmatchSettings => ({
+    fragLimit: num(x.fragLimit, MP_LIMITS.fragLimit, base.fragLimit),
+    timeLimit: num(x.timeLimit, MP_LIMITS.timeLimit, base.timeLimit),
+    itemRespawn: num(x.itemRespawn, MP_LIMITS.itemRespawn, base.itemRespawn),
+    weaponsStay: bool(x.weaponsStay, base.weaponsStay),
+    enemies: bool(x.enemies, base.enemies),
+  });
+  const enemies = Array.isArray(ho.enemies) ? ENEMY_IDS.filter((e) => e !== 'boss' && (ho.enemies as unknown[]).includes(e)) : d.horde.enemies;
+  return {
+    enabled: r.enabled === true,
+    deathmatch: match(dm, d.deathmatch),
+    team: { ...match(tm, d.team), friendlyFire: bool(tm.friendlyFire, d.team.friendlyFire) },
+    coop: {
+      friendlyFire: bool(co.friendlyFire, d.coop.friendlyFire),
+      respawnTime: num(co.respawnTime, MP_LIMITS.respawnTime, d.coop.respawnTime),
+      keepWeapons: bool(co.keepWeapons, d.coop.keepWeapons),
+    },
+    horde: {
+      waves: num(ho.waves, MP_LIMITS.waves, d.horde.waves),
+      firstWave: num(ho.firstWave, MP_LIMITS.firstWave, d.horde.firstWave),
+      growth: num(ho.growth, MP_LIMITS.growth, d.horde.growth),
+      breakTime: num(ho.breakTime, MP_LIMITS.breakTime, d.horde.breakTime),
+      bossEvery: num(ho.bossEvery, MP_LIMITS.bossEvery, d.horde.bossEvery),
+      enemies: enemies.length ? enemies : ['zombie'],
+    },
+    bots: {
+      count: num(bo.count, MP_LIMITS.bots, d.bots.count),
+      skill: BOT_SKILLS.includes(bo.skill as BotSkill) ? (bo.skill as BotSkill) : d.bots.skill,
+    },
+    internet: bool(r.internet, d.internet),
+  };
+}
+
+/** Which modes a map can be played in (all of them unless the creator turned some off). */
+export function mapModes(level: Level): MapModes {
+  return { ...ALL_MODES, ...(level.modes ?? {}) };
+}
+
+export function normalizeMapModes(raw: unknown): MapModes | undefined {
+  if (!isObj(raw)) return undefined;
+  const out = { ...ALL_MODES };
+  let changed = false;
+  for (const m of MATCH_MODES)
+    if (raw[m] === false) {
+      out[m] = false;
+      changed = true;
+    }
+  return changed ? out : undefined;
+}
+
+/** Does a placed object appear in this mode? Its "Appears in" choice (absent: every mode). */
+export function appearsInMode(thing: Thing, mode: PlayMode): boolean {
+  const m = thing.props.modes;
+  if (typeof m !== 'string' || !m) return true;
+  return m.split(',').includes(mode);
+}
+
+/** The "Appears in" value for a set of modes (all of them: no value). */
+export function modesValue(modes: readonly PlayMode[]): string | undefined {
+  const set = PLAY_MODES.filter((m) => modes.includes(m));
+  return set.length === PLAY_MODES.length ? undefined : set.join(',');
+}
+
+/** Player colours: each player in a free-for-all game has one; teams use red and blue. */
+export const PLAYER_COLORS = ['#3d8bff', '#ff4d4d', '#4fe07a', '#ffd23d', '#c46bff', '#ff8f2e', '#37e0e0', '#f0f0f0'] as const;
+export const PLAYER_COLOR_NAMES = ['Blue', 'Red', 'Green', 'Yellow', 'Purple', 'Orange', 'Cyan', 'White'] as const;
+export const TEAM_NAMES = ['Red', 'Blue'] as const;
+/** Index into PLAYER_COLORS of each team's colour. */
+export const TEAM_COLOR = [1, 0] as const;
+
+export const BOT_NAMES = ['Viper', 'Brick', 'Nova', 'Hex', 'Rook', 'Juno', 'Tank', 'Flint', 'Echo', 'Ash', 'Kilo', 'Mags'] as const;

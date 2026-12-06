@@ -129,6 +129,8 @@ test('in the game: pick up weapons, health and armor; shoot, reload, switch, roc
   await starterRoom(page, 'Range');
   await page.evaluate(() => {
     localStorage.setItem('sfm.play.touch', 'off');
+    // The steps below are timed for the walking speed before 0.8 (3.4 cells a second).
+    window.sfm.setGameSettings({ player: { walkSpeed: 3.4, runSpeed: 5.6 } });
     // In a row east of the start (19.5, 23.5), which faces east.
     window.sfm.placeThing(21, 23, 'weapon_shotgun');
     window.sfm.placeThing(23, 23, 'pickup_health');

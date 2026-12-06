@@ -325,7 +325,9 @@ export const automation = {
     return clone(needProject().settings);
   },
   /** Change game settings, e.g. setGameSettings({ enemies: { zombie: { health: 10 } } }). Missing parts stay as they are. */
-  setGameSettings(patch: DeepPartial<Pick<GameSettings, 'difficulty' | 'weapons' | 'enemies' | 'player' | 'powerups' | 'hazards' | 'barrels'>>): void {
+  setGameSettings(
+    patch: DeepPartial<Pick<GameSettings, 'difficulty' | 'weapons' | 'enemies' | 'player' | 'powerups' | 'hazards' | 'barrels' | 'multiplayer'>>,
+  ): void {
     store.updateGameSettings('Change game settings', (s) => merge(s, patch));
   },
   /** The project's own pictures (pixel art). */
@@ -502,6 +504,17 @@ export const automation = {
     },
     state(): GameState | null {
       return getActiveGame()?.state() ?? null;
+    },
+    /** A multiplayer game: the mode, the match (scores, clock, wave) and everyone in it. Null when no game is running. */
+    match() {
+      return getActiveGame()?.matchInfo() ?? null;
+    },
+    /** Come back after dying in a multiplayer game (when the wait is over). */
+    respawn(): boolean {
+      const g = needGame();
+      if (!g.dead || g.deadTime < g.respawnWait()) return false;
+      g.respawnLocal();
+      return true;
     },
     /** Hold the given controls for `seconds` of game time (runs instantly), then draw a frame. */
     simulate(controls: Partial<Controls> & Actions, seconds: number): GameState {

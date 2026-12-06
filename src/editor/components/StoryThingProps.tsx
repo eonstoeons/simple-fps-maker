@@ -11,7 +11,7 @@ import { store, useEditor } from '../store';
 import { Field, Segmented, Toggle } from './controls';
 import { SpriteThumb } from './SpriteThumb';
 import { CommitText, DocumentPick, PicturePick, SequencePick, SignPreview, SoundPick } from './storyControls';
-import { AppearsOn, Compass, DeleteButton, HiddenToggle, Position } from './ThingProps';
+import { AppearsOn, AppearsInModes, Compass, DeleteButton, HiddenToggle, Position } from './ThingProps';
 
 type Patch = Record<string, string | number | boolean | undefined>;
 const set = (thing: Thing, patch: Patch, label: string) => commands.setThingProps(thing.id, patch, label);
@@ -30,6 +30,7 @@ export function StoryThingProps({ thing }: { thing: Thing }) {
       {thing.type === 'artifact' && <ArtifactProps thing={thing} />}
       <section className="prop-section">
         <AppearsOn thing={thing} />
+        <AppearsInModes thing={thing} />
         <HiddenToggle thing={thing} />
       </section>
       <DeleteButton thing={thing} />

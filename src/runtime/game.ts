@@ -25,7 +25,7 @@ import {
   keptByCount,
 } from '../project/rules';
 import { SPAN_ROOF, SPAN_SKY, bandAt, buildSpace, columnIndex, spanAt, standHeight, type Space } from '../project/space';
-import { WEAPON_IDS, angleDir, isEnemy, isItem, thingInfo, type WeaponId } from '../project/things';
+import { WEAPON_IDS, angleDir, isEnemy, isItem, isMarker, isPower, thingInfo, type WeaponId } from '../project/things';
 import { POWERS, powerInfo, powerOfThing } from '../project/powers';
 import { callLift, collectLifts, liftAt, stepLifts, type LiftState } from './lifts';
 import {
@@ -43,10 +43,28 @@ import {
   type Thing,
   type ThingType,
 } from '../project/types';
-import { ENEMY_SHEETS, EnemyBrain, HEARING, enemyFrame, enemyMiddle, makeEnemy, rayHitsBody, rayHitsEnemy, type Enemy, type EnemyHost } from './enemies';
+import {
+  ENEMY_DEFS,
+  ENEMY_SHEETS,
+  EnemyBrain,
+  HEARING,
+  enemyFrame,
+  enemyMiddle,
+  makeEnemy,
+  rayHitsBody,
+  rayHitsEnemy,
+  type Enemy,
+  type EnemyHost,
+  type EnemyMode,
+} from './enemies';
 import { MeshBuilder, UNIT, buildMapMesh } from './mesh';
 import { FAR, Nav } from './nav';
-import { EYE_HEIGHT, Mover, PLAYER_RADIUS, RUN_SPEED, WALK_SPEED, type Blocker, type Body, type PlayerState } from './player';
+import { EYE_HEIGHT, Mover, PLAYER_RADIUS, type Blocker, type Body, type PlayerState } from './player';
+import { fighterColor, fighterFrame, fighterGround, FIGHTER_SHEET, loadFighterImages, makeFighter, type Fighter } from './fighters';
+import { makeBot, thinkBot, type BotHost, type BotItem, type BotState } from './bots';
+import { Match, type MatchHost, type MatchSetup, type MatchStatus } from './match';
+import { appearsInMode, type MatchMode, type PlayMode } from '../project/multiplayer';
+import { r2, r3, type NetEnemy, type NetEvent, type NetLink, type NetSnapshot, type NetState } from '../net/protocol';
 import { Renderer, TEX_SIZE, skyLook, type OverlayItem, type Preset } from './renderer';
 import { Sounds, type SoundId } from './sound';
 import { frameAt, frameId, pickAnimation, type SpriteSheet } from '../project/media';
@@ -259,6 +277,8 @@ interface Barrel {
   fuse: number;
   body: Body;
   lift?: LiftState;
+  /** Who set it off (fighter slot), for the score. */
+  owner?: number;
 }
 
 interface Teleporter {
@@ -300,6 +320,8 @@ interface Rocket {
   age: number;
   /** Map units flown. */
   flown: number;
+  /** Who fired it (fighter slot). */
+  owner: number;
 }
 
 interface Fireball {
@@ -461,6 +483,10 @@ export interface GameOptions {
   keep?: CarryRules;
   /** Music and sound-effect volume, 0 to 1 (default 1). */
   volumes?: { music: number; sfx: number };
+  /** The player's Head bob switch (default on). */
+  bob?: boolean;
+  /** A multiplayer game (deathmatch, team, co-op, horde), offline with bots or online. */
+  match?: MatchSetup;
 }
 
 export interface GameState {
@@ -569,6 +595,11 @@ function weaponDefs(settings: GameSettings): Record<WeaponId, WeaponDef> {
   return out;
 }
 
+/** "a zombie", "an assault rifle". */
+const aName = (name: string): string => (/^[aeiou]/i.test(name) ? 'an ' : 'a ') + name.toLowerCase();
+/** Enemy modes by number (for messages between computers). */
+const ENEMY_MODES: readonly EnemyMode[] = ['idle', 'chase', 'attack', 'pain', 'dead'];
+
 export class Game {
   readonly space: Space;
   readonly renderer: Renderer;
@@ -605,7 +636,12 @@ export class Game {
   // Player condition and weapons.
   health = MAX_HEALTH;
   armor = 0;
-  dead = false;
+  get dead(): boolean {
+    return this.me.dead;
+  }
+  set dead(v: boolean) {
+    this.me.dead = v;
+  }
   weapon: WeaponId = 'pistol';
   private owned = new Set<WeaponId>();
   private mags = {} as Record<WeaponId, number>;
@@ -621,6 +657,8 @@ export class Game {
   private spin = 0;
   private flash = 0;
   private bob = { phase: 0, amount: 0 };
+  /** The player's Head bob switch: the view bobs while walking (the weapon always does). */
+  viewBobOn = true;
   private shots = 0;
   private lastHit: Hit | null = null;
   private viewFrame: string | null = null;
@@ -723,6 +761,43 @@ export class Game {
   /** Cells the player has seen, per floor (for the automap). */
   readonly seen: Uint8Array[];
   private seenTimer = 0;
+  // Multiplayer (see src/runtime/match.ts and src/net).
+  /** This computer's player as a fighter (its position is `player`). */
+  readonly me: Fighter;
+  /** Everyone in the game, this player included (only this player outside multiplayer). */
+  fighters: Fighter[] = [];
+  match: Match | null = null;
+  readonly mode: PlayMode;
+  private bots = new Map<number, BotState>();
+  /** Where players start and come back in this mode, and where horde enemies come in. */
+  private starts: { x: number; y: number; z: number; floor: number; angle: number; team: number }[] = [];
+  private hordeSpots: { x: number; y: number; z: number }[] = [];
+  /** Taken items that come back (deathmatch): pickup id → game time. */
+  private itemBack = new Map<string, number>();
+  private hordeCount = 0;
+  /** Who hurt this player last (slot, −1: an enemy or the map) and how, for the "killed by" message. */
+  private hurtBy = -1;
+  private hurtHow = '';
+  /** Seconds this player has been dead (comes back after the match's wait). */
+  private deadFor = 0;
+  /** This computer joined someone else's game: the host runs the enemies, doors, lifts and items. */
+  private readonly guest: boolean;
+  /** The connection to the other computers in an online game. */
+  net: NetLink | null = null;
+  private netTimer = 0;
+  private netSounds: [string, number, number][] = [];
+  /** Guests: pickups asked for and not answered yet (id → game time asked). */
+  private asked = new Map<string, number>();
+  private fxSent = new WeakSet<Effect>();
+  private doorsMoved = -9;
+  private liftsMoved = -9;
+  private statusAt = 0;
+  private exitSent = false;
+  private botHostCache: BotHost | null = null;
+  /** Guests: where each enemy was last reported. */
+  private enemyGoals = new Map<Enemy, { x: number; y: number; z: number; yaw: number }>();
+  /** Things to say about the match (kills, waves), shown like other messages. */
+  onAnnounce: (text: string) => void = (t) => this.onMessage(t);
 
   private constructor(
     readonly canvas: HTMLCanvasElement,
@@ -749,11 +824,16 @@ export class Game {
     this.story = options.story ?? { sequences: [], documents: [] };
     this.keep = options.keep ?? null;
     if (options.volumes) this.volumes = { ...options.volumes };
-    this.storyRunner = new StoryRunner(this.storyHost(), level.story?.events ?? [], level.story?.cutscenes ?? []);
+    // Map events run on one computer only: alone, or the host of a co-op game.
+    const m = options.match;
+    this.guest = m?.role === 'guest';
+    const storyOn = !m || (m.mode === 'coop' && m.role === 'host');
+    this.storyRunner = new StoryRunner(this.storyHost(), storyOn ? (level.story?.events ?? []) : [], storyOn ? (level.story?.cutscenes ?? []) : []);
     this.rain = options.rain ?? level.environment.rain;
     this.audioFiles = options.audio ?? new Map();
     this.sheets = options.sheets ?? {};
     this.musicOn = options.music !== false;
+    this.viewBobOn = options.bob !== false;
     renderer.setPreset(options.preset);
     const mesh = new MeshBuilder(8192);
     const scales = options.textureScales ?? {};
@@ -766,6 +846,22 @@ export class Game {
     this.collectSecrets();
     this.seen = level.floors.map((f) => new Uint8Array(f.width * f.height));
     this.player = { x: 0, y: 0, z: 0, vz: 0, yaw: 0, pitch: 0, onGround: true, eyeZ: 0 };
+    const setup = options.match ?? null;
+    this.mode = setup ? setup.mode : 'single';
+    const mine = setup?.roster.find((r) => r.slot === setup.localSlot);
+    this.me = makeFighter(mine?.slot ?? 0, mine?.name ?? 'Player', mine?.color ?? 0, mine?.team ?? -1, 'local', this.player);
+    this.fighters = [this.me];
+    if (setup) {
+      this.match = new Match(setup, this.matchHost());
+      for (const r of setup.roster) {
+        if (r.slot === this.me.slot) continue;
+        const bot = r.bot && setup.role === 'host';
+        const f = makeFighter(r.slot, r.name, r.color, r.team, bot ? 'bot' : 'remote');
+        this.fighters.push(f);
+        if (bot) this.bots.set(f.slot, makeBot(r.skill ?? setup.settings.bots.skill, []));
+      }
+      this.fighters.sort((a, b) => a.slot - b.slot);
+    }
     this.restart();
   }
 
@@ -775,6 +871,11 @@ export class Game {
     const renderer = new Renderer(canvas);
     const enemyIds = new Set<EnemyId>();
     for (const f of level.floors) for (const t of f.things) if (isEnemy(t.type)) enemyIds.add(thingInfo(t.type).enemy!);
+    const setup = options.match;
+    if (setup?.mode === 'horde') {
+      for (const k of setup.settings.horde.enemies) enemyIds.add(k);
+      if (setup.settings.horde.bossEvery > 0) enemyIds.add('boss');
+    }
     // Built-in textures: the ones painted on this map, and the defaults the game falls back to.
     const used = new Set<string>(Object.values(DEFAULT_TEXTURES));
     for (const f of level.floors)
@@ -784,7 +885,13 @@ export class Game {
       }
     const signs: Thing[] = [];
     for (const f of level.floors) for (const t of f.things) if (t.type === 'sign' || t.type === 'sign_post') signs.push(t);
-    const [images, enemies, weapons] = await Promise.all([loadGameImages(used), loadEnemyImages(enemyIds), loadWeaponImages()]);
+    const colors = setup ? setup.roster.map((r) => (r.team === 0 ? 1 : r.team === 1 ? 0 : r.color)) : [];
+    const [images, enemies, weapons, fighters] = await Promise.all([
+      loadGameImages(used),
+      loadEnemyImages(enemyIds),
+      loadWeaponImages(),
+      setup ? loadFighterImages(colors) : Promise.resolve([]),
+    ]);
     const own = options.images ?? [];
     // Signs: each different look is drawn once and cut into 64 × 64 tiles.
     await loadSignFonts(signs.map((t) => signStyle(t.props).font));
@@ -806,7 +913,7 @@ export class Game {
       signPrefix.set(t.id, prefix);
     }
     // The creator's own pictures and signs come before the enemy frames, so a very full map never loses them.
-    renderer.setTextures([...images, ...own.map(fitSquare), ...signImages, ...enemies]);
+    renderer.setTextures([...images, ...own.map(fitSquare), ...signImages, ...fighters, ...enemies]);
     // Own pictures for weapons in hand are drawn over the view at their own size.
     const hands = new Set(Object.entries(options.settings?.looks ?? {}).flatMap(([k, v]) => (k.startsWith('hand_') && v ? [v] : [])));
     const handImages = own.filter((i) => hands.has(i.id.split('#')[0])).map((i) => ({ id: `own/${i.id}`, source: i.source }));
@@ -927,9 +1034,21 @@ export class Game {
     this.dests.clear();
     this.hiddenThings.clear();
     const d = this.difficulty;
+    const markers: { t: Thing; f: number }[] = [];
+    const enemySpots: { x: number; y: number; z: number }[] = [];
+    const enemiesHere = this.enemiesInMode();
     this.level.floors.forEach((floor, f) => {
       for (const t of floor.things) {
         if (t.type === 'player_start' || !appearsOn(t, d)) continue;
+        if (isMarker(t.type)) {
+          markers.push({ t, f });
+          continue;
+        }
+        if (!appearsInMode(t, this.mode)) continue;
+        if (isEnemy(t.type) && !enemiesHere) {
+          enemySpots.push({ x: t.x, y: t.y, z: standHeight(this.space, f, t.x, t.y) });
+          continue;
+        }
         if (t.props.hidden === true) {
           this.hiddenThings.set(t.id, { thing: t, floor: f });
           continue;
@@ -937,12 +1056,14 @@ export class Game {
         this.spawn(t, f, false);
       }
     });
+    if (this.match) this.collectStarts(markers, enemySpots);
     this.updateBodies();
   }
 
   private updateBodies(): void {
     this.bodies = [
       this.playerBody,
+      ...this.fighters.filter((f) => f !== this.me).map((f) => f.body),
       ...this.enemies.map((e) => e.body),
       ...this.decorations.flatMap((s) => (s.body ? [s.body] : [])),
       ...this.usables.flatMap((u) => (u.body && !u.gone ? [u.body] : [])),
@@ -1255,6 +1376,14 @@ export class Game {
     this.jumpQueued = false;
     this.reloadQueued = false;
     this.useQueued = false;
+    this.itemBack.clear();
+    this.asked.clear();
+    this.enemyGoals.clear();
+    this.hordeCount = 0;
+    this.exitSent = false;
+    this.deadFor = 0;
+    this.hurtBy = -1;
+    if (this.match) this.placeFighters();
     this.syncPlayerBody();
     this.updateHud();
   }
@@ -1429,8 +1558,14 @@ export class Game {
       this.storyStarted = true;
       this.storyRunner.start();
     }
+    // Multiplayer games never stop for a cutscene.
+    if (this.match && this.storyRunner.cutscene) this.skipCutscene();
     // During a cutscene the player cannot act and enemies wait (except those walking in it).
     const scene = this.storyRunner.cutscene !== null;
+    if (!this.dead) {
+      this.hurtBy = -1;
+      this.hurtHow = '';
+    }
     if (scene) {
       this.storyRunner.tickCutscene(dt);
       this.tickWalkers(dt);
@@ -1451,7 +1586,8 @@ export class Game {
       if (this.allowJump && !this.dead && !scene) this.mover.jump(p);
     }
     // Move.
-    const speed = this.dead || scene ? 0 : (c.run ? RUN_SPEED : WALK_SPEED) * dt * this.speedFactor();
+    const pl = this.settings.player;
+    const speed = this.dead || scene ? 0 : (c.run ? pl.runSpeed : pl.walkSpeed) * dt * this.speedFactor();
     let fx = c.forward;
     let sx = c.strafe;
     const len = Math.hypot(fx, sx);
@@ -1468,21 +1604,25 @@ export class Game {
     this.mover.settleEye(p, dt);
     if (this.dead) p.eyeZ = Math.max(p.z + 1.5, p.eyeZ - dt * 12);
     this.syncPlayerBody();
-    // The weapon bobs while walking.
-    const walking = p.onGround && Math.hypot(dx, dy) > 0.001;
-    this.bob.amount += ((walking ? 1 : 0) - this.bob.amount) * Math.min(1, dt * 8);
-    if (walking) this.bob.phase += dt * (c.run ? 11 : 8);
+    // The weapon (and the view) bob while walking: two steps per swing, quicker when moving faster.
+    const stride = Math.hypot(dx, dy) / Math.max(dt, 1e-6);
+    const walking = p.onGround && stride > 0.05;
+    this.bob.amount += ((walking ? Math.min(1, stride / 4.4) : 0) - this.bob.amount) * Math.min(1, dt * 8);
+    if (walking) this.bob.phase += dt * Math.max(6, Math.min(13, 4 + stride * 1.25));
     // Weapons, rockets, effects, pickups.
     this.assistFire = false;
     if (!this.dead && !scene && (this.assist.aim || this.assist.autoFire)) this.applyAssist(dt);
     if (!this.dead && !scene) this.tickWeapon(dt);
-    this.tickRockets(dt);
-    this.tickFireballs(dt);
+    if (this.runsWorld) {
+      this.tickRockets(dt);
+      this.tickFireballs(dt);
+    }
     this.effects = this.effects.filter((e) => (e.age += dt) < this.effectTime(e.kind));
     this.flash = Math.max(0, this.flash - dt * 9);
     if (!this.dead && !scene) this.collect();
-    // Enemies.
-    if (!scene) {
+    // Enemies (online, the host runs them; guests see where they are).
+    if (!scene && !this.runsWorld) this.glideEnemies(dt);
+    else if (!scene) {
       this.updateNav(dt);
       if (this.noise) {
         this.noise = false;
@@ -1502,32 +1642,39 @@ export class Game {
     }
     for (const s of this.switches) s.pressed = Math.max(0, s.pressed - dt);
     let moved = false;
-    for (const d of this.doors) {
-      if (d.target === 1 && d.open >= 1 && !d.held) {
-        d.wait -= dt;
-        if (d.wait <= 0 && !this.someoneUnder(d)) d.target = 0;
-      }
-      const goal = d.target;
-      if (d.open === 0 && goal === 1) this.storyRunner.notify('door', { door: { floor: this.level.floors[d.floor].id, x: d.x, y: d.y } });
-      if (d.open !== goal) {
-        const step = DOOR_SPEED * dt * (goal ? 1 : -1);
-        let next = Math.max(0, Math.min(1, d.open + step));
-        // A closing door stops above the player (or an enemy) instead of crushing them.
-        if (goal === 0 && this.someoneUnder(d)) next = d.open;
-        if (next !== d.open) {
-          d.open = next;
-          moved = true;
+    if (this.runsWorld)
+      for (const d of this.doors) {
+        if (d.target === 1 && d.open >= 1 && !d.held) {
+          d.wait -= dt;
+          if (d.wait <= 0 && !this.someoneUnder(d)) d.target = 0;
+        }
+        const goal = d.target;
+        if (d.open === 0 && goal === 1) this.storyRunner.notify('door', { door: { floor: this.level.floors[d.floor].id, x: d.x, y: d.y } });
+        if (d.open !== goal) {
+          const step = DOOR_SPEED * dt * (goal ? 1 : -1);
+          let next = Math.max(0, Math.min(1, d.open + step));
+          // A closing door stops above the player (or an enemy) instead of crushing them.
+          if (goal === 0 && this.someoneUnder(d)) next = d.open;
+          if (next !== d.open) {
+            d.open = next;
+            moved = true;
+          }
         }
       }
+    if (moved) {
+      this.doorsMoved = this.time;
+      this.updateBlockers();
     }
-    if (moved) this.updateBlockers();
-    this.tickLifts(dt);
-    this.tickBarrels(dt);
+    if (this.runsWorld) {
+      this.tickLifts(dt);
+      this.tickBarrels(dt);
+    }
     if (!scene) this.tickPowers(dt);
     if (!this.dead && !scene) this.checkFloor(dt);
     this.markSeen(dt);
     if (!this.dead && !scene) this.checkExit();
     if (!this.dead && !scene && !this.finished) this.storyRunner.tick(dt);
+    if (this.match) this.tickMatch(dt);
     this.stepRain(dt);
     this.updateHud();
     this.emitCutscene();
@@ -1684,6 +1831,11 @@ export class Game {
     const before = this.lifts.map((l) => l.pos);
     const changed = stepLifts(this.lifts, dt, (l, next) => this.liftSqueezes(l, next));
     for (const l of changed) if (l.pos !== l.target) this.playAt('lift', l.cells[0].x + 0.5, l.cells[0].y + 0.5);
+    this.carryRiders(before);
+  }
+
+  /** Lifts that moved (from `before`) carry whoever stands on them. */
+  private carryRiders(before: readonly number[]): void {
     let any = false;
     this.lifts.forEach((l, i) => {
       const old = before[i];
@@ -1702,6 +1854,12 @@ export class Game {
           e.z = l.pos;
           e.body.z = l.pos;
         }
+      for (const f of this.fighters)
+        if (f.kind === 'bot' && rides(f.p.x, f.p.y, f.p.z)) {
+          f.p.eyeZ += l.pos - f.p.z;
+          f.p.z = l.pos;
+          f.body.z = l.pos;
+        }
       for (const pk of this.pickups) if (pk.lift === l) pk.z = l.pos;
       for (const b of this.barrels)
         if (b.lift === l) {
@@ -1710,6 +1868,7 @@ export class Game {
         }
     });
     if (any) {
+      this.liftsMoved = this.time;
       this.syncLifts();
       this.syncPlayerBody();
     }
@@ -1737,9 +1896,8 @@ export class Game {
   }
 
   /** The lift the player stands on, or the one just in front of them. */
-  private liftNear(): LiftState | null {
+  private liftNear(p: PlayerState = this.player): LiftState | null {
     if (!this.lifts.length) return null;
-    const p = this.player;
     const f = bandAt(this.level, p.z + 1);
     const under = liftAt(this.lifts, f, Math.floor(p.x), Math.floor(p.y));
     if (under) return under;
@@ -1752,8 +1910,8 @@ export class Game {
     return null;
   }
 
-  private useLift(): boolean {
-    const l = this.liftNear();
+  private useLift(p: PlayerState = this.player): boolean {
+    const l = this.liftNear(p);
     if (!l) return false;
     if (callLift(l)) this.playAt('lift', l.cells[0].x + 0.5, l.cells[0].y + 0.5);
     return true;
@@ -1786,7 +1944,10 @@ export class Game {
       this.hazardTimer -= dt;
       if (this.hazardTimer <= 0) {
         this.hazardTimer += HAZARD_EVERY;
-        if (!this.powers.has('suit')) this.damage(this.settings.hazards[hz]);
+        if (!this.powers.has('suit')) {
+          this.hurtHow = `fell into the ${hz}`;
+          this.damage(this.settings.hazards[hz]);
+        }
       }
     } else this.hazardNow = null;
     // Teleporters: step on the pad. After arriving, step off before one works again.
@@ -1869,9 +2030,10 @@ export class Game {
   }
 
   /** Hurt a barrel. `chain`: caught in another blast, so it goes off a moment later. */
-  private hurtBarrel(b: Barrel, amount: number, chain = false): void {
+  private hurtBarrel(b: Barrel, amount: number, chain = false, owner = -1): void {
     if (b.gone || b.fuse >= 0 || amount <= 0) return;
     b.health -= amount;
+    if (owner >= 0) b.owner = owner;
     if (b.health <= 0) b.fuse = chain ? 0.12 + this.rand() * 0.15 : 0.05;
   }
 
@@ -1879,7 +2041,8 @@ export class Game {
     b.gone = true;
     this.updateBodies();
     const s = this.settings.barrels;
-    this.blast(b.x, b.y, b.z + BARREL_H * 0.5, s.damage, s.radius, { enemies: true, self: s.damage });
+    if (this.net?.role === 'host') this.net.event({ k: 'barrel', id: b.id });
+    this.blast(b.x, b.y, b.z + BARREL_H * 0.5, s.damage, s.radius, { enemies: true, self: s.damage, owner: b.owner ?? -1, how: 'barrel' });
   }
 
   // ------------------------------------------------------------ power-ups
@@ -1995,11 +2158,20 @@ export class Game {
   private updateNav(dt: number): void {
     if (!this.enemies.length) return;
     this.navTimer -= dt;
-    const p = this.player;
-    const span = spanAt(this.space, Math.floor(p.x), Math.floor(p.y), p.z + 0.01);
-    if (span === this.nav.source && this.navTimer > 0) return;
+    const spanOf = (p: PlayerState) => spanAt(this.space, Math.floor(p.x), Math.floor(p.y), p.z + 0.01);
+    let src: number | number[];
+    if (this.fighters.length > 1) {
+      src = this.fighters
+        .filter((f) => !f.dead && !f.left)
+        .map((f) => spanOf(f.p))
+        .sort((a, b) => a - b);
+      if (src.join(',') === this.nav.source && this.navTimer > 0) return;
+    } else {
+      src = spanOf(this.player);
+      if (src === this.nav.source && this.navTimer > 0) return;
+    }
     this.navTimer = 0.5;
-    this.nav.build(span, (column, k) => {
+    this.nav.build(src, (column, k) => {
       const list = this.doorsByColumn.get(column);
       if (!list) return false;
       for (const d of list) if ((d.key || d.remote) && d.open < 0.99 && Math.abs(this.space.bottom[k] - d.bottom) < 0.5) return true;
@@ -2012,12 +2184,7 @@ export class Game {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const game = this;
     return {
-      get player() {
-        return game.player;
-      },
-      get playerDead() {
-        return game.dead;
-      },
+      target: (e) => game.enemyTarget(e),
       get nav() {
         return game.nav;
       },
@@ -2036,10 +2203,10 @@ export class Game {
         }
       },
       columnAt: (x, y) => columnIndex(game.space, Math.floor(x), Math.floor(y)),
-      hurtPlayer: (amount) => game.damage(amount),
-      bullet: (e, hit) => game.enemyBullet(e, hit),
-      throwFireball: (e, spread, rocket) => game.throwFireball(e, spread, rocket),
-      missChance: () => (game.powers.has('invis') ? game.settings.powerups.invis.amount / 100 : 0),
+      hurtTarget: (e, t, amount) => game.hurtFighter(t as Fighter, amount, null, `was killed by ${aName(e.def.name)}`),
+      bullet: (e, t, hit) => game.enemyBullet(e, (t as Fighter).p, hit),
+      throwFireball: (e, t, spread, rocket) => game.throwFireball(e, (t as Fighter).p, spread, rocket),
+      missChance: (t) => (t === game.me && game.powers.has('invis') ? game.settings.powerups.invis.amount / 100 : 0),
       sound: (id, x, y) => game.playAt(id as SoundId, x, y),
     };
   }
@@ -2061,12 +2228,12 @@ export class Game {
     const p = this.player;
     if (inside(p.x, p.y, p.z, PLAYER_HEIGHT, 0.26)) return true;
     for (const e of this.enemies) if (e.mode !== 'dead' && inside(e.x, e.y, e.z, Math.min(e.def.height, PLAYER_HEIGHT), e.def.radius)) return true;
+    for (const f of this.fighters) if (f !== this.me && !f.dead && !f.left && inside(f.p.x, f.p.y, f.p.z, PLAYER_HEIGHT, 0.26)) return true;
     return false;
   }
 
   /** The door in front of the player within reach, if any, and how far. */
-  private doorAhead(): { door: DoorState; dist: number } | null {
-    const p = this.player;
+  private doorAhead(p: PlayerState = this.player): { door: DoorState; dist: number } | null {
     for (let t = 0.2; t <= USE_REACH; t += 0.1) {
       const x = Math.floor(p.x + Math.cos(p.yaw) * t);
       const y = Math.floor(p.y + Math.sin(p.yaw) * t);
@@ -2079,8 +2246,7 @@ export class Game {
   }
 
   /** The switch or button the player is looking at within reach, if any, and how far. */
-  private switchAhead(): { sw: SwitchState; dist: number } | null {
-    const p = this.player;
+  private switchAhead(p: PlayerState = this.player): { sw: SwitchState; dist: number } | null {
     const fx = Math.cos(p.yaw);
     const fy = Math.sin(p.yaw);
     let best: { sw: SwitchState; dist: number } | null = null;
@@ -2101,8 +2267,7 @@ export class Game {
   }
 
   /** A document, artifact or computer the player is looking at within reach, or a computer screen on a wall. */
-  private usableAhead(): { u: Usable | WallItem; dist: number } | null {
-    const p = this.player;
+  private usableAhead(p: PlayerState = this.player): { u: Usable | WallItem; dist: number } | null {
     const fx = Math.cos(p.yaw);
     const fy = Math.sin(p.yaw);
     let best: { u: Usable | WallItem; dist: number } | null = null;
@@ -2172,40 +2337,49 @@ export class Game {
     return true;
   }
 
-  private tryUse(): void {
-    const sw = this.switchAhead();
-    const door = this.doorAhead();
-    const thing = this.usableAhead();
+  /**
+   * Press Use. `p`: where from (the host does it for guests). `personal`: notes,
+   * computers and artifacts count (they open for this player only).
+   */
+  private tryUse(p: PlayerState = this.player, say: (text: string) => void = this.onMessage, personal = true): void {
+    const sw = this.switchAhead(p);
+    const door = this.doorAhead(p);
+    const thing = personal ? this.usableAhead(p) : null;
     if (thing && (!sw || thing.dist <= sw.dist) && (!door || thing.dist <= door.dist + 0.2)) {
       this.useThing(thing.u);
       return;
     }
+    // Online: doors, switches and lifts are worked by the host.
+    if (this.isGuest) {
+      this.net!.event({ k: 'use', x: p.x, y: p.y, z: p.z, yaw: p.yaw });
+      return;
+    }
     if (sw && (!door || sw.dist <= door.dist + 0.2)) {
       this.storyRunner.notify('use', { thing: sw.sw.id });
-      this.useSwitch(sw.sw);
+      this.useSwitch(sw.sw, say);
       return;
     }
     if (!door) {
-      this.useLift();
+      this.useLift(p);
       return;
     }
     const d = door.door;
     if (d.remote) {
-      this.play('locked');
-      this.onMessage('This door opens with a switch or button somewhere else.');
+      this.playAt('locked', d.x + 0.5, d.y + 0.5);
+      say('This door opens with a switch or button somewhere else.');
       return;
     }
     if (d.key && !this.keys.has(d.key)) {
-      this.play('locked');
-      this.onMessage(`This door is locked. It needs the ${d.key} key.`);
+      this.playAt('locked', d.x + 0.5, d.y + 0.5);
+      say(`This door is locked. It needs the ${d.key} key.`);
       return;
     }
-    if (d.key && d.target === 0 && d.open === 0) this.onMessage(`Opened with the ${d.key} key.`);
+    if (d.key && d.target === 0 && d.open === 0) say(`Opened with the ${d.key} key.`);
     d.target = 1;
     d.wait = DOOR_WAIT;
   }
 
-  private useSwitch(s: SwitchState): void {
+  private useSwitch(s: SwitchState, say: (text: string) => void = this.onMessage): void {
     if (s.type === 'button') {
       if (s.pressed > 0) return;
       s.pressed = 1;
@@ -2234,19 +2408,22 @@ export class Game {
       }
     }
     if (s.lifts.length) this.playAt('lift', s.lifts[0].cells[0].x + 0.5, s.lifts[0].cells[0].y + 0.5);
-    if (s.exit) {
+    if (s.exit && (this.mode === 'single' || this.mode === 'coop')) {
       this.finish();
       return;
     }
-    if (!s.doors.length && !s.lifts.length)
-      this.onMessage(s.type === 'button' ? 'Click. Nothing seems to happen.' : 'The switch clicks. Nothing seems to happen.');
+    if (!s.doors.length && !s.lifts.length) say(s.type === 'button' ? 'Click. Nothing seems to happen.' : 'The switch clicks. Nothing seems to happen.');
   }
 
   private checkExit(): void {
+    if (this.mode !== 'single' && this.mode !== 'coop') return;
     const p = this.player;
     for (const x of this.exits)
       if (Math.hypot(x.x - p.x, x.y - p.y) < EXIT_REACH && Math.abs(x.z - p.z) <= 1) {
-        this.finish();
+        if (this.isGuest) {
+          if (!this.exitSent) this.net!.event({ k: 'exit' });
+          this.exitSent = true;
+        } else this.finish();
         return;
       }
   }
@@ -2256,6 +2433,7 @@ export class Game {
     if (this.finished) return;
     this.finished = true;
     this.controls.fire = false;
+    if (this.net?.role === 'host' && this.mode === 'coop') this.net.event({ k: 'finish' });
     this.play('exit');
     this.updateHud();
     this.onFinish(this.stats());
@@ -2443,7 +2621,7 @@ export class Game {
     if (def.projectile) {
       const d = this.aim(p.yaw, p.pitch);
       // It leaves from just in front of the player, so it never starts inside a wall.
-      this.rockets.push({
+      const rocket = {
         x: eye.x + d.x * 0.3,
         y: eye.y + d.y * 0.3,
         z: eye.z - 0.6 + d.z * 0.3,
@@ -2452,13 +2630,24 @@ export class Game {
         vz: d.z * def.projectile.speed,
         age: 0,
         flown: 0,
-      });
+        owner: this.me.slot,
+      };
+      // Online, the host flies everyone's rockets.
+      if (this.isGuest) this.net!.event({ k: 'rocket', x: rocket.x, y: rocket.y, z: rocket.z, vx: rocket.vx, vy: rocket.vy, vz: rocket.vz });
+      else this.rockets.push(rocket);
       return;
     }
     for (let i = 0; i < def.pellets; i++) {
       const yaw = p.yaw + (this.rand() * 2 - 1) * def.spread;
       const pitch = p.pitch + (this.rand() * 2 - 1) * def.spread * 0.6;
-      const d = this.aim(yaw, pitch);
+      this.resolveShot(this.me, def, eye, this.aim(yaw, pitch));
+    }
+  }
+
+  /** Where one shot (one pellet) goes and what it hurts: the nearest player, barrel, enemy or wall in its way. */
+  private resolveShot(shooter: Fighter, def: WeaponDef, eye: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }): void {
+    const mine = shooter === this.me;
+    {
       const wall = this.trace(eye, d, def.range);
       const reach = wall ? wall.dist : def.range;
       // The nearest enemy in the way, if it is nearer than the wall.
@@ -2481,33 +2670,57 @@ export class Game {
           barrel = b;
         }
       }
-      const amount = Math.round(def.damage * (0.85 + this.rand() * 0.3) * this.damageBoost(def.id));
+      // Another player or bot nearer still.
+      let foe: Fighter | null = null;
+      if (this.fighters.length > 1)
+        for (const f of this.fighters) {
+          if (f === shooter || f.dead || f.left) continue;
+          const t = rayHitsBody(f.p.x, f.p.y, f.p.z, PLAYER_RADIUS + 0.04, PLAYER_HEIGHT, eye, d, at, def.id === 'knife' ? 3 : 1.5);
+          if (t !== null && t < at) {
+            at = t;
+            foe = f;
+          }
+        }
+      const amount = Math.round(def.damage * (0.85 + this.rand() * 0.3) * (mine ? this.damageBoost(def.id) : 1));
+      if (foe) {
+        const hz = Math.max(foe.p.z + 0.5, Math.min(foe.p.z + PLAYER_HEIGHT - 0.5, eye.z + d.z * at));
+        const hit = { x: eye.x + d.x * at, y: eye.y + d.y * at, z: hz };
+        if (mine) this.lastHit = { ...hit, dist: at, sky: false };
+        this.effects.push({ kind: 'blood', x: hit.x - d.x * 0.1, y: hit.y - d.y * 0.1, z: hit.z * UNIT, age: 0 });
+        this.hurtFighter(foe, amount, shooter, this.defs[def.id].name.toLowerCase());
+        return;
+      }
       if (barrel) {
         const hit = { x: eye.x + d.x * at, y: eye.y + d.y * at, z: eye.z + d.z * at, dist: at, sky: false };
-        this.lastHit = hit;
+        if (mine) this.lastHit = hit;
         this.addPuff(hit, d);
-        this.hurtBarrel(barrel, amount);
-        continue;
+        if (this.isGuest) this.net!.event({ k: 'hit', what: 'barrel', id: barrel.id, a: amount, how: '' });
+        else this.hurtBarrel(barrel, amount, false, shooter.slot);
+        return;
       }
       if (target) {
         const hit = { x: eye.x + d.x * at, y: eye.y + d.y * at, z: Math.max(target.z + 0.5, Math.min(target.z + target.def.height - 0.5, eye.z + d.z * at)) };
-        this.lastHit = { ...hit, dist: at, sky: false, enemy: target.id };
+        if (mine) this.lastHit = { ...hit, dist: at, sky: false, enemy: target.id };
         this.effects.push({ kind: target.def.blood, x: hit.x - d.x * 0.1, y: hit.y - d.y * 0.1, z: hit.z * UNIT, age: 0 });
-        this.hurtEnemy(target, amount);
-        continue;
+        if (this.isGuest) this.net!.event({ k: 'hit', what: 'enemy', id: target.id, a: amount, how: '' });
+        else this.hurtEnemy(target, amount, shooter);
+        return;
       }
-      if (!wall) continue;
-      this.lastHit = wall;
+      if (!wall) return;
+      if (mine) this.lastHit = wall;
       if (!wall.sky) this.addPuff(wall, d);
     }
   }
 
-  private hurtEnemy(e: Enemy, amount: number): void {
+  private hurtEnemy(e: Enemy, amount: number, by: Fighter | null = this.me): void {
     if (this.brain.hurt(e, amount)) {
-      this.kills++;
+      if (by === this.me) this.kills++;
+      this.match?.killedEnemy(by);
       this.storyRunner.notify('kill', { thing: e.id });
       if (e.def.drop) {
         const info = thingInfo(e.def.drop.type);
+        if (this.net?.role === 'host')
+          this.net.event({ k: 'addpk', id: `drop-${e.id}`, type: e.def.drop.type, x: e.x, y: e.y, z: e.z, amount: e.def.drop.amount });
         this.pickups.push({
           id: `drop-${e.id}`,
           type: e.def.drop.type,
@@ -2597,7 +2810,18 @@ export class Game {
         const what = this.pointAt(nx, ny, nz);
         const struck =
           this.enemies.find((e) => e.mode !== 'dead' && Math.hypot(nx - e.x, ny - e.y) < e.def.radius + 0.1 && nz >= e.z && nz <= e.z + e.def.height) ??
-          this.barrels.find((b) => !b.gone && Math.hypot(nx - b.x, ny - b.y) < BARREL_R + 0.1 && nz >= b.z && nz <= b.z + BARREL_REACH);
+          this.barrels.find((b) => !b.gone && Math.hypot(nx - b.x, ny - b.y) < BARREL_R + 0.1 && nz >= b.z && nz <= b.z + BARREL_REACH) ??
+          (this.fighters.length > 1
+            ? this.fighters.find(
+                (f) =>
+                  f.slot !== r.owner &&
+                  !f.dead &&
+                  !f.left &&
+                  Math.hypot(nx - f.p.x, ny - f.p.y) < PLAYER_RADIUS + 0.12 &&
+                  nz >= f.p.z &&
+                  nz <= f.p.z + PLAYER_HEIGHT,
+              )
+            : undefined);
         if (what === 'open' && !struck) {
           r.x = nx;
           r.y = ny;
@@ -2605,11 +2829,11 @@ export class Game {
           r.flown += dist / steps;
           if (r.flown >= def.range) {
             gone = true;
-            this.explode(r.x, r.y, r.z, def);
+            this.explode(r.x, r.y, r.z, def, r.owner);
           }
         } else {
           gone = true;
-          if (what === 'solid' || struck) this.explode(r.x, r.y, r.z, def);
+          if (what === 'solid' || struck) this.explode(r.x, r.y, r.z, def, r.owner);
         }
       }
       if (!gone && r.age < 8) keep.push(r);
@@ -2617,9 +2841,10 @@ export class Game {
     this.rockets = keep;
   }
 
-  private explode(x: number, y: number, z: number, def: WeaponDef): void {
+  private explode(x: number, y: number, z: number, def: WeaponDef, owner: number): void {
     // Your own rockets hurt you at half strength (and are not made stronger by a damage boost).
-    this.blast(x, y, z, Math.round(def.damage * this.damageBoost(def.id)), def.projectile!.radius, { enemies: true, self: def.damage * 0.5 });
+    const boost = owner === this.me.slot ? this.damageBoost(def.id) : 1;
+    this.blast(x, y, z, Math.round(def.damage * boost), def.projectile!.radius, { enemies: true, self: def.damage * 0.5, owner, how: def.name.toLowerCase() });
   }
 
   /**
@@ -2627,7 +2852,8 @@ export class Game {
    * further out, sets off barrels, and throws the player upwards.
    * `self`: the most it can hurt the player. `enemies`: whether it hurts enemies.
    */
-  private blast(x: number, y: number, z: number, damage: number, r: number, opts: { enemies: boolean; self: number }): void {
+  private blast(x: number, y: number, z: number, damage: number, r: number, opts: { enemies: boolean; self: number; owner?: number; how?: string }): void {
+    const owner = opts.owner !== undefined && opts.owner >= 0 ? this.fighter(opts.owner) : null;
     this.effects.push({ kind: 'boom', x, y, z: z * UNIT, age: 0 });
     this.lastHit = { x, y, z, dist: 0, sky: false };
     this.play('explosion');
@@ -2638,22 +2864,34 @@ export class Game {
         if (e.mode === 'dead') continue;
         const d = Math.max(0, Math.hypot(e.x - x, e.y - y, (enemyMiddle(e) - z) * UNIT) - e.def.radius);
         if (d >= r || !this.lineClear(x, y, z, e.x, e.y, enemyMiddle(e))) continue;
-        this.hurtEnemy(e, Math.round(damage * (1 - d / r)));
+        this.hurtEnemy(e, Math.round(damage * (1 - d / r)), owner ?? this.me);
       }
     for (const b of this.barrels) {
       if (b.gone) continue;
       const mid = b.z + BARREL_H / 2;
       const d = Math.max(0, Math.hypot(b.x - x, b.y - y, (mid - z) * UNIT) - BARREL_R);
       if (d >= r || !this.lineClear(x, y, z, b.x, b.y, mid)) continue;
-      this.hurtBarrel(b, Math.round(damage * (1 - d / r)), true);
+      this.hurtBarrel(b, Math.round(damage * (1 - d / r)), true, opts.owner ?? -1);
     }
+    // Other players and bots (the host's game decides; their own games take the damage).
+    if (this.fighters.length > 1 && this.runsWorld)
+      for (const f of this.fighters) {
+        if (f === this.me || f.dead || f.left) continue;
+        const fm = f.p.z + PLAYER_HEIGHT / 2;
+        const fd = Math.hypot(f.p.x - x, f.p.y - y, (fm - z) * UNIT);
+        if (fd >= r || !(fd < 0.6 || this.lineClear(x, y, z, f.p.x, f.p.y, fm))) continue;
+        const k = 1 - fd / r;
+        this.hurtFighter(f, Math.round((owner === f ? opts.self : damage) * k), owner, opts.how ?? 'explosion', 46 * k);
+      }
     // Distance to the middle of the player's body, in map units.
     const mid = p.z + PLAYER_HEIGHT / 2;
     const d = Math.hypot(p.x - x, p.y - y, (mid - z) * UNIT);
     this.flash = Math.max(this.flash, 1.4 * Math.max(0, 1 - d / 8));
-    if (d < r && (d < 0.6 || this.lineClear(x, y, z, p.x, p.y, mid))) {
+    if (d < r && (d < 0.6 || this.lineClear(x, y, z, p.x, p.y, mid)) && (!owner || !this.match || this.match.canHurt(owner, this.me))) {
       const k = 1 - d / r;
-      this.damage(Math.round(opts.self * k));
+      this.hurtBy = owner ? owner.slot : -1;
+      this.hurtHow = opts.how ?? 'explosion';
+      this.damage(Math.round((owner && owner !== this.me ? damage : opts.self) * k));
       if (!this.dead) {
         p.vz = Math.max(p.vz, 46 * k);
         p.onGround = false;
@@ -2662,9 +2900,8 @@ export class Game {
   }
 
   /** A soldier fires one bullet: it hits, or kicks up a puff near the player. */
-  private enemyBullet(e: Enemy, hit: boolean): void {
+  private enemyBullet(e: Enemy, p: PlayerState, hit: boolean): void {
     if (hit) return;
-    const p = this.player;
     const from = { x: e.x, y: e.y, z: e.z + e.def.height * 0.75 };
     const tz = p.z + PLAYER_HEIGHT * (0.2 + this.rand() * 0.8);
     const yaw = Math.atan2(p.y - e.y, p.x - e.x) + (this.rand() * 2 - 1) * 0.12;
@@ -2675,8 +2912,7 @@ export class Game {
     if (wall && !wall.sky) this.addPuff(wall, d);
   }
 
-  private throwFireball(e: Enemy, spread = 0, rocket = false): void {
-    const p = this.player;
+  private throwFireball(e: Enemy, p: PlayerState, spread = 0, rocket = false): void {
     const from = { x: e.x, y: e.y, z: e.z + e.def.height * 0.7 };
     const to = { x: p.x, y: p.y, z: p.z + PLAYER_HEIGHT * 0.55 };
     const flat = Math.max(0.01, Math.hypot(to.x - from.x, to.y - from.y));
@@ -2711,16 +2947,29 @@ export class Game {
         const ny = f.y + (f.vy * dt) / steps;
         const nz = f.z + (f.vz * dt) / steps;
         const hitsPlayer = !this.dead && Math.hypot(nx - p.x, ny - p.y) < PLAYER_RADIUS + 0.14 && nz >= p.z - 0.5 && nz <= p.z + PLAYER_HEIGHT + 0.5;
+        const hitsOther =
+          this.fighters.length > 1
+            ? this.fighters.find(
+                (o) =>
+                  o !== this.me &&
+                  !o.dead &&
+                  !o.left &&
+                  Math.hypot(nx - o.p.x, ny - o.p.y) < PLAYER_RADIUS + 0.14 &&
+                  nz >= o.p.z - 0.5 &&
+                  nz <= o.p.z + PLAYER_HEIGHT + 0.5,
+              )
+            : undefined;
         const barrel = this.barrels.find((b) => !b.gone && Math.hypot(nx - b.x, ny - b.y) < BARREL_R + 0.1 && nz >= b.z && nz <= b.z + BARREL_REACH);
         const what = this.pointAt(nx, ny, nz);
-        if (hitsPlayer || barrel || what !== 'open') {
+        if (hitsPlayer || hitsOther || barrel || what !== 'open') {
           gone = true;
           if (f.rocket) {
             // A boss rocket bursts: it hurts the player and sets off barrels nearby, but not other enemies.
-            if (what !== 'sky') this.blast(f.x, f.y, f.z, f.damage, 1.6, { enemies: false, self: f.damage });
+            if (what !== 'sky') this.blast(f.x, f.y, f.z, f.damage, 1.6, { enemies: false, self: f.damage, how: 'was blown up by a rocket' });
             continue;
           }
-          if (hitsPlayer) this.damage(f.damage);
+          if (hitsPlayer) this.hurtFighter(this.me, f.damage, null, 'was burned by a fireball');
+          if (hitsOther) this.hurtFighter(hitsOther, f.damage, null, 'was burned by a fireball');
           if (barrel) this.hurtBarrel(barrel, f.damage);
           if (what !== 'sky') {
             this.effects.push({ kind: 'fire', x: f.x, y: f.y, z: f.z * UNIT, age: 0 });
@@ -2753,6 +3002,7 @@ export class Game {
       this.controls.fire = false;
       this.play('death');
       this.syncPlayerBody();
+      if (this.match) this.reportOwnDeath();
     }
   }
 
@@ -2760,19 +3010,44 @@ export class Game {
 
   private collect(): void {
     const p = this.player;
-    const healthGain = Math.max(1, Math.round((HEALTH_PACK * this.rules.healthPickups) / 100));
-    const ammoScale = this.rules.ammoPickups / 100;
     for (const pk of this.pickups) {
       if (pk.taken) continue;
       if (Math.hypot(pk.x - p.x, pk.y - p.y) > PICKUP_REACH) continue;
       if (pk.z < p.z - MAX_STEP_UP - 0.01 || pk.z > p.z + PLAYER_HEIGHT) continue;
+      if (this.isGuest) {
+        // Online: ask the host (someone else may get there first).
+        if (this.time - (this.asked.get(pk.id) ?? -9) < 1.5 || !this.takePickup(pk, true)) continue;
+        this.asked.set(pk.id, this.time);
+        this.net!.event({ k: 'take', id: pk.id });
+        continue;
+      }
+      if (!this.takePickup(pk, false)) continue;
+      if (this.match) {
+        const key = thingInfo(pk.type).key;
+        if (key) this.shareKey(key);
+        this.pickupGone(pk);
+      } else pk.taken = true;
+      if (!pk.dropped) this.itemsTaken++;
+      this.onFlash('pickup');
+      this.storyRunner.notify('pickup', { thing: pk.id });
+    }
+  }
+
+  /** The player takes one item. With `dry`, only: would they (do they need it)? */
+  private takePickup(pk: Pickup, dry: boolean): boolean {
+    const healthGain = Math.max(1, Math.round((HEALTH_PACK * this.rules.healthPickups) / 100));
+    const ammoScale = this.rules.ammoPickups / 100;
+    {
       const info = thingInfo(pk.type);
       if (info.weapon) {
         const w = info.weapon;
         const a = WEAPON_AMMO[w];
         const isNew = !this.owned.has(w);
         const extra = a ? Math.max(1, Math.round(WEAPON_PICKUP_AMMO[w] * ammoScale)) : 0;
-        if (!isNew && (!a || this.reserve[a] >= this.maxAmmo(a))) continue; // nothing to gain: leave it
+        if (!isNew && (!a || this.reserve[a] >= this.maxAmmo(a))) return false; // nothing to gain: leave it
+        // Deathmatch weapons that stay: each player takes each one once.
+        if (!isNew && this.versus && this.match?.settings[this.mode as 'deathmatch' | 'team'].weaponsStay) return false;
+        if (dry) return true;
         this.owned.add(w);
         if (isNew) this.mags[w] = this.defs[w].magazine;
         if (a) this.reserve[a] = Math.min(this.maxAmmo(a), this.reserve[a] + extra);
@@ -2785,33 +3060,36 @@ export class Game {
         this.play('pickup');
       } else if (info.ammo) {
         const a = info.ammo;
-        if (this.reserve[a] >= this.maxAmmo(a)) continue;
+        if (this.reserve[a] >= this.maxAmmo(a)) return false;
+        if (dry) return true;
         const gain = Math.min(this.maxAmmo(a) - this.reserve[a], pk.amount ?? Math.max(1, Math.round(AMMO_PICKUP[a] * ammoScale)));
         this.reserve[a] += gain;
         this.onMessage(`+${gain} ${AMMO_NAMES[a].toLowerCase()}.`);
         this.play('ammo');
       } else if (info.key) {
+        if (dry) return true;
         this.keys.add(info.key);
         this.onMessage(`You got the ${info.key} key.`);
         this.play('key');
       } else if (pk.type === 'pickup_health') {
-        if (this.health >= MAX_HEALTH) continue; // left for later
+        if (this.health >= MAX_HEALTH) return false; // left for later
+        if (dry) return true;
         const gain = Math.min(healthGain, MAX_HEALTH - this.health);
         this.health += gain;
         this.onMessage(`Health pack: +${gain} health.`);
         this.play('health');
       } else if (pk.type === 'pickup_armor') {
-        if (this.armor >= ARMOR_VEST) continue;
+        if (this.armor >= ARMOR_VEST) return false;
+        if (dry) return true;
         this.armor = ARMOR_VEST;
         this.onMessage('Armor: 100.');
         this.play('armor');
       } else if (powerOfThing(pk.type)) {
-        if (!this.takePower(powerOfThing(pk.type)!.id)) continue;
-      } else continue;
-      pk.taken = true;
-      if (!pk.dropped) this.itemsTaken++;
-      this.onFlash('pickup');
-      this.storyRunner.notify('pickup', { thing: pk.id });
+        const id = powerOfThing(pk.type)!.id;
+        if (dry) return id !== 'mega' || this.health < this.settings.powerups.mega.max;
+        if (!this.takePower(id)) return false;
+      } else return false;
+      return true;
     }
   }
 
@@ -2933,7 +3211,8 @@ export class Game {
   }
 
   /** A sound from a place in the world: quieter further off, and from its side. */
-  private playAt(id: SoundId, x: number, y: number): void {
+  private playAt(id: SoundId, x: number, y: number, share = true): void {
+    if (share && this.net?.role === 'host' && this.netSounds.length < 60) this.netSounds.push([id, r2(x), r2(y)]);
     const a = this.audio;
     if (!a || !this.sounds || a.ctx.state === 'closed') return;
     const p = this.player;
@@ -3105,6 +3384,7 @@ export class Game {
       this.billboard(pk.x, pk.y, pk.z * UNIT, SPRITE_UNITS, (own && this.ownFrame(own, IDLE, this.time)) ?? pk.sprite, pk.light);
     }
     for (const e of this.enemies) this.drawEnemy(e);
+    if (this.fighters.length > 1) this.drawFighters();
     for (const e of this.effects) {
       if (e.kind === 'puff') {
         const f = Math.min(3, Math.floor((e.age / PUFF_TIME) * 4));
@@ -3131,7 +3411,8 @@ export class Game {
     const rainCount = this.rain ? this.buildRainVerts() : 0;
     const overlay = this.weaponOverlay();
     const scene = this.storyRunner.cutscene;
-    const cam = scene ? scene.cam : { x: p.x, y: p.y, z: p.eyeZ * UNIT, yaw: p.yaw, pitch: p.pitch };
+    const bob = this.viewBob();
+    const cam = scene ? scene.cam : { x: p.x + bob.x, y: p.y + bob.y, z: (p.eyeZ + bob.z) * UNIT, yaw: p.yaw, pitch: p.pitch };
     this.renderer.render({
       camera: { eye: [cam.x, cam.z, cam.y], yaw: cam.yaw, pitch: cam.pitch },
       env: this.environment(),
@@ -3143,6 +3424,17 @@ export class Game {
       overlay: overlay && !scene ? { items: overlay, light: this.viewLight(), base: VIEW_BASE } : undefined,
     });
     this.frames++;
+  }
+
+  /** How far the view is moved by walking now: up and down twice per stride, a little side to side once (z in height steps). */
+  private viewBob(): { x: number; y: number; z: number } {
+    const amount = this.dead || !this.viewBobOn ? 0 : (this.bob.amount * this.settings.player.viewBob) / 100;
+    if (amount <= 0) return { x: 0, y: 0, z: 0 };
+    const ph = this.bob.phase;
+    const up = (Math.abs(Math.sin(ph)) - 0.64) * 0.55 * amount;
+    const side = Math.sin(ph) * 0.035 * amount;
+    const yaw = this.player.yaw;
+    return { x: -Math.sin(yaw) * side, y: Math.cos(yaw) * side, z: up };
   }
 
   /** The creator's picture chosen in Game settings, Looks, for something (if the game has it). */
@@ -3491,6 +3783,993 @@ export class Game {
       layer,
       light * (sx !== 0 ? 0.84 : 1),
     );
+  }
+
+  // ------------------------------------------------------------ multiplayer
+
+  /** A fighter by slot. */
+  fighter(slot: number): Fighter | null {
+    return this.fighters.find((f) => f.slot === slot) ?? null;
+  }
+
+  private get isGuest(): boolean {
+    return this.guest && this.net !== null;
+  }
+
+  /** Runs the shared world: enemies, doors, lifts, items (offline, or hosting an online game). */
+  private get runsWorld(): boolean {
+    return !this.guest;
+  }
+
+  /** Seconds this player waits after dying (Infinity: until the horde wave ends). */
+  respawnWait(): number {
+    return this.match ? this.match.respawnDelay(this.me) : Infinity;
+  }
+
+  /** Seconds this player has been dead. */
+  get deadTime(): number {
+    return this.deadFor;
+  }
+
+  /** Guests: enemies glide to where the host last saw them. */
+  private glideEnemies(dt: number): void {
+    const k = Math.min(1, dt * 12);
+    for (const [e, g] of this.enemyGoals) {
+      e.x += (g.x - e.x) * k;
+      e.y += (g.y - e.y) * k;
+      e.z += (g.z - e.z) * k;
+      e.yaw += Math.atan2(Math.sin(g.yaw - e.yaw), Math.cos(g.yaw - e.yaw)) * k;
+      e.modeTime += dt;
+      e.body.x = e.x;
+      e.body.y = e.y;
+      e.body.z = e.z;
+    }
+  }
+
+  /** Deathmatch or team deathmatch. */
+  private get versus(): boolean {
+    return this.mode === 'deathmatch' || this.mode === 'team';
+  }
+
+  /** Are the map's enemies in this mode? */
+  private enemiesInMode(): boolean {
+    const m = this.match?.settings;
+    if (this.mode === 'deathmatch') return !!m?.deathmatch.enemies;
+    if (this.mode === 'team') return !!m?.team.enemies;
+    return this.mode !== 'horde';
+  }
+
+  /** Who an enemy goes after: the nearest player it can see (or the nearest one at all). */
+  private enemyTarget(e: Enemy): Fighter {
+    if (this.fighters.length <= 1) return this.me;
+    const cur = e.foe as Fighter | null | undefined;
+    if (cur && !cur.dead && !cur.left && this.time < (e.foeCheck ?? 0)) return cur;
+    e.foeCheck = this.time + 0.6 + this.rand() * 0.5;
+    let best: Fighter | null = null;
+    let bestD = Infinity;
+    let bestSeen = false;
+    for (const f of this.fighters) {
+      if (f.dead || f.left) continue;
+      const d = Math.hypot(f.p.x - e.x, f.p.y - e.y);
+      const seen = d < e.stats.sight && this.lineClear(e.x, e.y, e.z + e.def.height * 0.85, f.p.x, f.p.y, f.p.eyeZ);
+      if ((seen && !bestSeen) || (seen === bestSeen && d < bestD)) {
+        best = f;
+        bestD = d;
+        bestSeen = seen;
+      }
+    }
+    e.foe = best ?? cur ?? this.me;
+    return e.foe as Fighter;
+  }
+
+  /**
+   * Hurt a player or bot. `by`: the player or bot responsible (null: an enemy
+   * or the map). `how`: the weapon, or what happened ("was killed by a zombie").
+   */
+  hurtFighter(f: Fighter, amount: number, by: Fighter | null, how: string, kick = 0): void {
+    if (amount <= 0 || f.dead || f.left) return;
+    if (by && this.match && by !== f && !this.match.canHurt(by, f)) return;
+    if (f === this.me) {
+      this.hurtBy = by ? by.slot : -1;
+      this.hurtHow = how;
+      this.damage(amount);
+      if (kick && !this.dead) {
+        this.player.vz = Math.max(this.player.vz, kick);
+        this.player.onGround = false;
+      }
+      return;
+    }
+    f.painAge = 0;
+    if (f.kind === 'bot') {
+      const soaked = Math.min(f.armor, Math.round(amount / 3));
+      f.armor -= soaked;
+      f.health -= amount - soaked;
+      f.lastHurtBy = by ? by.slot : -1;
+      if (f.health <= 0) this.fighterDown(f, by, how);
+      return;
+    }
+    // Someone at another computer: their game takes the damage.
+    if (!this.net) return;
+    if (this.net.role === 'host') this.net.event({ k: 'hurt', a: amount, by: by ? by.slot : -1, how, ...(kick ? { kick } : {}) }, f.slot);
+    else if (by === this.me) this.net.event({ k: 'hit', what: 'fighter', id: String(f.slot), a: amount, how });
+  }
+
+  /** A bot is down: score it. */
+  private fighterDown(f: Fighter, by: Fighter | null, how: string): void {
+    f.dead = true;
+    f.health = 0;
+    f.deadTime = 0;
+    f.body.solid = false;
+    this.playAt('death', f.p.x, f.p.y);
+    this.match?.died(f, by, by === f ? 'blew themselves up' : how);
+  }
+
+  /** This player died in a multiplayer game: tell the match (or the host). */
+  private reportOwnDeath(): void {
+    this.deadFor = 0;
+    const by = this.hurtBy >= 0 ? this.fighter(this.hurtBy) : null;
+    const how = by === this.me ? 'blew themselves up' : this.hurtHow;
+    if (this.isGuest) this.net!.event({ k: 'died', by: this.hurtBy, how });
+    else this.match?.died(this.me, by, how);
+  }
+
+  /** The starts players use in this mode, from the map's markers (or made up when it has none). */
+  private collectStarts(markers: { t: Thing; f: number }[], enemySpots: { x: number; y: number; z: number }[]): void {
+    this.starts = [];
+    this.hordeSpots = [];
+    const at = (t: Thing, f: number, team = -1) => ({ x: t.x, y: t.y, z: standHeight(this.space, f, t.x, t.y), floor: f, angle: t.angle, team });
+    const found = findPlayerStart(this.level);
+    const main = found ? at(found.thing, this.level.floors.indexOf(found.floor)) : null;
+    const of = (type: ThingType, team = -1) => markers.filter((m) => m.t.type === type).map((m) => at(m.t, m.f, team));
+    if (this.mode === 'coop' || this.mode === 'horde') this.starts = [...(main ? [main] : []), ...of('start_coop')];
+    else if (this.mode === 'deathmatch') this.starts = of('start_dm');
+    else if (this.mode === 'team') {
+      this.starts = [...of('start_red', 0), ...of('start_blue', 1)];
+      if (!this.starts.length) this.starts = of('start_dm');
+    }
+    if (this.versus && !this.starts.length) this.starts = [...of('start_coop'), ...of('start_red'), ...of('start_blue'), ...(main ? [main] : [])];
+    // Not enough starts for everyone: add open floor spread around the map (or around the start, in co-op).
+    const need = Math.max(this.versus ? 6 : 1, this.fighters.length);
+    if (this.starts.length < need && main) this.starts.push(...this.openSpots(need - this.starts.length, this.versus ? null : main, main.floor));
+    this.hordeSpots = of('horde_spawn').map(({ x, y, z }) => ({ x, y, z }));
+    if (!this.hordeSpots.length) this.hordeSpots = enemySpots;
+    if (!this.hordeSpots.length && main) this.hordeSpots = this.openSpots(8, null, main.floor).map(({ x, y, z }) => ({ x, y, z }));
+  }
+
+  /** Open floor to stand on: near `around` (closest first), or spread as far apart as possible. */
+  private openSpots(n: number, around: { x: number; y: number } | null, floorIndex: number) {
+    const floor = this.level.floors[floorIndex];
+    const cells: { x: number; y: number; z: number }[] = [];
+    for (let y = 0; y < floor.height; y++)
+      for (let x = 0; x < floor.width; x++) {
+        const c = floor.cells[y * floor.width + x];
+        if (c.kind !== 'floor' || c.hazard || c.window || c.door) continue;
+        const z = standHeight(this.space, floorIndex, x + 0.5, y + 0.5);
+        if (!Number.isFinite(z)) continue;
+        cells.push({ x: x + 0.5, y: y + 0.5, z });
+      }
+    const out: { x: number; y: number; z: number; floor: number; angle: number; team: number }[] = [];
+    const used = this.starts.map((s) => ({ x: s.x, y: s.y }));
+    for (let i = 0; i < n && cells.length; i++) {
+      let best = cells[0];
+      let bestScore = around ? Infinity : -Infinity;
+      for (const c of cells) {
+        const near = used.reduce((m, u) => Math.min(m, Math.hypot(u.x - c.x, u.y - c.y)), Infinity);
+        if (around) {
+          // Close to the start, but not on top of anyone.
+          if (near < 0.9) continue;
+          const d = Math.hypot(c.x - around.x, c.y - around.y);
+          if (d < bestScore) {
+            bestScore = d;
+            best = c;
+          }
+        } else if (near > bestScore) {
+          bestScore = near;
+          best = c;
+        }
+      }
+      used.push(best);
+      out.push({ ...best, floor: floorIndex, angle: around ? 0 : Math.round(this.rand() * 3) * 90, team: -1 });
+    }
+    return out;
+  }
+
+  /** Where a fighter comes in: its team's starts, away from its foes. */
+  private pickStart(f: Fighter): { x: number; y: number; z: number; floor: number; angle: number } {
+    let list = this.starts.filter((s) => this.mode !== 'team' || s.team === -1 || s.team === f.team);
+    if (!list.length) list = this.starts;
+    if (!list.length) {
+      const found = findPlayerStart(this.level)!;
+      const fl = this.level.floors.indexOf(found.floor);
+      return { x: found.thing.x, y: found.thing.y, z: standHeight(this.space, fl, found.thing.x, found.thing.y), floor: fl, angle: found.thing.angle };
+    }
+    if (this.mode === 'coop' || this.mode === 'horde') {
+      // Each player their own start, in slot order; anyone else beside them.
+      const order = this.fighters.indexOf(f);
+      const s = list[Math.max(0, order) % list.length];
+      const busy = this.fighters.some((o) => o !== f && !o.dead && !o.left && Math.hypot(o.p.x - s.x, o.p.y - s.y) < 0.6);
+      if (!busy) return s;
+    }
+    // Furthest from everyone else alive (a little randomness so it is not always the same one).
+    let best = list[0];
+    let bestScore = -Infinity;
+    for (const s of list) {
+      let near = Infinity;
+      for (const o of this.fighters) if (o !== f && !o.dead && !o.left) near = Math.min(near, Math.hypot(o.p.x - s.x, o.p.y - s.y));
+      const score = Math.min(near, 40) + this.rand() * 3;
+      if (score > bestScore) {
+        bestScore = score;
+        best = s;
+      }
+    }
+    return best;
+  }
+
+  /** Put a fighter at a start, standing. */
+  private placeAt(f: Fighter, s: { x: number; y: number; z: number; angle: number }): void {
+    const p = f.p;
+    p.x = s.x;
+    p.y = s.y;
+    p.z = s.z;
+    p.vz = 0;
+    p.yaw = (s.angle * Math.PI) / 180;
+    p.pitch = 0;
+    p.onGround = true;
+    p.eyeZ = p.z + EYE_HEIGHT;
+    f.body.x = p.x;
+    f.body.y = p.y;
+    f.body.z = p.z;
+    f.goal = null;
+  }
+
+  /** Everyone to their starts (the start of a multiplayer map). */
+  private placeFighters(): void {
+    for (const f of this.fighters) {
+      f.dead = false;
+      f.deadTime = 0;
+      f.body.solid = f.kind !== 'local' && !f.left;
+      this.placeAt(f, this.pickStart(f));
+      if (f.kind === 'bot') this.kitBot(f);
+    }
+  }
+
+  private kitBot(f: Fighter): void {
+    f.health = 100;
+    f.armor = 0;
+    const b = this.bots.get(f.slot);
+    if (b) {
+      b.owned = new Set(WEAPON_IDS.filter((w) => this.settings.weapons[w].start));
+      if (!b.owned.size) b.owned.add('pistol');
+      b.foe = null;
+      b.goal = null;
+    }
+  }
+
+  /** Bring a fighter back after dying. */
+  private revive(f: Fighter): void {
+    if (f === this.me) {
+      this.respawnLocal();
+      return;
+    }
+    if (f.kind === 'remote') {
+      this.net?.event({ k: 'revive' }, f.slot);
+      return;
+    }
+    f.dead = false;
+    f.deadTime = 0;
+    f.body.solid = true;
+    this.placeAt(f, this.pickStart(f));
+    this.kitBot(f);
+    this.effects.push({ kind: 'tele', x: f.p.x, y: f.p.y, z: f.p.z * UNIT, age: 0 });
+  }
+
+  /** This player comes back after dying (in a multiplayer game). */
+  respawnLocal(): void {
+    if (!this.dead || !this.match) return;
+    const keep = this.mode === 'coop' && this.match.settings.coop.keepWeapons;
+    const kit = this.freshKit();
+    const p = this.player;
+    this.placeAt(this.me, this.pickStart(this.me));
+    this.dead = false;
+    this.deadFor = 0;
+    this.health = kit.health;
+    this.armor = 0;
+    this.powers.clear();
+    if (!keep) {
+      this.owned = new Set(kit.owned);
+      this.mags = { ...kit.mags };
+      this.reserve = { ...kit.reserve };
+      this.weapon = kit.weapon;
+      this.backpack = 1;
+    } else for (const a of AMMO_TYPES) this.reserve[a] = Math.max(this.reserve[a], kit.reserve[a]);
+    this.switchTo = null;
+    this.lowered = 0;
+    this.anim = null;
+    this.reloadLeft = 0;
+    this.cooldown = 0.3;
+    this.controls.fire = false;
+    this.useQueued = false;
+    this.hurtBy = -1;
+    this.effects.push({ kind: 'tele', x: p.x, y: p.y, z: p.z * UNIT, age: 0 });
+    this.play('teleport');
+    this.syncPlayerBody();
+    this.hudKey = '';
+    this.updateHud();
+  }
+
+  /** A shot from a bot (the host works out what it hits). */
+  private botFire(f: Fighter, w: WeaponId, yaw: number, pitch: number): void {
+    const def = this.defs[w];
+    f.shotAge = 0;
+    f.shots++;
+    this.playAt(def.id, f.p.x, f.p.y, false);
+    if (def.id !== 'knife') this.noise = true;
+    const eye = { x: f.p.x, y: f.p.y, z: f.p.eyeZ };
+    if (def.projectile) {
+      const d = this.aim(yaw, pitch);
+      this.rockets.push({
+        x: eye.x + d.x * 0.35,
+        y: eye.y + d.y * 0.35,
+        z: eye.z - 0.6 + d.z * 0.35,
+        vx: d.x * def.projectile.speed,
+        vy: d.y * def.projectile.speed,
+        vz: d.z * def.projectile.speed,
+        age: 0,
+        flown: 0,
+        owner: f.slot,
+      });
+      return;
+    }
+    for (let i = 0; i < def.pellets; i++) {
+      const d = this.aim(yaw + (this.rand() * 2 - 1) * def.spread, pitch + (this.rand() * 2 - 1) * def.spread * 0.6);
+      this.resolveShot(f, def, eye, d);
+    }
+  }
+
+  /** Items, rockets and starts as bots see them. */
+  private botHost(): BotHost {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const game = this;
+    const blocked = (column: number, k: number) => {
+      for (const d of game.doorsByColumn.get(column) ?? [])
+        if ((d.key && !game.keys.has(d.key)) || (d.remote && d.open < 0.99)) if (Math.abs(game.space.bottom[k] - d.bottom) < 0.5) return true;
+      return false;
+    };
+    return {
+      space: this.space,
+      mode: this.mode as MatchMode,
+      get time() {
+        return game.time;
+      },
+      rand: () => game.rand(),
+      fighters: () => game.fighters,
+      enemies: () => game.enemies,
+      isFoe: (a, b) => !!game.match?.isFoe(a, b),
+      lineClear: (ax, ay, az, bx, by, bz) => game.lineClear(ax, ay, az, bx, by, bz),
+      move: (f, dx, dy, dt) => {
+        game.mover.move(f.p, dx, dy, dt, f.body);
+        game.mover.settleEye(f.p, dt);
+        f.body.x = f.p.x;
+        f.body.y = f.p.y;
+        f.body.z = f.p.z;
+      },
+      jump: (f) => {
+        if (game.allowJump) game.mover.jump(f.p);
+      },
+      spanAt: (x, y, z) => spanAt(game.space, Math.floor(x), Math.floor(y), z),
+      blocked,
+      openDoorAt: (x, y) => {
+        for (const d of game.doorsByColumn.get(columnIndex(game.space, Math.floor(x), Math.floor(y))) ?? []) {
+          if (d.remote || (d.key && !game.keys.has(d.key)) || d.target === 1) continue;
+          d.target = 1;
+          d.wait = DOOR_WAIT;
+        }
+      },
+      items: () => {
+        const out: BotItem[] = [];
+        for (const pk of game.pickups) {
+          if (pk.taken) continue;
+          const info = thingInfo(pk.type);
+          const kind: BotItem['kind'] = info.weapon
+            ? 'weapon'
+            : pk.type === 'pickup_health'
+              ? 'health'
+              : pk.type === 'pickup_armor'
+                ? 'armor'
+                : isPower(pk.type)
+                  ? 'power'
+                  : info.ammo
+                    ? 'ammo'
+                    : 'other';
+          out.push({ id: pk.id, x: pk.x, y: pk.y, z: pk.z, kind, ...(info.weapon ? { weapon: info.weapon } : {}) });
+        }
+        return out;
+      },
+      fire: (f, w, yaw, pitch) => game.botFire(f, w, yaw, pitch),
+      rate: (w) => game.defs[w].rate,
+      roamSpots: () => [...game.starts, ...game.pickups.filter((pk) => !pk.taken)],
+      catchUp: (f, to) => {
+        const spot = game.openSpots(1, to.p, bandAt(game.level, to.p.z + 1))[0];
+        if (!spot || Math.hypot(spot.x - to.p.x, spot.y - to.p.y) > 6) return false;
+        game.placeAt(f, { ...spot, angle: (to.p.yaw * 180) / Math.PI });
+        game.effects.push({ kind: 'tele', x: f.p.x, y: f.p.y, z: f.p.z * UNIT, age: 0 });
+        return true;
+      },
+    };
+  }
+
+  /** What the match needs from the game. */
+  private matchHost(): MatchHost {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const game = this;
+    return {
+      get time() {
+        return game.time;
+      },
+      rand: () => game.rand(),
+      fighters: () => game.fighters,
+      enemiesAlive: () => game.enemies.filter((e) => e.mode !== 'dead').length,
+      spawnEnemy: (kind) => game.spawnHordeEnemy(kind),
+      revive: (f) => game.revive(f),
+      restoreItems: () => {
+        for (const pk of game.pickups)
+          if (pk.taken && !pk.dropped) {
+            pk.taken = false;
+            game.net?.event({ k: 'pk', id: pk.id, taken: false });
+          }
+      },
+      announce: (text) => {
+        game.onAnnounce(text);
+        game.net?.event({ k: 'msg', text });
+      },
+      over: () => game.matchOver(),
+    };
+  }
+
+  /** Horde: one enemy comes in at an entry point no player can see (or the furthest one). */
+  private spawnHordeEnemy(kind: EnemyId): boolean {
+    const spots = this.hordeSpots;
+    if (!spots.length) return false;
+    const alive = this.fighters.filter((f) => !f.dead && !f.left);
+    let best: { x: number; y: number; z: number } | null = null;
+    let bestScore = -Infinity;
+    for (const s of spots) {
+      let near = Infinity;
+      let seen = false;
+      for (const f of alive) {
+        near = Math.min(near, Math.hypot(f.p.x - s.x, f.p.y - s.y));
+        if (!seen && this.lineClear(s.x, s.y, s.z + 4, f.p.x, f.p.y, f.p.eyeZ)) seen = true;
+      }
+      if (near < 3) continue;
+      const score = (seen ? 0 : 100) + Math.min(near, 30) + this.rand() * 8;
+      if (score > bestScore) {
+        bestScore = score;
+        best = s;
+      }
+    }
+    if (!best) return false;
+    // A little spread so several from one entry do not stand inside each other.
+    const a = this.rand() * Math.PI * 2;
+    const r = this.rand() * 0.45;
+    const x = best.x + Math.cos(a) * r;
+    const y = best.y + Math.sin(a) * r;
+    const id = `horde-${++this.hordeCount}`;
+    const stats = enemyStats(this.settings, kind, null, this.difficulty);
+    const e = makeEnemy(id, kind, stats, x, y, best.z, (a * 180) / Math.PI, false);
+    this.enemies.push(e);
+    if (kind === 'boss') this.bosses.set(id, ENEMY_DEFS.boss.name);
+    this.brain.wake(e);
+    this.updateBodies();
+    this.effects.push({ kind: 'tele', x, y, z: best.z * UNIT, age: 0 });
+    this.net?.event({ k: 'enemy', id, kind, x, y, z: best.z, yaw: e.yaw });
+    return true;
+  }
+
+  /** The match is over (a kill limit, the clock, the horde): stop and show the scores. */
+  private matchOver(): void {
+    if (this.finished) return;
+    if (this.net?.role === 'host' && this.match) this.net.event({ k: 'over', status: this.match.status() });
+    this.finish();
+  }
+
+  /** Bots and other players' fighters: thinking, gliding to where they were last seen, pictures. */
+  private tickFighters(dt: number): void {
+    for (const f of this.fighters) {
+      f.shotAge += dt;
+      f.painAge += dt;
+      if (f.dead) f.deadTime += dt;
+      if (f === this.me) {
+        f.health = this.health;
+        f.armor = this.armor;
+        f.weapon = this.weapon;
+        continue;
+      }
+      if (f.left) continue;
+      if (f.kind === 'bot') {
+        const b = this.bots.get(f.slot);
+        if (b && !f.dead && this.match?.phase !== 'over') {
+          thinkBot((this.botHostCache ??= this.botHost()), f, b, dt);
+          this.collectFor(f);
+          this.fighterFloor(f, dt);
+        } else if (f.dead) this.mover.move(f.p, 0, 0, dt, f.body);
+        continue;
+      }
+      // Someone at another computer: glide to their last reported place.
+      const g = f.goal;
+      if (!g) continue;
+      const p = f.p;
+      const dx = g.x - p.x;
+      const dy = g.y - p.y;
+      const far = Math.hypot(dx, dy);
+      const k = far > 3 ? 1 : Math.min(1, dt * 14);
+      p.x += dx * k;
+      p.y += dy * k;
+      p.z += (g.z - p.z) * Math.min(1, dt * 14);
+      p.eyeZ = p.z + EYE_HEIGHT;
+      p.yaw += Math.atan2(Math.sin(g.yaw - p.yaw), Math.cos(g.yaw - p.yaw)) * Math.min(1, dt * 16);
+      p.pitch += (g.pitch - p.pitch) * Math.min(1, dt * 16);
+      f.walk += (far * k) / 0.45;
+      f.body.x = p.x;
+      f.body.y = p.y;
+      f.body.z = p.z;
+    }
+  }
+
+  /** A bot's floor: hazards and teleporters. */
+  private fighterFloor(f: Fighter, dt: number): void {
+    const p = f.p;
+    const under = this.cellUnder(p.x, p.y, p.z);
+    const cell = under?.cell;
+    if (cell && cell.kind === 'floor' && cell.hazard && p.onGround) {
+      // Hurts once a second while standing in it (respawnIn is not needed while alive).
+      f.respawnIn -= dt;
+      if (f.respawnIn <= 0) {
+        f.respawnIn = HAZARD_EVERY;
+        this.hurtFighter(f, this.settings.hazards[cell.hazard], null, `fell into the ${cell.hazard}`);
+      }
+    }
+    for (const t of this.teleporters)
+      if (t.to && Math.hypot(t.x - p.x, t.y - p.y) < TELEPORT_REACH && Math.abs(t.z - p.z) <= 1.5) {
+        const dest = this.dests.get(t.to);
+        if (!dest) continue;
+        const z = standHeight(this.space, dest.floor, dest.x, dest.y);
+        const a = (dest.angle * Math.PI) / 180;
+        this.placeAt(f, { x: dest.x + Math.cos(a) * 1.1, y: dest.y + Math.sin(a) * 1.1, z, angle: dest.angle });
+        this.effects.push({ kind: 'tele', x: p.x, y: p.y, z: z * UNIT, age: 0 });
+        break;
+      }
+  }
+
+  /** Bots pick things up by walking over them (the host decides). */
+  private collectFor(f: Fighter): void {
+    const p = f.p;
+    const b = this.bots.get(f.slot);
+    for (const pk of this.pickups) {
+      if (pk.taken || Math.hypot(pk.x - p.x, pk.y - p.y) > PICKUP_REACH) continue;
+      if (pk.z < p.z - MAX_STEP_UP - 0.01 || pk.z > p.z + PLAYER_HEIGHT) continue;
+      const info = thingInfo(pk.type);
+      if (info.weapon) {
+        if (b?.owned.has(info.weapon)) continue;
+        b?.owned.add(info.weapon);
+      } else if (pk.type === 'pickup_health') {
+        if (f.health >= MAX_HEALTH) continue;
+        f.health = Math.min(MAX_HEALTH, f.health + HEALTH_PACK);
+      } else if (pk.type === 'pickup_armor') {
+        if (f.armor >= ARMOR_VEST) continue;
+        f.armor = ARMOR_VEST;
+      } else if (pk.type === 'power_mega' || pk.type === 'power_health_bonus') {
+        const s = this.settings.powerups[pk.type === 'power_mega' ? 'mega' : 'health_bonus'];
+        if (f.health >= s.max) continue;
+        f.health = Math.min(s.max, f.health + s.amount);
+      } else if (pk.type === 'power_armor_bonus') {
+        const s = this.settings.powerups.armor_bonus;
+        f.armor = Math.min(s.max, f.armor + s.amount);
+      } else if (info.key) {
+        this.shareKey(info.key);
+      } else continue;
+      this.pickupGone(pk);
+      this.playAt('pickup', pk.x, pk.y);
+    }
+  }
+
+  /** Keys are shared by everyone in a multiplayer game. */
+  private shareKey(color: KeyColor): void {
+    if (!this.keys.has(color)) {
+      this.keys.add(color);
+      this.hudKey = '';
+    }
+    if (this.net?.role === 'host') this.net.event({ k: 'key', color });
+  }
+
+  /** An item was taken in a multiplayer game: gone (and back later in deathmatch), and everyone told. */
+  private pickupGone(pk: Pickup): void {
+    const rules = this.versus ? this.match!.settings[this.mode as 'deathmatch' | 'team'] : null;
+    if (rules?.weaponsStay && thingInfo(pk.type).weapon !== undefined) return;
+    pk.taken = true;
+    if (rules && !pk.dropped) this.itemBack.set(pk.id, this.time + rules.itemRespawn);
+    if (this.net?.role === 'host') this.net.event({ k: 'pk', id: pk.id, taken: true });
+  }
+
+  /** Deathmatch items coming back. */
+  private tickItems(): void {
+    if (!this.itemBack.size) return;
+    for (const [id, when] of this.itemBack) {
+      if (this.time < when) continue;
+      this.itemBack.delete(id);
+      const pk = this.pickups.find((x) => x.id === id);
+      if (!pk) continue;
+      pk.taken = false;
+      this.effects.push({ kind: 'tele', x: pk.x, y: pk.y, z: pk.z * UNIT, age: 0 });
+      this.playAt('teleport', pk.x, pk.y);
+      this.net?.event({ k: 'pk', id, taken: false });
+    }
+  }
+
+  // ------------------------------------------------------------ online (src/net)
+
+  /** A fighter's state, for the others. */
+  private ownState(f: Fighter): NetState {
+    const p = f.p;
+    const mine = f === this.me;
+    return {
+      s: f.slot,
+      x: r3(p.x),
+      y: r3(p.y),
+      z: r2(p.z),
+      yaw: r3(p.yaw),
+      pitch: r2(p.pitch),
+      w: WEAPON_IDS.indexOf(mine ? this.weapon : f.weapon),
+      hp: Math.max(0, Math.round(mine ? this.health : f.health)),
+      ar: Math.round(mine ? this.armor : f.armor),
+      d: f.dead ? 1 : 0,
+      m: mine ? (this.bob.amount > 0.3 ? 1 : 0) : f.moving ? 1 : 0,
+      n: mine ? this.shots : f.shots,
+    };
+  }
+
+  /** Send what the others need, a few times a second. */
+  private tickNet(dt: number): void {
+    const net = this.net;
+    if (!net) return;
+    this.netTimer -= dt;
+    if (this.netTimer > 0) return;
+    if (net.role === 'guest') {
+      this.netTimer = 1 / 20;
+      net.state(this.ownState(this.me));
+      return;
+    }
+    this.netTimer = 1 / 15;
+    const e: NetEnemy[] = [];
+    this.enemies.forEach((en, i) => {
+      if (!((en.awake && en.mode !== 'dead') || en.modeTime < 1.5)) return;
+      const att = en.attack ? en.def.attacks.indexOf(en.attack) : -1;
+      e.push([
+        i,
+        r3(en.x),
+        r3(en.y),
+        r2(en.z),
+        r2(en.yaw),
+        ENEMY_MODES.indexOf(en.mode),
+        r2(en.modeTime),
+        (att + 1) * 100 + en.step,
+        r2(en.walk),
+        Math.round(en.health),
+      ]);
+    });
+    const fx: NetSnapshot['fx'] = [];
+    for (const x of this.effects)
+      if (!this.fxSent.has(x)) {
+        this.fxSent.add(x);
+        fx.push([x.kind, r2(x.x), r2(x.y), r2(x.z)]);
+      }
+    const snap: NetSnapshot = {
+      t: r2(this.time),
+      f: this.fighters.filter((f) => !f.left).map((f) => this.ownState(f)),
+      e,
+      r: this.rockets.map((r) => [r2(r.x), r2(r.y), r2(r.z)]),
+      b: this.fireballs.map((b) => [r2(b.x), r2(b.y), r2(b.z), b.rocket ? 1 : 0]),
+      fx,
+      snd: this.netSounds.splice(0, 40),
+    };
+    if (this.time - this.doorsMoved < 0.6) snap.d = this.doors.map((d) => r3(d.open));
+    if (this.time - this.liftsMoved < 0.6) snap.l = this.lifts.map((l) => r2(l.pos));
+    if (this.time >= this.statusAt && this.match) {
+      this.statusAt = this.time + 0.5;
+      snap.ms = this.match.status();
+    }
+    this.netSounds.length = 0;
+    net.snapshot(snap);
+  }
+
+  /** Host: a guest's state arrived. */
+  onNetState(from: number, st: NetState): void {
+    const f = this.fighter(from);
+    if (!f || f.kind !== 'remote' || st.s !== from) return;
+    this.applyFighterState(f, st);
+  }
+
+  private applyFighterState(f: Fighter, st: NetState): void {
+    const first = !f.goal && !f.shots;
+    f.goal = { x: st.x, y: st.y, z: st.z, yaw: st.yaw, pitch: st.pitch };
+    f.weapon = WEAPON_IDS[st.w] ?? 'pistol';
+    f.health = st.hp;
+    f.armor = st.ar;
+    f.moving = st.m === 1;
+    const wasDead = f.dead;
+    f.dead = st.d === 1;
+    f.body.solid = !f.dead;
+    // Back at a start (or just seen for the first time): no gliding across the map.
+    if (first || (wasDead && !f.dead)) this.placeAt(f, { x: st.x, y: st.y, z: st.z, angle: (st.yaw * 180) / Math.PI });
+    if (wasDead !== f.dead) f.deadTime = 0;
+    if (st.n !== f.shots) {
+      if (!first) {
+        f.shotAge = 0;
+        this.playAt(f.weapon, f.p.x, f.p.y, false);
+        if (f.weapon !== 'knife' && this.runsWorld) this.noise = true;
+      }
+      f.shots = st.n;
+    }
+  }
+
+  /** Guest: the host's snapshot arrived. */
+  onNetSnapshot(snap: NetSnapshot): void {
+    for (const st of snap.f) {
+      if (st.s === this.me.slot) continue;
+      const f = this.fighter(st.s);
+      if (f) this.applyFighterState(f, st);
+    }
+    for (const [i, x, y, z, yaw, mode, modeTime, step, walk, health] of snap.e) {
+      const e = this.enemies[i];
+      if (!e) continue;
+      this.enemyGoals.set(e, { x, y, z, yaw });
+      const m = ENEMY_MODES[mode] ?? 'idle';
+      if (m !== e.mode || Math.abs(modeTime - e.modeTime) > 0.25) e.modeTime = modeTime;
+      e.mode = m;
+      const att = Math.floor(step / 100) - 1;
+      e.attack = att >= 0 ? (e.def.attacks[att] ?? null) : null;
+      e.step = step % 100;
+      e.walk = walk;
+      e.health = health;
+      e.awake = true;
+      e.body.solid = m !== 'dead';
+      if (Math.hypot(e.x - x, e.y - y) > 3) {
+        e.x = x;
+        e.y = y;
+        e.z = z;
+      }
+    }
+    if (snap.d) {
+      let moved = false;
+      snap.d.forEach((open, i) => {
+        const d = this.doors[i];
+        if (d && d.open !== open) {
+          d.open = open;
+          d.target = open > 0 ? 1 : 0;
+          moved = true;
+        }
+      });
+      if (moved) this.updateBlockers();
+    }
+    if (snap.l) {
+      const before = this.lifts.map((l) => l.pos);
+      snap.l.forEach((pos, i) => {
+        const l = this.lifts[i];
+        if (l) l.pos = l.target = pos;
+      });
+      this.carryRiders(before);
+    }
+    this.rockets = snap.r.map(([x, y, z]) => ({ x, y, z, vx: 0, vy: 0, vz: 0, age: 0, flown: 0, owner: -1 }));
+    this.fireballs = snap.b.map(([x, y, z, rocket]) => ({ x, y, z, vx: 0, vy: 0, vz: 0, age: 0, damage: 0, ...(rocket ? { rocket: true } : {}) }));
+    for (const [kind, x, y, z] of snap.fx) this.effects.push({ kind: kind as Effect['kind'], x, y, z, age: 0 });
+    for (const [id, x, y] of snap.snd) this.playAt(id as SoundId, x, y, false);
+    if (snap.ms && this.match) this.match.remote = snap.ms;
+  }
+
+  /** An event from another computer (`from`: their slot; for guests, the host's). */
+  onNetEvent(from: number, ev: NetEvent): void {
+    const f = this.fighter(from);
+    switch (ev.k) {
+      // ---- at the host, from a guest
+      case 'hit': {
+        if (!f) return;
+        if (ev.what === 'enemy') {
+          const e = this.enemies.find((x) => x.id === ev.id);
+          if (e) this.hurtEnemy(e, ev.a, f);
+        } else if (ev.what === 'barrel') {
+          const b = this.barrels.find((x) => x.id === ev.id);
+          if (b) this.hurtBarrel(b, ev.a, false, f.slot);
+        } else {
+          const t = this.fighter(Number(ev.id));
+          if (t) this.hurtFighter(t, ev.a, f, ev.how);
+        }
+        return;
+      }
+      case 'rocket':
+        if (!f) return;
+        f.shotAge = 0;
+        this.rockets.push({ x: ev.x, y: ev.y, z: ev.z, vx: ev.vx, vy: ev.vy, vz: ev.vz, age: 0, flown: 0, owner: f.slot });
+        this.noise = true;
+        return;
+      case 'use':
+        if (!f) return;
+        this.tryUse({ ...f.p, x: ev.x, y: ev.y, z: ev.z, yaw: ev.yaw }, (text) => this.net?.event({ k: 'msg', text }, from), false);
+        return;
+      case 'take': {
+        const pk = this.pickups.find((x) => x.id === ev.id);
+        if (!f || !pk || pk.taken) return;
+        const key = thingInfo(pk.type).key;
+        this.net?.event({ k: 'give', id: pk.id }, from);
+        if (key) this.shareKey(key);
+        this.pickupGone(pk);
+        return;
+      }
+      case 'died':
+        if (!f || f.kind !== 'remote') return;
+        if (!f.dead) {
+          f.dead = true;
+          f.deadTime = 0;
+          f.body.solid = false;
+        }
+        this.match?.died(f, ev.by >= 0 ? this.fighter(ev.by) : null, ev.how);
+        return;
+      case 'exit':
+        if (this.mode === 'coop') this.finish();
+        return;
+      case 'noise':
+        this.noise = true;
+        return;
+      // ---- at a guest, from the host
+      case 'hurt':
+        this.hurtBy = ev.by;
+        this.hurtHow = ev.how;
+        this.damage(ev.a);
+        if (ev.kick && !this.dead) {
+          this.player.vz = Math.max(this.player.vz, ev.kick);
+          this.player.onGround = false;
+        }
+        return;
+      case 'give': {
+        this.asked.delete(ev.id);
+        const pk = this.pickups.find((x) => x.id === ev.id);
+        if (pk) this.takePickup(pk, false);
+        return;
+      }
+      case 'pk': {
+        const pk = this.pickups.find((x) => x.id === ev.id);
+        if (!pk) return;
+        if (!ev.taken && pk.taken) this.effects.push({ kind: 'tele', x: pk.x, y: pk.y, z: pk.z * UNIT, age: 0 });
+        pk.taken = ev.taken;
+        return;
+      }
+      case 'addpk': {
+        if (this.pickups.some((x) => x.id === ev.id)) return;
+        const info = thingInfo(ev.type);
+        this.pickups.push({
+          id: ev.id,
+          type: ev.type,
+          x: ev.x,
+          y: ev.y,
+          z: ev.z,
+          sprite: info.sprite,
+          light: this.lightAt(ev.x, ev.y, ev.z),
+          taken: false,
+          amount: ev.amount,
+          dropped: true,
+        });
+        return;
+      }
+      case 'enemy': {
+        if (this.enemies.some((x) => x.id === ev.id)) return;
+        const kind = ev.kind as EnemyId;
+        if (!ENEMY_DEFS[kind]) return;
+        const e = makeEnemy(ev.id, kind, enemyStats(this.settings, kind, null, this.difficulty), ev.x, ev.y, ev.z, (ev.yaw * 180) / Math.PI, false);
+        e.awake = true;
+        e.mode = 'chase';
+        this.enemies.push(e);
+        if (kind === 'boss') this.bosses.set(ev.id, ENEMY_DEFS.boss.name);
+        this.updateBodies();
+        return;
+      }
+      case 'barrel': {
+        const b = this.barrels.find((x) => x.id === ev.id);
+        if (b && !b.gone) {
+          b.gone = true;
+          this.updateBodies();
+        }
+        return;
+      }
+      case 'key':
+        if (!this.keys.has(ev.color)) {
+          this.keys.add(ev.color);
+          this.onMessage(`The ${ev.color} key was found: it works for everyone.`);
+          this.hudKey = '';
+        }
+        return;
+      case 'msg':
+        if (ev.text) this.onAnnounce(ev.text);
+        return;
+      case 'revive':
+        this.respawnLocal();
+        return;
+      case 'finish':
+        this.finish();
+        return;
+      case 'over':
+        if (this.match) this.match.remote = ev.status;
+        this.finish();
+        return;
+    }
+  }
+
+  /** One step of a multiplayer game: bots, items, the match clock, coming back, the network. */
+  private tickMatch(dt: number): void {
+    const m = this.match!;
+    this.tickFighters(dt);
+    if (this.runsWorld) {
+      this.tickItems();
+      m.tick(dt);
+    }
+    if (this.dead && !this.finished) {
+      this.deadFor += dt;
+      const wait = this.respawnWait();
+      // Co-op: back by itself. Deathmatch: press fire or Use (or wait a few more seconds).
+      const press = this.controls.fire || this.useQueued || this.jumpQueued;
+      if (this.deadFor >= wait && (this.mode === 'coop' || press || this.deadFor >= wait + 5)) this.respawnLocal();
+      this.useQueued = false;
+      this.jumpQueued = false;
+    }
+    this.tickNet(dt);
+  }
+
+  /** A player left the online game: their fighter goes. */
+  fighterLeft(slot: number): void {
+    const f = this.fighter(slot);
+    if (!f || f === this.me || f.left) return;
+    f.left = true;
+    f.dead = true;
+    f.body.solid = false;
+    for (const e of this.enemies) if (e.foe === f) e.foe = null;
+  }
+
+  /** Everyone in a multiplayer game, for tests and the automation API. */
+  matchInfo() {
+    return {
+      mode: this.mode,
+      me: this.me.slot,
+      status: this.match?.status() ?? null,
+      fighters: this.fighters.map((f) => ({
+        slot: f.slot,
+        name: f.name,
+        kind: f.kind,
+        x: f === this.me ? this.player.x : f.p.x,
+        y: f === this.me ? this.player.y : f.p.y,
+        health: f === this.me ? this.health : f.health,
+        dead: f.dead,
+        left: f.left,
+        weapon: f === this.me ? this.weapon : f.weapon,
+        owned: f.kind === 'bot' ? [...(this.bots.get(f.slot)?.owned ?? [])] : [],
+      })),
+      enemies: this.enemies.filter((e) => e.mode !== 'dead').length,
+      online: this.net ? this.net.role : null,
+    };
+  }
+
+  /** The match for the HUD and the score table (null outside multiplayer). */
+  matchStatus(): MatchStatus | null {
+    return this.match?.status() ?? null;
+  }
+
+  /** Draw the other players and bots. */
+  private drawFighters(): void {
+    const p = this.player;
+    for (const f of this.fighters) {
+      if (f === this.me || f.left) continue;
+      const { frame, flip } = fighterFrame(f, p.x, p.y);
+      const sheet = FIGHTER_SHEET;
+      const y0 = f.p.z * UNIT - (sheet.size * fighterGround(frame)) / TEX_SIZE;
+      const light = Math.min(1.6, this.lightAt(f.p.x, f.p.y, f.p.z) + (f.shotAge < 0.1 ? 0.5 : 0));
+      this.billboard(f.p.x, f.p.y, y0, sheet.size, `fighter/${fighterColor(f)}/${frame}`, Math.max(light, 0.3), flip);
+    }
   }
 
   // ------------------------------------------------------------ quick save

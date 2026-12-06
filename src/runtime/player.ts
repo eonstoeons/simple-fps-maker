@@ -10,8 +10,9 @@ import { columnIndex, type Space } from '../project/space';
 export const PLAYER_RADIUS = 0.24;
 /** Eye height above the feet, in height steps. */
 export const EYE_HEIGHT = 5;
-export const WALK_SPEED = 3.4;
-export const RUN_SPEED = 5.6;
+/** Default speeds, map cells per second (the creator sets them in Game settings, Player). */
+export const WALK_SPEED = 4.4;
+export const RUN_SPEED = 7.2;
 /** Gravity in height steps per second². */
 const GRAVITY = 160;
 /** How high a jump lifts the feet, in height steps (a little more than one step-up). */

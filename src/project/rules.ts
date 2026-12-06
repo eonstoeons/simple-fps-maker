@@ -7,6 +7,7 @@
  */
 import { isLookId, isSoundId } from './media';
 import { BARREL_LIMITS, DEFAULT_BARRELS, DEFAULT_HAZARDS, DEFAULT_POWERS, HAZARD_LIMIT, POWERS } from './powers';
+import { DEFAULT_MULTIPLAYER, normalizeMultiplayer } from './multiplayer';
 import type {
   AmmoType,
   Difficulty,
@@ -132,7 +133,7 @@ export const DEFAULT_ENEMIES: Record<EnemyId, EnemySettings> = {
   boss: { health: 1500, damage: 20, speed: 1.5, aggression: 60, sight: 40 },
 };
 
-export const DEFAULT_PLAYER: PlayerSettings = { startAmmo: { bullets: 50, shells: 0, rockets: 0 } };
+export const DEFAULT_PLAYER: PlayerSettings = { startAmmo: { bullets: 50, shells: 0, rockets: 0 }, walkSpeed: 4.4, runSpeed: 7.2, viewBob: 35 };
 
 /** Limits for every number a creator can type, so a game can never break. */
 export const LIMITS = {
@@ -155,6 +156,8 @@ export const LIMITS = {
     sight: [1, 100],
   },
   startAmmo: [0, 999],
+  speed: [1, 16],
+  viewBob: [0, 100],
 } as const;
 
 export function clampNum(v: unknown, [lo, hi]: readonly [number, number], fallback: number): number {
@@ -175,6 +178,7 @@ export function defaultRules(): GameRules {
     powerups: DEFAULT_POWERS,
     hazards: DEFAULT_HAZARDS,
     barrels: DEFAULT_BARRELS,
+    multiplayer: DEFAULT_MULTIPLAYER,
   });
 }
 
@@ -230,7 +234,12 @@ export function normalizeRules(raw: Record<string, unknown>): GameRules {
   }
   const pr = isObj(raw.player) ? raw.player : {};
   const ar = isObj(pr.startAmmo) ? pr.startAmmo : {};
-  const player: PlayerSettings = { startAmmo: { ...d.player.startAmmo } };
+  const player: PlayerSettings = {
+    startAmmo: { ...d.player.startAmmo },
+    walkSpeed: Math.round(clampNum(pr.walkSpeed, LIMITS.speed, d.player.walkSpeed) * 10) / 10,
+    runSpeed: Math.round(clampNum(pr.runSpeed, LIMITS.speed, d.player.runSpeed) * 10) / 10,
+    viewBob: Math.round(clampNum(pr.viewBob, LIMITS.viewBob, d.player.viewBob)),
+  };
   for (const a of AMMO_TYPES) player.startAmmo[a] = Math.round(clampNum(ar[a], LIMITS.startAmmo, d.player.startAmmo[a]));
   // Own sounds and looks: only known names, pointing at an asset id (checked against the assets by the caller).
   const sounds: GameRules['sounds'] = {};
@@ -252,7 +261,7 @@ export function normalizeRules(raw: Record<string, unknown>): GameRules {
   const br = isObj(raw.barrels) ? raw.barrels : {};
   const barrels = d.barrels;
   for (const k of Object.keys(barrels) as (keyof typeof barrels)[]) barrels[k] = clampNum(br[k], BARREL_LIMITS[k], barrels[k]);
-  return { difficulty, weapons, enemies, player, sounds, looks, powerups, hazards, barrels };
+  return { difficulty, weapons, enemies, player, sounds, looks, powerups, hazards, barrels, multiplayer: normalizeMultiplayer(raw.multiplayer) };
 }
 
 /** Does a placed thing appear on this difficulty (its own tick boxes)? */

@@ -16,6 +16,12 @@ import enemyManifest from '../assets/builtin/enemies/enemies.json';
 import { MAX_STEP_UP, PLAYER_HEIGHT, type EnemyId, type EnemySettings } from '../project/types';
 import { FAR, type Nav } from './nav';
 import { PLAYER_RADIUS, type Body, type PlayerState } from './player';
+
+/** Who an enemy is after: the player, or in multiplayer any player (or bot). */
+export interface Target {
+  readonly p: PlayerState;
+  readonly dead: boolean;
+}
 import { UNIT } from './mesh';
 
 export type EnemyMode = 'idle' | 'chase' | 'attack' | 'pain' | 'dead';
@@ -267,12 +273,15 @@ export interface Enemy {
   /** Seconds until its next idle noise. */
   noiseIn: number;
   light: number;
+  /** Multiplayer: the player it is after, and when it looks for the nearest one again (game time). */
+  foe?: Target | null;
+  foeCheck?: number;
 }
 
 /** What an enemy needs from the game around it. */
 export interface EnemyHost {
-  readonly player: PlayerState;
-  readonly playerDead: boolean;
+  /** The player this enemy is after now. */
+  target(e: Enemy): Target;
   readonly nav: Nav;
   rand(): number;
   /** Nothing solid between two points (z in height steps). */
@@ -283,13 +292,14 @@ export interface EnemyHost {
   /** It wants to go through this column: open the door there if it may. */
   openDoorFor(column: number): void;
   columnAt(x: number, y: number): number;
-  hurtPlayer(amount: number): void;
-  /** A soldier's bullet: hit or a miss puff near the player. */
-  bullet(e: Enemy, hit: boolean): void;
-  /** `spread`: radians off straight at the player. `rocket`: a boss rocket that bursts. */
-  throwFireball(e: Enemy, spread?: number, rocket?: boolean): void;
-  /** How likely the enemy's attack is to miss on purpose (the player's shadow cloak), 0 to 1. */
-  missChance(): number;
+  /** The enemy's attack lands on its target. */
+  hurtTarget(e: Enemy, t: Target, amount: number): void;
+  /** A soldier's bullet: hit or a miss puff near its target. */
+  bullet(e: Enemy, t: Target, hit: boolean): void;
+  /** `spread`: radians off straight at the target. `rocket`: a boss rocket that bursts. */
+  throwFireball(e: Enemy, t: Target, spread?: number, rocket?: boolean): void;
+  /** How likely the enemy's attack on this target is to miss on purpose (a shadow cloak), 0 to 1. */
+  missChance(t: Target): number;
   sound(id: string, x: number, y: number): void;
 }
 
@@ -410,7 +420,8 @@ export class EnemyBrain {
       return;
     }
     e.cooldown = Math.max(0, e.cooldown - dt);
-    const p = h.player;
+    const t = h.target(e);
+    const p = t.p;
     const dx = p.x - e.x;
     const dy = p.y - e.y;
     const dist = Math.hypot(dx, dy);
@@ -419,7 +430,7 @@ export class EnemyBrain {
     e.lookIn -= dt;
     if (e.lookIn <= 0) {
       e.lookIn = 0.15 + h.rand() * 0.1;
-      e.seesPlayer = !h.playerDead && this.canSee(e, dist);
+      e.seesPlayer = !t.dead && this.canSee(e, p, dist);
       if (e.seesPlayer && !e.awake) this.wake(e);
     }
     if (e.awake && e.mode !== 'attack') {
@@ -438,15 +449,15 @@ export class EnemyBrain {
         if (e.modeTime >= PAIN_TIME) this.setMode(e, 'chase');
         break;
       case 'chase':
-        if (h.playerDead) {
+        if (t.dead) {
           e.walk = 0;
           break;
         }
-        if (this.tryAttack(e, dist, dt)) break;
-        this.chase(e, dist, dt);
+        if (this.tryAttack(e, t, dist, dt)) break;
+        this.chase(e, p, dist, dt);
         break;
       case 'attack':
-        this.runAttack(e, dist, dt);
+        this.runAttack(e, t, dist, dt);
         break;
     }
     e.body.x = e.x;
@@ -454,8 +465,7 @@ export class EnemyBrain {
     e.body.z = e.z;
   }
 
-  private canSee(e: Enemy, dist: number): boolean {
-    const p = this.host.player;
+  private canSee(e: Enemy, p: PlayerState, dist: number): boolean {
     if (dist > e.stats.sight) return false;
     if (Math.abs(p.z - e.z) > 40) return false;
     // Unless already hunting, it only notices what is in front of it (or right beside it).
@@ -466,9 +476,9 @@ export class EnemyBrain {
     return this.host.lineClear(e.x, e.y, e.z + e.def.height * 0.85, p.x, p.y, p.eyeZ);
   }
 
-  private tryAttack(e: Enemy, dist: number, dt: number): boolean {
+  private tryAttack(e: Enemy, t: Target, dist: number, dt: number): boolean {
     if (!e.seesPlayer || e.cooldown > 0) return false;
-    const p = this.host.player;
+    const p = t.p;
     for (const a of e.def.attacks) {
       if (dist < a.minRange || dist > Math.min(a.maxRange, e.stats.sight)) continue;
       if (a.kind === 'melee' || a.kind === 'leap') {
@@ -483,7 +493,7 @@ export class EnemyBrain {
       e.stepTime = 0;
       this.setModeKeep(e, 'attack');
       e.yaw = Math.atan2(p.y - e.y, p.x - e.x);
-      if (a.steps[0].act) this.act(e, dist);
+      if (a.steps[0].act) this.act(e, t, dist);
       return true;
     }
     return false;
@@ -495,11 +505,11 @@ export class EnemyBrain {
     e.modeTime = 0;
   }
 
-  private runAttack(e: Enemy, dist: number, dt: number): void {
+  private runAttack(e: Enemy, t: Target, dist: number, dt: number): void {
     const a = e.attack!;
-    const p = this.host.player;
+    const p = t.p;
     if (!e.leap) e.yaw = Math.atan2(p.y - e.y, p.x - e.x);
-    if (e.leap) this.flyLeap(e, dt);
+    if (e.leap) this.flyLeap(e, t, dt);
     e.stepTime += dt;
     while (e.mode === 'attack' && e.stepTime >= a.steps[e.step].time) {
       e.stepTime -= a.steps[e.step].time;
@@ -511,15 +521,15 @@ export class EnemyBrain {
         this.setMode(e, 'chase');
         return;
       }
-      if (a.steps[e.step].act) this.act(e, Math.hypot(p.x - e.x, p.y - e.y));
+      if (a.steps[e.step].act) this.act(e, t, Math.hypot(p.x - e.x, p.y - e.y));
     }
     void dist;
   }
 
   /** The moment an attack lands. */
-  private act(e: Enemy, dist: number): void {
+  private act(e: Enemy, t: Target, dist: number): void {
     const h = this.host;
-    const p = h.player;
+    const p = t.p;
     const a = e.attack!;
     switch (a.kind) {
       case 'burst': {
@@ -527,26 +537,26 @@ export class EnemyBrain {
         const sees = h.lineClear(e.x, e.y, e.z + e.def.height * 0.75, p.x, p.y, p.z + PLAYER_HEIGHT * 0.6);
         // Harder to hit from far away.
         const chance = sees ? Math.max(0.2, Math.min(0.8, 0.85 - dist * 0.035)) : 0;
-        const hit = h.rand() < chance * (1 - h.missChance());
-        h.bullet(e, hit);
-        if (hit) h.hurtPlayer(Math.round(e.stats.damage * (0.6 + h.rand() * 0.4)));
+        const hit = !t.dead && h.rand() < chance * (1 - h.missChance(t));
+        h.bullet(e, t, hit);
+        if (hit) h.hurtTarget(e, t, Math.round(e.stats.damage * (0.6 + h.rand() * 0.4)));
         break;
       }
       case 'melee':
         h.sound(`${e.def.id}_attack`, e.x, e.y);
-        if (dist <= a.maxRange + 0.3 && Math.abs(p.z - e.z) <= MAX_STEP_UP + 1 && h.rand() >= h.missChance() * 0.6)
-          h.hurtPlayer(Math.round(e.stats.damage * (0.8 + h.rand() * 0.4)));
+        if (!t.dead && dist <= a.maxRange + 0.3 && Math.abs(p.z - e.z) <= MAX_STEP_UP + 1 && h.rand() >= h.missChance(t) * 0.6)
+          h.hurtTarget(e, t, Math.round(e.stats.damage * (0.8 + h.rand() * 0.4)));
         break;
       case 'fireball':
         h.sound(`${e.def.id}_attack`, e.x, e.y);
-        h.throwFireball(e, h.rand() < h.missChance() ? (h.rand() < 0.5 ? -1 : 1) * (0.18 + h.rand() * 0.2) : 0);
+        h.throwFireball(e, t, h.rand() < h.missChance(t) ? (h.rand() < 0.5 ? -1 : 1) * (0.18 + h.rand() * 0.2) : 0);
         break;
       case 'volley': {
         h.sound(`${e.def.id}_attack`, e.x, e.y);
         // Three rockets a volley: the middle one aimed, the others a little to each side.
         const side = (e.step % 3) - 1;
-        const miss = h.rand() < h.missChance() ? (h.rand() < 0.5 ? -1 : 1) * 0.25 : 0;
-        h.throwFireball(e, side * 0.09 + miss, true);
+        const miss = h.rand() < h.missChance(t) ? (h.rand() < 0.5 ? -1 : 1) * 0.25 : 0;
+        h.throwFireball(e, t, side * 0.09 + miss, true);
         break;
       }
       case 'leap': {
@@ -561,21 +571,20 @@ export class EnemyBrain {
     }
   }
 
-  private flyLeap(e: Enemy, dt: number): void {
+  private flyLeap(e: Enemy, t: Target, dt: number): void {
     const l = e.leap!;
-    const p = this.host.player;
+    const p = t.p;
     this.host.moveEnemy(e, l.vx * dt, l.vy * dt, dt);
     if (!l.hit && Math.hypot(p.x - e.x, p.y - e.y) < e.def.radius + PLAYER_RADIUS + 0.18 && Math.abs(p.z - e.z) <= MAX_STEP_UP + 1) {
       l.hit = true;
-      this.host.hurtPlayer(Math.round(e.stats.damage * (0.8 + this.host.rand() * 0.4)));
+      if (!t.dead) this.host.hurtTarget(e, t, Math.round(e.stats.damage * (0.8 + this.host.rand() * 0.4)));
       l.vx *= 0.2;
       l.vy *= 0.2;
     }
   }
 
-  private chase(e: Enemy, dist: number, dt: number): void {
+  private chase(e: Enemy, p: PlayerState, dist: number, dt: number): void {
     const h = this.host;
-    const p = h.player;
     const speed = e.stats.speed * dt;
     if (speed <= 0) {
       e.walk = 0;

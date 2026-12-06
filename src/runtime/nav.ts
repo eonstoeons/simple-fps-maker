@@ -23,26 +23,34 @@ export class Nav {
   /** Steps from each span to the player's span (FAR = no way there). */
   readonly dist: Int32Array;
   private queue: Int32Array;
-  /** The span the map was last grown from. */
-  source = -1;
+  /** The span the map was last grown from (with several players: a key made of all their spans). */
+  source: number | string = -1;
 
   constructor(private space: Space) {
     this.dist = new Int32Array(space.spanCount).fill(FAR);
     this.queue = new Int32Array(Math.max(1, space.spanCount));
   }
 
-  /** Grow the distance map from span `src`. `blocked(column, span)` closes a span (a locked door). */
-  build(src: number, blocked: (column: number, span: number) => boolean, maxSteps = 400): void {
+  /**
+   * Grow the distance map from span `src` (or from several spans at once: then
+   * each span gets the distance to the nearest of them). `blocked(column, span)`
+   * closes a span (a locked door).
+   */
+  build(src: number | readonly number[], blocked: (column: number, span: number) => boolean, maxSteps = 400): void {
     const s = this.space;
     const dist = this.dist;
     dist.fill(FAR);
-    this.source = src;
-    if (src < 0) return;
+    const list = typeof src === 'number' ? [src] : src;
+    this.source = typeof src === 'number' ? src : src.join(',');
     const q = this.queue;
     let head = 0;
     let tail = 0;
-    dist[src] = 0;
-    q[tail++] = src;
+    for (const k of list) {
+      if (k < 0 || dist[k] === 0) continue;
+      dist[k] = 0;
+      q[tail++] = k;
+    }
+    if (!tail) return;
     while (head < tail) {
       const t = q[head++];
       const d = dist[t] + 1;

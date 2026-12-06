@@ -7,7 +7,7 @@
  * "Back to the editor" leaves. An exported game, or a campaign previewed from
  * the editor, starts at the title screen.
  */
-import { ArrowRight, Flag, Gauge, Play, RotateCcw, Settings2, Undo2, X } from 'lucide-react';
+import { ArrowRight, Flag, Gauge, Play, RotateCcw, Settings2, Swords, Undo2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { makePlan, nextPos, KEEP_ALL, type CarryRules, type GamePlan, type PlanPos, type PlayTarget, targetKey } from '../project/campaign';
 import { DIFFICULTIES } from '../project/rules';
@@ -15,11 +15,12 @@ import type { Difficulty, Level } from '../project/types';
 import type { LevelStats, PlayerCarry } from '../runtime/game';
 import { setDifficultyHook, setShell } from './active';
 import { isPixelArt, pictureUrl, soundUrl, type GameBundle } from './bundle';
-import { KeyboardOptions, PresetOptions, SoundOptions, TouchOptions } from './Options';
+import { BobOption, KeyboardOptions, PresetOptions, SoundOptions, TouchOptions } from './Options';
 import { prefs, setPrefs, usePrefs } from './prefs';
 import { SequencePlayer } from './SequencePlayer';
 import { Session, formatTime, touchWanted, useTouchLayout } from './Session';
 import { TouchLayoutEditor } from './TouchControls';
+import { MultiplayerShell, hasMultiplayer } from './Multiplayer';
 
 type Step =
   | { kind: 'title' }
@@ -27,7 +28,8 @@ type Step =
   | { kind: 'card'; episode: number }
   | { kind: 'play' }
   | { kind: 'episode-done'; episode: number }
-  | { kind: 'the-end' };
+  | { kind: 'the-end' }
+  | { kind: 'multiplayer' };
 
 interface Totals {
   kills: number;
@@ -94,9 +96,11 @@ export interface ShellProps {
   onExit?: () => void;
   /** Why a map cannot be played yet (the editor's checks), or null. */
   notReady?: (level: Level) => string | null;
+  /** This game as a package (online games send it to players with another version). */
+  getPackage?: () => Promise<Uint8Array>;
 }
 
-export function GameShell({ bundle, target, startLevel = null, onExit, notReady }: ShellProps) {
+export function GameShell({ bundle, target, startLevel = null, onExit, notReady, getPackage }: ShellProps) {
   const project = bundle.project;
   const plan = useMemo(() => makePlan(project, target), [project, target]);
   const test = !!startLevel;
@@ -243,8 +247,18 @@ export function GameShell({ bundle, target, startLevel = null, onExit, notReady 
 
   if (step.kind === 'title')
     return (
-      <TitleScreen bundle={bundle} plan={plan} difficulty={difficulty} setDifficulty={setDifficulty} inEditor={inEditor} onExit={onExit} onStart={newGame} />
+      <TitleScreen
+        bundle={bundle}
+        plan={plan}
+        difficulty={difficulty}
+        setDifficulty={setDifficulty}
+        inEditor={inEditor}
+        onExit={onExit}
+        onStart={newGame}
+        onMultiplayer={hasMultiplayer(project) ? () => setSteps([{ kind: 'multiplayer' }]) : undefined}
+      />
     );
+  if (step.kind === 'multiplayer') return <MultiplayerShell bundle={bundle} plan={plan} getPackage={getPackage} onExit={() => setSteps([{ kind: 'title' }])} />;
   if (step.kind === 'sequence') {
     const q = project.story.sequences.find((x) => x.id === step.id);
     if (!q) {
@@ -407,6 +421,7 @@ function TitleScreen({
   inEditor,
   onExit,
   onStart,
+  onMultiplayer,
 }: {
   bundle: GameBundle;
   plan: GamePlan;
@@ -415,6 +430,7 @@ function TitleScreen({
   inEditor: boolean;
   onExit?: () => void;
   onStart: (episode?: number, from?: PlanPos | null) => void;
+  onMultiplayer?: () => void;
 }) {
   const project = bundle.project;
   const c = plan.campaign;
@@ -495,6 +511,11 @@ function TitleScreen({
               <button className={`btn${saved ? '' : ' btn-primary'}`} data-testid="title-new" onClick={() => onStart(episode)}>
                 <Play size={15} /> {saved ? 'New game' : 'Start'}
               </button>
+              {onMultiplayer && (
+                <button className="btn" data-testid="title-multiplayer" onClick={onMultiplayer}>
+                  <Swords size={15} /> Multiplayer
+                </button>
+              )}
               <button className="btn" data-testid="title-options" onClick={() => setOptions(true)}>
                 <Settings2 size={15} /> Options
               </button>
@@ -509,6 +530,7 @@ function TitleScreen({
         {options && (
           <div className="play-options title-options" data-testid="title-options-panel">
             <SoundOptions hasMusic={true} />
+            <BobOption />
             <TouchOptions
               touch={touch}
               onTouch={(on) => {

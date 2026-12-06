@@ -11,6 +11,7 @@
  * Heights are whole numbers of "height steps". HEIGHT_STEPS_PER_WALL (8)
  * steps make one standard wall, which is as tall as a cell is wide.
  */
+import type { MapModes, MultiplayerSettings } from './multiplayer';
 import type { Campaign, Episode } from './campaign';
 import type { ExportSettings } from './exporting';
 import type { LookId, SoundId, SpriteSheet, TextureAdjust } from './media';
@@ -176,7 +177,12 @@ export type ThingType =
   | 'document'
   | 'artifact'
   | 'terminal'
-  | 'computer';
+  | 'computer'
+  | 'start_dm'
+  | 'start_red'
+  | 'start_blue'
+  | 'start_coop'
+  | 'horde_spawn';
 
 /**
  * Things are placed objects. Common `props`:
@@ -278,6 +284,8 @@ export interface Level {
   environment: Environment;
   /** Intro and outro sequences, events and cutscenes of this map. */
   story: LevelStory;
+  /** Advanced mode: the multiplayer modes this map can be played in (absent: all of them). */
+  modes?: MapModes;
 }
 
 export type AssetKind = 'texture' | 'sky' | 'sprite' | 'sound' | 'music';
@@ -374,6 +382,11 @@ export interface EnemySettings {
 export interface PlayerSettings {
   /** Spare ammunition at the start, before difficulty. */
   startAmmo: Record<AmmoType, number>;
+  /** Map cells per second, walking and running. */
+  walkSpeed: number;
+  runSpeed: number;
+  /** How much the view bobs while walking, 0 (none) to 100. */
+  viewBob: number;
 }
 
 export interface GameSettings {
@@ -396,6 +409,8 @@ export interface GameSettings {
   /** Damage per second from each kind of floor that hurts. */
   hazards: Record<HazardKind, number>;
   barrels: BarrelSettings;
+  /** Advanced mode: multiplayer (deathmatch, team deathmatch, co-op, horde, bots, online play). */
+  multiplayer: MultiplayerSettings;
   /** On-screen controls for players on phones and tablets. */
   touch: TouchSettings;
   /** What the last export used (what to play, version, app id, icon…). */
@@ -403,7 +418,10 @@ export interface GameSettings {
 }
 
 /** The parts of the game settings edited in the Game settings window. */
-export type GameRules = Pick<GameSettings, 'difficulty' | 'weapons' | 'enemies' | 'player' | 'sounds' | 'looks' | 'powerups' | 'hazards' | 'barrels'>;
+export type GameRules = Pick<
+  GameSettings,
+  'difficulty' | 'weapons' | 'enemies' | 'player' | 'sounds' | 'looks' | 'powerups' | 'hazards' | 'barrels' | 'multiplayer'
+>;
 
 export interface Project {
   format: typeof PROJECT_FORMAT;

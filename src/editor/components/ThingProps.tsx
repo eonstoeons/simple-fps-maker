@@ -5,6 +5,7 @@
 import { Crosshair, Link2, Settings2, Trash2, Unlink, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { DIFFICULTIES, LIMITS } from '../../project/rules';
+import { PLAY_MODES, modesValue, type PlayMode } from '../../project/multiplayer';
 import { isEnemy, isStoryThing, isWallThing, thingInfo } from '../../project/things';
 import { powerOfThing } from '../../project/powers';
 import { StoryThingProps } from './StoryThingProps';
@@ -137,6 +138,44 @@ export function AppearsOn({ thing }: { thing: Thing }) {
   );
 }
 
+const MODE_LABELS: Record<PlayMode, string> = { single: 'Single player', coop: 'Co-op', deathmatch: 'Deathmatch', team: 'Team', horde: 'Horde' };
+
+/** Advanced mode: tick boxes for the game modes an object appears in. */
+export function AppearsInModes({ thing }: { thing: Thing }) {
+  const advanced = useEditor((s) => !!s.project?.settings.multiplayer.enabled);
+  if (!advanced) return null;
+  const raw = typeof thing.props.modes === 'string' && thing.props.modes ? thing.props.modes.split(',') : null;
+  const on = PLAY_MODES.filter((m) => !raw || raw.includes(m));
+  return (
+    <Field
+      label="Appears in"
+      stacked
+      hint="Untick a mode to leave this object out of it (an extra weapon only in deathmatch, a door key only for single player…)."
+    >
+      <div className="chip-row" data-testid="prop-modes">
+        {PLAY_MODES.map((m) => {
+          const checked = on.includes(m);
+          return (
+            <label key={m} className={`chip${checked ? ' on' : ''}`}>
+              <input
+                type="checkbox"
+                checked={checked}
+                data-testid={`prop-mode-${m}`}
+                onChange={(e) => {
+                  const next = e.target.checked ? [...on, m] : on.filter((x) => x !== m);
+                  commands.setThingProps(thing.id, { modes: modesValue(next) ?? undefined }, `${e.target.checked ? 'Show' : 'Hide'} in ${MODE_LABELS[m]}`);
+                }}
+              />
+              {MODE_LABELS[m]}
+            </label>
+          );
+        })}
+      </div>
+      {on.length === 0 && <p className="panel-note warn">It appears in no mode at all, so it never shows up.</p>}
+    </Field>
+  );
+}
+
 function StartProps({ thing }: { thing: Thing }) {
   return (
     <div className="prop-sections">
@@ -188,6 +227,7 @@ function PickupProps({ thing }: { thing: Thing }) {
       {!info.key && (
         <section className="prop-section">
           <AppearsOn thing={thing} />
+          <AppearsInModes thing={thing} />
           <HiddenToggle thing={thing} />
         </section>
       )}
@@ -316,6 +356,7 @@ function EnemyProps({ thing }: { thing: Thing }) {
       </section>
       <section className="prop-section">
         <AppearsOn thing={thing} />
+        <AppearsInModes thing={thing} />
         <HiddenToggle thing={thing} />
       </section>
       <DeleteButton thing={thing} />
@@ -452,6 +493,7 @@ function TeleporterProps({ thing }: { thing: Thing }) {
       </section>
       <section className="prop-section">
         <AppearsOn thing={thing} />
+        <AppearsInModes thing={thing} />
         <HiddenToggle thing={thing} />
       </section>
       <DeleteButton thing={thing} />
@@ -523,6 +565,7 @@ function BarrelProps({ thing }: { thing: Thing }) {
       </section>
       <section className="prop-section">
         <AppearsOn thing={thing} />
+        <AppearsInModes thing={thing} />
         <HiddenToggle thing={thing} />
       </section>
       <DeleteButton thing={thing} />
@@ -682,6 +725,7 @@ function DecorationProps({ thing }: { thing: Thing }) {
       </section>
       <section className="prop-section">
         <AppearsOn thing={thing} />
+        <AppearsInModes thing={thing} />
         <HiddenToggle thing={thing} />
       </section>
       <DeleteButton thing={thing} />

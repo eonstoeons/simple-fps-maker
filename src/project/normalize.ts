@@ -13,6 +13,7 @@ import { makeId } from './ids';
 import { maxFloorsFor } from './maps';
 import { clampHeight, normAngle } from './ops';
 import { normalizeRules } from './rules';
+import { normalizeMapModes } from './multiplayer';
 import { normalizeCampaigns, normalizeEpisodes } from './campaign';
 import { normalizeExportSettings } from './exporting';
 import { dropMissingStoryRefs, normalizeLevelStory, normalizeStory, type AssetCheck } from './story';
@@ -286,7 +287,10 @@ function normLevel(raw: unknown, index: number, usedIds: Set<string>, repairs: s
     }
   if (fixed) repairs.push(`"${name}": the floors were out of order and have been sorted from bottom to top.`);
 
-  return { id, name, width, height, floors: sorted, environment: normEnvironment(raw.environment), story: normalizeLevelStory(raw.story, asset) };
+  const level: Level = { id, name, width, height, floors: sorted, environment: normEnvironment(raw.environment), story: normalizeLevelStory(raw.story, asset) };
+  const modes = normalizeMapModes(raw.modes);
+  if (modes) level.modes = modes;
+  return level;
 }
 
 function normAsset(raw: unknown, usedIds: Set<string>): AssetMeta | null {

@@ -1,5 +1,5 @@
 /** The player's options, shared by the pause menu and the title screen. */
-import { Hand, Keyboard, Mic, Music, Volume2 } from 'lucide-react';
+import { Footprints, Hand, Keyboard, Mic, Music, Volume2 } from 'lucide-react';
 import { PRESETS } from '../runtime/renderer';
 import { SCHEMES, setPrefs, usePrefs, type ControlScheme } from './prefs';
 
@@ -112,6 +112,19 @@ export function KeyboardOptions({ allowJump }: { allowJump: boolean }) {
         E opens doors, works switches and reads, R reloads, 1–6 or T or the mouse wheel change weapons.
       </p>
     </div>
+  );
+}
+
+/** The view bobbing while walking (some players feel sick with it). */
+export function BobOption() {
+  const p = usePrefs();
+  return (
+    <label className="play-option">
+      <Footprints size={15} />
+      <span>Head bob</span>
+      <input type="checkbox" checked={p.bob} data-testid="play-bob" onChange={(e) => setPrefs({ bob: e.target.checked })} />
+      <span className="play-switch" aria-hidden />
+    </label>
   );
 }
 

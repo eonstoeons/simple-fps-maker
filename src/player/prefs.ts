@@ -33,6 +33,8 @@ export interface PlayerPrefs {
   narration: boolean;
   /** The player's own on-screen control layout (null: the creator's). */
   layout: TouchLayout | null;
+  /** The view bobs while walking. */
+  bob: boolean;
 }
 
 const LS = {
@@ -43,6 +45,7 @@ const LS = {
   volumes: 'sfm.play.volumes',
   narration: 'sfm.play.narration',
   layout: 'sfm.play.layout',
+  bob: 'sfm.play.bob',
 };
 
 function get(key: string): string | null {
@@ -90,6 +93,7 @@ function read(): PlayerPrefs {
     volVoice: clamp01(vol.voice, 1),
     narration: get(LS.narration) !== 'off',
     layout,
+    bob: get(LS.bob) !== 'off',
   };
 }
 
@@ -110,6 +114,7 @@ export function setPrefs(patch: Partial<PlayerPrefs>): void {
     put(LS.volumes, JSON.stringify({ music: current.volMusic, sfx: current.volSfx, voice: current.volVoice }));
   if ('narration' in patch) put(LS.narration, current.narration ? 'on' : 'off');
   if ('layout' in patch) put(LS.layout, current.layout ? JSON.stringify(current.layout) : null);
+  if ('bob' in patch) put(LS.bob, current.bob ? 'on' : 'off');
   for (const l of listeners) l();
 }
 

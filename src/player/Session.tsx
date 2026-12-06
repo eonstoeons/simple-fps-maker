@@ -33,6 +33,8 @@ import { WEAPON_IDS } from '../project/things';
 import { defaultTouchLayout, type TouchLayout } from '../project/touch';
 import type { Difficulty, Level } from '../project/types';
 import { Game, type Hud, type LevelStats, type PlayerCarry, type QuickSave } from '../runtime/game';
+import type { MatchSetup, MatchStatus } from '../runtime/match';
+import { KillFeed, MatchOver, MatchStrip, RespawnNote, Scoreboard } from './MatchHud';
 import type { CutsceneView } from '../runtime/storyRunner';
 import { WEAPONS } from '../runtime/weapons';
 import { setActiveGame, getActiveGame } from './active';
@@ -40,7 +42,7 @@ import { ArtifactView } from './ArtifactView';
 import { Automap } from './Automap';
 import type { GameBundle } from './bundle';
 import { DocumentReader } from './DocumentReader';
-import { KeyboardOptions, PresetOptions, SoundOptions, TouchOptions } from './Options';
+import { BobOption, KeyboardOptions, PresetOptions, SoundOptions, TouchOptions } from './Options';
 import { coarsePointer, prefs, setPrefs, usePrefs, type ControlScheme } from './prefs';
 import { SequencePlayer } from './SequencePlayer';
 import { TouchControls, TouchLayoutEditor, vibrate } from './TouchControls';
@@ -121,6 +123,21 @@ export interface SessionProps {
   onFromStart: () => void;
   onDifficulty: (d: Difficulty) => void;
   onExit: () => void;
+  /** A multiplayer game (with bots, or online). */
+  match?: MatchPlay;
+}
+
+export interface MatchPlay {
+  setup: MatchSetup;
+  /** Online: connect the game to the other computers (and let go of it). */
+  attach?: (g: Game) => void;
+  detach?: (g: Game) => void;
+  /** When it is over: play again, or go on (null: not this computer's choice). */
+  onAgain: (() => void) | null;
+  onNext: (() => void) | null;
+  nextName: string | null;
+  /** Shown at the end on computers that wait for the host. */
+  waitNote: string | null;
 }
 
 type Overlay =
@@ -133,6 +150,15 @@ type Overlay =
 
 export function Session(props: SessionProps) {
   const { bundle, level, test } = props;
+  const match = props.match ?? null;
+  const online = !!match?.setup.online;
+  const matchRef = useRef(match);
+  matchRef.current = match;
+  const [matchSt, setMatchSt] = useState<MatchStatus | null>(null);
+  const [matchOver, setMatchOver] = useState(false);
+  const [scores, setScores] = useState(false);
+  const [feed, setFeed] = useState<{ id: number; text: string; at: number }[]>([]);
+  const [deadFor, setDeadFor] = useState(0);
   const settings = bundle.project.settings;
   const story = bundle.project.story;
   const prefsNow = usePrefs();
@@ -173,14 +199,21 @@ export function Session(props: SessionProps) {
   // The game waits while a story screen, document or artifact is open.
   useEffect(() => {
     const g = gameRef.current;
-    if (g) g.timeHeld = held;
+    if (g) g.timeHeld = held && !online;
     if (held && document.pointerLockElement) document.exitPointerLock();
   }, [held, status]);
 
+  const pausedRef = useRef(false);
   const pause = (on: boolean) => {
     const g = gameRef.current;
     setPaused(on);
-    g?.setPaused(on);
+    pausedRef.current = on;
+    // Online, the game goes on while the menu is open (the others are still playing).
+    if (!online) g?.setPaused(on);
+    else if (g && on) {
+      g.controls.fire = false;
+      g.controls.forward = g.controls.strafe = g.controls.turn = 0;
+    }
     if (!on) setJournalOpen(false);
     if (on) setMapOpen(false);
     if (on && document.pointerLockElement) document.exitPointerLock();
@@ -293,6 +326,8 @@ export function Session(props: SessionProps) {
       sheets: bundle.sheets,
       story,
       volumes: { music: p.volMusic, sfx: p.volSfx },
+      bob: p.bob,
+      ...(match ? { match: match.setup } : {}),
     })
       .then((g) => {
         if (cancelled) return g.stop();
@@ -301,8 +336,23 @@ export function Session(props: SessionProps) {
         setActiveGame(g);
         g.timeHeld = heldRef.current;
         g.onHud = setHud;
+        setMatchOver(false);
+        setFeed([]);
+        if (matchRef.current) {
+          matchRef.current.attach?.(g);
+          g.onAnnounce = (text) => {
+            const now = performance.now();
+            setFeed((f) => [...f.filter((x) => now - x.at < 6000).slice(-3), { id: now + Math.random(), text, at: now }]);
+          };
+        }
         g.onFinish = (stats) => {
           finishedStats.current = stats;
+          if (matchRef.current) {
+            if (document.pointerLockElement) document.exitPointerLock();
+            setMatchSt(g.matchStatus());
+            setMatchOver(true);
+            return;
+          }
           if (document.pointerLockElement) document.exitPointerLock();
           const outro = level.story.outro;
           if (outro && story.sequences.some((q) => q.id === outro)) {
@@ -350,6 +400,7 @@ export function Session(props: SessionProps) {
       cancelled = true;
       clearTimeout(timer);
       ro.disconnect();
+      if (game) matchRef.current?.detach?.(game);
       game?.stop();
       if (getActiveGame() === game) setActiveGame(null);
       gameRef.current = null;
@@ -360,11 +411,24 @@ export function Session(props: SessionProps) {
   const afterOutroRef = useRef(afterOutro);
   afterOutroRef.current = afterOutro;
 
+  useEffect(() => {
+    if (!match || status !== 'ready') return;
+    const t = setInterval(() => {
+      const g = gameRef.current;
+      if (!g) return;
+      if (!g.finished) setMatchSt(g.matchStatus());
+      setDeadFor(g.dead ? g.deadTime : 0);
+      setFeed((f) => (f.length && performance.now() - f[0].at > 6000 ? f.slice(1) : f));
+    }, 250);
+    return () => clearInterval(t);
+  }, [match, status]);
+
   // Volumes follow the options.
   useEffect(() => {
     gameRef.current?.setVolumes({ music: prefsNow.volMusic, sfx: prefsNow.volSfx });
+    if (gameRef.current) gameRef.current.viewBobOn = prefsNow.bob;
     gameRef.current?.setMusic(prefsNow.music);
-  }, [prefsNow.volMusic, prefsNow.volSfx, prefsNow.music, status]);
+  }, [prefsNow.volMusic, prefsNow.volSfx, prefsNow.music, prefsNow.bob, status]);
 
   // Keyboard and mouse.
   useEffect(() => {
@@ -390,6 +454,7 @@ export function Session(props: SessionProps) {
         }
         return;
       }
+      if (g?.finished && matchRef.current) return;
       if (g?.finished) {
         if (e.code === 'Enter') {
           e.preventDefault();
@@ -404,16 +469,16 @@ export function Session(props: SessionProps) {
       // Quick save and quick load (F5 would also reload the page: not while playing).
       if (e.code === 'F5' || e.code === 'F9') {
         e.preventDefault();
-        if (!e.repeat) (e.code === 'F5' ? quickRef.current.quickSave : quickRef.current.quickLoad)();
+        if (!e.repeat && !matchRef.current) (e.code === 'F5' ? quickRef.current.quickSave : quickRef.current.quickLoad)();
         return;
       }
       if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'KeyP') {
         e.preventDefault();
-        if (g?.dead && e.code === 'Enter') doneRef.current.restart();
-        else pause(!g?.paused);
+        if (g?.dead && e.code === 'Enter' && !matchRef.current) doneRef.current.restart();
+        else pause(!pausedRef.current);
         return;
       }
-      if (!g || g.paused) return;
+      if (!g || g.paused || pausedRef.current) return;
       if (e.code === 'Space') e.preventDefault();
       if (e.repeat && !KEYS[e.code]) return;
       const slot = /^Digit([1-6])$/.exec(e.code);
@@ -426,6 +491,11 @@ export function Session(props: SessionProps) {
           g.use();
           return;
         case 'Tab':
+          e.preventDefault();
+          // In a match, hold Tab for the scores (M is the map).
+          if (matchRef.current) setScores(true);
+          else setMapOpen((o) => !o);
+          return;
         case 'KeyM':
           e.preventDefault();
           setMapOpen((o) => !o);
@@ -461,6 +531,7 @@ export function Session(props: SessionProps) {
       }
     };
     const up = (e: KeyboardEvent) => {
+      if (e.code === 'Tab') setScores(false);
       if (e.code === 'Space') fire.key = false;
       held.delete(e.code);
       apply();
@@ -503,7 +574,7 @@ export function Session(props: SessionProps) {
       }
       // Leaving mouse-look with Esc pauses the game, like most PC games (not when a story screen took the mouse).
       const g = gameRef.current;
-      if (!document.pointerLockElement && g && !g.paused && !g.dead && !g.finished && !touch && !heldRef.current) pause(true);
+      if (!document.pointerLockElement && g && !pausedRef.current && !g.dead && !g.finished && !touch && !heldRef.current) pause(true);
     };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
@@ -536,7 +607,7 @@ export function Session(props: SessionProps) {
   const relock = () => {
     if (touch) return;
     const c = canvasRef.current;
-    if (c && !gameRef.current?.paused && !gameRef.current?.finished && document.pointerLockElement !== c)
+    if (c && !pausedRef.current && !gameRef.current?.finished && document.pointerLockElement !== c)
       void Promise.resolve(c.requestPointerLock()).catch(() => {});
   };
 
@@ -584,6 +655,9 @@ export function Session(props: SessionProps) {
               {levels[props.difficulty].name}
             </span>
           </div>
+          {match && matchSt && <MatchStrip st={matchSt} slot={match.setup.localSlot} />}
+          {match && <KillFeed lines={feed} />}
+          {match && matchSt && scores && !matchOver && <Scoreboard st={matchSt} slot={match.setup.localSlot} />}
           {!hud.dead && <div className="play-crosshair" aria-hidden />}
           {hud.boss && !hud.dead && (
             <div className="play-boss" data-testid="play-boss">
@@ -749,7 +823,32 @@ export function Session(props: SessionProps) {
               </div>
             </div>
           )}
-          {hud.dead && !paused && !done && (
+          {match && hud.dead && !paused && !matchOver && (
+            <RespawnNote
+              st={matchSt}
+              wait={gameRef.current?.respawnWait() ?? 0}
+              deadFor={deadFor}
+              touch={touch}
+              onBack={() => {
+                const g = gameRef.current;
+                if (g && g.deadTime >= g.respawnWait()) g.respawnLocal();
+              }}
+            />
+          )}
+          {match && matchOver && (
+            <MatchOver
+              st={matchSt}
+              slot={match.setup.localSlot}
+              title={match.setup.mode === 'coop' && !matchSt?.result ? 'Map complete' : 'Match over'}
+              onAgain={match.onAgain}
+              onNext={match.onNext}
+              nextName={match.nextName}
+              waitNote={match.waitNote}
+              exitLabel={props.exitLabel}
+              onExit={props.onExit}
+            />
+          )}
+          {!match && hud.dead && !paused && !done && (
             <div className="play-dead" data-testid="play-dead">
               <h2>You died</h2>
               <button className="btn btn-primary" data-testid="play-dead-restart" onClick={restart}>
@@ -770,20 +869,27 @@ export function Session(props: SessionProps) {
           {paused && !journalOpen && (
             <div className="play-menu-wrap">
               <div className="play-menu" role="dialog" aria-label="Paused" data-testid="play-menu">
-                <h2>Paused</h2>
+                <h2>{online ? 'Menu' : 'Paused'}</h2>
+                {online && <p className="play-option-note">The game goes on while this menu is open.</p>}
                 <button className="btn btn-primary" data-testid="play-resume" onClick={() => pause(false)}>
                   <Play size={15} /> Resume
                 </button>
-                <button className="btn" data-testid="play-restart" onClick={restart}>
-                  <RotateCcw size={15} /> Restart
-                </button>
+                {!match && (
+                  <button className="btn" data-testid="play-restart" onClick={restart}>
+                    <RotateCcw size={15} /> Restart
+                  </button>
+                )}
                 <div className="play-menu-row">
-                  <button className="btn" data-testid="play-quicksave" onClick={quickSave}>
-                    <Save size={15} /> Save{touch ? '' : ' (F5)'}
-                  </button>
-                  <button className="btn" data-testid="play-quickload" disabled={!hasQuick} onClick={quickLoad}>
-                    <FolderOpen size={15} /> Load{touch ? '' : ' (F9)'}
-                  </button>
+                  {!match && (
+                    <>
+                      <button className="btn" data-testid="play-quicksave" onClick={quickSave}>
+                        <Save size={15} /> Save{touch ? '' : ' (F5)'}
+                      </button>
+                      <button className="btn" data-testid="play-quickload" disabled={!hasQuick} onClick={quickLoad}>
+                        <FolderOpen size={15} /> Load{touch ? '' : ' (F9)'}
+                      </button>
+                    </>
+                  )}
                   <button
                     className="btn"
                     data-testid="play-map"
@@ -792,16 +898,16 @@ export function Session(props: SessionProps) {
                       setMapOpen(true);
                     }}
                   >
-                    <MapIcon size={15} /> Map{touch ? '' : ' (Tab)'}
+                    <MapIcon size={15} /> Map{touch ? '' : match ? ' (M)' : ' (Tab)'}
                   </button>
                 </div>
-                {props.journal.length > 0 && (
+                {props.journal.length > 0 && !match && (
                   <button className="btn" data-testid="play-journal" onClick={() => setJournalOpen(true)}>
                     <BookOpen size={15} /> Journal ({props.journal.length})
                   </button>
                 )}
                 <div className="play-options">
-                  {(test || props.canChooseDifficulty) && (
+                  {(test || props.canChooseDifficulty) && !match && (
                     <div className="play-option column">
                       <span className="play-option-title">
                         <Gauge size={15} /> Difficulty
@@ -834,6 +940,7 @@ export function Session(props: SessionProps) {
                     <span className="play-switch" aria-hidden />
                   </label>
                   <SoundOptions hasMusic={hasMusic} />
+                  <BobOption />
                   <TouchOptions touch={touch} onTouch={setTouch} canChange={canChangeTouch} onLayout={() => setOverlayNow({ kind: 'layout' })} />
                   <KeyboardOptions allowJump={allowJump} />
                   <PresetOptions onPreset={(p) => gameRef.current?.setPreset(p)} />

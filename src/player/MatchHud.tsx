@@ -1,0 +1,232 @@
+/**
+ * What a multiplayer game shows on top of the view: the clock or wave, the
+ * scores, who killed whom, coming back after dying, and the end of the match.
+ */
+import { ArrowRight, RotateCcw, Skull, Swords, Timer, Trophy, Undo2, Users } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { MODE_NAMES, PLAYER_COLORS, TEAM_COLOR, TEAM_NAMES } from '../project/multiplayer';
+import type { MatchStatus, ScoreLine } from '../runtime/match';
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const colorOf = (l: ScoreLine, st: MatchStatus) => PLAYER_COLORS[st.mode === 'team' && l.team >= 0 ? TEAM_COLOR[l.team] : l.color] ?? PLAYER_COLORS[0];
+
+/** Top of the screen: the mode and how it is going. */
+export function MatchStrip({ st, slot }: { st: MatchStatus; slot: number }) {
+  const me = st.scores.find((l) => l.slot === slot);
+  const versus = st.mode === 'deathmatch' || st.mode === 'team';
+  const ranked = [...st.scores].filter((l) => !l.left).sort((a, b) => b.frags - a.frags);
+  const place = me ? ranked.findIndex((l) => l.slot === slot) + 1 : 0;
+  return (
+    <div className="match-strip" data-testid="match-strip">
+      <span className="match-mode">
+        <Swords size={13} /> {MODE_NAMES[st.mode]}
+      </span>
+      {st.timeLeft !== null && (
+        <span className="match-clock" data-testid="match-clock">
+          <Timer size={13} /> {clock(st.timeLeft)}
+        </span>
+      )}
+      {st.mode === 'team' && (
+        <span className="match-teams" data-testid="match-teams">
+          <b style={{ color: PLAYER_COLORS[TEAM_COLOR[0]] }}>
+            {TEAM_NAMES[0]} {st.teamScores[0]}
+          </b>
+          <b style={{ color: PLAYER_COLORS[TEAM_COLOR[1]] }}>
+            {TEAM_NAMES[1]} {st.teamScores[1]}
+          </b>
+        </span>
+      )}
+      {versus && me && (
+        <span className="match-me" data-testid="match-frags">
+          {me.frags} kills · {place}
+          {place === 1 ? 'st' : place === 2 ? 'nd' : place === 3 ? 'rd' : 'th'} of {ranked.length}
+        </span>
+      )}
+      {st.mode === 'horde' && (
+        <span className="match-wave" data-testid="match-wave">
+          {st.phase === 'break' ? (
+            <>
+              {st.wave ? `Wave ${st.wave} beaten · ` : ''}next wave in {st.breakLeft}
+            </>
+          ) : (
+            <>
+              <Skull size={13} /> Wave {st.wave}
+              {st.waves ? ` of ${st.waves}` : ''} · {st.enemiesLeft} left
+            </>
+          )}
+        </span>
+      )}
+      {st.mode === 'coop' && me && <span className="match-me">{me.kills} kills</span>}
+    </div>
+  );
+}
+
+/** Recent kills and match news, top right. */
+export function KillFeed({ lines }: { lines: { id: number; text: string }[] }) {
+  if (!lines.length) return null;
+  return (
+    <ul className="kill-feed" data-testid="kill-feed" aria-live="polite">
+      {lines.map((l) => (
+        <li key={l.id}>{l.text}</li>
+      ))}
+    </ul>
+  );
+}
+
+/** Everyone's score (hold Tab, and at the end). */
+export function Scoreboard({ st, slot }: { st: MatchStatus; slot: number }) {
+  const versus = st.mode === 'deathmatch' || st.mode === 'team';
+  const lines = [...st.scores].sort((a, b) => (versus ? b.frags - a.frags || a.deaths - b.deaths : b.kills - a.kills || a.deaths - b.deaths));
+  const table = (list: ScoreLine[], title?: string, color?: string) => (
+    <table className="score-table">
+      {title && (
+        <caption style={{ color }}>
+          {title} {st.mode === 'team' ? st.teamScores[title === TEAM_NAMES[0] ? 0 : 1] : ''}
+        </caption>
+      )}
+      <thead>
+        <tr>
+          <th>Player</th>
+          {versus ? <th>Kills</th> : <th>Enemies</th>}
+          <th>Deaths</th>
+        </tr>
+      </thead>
+      <tbody>
+        {list.map((l) => (
+          <tr key={l.slot} className={`${l.slot === slot ? 'me' : ''}${l.left ? ' left' : ''}`} data-testid={`score-${l.slot}`}>
+            <td>
+              <span className="score-dot" style={{ background: colorOf(l, st) }} />
+              {l.name}
+              {l.bot && <span className="score-tag">bot</span>}
+              {l.left && <span className="score-tag">left</span>}
+              {l.dead && !l.left && <Skull size={11} className="score-dead" />}
+            </td>
+            <td>{versus ? l.frags : l.kills}</td>
+            <td>{l.deaths}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+  return (
+    <div className="scoreboard" data-testid="scoreboard">
+      <h3>
+        <Users size={15} /> {MODE_NAMES[st.mode]}
+        {st.mode === 'horde' && st.wave > 0 && ` · wave ${st.wave}`}
+      </h3>
+      {st.mode === 'team' ? (
+        <div className="score-teams">
+          {[0, 1].map((t) =>
+            table(
+              lines.filter((l) => l.team === t),
+              TEAM_NAMES[t],
+              PLAYER_COLORS[TEAM_COLOR[t]],
+            ),
+          )}
+        </div>
+      ) : (
+        table(lines)
+      )}
+    </div>
+  );
+}
+
+/** Dead in a multiplayer game: when you come back. */
+export function RespawnNote({
+  st,
+  wait,
+  deadFor,
+  touch,
+  onBack,
+}: {
+  st: MatchStatus | null;
+  wait: number;
+  deadFor: number;
+  touch: boolean;
+  onBack: () => void;
+}) {
+  const left = Math.max(0, Math.ceil(wait - deadFor));
+  const horde = st?.mode === 'horde';
+  const coop = st?.mode === 'coop';
+  return (
+    <div className="play-dead match-dead" data-testid="match-dead">
+      <h2>You were killed</h2>
+      {horde ? (
+        <p>You are out until this wave is beaten. Watch your team!</p>
+      ) : left > 0 ? (
+        <p data-testid="match-respawn-wait">Back in {left}…</p>
+      ) : coop ? (
+        <p>Coming back…</p>
+      ) : (
+        <>
+          <button className="btn btn-primary" data-testid="match-respawn" onClick={onBack}>
+            <RotateCcw size={15} /> Back in
+          </button>
+          {!touch && <p>or press fire</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The match (or a co-op map) is over. */
+export function MatchOver({
+  st,
+  slot,
+  title,
+  onAgain,
+  onNext,
+  nextName,
+  waitNote,
+  exitLabel,
+  onExit,
+}: {
+  st: MatchStatus | null;
+  slot: number;
+  title: string;
+  onAgain: (() => void) | null;
+  onNext: (() => void) | null;
+  nextName: string | null;
+  waitNote: string | null;
+  exitLabel: string;
+  onExit: () => void;
+}) {
+  // A moment before the buttons work, so a held fire button does not press one.
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setArmed(true), 900);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div className="play-menu-wrap">
+      <div className="play-menu play-done match-over" role="dialog" aria-label={title} data-testid="match-over">
+        <Trophy size={26} className="play-done-flag" />
+        <h2>{title}</h2>
+        {st?.result && (
+          <p className="play-done-map" data-testid="match-result">
+            {st.result}
+          </p>
+        )}
+        {st && <Scoreboard st={st} slot={slot} />}
+        {onNext && (
+          <button className="btn btn-primary" data-testid="match-next" disabled={!armed} onClick={onNext}>
+            <ArrowRight size={15} /> {nextName ? `Next map: ${nextName}` : 'Next map'}
+          </button>
+        )}
+        {onAgain && (
+          <button className={`btn${onNext ? '' : ' btn-primary'}`} data-testid="match-again" disabled={!armed} onClick={onAgain}>
+            <RotateCcw size={15} /> Play again
+          </button>
+        )}
+        {waitNote && (
+          <p className="play-option-note" data-testid="match-wait">
+            {waitNote}
+          </p>
+        )}
+        <button className="btn" data-testid="match-exit" onClick={onExit}>
+          <Undo2 size={15} /> {exitLabel}
+        </button>
+      </div>
+    </div>
+  );
+}

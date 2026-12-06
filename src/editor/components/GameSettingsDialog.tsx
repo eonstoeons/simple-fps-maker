@@ -28,8 +28,9 @@ import { SpriteThumb } from './SpriteThumb';
 import { LooksTab, SoundsTab } from './GameMediaTabs';
 import { TouchTab } from './TouchTab';
 import { PowerupsTab } from './PowerupsTab';
+import { MultiplayerTab } from './MultiplayerTab';
 
-type Tab = 'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'sounds' | 'looks' | 'touch';
+type Tab = 'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'sounds' | 'looks' | 'touch' | 'multiplayer';
 
 /** A number box that keeps its text while typing and saves on Enter or leaving it. */
 export function NumBox({
@@ -154,6 +155,7 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
           { value: 'sounds', label: 'Sounds' },
           { value: 'looks', label: 'Looks' },
           { value: 'touch', label: 'Phone controls' },
+          { value: 'multiplayer', label: 'Multiplayer' },
         ]}
         onChange={setTab}
       />
@@ -453,14 +455,59 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
                   max={LIMITS.startAmmo[1]}
                   testId={`gs-player-${a}`}
                   onChange={(v) =>
-                    update(`Change starting ${AMMO_NAMES[a].toLowerCase()}`, (s) => ({ ...s, player: { startAmmo: { ...s.player.startAmmo, [a]: v } } }))
+                    update(`Change starting ${AMMO_NAMES[a].toLowerCase()}`, (s) => ({
+                      ...s,
+                      player: { ...s.player, startAmmo: { ...s.player.startAmmo, [a]: v } },
+                    }))
                   }
                 />
               </label>
             ))}
           </div>
           <p className="muted">Starting health is set per difficulty. Health, weapons and ammo carry over from one map to the next; keys do not.</p>
-          <button className="mini-btn" onClick={() => update('Reset starting ammo', (s) => ({ ...s, player: structuredClone(DEFAULT_PLAYER) }))}>
+          <h4 className="gs-sub">Moving</h4>
+          <div className="gs-grid">
+            <label className="gs-field">
+              <span>Walking speed</span>
+              <NumBox
+                value={settings.player.walkSpeed}
+                min={LIMITS.speed[0]}
+                max={LIMITS.speed[1]}
+                step={0.2}
+                suffix=" cells/s"
+                testId="gs-player-walk"
+                onChange={(v) => update('Change walking speed', (s) => ({ ...s, player: { ...s.player, walkSpeed: v } }))}
+              />
+            </label>
+            <label className="gs-field">
+              <span>Running speed (Shift)</span>
+              <NumBox
+                value={settings.player.runSpeed}
+                min={LIMITS.speed[0]}
+                max={LIMITS.speed[1]}
+                step={0.2}
+                suffix=" cells/s"
+                testId="gs-player-run"
+                onChange={(v) => update('Change running speed', (s) => ({ ...s, player: { ...s.player, runSpeed: v } }))}
+              />
+            </label>
+            <label className="gs-field">
+              <span>Head bob</span>
+              <NumBox
+                value={settings.player.viewBob}
+                min={LIMITS.viewBob[0]}
+                max={LIMITS.viewBob[1]}
+                suffix="%"
+                testId="gs-player-bob"
+                onChange={(v) => update('Change head bob', (s) => ({ ...s, player: { ...s.player, viewBob: v } }))}
+              />
+            </label>
+          </div>
+          <p className="muted">
+            Speeds are in map cells per second (default {DEFAULT_PLAYER.walkSpeed} walking, {DEFAULT_PLAYER.runSpeed} running). Head bob is how much the view
+            rises and falls with each step (0 turns it off); players can also switch it off in their options.
+          </p>
+          <button className="mini-btn" onClick={() => update('Reset player settings', (s) => ({ ...s, player: structuredClone(DEFAULT_PLAYER) }))}>
             <RotateCcw size={13} /> Reset
           </button>
         </div>
@@ -469,6 +516,7 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
       {tab === 'sounds' && <SoundsTab settings={settings} />}
       {tab === 'looks' && <LooksTab settings={settings} />}
       {tab === 'touch' && <TouchTab settings={settings} />}
+      {tab === 'multiplayer' && <MultiplayerTab settings={settings} />}
     </Modal>
   );
 }

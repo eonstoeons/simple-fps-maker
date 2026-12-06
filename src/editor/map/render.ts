@@ -5,9 +5,9 @@
  * shows through faintly where nothing is built, and through openings.
  */
 import { doorAxis } from '../../project/ops';
-import { angleDir, thingInfo } from '../../project/things';
+import { angleDir, isMarker, MARKER_COLORS, thingInfo } from '../../project/things';
 import { getSprite } from '../../assets/builtin';
-import { OPEN, SKY, type Cell, type CellPos, type Floor, type Level, type Rect, type Thing } from '../../project/types';
+import { OPEN, SKY, type Cell, type CellPos, type Floor, type Level, type Rect, type Thing, type ThingType } from '../../project/types';
 import type { Hover } from '../hover';
 import type { Layers, Selection, View } from '../types';
 import type { TextureCache } from './textureCache';
@@ -682,6 +682,8 @@ function drawThing(ctx: CanvasRenderingContext2D, p: DrawParams, t: Thing, selec
     const sprite = getSprite(info.sprite);
     const img = sprite ? p.textures.get(sprite.id) : null;
     if (img && sprite) drawPicture(ctx, img, sprite.box, cx, cy, Math.max(10, z * 0.8));
+  } else if (isMarker(t.type)) {
+    drawMarker(ctx, cx, cy, r, t);
   } else if (t.type !== 'player_start') {
     // The object's own picture, standing on a small shadow, sized to the cell.
     const sprite = getSprite(thingInfo(t.type).sprite);
@@ -730,6 +732,55 @@ function drawThing(ctx: CanvasRenderingContext2D, p: DrawParams, t: Thing, selec
     ctx.stroke();
     ctx.setLineDash([]);
   }
+}
+
+/** A multiplayer start (a coloured disc with an arrow) or a horde entry (a dashed ring with a skull mark). */
+export function drawMarker(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, t: { type: ThingType; angle: number }): void {
+  const color = MARKER_COLORS[t.type] ?? '#ffffff';
+  if (t.type === 'horde_spawn') {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1.5, r / 4);
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(cx, cy - r * 0.12, r * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(cx - r * 0.26, cy + r * 0.12, r * 0.52, r * 0.32);
+    ctx.fillStyle = '#0b0d10';
+    ctx.fillRect(cx - r * 0.26, cy - r * 0.2, r * 0.18, r * 0.16);
+    ctx.fillRect(cx + r * 0.08, cy - r * 0.2, r * 0.18, r * 0.16);
+    return;
+  }
+  const a = (t.angle * Math.PI) / 180;
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.beginPath();
+  ctx.arc(cx + 1, cy + 2, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = color;
+  ctx.strokeStyle = '#0b0d10';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#0b0d10';
+  ctx.beginPath();
+  ctx.moveTo(cx + Math.cos(a) * r * 0.85, cy + Math.sin(a) * r * 0.85);
+  ctx.lineTo(cx + Math.cos(a + 2.4) * r * 0.6, cy + Math.sin(a + 2.4) * r * 0.6);
+  ctx.lineTo(cx + Math.cos(a - 2.4) * r * 0.6, cy + Math.sin(a - 2.4) * r * 0.6);
+  ctx.closePath();
+  ctx.fill();
+  // A small ring inside marks it as a multiplayer start, not the player start.
+  ctx.strokeStyle = '#0b0d10';
+  ctx.lineWidth = Math.max(1, r / 6);
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.62, 0, Math.PI * 2);
+  ctx.stroke();
 }
 
 /** A small coloured dot with a dark edge (e.g. "this switch ends the map"). */

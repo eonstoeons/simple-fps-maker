@@ -11,7 +11,7 @@ import type { AmmoType, EnemyId, KeyColor, ThingType, WeaponId } from './types';
 export type { EnemyId, WeaponId } from './types';
 export { ENEMY_IDS, WEAPON_IDS };
 
-export type LibraryTab = 'weapons' | 'objects' | 'powerups' | 'enemies' | 'decorations' | 'story';
+export type LibraryTab = 'weapons' | 'objects' | 'powerups' | 'enemies' | 'decorations' | 'story' | 'multiplayer';
 
 export interface ThingInfo {
   type: ThingType;
@@ -32,6 +32,28 @@ export interface ThingInfo {
   facing?: boolean;
 }
 
+/** Advanced mode: where players start in each multiplayer mode, and where horde enemies come in. Not seen in the game. */
+export const MARKERS: readonly ThingInfo[] = [
+  {
+    type: 'start_dm',
+    name: 'Deathmatch start',
+    tab: 'multiplayer',
+    sprite: '',
+    facing: true,
+    hint: 'Where players come in, and come back after dying, in deathmatch. Place several, far apart.',
+  },
+  { type: 'start_red', name: 'Red team start', tab: 'multiplayer', sprite: '', facing: true, hint: 'Where the red team starts in team deathmatch.' },
+  { type: 'start_blue', name: 'Blue team start', tab: 'multiplayer', sprite: '', facing: true, hint: 'Where the blue team starts in team deathmatch.' },
+  {
+    type: 'start_coop',
+    name: 'Co-op start',
+    tab: 'multiplayer',
+    sprite: '',
+    facing: true,
+    hint: 'Where the other players start in co-op and horde. The first player uses the player start.',
+  },
+  { type: 'horde_spawn', name: 'Horde entry', tab: 'multiplayer', sprite: '', hint: 'Where horde enemies come in. Place several, out of sight.' },
+];
 export const THINGS: readonly ThingInfo[] = [
   { type: 'player_start', name: 'Player start', tab: null, sprite: '', hint: 'Where the player begins.', facing: true },
   { type: 'weapon_knife', name: 'Knife', tab: 'weapons', sprite: 'pickup_knife', weapon: 'knife', hint: 'Close-range stab. Never runs out.' },
@@ -180,7 +202,18 @@ export const THINGS: readonly ThingInfo[] = [
     sprite: 'artifact_idol',
     hint: 'A special object to look at closely and take. It can open doors like a key.',
   },
+  ...MARKERS,
 ];
+
+/** The colour of each multiplayer marker on the map and in the library. */
+export const MARKER_COLORS: Partial<Record<ThingType, string>> = {
+  start_dm: '#ffd23d',
+  start_red: '#ff4d4d',
+  start_blue: '#3d8bff',
+  start_coop: '#46d98a',
+  horde_spawn: '#c46bff',
+};
+export const isMarker = (type: ThingType): boolean => type in MARKER_COLORS;
 
 const byType = new Map(THINGS.map((t) => [t.type, t]));
 

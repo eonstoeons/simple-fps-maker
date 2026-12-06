@@ -17,6 +17,7 @@ import {
   SlidersHorizontal,
   Star,
   Swords,
+  Users,
   Zap,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -33,7 +34,7 @@ import { ContextMenu, type MenuItem } from './ContextMenu';
 import { CeilingIcon, FloorIcon } from './icons';
 import { TextureThumb, useProjectTextures, type TextureItem } from './TexturePicker';
 import { SpriteThumb } from './SpriteThumb';
-import { PLACEABLE } from '../../project/things';
+import { MARKER_COLORS, PLACEABLE, isMarker } from '../../project/things';
 import type { ThingType } from '../../project/types';
 import { SIGN_TEMPLATES } from '../../project/story';
 import { SignPreview } from './storyControls';
@@ -59,17 +60,21 @@ const TABS: TabInfo[] = [
   { id: 'decorations', label: 'Decorations', icon: <Flower size={18} /> },
   { id: 'story', label: 'Story', icon: <BookOpen size={18} /> },
   { id: 'campaigns', label: 'Episodes & campaigns', icon: <Layers size={18} /> },
+  { id: 'multiplayer', label: 'Multiplayer', icon: <Users size={18} /> },
   { id: 'library', label: 'Asset Library', icon: <Library size={18} /> },
 ];
 
 export function Sidebar() {
   const tab = useEditor((s) => s.panels.sidebarTab);
   const open = useEditor((s) => s.panels.left);
+  const advanced = useEditor((s) => !!s.project?.settings.multiplayer.enabled);
   const info = TABS.find((t) => t.id === tab)!;
+  // The Multiplayer tab is there in Advanced mode only.
+  const tabs = TABS.filter((t) => t.id !== 'multiplayer' || advanced);
   return (
     <aside className={`sidebar${open ? '' : ' collapsed'}`} data-testid="sidebar">
       <div className="side-rail" role="tablist" aria-label="Library">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.id}
             role="tab"
@@ -117,6 +122,20 @@ export function Sidebar() {
                     Game settings
                   </button>
                   .
+                </p>
+              </ThingGrid>
+            )}
+            {tab === 'multiplayer' && (
+              <ThingGrid
+                tab="multiplayer"
+                intro="Where players start in each multiplayer mode, and where horde enemies come in. Click one, then click open floor. They are not seen in the game."
+              >
+                <p className="panel-note">
+                  Co-op players start at the Player Start and the Co-op starts. With no deathmatch or team starts, the game spreads players over the map itself.
+                  Choose which modes a map can be played in (Map properties) and which modes each object appears in (select it).{' '}
+                  <button className="link-btn" data-testid="mp-settings-link" onClick={() => store.openDialog({ kind: 'game-settings', tab: 'multiplayer' })}>
+                    Multiplayer settings
+                  </button>
                 </p>
               </ThingGrid>
             )}
@@ -393,7 +412,42 @@ function TextureGrid({
 
 // ---------------------------------------------------------------- weapons and objects
 
-function ThingGrid({ tab, intro, children }: { tab: 'weapons' | 'objects' | 'powerups' | 'enemies' | 'story'; intro: string; children?: ReactNode }) {
+/** A start or horde entry marker's picture: its colour, and the way it faces. */
+function MarkerPic({ type }: { type: ThingType }) {
+  const color = MARKER_COLORS[type as keyof typeof MARKER_COLORS] ?? '#ffffff';
+  const horde = type === 'horde_spawn';
+  return (
+    <svg width={64} height={64} viewBox="0 0 64 64" aria-hidden>
+      <circle
+        cx={32}
+        cy={32}
+        r={22}
+        fill={horde ? 'none' : color}
+        fillOpacity={0.85}
+        stroke={color}
+        strokeWidth={horde ? 4 : 3}
+        strokeDasharray={horde ? '6 5' : undefined}
+      />
+      {horde ? (
+        <text x={32} y={39} textAnchor="middle" fontSize={20} fill={color}>
+          ☠
+        </text>
+      ) : (
+        <path d="M22 32h16M32 24l9 8-9 8" stroke="#111" strokeWidth={4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      )}
+    </svg>
+  );
+}
+
+function ThingGrid({
+  tab,
+  intro,
+  children,
+}: {
+  tab: 'weapons' | 'objects' | 'powerups' | 'enemies' | 'story' | 'multiplayer';
+  intro: string;
+  children?: ReactNode;
+}) {
   const current = useEditor((s) => s.brush.thing);
   const tool = useEditor((s) => s.tool);
   return (
@@ -422,6 +476,8 @@ function ThingGrid({ tab, intro, children }: { tab: 'weapons' | 'objects' | 'pow
             <span className="thing-card-pic">
               {t.sprite ? (
                 <SpriteThumb id={t.sprite} size={64} />
+              ) : isMarker(t.type) ? (
+                <MarkerPic type={t.type} />
               ) : (
                 <SignPreview style={SIGN_TEMPLATES[0].style} post={t.type === 'sign_post'} image={null} width={64} />
               )}

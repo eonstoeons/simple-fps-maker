@@ -55,6 +55,7 @@ import { readAnyProject } from '../export/game';
 import { ProjectLoadError, ProjectStore, type ProjectSummary } from '../project/storage';
 import { buildTemplateLevel, createProjectFromTemplate, type TemplateId } from '../project/templates';
 import type { AssetMeta, Floor, GameSettings, Level, Project, Thing } from '../project/types';
+import type { MapModes } from '../project/multiplayer';
 import { makePlan, type Campaign, type Episode, type PlayTarget } from '../project/campaign';
 import type { LevelStory, Story } from '../project/story';
 import { dropMissingStoryRefs } from '../project/story';
@@ -1814,6 +1815,16 @@ export class EditorStore {
   }
 
   /** Change the current map's atmosphere (sky, fog, light, rain). */
+  /** Which multiplayer modes the map can be played in. */
+  setMapModes(modes: MapModes): boolean {
+    return this.editLevel('Change the modes this map is in', (l) => {
+      const next = { ...l };
+      if (Object.values(modes).every(Boolean)) delete next.modes;
+      else next.modes = { ...modes };
+      return next;
+    });
+  }
+
   setEnvironment(patch: Partial<Level['environment']>): boolean {
     const label =
       patch.rain !== undefined

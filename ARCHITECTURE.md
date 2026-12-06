@@ -317,7 +317,10 @@ colour, the theme `packs` it belongs to and search `tags`). They are generated b
 `tools/art/textures.py` (see ASSET_LICENSES.md) and inlined into the build.
 
 There are also two sets of pictures, both made by `tools/art/models.py` (Blender, models
-from simple shapes) and `tools/art/sprites.py`:
+from simple shapes) and `tools/art/sprites.py`. The bows and crossbows come from
+`tools/art/bows.py` (models, using models.py as a library) and `tools/art/bow_sprites.py`
+(finishing; it adds its entries to both manifests). `npm run art:models` runs them all in
+order; `-- bows`, `-- crossbows`, `-- arrows` or one id renders only those:
 
 - **Sprites** (`builtin/sprites/`, `sprites.json`): pickups and effects. Each is on a
   64×64 canvas that stands 0.5 map units tall in the game (`SPRITE_UNITS`). `box` gives
@@ -328,7 +331,11 @@ from simple shapes) and `tools/art/sprites.py`:
   as `decoration` things with `props.art` set to their id; `decorationProps(art)` makes
   them solid when the manifest says so.
 - **Weapon pictures** (`builtin/weapons/`, `weapons.json`): each weapon's frames,
-  positioned on a 640×400 screen (`VIEW_BASE`), with the muzzle point of each frame.
+  positioned on a 640×400 screen (`VIEW_BASE`), with the muzzle point of each frame (for a
+  bow or crossbow, the arrow or bolt tip). Aim pictures (`aim`, `aimfire`) also have an
+  `aim` point that the game puts on the crosshair. Bows have `idle, draw1, draw2, fire1,
+  aim`; crossbows `idle, fire1, reload1, reload2, aim, aimfire`. Weapon pickups in
+  `sprites.json` have `packs` and `tags` too.
 
 - **Enemy sheets** (`builtin/enemies/`, `enemies.json`): one sheet per enemy from
   `tools/art/enemies.py`, with walk, attack, pain and death frames from five angles (the
@@ -336,7 +343,8 @@ from simple shapes) and `tools/art/sprites.py`:
 
 `getSprite(id)` and `WEAPON_FRAMES` read them. `textureExists(id)` is what validation uses
 (`setProjectTextures` adds the project's own textures to it). A missing texture draws as a
-magenta checkerboard, never as a crash.
+magenta checkerboard, never as a crash; in the game the renderer also says once in the
+console which picture name it could not find.
 
 ### The user's own pictures (`src/editor/art.ts`, `PixelArtDialog.tsx`)
 

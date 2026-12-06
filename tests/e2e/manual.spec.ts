@@ -492,7 +492,8 @@ test('manual pictures: bows and crossbows, aiming, the flashlight, new enemies, 
     for (const [i, w] of (['longbow', 'recurve', 'crossbow', 'repeater', 'sniper', 'grenade'] as const).entries()) sfm.placeThing(6 + i * 2, 4, `weapon_${w}`);
     for (const [i, e] of (['alien', 'gunner', 'hound', 'bloater'] as const).entries()) {
       const id = sfm.placeThing(16 + (i % 2) * 3, 6 + Math.floor(i / 2) * 4, `enemy_${e}`, { angle: 180 })!;
-      sfm.setThingProps(id, { ambush: true });
+      // Posing for the picture: they stay where they are and do no harm.
+      sfm.setThingProps(id, { ambush: true, speed: 0, damage: 0, aggression: 0 });
     }
     sfm.placeThing(14, 12, 'decoration', { props: { art: 'deco_brazier' } });
     sfm.placeThing(3, 3, 'charger', { angle: 270 });

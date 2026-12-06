@@ -544,7 +544,17 @@ export class Renderer {
     this.applySampling();
   }
 
-  layerOf = (id: string): number => this.layers.get(id) ?? 0;
+  layerOf = (id: string): number => {
+    const n = this.layers.get(id);
+    if (n !== undefined) return n;
+    // Shown as the checkerboard; said once in the console so a missing picture is easy to find.
+    if (!this.missing.has(id)) {
+      this.missing.add(id);
+      console.warn(`Simple FPS Maker: no picture called "${id}"; showing a checkerboard.`);
+    }
+    return 0;
+  };
+  private missing = new Set<string>();
   /** Is there a picture with this id (built-in or the creator's)? */
   hasLayer = (id: string): boolean => this.layers.has(id);
 

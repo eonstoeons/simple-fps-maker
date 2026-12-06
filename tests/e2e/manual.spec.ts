@@ -562,3 +562,66 @@ test('manual pictures: bows and crossbows, aiming, the flashlight, new enemies, 
   });
   await shot(page, 'game-stations');
 });
+
+test('manual pictures: the Animation studio', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Studio Demo', 'empty');
+    sfm.createRoom(2, 2, 18, 10, { roomHeight: 32 });
+    sfm.placePlayerStart(4, 7, 0);
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  await openTab(page, 'library');
+  await page.getByTestId('lib-new-animation').click();
+  await page.getByTestId('st-kind-enemy').click();
+  await shot(page, 'studio-start', page.getByTestId('studio'));
+  // A small walking robot, drawn by script on three layers.
+  await page.evaluate(() => {
+    const st = window.studio;
+    const pic = st.open({ kind: 'enemy', w: 40, h: 48, name: 'Scrap walker' });
+    const walk = pic.animations.find((a) => a.name === 'walk')!.frames;
+    const steps = [-4, -1, 4, 1];
+    const draw = (f: number, swing: number) => {
+      // Legs (bottom layer).
+      st.rect(14 + swing, 32, 17 + swing, 46, '#4a4f57', { frame: f, layer: 0, filled: true });
+      st.rect(22 - swing, 32, 25 - swing, 46, '#3b3f46', { frame: f, layer: 0, filled: true });
+      st.rect(12 + swing, 45, 18 + swing, 47, '#2a2d33', { frame: f, layer: 0, filled: true });
+      st.rect(21 - swing, 45, 27 - swing, 47, '#2a2d33', { frame: f, layer: 0, filled: true });
+      // Body and arms.
+      st.rect(10, 16, 29, 33, '#8a6a3a', { frame: f, layer: 1, filled: true });
+      st.rect(10, 16, 29, 33, '#5a4424', { frame: f, layer: 1 });
+      st.rect(13, 20, 26, 23, '#c9a060', { frame: f, layer: 1, filled: true });
+      st.rect(5, 17 - swing / 2, 9, 30 - swing / 2, '#6e7480', { frame: f, layer: 1, filled: true });
+      st.rect(30, 17 + swing / 2, 34, 30 + swing / 2, '#6e7480', { frame: f, layer: 1, filled: true });
+      // Head and its eye (top layer).
+      st.ellipse(12, 2, 27, 15, '#9aa2ad', { frame: f, layer: 2, filled: true });
+      st.ellipse(12, 2, 27, 15, '#5d636c', { frame: f, layer: 2 });
+      st.rect(15, 7, 24, 10, '#1a1c20', { frame: f, layer: 2, filled: true });
+      st.rect(17 + (swing > 0 ? 2 : 0), 8, 20 + (swing > 0 ? 2 : 0), 9, '#ff4a2a', { frame: f, layer: 2, filled: true });
+    };
+    walk.forEach((f, i) => draw(f, steps[i]));
+    draw(0, 0);
+    st.setAnimation('walk', walk, { fps: 6 });
+    st.select({ animation: 'walk', frame: walk[2], layer: 2 });
+  });
+  await shot(page, 'studio-window', page.getByTestId('studio'));
+  await page.evaluate(async () => {
+    await window.studio.save({ useFor: 'enemy_soldier' });
+    window.studio.close();
+    const id = window.sfm.placeThing(14, 7, 'enemy_soldier', { angle: 180 })!;
+    window.sfm.setThingProps(id, { damage: 0, ambush: true });
+  });
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect(page.getByTestId('play-view')).toBeVisible();
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.holdTime(true);
+    p.teleport(9.5, 7.5);
+    p.face(0);
+    p.simulate({}, 0.9);
+  });
+  await shot(page, 'studio-game');
+});

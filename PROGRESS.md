@@ -2,7 +2,67 @@
 
 Status of each phase against [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Newest first.
 
-## Bows and crossbows, new weapons and enemies, flashlight, aiming, controllers, bigger library (0.9.0). Built, waiting for the owner's review
+## Animation studio: animated sprites drawn inside the app (0.10, first part). Built, waiting for the owner's review
+
+Date: 2026-12-06. On `main` after 0.9.0; the version number changes when 0.10 is released.
+
+The owner asked for an animated sprite editor inside the app: canvas sizes 16–256 and
+custom; pencil, eraser, fill, line, rectangle, ellipse, select and move, picker, mirror,
+undo; palettes; at least 3 layers with show/hide and opacity; frames, a timeline, onion
+skin, a preview, copying frames; enemy sets (idle, walk, attack, hurt, death) from the
+front, side and back with the side mirrored, and an 8-direction choice; weapon sets (idle,
+fire, reload) standing on the bottom of the screen; importing pictures and sheets;
+exporting a sheet with its data, single frames and a big copy; saving and loading studio
+files; a `window.studio` API; the sheet format written down; and a test that draws a
+4-frame walk by script, exports and imports it, and sees it walk in a map.
+
+### What works
+
+- **Asset Library → Animation studio…** (also **Animate…** in the pixel art maker, and
+  right-click → **Open in the Animation studio…** on a sprite). Pick object, enemy or
+  weapon, a size (16, 32, 64, 128, 256 or typed, 4–512) and, for enemies, the views
+  (front; front, side and back; 8 directions). The animations are laid out, empty.
+- Tools: pencil, eraser, fill, line, rectangle, ellipse (outline or filled), select and
+  move, colour picker, mirror drawing, four brush sizes, onion skin, grid, zoom, undo and
+  redo (60 steps). Keys: B E G L R O V I, Ctrl+Z / Ctrl+Y, `,` `.` frames, Space play.
+- Six palettes plus your own colours. Layers (3 to start, up to 16): show/hide, opacity,
+  add, move, merge, delete.
+- Film-strip timeline: animations with their speed and loop, + Animation, add, duplicate,
+  move, copy, paste, mirror, clear and delete frames. The preview plays the animation;
+  a weapon is previewed at the bottom of a game view.
+- Enemies seen from the side use the `-side` animation and are mirrored on the other
+  side; back and diagonal views likewise. Weapons get a reload animation, played over the
+  reload time.
+- Save to the project (layers kept, so it reopens with them) and **Use it for** an enemy,
+  weapon or object. Downloads: sheet + JSON, sheet ×8, frames (zip), studio file
+  (`.sfmsprite`). Open: studio files, sheets with their JSON, plain pictures. Import a
+  picture into a frame as pixel art.
+- Animations not drawn yet are left out of the game's sheet, so an enemy whose attack is
+  not drawn uses its idle or walk frames instead of vanishing. With no death drawing the
+  body disappears when it dies.
+- `window.studio` (docs/STUDIO_API.md) and `sfm.addSheet` / `sfm.setLook` (API version 8).
+  The sheet format is in docs/SPRITE_SHEETS.md. The manual has an Animation studio
+  section with pictures.
+
+### Tested
+
+- Unit tests (`src/studio/doc.test.ts`): drawing, frames and layers, animations following
+  moved frames, sheets in and out, leaving empty animations out, kept layers repaired,
+  view fallbacks.
+- Browser (`tests/e2e/studio.spec.ts`): a 4-frame walk drawn by script, exported, imported
+  with `addSheet`, used for the zombie, reopened in the studio with its pixels, and
+  walking in a map (3+ different frames while chasing); the window with the mouse (draw,
+  line, undo, redo, rectangle, fill, duplicate, animations, layers, the close prompt,
+  save, reopen, downloads, importing a sheet with its JSON); side views mirrored for the
+  other side and a weapon's reload frames.
+
+### Not done yet / limits
+
+- No pressure or smoothing: it is a pixel editor. Selection moves pixels on one layer.
+- Importing a sprite sheet without its JSON guesses square frames; the Import a sprite
+  sheet window is still there to set them by hand.
+
+
 
 Date: 2026-12-06. Version `0.9.0-alpha.prototype`.
 

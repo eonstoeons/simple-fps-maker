@@ -2,7 +2,7 @@
 
 This guide is for scripts and coding agents (such as Codex) that build maps for
 Simple FPS Maker. Everything goes through `window.sfm`, the app's automation API
-(version 7). It uses the same commands and undo history as the mouse. So a script
+(version 8). It uses the same commands and undo history as the mouse. So a script
 cannot make a map the editor can't, and the owner can undo, edit and play
 whatever it builds.
 
@@ -216,6 +216,23 @@ sfm.setGameSettings({
   },
 });
 ```
+
+### Animated sprites and looks (version 8)
+
+Draw animations with `window.studio` (see [STUDIO_API.md](STUDIO_API.md)), or
+bring a finished sprite sheet (format: [SPRITE_SHEETS.md](SPRITE_SHEETS.md)):
+
+```js
+const id = await sfm.addSheet('Stomper', pngDataUrl, {
+  frameW: 32, frameH: 48,
+  animations: [{ name: 'idle', frames: [0], fps: 4, loop: true }, { name: 'walk', frames: [1, 2, 3, 4], fps: 8, loop: true }],
+});
+sfm.setLook('enemy_zombie', id);   // every zombie uses it; null goes back to the built-in look
+```
+
+Looks: `enemy_<id>` for enemies, `hand_<weapon>` for weapons in hand, and
+object types such as `weapon_shotgun` for things lying on the floor
+(`studio.looks()` lists them all with the animations each uses).
 
 ### Checking and play-testing
 

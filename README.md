@@ -82,7 +82,7 @@ screen opens them again.
 | Draw your own textures and decorations | **Asset Library** tab (or "Draw one" under the textures, "Draw a sprite" in **Decorations**). Import a picture to turn it into pixel art; download any picture as PNG |
 | Built-in props | **Decorations** tab: barrels, crates, lamps, trees, desks and more. Click one, then click the floor |
 | Your own sounds and music | **Asset Library** → **Import sounds** (WAV, MP3, OGG) or **Record**. Use one as a map's music (Atmosphere), or in place of a game sound (Game settings → Sounds) |
-| Animated sprites | **Asset Library** → **Import a sprite sheet**: set the frame size, click frames in order, name the animations. Use them as decorations, or for enemies, weapons in hand and pickups (Game settings → Looks) |
+| Animated sprites | **Asset Library** → **Animation studio…**: draw enemies (walk, attack, pain, death, seen from the front, side and back), weapons in hand (fire, reload) and objects frame by frame, with layers, onion skin and a preview; **Use it for** puts them in the game. Or **Import a sprite sheet** made elsewhere. Use them as decorations, or for enemies, weapons in hand and pickups (Game settings → Looks) |
 | A texture in other colours, turned or bigger | Right-click any texture → **Make an adjusted copy…** |
 | Favourites, collections, search, copying | Right-click a texture or prop to make it a favourite (shown first) or put it in a named collection; both are kept for every project. Each tab has a search box and a **Show** choice. **Copy from another project…** in the Asset Library |
 | Signs, notes, computers, artifacts | **Story** tab: place a wall sign, a sign on a post, a document, a wall computer, a console or an artifact. Select it to set its words or choose which document it shows |
@@ -163,6 +163,8 @@ Start with [ARCHITECTURE.md](ARCHITECTURE.md) for how the code fits together, th
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Modules, data model, floors and the space model, the game, storage, automation API, plans for Android and online play |
 | [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) | The phases, their status and what each one delivers |
 | [docs/MAP_SCRIPTING.md](docs/MAP_SCRIPTING.md) | Building maps with a script or a coding agent (`window.sfm`) |
+| [docs/STUDIO_API.md](docs/STUDIO_API.md) | Drawing animated sprites with a script (`window.studio`) |
+| [docs/SPRITE_SHEETS.md](docs/SPRITE_SHEETS.md) | The exact sprite sheet format: the picture and its description |
 | [AGENTS.md](AGENTS.md) | Short rules for coding agents working in this repository |
 | [PROGRESS.md](PROGRESS.md) | What is done, what was tested, what remains, known limits |
 | [TESTING.md](TESTING.md) | How to run the tests and what they cover |

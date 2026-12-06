@@ -84,7 +84,17 @@ const animLabel = (name: string) => {
   return m ? `${m[1]} · ${VIEW_NAMES[m[2] as D.StudioView]}` : name;
 };
 
-const VIEW_MAX = 480;
+/** The drawing's biggest size on screen: smaller on short screens, so the timeline stays in view. */
+function useViewMax(): number {
+  const pick = () => Math.max(200, Math.min(480, window.innerHeight - 470));
+  const [n, setN] = useState(pick);
+  useEffect(() => {
+    const on = () => setN(pick());
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  return n;
+}
 const ZOOMS = [0.5, 0.75, 1, 1.5, 2, 3];
 
 /** Frames copied with Copy frame, for Paste frame. */
@@ -109,7 +119,8 @@ const fail = (e: unknown) => store.log('error', e instanceof Error ? e.message :
 // ---------------------------------------------------------------- the start page
 
 function StartPage() {
-  const sprites = useEditor((s) => s.project?.assets.filter((a) => a.kind === 'sprite') ?? []);
+  const assets = useEditor((s) => s.project?.assets);
+  const sprites = useMemo(() => (assets ?? []).filter((a) => a.kind === 'sprite'), [assets]);
   const [kind, setKind] = useState<D.StudioKind>('enemy');
   const [w, setW] = useState(64);
   const [h, setH] = useState(64);
@@ -120,7 +131,10 @@ function StartPage() {
     setW(def.w);
     setH(def.h);
   };
-  const begin = () => openStudio(D.newDoc({ kind, w, h, views: kind === 'enemy' ? views : 'one', name: kind === 'enemy' ? 'My enemy' : kind === 'weapon' ? 'My weapon' : 'My animation' }));
+  const begin = () =>
+    openStudio(
+      D.newDoc({ kind, w, h, views: kind === 'enemy' ? views : 'one', name: kind === 'enemy' ? 'My enemy' : kind === 'weapon' ? 'My weapon' : 'My animation' }),
+    );
   const square = (D.STUDIO_SIZES as readonly number[]).includes(w) && w === h ? w : null;
   const num = (v: string) => Math.max(D.STUDIO_LIMITS.minSize, Math.min(D.STUDIO_LIMITS.maxSize, Math.round(Number(v) || 0)));
   return (
@@ -155,9 +169,27 @@ function StartPage() {
             }}
           />
           <div className="st-wh">
-            <input className="text-input" type="number" aria-label="Width" data-testid="st-w" value={w} min={4} max={512} onChange={(e) => setW(num(e.target.value))} />
+            <input
+              className="text-input"
+              type="number"
+              aria-label="Width"
+              data-testid="st-w"
+              value={w}
+              min={4}
+              max={512}
+              onChange={(e) => setW(num(e.target.value))}
+            />
             <span>×</span>
-            <input className="text-input" type="number" aria-label="Height" data-testid="st-h" value={h} min={4} max={512} onChange={(e) => setH(num(e.target.value))} />
+            <input
+              className="text-input"
+              type="number"
+              aria-label="Height"
+              data-testid="st-h"
+              value={h}
+              min={4}
+              max={512}
+              onChange={(e) => setH(num(e.target.value))}
+            />
           </div>
         </div>
         {kind === 'enemy' && (
@@ -238,7 +270,13 @@ export function StudioDialog() {
     store.closeDialog();
   };
   return (
-    <Modal title={d ? `Animation studio · ${d.name}` : 'Animation studio'} onClose={close} wide testId="studio" footer={d ? <Footer closing={closing} setClosing={setClosing} close={close} /> : undefined}>
+    <Modal
+      title={d ? `Animation studio · ${d.name}` : 'Animation studio'}
+      onClose={close}
+      wide
+      testId="studio"
+      footer={d ? <Footer closing={closing} setClosing={setClosing} close={close} /> : undefined}
+    >
       {d ? <Workbench /> : <StartPage />}
     </Modal>
   );
@@ -308,7 +346,12 @@ function Footer({ closing, setClosing, close }: { closing: boolean; setClosing: 
         >
           <Download size={13} /> Sheet + data
         </button>
-        <button className="btn btn-small" data-testid="st-dl-big" data-tip="The sheet 8 times bigger, with sharp pixels" onClick={() => downloadCanvas(sheetCanvas(d).canvas, base, 8)}>
+        <button
+          className="btn btn-small"
+          data-testid="st-dl-big"
+          data-tip="The sheet 8 times bigger, with sharp pixels"
+          onClick={() => downloadCanvas(sheetCanvas(d).canvas, base, 8)}
+        >
           <Download size={13} /> Sheet ×8
         </button>
         <button
@@ -332,11 +375,14 @@ function Footer({ closing, setClosing, close }: { closing: boolean; setClosing: 
           data-testid="st-open-file"
           data-tip="Open a studio file, or a sheet PNG with its .json, in place of this drawing"
           onClick={() =>
-            pickFiles('.sfmsprite,.json,image/png,image/webp,image/gif', true, (f) =>
-              void readChosen(f).then((doc) => {
-                if (studio.dirty) store.log('info', `Opened "${doc.name}". The drawing before it was not saved.`, true);
-                openStudio(doc);
-              }, fail),
+            pickFiles(
+              '.sfmsprite,.json,image/png,image/webp,image/gif',
+              true,
+              (f) =>
+                void readChosen(f).then((doc) => {
+                  if (studio.dirty) store.log('info', `Opened "${doc.name}". The drawing before it was not saved.`, true);
+                  openStudio(doc);
+                }, fail),
             )
           }
         >
@@ -347,7 +393,7 @@ function Footer({ closing, setClosing, close }: { closing: boolean; setClosing: 
       <label className="st-usefor">
         <span>Use it for</span>
         <select className="text-input" data-testid="st-use-for" value={useFor} onChange={(e) => setUseFor(e.target.value as LookId | '')}>
-          <option value="">Nothing yet (place it as a decoration)</option>
+          <option value="">Nothing yet</option>
           {LOOKS.filter((l) => l.group === group).map((l) => (
             <option key={l.id} value={l.id}>
               {l.name}
@@ -403,7 +449,8 @@ function Workbench() {
   useEffect(() => setSize({ w: d.w, h: d.h }), [d.w, d.h]);
   useEffect(() => setSel(null), [s.frame, s.layer, d]);
 
-  const fit = Math.min(VIEW_MAX / d.w, VIEW_MAX / d.h);
+  const viewMax = useViewMax();
+  const fit = Math.min(viewMax / d.w, viewMax / d.h);
   const scale = (fit >= 1 ? Math.floor(fit) : fit) * zoom;
   const cssW = Math.round(d.w * scale);
   const cssH = Math.round(d.h * scale);
@@ -433,7 +480,11 @@ function Workbench() {
     return out;
   };
   const shape = (x0: number, y0: number, x1: number, y1: number): Point[] =>
-    tool === 'line' ? expand(linePoints(x0, y0, x1, y1)) : tool === 'rect' ? expand(rectPoints(x0, y0, x1, y1, filled)) : expand(ellipsePoints(x0, y0, x1, y1, filled));
+    tool === 'line'
+      ? expand(linePoints(x0, y0, x1, y1))
+      : tool === 'rect'
+        ? expand(rectPoints(x0, y0, x1, y1, filled))
+        : expand(ellipsePoints(x0, y0, x1, y1, filled));
 
   const cellOf = (e: React.PointerEvent) => {
     const r = view.current!.getBoundingClientRect();
@@ -857,10 +908,44 @@ function Workbench() {
           </button>
         ))}
         <span className="pa-sep" />
-        <button className={`pa-tool${mirror ? ' on' : ''}`} aria-pressed={mirror} data-tip="Mirror: draw both halves at once (M)" data-testid="st-mirror" onClick={() => setMirror((m) => !m)}>
+        {[1, 2, 3, 4].map((n) => (
+          <button
+            key={n}
+            className={`pa-tool st-brush${brush === n ? ' on' : ''}`}
+            aria-pressed={brush === n}
+            data-tip={`Brush ${n} pixel${n > 1 ? 's' : ''} wide`}
+            data-testid={`st-brush-${n}`}
+            onClick={() => setBrush(n)}
+          >
+            <i style={{ width: 2 + n * 3, height: 2 + n * 3 }} />
+          </button>
+        ))}
+        <button
+          className={`pa-tool${filled ? ' on' : ''}`}
+          aria-pressed={filled}
+          data-tip="Filled rectangles and ellipses"
+          data-testid="st-filled"
+          onClick={() => setFilled((f) => !f)}
+        >
+          <Square size={17} fill="currentColor" />
+        </button>
+        <span className="pa-sep" />
+        <button
+          className={`pa-tool${mirror ? ' on' : ''}`}
+          aria-pressed={mirror}
+          data-tip="Mirror: draw both halves at once (M)"
+          data-testid="st-mirror"
+          onClick={() => setMirror((m) => !m)}
+        >
           <SquareSplitHorizontal size={17} />
         </button>
-        <button className={`pa-tool${onion ? ' on' : ''}`} aria-pressed={onion} data-tip="Onion skin: see the frames before and after, faintly" data-testid="st-onion" onClick={() => setOnion((o) => !o)}>
+        <button
+          className={`pa-tool${onion ? ' on' : ''}`}
+          aria-pressed={onion}
+          data-tip="Onion skin: see the frames before and after, faintly"
+          data-testid="st-onion"
+          onClick={() => setOnion((o) => !o)}
+        >
           <Layers size={17} />
         </button>
         <button className={`pa-tool${grid ? ' on' : ''}`} aria-pressed={grid} data-tip="Show the pixel grid" onClick={() => setGrid((g) => !g)}>
@@ -873,7 +958,12 @@ function Workbench() {
         <button className="pa-tool" data-tip="Redo (Ctrl+Y)" data-testid="st-redo" disabled={!s.canRedo} onClick={() => studio.redo()}>
           <Redo2 size={17} />
         </button>
-        <button className="pa-tool" data-tip="Zoom in" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)])}>
+        <button
+          className="pa-tool"
+          data-tip="Zoom in"
+          disabled={zoom >= ZOOMS[ZOOMS.length - 1]}
+          onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)])}
+        >
           <ZoomIn size={17} />
         </button>
         <button className="pa-tool" data-tip="Zoom out" disabled={zoom <= ZOOMS[0]} onClick={() => setZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])}>
@@ -882,7 +972,7 @@ function Workbench() {
       </div>
 
       <div className="st-stage">
-        <div className="st-canvas-wrap" style={{ maxWidth: VIEW_MAX + 40, maxHeight: VIEW_MAX + 40 }}>
+        <div className="st-canvas-wrap" style={{ maxHeight: viewMax + 40 }}>
           <canvas
             ref={view}
             className={`pa-canvas st-canvas tool-${tool}`}
@@ -923,7 +1013,13 @@ function Workbench() {
           <div className="pa-color-row">
             <input type="color" value={color} data-testid="st-color" onChange={(e) => choose(e.target.value)} aria-label="Choose any colour" />
             <code>{color}</code>
-            <select className="text-input st-palette-pick" value={paletteId} aria-label="Colour set" data-testid="st-palette" onChange={(e) => setPaletteId(e.target.value)}>
+            <select
+              className="text-input st-palette-pick"
+              value={paletteId}
+              aria-label="Colour set"
+              data-testid="st-palette"
+              onChange={(e) => setPaletteId(e.target.value)}
+            >
               {PALETTES.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -954,7 +1050,14 @@ function Workbench() {
             {recent
               .filter((c) => !d.palette.includes(c))
               .map((c) => (
-                <button key={`r${c}`} className={`pa-swatch faint${c === color ? ' on' : ''}`} style={{ background: c }} aria-label={c} data-tip="Used lately" onClick={() => choose(c)} />
+                <button
+                  key={`r${c}`}
+                  className={`pa-swatch faint${c === color ? ' on' : ''}`}
+                  style={{ background: c }}
+                  aria-label={c}
+                  data-tip="Used lately"
+                  onClick={() => choose(c)}
+                />
               ))}
             <button
               className="pa-swatch st-keep"
@@ -967,18 +1070,6 @@ function Workbench() {
             </button>
           </div>
         </div>
-        <div className="st-row">
-          <div className="pa-field">
-            <span>Brush</span>
-            <Segmented value={brush} testId="st-brush" options={[1, 2, 3, 4].map((n) => ({ value: n, label: `${n}` }))} onChange={setBrush} />
-          </div>
-          {(tool === 'rect' || tool === 'ellipse') && (
-            <label className="st-check">
-              <input type="checkbox" checked={filled} data-testid="st-filled" onChange={(e) => setFilled(e.target.checked)} /> Filled
-            </label>
-          )}
-        </div>
-
         <div className="pa-field">
           <span>Layers</span>
           <ul className="st-layers" data-testid="st-layers">
@@ -1015,19 +1106,49 @@ function Workbench() {
               ))}
           </ul>
           <div className="st-layer-tools">
-            <button className="icon-btn" data-tip="New layer" data-testid="st-layer-add" disabled={d.layers.length >= D.STUDIO_LIMITS.maxLayers} onClick={() => layerOp((doc) => (studio.layer = D.addLayer(doc, undefined, s.layer + 1)))}>
+            <button
+              className="icon-btn"
+              data-tip="New layer"
+              data-testid="st-layer-add"
+              disabled={d.layers.length >= D.STUDIO_LIMITS.maxLayers}
+              onClick={() => layerOp((doc) => (studio.layer = D.addLayer(doc, undefined, s.layer + 1)))}
+            >
               <Plus size={14} />
             </button>
-            <button className="icon-btn" data-tip="Move the layer up" data-testid="st-layer-up" disabled={s.layer >= d.layers.length - 1} onClick={() => layerOp((doc) => (D.moveLayer(doc, s.layer, s.layer + 1), (studio.layer = s.layer + 1)))}>
+            <button
+              className="icon-btn"
+              data-tip="Move the layer up"
+              data-testid="st-layer-up"
+              disabled={s.layer >= d.layers.length - 1}
+              onClick={() => layerOp((doc) => (D.moveLayer(doc, s.layer, s.layer + 1), (studio.layer = s.layer + 1)))}
+            >
               <ArrowUp size={14} />
             </button>
-            <button className="icon-btn" data-tip="Move the layer down" data-testid="st-layer-down" disabled={s.layer <= 0} onClick={() => layerOp((doc) => (D.moveLayer(doc, s.layer, s.layer - 1), (studio.layer = s.layer - 1)))}>
+            <button
+              className="icon-btn"
+              data-tip="Move the layer down"
+              data-testid="st-layer-down"
+              disabled={s.layer <= 0}
+              onClick={() => layerOp((doc) => (D.moveLayer(doc, s.layer, s.layer - 1), (studio.layer = s.layer - 1)))}
+            >
               <ArrowDown size={14} />
             </button>
-            <button className="icon-btn" data-tip="Merge into the layer below" data-testid="st-layer-merge" disabled={s.layer <= 0} onClick={() => layerOp((doc) => (D.mergeDown(doc, s.layer), (studio.layer = s.layer - 1)))}>
+            <button
+              className="icon-btn"
+              data-tip="Merge into the layer below"
+              data-testid="st-layer-merge"
+              disabled={s.layer <= 0}
+              onClick={() => layerOp((doc) => (D.mergeDown(doc, s.layer), (studio.layer = s.layer - 1)))}
+            >
               <Merge size={14} />
             </button>
-            <button className="icon-btn" data-tip="Delete the layer" data-testid="st-layer-del" disabled={d.layers.length <= 1} onClick={() => layerOp((doc) => D.deleteLayer(doc, s.layer))}>
+            <button
+              className="icon-btn"
+              data-tip="Delete the layer"
+              data-testid="st-layer-del"
+              disabled={d.layers.length <= 1}
+              onClick={() => layerOp((doc) => D.deleteLayer(doc, s.layer))}
+            >
               <Trash2 size={14} />
             </button>
             <label className="st-opacity" data-tip="How solid this layer is">
@@ -1049,17 +1170,31 @@ function Workbench() {
           </div>
         </div>
 
-        <div className="st-row">
-          <div className="pa-field">
-            <span>Preview</span>
-            <canvas ref={preview} className="st-preview" width={d.kind === 'weapon' ? 192 : 144} height={d.kind === 'weapon' ? 120 : 144} data-testid="st-preview" />
-          </div>
-          <div className="pa-field st-more">
-            <span>Size</span>
+        <div className="pa-field">
+          <span>Size</span>
+          <div className="st-size-row">
             <div className="st-wh">
-              <input className="text-input" type="number" aria-label="Width" data-testid="st-resize-w" min={4} max={512} value={size.w} onChange={(e) => setSize({ ...size, w: Number(e.target.value) || 4 })} />
+              <input
+                className="text-input"
+                type="number"
+                aria-label="Width"
+                data-testid="st-resize-w"
+                min={4}
+                max={512}
+                value={size.w}
+                onChange={(e) => setSize({ ...size, w: Number(e.target.value) || 4 })}
+              />
               <span>×</span>
-              <input className="text-input" type="number" aria-label="Height" data-testid="st-resize-h" min={4} max={512} value={size.h} onChange={(e) => setSize({ ...size, h: Number(e.target.value) || 4 })} />
+              <input
+                className="text-input"
+                type="number"
+                aria-label="Height"
+                data-testid="st-resize-h"
+                min={4}
+                max={512}
+                value={size.h}
+                onChange={(e) => setSize({ ...size, h: Number(e.target.value) || 4 })}
+              />
             </div>
             <button
               className="btn btn-small"
@@ -1068,127 +1203,187 @@ function Workbench() {
               data-tip="The drawing keeps its size, centred and standing on the bottom edge"
               onClick={() => studio.change((doc) => D.resizeDoc(doc, size.w, size.h))}
             >
-              Change size
+              Change
             </button>
-            <button className="btn btn-small" data-testid="st-import-image" data-tip="Turn a picture into pixel art in this frame and layer" onClick={importImage}>
-              <ImageUp size={13} /> Picture into frame…
+            <button
+              className="btn btn-small"
+              data-testid="st-import-image"
+              data-tip="Turn a picture into pixel art in this frame and layer"
+              onClick={importImage}
+            >
+              <ImageUp size={13} /> Picture…
             </button>
           </div>
         </div>
       </div>
 
       <div className="st-timeline" data-testid="st-timeline">
-        <div className="st-tl-head">
-          <button className="icon-btn" aria-label={playing ? 'Pause' : 'Play'} data-tip="Play or pause the preview (Space)" data-testid="st-play" onClick={() => setPlaying((p) => !p)}>
-            {playing ? <Pause size={15} /> : <Play size={15} />}
-          </button>
-          <select className="text-input st-anim" value={s.anim ?? ''} data-testid="st-anim" aria-label="Animation" onChange={(e) => studio.select({ anim: e.target.value || null })}>
-            {d.animations.map((a) => (
-              <option key={a.name} value={a.name}>
-                {animLabel(a.name)} ({a.frames.length})
-              </option>
-            ))}
-            <option value="">Every frame ({d.frameCount})</option>
-          </select>
-          {anim && (
-            <>
-              <label className="st-fps">
+        <canvas
+          ref={preview}
+          className="st-preview"
+          width={d.kind === 'weapon' ? 176 : 132}
+          height={d.kind === 'weapon' ? 110 : 132}
+          data-testid="st-preview"
+        />
+        <div className="st-tl-main">
+          <div className="st-tl-head">
+            <button
+              className="icon-btn"
+              aria-label={playing ? 'Pause' : 'Play'}
+              data-tip="Play or pause the preview (Space)"
+              data-testid="st-play"
+              onClick={() => setPlaying((p) => !p)}
+            >
+              {playing ? <Pause size={15} /> : <Play size={15} />}
+            </button>
+            <select
+              className="text-input st-anim"
+              value={s.anim ?? ''}
+              data-testid="st-anim"
+              aria-label="Animation"
+              onChange={(e) => studio.select({ anim: e.target.value || null })}
+            >
+              {d.animations.map((a) => (
+                <option key={a.name} value={a.name}>
+                  {animLabel(a.name)} ({a.frames.length})
+                </option>
+              ))}
+              <option value="">Every frame ({d.frameCount})</option>
+            </select>
+            {anim && (
+              <>
+                <label className="st-fps">
+                  <input
+                    className="text-input"
+                    type="number"
+                    min={1}
+                    max={30}
+                    value={anim.fps}
+                    data-testid="st-fps"
+                    aria-label="Frames a second"
+                    onChange={(e) => studio.change((doc) => D.setAnimation(doc, anim.name, anim.frames, { fps: Number(e.target.value) || 1 }))}
+                  />
+                  <span>a second</span>
+                </label>
+                <label className="st-check">
+                  <input
+                    type="checkbox"
+                    checked={anim.loop}
+                    data-testid="st-loop"
+                    onChange={(e) => studio.change((doc) => D.setAnimation(doc, anim.name, anim.frames, { loop: e.target.checked }))}
+                  />{' '}
+                  Loops
+                </label>
+                <button
+                  className="icon-btn"
+                  data-tip="Delete this animation (its frames stay, under Every frame)"
+                  data-testid="st-anim-del"
+                  onClick={() => studio.change((doc) => D.deleteAnimation(doc, anim.name))}
+                >
+                  <Minus size={14} />
+                </button>
+              </>
+            )}
+            {newAnim === null ? (
+              <button className="btn btn-small" data-testid="st-anim-add" onClick={() => setNewAnim('')}>
+                <Plus size={13} /> Animation
+              </button>
+            ) : (
+              <form
+                className="st-anim-new"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  addAnimation(newAnim);
+                }}
+              >
                 <input
                   className="text-input"
-                  type="number"
-                  min={1}
-                  max={30}
-                  value={anim.fps}
-                  data-testid="st-fps"
-                  aria-label="Frames a second"
-                  onChange={(e) => studio.change((doc) => D.setAnimation(doc, anim.name, anim.frames, { fps: Number(e.target.value) || 1 }))}
+                  list="st-anim-names"
+                  autoFocus
+                  placeholder="walk-side"
+                  value={newAnim}
+                  data-testid="st-anim-name"
+                  onChange={(e) => setNewAnim(e.target.value)}
+                  onBlur={() => !newAnim && setNewAnim(null)}
                 />
-                <span>a second</span>
-              </label>
-              <label className="st-check">
-                <input type="checkbox" checked={anim.loop} data-testid="st-loop" onChange={(e) => studio.change((doc) => D.setAnimation(doc, anim.name, anim.frames, { loop: e.target.checked }))} /> Loops
-              </label>
+                <datalist id="st-anim-names">
+                  {animSuggestions.map((n) => (
+                    <option key={n} value={n} />
+                  ))}
+                </datalist>
+                <button className="btn btn-small" type="submit" data-testid="st-anim-ok">
+                  Add
+                </button>
+              </form>
+            )}
+            <span className="grow" />
+            <div className="st-frame-tools">
+              <button className="icon-btn" data-tip="New empty frame after this one" data-testid="st-frame-add" onClick={() => addFrame(false)}>
+                <Plus size={14} />
+              </button>
+              <button className="icon-btn" data-tip="Duplicate this frame" data-testid="st-frame-dup" onClick={() => addFrame(true)}>
+                <CopyPlus size={14} />
+              </button>
+              <button className="icon-btn" data-tip="Move the frame earlier" data-testid="st-frame-left" disabled={pos <= 0} onClick={() => moveFrame(-1)}>
+                <ArrowLeft size={14} />
+              </button>
               <button
                 className="icon-btn"
-                data-tip="Delete this animation (its frames stay, under Every frame)"
-                data-testid="st-anim-del"
-                onClick={() => studio.change((doc) => D.deleteAnimation(doc, anim.name))}
+                data-tip="Move the frame later"
+                data-testid="st-frame-right"
+                disabled={pos < 0 || pos >= shown.length - 1}
+                onClick={() => moveFrame(1)}
               >
-                <Minus size={14} />
+                <ArrowRight size={14} />
               </button>
-            </>
-          )}
-          {newAnim === null ? (
-            <button className="btn btn-small" data-testid="st-anim-add" onClick={() => setNewAnim('')}>
-              <Plus size={13} /> Animation
-            </button>
-          ) : (
-            <form
-              className="st-anim-new"
-              onSubmit={(e) => {
-                e.preventDefault();
-                addAnimation(newAnim);
-              }}
-            >
-              <input
-                className="text-input"
-                list="st-anim-names"
-                autoFocus
-                placeholder="walk-side"
-                value={newAnim}
-                data-testid="st-anim-name"
-                onChange={(e) => setNewAnim(e.target.value)}
-                onBlur={() => !newAnim && setNewAnim(null)}
-              />
-              <datalist id="st-anim-names">
-                {animSuggestions.map((n) => (
-                  <option key={n} value={n} />
-                ))}
-              </datalist>
-              <button className="btn btn-small" type="submit" data-testid="st-anim-ok">
-                Add
+              <button className="icon-btn" data-tip="Copy this frame (Ctrl+C)" data-testid="st-frame-copy" onClick={copyFrame}>
+                <Copy size={14} />
               </button>
-            </form>
-          )}
-          <span className="grow" />
-          <div className="st-frame-tools">
-            <button className="icon-btn" data-tip="New empty frame after this one" data-testid="st-frame-add" onClick={() => addFrame(false)}>
-              <Plus size={14} />
-            </button>
-            <button className="icon-btn" data-tip="Duplicate this frame" data-testid="st-frame-dup" onClick={() => addFrame(true)}>
-              <CopyPlus size={14} />
-            </button>
-            <button className="icon-btn" data-tip="Move the frame earlier" data-testid="st-frame-left" disabled={pos <= 0} onClick={() => moveFrame(-1)}>
-              <ArrowLeft size={14} />
-            </button>
-            <button className="icon-btn" data-tip="Move the frame later" data-testid="st-frame-right" disabled={pos < 0 || pos >= shown.length - 1} onClick={() => moveFrame(1)}>
-              <ArrowRight size={14} />
-            </button>
-            <button className="icon-btn" data-tip="Copy this frame (Ctrl+C)" data-testid="st-frame-copy" onClick={copyFrame}>
-              <Copy size={14} />
-            </button>
-            <button className="icon-btn" data-tip="Paste the copied frame over this one (Ctrl+V)" data-testid="st-frame-paste" disabled={!frameClip} onClick={pasteFrame}>
-              <ClipboardPaste size={14} />
-            </button>
-            <button className="icon-btn" data-tip="Mirror this frame left to right (every layer)" data-testid="st-frame-mirror" onClick={() => studio.change((doc) => D.mirror(doc, -1, s.frame))}>
-              <FlipHorizontal2 size={14} />
-            </button>
-            <button className="icon-btn" data-tip="Clear this layer in this frame" data-testid="st-frame-clear" onClick={() => studio.change((doc) => D.clearFrame(doc, s.layer, s.frame))}>
-              <Trash size={14} />
-            </button>
-            <button className="icon-btn danger" data-tip="Delete this frame" data-testid="st-frame-del" disabled={d.frameCount <= 1} onClick={deleteFrame}>
-              <Trash2 size={14} />
-            </button>
+              <button
+                className="icon-btn"
+                data-tip="Paste the copied frame over this one (Ctrl+V)"
+                data-testid="st-frame-paste"
+                disabled={!frameClip}
+                onClick={pasteFrame}
+              >
+                <ClipboardPaste size={14} />
+              </button>
+              <button
+                className="icon-btn"
+                data-tip="Mirror this frame left to right (every layer)"
+                data-testid="st-frame-mirror"
+                onClick={() => studio.change((doc) => D.mirror(doc, -1, s.frame))}
+              >
+                <FlipHorizontal2 size={14} />
+              </button>
+              <button
+                className="icon-btn"
+                data-tip="Clear this layer in this frame"
+                data-testid="st-frame-clear"
+                onClick={() => studio.change((doc) => D.clearFrame(doc, s.layer, s.frame))}
+              >
+                <Trash size={14} />
+              </button>
+              <button className="icon-btn danger" data-tip="Delete this frame" data-testid="st-frame-del" disabled={d.frameCount <= 1} onClick={deleteFrame}>
+                <Trash2 size={14} />
+              </button>
+            </div>
           </div>
-        </div>
-        <div className="st-strip" data-testid="st-frames">
-          {shown.map((f, i) => (
-            <button key={`${i}-${f}`} className={`st-frame${f === s.frame ? ' on' : ''}`} data-testid={`st-frame-${f}`} onClick={() => goFrame(f)} data-tip={`Frame ${f + 1} (, and . step)`}>
-              <FrameThumb doc={d} frame={f} stamp={f === s.frame ? s.version : thumbStamp.current} size={52} />
-              <span>{i + 1}</span>
-            </button>
-          ))}
-          {!shown.length && <p className="muted small">This animation has no frames: add one with +.</p>}
+          <div className="st-strip" data-testid="st-frames">
+            {shown.map((f, i) => (
+              <button
+                key={`${i}-${f}`}
+                className={`st-frame${f === s.frame ? ' on' : ''}`}
+                data-testid={`st-frame-${f}`}
+                onClick={() => goFrame(f)}
+                data-tip={`Frame ${f + 1} (, and . step)`}
+              >
+                <FrameThumb doc={d} frame={f} stamp={f === s.frame ? s.version : thumbStamp.current} size={52} />
+                <span>{i + 1}</span>
+              </button>
+            ))}
+            {!shown.length && <p className="muted small">This animation has no frames: add one with +.</p>}
+          </div>
         </div>
       </div>
     </div>

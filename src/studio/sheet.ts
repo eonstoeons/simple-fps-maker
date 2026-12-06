@@ -20,21 +20,27 @@ export interface SheetPixels {
   sheet: SpriteSheet;
 }
 
-/** Every frame, flattened, on one grid, with the animations that have frames. */
+/**
+ * Every frame, flattened, on one grid, with the animations that have something drawn in them. An
+ * animation left empty (say "attack", before it is drawn) is left out, so the game uses the next
+ * best one (idle or walk) instead of showing nothing.
+ */
 export function docToSheet(d: StudioDoc): SheetPixels {
   const cols = Math.min(SHEET_COLS, d.frameCount);
   const rows = Math.ceil(d.frameCount / cols);
   const width = cols * d.w;
   const height = rows * d.h;
   const pixels = new Uint32Array(width * height);
+  const drawn: boolean[] = [];
   for (let f = 0; f < d.frameCount; f++) {
     const px = flatten(d, f);
+    drawn[f] = px.some((v) => v >>> 24 !== 0);
     const ox = (f % cols) * d.w;
     const oy = Math.floor(f / cols) * d.h;
     for (let y = 0; y < d.h; y++) pixels.set(px.subarray(y * d.w, (y + 1) * d.w), (oy + y) * width + ox);
   }
   const animations = d.animations
-    .filter((a) => a.frames.length)
+    .filter((a) => a.frames.some((f) => drawn[f]))
     .slice(0, SHEET_LIMITS.maxAnimations)
     .map((a) => ({ name: a.name, frames: a.frames.slice(), fps: a.fps, loop: a.loop }));
   if (!animations.length) animations.push({ name: 'idle', frames: [0], fps: 8, loop: true });
@@ -73,6 +79,10 @@ export function sheetToDoc(width: number, height: number, pixels: Uint32Array, s
   });
   d.animations = sheet.animations.map((a) => ({ name: a.name, frames: a.frames.filter((f) => f < count), fps: a.fps, loop: a.loop }));
   const names = d.animations.map((a) => a.name.replace(/-(front-side|side|back-side|back)$/, ''));
-  d.kind = names.some((n) => n === 'fire' || n === 'reload') ? 'weapon' : names.some((n) => n === 'walk' || n === 'attack' || n === 'death') ? 'enemy' : 'sprite';
+  d.kind = names.some((n) => n === 'fire' || n === 'reload')
+    ? 'weapon'
+    : names.some((n) => n === 'walk' || n === 'attack' || n === 'death')
+      ? 'enemy'
+      : 'sprite';
   return d;
 }

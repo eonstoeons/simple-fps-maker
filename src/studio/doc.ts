@@ -114,8 +114,10 @@ export function cloneDoc(d: StudioDoc): StudioDoc {
 }
 
 function check(d: StudioDoc, layer: number, frame: number): void {
-  if (!Number.isInteger(layer) || layer < 0 || layer >= d.layers.length) throw new Error(`There is no layer ${layer}: the picture has ${d.layers.length} (counted from 0).`);
-  if (!Number.isInteger(frame) || frame < 0 || frame >= d.frameCount) throw new Error(`There is no frame ${frame}: the picture has ${d.frameCount} (counted from 0).`);
+  if (!Number.isInteger(layer) || layer < 0 || layer >= d.layers.length)
+    throw new Error(`There is no layer ${layer}: the picture has ${d.layers.length} (counted from 0).`);
+  if (!Number.isInteger(frame) || frame < 0 || frame >= d.frameCount)
+    throw new Error(`There is no frame ${frame}: the picture has ${d.frameCount} (counted from 0).`);
 }
 
 /** The pixels of one layer in one frame, made if `make` and still empty. */
@@ -175,8 +177,7 @@ export function mirror(d: StudioDoc, layer: number, frame: number, vertical = fa
     const c = cel(d, li, frame);
     if (!c) continue;
     const src = c.slice();
-    for (let y = 0; y < d.h; y++)
-      for (let x = 0; x < d.w; x++) c[y * d.w + x] = vertical ? src[(d.h - 1 - y) * d.w + x] : src[y * d.w + (d.w - 1 - x)];
+    for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) c[y * d.w + x] = vertical ? src[(d.h - 1 - y) * d.w + x] : src[y * d.w + (d.w - 1 - x)];
   }
 }
 
@@ -254,7 +255,13 @@ export function clearFrame(d: StudioDoc, layer: number, frame: number): void {
 export function addLayer(d: StudioDoc, name?: string, at = d.layers.length): number {
   if (d.layers.length >= STUDIO_LIMITS.maxLayers) throw new Error(`A picture can have up to ${STUDIO_LIMITS.maxLayers} layers.`);
   const i = Math.max(0, Math.min(d.layers.length, at));
-  d.layers.splice(i, 0, { id: uid('layer'), name: name ?? `Layer ${d.layers.length + 1}`, visible: true, opacity: 1, cels: Array.from({ length: d.frameCount }, () => null) });
+  d.layers.splice(i, 0, {
+    id: uid('layer'),
+    name: name ?? `Layer ${d.layers.length + 1}`,
+    visible: true,
+    opacity: 1,
+    cels: Array.from({ length: d.frameCount }, () => null),
+  });
   return i;
 }
 

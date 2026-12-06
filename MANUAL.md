@@ -150,6 +150,32 @@ With nothing selected, the right panel sets the map's **sky** (Sunny, Cloudy, Du
 - **Asset Library:** your own pictures, sprites, sprite sheets (animated enemies) and sounds. You can record sounds with the microphone, and copy pictures and sounds from your other projects.
 - **Game settings → Sounds** replaces the game's sounds (shots, doors, pickups…) with your own; **Looks** gives enemies and weapons your own pictures.
 
+### The Animation studio
+
+The studio draws pictures that move: an enemy that walks, attacks and dies, a gun that fires and reloads, a torch that flickers. Open it with **Asset Library → Animation studio…**, with **Animate…** in the pixel art maker, or by right-clicking one of your sprites.
+
+![Starting a drawing in the Animation studio](docs/manual/images/studio-start.jpg)
+
+1. **Pick what it is.** *Object or decoration* gets one animation, `idle`. *Enemy* gets `idle`, `walk`, `attack`, `pain` and `death`. *Weapon in hand* gets `idle`, `fire` and `reload`. The frames are laid out for you, empty.
+2. **Pick a size** (16 to 256 pixels, or type one). For an enemy, pick how it is **seen**: only from the front, from the front, side and back, or from 8 directions. Draw side views **facing right**; the game mirrors them for the other side.
+3. **Start drawing.**
+
+![The Animation studio](docs/manual/images/studio-window.jpg)
+
+- **Tools (left):** pencil (B), eraser (E), fill (G), line (L), rectangle (R), ellipse (O), select and move (V), colour picker (I). Under them: four brush sizes, filled shapes, **mirror** (draws both halves at once), **onion skin** (the frame before shows faintly), grid, undo and redo, zoom. Hold the right mouse button to erase.
+- **Colour (right):** click a swatch, pick a palette (Maker, Flesh, Metal, Nature, Night, Grey), or keep colours with the **+**.
+- **Layers:** at least three, so the body, the arms and the weapon can be drawn apart. Click the eye to hide one; the slider sets how see-through it is. Buttons add, move, merge and delete layers.
+- **Timeline (bottom):** the preview plays the animation chosen in the list. Its speed is frames a second; **Loops** plays it round and round. **+ Animation** makes a new one. The buttons on the right add, duplicate, move, copy, paste, mirror, clear and delete frames. **,** and **.** step through frames; **Space** plays and pauses.
+- **Size** changes the picture's size (the drawing stays standing on the bottom edge). **Picture…** turns an image into pixel art in the frame.
+- **Use it for** makes the drawing the look of an enemy, a weapon or an object when you save. **Save to my sprites** keeps it in the project, layers and all: open it again later to change it.
+- **Downloads:** **Sheet + data** (the sprite sheet picture and its description), **Sheet ×8** (big, to share), **Frames** (one picture per frame), **Studio file** (to open again in any project with **Open…**).
+
+An animation you have not drawn yet (say, the attack) is left out of the game: the enemy uses its idle or walk frames instead. An enemy with nothing drawn for dying disappears when it dies.
+
+![The studio's robot in the game](docs/manual/images/studio-game.jpg)
+
+The exact sprite sheet format is in [docs/SPRITE_SHEETS.md](docs/SPRITE_SHEETS.md). Scripts and AI tools can draw with `window.studio`: see [docs/STUDIO_API.md](docs/STUDIO_API.md).
+
 ---
 
 ## 6. Enemies, weapons and objects

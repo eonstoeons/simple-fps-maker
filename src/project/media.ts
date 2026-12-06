@@ -336,6 +336,8 @@ export interface StudioLayers {
   kind: 'sprite' | 'enemy' | 'weapon';
   frames: number;
   palette: string[];
+  /** Every animation, the empty ones too (the sheet has only those with something drawn). */
+  animations?: SheetAnimation[];
   layers: { name: string; visible: boolean; opacity: number; png: string }[];
 }
 
@@ -360,7 +362,13 @@ export function normalizeStudioLayers(raw: unknown): StudioLayers | null {
   }
   if (!layers.length) return null;
   const palette = (Array.isArray(r.palette) ? r.palette : []).filter((c): c is string => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)).slice(0, 64);
-  return { kind, frames, palette, layers };
+  const out: StudioLayers = { kind, frames, palette, layers };
+  if (Array.isArray(r.animations)) {
+    const fixed = normalizeSheet({ frameW: 4, frameH: 4, animations: r.animations });
+    // Read the way a sheet's are, but frames may point past the drawn ones: keep them as written.
+    if (fixed) out.animations = fixed.animations.filter((a) => a.frames.every((f) => f < frames)).slice(0, SHEET_LIMITS.maxAnimations);
+  }
+  return out;
 }
 
 export const SHEET_LIMITS = { maxImage: 4096, maxFrame: 512, minFrame: 4, maxFrames: 256, maxAnimations: 40, fps: [1, 30] as const };
@@ -410,7 +418,12 @@ const VIEW_FALLBACK: readonly (readonly string[])[] = [
  * front; "walk-front-side", "walk-side", "walk-back-side" and "walk-back" the others. Side views
  * are drawn facing right; `mirror` says they are seen from the other side and must be flipped.
  */
-export function pickViewAnimation(sheet: SpriteSheet, names: readonly string[], view: number, otherSide: boolean): { anim: SheetAnimation; mirror: boolean } | null {
+export function pickViewAnimation(
+  sheet: SpriteSheet,
+  names: readonly string[],
+  view: number,
+  otherSide: boolean,
+): { anim: SheetAnimation; mirror: boolean } | null {
   const order = VIEW_FALLBACK[Math.max(0, Math.min(4, Math.round(view)))];
   for (const base of names)
     for (const v of order) {

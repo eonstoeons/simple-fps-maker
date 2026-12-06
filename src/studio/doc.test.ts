@@ -63,14 +63,35 @@ describe('the studio picture', () => {
     drawLine(d, 1, 0, 0, 0, 7, 7, '#00ff00');
     expect(unpackColor(pixelAt(d, 1, 0, 4, 4))).toBe('#00ff00');
     // Off the picture is skipped; a bad colour is explained.
-    expect(paint(d, 0, 0, [[-1, 0], [9, 9], [2, 2]], '')).toBe(1);
+    expect(
+      paint(
+        d,
+        0,
+        0,
+        [
+          [-1, 0],
+          [9, 9],
+          [2, 2],
+        ],
+        '',
+      ),
+    ).toBe(1);
     expect(() => paint(d, 0, 0, [[0, 0]], 'red')).toThrow('Not a colour');
     expect(() => cel(d, 5, 0)).toThrow('There is no layer 5');
   });
 
   it('flattens visible layers, with opacity, and merges them', () => {
     const d = newDoc({ w: 4, h: 4 });
-    paint(d, 0, 0, [[0, 0], [1, 0]], '#0000ff');
+    paint(
+      d,
+      0,
+      0,
+      [
+        [0, 0],
+        [1, 0],
+      ],
+      '#0000ff',
+    );
     paint(d, 1, 0, [[0, 0]], '#ff0000');
     expect(flatten(d, 0)[0]).toBe(RED);
     setLayer(d, 1, { opacity: 0.5 });
@@ -124,6 +145,14 @@ describe('the studio picture', () => {
     expect(back.animations).toEqual(d.animations.map((a) => ({ ...a, frames: a.frames.filter((f) => f < back.frameCount) })));
     expect(pixelAt(back, 0, 5, 1, 0)).toBe(RED);
     expect(SHEET_LIMITS.maxAnimations).toBeGreaterThanOrEqual(25);
+  });
+
+  it('leaves animations with nothing drawn out of the sheet, so the game uses the next best one', () => {
+    const d = newDoc({ w: 4, h: 4, kind: 'enemy' });
+    for (const f of d.animations.find((a) => a.name === 'walk')!.frames) paint(d, 0, f, [[1, 1]], '#ff0000');
+    expect(docToSheet(d).sheet.animations.map((a) => a.name)).toEqual(['walk']);
+    // Nothing drawn at all: one idle animation of frame 0, as the maker expects.
+    expect(docToSheet(newDoc({ w: 4, h: 4 })).sheet.animations).toEqual([{ name: 'idle', frames: [0], fps: 8, loop: true }]);
   });
 });
 
@@ -189,6 +218,13 @@ describe('the studio layers in a project', () => {
       layers: [{ name: 'Layer 1', visible: true, opacity: 1, png }],
     });
     expect(normalizeStudioLayers({ frames: 0, layers: [] })).toBeNull();
+    // The animations kept with the layers, the empty ones too; ones pointing past the frames are dropped.
+    const anims = [
+      { name: 'walk', frames: [0, 1], fps: 8, loop: true },
+      { name: 'attack', frames: [2], fps: 6, loop: false },
+      { name: 'death', frames: [7], fps: 6, loop: false },
+    ];
+    expect(normalizeStudioLayers({ kind: 'enemy', frames: 3, animations: anims, layers: [{ png }] })!.animations).toEqual(anims.slice(0, 2));
     const project = {
       settings: { export: { signingKey: null } },
       assets: [{ id: 'a', name: 'A', kind: 'sprite', mime: 'image/png', size: 1, studio: { kind: 'enemy', frames: 1, palette: [], layers: [] } }],

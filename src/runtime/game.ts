@@ -4086,7 +4086,8 @@ export class Game {
   private ownFrame(assetId: string, names: readonly string[], t: number, once = false): string | null {
     const sheet = this.sheets[assetId];
     if (!sheet) return this.ownImages.has(assetId) ? assetId : null;
-    const anim = pickAnimation(sheet, names);
+    // None of the names: the sheet's first animation, never the whole sheet as one picture.
+    const anim = pickAnimation(sheet, names) ?? sheet.animations[0];
     if (!anim) return assetId;
     const n = frameAt(once ? { ...anim, loop: false } : anim, t);
     const id = frameId(assetId, n);
@@ -4109,6 +4110,12 @@ export class Game {
       // Which side of the enemy the player sees; side views are mirrored for the other side.
       const { view, otherSide } = viewOf(e.yaw, e.x, e.y, this.player.x, this.player.y);
       let f: { tex: string | null; flip: boolean };
+      const sheet = this.sheets[own];
+      if (e.mode === 'dead' && sheet && !pickViewAnimation(sheet, ['death', 'pain'], view, otherSide)) {
+        // Nothing drawn for dying: the body is gone.
+        this.drawnLooks.set(e.id, '');
+        return;
+      }
       if (e.mode === 'dead') f = this.ownViewFrame(own, ['death', 'pain'], view, otherSide, e.modeTime, true);
       else if (e.mode === 'pain') f = this.ownViewFrame(own, ['pain', 'idle', 'walk'], view, otherSide, e.modeTime, true);
       else if (e.mode === 'attack') f = this.ownViewFrame(own, ['attack', 'idle', 'walk'], view, otherSide, e.modeTime, true);

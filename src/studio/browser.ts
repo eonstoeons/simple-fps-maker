@@ -88,6 +88,7 @@ export function encodeLayers(d: StudioDoc): StudioLayers {
     kind: d.kind,
     frames: d.frameCount,
     palette: d.palette.slice(0, 64),
+    animations: d.animations.map((a) => ({ name: a.name, frames: a.frames.slice(), fps: a.fps, loop: a.loop })),
     layers: d.layers.map((l, i) => ({ name: l.name, visible: l.visible, opacity: l.opacity, png: layerPng(d, i) })),
   };
 }
@@ -109,7 +110,7 @@ function loadPng(url: string): Promise<HTMLCanvasElement> {
 export async function decodeLayers(saved: StudioLayers, sheet: SpriteSheet, name: string): Promise<StudioDoc> {
   const d = newDoc({ w: sheet.frameW, h: sheet.frameH, kind: saved.kind as StudioKind, name, layers: saved.layers.length });
   d.frameCount = Math.min(saved.frames, SHEET_LIMITS.maxFrames);
-  d.animations = sheet.animations.map((a) => ({ ...a, frames: a.frames.filter((f) => f < d.frameCount) }));
+  d.animations = (saved.animations ?? sheet.animations).map((a) => ({ ...a, frames: a.frames.filter((f) => f < d.frameCount) }));
   d.palette = saved.palette.slice();
   const cols = Math.min(SHEET_COLS, d.frameCount);
   for (const [i, l] of saved.layers.entries()) {

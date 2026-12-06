@@ -230,7 +230,8 @@ export const studioApi = {
   async save(opts: { useFor?: LookId; name?: string } = {}): Promise<string> {
     const d = studio.need();
     if (opts.name) d.name = opts.name.slice(0, 40);
-    if (opts.useFor && !LOOKS.some((l) => l.id === opts.useFor)) throw new Error(`"${opts.useFor}" is not something a sprite can be the look of. See studio.looks().`);
+    if (opts.useFor && !LOOKS.some((l) => l.id === opts.useFor))
+      throw new Error(`"${opts.useFor}" is not something a sprite can be the look of. See studio.looks().`);
     const id = await store.saveStudio({ id: studio.assetId, doc: d });
     if (!id) throw new Error('The sprite could not be saved (see the message in the editor).');
     studio.saved(id);

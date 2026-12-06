@@ -16,7 +16,11 @@ import { sheetToDoc } from './sheet';
 export const STUDIO_FORMAT = 'sfm-studio';
 
 /** A name that is safe as a file name. */
-export const fileBase = (name: string) => name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'sprite';
+export const fileBase = (name: string) =>
+  name
+    .replace(/[^\w\- ]+/g, '')
+    .trim()
+    .replace(/\s+/g, '-') || 'sprite';
 
 export function downloadBytes(data: Uint8Array | string, name: string, mime: string): void {
   const blob = new Blob([typeof data === 'string' ? data : data.slice()], { type: mime });

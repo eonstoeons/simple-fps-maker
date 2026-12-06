@@ -376,9 +376,20 @@ built-in ones (`texture: <assetId>`); sprites are placed as `decoration` things.
   `fitSquare` puts tall or wide frames on a square, standing on its bottom edge.
 - **Looks.** `settings.looks` maps a `LookId` (`enemy_<id>`, `hand_<weapon>`, or a pickup,
   weapon, ammo or key thing type) to a sprite or sheet. The game uses the animations by
-  name: enemies walk/attack/pain/death/idle (`drawEnemy`), weapons in hand idle and fire
-  (`ownWeaponOverlay`, drawn over the view at the picture's own size), objects and
-  decorations idle.
+  name: enemies walk/attack/pain/death/idle (`drawEnemy`), weapons in hand idle, fire and
+  reload (`ownWeaponOverlay`, drawn over the view at the picture's own size; reload is
+  spread over the reload time), objects and decorations idle. A name not in the sheet
+  falls back to the next (`pickAnimation`), then to the sheet's first animation.
+- **Enemy views.** `<base>-front-side`, `<base>-side`, `<base>-back-side` and
+  `<base>-back` animations show an enemy from that side. `runtime/enemies.ts` `viewOf`
+  works out the side from the enemy's facing and the player's position;
+  `pickViewAnimation` takes the nearest view drawn (`VIEW_FALLBACK`) and says whether to
+  mirror it (side views are drawn facing right). The format is in
+  [docs/SPRITE_SHEETS.md](docs/SPRITE_SHEETS.md).
+- **Studio layers.** A sprite drawn in the Animation studio keeps `studio: StudioLayers`
+  (kind, frame count, palette, every animation, and each layer as a PNG on the sheet's
+  grid) so it reopens with its layers. `project/exporting.ts` `forGame` leaves them out of
+  exported games.
 - **Adjusted textures.** A texture asset with `adjust` (where it came from and the
   changes) and optionally `scale` (cells per repeat: 0.5, 1, 2 or 4). The picture is
   stored with the changes already made (`adjustTexture` in `src/editor/adjust.ts`), so the
@@ -388,6 +399,29 @@ built-in ones (`texture: <assetId>`); sprites are placed as `decoration` things.
 `normalizeProject` drops sounds, looks and music that point at a missing asset or the
 wrong kind. Favourites and collections (`src/editor/favourites.ts`) are kept in
 `localStorage`, not in projects, so they are the same in every project.
+
+### The Animation studio (`src/studio/`, `StudioDialog.tsx`)
+
+A drawing program for animated sprites, kept apart from the editor's store:
+
+- `draw.ts`: pixel maths on packed colours (`0xAABBGGRR` in a `Uint32Array`): lines,
+  rectangles, ellipses, flood fill, colour parsing and blending.
+- `doc.ts`: the picture (`StudioDoc`): size, kind (`sprite`, `enemy`, `weapon`), frames,
+  layers (each with a cel per frame, `null` when empty), animations and palette. `newDoc`
+  lays out the animations of a kind (`SETS`, with views for enemies). Every change is a
+  plain function on the doc.
+- `sheet.ts`: `docToSheet` flattens the frames onto a grid eight wide, in the maker's own
+  sheet format, leaving out animations with nothing drawn; `sheetToDoc` reads one back.
+- `browser.ts`, `files.ts`: canvases, importing pictures into a frame, the kept layers
+  (`encodeLayers`, `decodeLayers`), downloads (sheet + JSON, ×8, a zip of frames, the
+  `.sfmsprite` file) and reading files back.
+- `session.ts`: one shared `studio` session (the open doc, frame, layer, animation, undo
+  as whole-doc snapshots, at most 60 steps and 160 MB). The window reads it with
+  `useSyncExternalStore`; `window.studio` (`api.ts`, [docs/STUDIO_API.md](docs/STUDIO_API.md))
+  drives the same session, so a script's drawing shows in the window and can be undone.
+- `store.saveStudio` saves the sheet and its layers as a sprite asset (and optionally a
+  look). The drawing tools follow the approach of cosprite (MIT), credited in `draw.ts`
+  and ASSET_LICENSES.md; no code was copied.
 
 ## Map drawing (`src/editor/map/render.ts`)
 
@@ -593,6 +627,9 @@ and undo history as the mouse, so anything a script does can be undone by the us
   base64), `play.quickSave()`, `play.quickLoad()`, `play.automap()`. `play.state()` adds
   `lifts`, `barrels`, `teleporters`, `powers`, `secrets`, `hazard`, `maxAmmo` and
   `mapRevealed`.
+- Version 8 (0.10): `addSheet(name, png, sheet)` adds a sprite sheet from a PNG data URL
+  and its description; `setLook(look, assetId | null)` sets or clears a look. The studio
+  has its own API, `window.studio` ([docs/STUDIO_API.md](docs/STUDIO_API.md)).
 
 Example (browser console):
 

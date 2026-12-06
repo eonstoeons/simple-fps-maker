@@ -369,6 +369,10 @@ as the fonts themselves are not sold on their own.
 | React, React DOM | MIT | editor interface |
 | lucide-react | ISC | interface icons |
 
+The Animation studio's drawing tools (lines, rectangles, ellipses, flood fill) follow the
+approach of [cosprite](https://github.com/gracelungu/cosprite) (MIT, Copyright (c) 2026
+cosprite contributors). They were written fresh for this app; no code was copied.
+
 Development-only tools (not shipped): TypeScript (Apache-2.0), Vite (MIT), Vitest (MIT),
 Playwright (Apache-2.0), fake-indexeddb (Apache-2.0), @vitejs/plugin-react (MIT).
 
@@ -389,10 +393,10 @@ Playwright (Apache-2.0), fake-indexeddb (Apache-2.0), @vitejs/plugin-react (MIT)
 All original to this project. Nothing was taken from RAYOFDOOM, Doom, Wolfenstein or any
 other game.
 
-## Pictures made by users (pixel art maker)
+## Pictures made by users (pixel art maker, Animation studio)
 
-Textures and sprites that users draw in the pixel art maker, or import and turn into pixel
-art, are stored inside their project and its `.sfm` backup file. They belong to the user.
+Textures and sprites that users draw in the pixel art maker or the Animation studio, or
+import and turn into pixel art, are stored inside their project and its `.sfm` backup file. They belong to the user.
 A picture imported from elsewhere needs the user's right to use it, especially in games
 they share. Nothing a user makes is added to the built-in library.
 

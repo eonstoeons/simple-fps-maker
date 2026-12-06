@@ -21,6 +21,9 @@ import type { SidebarTab, ToolId } from '../types';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { CeilingIcon, FloorIcon } from './icons';
 import { TextureThumb } from './TexturePicker';
+import { SpriteThumb } from './SpriteThumb';
+import { PLACEABLE } from '../../project/things';
+import type { ThingType } from '../../project/types';
 
 interface TabInfo {
   id: SidebarTab;
@@ -35,8 +38,8 @@ const TABS: TabInfo[] = [
   { id: 'floors', label: 'Floors', icon: <FloorIcon /> },
   { id: 'ceilings', label: 'Ceilings', icon: <CeilingIcon /> },
   { id: 'enemies', label: 'Enemies', icon: <Skull size={18} />, phase: 5 },
-  { id: 'weapons', label: 'Weapons', icon: <Swords size={18} />, phase: 5 },
-  { id: 'objects', label: 'Objects', icon: <Box size={18} />, phase: 5 },
+  { id: 'weapons', label: 'Weapons', icon: <Swords size={18} /> },
+  { id: 'objects', label: 'Objects', icon: <Box size={18} /> },
   { id: 'decorations', label: 'Decorations', icon: <Flower size={18} />, phase: 4 },
   { id: 'library', label: 'Asset Library', icon: <Library size={18} />, phase: 4 },
 ];
@@ -89,6 +92,17 @@ export function Sidebar() {
                 slot="ceiling"
                 tool="ceiling"
               />
+            )}
+            {tab === 'weapons' && (
+              <ThingGrid
+                tab="weapons"
+                intro="Click a weapon, then click open floor to place it, or drag it onto a room. Players always start with the knife and the pistol."
+              />
+            )}
+            {tab === 'objects' && (
+              <ThingGrid tab="objects" intro="Click a pickup, then click open floor to place it, or drag it onto a room.">
+                <p className="panel-note later-note">Ammunition, keys, switches, explosive barrels and the level exit arrive in Phase 5.</p>
+              </ThingGrid>
             )}
             {info.phase && <LaterPanel tab={info} />}
           </div>
@@ -253,12 +267,53 @@ function TextureGrid({
   );
 }
 
+// ---------------------------------------------------------------- weapons and objects
+
+function ThingGrid({ tab, intro, children }: { tab: 'weapons' | 'objects'; intro: string; children?: ReactNode }) {
+  const current = useEditor((s) => s.brush.thing);
+  const tool = useEditor((s) => s.tool);
+  return (
+    <>
+      <p className="panel-note">{intro}</p>
+      <div className="thing-grid" data-testid={`thing-grid-${tab}`}>
+        {PLACEABLE.filter((t) => t.tab === tab).map((t) => (
+          <button
+            key={t.type}
+            className={`thing-card${current === t.type && tool === 'thing' ? ' on' : ''}`}
+            data-testid={`thing-${t.type}`}
+            data-tip={`${t.name}: click, then click the map. Or drag it onto the map.`}
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.setData(TEXTURE_DRAG_TYPE, JSON.stringify({ use: 'thing', id: t.type }));
+              e.dataTransfer.effectAllowed = 'copy';
+              setTextureDrag({ use: 'thing', id: t.type });
+            }}
+            onDragEnd={() => setTextureDrag(null)}
+            onClick={() => {
+              store.setBrush({ thing: t.type as Exclude<ThingType, 'player_start'> });
+              store.setTool('thing');
+              store.closeOverlays();
+            }}
+          >
+            <span className="thing-card-pic">
+              <SpriteThumb id={t.sprite} size={64} />
+            </span>
+            <span className="thing-card-text">
+              <span className="thing-card-name">{t.name}</span>
+              <span className="thing-card-hint">{t.hint}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      {children}
+    </>
+  );
+}
+
 // ---------------------------------------------------------------- later phases
 
 const LATER: Partial<Record<SidebarTab, string>> = {
   enemies: 'Soldiers, zombies, fire demons and one original monster, each with animations and settings you can change.',
-  weapons: 'Knife, pistol, shotgun, assault rifle, minigun and rocket launcher, ready to place as pickups.',
-  objects: 'Health, ammo, armor, keys, switches, explosive barrels and the exit.',
   decorations: 'Lamps, furniture, debris and other props to dress your rooms.',
   library: 'Import your own pictures and sounds (PNG, JPG, WebP, WAV, MP3, OGG) and use them anywhere.',
 };
@@ -269,7 +324,7 @@ function LaterPanel({ tab }: { tab: TabInfo }) {
       <div className="later-icon">{tab.icon}</div>
       <p className="later-title">Coming in Phase {tab.phase}</p>
       <p className="later-text">{LATER[tab.id]}</p>
-      <p className="later-small">This build is the first prototype: maps with up to 64 floors, the editor and playtesting. See PROGRESS.md for the plan.</p>
+      <p className="later-small">This build is a prototype: maps with up to 64 floors, the editor, playtesting, weapons and pickups. See PROGRESS.md for the plan.</p>
     </div>
   );
 }

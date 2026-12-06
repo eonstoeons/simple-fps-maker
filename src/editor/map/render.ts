@@ -5,6 +5,8 @@
  * shows through faintly where nothing is built, and through openings.
  */
 import { doorAxis } from '../../project/ops';
+import { thingInfo } from '../../project/things';
+import { getSprite } from '../../assets/builtin';
 import { OPEN, SKY, type Cell, type CellPos, type Floor, type Level, type Rect, type Thing } from '../../project/types';
 import type { Hover } from '../hover';
 import type { Layers, Selection, View } from '../types';
@@ -454,6 +456,26 @@ function drawThing(ctx: CanvasRenderingContext2D, p: DrawParams, t: Thing, selec
   const cx = p.view.x + t.x * z;
   const cy = p.view.y + t.y * z;
   const r = Math.max(4, z * 0.34);
+  if (t.type !== 'player_start') {
+    // The object's own picture, standing on a small shadow, sized to the cell.
+    const sprite = getSprite(thingInfo(t.type).sprite);
+    const img = sprite ? p.textures.get(sprite.id) : null;
+    const size = Math.max(10, z * 0.92);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + size * 0.32, size * 0.36, size * 0.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (img && sprite) {
+      // Only the visible part of the picture, as large as fits in the cell.
+      const [bx, by, bw, bh] = sprite.box;
+      const k = size / Math.max(bw, bh);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, bx, by, bw, bh, cx - (bw * k) / 2, cy - (bh * k) / 2, bw * k, bh * k);
+    } else {
+      ctx.fillStyle = COLORS.accent;
+      ctx.fillRect(cx - r / 2, cy - r / 2, r, r);
+    }
+  }
   if (t.type === 'player_start') {
     const a = (t.angle * Math.PI) / 180;
     ctx.fillStyle = 'rgba(0,0,0,0.5)';

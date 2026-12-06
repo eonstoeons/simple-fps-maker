@@ -10,6 +10,7 @@ import { DEFAULT_LIGHT, DEFAULT_TEXTURES, EMPTY_CELL, createLevel, defaultEnviro
 import { makeId } from './ids';
 import { maxFloorsFor } from './maps';
 import { clampHeight, normAngle } from './ops';
+import { isThingType } from './things';
 import {
   FLOOR_SPACING,
   KEY_COLORS,
@@ -123,7 +124,7 @@ function normEnvironment(raw: unknown): Environment {
 
 function normThing(raw: unknown, level: { width: number; height: number }, usedIds: Set<string>): Thing | null {
   if (!isObj(raw)) return null;
-  if (raw.type !== 'player_start') return null; // only type known in this version
+  if (!isThingType(raw.type)) return null; // unknown (newer) object types are dropped
   const x = num(raw.x, NaN);
   const y = num(raw.y, NaN);
   if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
@@ -135,7 +136,7 @@ function normThing(raw: unknown, level: { width: number; height: number }, usedI
   if (isObj(raw.props))
     for (const [k, v] of Object.entries(raw.props))
       if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') props[k] = v;
-  return { id, type: 'player_start', x, y, angle: normAngle(num(raw.angle, 0)), props };
+  return { id, type: raw.type, x, y, angle: normAngle(num(raw.angle, 0)), props };
 }
 
 /** Cells as stored: a plain array (version 1 and old saves) or packed as a palette plus runs. */
@@ -321,7 +322,7 @@ export function normalizeProject(raw: unknown): NormalizeResult {
     name,
     createdAt: num(raw.createdAt, now),
     updatedAt: num(raw.updatedAt, now),
-    settings: { title: str(settingsRaw.title, name), startLevelId },
+    settings: { title: str(settingsRaw.title, name), startLevelId, allowJump: settingsRaw.allowJump !== false },
     levels,
     assets,
   };

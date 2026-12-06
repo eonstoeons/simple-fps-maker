@@ -15,9 +15,12 @@ Playwright starts `vite preview` on port 5191 itself.
 To look at the app rather than test it: `node tools/shots.mjs` takes a screenshot tour
 of the built single file into `test-results/shots/`, including a two-floor map and the
 game. Set `SFM_VIEW=1366x768` to try a smaller screen. The game and phone tests also save
-screenshots, into `test-results/play-shots/` and `test-results/mobile-shots/`.
+screenshots, into `test-results/play-shots/` and `test-results/mobile-shots/`. The weapon
+tests (`w01`…`w12` in play-shots) show every weapon in hand, firing, the explosion, the
+death screen, the controls menu and the phone buttons. `SFM_SHOTS=<folder>` sends them
+somewhere else.
 
-## Unit tests (`src/project/*.test.ts`)
+## Unit tests (`src/project/*.test.ts`, `src/runtime/*.test.ts`)
 
 | File | Covers |
 | --- | --- |
@@ -27,6 +30,8 @@ screenshots, into `test-results/play-shots/` and `test-results/mobile-shots/`.
 | `normalize.test.ts` | repair of damaged data with a readable list of fixes; a map is added if none survive; files that are not projects are refused; version 1 projects open as single-floor maps; packed floors are under a tenth of the plain size; floors sorted and the size limit enforced |
 | `package.test.ts` | `.sfm` ZIP round trip with assets, bare JSON import, damaged and missing files |
 | `storage.test.ts` | IndexedDB (via fake-indexeddb): save and load, save keeps a backup, the recovery copy stays apart from the saved project, duplicate with files, rename, delete, missing and damaged projects |
+| `things.test.ts` | the weapons and pickups list; placing objects (middle of the cell, never in walls, empty space or openings, one per cell, removed by painting a wall); saving and loading objects and the "Players can jump" setting (unknown object kinds are dropped, older saves allow jumping); the Problems warnings for an object in a wall or out of reach |
+| `runtime/player.test.ts` | jumping: the height of a full jump, bumping the ceiling in a normal room, no second jump in mid-air, the view following the jump |
 
 ## Browser tests (`tests/e2e/`)
 
@@ -64,6 +69,27 @@ the game through `window.sfm`.
    and the last flight; the time per frame with all floors loaded is printed and must be
    under 100 ms (about 4 ms in headless Chrome).
 
+### `weapons.spec.ts` (weapons, pickups, jumping, keyboard layouts)
+
+1. Editor: the Weapons and Objects tabs; a card click then a map click; a wall is
+   refused; dragging a card onto a room; the tool's picker; all eight kinds placed; no
+   problems; the properties panel names the selected object; delete and undo; painting a
+   wall over an object; everything still there after saving and reloading.
+2. The game (with game time held, so it runs the same on a slow computer): the start
+   (knife and pistol, 100 health); a pistol shot hits the far wall; walking over the
+   shotgun takes it in hand; a health pack is left alone at full health and taken when
+   hurt; armor; the shotgun's pellets and firing pictures; reload; switching (the knife
+   has no ammo; a weapon not found yet cannot be chosen); emptying the pistol reloads it;
+   a rocket flies, explodes on the wall, and hurts the player only up close, with armor
+   taking part of it; every weapon's picture in hand; the minigun spinning up; death,
+   then Enter restarts with every pickup back.
+3. Keyboard layouts with real key presses: in an 8-step room a jump bumps the ceiling;
+   with a 10-step ceiling a full jump; Standard: Space jumps and does not shoot;
+   Alternative (chosen in the pause menu): holding Space keeps shooting, V jumps; R, 1 and
+   T; the choice is remembered; jumping turned off by the creator.
+4. Phone (844×390 with touch): holding Fire keeps firing and stops on release; Reload,
+   Jump and Switch buttons; tapping a weapon number.
+
 ### `mobile.spec.ts` (editing on a phone, 390×844 with touch)
 
 1. The compact layout: nothing wider than the screen, the map fitted to it, Play visible;
@@ -82,5 +108,7 @@ the page receives real touch pointer events, as on a phone.
 - Real phones and tablets (only Chrome's phone emulation so far), and pen input.
 - Very large maps (256 × 256 on many floors) for speed; tests use up to 48 × 48 maps and
   a 64-floor 16 × 16 tower.
-- Sound (the rain sound plays, but nothing checks what it sounds like).
-- Imports, gameplay, story tools, AI editing, campaigns and exports (later phases).
+- Sound (the rain and weapon sounds play without errors, but nothing checks what they
+  sound like).
+- Imports, enemies and the rest of gameplay, story tools, AI editing, campaigns and
+  exports (later phases).

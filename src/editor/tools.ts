@@ -20,6 +20,7 @@ export const TOOLS: readonly ToolInfo[] = [
   { id: 'fill', name: 'Fill', key: 'G', hint: 'Click to fill a connected area. Click empty space inside walls to make it floor.' },
   { id: 'erase', name: 'Eraser', key: 'E', hint: 'Click or drag to clear cells back to empty space.' },
   { id: 'start', name: 'Player Start', key: 'P', hint: 'Click where the player begins. Drag away from it to choose which way they face.' },
+  { id: 'thing', name: 'Place Object', key: 'O', hint: 'Click open floor to place the chosen weapon or pickup. Choose one in the Weapons or Objects tab, or below.' },
   { id: 'pick', name: 'Pick Textures', key: 'I', hint: 'Click a cell to copy its textures into your brushes.' },
 ];
 

@@ -8,13 +8,14 @@
 import { BUILTIN_TEXTURES } from '../assets/builtin';
 import { commands } from '../editor/commands';
 import { getActiveGame, type GameState } from '../editor/components/PlayView';
-import type { Controls } from '../runtime/game';
+import type { Actions, Controls } from '../runtime/game';
 import type { Preset } from '../runtime/renderer';
 import { store } from '../editor/store';
 import { levelProblems } from '../editor/problems';
 import { TEMPLATES, type TemplateId } from '../project/templates';
 import { paintCells, cellIndex } from '../project/ops';
-import type { CellPos, Environment, Floor, Level, Project } from '../project/types';
+import type { CellPos, Environment, Floor, Level, Project, ThingType } from '../project/types';
+import { PLACEABLE, type WeaponId } from '../project/things';
 import type { ToolId } from '../editor/types';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -31,8 +32,8 @@ function needFloor(): Floor {
 }
 
 export const automation = {
-  /** 2: maps have floors; cell functions work on the floor being edited. */
-  version: 2,
+  /** 3: weapons and pickups (placeThing), jumping, shooting. 2: maps have floors. */
+  version: 3,
 
   // --- reading
   /** A copy of the open project (changes to it do nothing). */
@@ -149,6 +150,25 @@ export const automation = {
   placePlayerStart(x: number, y: number, angle?: number): boolean {
     return commands.playerStart({ x, y }, angle);
   },
+  /** Put a weapon or pickup on an open floor cell of the floor being edited, e.g. placeThing(4, 3, 'weapon_shotgun'). */
+  placeThing(x: number, y: number, type: Exclude<ThingType, 'player_start'>): boolean {
+    return commands.placeThing({ x, y }, type);
+  },
+  /** Objects on the floor being edited. */
+  things(): { id: string; type: ThingType; x: number; y: number; angle: number }[] {
+    return needFloor().things.map(({ id, type, x, y, angle }) => ({ id, type, x, y, angle }));
+  },
+  removeThing(id: string): boolean {
+    return commands.deleteThing(id);
+  },
+  /** Everything the Place Object tool can put down. */
+  thingTypes() {
+    return PLACEABLE.map(({ type, name, tab }) => ({ type, name, tab }));
+  },
+  /** The creator's "Players can jump" setting. */
+  setAllowJump(on: boolean): void {
+    store.setAllowJump(on);
+  },
   paint(cells: CellPos[], what: 'wall' | 'floor' | 'ceiling' | 'erase', texture?: string): boolean {
     const b = store.getState().brush;
     const paint =
@@ -212,7 +232,7 @@ export const automation = {
       return getActiveGame()?.state() ?? null;
     },
     /** Hold the given controls for `seconds` of game time (runs instantly), then draw a frame. */
-    simulate(controls: Partial<Controls> & { use?: boolean; lookX?: number; lookY?: number }, seconds: number): GameState {
+    simulate(controls: Partial<Controls> & Actions, seconds: number): GameState {
       const g = needGame();
       g.simulate(controls, seconds);
       return g.state();
@@ -243,6 +263,45 @@ export const automation = {
     /** Brightness and coverage of the last picture drawn. */
     sample() {
       return needGame().renderer.sample();
+    },
+    /**
+     * Stop game time from running by itself (true), so that only simulate() and fire()
+     * move it on: steps then never depend on how fast the computer is. false lets it run again.
+     */
+    holdTime(on = true): void {
+      const g = needGame();
+      g.timeHeld = on;
+      g.acc = 0;
+    },
+    /** Hold fire for `seconds` (with any other controls), then draw a frame. */
+    fire(seconds = 0.05, controls: Partial<Controls> & Actions = {}): GameState {
+      const g = needGame();
+      g.simulate({ ...controls, fire: true }, seconds);
+      return g.state();
+    },
+    give(weapon: WeaponId): GameState {
+      const g = needGame();
+      g.giveWeapon(weapon);
+      g.simulate({}, 0);
+      return g.state();
+    },
+    setCondition(health: number, armor?: number): GameState {
+      const g = needGame();
+      g.setCondition(health, armor);
+      g.simulate({}, 0);
+      return g.state();
+    },
+    damage(amount: number): GameState {
+      const g = needGame();
+      g.damage(amount);
+      g.simulate({}, 0);
+      return g.state();
+    },
+    restart(): GameState {
+      const g = needGame();
+      g.restart();
+      g.simulate({}, 0);
+      return g.state();
     },
   },
 };

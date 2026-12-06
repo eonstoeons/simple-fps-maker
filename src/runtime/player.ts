@@ -14,6 +14,9 @@ export const WALK_SPEED = 3.4;
 export const RUN_SPEED = 5.6;
 /** Gravity in height steps per second². */
 const GRAVITY = 160;
+/** How high a jump lifts the feet, in height steps (a little more than one step-up). */
+export const JUMP_HEIGHT = 3.2;
+const JUMP_SPEED = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT);
 const EPS = 1e-4;
 
 export interface PlayerState {
@@ -140,11 +143,21 @@ export class Mover {
     }
   }
 
+  /** Jump, if standing on something. Returns whether the jump started. */
+  jump(p: PlayerState): boolean {
+    if (!p.onGround) return false;
+    const pr = this.probe(p.x, p.y, p.z);
+    if (!pr || pr.ceil - p.z < PLAYER_HEIGHT + 0.5) return false; // no room above
+    p.vz = JUMP_SPEED;
+    p.onGround = false;
+    return true;
+  }
+
   /** Smooth the eye height towards the feet height (stairs, drops). */
   settleEye(p: PlayerState, dt: number): void {
     const target = p.z + EYE_HEIGHT;
-    // Follow drops at once; ease up steps so stairs feel smooth.
-    if (target < p.eyeZ) p.eyeZ = target;
+    // Follow drops and jumps at once; ease up steps so stairs feel smooth.
+    if (target < p.eyeZ || !p.onGround) p.eyeZ = target;
     else p.eyeZ += (target - p.eyeZ) * (1 - Math.exp(-dt * 16));
     if (Math.abs(target - p.eyeZ) < 0.01) p.eyeZ = target;
   }

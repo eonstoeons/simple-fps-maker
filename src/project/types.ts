@@ -89,7 +89,16 @@ export interface Cell {
   door: Door | null;
 }
 
-export type ThingType = 'player_start';
+export type ThingType =
+  | 'player_start'
+  | 'weapon_knife'
+  | 'weapon_pistol'
+  | 'weapon_shotgun'
+  | 'weapon_rifle'
+  | 'weapon_minigun'
+  | 'weapon_rocket'
+  | 'pickup_health'
+  | 'pickup_armor';
 
 export interface Thing {
   id: string;
@@ -169,6 +178,8 @@ export interface GameSettings {
   title: string;
   /** The map the game starts on. */
   startLevelId: string;
+  /** Players can jump (Space or V). The map checker still assumes walking only. */
+  allowJump: boolean;
 }
 
 export interface Project {

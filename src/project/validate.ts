@@ -5,6 +5,7 @@
  * as the game.
  */
 import { allPlayerStarts } from './maps';
+import { thingInfo } from './things';
 import { cellAt, doorAxis, inBounds } from './ops';
 import { SPAN_PIT, buildSpace, cellSpan, reachableSpans, spanAt, type Space } from './space';
 import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT, SKY, type Cell, type CellPos, type Floor, type Level } from './types';
@@ -204,6 +205,39 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
       }
     });
   }
+
+  // Weapons and pickups: inside walls, or where the player cannot walk to.
+  const reach = startOk ? reachableFromStart(level, space) : null;
+  level.floors.forEach((floor, f) => {
+    for (const t of floor.things) {
+      if (t.type === 'player_start') continue;
+      const p = { x: Math.floor(t.x), y: Math.floor(t.y) };
+      const cell = cellAt(floor, p.x, p.y);
+      const i = p.y * floor.width + p.x;
+      const name = thingInfo(t.type).name.toLowerCase();
+      if (!cell || cell.kind !== 'floor') {
+        add({
+          id: `thing-in-wall:${t.id}`,
+          floorId: floor.id,
+          severity: 'warning',
+          message: `A ${name} is inside a wall${on(floor)}.`,
+          hint: 'Move it onto open floor with the Select tool, or delete it.',
+          at: p,
+          cells: cell ? [i] : undefined,
+        });
+      } else if (reach && !reach[f][i] && cell.floor !== OPEN) {
+        add({
+          id: `thing-unreachable:${t.id}`,
+          floorId: floor.id,
+          severity: 'info',
+          message: `A ${name}${on(floor)} cannot be reached by walking.`,
+          hint: 'Players may still reach it by jumping. Connect the area with a corridor, door or stairs to be sure.',
+          at: p,
+          cells: [i],
+        });
+      }
+    }
+  });
 
   // Per-cell checks, floor by floor.
   const missing = new Map<string, { floor: Floor; cells: number[]; total: number }>();

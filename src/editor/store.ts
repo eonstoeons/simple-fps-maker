@@ -40,7 +40,7 @@ import {
   createProjectFromTemplate,
   type TemplateId,
 } from '../project/templates';
-import type { Floor, Level, Project } from '../project/types';
+import type { Floor, GameSettings, Level, Project } from '../project/types';
 import type { Problem } from '../project/validate';
 import { makeId } from '../project/ids';
 import type {
@@ -90,7 +90,7 @@ export interface EditorState {
   /** Cells flashed on the map after clicking a problem. */
   highlight: number[] | null;
   /** A playtest is running on this map (a copy taken when Play was pressed). */
-  play: { level: Level } | null;
+  play: { level: Level; settings: GameSettings } | null;
   /**
    * Small screen (phone, or a small window): side panels slide over the map
    * instead of taking room from it, and start closed.
@@ -164,7 +164,7 @@ export class EditorStore {
       levelId: null,
       floorId: null,
       tool: 'room',
-      brush: { ...DEFAULT_TEXTURES, size: 1 },
+      brush: { ...DEFAULT_TEXTURES, size: 1, thing: 'weapon_pistol' },
       options: {
         roomFloorHeight: 0,
         roomCeilingHeight: 8,
@@ -1052,7 +1052,7 @@ export class EditorStore {
       return false;
     }
     void this.flushAutosave();
-    this.set({ play: { level } });
+    this.set({ play: { level, settings: this.state.project!.settings } });
     this.log('info', `Playtest of "${level.name}" started.`);
     return true;
   }
@@ -1084,6 +1084,13 @@ export class EditorStore {
 
   setGameTitle(title: string): void {
     this.edit('Change game title', (p) => (p.settings.title === title ? p : { ...p, settings: { ...p.settings, title } }));
+  }
+
+  /** The creator's "Players can jump" setting (for the whole game). */
+  setAllowJump(allowJump: boolean): void {
+    this.edit(allowJump ? 'Allow jumping' : 'Turn jumping off', (p) =>
+      p.settings.allowJump === allowJump ? p : { ...p, settings: { ...p.settings, allowJump } },
+    );
   }
 }
 

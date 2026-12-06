@@ -20,14 +20,14 @@ was built before v3 arrived. That work carries over into the phases below.
 | Phase | What it covers | Status |
 | --- | --- | --- |
 | 1 | Foundation: projects, saving, undo, data model, 64-floor architecture, responsive shell | Done (Phase 1 of the first plan, plus floors and the phone layout) |
-| 2 | Rendering and vertical engine | Prototype done: walls, floors, ceilings, textures, movement, collision, doors, a test sprite, light, floors, stairs |
+| 2 | Rendering and vertical engine | Prototype done: walls, floors, ceilings, textures, movement, collision, doors, sprites, light, floors, stairs, the weapon in hand, muzzle-flash light |
 | 3 | Desktop and mobile editor | Desktop done. Phone layout and touch drawing done; needs testing on real devices |
 | 4 | Assets and importing | Not started (storage and backup files already carry imported files) |
-| 5 | Gameplay | Not started |
+| 5 | Gameplay | Started: six weapons, health and armor pickups, jumping, death and restart. Enemies, ammo, keys, switches, exit and difficulty to do |
 | 6 | Storytelling and events | Not started |
 | 7 | AI point-and-click editing | Not started (the safe edit operations it needs exist: `window.sfm`) |
 | 8 | Episodes and campaigns | Not started (data plan in ARCHITECTURE.md) |
-| 9 | Touchscreen game controls | Basic version done: move, look, use, pause, on/off |
+| 9 | Touchscreen game controls | Move, look, use, fire, jump, reload, switch weapon, pause, on/off. Layout editor and left-handed mode to do |
 | 10 | Exports: HTML, Windows, macOS, Linux, Android | Not started (plan in EXPORT_GUIDE.md) |
 | 11 | Demonstration level | Not started |
 | 12 | Final Alpha checks | Not started |
@@ -70,6 +70,10 @@ Six weapons, four enemy types with simple AI, health, armor, ammunition, pickups
 locked doors, switches, interactions, an exit, the game HUD, and difficulty settings.
 Every difficulty level is tested.
 
+Built so far (at the owner's request, ahead of the other Phase 5 work): the six weapons
+with original art and sounds, health packs and armor placed from the library, damage
+with armor, death and restart, jumping (with a creator switch), and two keyboard layouts.
+
 ## Phase 6: Storytelling and events
 
 Signs, journals, documents, artifacts, computer terminals, picture story sequences,
@@ -91,8 +95,8 @@ ammunition). Tested with a complete multi-episode campaign.
 
 ## Phase 9: Touchscreen game controls
 
-Builds on the prototype's stick, look area, use and pause buttons: fire, reload,
-weapon switching, a layout editor, left-handed mode, sensitivity. Tested in exported
+Builds on the prototype's stick, look area, use and pause buttons. Fire, jump, reload
+and weapon switching are built. Still to do: a layout editor, left-handed mode, sensitivity. Tested in exported
 games on phones.
 
 ## Phase 10: Exports

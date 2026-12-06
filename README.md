@@ -6,7 +6,7 @@ floors and ceilings, and press Play to walk around what you built. It works on a
 and on a phone.
 
 **Status: Alpha, first prototype of the 12-phase plan** (editor, floors, playtesting,
-rain, phone layout). See [PROGRESS.md](PROGRESS.md) for what works today and what comes next.
+rain, phone layout, six weapons, health and armor pickups, jumping). See [PROGRESS.md](PROGRESS.md) for what works today and what comes next.
 
 The full product brief (version 3) is kept word for word in [docs/MASTER_SPEC.md](docs/MASTER_SPEC.md).
 Earlier versions are in `docs/spec-history/`.
@@ -38,6 +38,7 @@ screen opens them again.
 | Play | **Play** (F5). Esc pauses: rain on/off, visual style, back to the editor |
 | Add a door | Door tool (D), click a piece of wall to turn it into a doorway, or click a narrow passage |
 | Set where the player starts | Start tool (P), click, or drag to aim |
+| Put down weapons, health packs, armor | Library: **Weapons** or **Objects** tab. Click a card, then click open floor, or drag the card onto a room. Place Object tool (O) |
 | Paint | Pick a texture in the left panel, then paint with Wall (B), Floor (F) or Ceiling (C) |
 | Repaint a whole room's walls | Drag a wall texture from the left panel onto the room |
 | Change heights, light, doors | Select tool (V), click or double-click a room, edit on the right |
@@ -50,15 +51,30 @@ and so on. Each problem has a **Show** button that takes you to it.
 
 All keyboard shortcuts are listed under the gear icon (Settings → Keyboard shortcuts).
 
+### Playing
+
+| | Standard layout | Alternative layout |
+| --- | --- | --- |
+| Shoot | left click | Space or left click |
+| Jump | Space or V | V |
+
+Both layouts: W A S D or the arrow keys to walk, the mouse to look (click the game first),
+Shift to run, E to open doors, R to reload, 1 to 6, T or the mouse wheel to change
+weapons, Esc to pause. Choose the layout in the pause menu (Keyboard controls); it is
+remembered. A creator can turn jumping off for the whole game (Properties → Game →
+Players can jump).
+
 **On a phone:** one finger draws with the current tool, two fingers zoom and move the
 map, and holding a finger down opens the menu. The library (left icons) and the
 properties (the button at the top right of the map) slide over the map. In the game, drag
-on the left half to walk, on the right half to look, and tap the hand to open doors.
+on the left half to walk and on the right half to look. Buttons on the right fire (hold
+it), jump, reload, switch weapons and open doors (the hand).
 
 ## For developers
 
 Requirements: Node.js 20 or newer, Google Chrome (the browser tests drive the installed Chrome),
-and Python 3 with Pillow only if you want to regenerate the textures.
+and Python 3 with Pillow and NumPy only if you want to regenerate the art (plus Blender 5
+for the weapon and pickup models).
 
 ```
 npm install
@@ -69,6 +85,8 @@ npm test             # unit tests (Vitest)
 npm run test:e2e     # browser tests (Playwright + Chrome) against the built app
 npm run test:all     # all of the above in order
 npm run art          # regenerate the built-in textures (tools/art/textures.py)
+npm run art:models   # render the weapons, hands and pickups with Blender, then make the sprites
+npm run art:sprites  # only remake the sprites from the last renders (tools/art/sprites.py)
 node tools/shots.mjs # screenshot tour of the built app into test-results/shots
 ```
 
@@ -85,4 +103,4 @@ Start with [ARCHITECTURE.md](ARCHITECTURE.md) for how the code fits together, th
 | [PROGRESS.md](PROGRESS.md) | What is done, what was tested, what remains, known limits |
 | [TESTING.md](TESTING.md) | How to run the tests and what they cover |
 | [EXPORT_GUIDE.md](EXPORT_GUIDE.md) | How games will be exported (HTML first, then desktop, then Android) |
-| [ASSET_LICENSES.md](ASSET_LICENSES.md) | Where every bundled picture, font and library comes from |
+| [ASSET_LICENSES.md](ASSET_LICENSES.md) | Where every bundled picture, sound, font and library comes from |

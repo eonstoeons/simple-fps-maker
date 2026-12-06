@@ -6,6 +6,8 @@ import { toolInfo } from '../tools';
 import { Segmented, Stepper } from './controls';
 import { TexturePicker } from './TexturePicker';
 import { commands } from '../commands';
+import { PLACEABLE } from '../../project/things';
+import { SpriteThumb } from './SpriteThumb';
 
 function Opt({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -174,6 +176,28 @@ export function ToolOptionsBar() {
             )}
           </Opt>
         </>
+      );
+      break;
+    case 'thing':
+      opts = (
+        <Opt label="Object">
+          <div className="thing-picks" role="radiogroup" aria-label="Object to place">
+            {PLACEABLE.map((t) => (
+              <button
+                key={t.type}
+                role="radio"
+                aria-checked={brush.thing === t.type}
+                aria-label={t.name}
+                className={`thing-pick${brush.thing === t.type ? ' on' : ''}`}
+                data-tip={t.name}
+                data-testid={`pick-${t.type}`}
+                onClick={() => setB({ thing: t.type as typeof brush.thing })}
+              >
+                <SpriteThumb id={t.sprite} size={24} />
+              </button>
+            ))}
+          </div>
+        </Opt>
       );
       break;
     case 'erase':

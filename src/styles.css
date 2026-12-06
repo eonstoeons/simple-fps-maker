@@ -2249,12 +2249,250 @@ kbd {
   background: rgba(0, 0, 0, 0.35);
   color: var(--accent-2);
 }
+/* Right-hand button cluster, sized for thumbs. */
+.touch-btn.fire {
+  right: 26px;
+  bottom: 30px;
+  width: 98px;
+  height: 98px;
+  border-width: 3px;
+  border-color: rgba(255, 120, 90, 0.75);
+  color: #ffb19c;
+  background: rgba(60, 10, 4, 0.38);
+}
+.touch-btn.fire.held {
+  background: rgba(255, 92, 72, 0.5);
+}
+.touch-btn.jump {
+  right: 140px;
+  bottom: 24px;
+  width: 66px;
+  height: 66px;
+}
 .touch-btn.use {
+  right: 132px;
+  bottom: 104px;
+  width: 58px;
+  height: 58px;
+}
+.touch-btn.reload {
   right: 34px;
-  bottom: 96px;
+  bottom: 146px;
+  width: 54px;
+  height: 54px;
+}
+.touch-btn.switch {
+  right: 94px;
+  bottom: 176px;
+  width: 50px;
+  height: 50px;
 }
 .touch-btn:active {
   background: rgba(242, 163, 58, 0.45);
+}
+
+/* ------------------------------------------------------------ game status display */
+.play-status {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  display: flex;
+  gap: 10px;
+  pointer-events: none;
+}
+.play-stat {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 92px;
+  padding: 4px 12px 4px 10px;
+  border-radius: 4px;
+  background: rgba(8, 9, 11, 0.72);
+  border: 1px solid var(--line-2);
+  border-bottom: 3px solid currentColor;
+  font: 800 30px/1 var(--display);
+  letter-spacing: 0.03em;
+  text-shadow: 0 2px 0 #000;
+}
+.play-stat svg {
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 0 #000);
+}
+.play-stat.health.good {
+  color: #7fe0a4;
+}
+.play-stat.health.warn {
+  color: var(--warn);
+}
+.play-stat.health.bad {
+  color: var(--danger);
+  animation: play-pulse 0.9s ease-in-out infinite;
+}
+.play-stat.armor {
+  color: #8fb6ff;
+}
+.play-stat.armor.none {
+  color: var(--text-3);
+}
+@keyframes play-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+.play-weapon-box {
+  position: absolute;
+  /* Above the touch layer, so the weapon numbers can be tapped. */
+  z-index: 2;
+  right: 16px;
+  bottom: 16px;
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+  padding: 6px 12px 6px 14px;
+  border-radius: 4px;
+  background: rgba(8, 9, 11, 0.72);
+  border: 1px solid var(--line-2);
+  border-bottom: 3px solid var(--accent);
+  text-shadow: 0 2px 0 #000;
+  pointer-events: none;
+}
+.play-slots {
+  display: flex;
+  gap: 3px;
+}
+.play-slot {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 3px;
+  border: 1px solid var(--line-2);
+  background: transparent;
+  color: var(--text-3);
+  font: 700 11px var(--mono);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.play-slot:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.play-slot.has {
+  color: var(--text);
+}
+.play-slot.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.play-weapon {
+  font: 700 13px var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.play-ammo {
+  font: 800 30px/1 var(--display);
+  letter-spacing: 0.03em;
+  color: var(--accent-2);
+}
+.play-ammo .dim {
+  color: var(--text-3);
+  font-size: 22px;
+}
+.play-ammo .empty {
+  color: var(--danger);
+}
+.play-ammo .reloading {
+  font-size: 18px;
+  color: var(--text-2);
+  animation: play-pulse 0.7s ease-in-out infinite;
+}
+/* With touch controls the bottom corners belong to the thumbs. */
+.play-view.touch .play-status {
+  bottom: auto;
+  top: 44px;
+  left: 14px;
+}
+.play-view.touch .play-stat {
+  min-width: 0;
+  font-size: 22px;
+  padding: 3px 9px 3px 7px;
+}
+.play-view.touch .play-weapon-box {
+  bottom: auto;
+  top: 64px;
+  right: 14px;
+}
+.play-view.touch .play-ammo {
+  font-size: 22px;
+}
+.play-view.touch .play-slot {
+  width: 30px;
+  height: 30px;
+  font-size: 13px;
+}
+.play-view.touch .touch-label.right {
+  right: auto;
+  left: calc(50% + 18px);
+}
+.play-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: play-flash 0.45s ease-out forwards;
+}
+.play-flash.pickup {
+  background: rgba(255, 214, 120, 0.28);
+}
+.play-flash.hurt {
+  background: rgba(220, 30, 20, 0.42);
+}
+@keyframes play-flash {
+  to {
+    opacity: 0;
+  }
+}
+.play-dead {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  background: radial-gradient(ellipse at center, rgba(90, 0, 0, 0.35), rgba(30, 0, 0, 0.7));
+}
+.play-dead h2 {
+  margin: 0;
+  font: 900 64px var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ff6a55;
+  text-shadow: 0 4px 0 #000;
+}
+.play-dead p {
+  margin: 0;
+  color: var(--text-2);
+  font: 500 14px var(--ui);
+}
+.play-dead kbd,
+.play-option-note kbd {
+  padding: 0 5px;
+  border-radius: 3px;
+  border: 1px solid var(--line-2);
+  background: var(--bg-3);
+  font: 600 11px var(--mono);
+  color: var(--text);
+}
+.play-option-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.play-option-note {
+  margin: 0;
+  font: 500 12px/1.45 var(--ui);
+  color: var(--text-3);
 }
 
 /* ------------------------------------------------------------ small screens (phones, small windows) */
@@ -2466,4 +2704,94 @@ kbd {
 .panel-head .props-map {
   margin-left: auto;
   margin-right: 4px;
+}
+
+/* ------------------------------------------------------------ weapons and objects library */
+.thing-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.thing-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px 6px 6px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  color: var(--text);
+  text-align: left;
+  cursor: grab;
+}
+.thing-card:hover {
+  border-color: var(--line-2);
+  background: var(--bg-3);
+}
+.thing-card.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.thing-card-pic {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 4px;
+  background: radial-gradient(circle at 50% 70%, #3a3530, #1a1816);
+}
+.thing-card-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.thing-card-name {
+  font: 700 14px var(--display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.thing-card-hint {
+  font: 500 12px/1.35 var(--ui);
+  color: var(--text-2);
+}
+.sprite-thumb {
+  image-rendering: pixelated;
+  display: block;
+}
+.sprite-thumb.missing {
+  display: inline-block;
+  background: repeating-conic-gradient(#c0208a 0 25%, #111 0 50%) 0 0 / 8px 8px;
+}
+.later-note {
+  margin-top: 12px;
+}
+.thing-picks {
+  display: flex;
+  gap: 3px;
+}
+.thing-pick {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid var(--line-2);
+  background: var(--bg-2);
+  cursor: pointer;
+}
+.thing-pick.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.pickup-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.pickup-head .prop-summary {
+  margin: 0;
 }

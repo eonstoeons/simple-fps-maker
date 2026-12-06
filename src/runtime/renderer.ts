@@ -48,6 +48,7 @@ uniform float uFogDensity;
 uniform float uAmbient;
 uniform vec3 uTint;
 uniform float uDither;
+uniform float uFlash;
 float bayer4(vec2 p) {
   ivec2 i = ivec2(mod(p, 4.0));
   int idx = i.x + i.y * 4;
@@ -80,7 +81,9 @@ void main() {
   if (t.a < 0.5) discard;
   float d = distance(vWorld, uEye);
   float lit = vLight * clamp(1.18 - d * 0.045, 0.35, 1.0);
-  vec3 c = t.rgb * max(lit, uAmbient) * uTint;
+  // Muzzle flash: a quick warm light around the player.
+  lit += uFlash * clamp(1.0 - d * 0.16, 0.0, 1.0);
+  vec3 c = t.rgb * max(lit, uAmbient) * uTint * mix(vec3(1.0), vec3(1.12, 1.0, 0.8), clamp(uFlash, 0.0, 1.0));
   outColor = vec4(finish(c, vWorld), 1.0);
 }`;
 
@@ -155,6 +158,37 @@ void main() {
   outColor = vec4(c, 1.0);
 }`;
 
+/** Screen-space pictures (the weapon in the player's hands), drawn over the world. */
+const OVERLAY_VS = `#version 300 es
+uniform vec4 uRect;
+out vec2 vUV;
+void main() {
+  vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
+  vUV = c;
+  gl_Position = vec4(mix(uRect.x, uRect.z, c.x), mix(uRect.y, uRect.w, c.y), 0.0, 1.0);
+}`;
+
+const OVERLAY_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uImage;
+uniform float uLight;
+uniform vec3 uTint;
+uniform float uDither;
+in vec2 vUV;
+out vec4 outColor;
+float bayer4(vec2 p) {
+  ivec2 i = ivec2(mod(p, 4.0));
+  int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+  return (float(m[i.x + i.y * 4]) + 0.5) / 16.0;
+}
+void main() {
+  vec4 t = texture(uImage, vUV);
+  if (t.a < 0.5) discard;
+  vec3 c = t.rgb * uLight * uTint;
+  if (uDither > 0.0) c = floor(c * 20.0 + bayer4(gl_FragCoord.xy)) / 20.0;
+  outColor = vec4(c, 1.0);
+}`;
+
 const BLIT_VS = `#version 300 es
 const vec2 P[3] = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
 out vec2 vUV;
@@ -171,8 +205,18 @@ in vec2 vUV;
 out vec4 outColor;
 void main() { outColor = texture(uImage, vUV * uScale); }`;
 
-const WORLD_UNIFORMS = ['uViewProj', 'uTex', 'uEye', 'uFogColor', 'uFogDensity', 'uAmbient', 'uTint', 'uDither'] as const;
-const LINE_UNIFORMS = ['uViewProj', 'uColor', 'uEye', 'uFogColor', 'uFogDensity', 'uAmbient', 'uTint', 'uDither'] as const;
+const WORLD_UNIFORMS = ['uViewProj', 'uTex', 'uEye', 'uFogColor', 'uFogDensity', 'uAmbient', 'uTint', 'uDither', 'uFlash'] as const;
+const LINE_UNIFORMS = ['uViewProj', 'uColor', 'uEye', 'uFogColor', 'uFogDensity', 'uAmbient', 'uTint', 'uDither', 'uFlash'] as const;
+const OVERLAY_UNIFORMS = ['uRect', 'uImage', 'uLight', 'uTint', 'uDither'] as const;
+
+/** A picture drawn over the world, placed on a 640 × 400 screen (see VIEW_BASE). */
+export interface OverlayItem {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 export interface Camera {
   /** Eye position in world units (x, y up, z). */
@@ -192,6 +236,10 @@ export interface FrameInput {
   rainCount: number;
   /** Moving geometry (doors, sprites), rebuilt each frame. */
   dynamic: MeshBuilder;
+  /** Muzzle-flash light, 0 = none. */
+  flash?: number;
+  /** The weapon in the player's hands. Its picture's bottom centre sits on the screen's bottom centre. */
+  overlay?: { items: OverlayItem[]; light: number; base: { w: number; h: number } };
 }
 
 interface DrawBuffers {
@@ -211,6 +259,9 @@ export class Renderer {
   private skyU: Record<'uInvViewProj' | 'uTime' | 'uOvercast' | 'uHorizon' | 'uDither', WebGLUniformLocation | null>;
   private blit: WebGLProgram;
   private blitU: Record<'uImage' | 'uScale', WebGLUniformLocation | null>;
+  private overlayProg: WebGLProgram;
+  private overlayU: Record<(typeof OVERLAY_UNIFORMS)[number], WebGLUniformLocation | null>;
+  private overlayTex = new Map<string, WebGLTexture>();
   private emptyVao: WebGLVertexArrayObject;
   private texArray: WebGLTexture | null = null;
   private layers = new Map<string, number>();
@@ -239,6 +290,8 @@ export class Renderer {
     this.skyU = uniforms(gl, this.sky, ['uInvViewProj', 'uTime', 'uOvercast', 'uHorizon', 'uDither'] as const);
     this.blit = compile(gl, BLIT_VS, BLIT_FS);
     this.blitU = uniforms(gl, this.blit, ['uImage', 'uScale'] as const);
+    this.overlayProg = compile(gl, OVERLAY_VS, OVERLAY_FS);
+    this.overlayU = uniforms(gl, this.overlayProg, OVERLAY_UNIFORMS);
     this.emptyVao = gl.createVertexArray()!;
     this.dyn = this.makeBuffers(gl.DYNAMIC_DRAW);
     const vao = gl.createVertexArray()!;
@@ -322,6 +375,24 @@ export class Renderer {
 
   layerOf = (id: string): number => this.layers.get(id) ?? 0;
 
+  /** Upload the screen pictures (weapon frames), each as its own texture. */
+  setOverlayImages(images: { id: string; source: TexImageSource }[]): void {
+    const gl = this.gl;
+    for (const t of this.overlayTex.values()) gl.deleteTexture(t);
+    this.overlayTex.clear();
+    for (const img of images) {
+      const tex = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img.source);
+      // Shrinking (the 200-line style) blends neighbours; enlarging keeps hard pixels.
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      this.overlayTex.set(img.id, tex);
+    }
+  }
+
   setStaticMesh(mesh: MeshBuilder): void {
     if (!this.staticMesh) this.staticMesh = this.makeBuffers(this.gl.STATIC_DRAW);
     this.upload(this.staticMesh, mesh, this.gl.STATIC_DRAW);
@@ -395,6 +466,7 @@ export class Renderer {
     gl.uniform1f(u.uAmbient, (env.ambientLight / 100) * 0.75);
     gl.uniform3fv(u.uTint, hexToRgb(env.lightTint));
     gl.uniform1f(u.uDither, this.preset === 'dos' ? 1 : 0);
+    gl.uniform1f(u.uFlash, f.flash ?? 0);
   }
 
   render(f: FrameInput): void {
@@ -464,6 +536,9 @@ export class Renderer {
       gl.disable(gl.BLEND);
     }
 
+    // The weapon in the player's hands.
+    if (f.overlay?.items.length) this.drawOverlay(f, w, h);
+
     // Scale up to the screen with hard pixel edges.
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -476,6 +551,37 @@ export class Renderer {
     gl.bindVertexArray(this.emptyVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
+  }
+
+  /**
+   * Weapon pictures are made for a 640 × 400 screen. They scale with the
+   * picture's height (or its width on tall phone screens) and stay anchored to
+   * the bottom centre.
+   */
+  private drawOverlay(f: FrameInput, w: number, h: number): void {
+    const gl = this.gl;
+    const o = f.overlay!;
+    const scale = Math.min(h / o.base.h, w / (o.base.w * 0.75));
+    gl.disable(gl.DEPTH_TEST);
+    gl.useProgram(this.overlayProg);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(this.overlayU.uImage, 0);
+    gl.uniform1f(this.overlayU.uLight, o.light);
+    gl.uniform3fv(this.overlayU.uTint, hexToRgb(f.env.lightTint));
+    gl.uniform1f(this.overlayU.uDither, this.preset === 'dos' ? 1 : 0);
+    gl.bindVertexArray(this.emptyVao);
+    for (const it of o.items) {
+      const tex = this.overlayTex.get(it.id);
+      if (!tex) continue;
+      // Picture pixels → screen pixels (origin top-left) → clip space.
+      const x0 = w / 2 + (it.x - o.base.w / 2) * scale;
+      const x1 = x0 + it.w * scale;
+      const y0 = h - (o.base.h - it.y) * scale;
+      const y1 = y0 + it.h * scale;
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.uniform4f(this.overlayU.uRect, (x0 / w) * 2 - 1, 1 - (y0 / h) * 2, (x1 / w) * 2 - 1, 1 - (y1 / h) * 2);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
   }
 
   /**

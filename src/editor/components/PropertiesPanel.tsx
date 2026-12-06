@@ -2,6 +2,8 @@
 import { ChevronRight, Flag, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { KEY_COLORS, OPEN, PLAYER_HEIGHT, type Cell, type Floor, type KeyColor, type Level, type Thing } from '../../project/types';
+import { thingInfo } from '../../project/things';
+import { SpriteThumb } from './SpriteThumb';
 import { elevationRange, findPlayerStart } from '../../project/maps';
 import { commands } from '../commands';
 import { store, useEditor } from '../store';
@@ -50,8 +52,8 @@ export function PropertiesPanel() {
   let title = 'Map';
   let body;
   if (thing) {
-    title = 'Player Start';
-    body = <ThingProps thing={thing} />;
+    title = thingInfo(thing.type).name;
+    body = thing.type === 'player_start' ? <ThingProps thing={thing} /> : <PickupProps thing={thing} />;
   } else if (cells.length) {
     title = cells.length === 1 ? 'Cell' : `${cells.length} Cells`;
     body = <CellProps cells={cells} level={level} />;
@@ -252,6 +254,43 @@ function ThingProps({ thing }: { thing: Thing }) {
   );
 }
 
+/** A weapon or pickup lying on the floor. */
+function PickupProps({ thing }: { thing: Thing }) {
+  const info = thingInfo(thing.type);
+  return (
+    <div className="prop-sections">
+      <section className="prop-section">
+        <div className="pickup-head">
+          <span className="thing-card-pic">
+            <SpriteThumb id={info.sprite} size={64} />
+          </span>
+          <p className="prop-summary">{info.hint} The player picks it up by walking over it.</p>
+        </div>
+        <Field label="Position" hint="Drag it with the Select tool to move it.">
+          <span className="prop-readout" data-testid="prop-thing-pos">
+            {thing.x.toFixed(1)}, {thing.y.toFixed(1)}
+          </span>
+        </Field>
+        {info.weapon && (
+          <p className="panel-note">Damage, fire rate and ammunition for each weapon become editable in Phase 5.</p>
+        )}
+      </section>
+      <section className="prop-section">
+        <button
+          className="btn btn-block danger-outline"
+          data-testid="prop-thing-delete"
+          onClick={() => {
+            commands.deleteThing(thing.id);
+            store.clearSelection();
+          }}
+        >
+          <Trash2 size={14} /> Delete {info.name.toLowerCase()}
+        </button>
+      </section>
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- map
 
 function TextInput({ value, onCommit, testId }: { value: string; onCommit: (v: string) => void; testId?: string }) {
@@ -375,6 +414,14 @@ function LevelProps({ level, floor }: { level: Level; floor: Floor }) {
         <h3>Game</h3>
         <Field label="Game title" hint="Shown on the title screen of the exported game.">
           <TextInput value={project.settings.title} onCommit={(v) => store.setGameTitle(v.trim())} testId="prop-game-title" />
+        </Field>
+        <Field plain label="Players can jump" hint="Jumping uses Space or V. A full jump needs a ceiling at least 10 steps high; in lower rooms the player bumps their head. The map checker still only counts places the player can walk to.">
+          <Toggle
+            checked={project.settings.allowJump}
+            onChange={(on) => store.setAllowJump(on)}
+            label={project.settings.allowJump ? 'On' : 'Off'}
+            testId="prop-allow-jump"
+          />
         </Field>
       </section>
     </div>

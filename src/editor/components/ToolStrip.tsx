@@ -1,4 +1,4 @@
-import { BrickWall, Eraser, MousePointer2, PaintBucket, Pipette, DoorOpen } from 'lucide-react';
+import { BrickWall, Eraser, MousePointer2, PaintBucket, Pipette, DoorOpen, PackagePlus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { store, useEditor } from '../store';
 import { TOOLS } from '../tools';
@@ -17,6 +17,7 @@ const ICONS: Record<ToolId, ReactNode> = {
   fill: <PaintBucket size={18} />,
   erase: <Eraser size={18} />,
   start: <StartIcon />,
+  thing: <PackagePlus size={18} />,
   pick: <Pipette size={18} />,
 };
 
@@ -25,7 +26,7 @@ const GROUPS: ToolId[][] = [
   ['select'],
   ['room', 'corridor', 'stairs', 'door'],
   ['wall', 'floor', 'ceiling', 'fill', 'erase'],
-  ['start', 'pick'],
+  ['start', 'thing', 'pick'],
 ];
 
 export function ToolStrip() {

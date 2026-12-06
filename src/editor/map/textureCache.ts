@@ -1,7 +1,7 @@
 /**
  * Loaded texture images for the 2D map view and texture previews.
  */
-import { BUILTIN_TEXTURES, getTexture } from '../../assets/builtin';
+import { BUILTIN_SPRITES, BUILTIN_TEXTURES, getTexture } from '../../assets/builtin';
 import { SKY } from '../../project/types';
 
 type Source = HTMLImageElement | HTMLCanvasElement;
@@ -56,6 +56,7 @@ export class TextureCache {
     this.sky = skyTile();
     this.images.set(SKY, this.sky);
     for (const t of BUILTIN_TEXTURES) this.load(t.id, t.url);
+    for (const t of BUILTIN_SPRITES) this.load(t.id, t.url);
   }
 
   private load(id: string, url: string): void {

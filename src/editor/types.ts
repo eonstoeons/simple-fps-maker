@@ -1,4 +1,4 @@
-import type { Project } from '../project/types';
+import type { Project, ThingType } from '../project/types';
 import type { FillLayer } from '../project/ops';
 
 export type ToolId =
@@ -13,6 +13,7 @@ export type ToolId =
   | 'door'
   | 'stairs'
   | 'start'
+  | 'thing'
   | 'pick';
 
 export type SidebarTab =
@@ -37,6 +38,8 @@ export interface Brush {
   step: string;
   /** Brush size in cells for wall/floor/ceiling/eraser painting. */
   size: number;
+  /** What the Place Object tool puts down. */
+  thing: Exclude<ThingType, 'player_start'>;
 }
 
 export interface ToolOptions {

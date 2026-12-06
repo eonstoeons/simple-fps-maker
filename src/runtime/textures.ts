@@ -1,5 +1,5 @@
-/** Loads the pictures the game needs: built-in textures and a few made-in-code sprites. */
-import { BUILTIN_TEXTURES } from '../assets/builtin';
+/** Loads the pictures the game needs: built-in textures, sprites and weapon pictures. */
+import { BUILTIN_SPRITES, BUILTIN_TEXTURES, WEAPON_FRAMES } from '../assets/builtin';
 import { TEX_SIZE } from './renderer';
 
 export interface GameImage {
@@ -38,12 +38,22 @@ function lampSprite(): HTMLCanvasElement {
   return c;
 }
 
+/** Textures and 64 × 64 sprites, for the world's texture array. */
 export async function loadGameImages(): Promise<GameImage[]> {
   const loaded = await Promise.all(
-    BUILTIN_TEXTURES.map(async (t) => ({ id: t.id, img: await loadImage(t.url) })),
+    [...BUILTIN_TEXTURES, ...BUILTIN_SPRITES].map(async (t) => ({ id: t.id, img: await loadImage(t.url) })),
   );
   const out: GameImage[] = [];
   for (const { id, img } of loaded) if (img) out.push({ id, source: img });
   out.push({ id: 'spr_lamp', source: lampSprite() });
   return out;
+}
+
+/** First-person weapon pictures, keyed "pistol/fire1". */
+export async function loadWeaponImages(): Promise<GameImage[]> {
+  const jobs: Promise<GameImage | null>[] = [];
+  for (const [weapon, frames] of Object.entries(WEAPON_FRAMES))
+    for (const [frame, f] of Object.entries(frames))
+      jobs.push(loadImage(f.url).then((img) => (img ? { id: `${weapon}/${frame}`, source: img } : null)));
+  return (await Promise.all(jobs)).filter((x): x is GameImage => x !== null);
 }

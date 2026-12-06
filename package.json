@@ -1,6 +1,6 @@
 {
   "name": "simple-fps-maker",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Simple FPS Maker: a browser-based studio for making retro 2.5D first-person shooters without writing code.",
   "type": "module",
@@ -14,7 +14,9 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:all": "npm run typecheck && npm run test && npm run build && npm run test:e2e",
-    "art": "python tools/art/textures.py"
+    "art": "python tools/art/textures.py",
+    "art:models": "node tools/art/models.mjs",
+    "art:sprites": "python tools/art/sprites.py"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.0",

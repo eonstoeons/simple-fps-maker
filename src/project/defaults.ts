@@ -90,7 +90,7 @@ export function createProject(name: string, firstLevel?: Level): Project {
     name,
     createdAt: now,
     updatedAt: now,
-    settings: { title: name, startLevelId: level.id },
+    settings: { title: name, startLevelId: level.id, allowJump: true },
     levels: [level],
     assets: [],
   };

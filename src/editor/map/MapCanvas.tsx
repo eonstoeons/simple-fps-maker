@@ -23,7 +23,8 @@ import {
   indicesToPositions,
   type Paint,
 } from '../../project/ops';
-import type { CellPos, Floor } from '../../project/types';
+import { OPEN, type CellPos, type Floor, type ThingType } from '../../project/types';
+import { thingInfo } from '../../project/things';
 import { setMapPlayerStart } from '../../project/maps';
 import { commands, corridorOptions, roomOptions, stairsOptions } from '../commands';
 import { hoverStore } from '../hover';
@@ -375,6 +376,9 @@ export function MapCanvas() {
         store.strokeLevel((l) => setMapPlayerStart(l, store.floor!.id, cell));
         drag.current = { kind: 'start', at: cell };
         return;
+      case 'thing':
+        commands.placeThing(cell);
+        return;
       case 'pick':
         commands.pick(cell);
         return;
@@ -509,6 +513,15 @@ export function MapCanvas() {
     e.dataTransfer.dropEffect = 'copy';
     const level = store.floor!;
     hoverStore.set(t.cell);
+    if (t.use === 'thing') {
+      const c = cellAt(level, t.cell.x, t.cell.y);
+      const ok = c?.kind === 'floor' && c.floor !== OPEN;
+      dropGhost.current = ok
+        ? { cells: [t.cell], label: `Place ${thingInfo(t.id as ThingType).name.toLowerCase()}`, labelAt: t.cell }
+        : { label: 'Drop on open floor', labelAt: t.cell, tone: 'invalid' };
+      redraw.current();
+      return;
+    }
     const cells = dropRegion(level, t.cell, t.use);
     dropGhost.current = cells.length
       ? { cells: indicesToPositions(level, cells), label: dropLabel(t.use), labelAt: t.cell }
@@ -526,7 +539,8 @@ export function MapCanvas() {
     dropGhost.current = null;
     if (!t) return;
     e.preventDefault();
-    commands.dropTexture(t.cell, t.use as 'wall' | 'floor' | 'ceiling', t.id);
+    if (t.use === 'thing') commands.placeThing(t.cell, t.id as Exclude<ThingType, 'player_start'>);
+    else commands.dropTexture(t.cell, t.use as 'wall' | 'floor' | 'ceiling', t.id);
   };
 
   return (
@@ -588,13 +602,14 @@ function contextItems(level: Floor, cell: CellPos, mx: number, my: number): Menu
   const items: MenuItem[] = [];
   const t = thingAt(level, mx, my);
   if (t) {
-    items.push(
-      { label: 'Select player start', action: () => store.setSelection({ things: [t.id] }) },
-      { label: 'Turn left 45°', action: () => commands.setThingAngle(t.id, t.angle - 45) },
-      { label: 'Turn right 45°', action: () => commands.setThingAngle(t.id, t.angle + 45) },
-      { label: 'Delete', danger: true, action: () => store.editFloor('Delete object', (l) => ({ ...l, things: l.things.filter((x) => x.id !== t.id) })) },
-      { separator: true },
-    );
+    const name = thingInfo(t.type).name.toLowerCase();
+    items.push({ label: `Select ${name}`, action: () => store.setSelection({ things: [t.id] }) });
+    if (t.type === 'player_start')
+      items.push(
+        { label: 'Turn left 45°', action: () => commands.setThingAngle(t.id, t.angle - 45) },
+        { label: 'Turn right 45°', action: () => commands.setThingAngle(t.id, t.angle + 45) },
+      );
+    items.push({ label: `Delete ${name}`, danger: true, action: () => commands.deleteThing(t.id) }, { separator: true });
   }
   const c = cellAt(level, cell.x, cell.y);
   if (!c) return items.length ? items : [{ label: 'Outside the map', disabled: true }];
@@ -622,6 +637,10 @@ function contextItems(level: Floor, cell: CellPos, mx: number, my: number): Menu
   if (c.door) items.push({ label: 'Remove door', action: () => commands.removeDoor(cell) });
   else items.push({ label: 'Put a door here', action: () => commands.door(cell) });
   if (c.kind === 'floor') items.push({ label: 'Put player start here', action: () => commands.playerStart(cell) });
+  if (c.kind === 'floor' && c.floor !== OPEN) {
+    const pick = thingInfo(s.brush.thing);
+    items.push({ label: `Put ${pick.name.toLowerCase()} here`, shortcut: 'O', action: () => commands.placeThing(cell) });
+  }
   if (c.kind !== 'empty') items.push({ label: 'Pick textures from here', shortcut: 'I', action: () => commands.pick(cell) });
   items.push(
     { separator: true },

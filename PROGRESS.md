@@ -2,6 +2,135 @@
 
 Status of each phase against [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Newest first.
 
+## Weapons, pickups, jumping and two keyboard layouts. Built, waiting for the owner's review
+
+Date: 2026-12-05. Version `0.3.0-alpha.prototype`.
+Try it: `Downloads\Simple FPS Maker.html` in Chrome or Edge, on a computer or a phone.
+
+The owner asked for:
+1. A second keyboard layout: Space shoots and V jumps.
+2. Our own pistol, all the guns, and armor and health pack pickups.
+3. Only original assets: nothing from RAYOFDOOM or anywhere else.
+
+All three are in this round. They bring part of Phase 5 (gameplay) and Phase 9
+(touch controls) forward.
+
+### What works
+
+**Six weapons, all made for this project**
+- Knife, Pistol, Shotgun, Assault rifle, Minigun and Rocket launcher. Each one has:
+  - hands holding it, and its own firing pictures
+  - a muzzle flash that lights up the room
+  - its own sound
+  - puffs where bullets hit the walls
+- How each one behaves:
+  - The shotgun fires a spread of pellets.
+  - The minigun spins up before it fires.
+  - Rockets fly and explode against walls. Standing too close hurts you.
+- R reloads; a weapon also reloads by itself when its magazine is empty.
+- Every playtest starts with the knife and the pistol.
+- Only the magazine counts for now. Spare ammunition is unlimited until ammo pickups
+  arrive in Phase 5.
+- There are no enemies yet, so shots only hit walls.
+
+**Health packs and armor**
+- A health pack gives 25 health, up to 100. It stays on the floor if you are not hurt.
+- Armor sets armor to 100. Armor takes a third of any damage.
+- Health and armor are shown at the bottom left. The screen flashes on a pickup or a hit.
+- At 0 health a "You died" screen appears. Enter or the Restart button starts again:
+  every pickup comes back.
+
+**Placing them in the editor**
+- The library's **Weapons** and **Objects** tabs now have cards with pictures. You can
+  place one in two ways:
+  - Click a card, then click open floor.
+  - Drag the card onto a room.
+- New tool **Place Object** (O), with a row of pictures above the map to choose what it places.
+- Objects show on the map as small pictures. Click one with Select (V) to see:
+  - what it does
+  - where it is
+  - a Delete button
+- The right-click menu can also select, delete or place objects.
+- Painting a wall over an object removes it.
+- The Problems check warns if an object is inside a wall. It also tells you if the
+  player cannot walk to an object.
+- Objects are saved with the project and in backup files.
+
+**Jumping**
+- Space (standard layout) or V jumps about 3 height steps: enough to get onto a ledge
+  too high to step up.
+- A full jump needs a ceiling at least 10 steps high. In rooms of the normal height (8)
+  the player bumps their head after 2 steps.
+- A creator switch, **Players can jump**, is in the Properties panel's Game section
+  (press Esc so nothing is selected). The Problems check still counts only the places
+  the player can walk to.
+
+**Two keyboard layouts** (the owner's request)
+- Pause menu → Keyboard controls. The choice is remembered.
+
+  | Layout | Shoot | Jump |
+  | --- | --- | --- |
+  | Standard | left click | Space or V |
+  | Alternative | Space or left click (hold to keep shooting) | V |
+
+- These keys are the same in both layouts:
+  - E opens doors
+  - R reloads
+  - 1 to 6, T or the mouse wheel change weapons
+  - Shift runs
+  - Esc pauses
+- The hint line at the bottom of the screen follows the layout you chose.
+- **Changed:** doors used to open with E or Space. Space now jumps or shoots, so doors
+  open with **E**.
+
+**On a phone**
+- New buttons: Fire (hold to keep firing), Jump, Reload and Switch weapon, plus the hand
+  for doors.
+- The weapon numbers can be tapped.
+- Health, armor and ammunition move to the top of the screen, out of the thumbs' way.
+
+**All art and sound is original**
+- The weapons, hands and pickups are 3D models. Our script `tools/art/models.py` builds
+  them from simple shapes (boxes, cylinders, spheres) and renders them with Blender.
+- `tools/art/sprites.py` turns the renders into the game's pixel art. It also draws the
+  bullet puffs, explosion and rocket.
+- The sounds are made in code (`src/runtime/sound.ts`).
+- No downloaded models, asset libraries, reference images or AI generation were used.
+  Nothing comes from RAYOFDOOM or any other game. See ASSET_LICENSES.md.
+
+### Tested
+
+- 73 unit tests:
+  - the object list
+  - placing rules
+  - saving and loading objects and the jump setting
+  - the Problems warnings
+  - the jump height, including bumping the ceiling
+- 21 browser tests, 4 of them new.
+  - **Editor:** placing objects by click, drag, the tool's picker and the API; select,
+    delete and undo; a wall painted over an object; reload.
+  - **The game:** picking up every kind of object; firing each weapon; reload and switch;
+    the rocket and its blast; armor soaking damage; death and restart. Every weapon's
+    picture was checked in screenshots.
+  - **Keyboard layouts:** both, with real key presses, including that the choice is
+    remembered. Jumping turned off.
+  - **Phone:** holding Fire, then Jump, Reload, Switch and tapping a weapon number.
+
+### Found this round, not changed
+
+- On a map with one floor, walls are 10 steps high. If a room's ceiling is set higher than
+  that, the sky shows between the top of the walls and the ceiling. This is an older rule
+  of the space model, not new this round. It could be changed so walls always reach the
+  tallest ceiling: say if you want that.
+
+### Not done yet / limits
+
+- No enemies, so damage only matters to the player (rockets) for now.
+- No ammo pickups, keys, switches or level exit yet (Phase 5).
+- Weapon numbers (damage, fire rate, magazine) cannot be changed by creators yet (Phase 5).
+- The sounds were only checked to play without errors. Nobody has listened to them yet.
+- Tested in Chrome's phone mode, not on a real phone.
+
 ## First prototype of the new plan (spec v3). Built, waiting for the owner's review
 
 Date: 2026-12-05. Version `0.2.0-alpha.prototype`.

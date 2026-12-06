@@ -1,8 +1,12 @@
 /**
- * Built-in asset library. Textures are original 64×64 pixel art made by
- * tools/art/textures.py (see ASSET_LICENSES.md). Vite inlines each PNG.
+ * Built-in asset library, all original and made by this project's own scripts
+ * (see ASSET_LICENSES.md): 64×64 textures from tools/art/textures.py, and
+ * weapons, pickups and effects from tools/art/models.py and sprites.py.
+ * Vite inlines each PNG.
  */
 import manifest from './builtin/textures/textures.json';
+import spriteManifest from './builtin/sprites/sprites.json';
+import weaponManifest from './builtin/weapons/weapons.json';
 import { OPEN, SKY } from '../project/types';
 
 export type TextureCategory = 'wall' | 'door' | 'floor' | 'ceiling' | 'trim' | 'sky';
@@ -74,3 +78,76 @@ export function texturesFor(use: 'wall' | 'floor' | 'ceiling' | 'door' | 'step')
       return [...all.filter((t) => t.category === 'trim'), ...all.filter((t) => t.category === 'wall')];
   }
 }
+
+// ---------------------------------------------------------------- sprites and weapons
+// Original art made by tools/art/models.py (Blender, shapes built in code) and
+// tools/art/sprites.py (pixel-art finishing and painted effects).
+
+
+export interface SpriteInfo {
+  id: string;
+  name: string;
+  kind: 'pickup' | 'effect';
+  url: string;
+  /** The visible part of the 64 × 64 picture: x, y, width, height. */
+  box: [number, number, number, number];
+}
+
+const spriteUrls = import.meta.glob('./builtin/sprites/*.png', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+}) as Record<string, string>;
+
+/** 64 × 64 world sprites: pickups and effects. */
+export const BUILTIN_SPRITES: readonly SpriteInfo[] = Object.entries(
+  spriteManifest.sprites as Record<string, { name: string; kind: 'pickup' | 'effect'; box?: number[] }>,
+).map(([id, s]) => ({
+  id,
+  name: s.name,
+  kind: s.kind,
+  url: spriteUrls[`./builtin/sprites/${id}.png`] ?? '',
+  box: (s.box?.length === 4 ? s.box : [0, 0, 64, 64]) as [number, number, number, number],
+}));
+
+/** How wide and tall a 64 × 64 sprite stands in the world, in map units. */
+export const SPRITE_UNITS: number = spriteManifest.unitsPerCanvas;
+
+const spriteById = new Map(BUILTIN_SPRITES.map((s) => [s.id, s]));
+export function getSprite(id: string): SpriteInfo | undefined {
+  return spriteById.get(id);
+}
+
+/** One picture of a first-person weapon, placed on a 640 × 400 screen. */
+export interface WeaponFrame {
+  url: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  muzzle: [number, number];
+}
+
+const weaponUrls = import.meta.glob('./builtin/weapons/*.png', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+}) as Record<string, string>;
+
+/** Size of the screen the weapon pictures were drawn for. */
+export const VIEW_BASE = { w: weaponManifest.base[0], h: weaponManifest.base[1] };
+
+/** First-person pictures for each weapon: idle, fire1, fire2 (and fire3). */
+export const WEAPON_FRAMES: Record<string, Record<string, WeaponFrame>> = Object.fromEntries(
+  Object.entries(
+    weaponManifest.weapons as Record<string, Record<string, { file: string; x: number; y: number; w: number; h: number; muzzle: number[] }>>,
+  ).map(([weapon, frames]) => [
+    weapon,
+    Object.fromEntries(
+      Object.entries(frames).map(([frame, f]) => [
+        frame,
+        { url: weaponUrls[`./builtin/weapons/${f.file}`] ?? '', x: f.x, y: f.y, w: f.w, h: f.h, muzzle: [f.muzzle[0], f.muzzle[1]] as [number, number] },
+      ]),
+    ),
+  ]),
+);

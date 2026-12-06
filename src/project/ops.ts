@@ -17,6 +17,7 @@ import {
   HEIGHT_STEPS_PER_WALL,
   MAX_HEIGHT,
   MIN_HEIGHT,
+  OPEN,
   PLAYER_HEIGHT,
   type Cell,
   type CellPos,
@@ -24,6 +25,7 @@ import {
   type Floor,
   type Rect,
   type Thing,
+  type ThingType,
 } from './types';
 
 // ---------------------------------------------------------------- basics
@@ -655,6 +657,21 @@ export function setPlayerStart(floor: Floor, pos: CellPos, angle?: number): Floo
     props: old?.props ?? {},
   };
   return { ...floor, things: [...floor.things.filter((t) => t.type !== 'player_start'), thing] };
+}
+
+/**
+ * Put an object (weapon or pickup) at the centre of an open floor cell. One
+ * object per cell: placing on a cell that already has one replaces it.
+ * Returns the floor unchanged when the cell is not open floor.
+ */
+export function placeThing(floor: Floor, type: Exclude<ThingType, 'player_start'>, pos: CellPos, angle = 0, id = makeId('thg')): Floor {
+  const cell = cellAt(floor, pos.x, pos.y);
+  if (!cell || cell.kind !== 'floor' || cell.floor === OPEN) return floor;
+  const here = (t: Thing) => t.type !== 'player_start' && Math.floor(t.x) === pos.x && Math.floor(t.y) === pos.y;
+  const old = floor.things.find(here);
+  if (old && old.type === type) return floor;
+  const thing: Thing = { id: old?.id ?? id, type, x: pos.x + 0.5, y: pos.y + 0.5, angle: normAngle(angle), props: {} };
+  return { ...floor, things: [...floor.things.filter((t) => !here(t)), thing] };
 }
 
 export function normAngle(a: number): number {

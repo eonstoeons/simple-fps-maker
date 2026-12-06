@@ -3,7 +3,8 @@
  * keyboard shortcuts and the automation API (window.sfm) all go through
  * these, so every path makes the same undoable change.
  */
-import { SKY, type CellPos, type KeyColor, type Rect } from '../project/types';
+import { OPEN, SKY, type CellPos, type KeyColor, type Rect, type ThingType } from '../project/types';
+import { thingInfo } from '../project/things';
 import {
   cellAt,
   createCorridor,
@@ -14,6 +15,7 @@ import {
   paintCells,
   paintRoomWalls,
   placeDoor,
+  placeThing,
   removeDoor,
   removeThings,
   roomRegion,
@@ -103,6 +105,17 @@ export const commands = {
     const floor = store.floor;
     if (!floor) return false;
     return store.editLevel('Place player start', (l) => setMapPlayerStart(l, floor.id, pos, angle));
+  },
+  /** Put a weapon or pickup on an open floor cell (one per cell; it replaces what is there). */
+  placeThing(pos: CellPos, type: Exclude<ThingType, 'player_start'> = s().brush.thing): boolean {
+    const floor = store.floor;
+    const cell = floor && cellAt(floor, pos.x, pos.y);
+    if (!cell) return false;
+    if (cell.kind !== 'floor' || cell.floor === OPEN) {
+      store.log('info', 'Objects go on open floor: click inside a room.', true);
+      return false;
+    }
+    return store.editFloor(`Place ${thingInfo(type).name.toLowerCase()}`, (l) => placeThing(l, type, pos));
   },
   fill(pos: CellPos, layer: FillLayer = s().options.fillLayer): boolean {
     const { brush } = s();
@@ -212,6 +225,11 @@ export const commands = {
     });
   },
   setThingAngle(id: string, angle: number): boolean {
-    return store.editFloor('Turn player start', (l) => updateThing(l, id, { angle }));
+    const t = store.floor?.things.find((x) => x.id === id);
+    return store.editFloor(`Turn ${t ? thingInfo(t.type).name.toLowerCase() : 'object'}`, (l) => updateThing(l, id, { angle }));
+  },
+  deleteThing(id: string): boolean {
+    const t = store.floor?.things.find((x) => x.id === id);
+    return store.editFloor(`Delete ${t ? thingInfo(t.type).name.toLowerCase() : 'object'}`, (l) => removeThings(l, [id]));
   },
 };

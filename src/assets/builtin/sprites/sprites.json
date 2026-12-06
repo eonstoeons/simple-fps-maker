@@ -1,0 +1,130 @@
+{
+ "canvas": 64,
+ "unitsPerCanvas": 0.5,
+ "sprites": {
+  "pickup_knife": {
+   "name": "Knife",
+   "kind": "pickup",
+   "box": [
+    15,
+    47,
+    33,
+    17
+   ]
+  },
+  "pickup_pistol": {
+   "name": "Pistol",
+   "kind": "pickup",
+   "box": [
+    15,
+    45,
+    33,
+    19
+   ]
+  },
+  "pickup_shotgun": {
+   "name": "Shotgun",
+   "kind": "pickup",
+   "box": [
+    1,
+    34,
+    61,
+    30
+   ]
+  },
+  "pickup_rifle": {
+   "name": "Assault rifle",
+   "kind": "pickup",
+   "box": [
+    1,
+    35,
+    61,
+    29
+   ]
+  },
+  "pickup_minigun": {
+   "name": "Minigun",
+   "kind": "pickup",
+   "box": [
+    0,
+    17,
+    63,
+    47
+   ]
+  },
+  "pickup_rocket": {
+   "name": "Rocket launcher",
+   "kind": "pickup",
+   "box": [
+    0,
+    28,
+    63,
+    36
+   ]
+  },
+  "pickup_health": {
+   "name": "Health pack",
+   "kind": "pickup",
+   "box": [
+    9,
+    39,
+    46,
+    25
+   ]
+  },
+  "pickup_armor": {
+   "name": "Armor",
+   "kind": "pickup",
+   "box": [
+    12,
+    6,
+    40,
+    58
+   ]
+  },
+  "fx_puff0": {
+   "name": "Bullet puff 1",
+   "kind": "effect"
+  },
+  "fx_puff1": {
+   "name": "Bullet puff 2",
+   "kind": "effect"
+  },
+  "fx_puff2": {
+   "name": "Bullet puff 3",
+   "kind": "effect"
+  },
+  "fx_puff3": {
+   "name": "Bullet puff 4",
+   "kind": "effect"
+  },
+  "fx_boom0": {
+   "name": "Explosion 1",
+   "kind": "effect"
+  },
+  "fx_boom1": {
+   "name": "Explosion 2",
+   "kind": "effect"
+  },
+  "fx_boom2": {
+   "name": "Explosion 3",
+   "kind": "effect"
+  },
+  "fx_boom3": {
+   "name": "Explosion 4",
+   "kind": "effect"
+  },
+  "fx_boom4": {
+   "name": "Explosion 5",
+   "kind": "effect"
+  },
+  "fx_boom5": {
+   "name": "Explosion 6",
+   "kind": "effect"
+  },
+  "fx_rocket": {
+   "name": "Rocket",
+   "kind": "effect"
+  }
+ }
+}

@@ -222,7 +222,7 @@ export const ENEMY_DEFS: Record<EnemyId, EnemyDef> = {
     name: 'Stalker',
     radius: 0.27,
     height: 7.4,
-    stride: 0.5,
+    stride: 0.55,
     attacks: [
       {
         kind: 'fireball',
@@ -247,7 +247,7 @@ export const ENEMY_DEFS: Record<EnemyId, EnemyDef> = {
     name: 'Heavy gunner',
     radius: 0.34,
     height: 7,
-    stride: 0.4,
+    stride: 0.39,
     attacks: [
       {
         kind: 'burst',
@@ -275,7 +275,7 @@ export const ENEMY_DEFS: Record<EnemyId, EnemyDef> = {
     name: 'Hellhound',
     radius: 0.32,
     height: 3.6,
-    stride: 0.55,
+    stride: 0.19,
     attacks: [
       {
         kind: 'melee',
@@ -309,7 +309,7 @@ export const ENEMY_DEFS: Record<EnemyId, EnemyDef> = {
     name: 'Bloater',
     radius: 0.38,
     height: 6.4,
-    stride: 0.28,
+    stride: 0.3,
     attacks: [
       {
         kind: 'melee',

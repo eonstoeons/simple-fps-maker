@@ -23,8 +23,9 @@ import {
 import { useState, type ReactNode } from 'react';
 import { BUILTIN_DECORATIONS, BUILTIN_TEXTURES, OPEN_TEXTURE, SKY_TEXTURE, getTexture } from '../../assets/builtin';
 import { ArtThumb } from './ArtThumb';
-import { favouritesFirst, useCollections, useFavourites } from '../favourites';
-import { FilterBar, passes, useCollectionItems, useLibraryFilter, type LibraryFilter } from './LibraryFilter';
+import { favouritesFirst, noteRecent, useCollections, useFavourites, useRecent } from '../favourites';
+import { BOWS, CROSSBOWS, isArchery } from '../../project/rules';
+import { FilterBar, packsOf, passes, useCollectionItems, useLibraryFilter, type LibraryFilter } from './LibraryFilter';
 import { LibraryPanel, importPicture, openMaker } from './LibraryPanel';
 import { setTextureDrag, TEXTURE_DRAG_TYPE } from '../map/MapCanvas';
 import { levelProblems } from '../problems';
@@ -269,6 +270,8 @@ function MapsPanel() {
   );
 }
 
+const tabCategory = (tab: 'walls' | 'floors' | 'ceilings') => (tab === 'walls' ? 'wall' : tab === 'floors' ? 'floor' : 'ceiling');
+
 // ---------------------------------------------------------------- textures
 
 const INTROS = {
@@ -284,6 +287,7 @@ function TexturesPanel({ tab }: { tab: 'walls' | 'floors' | 'ceilings' }) {
   const favs = useFavourites();
   const collections = useCollections();
   const own = useProjectTextures();
+  const recent = useRecent();
   const q = filter.q;
   const find = (items: readonly TextureItem[]) =>
     favouritesFirst(
@@ -307,8 +311,26 @@ function TexturesPanel({ tab }: { tab: 'walls' | 'floors' | 'ceilings' }) {
   return (
     <>
       <p className="panel-note">{INTROS[tab]}</p>
-      <FilterBar value={filter} onChange={setFilter} testId="tex" label="textures" />
-      {(q || filter.show) && found === 0 && (
+      <FilterBar
+        value={filter}
+        onChange={setFilter}
+        testId="tex"
+        label="textures"
+        packs={packsOf(BUILTIN_TEXTURES.filter((t) => t.category === tabCategory(tab)))}
+      />
+      {!q && !filter.show && !filter.pack && (
+        <RecentRow
+          ids={recent.filter((id) => BUILTIN_TEXTURES.some((t) => t.id === id && t.category === tabCategory(tab)) || own.some((t) => t.id === id))}
+          kind="texture"
+          onPick={(id) => {
+            const slot = tab === 'walls' ? 'wall' : tab === 'floors' ? 'floor' : 'ceiling';
+            store.setBrush({ [slot]: id });
+            store.setTool(slot);
+            store.closeOverlays();
+          }}
+        />
+      )}
+      {(q || filter.show || filter.pack) && found === 0 && (
         <p className="panel-note side-empty">{filter.show ? 'Nothing here matches.' : 'No built-in textures with that name.'}</p>
       )}
       {sections.map(
@@ -393,6 +415,7 @@ function TextureGrid({
               store.setBrush({ [slot]: t.id });
               store.setTool(tool);
               store.closeOverlays();
+              noteRecent(t.id);
             }}
           >
             <TextureThumb id={t.id} size={64} />
@@ -450,47 +473,82 @@ function ThingGrid({
 }) {
   const current = useEditor((s) => s.brush.thing);
   const tool = useEditor((s) => s.tool);
+  const card = (t: (typeof PLACEABLE)[number]) => (
+    <button
+      key={t.type}
+      className={`thing-card${current === t.type && tool === 'thing' ? ' on' : ''}`}
+      data-testid={`thing-${t.type}`}
+      data-tip={`${t.name}: click, then click the map. Or drag it onto the map.`}
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData(TEXTURE_DRAG_TYPE, JSON.stringify({ use: 'thing', id: t.type }));
+        e.dataTransfer.effectAllowed = 'copy';
+        setTextureDrag({ use: 'thing', id: t.type });
+      }}
+      onDragEnd={() => setTextureDrag(null)}
+      onClick={() => {
+        store.setBrush({ thing: t.type as Exclude<ThingType, 'player_start'> });
+        store.setTool('thing');
+        store.closeOverlays();
+      }}
+    >
+      <span className="thing-card-pic">
+        {t.sprite ? (
+          <SpriteThumb id={t.sprite} size={64} />
+        ) : isMarker(t.type) ? (
+          <MarkerPic type={t.type} />
+        ) : (
+          <SignPreview style={SIGN_TEMPLATES[0].style} post={t.type === 'sign_post'} image={null} width={64} />
+        )}
+      </span>
+      <span className="thing-card-text">
+        <span className="thing-card-name">{t.name}</span>
+        <span className="thing-card-hint">{t.hint}</span>
+      </span>
+    </button>
+  );
+  const groups = THING_GROUPS[tab];
   return (
     <>
       <p className="panel-note">{intro}</p>
       <div className="thing-grid" data-testid={`thing-grid-${tab}`}>
-        {PLACEABLE.filter((t) => t.tab === tab).map((t) => (
-          <button
-            key={t.type}
-            className={`thing-card${current === t.type && tool === 'thing' ? ' on' : ''}`}
-            data-testid={`thing-${t.type}`}
-            data-tip={`${t.name}: click, then click the map. Or drag it onto the map.`}
-            draggable
-            onDragStart={(e) => {
-              e.dataTransfer.setData(TEXTURE_DRAG_TYPE, JSON.stringify({ use: 'thing', id: t.type }));
-              e.dataTransfer.effectAllowed = 'copy';
-              setTextureDrag({ use: 'thing', id: t.type });
-            }}
-            onDragEnd={() => setTextureDrag(null)}
-            onClick={() => {
-              store.setBrush({ thing: t.type as Exclude<ThingType, 'player_start'> });
-              store.setTool('thing');
-              store.closeOverlays();
-            }}
-          >
-            <span className="thing-card-pic">
-              {t.sprite ? (
-                <SpriteThumb id={t.sprite} size={64} />
-              ) : isMarker(t.type) ? (
-                <MarkerPic type={t.type} />
-              ) : (
-                <SignPreview style={SIGN_TEMPLATES[0].style} post={t.type === 'sign_post'} image={null} width={64} />
-              )}
-            </span>
-            <span className="thing-card-text">
-              <span className="thing-card-name">{t.name}</span>
-              <span className="thing-card-hint">{t.hint}</span>
-            </span>
-          </button>
-        ))}
+        {groups
+          ? groups.map((g) => [
+              <h3 key={`h-${g.id}`} className="sub-head thing-group">
+                {g.name}
+              </h3>,
+              ...PLACEABLE.filter((t) => t.tab === tab && g.has(t)).map(card),
+            ])
+          : PLACEABLE.filter((t) => t.tab === tab).map(card)}
       </div>
       {children}
     </>
+  );
+}
+
+/** Long object lists, in groups. */
+const THING_GROUPS: Partial<Record<string, { id: string; name: string; has: (t: (typeof PLACEABLE)[number]) => boolean }[]>> = {
+  weapons: [
+    { id: 'guns', name: 'Guns and close combat', has: (t) => !!t.weapon && !isArchery(t.weapon) },
+    { id: 'bows', name: 'Bows (hold to draw, let go to shoot)', has: (t) => !!t.weapon && BOWS.includes(t.weapon) },
+    { id: 'crossbows', name: 'Crossbows', has: (t) => !!t.weapon && CROSSBOWS.includes(t.weapon) },
+  ],
+};
+
+/** "Recently used": the last textures or decorations picked, for this list. */
+function RecentRow({ ids, kind, onPick }: { ids: readonly string[]; kind: 'texture' | 'sprite'; onPick: (id: string) => void }) {
+  if (!ids.length) return null;
+  return (
+    <div className="lib-recent" data-testid={`recent-${kind}`}>
+      <h3 className="sub-head">Recently used</h3>
+      <div className="lib-recent-row">
+        {ids.slice(0, 8).map((id) => (
+          <button key={id} className="lib-recent-item" data-testid={`recent-${id}`} data-tip="Recently used: click to use it again" onClick={() => onPick(id)}>
+            {kind === 'texture' ? <TextureThumb id={id} size={36} /> : <SpriteThumb id={id} size={36} />}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -541,10 +599,12 @@ function DecorationsPanel() {
     BUILTIN_DECORATIONS.filter((d) => passes(filter, favs, collections, d)),
     favs,
   );
+  const recent = useRecent();
   const pick = (art: string) => {
     store.setBrush({ thing: 'decoration', art });
     store.setTool('thing');
     store.closeOverlays();
+    noteRecent(art);
   };
   const on = (art: string) => tool === 'thing' && brush.thing === 'decoration' && brush.art === art;
   return (
@@ -553,7 +613,10 @@ function DecorationsPanel() {
         Click a decoration, then click open floor to place it. Select a placed one to change its size or whether players can walk through it. Right-click one to
         make it a favourite or put it in a collection.
       </p>
-      <FilterBar value={filter} onChange={setFilter} testId="deco" label="decorations" />
+      <FilterBar value={filter} onChange={setFilter} testId="deco" label="decorations" packs={packsOf(BUILTIN_DECORATIONS)} />
+      {!q && !filter.show && !filter.pack && (
+        <RecentRow ids={recent.filter((id) => BUILTIN_DECORATIONS.some((d) => d.id === id) || sprites.some((a) => a.id === id))} kind="sprite" onPick={pick} />
+      )}
       {builtins.length > 0 && (
         <div className="tex-grid" data-testid="deco-builtin-grid">
           {builtins.map((d) => (

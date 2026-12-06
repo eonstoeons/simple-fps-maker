@@ -1,5 +1,7 @@
 /** The player's options, shared by the pause menu and the title screen. */
-import { Footprints, Hand, Keyboard, Mic, Music, Volume2 } from 'lucide-react';
+import { Footprints, Gamepad2, Hand, Keyboard, Mic, Music, Volume2 } from 'lucide-react';
+import { useState } from 'react';
+import { savePadSettings, type Gamepads, type PadSettings } from './gamepad';
 import { PRESETS } from '../runtime/renderer';
 import { SCHEMES, setPrefs, usePrefs, type ControlScheme } from './prefs';
 
@@ -109,7 +111,58 @@ export function KeyboardOptions({ allowJump }: { allowJump: boolean }) {
           : scheme === 'alternative'
             ? 'Space or left click to shoot. Jumping is off for this game.'
             : 'Left click to shoot. Jumping is off for this game.'}{' '}
-        E opens doors, works switches and reads, R reloads, 1–6 or T or the mouse wheel change weapons.
+        E opens doors, works switches and reads, R reloads, F turns the flashlight on and off (when there is one), the right mouse button aims (when the game
+        has aiming), and 1–9, 0, T or the mouse wheel change weapons.
+      </p>
+    </div>
+  );
+}
+
+/** A connected controller's settings (kept on this device). Shown only while a controller is connected. */
+export function PadOptions({ pads, name }: { pads: Gamepads; name: string }) {
+  const [s, setS] = useState<PadSettings>(pads.settings);
+  const set = (patch: Partial<PadSettings>) => {
+    const next = { ...s, ...patch };
+    pads.settings = next;
+    savePadSettings(next);
+    setS(next);
+  };
+  return (
+    <div className="play-option column" data-testid="play-pad">
+      <span>
+        <Gamepad2 size={15} /> Controller: {name.replace(/\s*\(.*\)\s*$/, '') || 'connected'}
+      </span>
+      <label className="play-option volume">
+        <span>Look speed</span>
+        <input type="range" min={20} max={300} step={10} value={s.look} data-testid="play-pad-look" onChange={(e) => set({ look: Number(e.target.value) })} />
+        <span className="play-volume-value">{s.look}%</span>
+      </label>
+      <label className="play-option volume">
+        <span>Dead zone</span>
+        <input
+          type="range"
+          min={0}
+          max={50}
+          step={1}
+          value={s.deadZone}
+          data-testid="play-pad-dead"
+          onChange={(e) => set({ deadZone: Number(e.target.value) })}
+        />
+        <span className="play-volume-value">{s.deadZone}%</span>
+      </label>
+      <label className="play-option">
+        <span>Invert look up and down</span>
+        <input type="checkbox" checked={s.invertY} data-testid="play-pad-invert" onChange={(e) => set({ invertY: e.target.checked })} />
+        <span className="play-switch" aria-hidden />
+      </label>
+      <label className="play-option">
+        <span>Rumble when hurt</span>
+        <input type="checkbox" checked={s.vibrate} data-testid="play-pad-rumble" onChange={(e) => set({ vibrate: e.target.checked })} />
+        <span className="play-switch" aria-hidden />
+      </label>
+      <p className="play-option-note">
+        Left stick move (click to run) · right stick look · RT fire · LT aim · A jump · X use · B reload · Y, RB or D-pad right next weapon · LB or D-pad left
+        previous · D-pad up flashlight · Start pause · Back map.
       </p>
     </div>
   );

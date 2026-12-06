@@ -7,6 +7,9 @@ import { useSyncExternalStore } from 'react';
 
 const KEY = 'sfm.favourites';
 const KEY_COLLECTIONS = 'sfm.collections';
+const KEY_RECENT = 'sfm.recent';
+/** How many recently used textures, decorations and objects are remembered. */
+const RECENT_MAX = 30;
 
 export interface Collection {
   name: string;
@@ -34,7 +37,13 @@ function readCollections(): Collection[] {
     .map((c) => ({ name: c.name.slice(0, 40), items: c.items.filter((x): x is string => typeof x === 'string') }));
 }
 
+function readRecent(): string[] {
+  const v = readJson(KEY_RECENT);
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, RECENT_MAX) : [];
+}
+
 let favs: ReadonlySet<string> = readFavs();
+let recent: readonly string[] = readRecent();
 let collections: readonly Collection[] = readCollections();
 const listeners = new Set<() => void>();
 
@@ -73,6 +82,17 @@ export function useFavourites(): ReadonlySet<string> {
 /** Favourites first, otherwise in the same order. */
 export function favouritesFirst<T extends { id: string }>(items: readonly T[], f: ReadonlySet<string>): T[] {
   return [...items.filter((t) => f.has(t.id)), ...items.filter((t) => !f.has(t.id))];
+}
+
+/** Something was just used (a texture painted, a decoration or object picked): it goes to the front of "Recently used". */
+export function noteRecent(id: string): void {
+  if (recent[0] === id) return;
+  recent = [id, ...recent.filter((x) => x !== id)].slice(0, RECENT_MAX);
+  write(KEY_RECENT, recent);
+}
+
+export function useRecent(): readonly string[] {
+  return useSyncExternalStore(subscribe, () => recent);
 }
 
 export function useCollections(): readonly Collection[] {

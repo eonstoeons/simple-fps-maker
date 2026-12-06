@@ -1,0 +1,183 @@
+/**
+ * Game controllers (the browser's Gamepad API). Nothing to switch on: when a
+ * controller is connected and a button is pressed, it works, alongside the
+ * keyboard, mouse and touch controls. Unplugging it lets go of everything it
+ * was holding.
+ *
+ * Standard layout (Xbox names; PlayStation in brackets):
+ *   left stick move (click: run)       right stick look
+ *   RT [R2] fire                        LT [L2] aim (when the game has aiming)
+ *   A [Cross] jump                      X [Square] use
+ *   B [Circle] reload                   Y [Triangle] / RB [R1] next weapon
+ *   LB [L1] previous weapon             D-pad up flashlight, left/right weapons, down reload
+ *   Start [Options] pause               Back/View [Share] map or scores
+ *
+ * The player's settings (dead zone, look speed, invert, vibration) are kept on
+ * this device, like the volume.
+ */
+
+export interface PadSettings {
+  /** Stick movement ignored near the middle, in percent (stops drift). */
+  deadZone: number;
+  /** How fast the right stick turns, in percent. */
+  look: number;
+  /** Push up to look down. */
+  invertY: boolean;
+  /** Rumble when hurt (controllers that can). */
+  vibrate: boolean;
+}
+
+export const DEFAULT_PAD: PadSettings = { deadZone: 15, look: 100, invertY: false, vibrate: true };
+const KEY = 'sfm.gamepad';
+
+export function loadPadSettings(): PadSettings {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<PadSettings>;
+    return {
+      deadZone: typeof raw.deadZone === 'number' ? Math.max(0, Math.min(50, raw.deadZone)) : DEFAULT_PAD.deadZone,
+      look: typeof raw.look === 'number' ? Math.max(20, Math.min(300, raw.look)) : DEFAULT_PAD.look,
+      invertY: typeof raw.invertY === 'boolean' ? raw.invertY : DEFAULT_PAD.invertY,
+      vibrate: typeof raw.vibrate === 'boolean' ? raw.vibrate : DEFAULT_PAD.vibrate,
+    };
+  } catch {
+    return { ...DEFAULT_PAD };
+  }
+}
+
+export function savePadSettings(s: PadSettings): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(s));
+  } catch {
+    // Private browsing: settings last until the page closes.
+  }
+}
+
+/** What the controller works in the game. */
+export interface PadTarget {
+  controls: { forward: number; strafe: number; run: boolean; fire: boolean; aim?: boolean };
+  paused: boolean;
+  addLook(dx: number, dy: number): void;
+  jump(): void;
+  use(): void;
+  reload(): void;
+  cycleWeapon(dir: 1 | -1): void;
+  toggleFlashlight(): void;
+}
+
+/** Buttons by their number in the standard layout. */
+const B = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, back: 8, start: 9, l3: 10, r3: 11, up: 12, down: 13, left: 14, right: 15 } as const;
+/** Pixels of mouse movement a second at full right-stick tilt (the game turns 0.0026 radians a pixel: about 160° a second). */
+const LOOK_SPEED = 1100;
+const TRIGGER = 0.35;
+
+/** Remove the dead zone round the middle of a stick and rescale the rest to 0..1. */
+export function stick(x: number, y: number, deadZone: number): { x: number; y: number; m: number } {
+  const dz = deadZone / 100;
+  const m = Math.hypot(x, y);
+  if (m <= dz || m === 0) return { x: 0, y: 0, m: 0 };
+  const k = Math.min(1, (m - dz) / (1 - dz)) / m;
+  return { x: x * k, y: y * k, m: Math.min(1, (m - dz) / (1 - dz)) };
+}
+
+export class Gamepads {
+  settings: PadSettings = loadPadSettings();
+  /** The controller in use (its name), or null. */
+  connected: string | null = null;
+  private before: boolean[] = [];
+  /** Which controls the controller is holding, so it lets go of them (and only them) when released. */
+  private held = { move: false, fire: false, aim: false, run: false };
+
+  constructor(
+    private source: () => readonly (Gamepad | null)[] = () => (typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : []),
+  ) {}
+
+  /** The first connected controller. */
+  private pad(): Gamepad | null {
+    for (const p of this.source()) if (p && p.connected) return p;
+    return null;
+  }
+
+  /** Read the controller once a frame. Returns the menu buttons pressed this frame. */
+  poll(g: PadTarget | null, dt: number): { pause: boolean; map: boolean; connected: string | null } {
+    const p = this.pad();
+    const out = { pause: false, map: false, connected: p ? p.id : null };
+    if (!p) {
+      if (this.connected) this.release(g);
+      this.connected = null;
+      this.before = [];
+      return out;
+    }
+    this.connected = p.id;
+    const down = (i: number) => {
+      const b = p.buttons[i];
+      return !!b && (b.pressed || b.value > TRIGGER);
+    };
+    const pressed = (i: number) => down(i) && !this.before[i];
+    const s = this.settings;
+    out.pause = pressed(B.start);
+    out.map = pressed(B.back);
+    if (g && !g.paused) {
+      const c = g.controls;
+      const move = stick(p.axes[0] ?? 0, p.axes[1] ?? 0, s.deadZone);
+      if (move.m > 0 || this.held.move) {
+        c.forward = -move.y;
+        c.strafe = move.x;
+        this.held.move = move.m > 0;
+      }
+      const run = down(B.l3) || move.m > 0.97;
+      if (run || this.held.run) {
+        c.run = run;
+        this.held.run = run;
+      }
+      const fire = down(B.rt);
+      if (fire || this.held.fire) {
+        c.fire = fire;
+        this.held.fire = fire;
+      }
+      const aim = down(B.lt);
+      if (aim || this.held.aim) {
+        c.aim = aim;
+        this.held.aim = aim;
+      }
+      const look = stick(p.axes[2] ?? 0, p.axes[3] ?? 0, s.deadZone);
+      if (look.m > 0) {
+        // A curve: small tilts turn finely, full tilt turns fast.
+        const k = (LOOK_SPEED * (s.look / 100) * dt * Math.pow(look.m, 1.6)) / look.m;
+        g.addLook(look.x * k, look.y * k * (s.invertY ? -1 : 1));
+      }
+      if (pressed(B.a)) g.jump();
+      if (pressed(B.x)) g.use();
+      if (pressed(B.b) || pressed(B.down)) g.reload();
+      if (pressed(B.y) || pressed(B.rb) || pressed(B.right)) g.cycleWeapon(1);
+      if (pressed(B.lb) || pressed(B.left)) g.cycleWeapon(-1);
+      if (pressed(B.up)) g.toggleFlashlight();
+    } else if (g) this.release(g);
+    this.before = p.buttons.map((_, i) => down(i));
+    return out;
+  }
+
+  /** Let go of everything the controller was holding (unplugged, or the game paused). */
+  private release(g: PadTarget | null): void {
+    if (g) {
+      const c = g.controls;
+      if (this.held.move) {
+        c.forward = 0;
+        c.strafe = 0;
+      }
+      if (this.held.fire) c.fire = false;
+      if (this.held.aim) c.aim = false;
+      if (this.held.run) c.run = false;
+    }
+    this.held = { move: false, fire: false, aim: false, run: false };
+  }
+
+  /** A short rumble (when hurt), on controllers that can. */
+  rumble(strength: number): void {
+    const p = this.pad();
+    if (!p || !this.settings.vibrate) return;
+    const act = (p as Gamepad & { vibrationActuator?: { playEffect?: (t: string, o: object) => Promise<unknown> } }).vibrationActuator;
+    void act
+      ?.playEffect?.('dual-rumble', { duration: 160, strongMagnitude: Math.min(1, strength), weakMagnitude: Math.min(1, strength * 0.6) })
+      .catch(() => {});
+  }
+}

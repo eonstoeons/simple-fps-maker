@@ -15,6 +15,28 @@ export interface SoundPlace {
   pan: number;
 }
 
+/**
+ * Bows and crossbows share one recipe, tuned per weapon: how high the string
+ * sings, how hard the stock thumps, and a shimmer (fantasy) or rattle (scrap).
+ */
+const ARCHERY_SOUNDS: Record<string, { pitch: number; thump: number; crossbow: boolean; magic?: boolean; crude?: boolean }> = {
+  shortbow: { pitch: 1.25, thump: 0.3, crossbow: false },
+  longbow: { pitch: 0.75, thump: 0.5, crossbow: false },
+  recurve: { pitch: 1, thump: 0.45, crossbow: false },
+  compound: { pitch: 1.4, thump: 0.5, crossbow: false },
+  huntbow: { pitch: 0.95, thump: 0.4, crossbow: false },
+  fantasybow: { pitch: 1.15, thump: 0.35, crossbow: false, magic: true },
+  crudebow: { pitch: 0.85, thump: 0.3, crossbow: false, crude: true },
+  crossbow: { pitch: 1, thump: 0.8, crossbow: true },
+  heavyxbow: { pitch: 0.7, thump: 1.1, crossbow: true },
+  repeater: { pitch: 1.3, thump: 0.55, crossbow: true },
+  handxbow: { pitch: 1.5, thump: 0.45, crossbow: true },
+  medievalxbow: { pitch: 0.85, thump: 0.95, crossbow: true },
+  huntxbow: { pitch: 1.2, thump: 0.85, crossbow: true },
+  fantasyxbow: { pitch: 1.1, thump: 0.7, crossbow: true, magic: true },
+  crudexbow: { pitch: 0.8, thump: 0.8, crossbow: true, crude: true },
+};
+
 export class Sounds {
   private noise: AudioBuffer;
   readonly out: GainNode;
@@ -173,8 +195,32 @@ export class Sounds {
     src.start(this.ctx.currentTime + delay);
   }
 
+  /** A bow's string, or a crossbow's thump and string. */
+  private archery(t: number, a: { pitch: number; thump: number; crossbow: boolean; magic?: boolean; crude?: boolean }): void {
+    if (a.crossbow) {
+      this.burst(t, { len: 0.12, type: 'lowpass', freq: 900, to: 200, vol: 0.8 * a.thump });
+      this.tone(t, { len: 0.1, type: 'sine', from: 130, to: 50, vol: 0.5 * a.thump });
+      this.tone(t, { len: 0.09, type: 'square', from: 320 * a.pitch, to: 190 * a.pitch, vol: 0.1 });
+    } else {
+      this.tone(t, { len: 0.2, type: 'triangle', from: 230 * a.pitch, to: 140 * a.pitch, vol: 0.35 });
+      this.burst(t, { len: 0.03, type: 'highpass', freq: 2500, vol: 0.3 * a.thump + 0.1 });
+    }
+    // The arrow or bolt hissing away.
+    this.burst(t + 0.02, { len: 0.25, type: 'bandpass', freq: 1900, to: 600, q: 1.2, vol: 0.22 });
+    if (a.magic) {
+      this.tone(t, { len: 0.35, type: 'sine', from: 1250, to: 1900, vol: 0.08 });
+      this.tone(t + 0.05, { len: 0.3, type: 'sine', from: 1870, to: 2500, vol: 0.05 });
+    }
+    if (a.crude) this.burst(t + 0.03, { len: 0.15, type: 'bandpass', freq: 650, q: 6, vol: 0.3 });
+  }
+
   private make(id: SoundId, delay: number): void {
     const t = this.ctx.currentTime + delay;
+    const arch = ARCHERY_SOUNDS[id];
+    if (arch) {
+      this.archery(t, arch);
+      return;
+    }
     switch (id) {
       case 'knife':
         this.burst(t, { len: 0.16, type: 'bandpass', freq: 3400, to: 900, q: 1.2, vol: 0.35 });
@@ -389,6 +435,121 @@ export class Sounds {
         this.tone(t, { len: 0.9, type: 'sawtooth', from: 110, to: 220, vol: 0.1 });
         this.tone(t, { len: 0.9, type: 'sine', from: 440, to: 880, vol: 0.08 });
         this.burst(t, { len: 0.5, type: 'bandpass', freq: 2400, q: 6, vol: 0.12 });
+        break;
+      // The new weapons of 0.9.
+      case 'axe':
+        this.burst(t, { len: 0.22, type: 'bandpass', freq: 900, to: 380, q: 1.4, vol: 0.4 });
+        this.burst(t + 0.12, { len: 0.08, type: 'lowpass', freq: 700, to: 200, vol: 0.45 });
+        break;
+      case 'magnum':
+        this.burst(t, { len: 0.3, type: 'bandpass', freq: 1500, to: 400, vol: 1.1 });
+        this.tone(t, { len: 0.2, type: 'sine', from: 120, to: 35, vol: 1 });
+        break;
+      case 'double':
+        this.burst(t, { len: 0.55, type: 'lowpass', freq: 2400, to: 200, q: 0.5, vol: 1.2 });
+        this.tone(t, { len: 0.25, type: 'sine', from: 95, to: 30, vol: 1 });
+        this.burst(t + 0.02, { len: 0.3, type: 'lowpass', freq: 1800, to: 250, q: 0.5, vol: 0.6 });
+        break;
+      case 'smg':
+        this.burst(t, { len: 0.05, type: 'bandpass', freq: 2800, to: 1400, vol: 0.5 });
+        this.tone(t, { len: 0.03, type: 'sine', from: 200, to: 100, vol: 0.3 });
+        break;
+      case 'grenade':
+        this.tone(t, { len: 0.13, type: 'sine', from: 300, to: 110, vol: 0.6 });
+        this.burst(t, { len: 0.15, type: 'lowpass', freq: 600, vol: 0.5 });
+        break;
+      case 'sniper':
+        this.burst(t, { len: 0.45, type: 'bandpass', freq: 3000, to: 500, vol: 1.1 });
+        this.tone(t, { len: 0.3, type: 'sine', from: 140, to: 30, vol: 0.9 });
+        this.burst(t + 0.15, { len: 0.8, type: 'lowpass', freq: 800, to: 150, q: 0.5, vol: 0.3 }); // the echo
+        break;
+      case 'plasma':
+        this.tone(t, { len: 0.12, type: 'sawtooth', from: 900, to: 260, vol: 0.18 });
+        this.tone(t, { len: 0.1, type: 'sine', from: 1800, to: 600, vol: 0.12 });
+        this.burst(t, { len: 0.06, type: 'highpass', freq: 4000, vol: 0.15 });
+        break;
+      // Drawing a bow: the wood creaks and the string strains.
+      case 'bow_draw':
+        this.tone(t, { len: 0.5, type: 'sawtooth', from: 70, to: 95, vol: 0.05 });
+        this.burst(t, { len: 0.45, type: 'bandpass', freq: 1200, to: 1500, q: 8, vol: 0.12 });
+        break;
+      // Winding a crossbow: a ratchet, then the bolt clicks into place.
+      case 'crossbow_reload':
+        for (let i = 0; i < 6; i++) this.burst(t + i * 0.09, { len: 0.025, type: 'highpass', freq: 2600, vol: 0.32 });
+        this.burst(t + 0.62, { len: 0.06, type: 'bandpass', freq: 1300, q: 3, vol: 0.5 });
+        this.burst(t + 0.75, { len: 0.04, type: 'highpass', freq: 3200, vol: 0.35 });
+        break;
+      // An arrow or bolt hitting something: a dull thunk and a wooden click.
+      case 'arrow_hit':
+        this.burst(t, { len: 0.08, type: 'lowpass', freq: 1200, to: 300, vol: 0.6 });
+        this.tone(t, { len: 0.06, type: 'sine', from: 200, to: 90, vol: 0.35 });
+        this.burst(t + 0.01, { len: 0.02, type: 'highpass', freq: 3500, vol: 0.25 });
+        break;
+      // An energy bolt or plasma shot hitting: an electric crackle.
+      case 'zap':
+        this.tone(t, { len: 0.18, type: 'square', from: 1400, to: 300, vol: 0.15 });
+        this.burst(t, { len: 0.15, type: 'highpass', freq: 3000, vol: 0.25 });
+        break;
+      // Stalker: a high, warbling alien voice; its bolt charges with a rising whine.
+      case 'alien_sight':
+        this.voice(t, { len: 0.5, from: 520, to: 780, vol: 0.4, formant: 1800, wobble: 28, depth: 0.12, type: 'triangle' });
+        this.voice(t + 0.35, { len: 0.4, from: 760, to: 420, vol: 0.32, formant: 2200, wobble: 32, depth: 0.1, type: 'triangle' });
+        break;
+      case 'alien_attack':
+        this.tone(t, { len: 0.22, type: 'sine', from: 500, to: 1600, vol: 0.2 });
+        this.tone(t + 0.15, { len: 0.12, type: 'sawtooth', from: 1200, to: 400, vol: 0.14 });
+        break;
+      case 'alien_pain':
+        this.voice(t, { len: 0.2, from: 900, to: 1300, vol: 0.35, formant: 2000, wobble: 40, type: 'triangle', rough: 0.2 });
+        break;
+      case 'alien_death':
+        this.voice(t, { len: 1.1, from: 820, to: 140, vol: 0.45, formant: 1600, wobble: 18, depth: 0.15, type: 'triangle', rough: 0.3 });
+        break;
+      // Heavy gunner: a deep voice and a heavy machine gun.
+      case 'gunner_sight':
+        this.burst(t, { len: 0.06, type: 'highpass', freq: 3000, vol: 0.2 });
+        this.voice(t + 0.05, { len: 0.4, from: 110, to: 85, vol: 0.55, formant: 600, wobble: 8, depth: 0.05, type: 'sawtooth', rough: 0.3 });
+        break;
+      case 'gunner_attack':
+        this.burst(t, { len: 0.09, type: 'bandpass', freq: 1500, to: 600, vol: 0.85 });
+        this.tone(t, { len: 0.07, type: 'sine', from: 120, to: 45, vol: 0.6 });
+        break;
+      case 'gunner_pain':
+        this.voice(t, { len: 0.25, from: 140, to: 95, vol: 0.5, formant: 650, wobble: 10, type: 'sawtooth', rough: 0.4 });
+        break;
+      case 'gunner_death':
+        this.voice(t, { len: 1, from: 150, to: 55, vol: 0.55, formant: 550, wobble: 6, type: 'sawtooth', rough: 0.5 });
+        this.burst(t + 0.6, { len: 0.3, type: 'lowpass', freq: 500, vol: 0.5 }); // falls with a thud
+        break;
+      // Hellhound: a growl, a snapping bite, a yelp.
+      case 'hound_sight':
+        this.voice(t, { len: 0.7, from: 90, to: 70, vol: 0.55, formant: 420, wobble: 22, depth: 0.15, type: 'sawtooth', rough: 0.8 });
+        break;
+      case 'hound_attack':
+        this.voice(t, { len: 0.14, from: 260, to: 160, vol: 0.5, formant: 900, wobble: 12, type: 'sawtooth', rough: 0.6 });
+        this.burst(t + 0.1, { len: 0.04, type: 'bandpass', freq: 1800, q: 3, vol: 0.5 });
+        break;
+      case 'hound_pain':
+        this.voice(t, { len: 0.18, from: 700, to: 980, vol: 0.4, formant: 1500, wobble: 14, type: 'triangle', rough: 0.3 });
+        break;
+      case 'hound_death':
+        this.voice(t, { len: 0.9, from: 620, to: 180, vol: 0.4, formant: 1200, wobble: 10, type: 'triangle', rough: 0.4 });
+        break;
+      // Bloater: wet gurgles, and a big burst when it dies.
+      case 'bloater_sight':
+        this.voice(t, { len: 0.8, from: 80, to: 65, vol: 0.5, formant: 320, wobble: 9, depth: 0.2, type: 'sawtooth', rough: 0.7 });
+        break;
+      case 'bloater_attack':
+        this.voice(t, { len: 0.3, from: 110, to: 70, vol: 0.5, formant: 380, wobble: 6, type: 'sawtooth', rough: 0.6 });
+        this.burst(t + 0.25, { len: 0.12, type: 'lowpass', freq: 600, vol: 0.6 });
+        break;
+      case 'bloater_pain':
+        this.burst(t, { len: 0.2, type: 'bandpass', freq: 500, to: 250, q: 2, vol: 0.5 });
+        this.voice(t, { len: 0.2, from: 140, to: 100, vol: 0.4, formant: 350, wobble: 7, type: 'sawtooth', rough: 0.5 });
+        break;
+      case 'bloater_death':
+        this.burst(t, { len: 0.7, type: 'lowpass', freq: 900, to: 150, q: 0.6, vol: 1 });
+        this.burst(t + 0.05, { len: 0.4, type: 'bandpass', freq: 700, to: 300, q: 2, vol: 0.6 });
         break;
       // A health station: a soft two-note chime and a hiss.
       case 'medic':

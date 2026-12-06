@@ -9,6 +9,8 @@ import { useEffect, useState } from 'react';
 import {
   AMMO_NAMES,
   AMMO_TYPES,
+  BOWS,
+  CROSSBOWS,
   DEFAULT_DIFFICULTY_LEVELS,
   DEFAULT_ENEMIES,
   DEFAULT_PLAYER,
@@ -18,9 +20,11 @@ import {
   LIMITS,
   WEAPON_AMMO,
   WEAPON_IDS,
+  isArchery,
+  isMelee,
 } from '../../project/rules';
 import { enemyThing, weaponThing } from '../../project/things';
-import type { Difficulty, DifficultyRules, EnemySettings, GameSettings, WeaponSettings } from '../../project/types';
+import type { ArcherySettings, Difficulty, DifficultyRules, EnemySettings, GameSettings, WeaponId, WeaponSettings } from '../../project/types';
 import { store, useEditor } from '../store';
 import { Modal } from './Dialogs';
 import { Segmented, Toggle } from './controls';
@@ -30,8 +34,9 @@ import { TouchTab } from './TouchTab';
 import { PowerupsTab } from './PowerupsTab';
 import { MultiplayerTab } from './MultiplayerTab';
 import { FlashlightTab } from './FlashlightTab';
+import { AimingTab } from './AimingTab';
 
-type Tab = 'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'sounds' | 'looks' | 'touch' | 'multiplayer' | 'flashlight';
+type Tab = 'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'sounds' | 'looks' | 'touch' | 'multiplayer' | 'flashlight' | 'aiming';
 
 /** A number box that keeps its text while typing and saves on Enter or leaving it. */
 export function NumBox({
@@ -79,6 +84,34 @@ export function NumBox({
   );
 }
 
+/** The weapons tab in three groups, so the long list reads easily. */
+const WEAPON_GROUPS: { name: string; tip: string; ids: readonly WeaponId[] }[] = [
+  { name: 'Guns and close combat', tip: '', ids: WEAPON_IDS.filter((w) => !isArchery(w)) },
+  { name: 'Bows', tip: 'Hold fire to draw, let go to shoot. The longer the draw, the harder and straighter the arrow.', ids: BOWS },
+  { name: 'Crossbows', tip: 'They shoot at once and take a while to reload. The repeating crossbow holds several bolts.', ids: CROSSBOWS },
+];
+
+/** A bow's or crossbow's arrow and bolt settings (the "More" row). */
+const ARCHERY_FIELDS: { key: keyof ArcherySettings; label: string; tip: string; step: number; suffix?: string; bowOnly?: boolean }[] = [
+  { key: 'draw', label: 'Draw time', tip: 'Seconds to draw fully. 0: no drawing, it shoots at once at full strength.', step: 0.05, suffix: 's', bowOnly: true },
+  {
+    key: 'minPower',
+    label: 'Weakest shot',
+    tip: 'Strength with no draw at all, in % of the full damage. 100: every shot does the same damage.',
+    step: 5,
+    suffix: '%',
+    bowOnly: true,
+  },
+  { key: 'speed', label: 'Speed', tip: 'How fast arrows or bolts fly, in map cells a second.', step: 1 },
+  { key: 'drop', label: 'Drop', tip: 'How much they fall in flight. 100: a normal arrow. 0: dead straight.', step: 5, suffix: '%' },
+  { key: 'spread', label: 'Wander', tip: 'How far shots stray from the crosshair, in degrees. A full draw halves it.', step: 0.1, suffix: '°' },
+  { key: 'headshot', label: 'Headshot', tip: 'Damage times this for a hit on the head.', step: 0.1, suffix: '×' },
+  { key: 'crit', label: 'Critical chance', tip: 'Chance of a critical hit.', step: 1, suffix: '%' },
+  { key: 'critMult', label: 'Critical damage', tip: 'Damage times this for a critical hit.', step: 0.1, suffix: '×' },
+  { key: 'pierce', label: 'Passes through', tip: 'How many enemies one arrow or bolt can go through.', step: 1 },
+  { key: 'recover', label: 'Pick up again', tip: 'Chance that one that hits a wall or floor can be picked up again.', step: 5, suffix: '%' },
+];
+
 const DIFF_ROWS: { key: keyof DifficultyRules; label: string; hint: string; suffix: string; lim: readonly [number, number] }[] = [
   { key: 'enemyHealth', label: 'Enemy health', hint: 'How much damage enemies take before they die.', suffix: '%', lim: LIMITS.percent },
   { key: 'enemyDamage', label: 'Enemy damage', hint: 'How hard enemies hit.', suffix: '%', lim: LIMITS.percent },
@@ -119,6 +152,8 @@ const DIFF_ROWS: { key: keyof DifficultyRules; label: string; hint: string; suff
 ];
 
 export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
+  /** Bows and crossbows whose arrow or bolt settings are open. */
+  const [more, setMore] = useState<Set<WeaponId>>(() => new Set());
   const settings = useEditor((s) => s.project?.settings);
   const [tab, setTab] = useState<Tab>(first ?? 'difficulty');
   const [diff, setDiff] = useState<Difficulty>(settings?.difficulty.default ?? 'medium');
@@ -154,6 +189,7 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
           { value: 'powerups', label: 'Power-ups' },
           { value: 'player', label: 'Player' },
           { value: 'flashlight', label: 'Flashlight' },
+          { value: 'aiming', label: 'Aiming' },
           { value: 'sounds', label: 'Sounds' },
           { value: 'looks', label: 'Looks' },
           { value: 'touch', label: 'Phone controls' },
@@ -251,7 +287,7 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
             <thead>
               <tr>
                 <th />
-                <th data-tip="Damage per bullet, shotgun pellet (7 per shot) or rocket.">Damage</th>
+                <th data-tip="Damage per bullet, shotgun pellet, rocket, arrow or bolt (a fully drawn bow).">Damage</th>
                 <th data-tip="How many times a second it fires while the trigger is held.">Shots / s</th>
                 <th data-tip="Rounds before it needs a reload.">Magazine</th>
                 <th data-tip="Seconds a reload takes.">Reload</th>
@@ -260,86 +296,152 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
               </tr>
             </thead>
             <tbody>
-              {WEAPON_IDS.map((w) => {
-                const ws = settings.weapons[w];
-                const info = weaponThing(w);
-                const set = (patch: Partial<WeaponSettings>, what: string) =>
-                  update(`Change ${info.name.toLowerCase()} ${what}`, (s) => ({ ...s, weapons: { ...s.weapons, [w]: { ...s.weapons[w], ...patch } } }));
-                const knife = w === 'knife';
-                return (
-                  <tr key={w} data-testid={`gs-weapon-${w}`}>
-                    <th>
-                      <span className="gs-thing">
-                        <SpriteThumb id={info.sprite} size={28} />
-                        {info.name}
-                      </span>
-                      <small>{WEAPON_AMMO[w] ? `uses ${AMMO_NAMES[WEAPON_AMMO[w]!].toLowerCase()}` : 'no ammo'}</small>
-                    </th>
-                    <td>
-                      <NumBox
-                        value={ws.damage}
-                        min={LIMITS.weapon.damage[0]}
-                        max={LIMITS.weapon.damage[1]}
-                        testId={`gs-weapon-${w}-damage`}
-                        onChange={(v) => set({ damage: v }, 'damage')}
-                      />
-                    </td>
-                    <td>
-                      <NumBox
-                        value={ws.shotsPerSecond}
-                        min={LIMITS.weapon.shotsPerSecond[0]}
-                        max={LIMITS.weapon.shotsPerSecond[1]}
-                        step={0.05}
-                        testId={`gs-weapon-${w}-rate`}
-                        onChange={(v) => set({ shotsPerSecond: v }, 'fire rate')}
-                      />
-                    </td>
-                    <td>
-                      <NumBox
-                        value={ws.magazine}
-                        min={LIMITS.weapon.magazine[0]}
-                        max={LIMITS.weapon.magazine[1]}
-                        disabled={knife}
-                        testId={`gs-weapon-${w}-magazine`}
-                        onChange={(v) => set({ magazine: v }, 'magazine')}
-                      />
-                    </td>
-                    <td>
-                      <NumBox
-                        value={ws.reload}
-                        min={LIMITS.weapon.reload[0]}
-                        max={LIMITS.weapon.reload[1]}
-                        step={0.05}
-                        suffix="s"
-                        disabled={knife}
-                        testId={`gs-weapon-${w}-reload`}
-                        onChange={(v) => set({ reload: v }, 'reload time')}
-                      />
-                    </td>
-                    <td>
-                      <NumBox
-                        value={ws.range}
-                        min={LIMITS.weapon.range[0]}
-                        max={LIMITS.weapon.range[1]}
-                        step={0.05}
-                        testId={`gs-weapon-${w}-range`}
-                        onChange={(v) => set({ range: v }, 'range')}
-                      />
-                    </td>
-                    <td className="center">
-                      <input
-                        type="checkbox"
-                        checked={ws.start}
-                        data-testid={`gs-weapon-${w}-start`}
-                        onChange={(e) => set({ start: e.target.checked }, e.target.checked ? 'at the start' : 'not at the start')}
-                      />
-                    </td>
-                  </tr>
-                );
-              })}
+              {WEAPON_GROUPS.flatMap((g) => [
+                <tr key={`group-${g.name}`} className="gs-group">
+                  <th colSpan={7}>
+                    {g.name}
+                    {g.tip && <small>{g.tip}</small>}
+                  </th>
+                </tr>,
+                ...g.ids.flatMap((w) => {
+                  const ws = settings.weapons[w];
+                  const info = weaponThing(w);
+                  const set = (patch: Partial<WeaponSettings>, what: string) =>
+                    update(`Change ${info.name.toLowerCase()} ${what}`, (s) => ({ ...s, weapons: { ...s.weapons, [w]: { ...s.weapons[w], ...patch } } }));
+                  const knife = isMelee(w);
+                  const bow = BOWS.includes(w);
+                  const ar = ws.archery;
+                  const open = more.has(w);
+                  const row = (
+                    <tr key={w} data-testid={`gs-weapon-${w}`}>
+                      <th>
+                        <span className="gs-thing">
+                          <SpriteThumb id={info.sprite} size={28} />
+                          {info.name}
+                        </span>
+                        <small>
+                          {WEAPON_AMMO[w] ? `uses ${AMMO_NAMES[WEAPON_AMMO[w]!].toLowerCase()}` : 'no ammo'}
+                          {ar && (
+                            <button
+                              className="link-btn gs-more"
+                              data-testid={`gs-weapon-${w}-more`}
+                              aria-expanded={open}
+                              onClick={() =>
+                                setMore((m) => {
+                                  const n = new Set(m);
+                                  if (open) n.delete(w);
+                                  else n.add(w);
+                                  return n;
+                                })
+                              }
+                            >
+                              {open ? 'Less' : bow ? 'Arrows…' : 'Bolts…'}
+                            </button>
+                          )}
+                        </small>
+                      </th>
+                      <td>
+                        <NumBox
+                          value={ws.damage}
+                          min={LIMITS.weapon.damage[0]}
+                          max={LIMITS.weapon.damage[1]}
+                          testId={`gs-weapon-${w}-damage`}
+                          onChange={(v) => set({ damage: v }, 'damage')}
+                        />
+                      </td>
+                      <td>
+                        <NumBox
+                          value={ws.shotsPerSecond}
+                          min={LIMITS.weapon.shotsPerSecond[0]}
+                          max={LIMITS.weapon.shotsPerSecond[1]}
+                          step={0.05}
+                          testId={`gs-weapon-${w}-rate`}
+                          onChange={(v) => set({ shotsPerSecond: v }, 'fire rate')}
+                        />
+                      </td>
+                      <td>
+                        <NumBox
+                          value={ws.magazine}
+                          min={LIMITS.weapon.magazine[0]}
+                          max={LIMITS.weapon.magazine[1]}
+                          disabled={knife || bow}
+                          testId={`gs-weapon-${w}-magazine`}
+                          onChange={(v) => set({ magazine: v }, 'magazine')}
+                        />
+                      </td>
+                      <td>
+                        <NumBox
+                          value={ws.reload}
+                          min={LIMITS.weapon.reload[0]}
+                          max={LIMITS.weapon.reload[1]}
+                          step={0.05}
+                          suffix="s"
+                          disabled={knife}
+                          testId={`gs-weapon-${w}-reload`}
+                          onChange={(v) => set({ reload: v }, 'reload time')}
+                        />
+                      </td>
+                      <td>
+                        <NumBox
+                          value={ws.range}
+                          min={LIMITS.weapon.range[0]}
+                          max={LIMITS.weapon.range[1]}
+                          step={0.05}
+                          testId={`gs-weapon-${w}-range`}
+                          onChange={(v) => set({ range: v }, 'range')}
+                        />
+                      </td>
+                      <td className="center">
+                        <input
+                          type="checkbox"
+                          checked={ws.start}
+                          data-testid={`gs-weapon-${w}-start`}
+                          onChange={(e) => set({ start: e.target.checked }, e.target.checked ? 'at the start' : 'not at the start')}
+                        />
+                      </td>
+                    </tr>
+                  );
+                  if (!ar || !open) return [row];
+                  return [
+                    row,
+                    <tr key={`${w}-archery`} className="gs-archery" data-testid={`gs-archery-${w}`}>
+                      <td colSpan={7}>
+                        <div className="gs-archery-grid">
+                          {ARCHERY_FIELDS.filter((f) => bow || !f.bowOnly).map((f) => (
+                            <label key={f.key} data-tip={f.tip}>
+                              <span>{f.label}</span>
+                              <NumBox
+                                value={ar[f.key]}
+                                min={LIMITS.archery[f.key][0]}
+                                max={LIMITS.archery[f.key][1]}
+                                step={f.step}
+                                suffix={f.suffix}
+                                testId={`gs-archery-${w}-${f.key}`}
+                                onChange={(v) => set({ archery: { ...ar, [f.key]: v } }, f.label.toLowerCase())}
+                              />
+                            </label>
+                          ))}
+                        </div>
+                        {bow && (
+                          <p className="muted">
+                            {ar.draw === 0
+                              ? 'Shoots at once, at full strength (no drawing).'
+                              : ar.minPower >= 100
+                                ? `Draws in ${ar.draw} s; every arrow does ${ws.damage} damage.`
+                                : `Draws in ${ar.draw} s: from ${Math.round((ws.damage * ar.minPower) / 100)} damage (a quick tap) to ${ws.damage} (fully drawn).`}
+                          </p>
+                        )}
+                      </td>
+                    </tr>,
+                  ];
+                }),
+              ])}
             </tbody>
           </table>
-          <p className="muted">If no weapon is ticked under "Start with", the player starts with the knife.</p>
+          <p className="muted">
+            If no weapon is ticked under "Start with", the player starts with the knife. Number keys pick weapons by slot (1 to 9, then 0 for crossbows);
+            pressing a key again goes to the next weapon in that slot.
+          </p>
           <button
             className="mini-btn"
             data-testid="gs-weapons-reset"
@@ -520,6 +622,7 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
       {tab === 'touch' && <TouchTab settings={settings} />}
       {tab === 'multiplayer' && <MultiplayerTab settings={settings} />}
       {tab === 'flashlight' && <FlashlightTab settings={settings} />}
+      {tab === 'aiming' && <AimingTab settings={settings} />}
     </Modal>
   );
 }

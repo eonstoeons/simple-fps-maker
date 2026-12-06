@@ -44,7 +44,8 @@ import { ArtifactView } from './ArtifactView';
 import { Automap } from './Automap';
 import type { GameBundle } from './bundle';
 import { DocumentReader } from './DocumentReader';
-import { BobOption, KeyboardOptions, PresetOptions, SoundOptions, TouchOptions } from './Options';
+import { BobOption, KeyboardOptions, PadOptions, PresetOptions, SoundOptions, TouchOptions } from './Options';
+import { Gamepads } from './gamepad';
 import { coarsePointer, prefs, setPrefs, usePrefs, type ControlScheme } from './prefs';
 import { SequencePlayer } from './SequencePlayer';
 import { TouchControls, TouchLayoutEditor, vibrate } from './TouchControls';
@@ -79,6 +80,9 @@ const EMPTY_HUD: Hud = {
   magazine: 12,
   reserve: 0,
   reloading: false,
+  aim: null,
+  canAim: false,
+  draw: null,
   owned: ['knife', 'pistol'],
   keys: [],
   dead: false,
@@ -191,6 +195,10 @@ export function Session(props: SessionProps) {
   const [cutscene, setCutscene] = useState<CutsceneView | null>(null);
   const [journalOpen, setJournalOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
+  /** A game controller, once one is connected (its name). */
+  const pads = useRef<Gamepads | null>(null);
+  pads.current ??= new Gamepads();
+  const [pad, setPad] = useState<string | null>(null);
   /** The quick save (F5) of this map, kept while it is being played. */
   const quick = useRef<QuickSave | null>(null);
   const [hasQuick, setHasQuick] = useState(false);
@@ -374,7 +382,10 @@ export function Session(props: SessionProps) {
         say.current = g.onMessage;
         g.onFlash = (kind) => {
           setFlash((f) => ({ kind, n: (f?.n ?? 0) + 1 }));
-          if (kind === 'hurt') vibrate(layoutRef.current, 40);
+          if (kind === 'hurt') {
+            vibrate(layoutRef.current, 40);
+            pads.current?.rumble(0.6);
+          }
         };
         g.onRead = (docId, _thing, screen) => {
           if (!story.documents.some((d) => d.id === docId)) return;
@@ -391,6 +402,22 @@ export function Session(props: SessionProps) {
             // Mark the game as held before letting go of the mouse, so losing mouse-look is not taken for Esc (a pause).
             heldRef.current = true;
             if (document.pointerLockElement) document.exitPointerLock();
+          }
+        };
+        // A controller works as soon as one is connected (read once a frame, even while paused, for Start).
+        let padName: string | null = null;
+        g.onFrame = (dt) => {
+          const r = pads.current!.poll(pausedRef.current || heldRef.current ? null : g, dt);
+          if (r.connected !== padName) {
+            const was = padName;
+            padName = r.connected;
+            setPad(r.connected);
+            g.onMessage(r.connected ? 'Controller connected.' : was ? 'Controller disconnected.' : '');
+          }
+          if (r.pause && !g.dead && !g.finished && !heldRef.current) pause(!pausedRef.current);
+          if (r.map && !pausedRef.current) {
+            if (matchRef.current) setScores((o) => !o);
+            else setMapOpen((o) => !o);
           }
         };
         g.refreshHud();
@@ -561,8 +588,14 @@ export function Session(props: SessionProps) {
         fire.mouse = true;
         apply();
       }
+      // The right mouse button aims (when the game has aiming).
+      if (e.button === 2 && locked() && gameRef.current) gameRef.current.controls.aim = true;
+    };
+    const noMenu = (e: MouseEvent) => {
+      if (locked()) e.preventDefault();
     };
     const mouseUp = (e: MouseEvent) => {
+      if (e.button === 2 && gameRef.current) gameRef.current.controls.aim = false;
       if (e.button === 0) {
         fire.mouse = false;
         apply();
@@ -592,6 +625,7 @@ export function Session(props: SessionProps) {
     document.addEventListener('mousemove', move);
     document.addEventListener('mousedown', mouseDown);
     document.addEventListener('mouseup', mouseUp);
+    document.addEventListener('contextmenu', noMenu);
     document.addEventListener('wheel', wheel, { passive: true });
     document.addEventListener('pointerlockchange', lockChange);
     return () => {
@@ -601,6 +635,7 @@ export function Session(props: SessionProps) {
       document.removeEventListener('mousemove', move);
       document.removeEventListener('mousedown', mouseDown);
       document.removeEventListener('mouseup', mouseUp);
+      document.removeEventListener('contextmenu', noMenu);
       document.removeEventListener('wheel', wheel);
       document.removeEventListener('pointerlockchange', lockChange);
     };
@@ -668,7 +703,13 @@ export function Session(props: SessionProps) {
           {match && matchSt && <MatchStrip st={matchSt} slot={match.setup.localSlot} />}
           {match && <KillFeed lines={feed} />}
           {match && matchSt && scores && !matchOver && <Scoreboard st={matchSt} slot={match.setup.localSlot} />}
-          {!hud.dead && <div className="play-crosshair" aria-hidden />}
+          {hud.aim && !hud.dead && <AimMarks aim={hud.aim} />}
+          {!hud.dead && !(hud.aim && hud.aim.t >= 0.5 && hud.aim.style !== 'zoom') && <div className="play-crosshair" aria-hidden />}
+          {hud.draw !== null && !hud.dead && (
+            <div className="play-draw" data-testid="play-draw" aria-label={`Bow drawn ${Math.round(hud.draw * 100)}%`}>
+              <span style={{ width: `${hud.draw * 100}%` }} className={hud.draw >= 1 ? 'full' : ''} />
+            </div>
+          )}
           {hud.boss && !hud.dead && (
             <div className="play-boss" data-testid="play-boss">
               <span className="play-boss-name">
@@ -771,7 +812,9 @@ export function Session(props: SessionProps) {
               {message}
             </div>
           )}
-          {hint && !paused && !touch && !done && !held && <ControlsHint scheme={scheme} allowJump={allowJump} match={!!match} torch={!!hud.torch} />}
+          {hint && !paused && !touch && !done && !held && (
+            <ControlsHint scheme={scheme} allowJump={allowJump} match={!!match} torch={!!hud.torch} pad={!!pad} aim={hud.canAim} />
+          )}
           <button className="play-pause-btn" aria-label="Pause" data-testid="play-pause" onClick={() => pause(true)}>
             <Pause size={18} />
           </button>
@@ -786,6 +829,7 @@ export function Session(props: SessionProps) {
               onPause={() => pause(true)}
               onMap={() => setMapOpen((o) => !o)}
               torch={hud.torch}
+              aim={hud.canAim ? { can: true, on: (hud.aim?.t ?? 0) > 0 } : null}
             />
           )}
           {done && (
@@ -969,6 +1013,7 @@ export function Session(props: SessionProps) {
                   <BobOption />
                   <TouchOptions touch={touch} onTouch={setTouch} canChange={canChangeTouch} onLayout={() => setOverlayNow({ kind: 'layout' })} />
                   <KeyboardOptions allowJump={allowJump} />
+                  {pad && <PadOptions pads={pads.current} name={pad} />}
                   <PresetOptions onPreset={(p) => gameRef.current?.setPreset(p)} />
                 </div>
                 <button className="btn" data-testid="play-exit" onClick={props.onExit}>
@@ -1090,8 +1135,55 @@ export function Session(props: SessionProps) {
   );
 }
 
-function ControlsHint({ scheme, allowJump, match, torch }: { scheme: ControlScheme; allowJump: boolean; match: boolean; torch: boolean }) {
+/** What aiming adds to the screen: a sight mark, or a scope round the view. */
+function AimMarks({ aim }: { aim: NonNullable<Hud['aim']> }) {
+  if (aim.scope) {
+    const shown = Math.max(0, Math.min(1, (aim.t - 0.6) / 0.4));
+    return (
+      <div className={`play-scope ${aim.style}`} style={{ opacity: shown }} data-testid="play-scope" aria-hidden>
+        <div className="play-scope-ring" />
+        {aim.style === 'longscope' && <div className="play-scope-marks" />}
+      </div>
+    );
+  }
+  if (aim.style === 'iron' || aim.style === 'zoom') return null;
+  return <div className={`play-sight ${aim.style}`} style={{ opacity: Math.max(0, (aim.t - 0.4) / 0.6) }} data-testid="play-sight" aria-hidden />;
+}
+
+function ControlsHint({
+  scheme,
+  allowJump,
+  match,
+  torch,
+  pad,
+  aim,
+}: {
+  scheme: ControlScheme;
+  allowJump: boolean;
+  match: boolean;
+  torch: boolean;
+  pad: boolean;
+  aim: boolean;
+}) {
   const alt = scheme === 'alternative';
+  if (pad)
+    return (
+      <div className="play-hint" data-testid="play-hint">
+        Controller: <kbd>L stick</kbd> move · <kbd>R stick</kbd> look · <kbd>RT</kbd> shoot ·{' '}
+        {aim && (
+          <>
+            <kbd>LT</kbd> aim ·{' '}
+          </>
+        )}
+        <kbd>A</kbd> jump · <kbd>X</kbd> use · <kbd>B</kbd> reload · <kbd>Y</kbd> weapon ·{' '}
+        {torch && (
+          <>
+            <kbd>D-pad ↑</kbd> flashlight ·{' '}
+          </>
+        )}
+        <kbd>Start</kbd> pause
+      </div>
+    );
   return (
     <div className="play-hint" data-testid="play-hint">
       Click to look around · <kbd>W</kbd>
@@ -1111,7 +1203,7 @@ function ControlsHint({ scheme, allowJump, match, torch }: { scheme: ControlSche
           · <kbd>{alt ? 'V' : 'Space'}</kbd> jump
         </>
       )}{' '}
-      · <kbd>R</kbd> reload · <kbd>1</kbd>–<kbd>6</kbd> weapons · <kbd>E</kbd> use ·{' '}
+      · <kbd>R</kbd> reload · <kbd>1</kbd>–<kbd>0</kbd> weapons · <kbd>E</kbd> use · {aim && <>right-click aim · </>}
       {torch && (
         <>
           <kbd>F</kbd> flashlight ·{' '}

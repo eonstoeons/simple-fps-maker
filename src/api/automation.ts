@@ -326,7 +326,9 @@ export const automation = {
   },
   /** Change game settings, e.g. setGameSettings({ enemies: { zombie: { health: 10 } } }). Missing parts stay as they are. */
   setGameSettings(
-    patch: DeepPartial<Pick<GameSettings, 'difficulty' | 'weapons' | 'enemies' | 'player' | 'powerups' | 'hazards' | 'barrels' | 'multiplayer' | 'flashlight'>>,
+    patch: DeepPartial<
+      Pick<GameSettings, 'difficulty' | 'weapons' | 'enemies' | 'player' | 'powerups' | 'hazards' | 'barrels' | 'multiplayer' | 'flashlight' | 'aim'>
+    >,
   ): void {
     store.updateGameSettings('Change game settings', (s) => merge(s, patch));
   },
@@ -562,6 +564,27 @@ export const automation = {
     fire(seconds = 0.05, controls: Partial<Controls> & Actions = {}): GameState {
       const g = needGame();
       g.simulate({ ...controls, fire: true }, seconds);
+      return g.state();
+    },
+    /** Turn the flashlight on or off (like F). Does nothing when the game has no flashlight. */
+    flashlight(): GameState {
+      const g = needGame();
+      g.toggleFlashlight();
+      g.simulate({}, 0);
+      return g.state();
+    },
+    /** Press a number key: 1 to 9, or 10 for 0. Pressing it again goes to the next weapon in that slot. */
+    slot(n: number): GameState {
+      const g = needGame();
+      g.selectSlot(n);
+      g.simulate({}, 0);
+      return g.state();
+    },
+    /** Draw a bow for `seconds`, then let go (it shoots). Other weapons just fire for that long. */
+    drawAndRelease(seconds: number, controls: Partial<Controls> & Actions = {}): GameState {
+      const g = needGame();
+      g.simulate({ ...controls, fire: true }, seconds);
+      g.simulate({ ...controls, fire: false }, 1 / 60);
       return g.state();
     },
     give(weapon: WeaponId): GameState {

@@ -34,14 +34,14 @@ export function textureName(id: string | null): string {
 /** The open project's own textures (pixel art), as picker items. */
 export function useProjectTextures(category?: 'wall' | 'floor' | 'ceiling'): TextureItem[] {
   const assets = useEditor((s) => s.project?.assets);
-  return (assets ?? [])
-    .filter((a) => a.kind === 'texture' && (!category || (a.category ?? 'wall') === category))
-    .map((a) => ({ id: a.id, name: a.name }));
+  return (assets ?? []).filter((a) => a.kind === 'texture' && (!category || (a.category ?? 'wall') === category)).map((a) => ({ id: a.id, name: a.name }));
 }
 
 export interface TextureItem {
   id: string;
   name: string;
+  packs?: string[];
+  tags?: string[];
 }
 
 export function TexturePicker({

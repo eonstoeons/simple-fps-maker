@@ -110,8 +110,22 @@ uniform vec3 uTorchColor;
 uniform vec3 uTorchPos;
 uniform vec3 uTorchDir;
 uniform vec3 uTorchCone;
+// Lamps and other glowing things near the player: position and reach, and colour × strength.
+#define MAX_LIGHTS 16
+uniform int uLightCount;
+uniform vec4 uLightPos[MAX_LIGHTS];
+uniform vec3 uLightColor[MAX_LIGHTS];
 out vec4 outColor;
 ${SHADE}
+vec3 glows(vec3 world) {
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < MAX_LIGHTS; i++) {
+    if (i >= uLightCount) break;
+    float k = clamp(1.0 - length(world - uLightPos[i].xyz) / uLightPos[i].w, 0.0, 1.0);
+    sum += uLightColor[i] * k * k;
+  }
+  return sum;
+}
 vec3 torch(vec3 world) {
   vec3 to = world - uTorchPos;
   float dist = max(length(to), 0.001);
@@ -132,6 +146,7 @@ void main() {
   // Muzzle flash: a quick warm light around the player.
   light += uFlash * clamp(1.0 - d * 0.16, 0.0, 1.0);
   if (uTorchColor.r + uTorchColor.g + uTorchColor.b > 0.0) light += torch(vWorld);
+  if (uLightCount > 0) light += glows(vWorld);
   vec3 c = t.rgb * light * uTint * mix(vec3(1.0), vec3(1.12, 1.0, 0.8), clamp(uFlash, 0.0, 1.0));
   outColor = vec4(finish(c, vWorld), 1.0);
 }`;
@@ -282,6 +297,9 @@ const WORLD_UNIFORMS = [
   'uSkyLight',
   'uTime',
   'uTorchColor',
+  'uLightCount',
+  'uLightPos',
+  'uLightColor',
   'uTorchPos',
   'uTorchDir',
   'uTorchCone',
@@ -374,6 +392,10 @@ export interface FrameInput {
   flash?: number;
   /** The player's flashlight while it is on: colour × brightness, beam half-angle and edge (radians), reach (map units). */
   torch?: { color: Vec3; angle: number; soft: number; range: number };
+  /** Lamps and glowing things near the camera (at most 16 are used): world position [x, height, y], reach, colour × strength. */
+  lights?: { pos: Vec3; radius: number; color: Vec3 }[];
+  /** Aiming: how many times closer the view is (1 or absent: normal). */
+  zoom?: number;
   /** The weapon in the player's hands. Its picture's bottom centre sits on the screen's bottom centre. */
   overlay?: { items: OverlayItem[]; light: number; base: { w: number; h: number } };
 }
@@ -616,6 +638,18 @@ export class Renderer {
     gl.uniform1f(u.uFlash, f.flash ?? 0);
     gl.uniform3fv(u.uSkyLight ?? null, skyLook(env.sky, !!f.rain).light);
     if (u.uTime) gl.uniform1f(u.uTime, f.time);
+    if (u.uLightCount) {
+      const ls = (f.lights ?? []).slice(0, 16);
+      const pos = new Float32Array(16 * 4);
+      const col = new Float32Array(16 * 3);
+      ls.forEach((l, i) => {
+        pos.set([l.pos[0], l.pos[1], l.pos[2], Math.max(0.1, l.radius)], i * 4);
+        col.set(l.color, i * 3);
+      });
+      gl.uniform1i(u.uLightCount, ls.length);
+      gl.uniform4fv(u.uLightPos, pos);
+      gl.uniform3fv(u.uLightColor, col);
+    }
     if (u.uTorchColor) {
       const t = f.torch;
       const { eye, yaw, pitch } = f.camera;
@@ -639,7 +673,8 @@ export class Renderer {
     this.frame.h = h;
     const aspect = w / h;
     // 90° across on wide screens; on tall phone screens keep a sensible height.
-    const fovY = Math.min((100 * Math.PI) / 180, 2 * Math.atan(Math.tan(Math.PI / 4) / aspect));
+    const base = Math.min((100 * Math.PI) / 180, 2 * Math.atan(Math.tan(Math.PI / 4) / aspect));
+    const fovY = f.zoom && f.zoom > 1 ? 2 * Math.atan(Math.tan(base / 2) / f.zoom) : base;
     const proj = perspective(fovY, aspect, 0.04, 400);
     const { eye, yaw, pitch } = f.camera;
     const dir = [Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch)];

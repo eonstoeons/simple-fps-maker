@@ -13,6 +13,7 @@
  */
 import type { MapModes, MultiplayerSettings } from './multiplayer';
 import type { FlashlightSettings } from './flashlight';
+import type { AimSettings, WeaponAim } from './aiming';
 import type { Campaign, Episode } from './campaign';
 import type { ExportSettings } from './exporting';
 import type { LookId, SoundId, SpriteSheet, TextureAdjust } from './media';
@@ -456,6 +457,8 @@ export interface WeaponSettings {
   start: boolean;
   /** Bows and crossbows only: how their arrows and bolts fly and hit. */
   archery?: ArcherySettings;
+  /** Aiming down the sights with this weapon (when aiming is on: Game settings → Aiming). */
+  aim?: WeaponAim;
 }
 
 /** An enemy's normal numbers, set by the creator. Placed enemies can override them. */
@@ -505,6 +508,8 @@ export interface GameSettings {
   multiplayer: MultiplayerSettings;
   /** The player's flashlight (F). */
   flashlight: FlashlightSettings;
+  /** Aiming down the sights (off by default: hip-fire). */
+  aim: AimSettings;
   /** On-screen controls for players on phones and tablets. */
   touch: TouchSettings;
   /** What the last export used (what to play, version, app id, icon…). */
@@ -514,7 +519,7 @@ export interface GameSettings {
 /** The parts of the game settings edited in the Game settings window. */
 export type GameRules = Pick<
   GameSettings,
-  'difficulty' | 'weapons' | 'enemies' | 'player' | 'sounds' | 'looks' | 'powerups' | 'hazards' | 'barrels' | 'multiplayer' | 'flashlight'
+  'difficulty' | 'weapons' | 'enemies' | 'player' | 'sounds' | 'looks' | 'powerups' | 'hazards' | 'barrels' | 'multiplayer' | 'flashlight' | 'aim'
 >;
 
 export interface Project {

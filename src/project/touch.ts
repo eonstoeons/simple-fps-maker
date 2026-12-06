@@ -6,7 +6,7 @@
  * for right-handed play; left-handed mode mirrors them.
  */
 
-export type TouchButton = 'fire' | 'jump' | 'use' | 'reload' | 'switch' | 'pause' | 'weapons' | 'stick' | 'light';
+export type TouchButton = 'fire' | 'jump' | 'use' | 'reload' | 'switch' | 'pause' | 'weapons' | 'stick' | 'light' | 'aim';
 
 export const TOUCH_BUTTONS: readonly { id: TouchButton; name: string }[] = [
   { id: 'stick', name: 'Move stick' },
@@ -18,6 +18,7 @@ export const TOUCH_BUTTONS: readonly { id: TouchButton; name: string }[] = [
   { id: 'weapons', name: 'Weapon buttons' },
   { id: 'pause', name: 'Pause' },
   { id: 'light', name: 'Flashlight (when the game has one)' },
+  { id: 'aim', name: 'Aim (when the game has aiming)' },
 ];
 
 /** Where each control sits by default (its centre, as fractions of the screen width and height). */
@@ -31,6 +32,7 @@ export const DEFAULT_TOUCH_POSITIONS: Record<TouchButton, { x: number; y: number
   weapons: { x: 0.5, y: 0.93 },
   pause: { x: 0.95, y: 0.08 },
   light: { x: 0.64, y: 0.72 },
+  aim: { x: 0.93, y: 0.27 },
 };
 
 export interface TouchLayout {

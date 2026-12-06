@@ -114,6 +114,17 @@ export interface SpriteInfo {
   box: [number, number, number, number];
   /** Decorations: players cannot walk through it (the default when placed). */
   solid?: boolean;
+  /** Lamps and other lights: they light what is round them (colour, reach in map cells, strength 0 to 3). */
+  glow?: SpriteGlow;
+  /** Asset packs it belongs to (industrial, military, scifi, horror...) and words to find it by. */
+  packs?: string[];
+  tags?: string[];
+}
+
+export interface SpriteGlow {
+  color: string;
+  radius: number;
+  strength: number;
 }
 
 const spriteUrls = import.meta.glob('./builtin/sprites/*.png', {
@@ -124,12 +135,18 @@ const spriteUrls = import.meta.glob('./builtin/sprites/*.png', {
 
 /** 64 × 64 world sprites: pickups and effects. */
 export const BUILTIN_SPRITES: readonly SpriteInfo[] = Object.entries(
-  spriteManifest.sprites as Record<string, { name: string; kind: SpriteKind; box?: number[]; solid?: boolean }>,
+  spriteManifest.sprites as Record<
+    string,
+    { name: string; kind: SpriteKind; box?: number[]; solid?: boolean; glow?: SpriteGlow; packs?: string[]; tags?: string[] }
+  >,
 ).map(([id, s]) => ({
   id,
   name: s.name,
   kind: s.kind,
   ...(s.kind === 'decoration' || s.kind === 'terminal' ? { solid: s.solid === true } : {}),
+  ...(s.glow ? { glow: s.glow } : {}),
+  ...(s.packs ? { packs: s.packs } : {}),
+  ...(s.tags ? { tags: s.tags } : {}),
   url: spriteUrls[`./builtin/sprites/${id}.png`] ?? '',
   box: (s.box?.length === 4 ? s.box : [0, 0, 64, 64]) as [number, number, number, number],
 }));

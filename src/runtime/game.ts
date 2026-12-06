@@ -7,7 +7,7 @@
  * Random choices (enemy aim, weapon spread) come from a seeded generator, so
  * the same inputs always play out the same way.
  */
-import { SPRITE_UNITS, VIEW_BASE, WEAPON_FRAMES } from '../assets/builtin';
+import { BUILTIN_SPRITES, SPRITE_UNITS, VIEW_BASE, WEAPON_FRAMES } from '../assets/builtin';
 import { DEFAULT_TEXTURES, defaultSettings } from '../project/defaults';
 import { findPlayerStart } from '../project/maps';
 import { doorAxis } from '../project/ops';
@@ -28,6 +28,7 @@ import {
 import { SPAN_ROOF, SPAN_SKY, bandAt, buildSpace, columnIndex, spanAt, standHeight, type Space } from '../project/space';
 import { WEAPON_IDS, angleDir, isEnemy, isItem, isMarker, isPower, thingInfo, type WeaponId } from '../project/things';
 import { POWERS, powerInfo, powerOfThing } from '../project/powers';
+import { isScope, type AimStyle } from '../project/aiming';
 import { callLift, collectLifts, liftAt, stepLifts, type LiftState } from './lifts';
 import {
   MAX_STEP_UP,
@@ -118,6 +119,12 @@ const BOOM_TIME = 0.6;
 const BLOOD_TIME = 0.36;
 const FIRE_TIME = 0.4;
 const FIREBALL_SPEED = 8;
+/** Built-in pictures that give off light: colour, reach and strength. */
+const GLOWS = new Map(
+  BUILTIN_SPRITES.filter((s) => s.glow).map((s) => [s.id, { rgb: hexToRgb(s.glow!.color), radius: s.glow!.radius, strength: s.glow!.strength }]),
+);
+/** Seconds a held breath keeps a scope steady. */
+const BREATH_TIME = 3;
 /** How fast arrows and bolts fall at a drop of 100%, and grenades, in height steps per second per second. */
 const ARROW_GRAVITY = 24;
 const GRENADE_GRAVITY = 70;
@@ -153,6 +160,8 @@ export interface Controls {
   run: boolean;
   /** Fire held down. */
   fire: boolean;
+  /** Aim held down (right mouse button, the phone's aim button, a controller's left trigger). */
+  aim?: boolean;
 }
 
 /** One-off actions (pressed, not held), for simulate() and tests. */
@@ -193,6 +202,12 @@ export interface Hud {
   boss: { name: string; health: number } | null;
   /** The flashlight (null: the game has none): on or off, and the battery left (0 to 1; null: it never runs out). */
   torch: { on: boolean; battery: number | null; charging: boolean } | null;
+  /** Aiming down the sights: how far (0 to 1, in tenths), the style, and whether it is a scope. Null: not aiming. */
+  aim: { t: number; style: AimStyle; scope: boolean } | null;
+  /** The weapon can aim now (the phone shows its aim button). */
+  canAim: boolean;
+  /** A bow being drawn: how far, 0 to 1 in tenths (null: not drawing). */
+  draw: number | null;
 }
 
 interface DoorState {
@@ -597,6 +612,18 @@ export interface GameState {
   hazard: HazardKind | null;
   maxAmmo: Record<AmmoType, number>;
   mapRevealed: boolean;
+  /** The flashlight (null when the game has none): on or off, and its battery from 0 to 1. */
+  torch: { on: boolean; battery: number; charging: boolean } | null;
+  /** How far a bow is drawn now, 0 to 1 (0 when not drawing). */
+  draw: number;
+  /** Aiming down the sights: how far raised (0 to 1) and how many times closer the view is. */
+  aim: { t: number; zoom: number };
+  /** Shots flying now: rockets, grenades, plasma, arrows and crossbow bolts. */
+  shotsFlying: { kind: string; x: number; y: number; z: number }[];
+  /** The last arrow or bolt of the player's that hit the head ('head') or critically ('crit'). */
+  lastShotNote: 'head' | 'crit' | null;
+  /** Recharge and health stations: health left in each health station. */
+  stations: { id: string; kind: 'charger' | 'medic'; charge: number | null }[];
   /** Story: events that have happened, documents read and artifacts taken (object ids), the cutscene playing, hidden objects. */
   story: {
     fired: string[];
@@ -721,6 +748,13 @@ export class Game {
   viewBobOn = true;
   /** The player's flashlight: on or off, and its battery (0 to 1). */
   readonly torch = { on: false, battery: 1 };
+  /** Called once a frame before the game moves on (the player reads a controller here). */
+  onFrame?: (dt: number) => void;
+  /** Aiming down the sights: 0 (hip) to 1 (fully aimed); whether the player wants to; seconds of steady breath left. */
+  private aimT = 0;
+  private aimWant = false;
+  private aimHeldBefore = false;
+  private breath = BREATH_TIME;
   /** A bow being drawn, and how far (0 to 1). */
   private drawing = false;
   private drawn = 0;
@@ -1499,6 +1533,7 @@ export class Game {
       this.raf = requestAnimationFrame(loop);
       const dt = Math.min(0.1, (now - this.last) / 1000);
       this.last = now;
+      this.onFrame?.(dt);
       if (!this.paused && !this.timeHeld) {
         this.acc += dt;
         while (this.acc >= TICK) {
@@ -1644,7 +1679,7 @@ export class Game {
   /** Run the simulation for `seconds` straight away with fixed controls (tests). */
   simulate(input: Partial<Controls> & Actions, seconds: number): void {
     const { use, jump, reload, weapon, cycle, lookX, lookY, ...held } = input;
-    Object.assign(this.controls, { forward: 0, strafe: 0, turn: 0, run: false, fire: false }, held);
+    Object.assign(this.controls, { forward: 0, strafe: 0, turn: 0, run: false, fire: false, aim: false }, held);
     if (use) this.use();
     if (jump) this.jump();
     if (reload) this.reload();
@@ -1653,7 +1688,7 @@ export class Game {
     if (lookX || lookY) this.addLook(lookX ?? 0, lookY ?? 0);
     const n = Math.round(seconds / TICK);
     for (let i = 0; i < n; i++) this.tick(TICK);
-    Object.assign(this.controls, { forward: 0, strafe: 0, turn: 0, run: false, fire: false });
+    Object.assign(this.controls, { forward: 0, strafe: 0, turn: 0, run: false, fire: false, aim: false });
     this.updateHud();
     this.draw();
   }
@@ -1681,9 +1716,11 @@ export class Game {
     const p = this.player;
     const c = this.controls;
     // Look.
+    this.tickAim(dt, !!scene);
     if (!this.dead && !scene) {
-      p.yaw += this.look.x * 0.0026 + c.turn * TURN_SPEED * dt;
-      p.pitch = Math.max(-1.15, Math.min(1.15, p.pitch - this.look.y * 0.0026));
+      const k = this.lookScale();
+      p.yaw += (this.look.x * 0.0026 + c.turn * TURN_SPEED * dt) * k;
+      p.pitch = Math.max(-1.15, Math.min(1.15, p.pitch - this.look.y * 0.0026 * k));
     }
     this.look.x = 0;
     this.look.y = 0;
@@ -1694,7 +1731,10 @@ export class Game {
     }
     // Move.
     const pl = this.settings.player;
-    const speed = this.dead || scene ? 0 : (c.run ? pl.runSpeed : pl.walkSpeed) * dt * this.speedFactor();
+    const aimSlow = 1 - this.aimEase() * (1 - this.settings.aim.slow / 100);
+    // Running while looking through a scope holds the breath instead (when that is on).
+    const run = c.run && !this.breathHeld();
+    const speed = this.dead || scene ? 0 : (run ? pl.runSpeed : pl.walkSpeed) * dt * this.speedFactor() * aimSlow;
     let fx = c.forward;
     let sx = c.strafe;
     const len = Math.hypot(fx, sx);
@@ -2668,6 +2708,9 @@ export class Game {
             charging: this.charging !== null,
           }
         : null,
+      aim: this.aimT > 0 ? { t: Math.round(this.aimT * 10) / 10, style: this.weaponAim()!.style, scope: isScope(this.weaponAim()!.style) } : null,
+      canAim: this.canAim(),
+      draw: this.drawing ? Math.round(this.drawn * 10) / 10 : null,
     };
     const key = JSON.stringify(hud);
     if (key !== this.hudKey) {
@@ -2813,8 +2856,9 @@ export class Game {
     const eye = { x: p.x, y: p.y, z: p.eyeZ };
     if (def.projectile) {
       // Arrows and bolts wander a little (a full draw halves it); rockets, grenades and plasma go straight.
-      const wander = def.archery ? def.spread * (def.archery.draw > 0 ? 1 - 0.5 * drawn : 1) : 0;
-      const d = this.aim(p.yaw + (this.rand() * 2 - 1) * wander, p.pitch + (this.rand() * 2 - 1) * wander * 0.6);
+      const wander = def.archery ? def.spread * (def.archery.draw > 0 ? 1 - 0.5 * drawn : 1) * this.aimSpread() : 0;
+      const sway = this.sway();
+      const d = this.aim(p.yaw + sway.yaw + (this.rand() * 2 - 1) * wander, p.pitch + sway.pitch + (this.rand() * 2 - 1) * wander * 0.6);
       const shot = this.makeShot(def, this.me.slot, eye, d, drawn, this.damageBoost(def.id));
       // Online, the host flies everyone's shots.
       if (this.isGuest)
@@ -2822,9 +2866,11 @@ export class Game {
       else this.rockets.push(shot);
       return;
     }
+    const sway = this.sway();
+    const tight = this.aimSpread();
     for (let i = 0; i < def.pellets; i++) {
-      const yaw = p.yaw + (this.rand() * 2 - 1) * def.spread;
-      const pitch = p.pitch + (this.rand() * 2 - 1) * def.spread * 0.6;
+      const yaw = p.yaw + sway.yaw + (this.rand() * 2 - 1) * def.spread * tight;
+      const pitch = p.pitch + sway.pitch + (this.rand() * 2 - 1) * def.spread * 0.6 * tight;
       this.resolveShot(this.me, def, eye, this.aim(yaw, pitch));
     }
   }
@@ -2904,7 +2950,11 @@ export class Game {
       if (e.def.burst) {
         const dmg = Math.round(e.stats.damage * e.def.burst.damage);
         this.effects.push({ kind: e.def.blood, x: e.x, y: e.y, z: (e.z + e.def.height * 0.5) * UNIT, age: 0 });
-        this.blast(e.x, e.y, e.z + e.def.height * 0.4, dmg, e.def.burst.radius, { enemies: true, self: dmg, how: `was caught when ${aName(e.def.name)} burst` });
+        this.blast(e.x, e.y, e.z + e.def.height * 0.4, dmg, e.def.burst.radius, {
+          enemies: true,
+          self: dmg,
+          how: `was caught when ${aName(e.def.name)} burst`,
+        });
       }
       this.match?.killedEnemy(by);
       this.storyRunner.notify('kill', { thing: e.id });
@@ -2987,7 +3037,14 @@ export class Game {
   }
 
   /** A shot that flies (rocket, grenade, plasma, arrow or crossbow bolt), leaving from just in front of `eye` along `d`. */
-  private makeShot(def: WeaponDef, owner: number, eye: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, drawn: number, boost: number): Rocket {
+  private makeShot(
+    def: WeaponDef,
+    owner: number,
+    eye: { x: number; y: number; z: number },
+    d: { x: number; y: number; z: number },
+    drawn: number,
+    boost: number,
+  ): Rocket {
     const kind: ShotKind = def.projectile?.kind ?? 'rocket';
     const ar = def.archery;
     // A bow drawn only part way shoots slower and weaker (unless its weakest shot is set to 100%).
@@ -3805,7 +3862,8 @@ export class Game {
     const overlay = this.weaponOverlay();
     const scene = this.storyRunner.cutscene;
     const bob = this.viewBob();
-    const cam = scene ? scene.cam : { x: p.x + bob.x, y: p.y + bob.y, z: (p.eyeZ + bob.z) * UNIT, yaw: p.yaw, pitch: p.pitch };
+    const sw = this.sway();
+    const cam = scene ? scene.cam : { x: p.x + bob.x, y: p.y + bob.y, z: (p.eyeZ + bob.z) * UNIT, yaw: p.yaw + sw.yaw, pitch: p.pitch + sw.pitch };
     const torch = this.torchLight(!!scene);
     this.renderer.render({
       camera: { eye: [cam.x, cam.z, cam.y], yaw: cam.yaw, pitch: cam.pitch },
@@ -3816,9 +3874,106 @@ export class Game {
       dynamic: dyn,
       flash: this.flash,
       torch,
-      overlay: overlay && !scene ? { items: overlay, light: Math.min(1.9, this.viewLight() + (torch ? 0.35 * torch.strength : 0)), base: VIEW_BASE } : undefined,
+      zoom: scene ? 1 : this.zoomNow(),
+      lights: this.glowLights(cam.x, cam.y, cam.z),
+      overlay:
+        overlay && !scene ? { items: overlay, light: Math.min(1.9, this.viewLight() + (torch ? 0.35 * torch.strength : 0)), base: VIEW_BASE } : undefined,
     });
     this.frames++;
+  }
+
+  // ------------------------------------------------------------ glowing lamps and shots
+
+  /**
+   * The lights near the camera: lamps (decorations whose picture glows) and
+   * glowing shots (rockets, plasma, fireballs). The 16 nearest are used.
+   */
+  private glowLights(cx: number, cy: number, cz: number): { pos: [number, number, number]; radius: number; color: [number, number, number] }[] {
+    const out: { pos: [number, number, number]; radius: number; color: [number, number, number]; d: number }[] = [];
+    const add = (x: number, y: number, z: number, radius: number, color: [number, number, number], k: number) => {
+      const d = Math.hypot(x - cx, y - cy, z - cz) - radius;
+      if (d < 18) out.push({ pos: [x, z, y], radius, color: [color[0] * k, color[1] * k, color[2] * k], d });
+    };
+    for (const s of this.decorations) {
+      const g = GLOWS.get(s.texture);
+      if (!g) continue;
+      add(s.x, s.y, s.z * UNIT + s.size * 0.8, g.radius * Math.max(0.5, s.size), g.rgb, g.strength * 0.6);
+    }
+    for (const r of this.rockets) {
+      if (r.kind === 'plasma') add(r.x, r.y, r.z * UNIT, 2.2, [0.35, 0.9, 1], 0.8);
+      else if (!r.kind || r.kind === 'rocket') add(r.x, r.y, r.z * UNIT, 2.6, [1, 0.6, 0.25], 0.7);
+    }
+    for (const f of this.fireballs) add(f.x, f.y, f.z * UNIT, 2.4, f.bolt ? [0.5, 1, 0.6] : [1, 0.5, 0.2], 0.7);
+    out.sort((a, b) => a.d - b.d);
+    return out.slice(0, 16).map(({ pos, radius, color }) => ({ pos, radius, color }));
+  }
+
+  // ------------------------------------------------------------ aiming down the sights
+
+  /** The weapon in hand's aiming, when the game has aiming on and this weapon can aim. */
+  private weaponAim() {
+    if (this.settings.aim.mode === 'off') return null;
+    const wa = this.settings.weapons[this.weapon].aim;
+    return wa?.on ? wa : null;
+  }
+
+  private canAim(): boolean {
+    return !!this.weaponAim() && !this.dead && !this.finished;
+  }
+
+  /** Raise or lower the weapon towards where the player wants it. Switching, reloading and cutscenes lower it. */
+  private tickAim(dt: number, scene: boolean): void {
+    const s = this.settings.aim;
+    const held = !!this.controls.aim;
+    if (s.mode === 'toggle') {
+      if (held && !this.aimHeldBefore) this.aimWant = !this.aimWant;
+    } else this.aimWant = held;
+    this.aimHeldBefore = held;
+    const can = this.canAim() && !scene && !this.switchTo && this.lowered === 0 && this.reloadLeft <= 0;
+    if (!this.canAim() || this.switchTo) this.aimWant = this.aimWant && s.mode === 'toggle' && this.canAim() && !this.switchTo;
+    const target = can && this.aimWant ? 1 : 0;
+    const step = dt / Math.max(0.02, s.speed);
+    this.aimT = target > this.aimT ? Math.min(1, this.aimT + step) : Math.max(0, this.aimT - step);
+    // Holding the breath steadies a scope for a while; it comes back slowly.
+    if (this.breathHeld()) this.breath = Math.max(0, this.breath - dt);
+    else this.breath = Math.min(BREATH_TIME, this.breath + dt * 0.5);
+  }
+
+  /** Smooth 0 to 1 of how far the weapon is raised. */
+  private aimEase(): number {
+    const t = this.aimT;
+    return t * t * (3 - 2 * t);
+  }
+
+  /** How many times closer the view is now. */
+  private zoomNow(): number {
+    const wa = this.weaponAim();
+    return wa ? 1 + (wa.zoom - 1) * this.aimEase() : 1;
+  }
+
+  /** Turning speed while aiming: slower the closer the view, times the creator's aiming sensitivity. */
+  private lookScale(): number {
+    const e = this.aimEase();
+    if (e <= 0) return 1;
+    return (1 + e * (this.settings.aim.sensitivity / 100 - 1)) / this.zoomNow();
+  }
+
+  /** How far shots stray while aiming, as a share of hip-fire. */
+  private aimSpread(): number {
+    return 1 - this.aimEase() * (1 - this.settings.aim.spread / 100);
+  }
+
+  private breathHeld(): boolean {
+    const wa = this.weaponAim();
+    return !!wa && isScope(wa.style) && this.aimT > 0.9 && this.settings.aim.breath && this.controls.run && this.breath > 0;
+  }
+
+  /** A scope drifts a little (a held breath steadies it). Applies to the view and to shots alike. */
+  private sway(): { yaw: number; pitch: number } {
+    const wa = this.weaponAim();
+    if (!wa || !isScope(wa.style) || this.aimT <= 0) return { yaw: 0, pitch: 0 };
+    const k = ((this.settings.aim.sway / 100) * this.aimEase() * (this.breathHeld() ? 0.1 : 1) * 0.012) / Math.sqrt(wa.zoom);
+    return { yaw: Math.sin(this.time * 0.9) * k + Math.sin(this.time * 2.3) * k * 0.3, pitch: Math.sin(this.time * 1.3 + 1) * k * 0.7 };
   }
 
   /** Back to the start of a map: the flashlight as the creator set it, with a full battery. */
@@ -4030,7 +4185,10 @@ export class Game {
     if (w.kind !== 'sign') {
       const r = w.w / 2;
       // A recharge station lights up while it charges.
-      const tex = w.kind === 'charger' && this.charging && Math.hypot(this.charging.x - (w.x + 0.5 + w.dx * 0.5), this.charging.y - (w.y + 0.5 + w.dy * 0.5)) < 0.01 ? 'wall_charger_on' : w.tex;
+      const tex =
+        w.kind === 'charger' && this.charging && Math.hypot(this.charging.x - (w.x + 0.5 + w.dx * 0.5), this.charging.y - (w.y + 0.5 + w.dy * 0.5)) < 0.01
+          ? 'wall_charger_on'
+          : w.tex;
       this.dynamic.quad(
         [
           [cx - ux * r, b + w.h, cy - uy * r, 0, 0],
@@ -4175,11 +4333,22 @@ export class Game {
     else if (this.drawing) name = this.drawn < 0.55 ? 'draw1' : 'draw2';
     else if (reloadT >= 0 && reloadFrames) name = reloadT < 0.5 ? 'reload1' : 'reload2';
     else if (this.weapon === 'minigun' && this.spin > 0 && this.spin < 1) name = Math.floor(this.time * 24) % 2 ? 'fire2' : 'idle';
+    // Aiming: through a scope the weapon is out of sight; otherwise its aim picture, or the weapon moved towards the middle.
+    const aimE = this.aimEase();
+    const wa = this.weaponAim();
+    if (aimE > 0.75 && wa && isScope(wa.style)) {
+      this.viewFrame = 'scope';
+      return null;
+    }
+    const aimPic = aimE >= 0.5 && !!frames.aim && !this.drawing;
+    if (aimPic) name = this.anim && frames.aimfire ? 'aimfire' : 'aim';
     if (!frames[name]) name = 'idle';
     const f = frames[name];
     const b = this.bob;
-    let dx = Math.sin(b.phase) * 9 * b.amount;
-    let dy = Math.abs(Math.cos(b.phase)) * 7 * b.amount + this.lowered * 300;
+    const steady = 1 - aimE * 0.8;
+    let dx = Math.sin(b.phase) * 9 * b.amount * steady;
+    let dy = Math.abs(Math.cos(b.phase)) * 7 * b.amount * steady + this.lowered * 300;
+    if (!aimPic && aimE > 0) dx += (VIEW_BASE.w / 2 - (f.x + f.w / 2)) * aimE * (this.settings.aim.centre / 100);
     if (reloadT >= 0) {
       const dip = reloadFrames || def.archery?.draw ? 36 : 190;
       dy += Math.sin(reloadT * Math.PI) * dip;
@@ -5034,7 +5203,18 @@ export class Game {
       });
       this.carryRiders(before);
     }
-    this.rockets = snap.r.map(([x, y, z, k, vx, vy]) => ({ x, y, z, vx: vx ?? 0, vy: vy ?? 0, vz: 0, age: 0, flown: 0, owner: -1, kind: SHOT_KINDS[k ?? 0] ?? 'rocket' }));
+    this.rockets = snap.r.map(([x, y, z, k, vx, vy]) => ({
+      x,
+      y,
+      z,
+      vx: vx ?? 0,
+      vy: vy ?? 0,
+      vz: 0,
+      age: 0,
+      flown: 0,
+      owner: -1,
+      kind: SHOT_KINDS[k ?? 0] ?? 'rocket',
+    }));
     this.fireballs = snap.b.map(([x, y, z, style]) => ({
       x,
       y,
@@ -5487,6 +5667,14 @@ export class Game {
       hazard: this.hazardNow,
       maxAmmo: Object.fromEntries(AMMO_TYPES.map((a) => [a, this.maxAmmo(a)])) as Record<AmmoType, number>,
       mapRevealed: this.mapRevealed,
+      torch: this.settings.flashlight.enabled ? { on: this.torch.on, battery: this.torch.battery, charging: this.charging !== null } : null,
+      draw: this.drawing ? this.drawn : 0,
+      aim: { t: this.aimT, zoom: this.zoomNow() },
+      shotsFlying: this.rockets.map((r) => ({ kind: r.kind ?? 'rocket', x: r.x, y: r.y, z: r.z })),
+      lastShotNote: this.lastShotNote,
+      stations: this.wallItems
+        .filter((w) => w.kind === 'charger' || w.kind === 'medic')
+        .map((w) => ({ id: w.id, kind: w.kind as 'charger' | 'medic', charge: w.kind === 'medic' ? (w.charge ?? 0) : null })),
       story: {
         fired: [...this.storyRunner.fired],
         read: [...this.readThings],

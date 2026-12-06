@@ -6,6 +6,29 @@
 import { Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { addToCollection, deleteCollection, removeFromCollection, toggleFavourite, useCollections, useFavourites, type Collection } from '../favourites';
+
+/** Theme packs, in the order the library shows them. */
+export const PACKS: { id: string; name: string }[] = [
+  { id: 'classic', name: 'Classic' },
+  { id: 'industrial', name: 'Industrial' },
+  { id: 'military', name: 'Military' },
+  { id: 'scifi', name: 'Sci-fi' },
+  { id: 'horror', name: 'Horror' },
+  { id: 'urban', name: 'Urban' },
+  { id: 'nature', name: 'Nature' },
+  { id: 'medieval', name: 'Medieval' },
+  { id: 'fantasy', name: 'Fantasy' },
+  { id: 'ancient', name: 'Ancient' },
+  { id: 'prehistoric', name: 'Prehistoric' },
+  { id: 'hunting', name: 'Hunting' },
+  { id: 'postapoc', name: 'Post-apocalyptic' },
+];
+
+/** Packs used by any of these items, in library order. */
+export function packsOf(items: readonly { packs?: readonly string[] }[]): string[] {
+  const used = new Set(items.flatMap((i) => i.packs ?? []));
+  return PACKS.filter((p) => used.has(p.id)).map((p) => p.id);
+}
 import { store } from '../store';
 import type { MenuItem } from './ContextMenu';
 
@@ -14,11 +37,19 @@ export interface LibraryFilter {
   q: string;
   /** '' everything, '*' favourites, or a collection's name. */
   show: string;
+  /** '' every pack, or one theme pack's id. */
+  pack?: string;
 }
 
-/** Whether an item passes the search and the Show choice. */
-export function passes(f: LibraryFilter, favs: ReadonlySet<string>, collections: readonly Collection[], item: { id: string; name: string }): boolean {
-  if (f.q && !item.name.toLowerCase().includes(f.q)) return false;
+/** Whether an item passes the search (its name or tags), the pack and the Show choice. */
+export function passes(
+  f: LibraryFilter,
+  favs: ReadonlySet<string>,
+  collections: readonly Collection[],
+  item: { id: string; name: string; packs?: readonly string[]; tags?: readonly string[] },
+): boolean {
+  if (f.q && !item.name.toLowerCase().includes(f.q) && !item.tags?.some((t) => t.includes(f.q)) && !item.packs?.some((p) => p.includes(f.q))) return false;
+  if (f.pack && !item.packs?.includes(f.pack)) return false;
   if (f.show === '*') return favs.has(item.id);
   if (f.show) return collections.find((c) => c.name === f.show)?.items.includes(item.id) ?? false;
   return true;
@@ -29,7 +60,20 @@ export function useLibraryFilter(): [LibraryFilter, (f: LibraryFilter) => void] 
   return [f, setF];
 }
 
-export function FilterBar({ value, onChange, testId, label }: { value: LibraryFilter; onChange: (f: LibraryFilter) => void; testId: string; label: string }) {
+export function FilterBar({
+  value,
+  onChange,
+  testId,
+  label,
+  packs = [],
+}: {
+  value: LibraryFilter;
+  onChange: (f: LibraryFilter) => void;
+  testId: string;
+  label: string;
+  /** Theme packs to offer as quick filters. */
+  packs?: readonly string[];
+}) {
   const collections = useCollections();
   const [text, setText] = useState('');
   const shown = collections.find((c) => c.name === value.show);
@@ -39,7 +83,7 @@ export function FilterBar({ value, onChange, testId, label }: { value: LibraryFi
         <Search size={14} />
         <input
           type="search"
-          placeholder="Search by name"
+          placeholder="Search by name or kind"
           value={text}
           onChange={(e) => {
             setText(e.target.value);
@@ -80,6 +124,29 @@ export function FilterBar({ value, onChange, testId, label }: { value: LibraryFi
           </button>
         )}
       </div>
+      {packs.length > 1 && (
+        <div className="lib-packs" role="radiogroup" aria-label="Theme pack" data-testid={`${testId}-packs`}>
+          <button
+            className={`lib-pack${!value.pack ? ' on' : ''}`}
+            aria-pressed={!value.pack}
+            onClick={() => onChange({ ...value, pack: '' })}
+            data-testid={`${testId}-pack-all`}
+          >
+            All
+          </button>
+          {packs.map((id) => (
+            <button
+              key={id}
+              className={`lib-pack${value.pack === id ? ' on' : ''}`}
+              aria-pressed={value.pack === id}
+              data-testid={`${testId}-pack-${id}`}
+              onClick={() => onChange({ ...value, pack: value.pack === id ? '' : id })}
+            >
+              {PACKS.find((p) => p.id === id)?.name ?? id}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

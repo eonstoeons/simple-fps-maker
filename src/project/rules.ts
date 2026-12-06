@@ -9,6 +9,7 @@ import { isLookId, isSoundId } from './media';
 import { BARREL_LIMITS, DEFAULT_BARRELS, DEFAULT_HAZARDS, DEFAULT_POWERS, HAZARD_LIMIT, POWERS } from './powers';
 import { DEFAULT_MULTIPLAYER, normalizeMultiplayer } from './multiplayer';
 import { DEFAULT_FLASHLIGHT, normalizeFlashlight } from './flashlight';
+import { DEFAULT_AIM, defaultWeaponAim, normalizeAim, normalizeWeaponAim } from './aiming';
 import type {
   AmmoType,
   ArcherySettings,
@@ -231,22 +232,143 @@ export const DEFAULT_WEAPONS: Record<WeaponId, WeaponSettings> = {
   grenade: { damage: 80, shotsPerSecond: 1.33, magazine: 6, reload: 2.2, range: 40, start: false },
   sniper: { damage: 110, shotsPerSecond: 0.77, magazine: 5, reload: 2.4, range: 120, start: false },
   plasma: { damage: 16, shotsPerSecond: 9, magazine: 50, reload: 2, range: 60, start: false },
-  shortbow: { damage: 35, shotsPerSecond: 1.6, magazine: 1, reload: 0.3, range: 60, start: false, archery: { draw: 0.5, minPower: 30, speed: 30, drop: 100, spread: 1.0, headshot: 2, crit: 5, critMult: 2, pierce: 0, recover: 50 } },
-  longbow: { damage: 70, shotsPerSecond: 0.9, magazine: 1, reload: 0.45, range: 90, start: false, archery: { draw: 1.1, minPower: 25, speed: 42, drop: 70, spread: 0.6, headshot: 2.5, crit: 8, critMult: 2, pierce: 1, recover: 50 } },
-  recurve: { damage: 50, shotsPerSecond: 1.2, magazine: 1, reload: 0.35, range: 75, start: false, archery: { draw: 0.75, minPower: 30, speed: 38, drop: 85, spread: 0.8, headshot: 2.2, crit: 6, critMult: 2, pierce: 0, recover: 50 } },
-  compound: { damage: 60, shotsPerSecond: 1.3, magazine: 1, reload: 0.35, range: 90, start: false, archery: { draw: 0.6, minPower: 40, speed: 50, drop: 55, spread: 0.4, headshot: 2.5, crit: 10, critMult: 2, pierce: 1, recover: 60 } },
-  huntbow: { damage: 55, shotsPerSecond: 1.1, magazine: 1, reload: 0.4, range: 80, start: false, archery: { draw: 0.8, minPower: 30, speed: 40, drop: 75, spread: 0.7, headshot: 3, crit: 5, critMult: 2, pierce: 0, recover: 60 } },
-  fantasybow: { damage: 50, shotsPerSecond: 1.5, magazine: 1, reload: 0.3, range: 90, start: false, archery: { draw: 0.6, minPower: 50, speed: 48, drop: 30, spread: 0.5, headshot: 2, crit: 15, critMult: 2.5, pierce: 2, recover: 0 } },
-  crudebow: { damage: 30, shotsPerSecond: 1.2, magazine: 1, reload: 0.5, range: 45, start: false, archery: { draw: 0.8, minPower: 25, speed: 26, drop: 120, spread: 1.8, headshot: 2, crit: 3, critMult: 2, pierce: 0, recover: 70 } },
-  crossbow: { damage: 75, shotsPerSecond: 1, magazine: 1, reload: 1.8, range: 90, start: false, archery: { draw: 0, minPower: 100, speed: 55, drop: 50, spread: 0.4, headshot: 2.5, crit: 5, critMult: 2, pierce: 1, recover: 50 } },
-  heavyxbow: { damage: 130, shotsPerSecond: 0.8, magazine: 1, reload: 3.2, range: 110, start: false, archery: { draw: 0, minPower: 100, speed: 60, drop: 45, spread: 0.3, headshot: 2.5, crit: 5, critMult: 2, pierce: 2, recover: 50 } },
-  repeater: { damage: 35, shotsPerSecond: 3, magazine: 8, reload: 2.6, range: 60, start: false, archery: { draw: 0, minPower: 100, speed: 45, drop: 70, spread: 1.2, headshot: 2, crit: 3, critMult: 2, pierce: 0, recover: 30 } },
-  handxbow: { damage: 40, shotsPerSecond: 1.6, magazine: 1, reload: 1.1, range: 50, start: false, archery: { draw: 0, minPower: 100, speed: 40, drop: 80, spread: 0.9, headshot: 2, crit: 4, critMult: 2, pierce: 0, recover: 50 } },
-  medievalxbow: { damage: 90, shotsPerSecond: 0.9, magazine: 1, reload: 2.6, range: 100, start: false, archery: { draw: 0, minPower: 100, speed: 52, drop: 55, spread: 0.5, headshot: 2.5, crit: 5, critMult: 2, pierce: 1, recover: 50 } },
-  huntxbow: { damage: 85, shotsPerSecond: 1, magazine: 1, reload: 2, range: 120, start: false, archery: { draw: 0, minPower: 100, speed: 65, drop: 40, spread: 0.25, headshot: 3, crit: 6, critMult: 2, pierce: 1, recover: 60 } },
-  fantasyxbow: { damage: 70, shotsPerSecond: 1.4, magazine: 3, reload: 1.8, range: 110, start: false, archery: { draw: 0, minPower: 100, speed: 70, drop: 20, spread: 0.3, headshot: 2, crit: 12, critMult: 2.5, pierce: 2, recover: 0 } },
-  crudexbow: { damage: 55, shotsPerSecond: 0.8, magazine: 1, reload: 2.4, range: 60, start: false, archery: { draw: 0, minPower: 100, speed: 38, drop: 90, spread: 1.4, headshot: 2, crit: 3, critMult: 2, pierce: 0, recover: 70 } },
+  shortbow: {
+    damage: 35,
+    shotsPerSecond: 1.6,
+    magazine: 1,
+    reload: 0.3,
+    range: 60,
+    start: false,
+    archery: { draw: 0.5, minPower: 30, speed: 30, drop: 100, spread: 1.0, headshot: 2, crit: 5, critMult: 2, pierce: 0, recover: 50 },
+  },
+  longbow: {
+    damage: 70,
+    shotsPerSecond: 0.9,
+    magazine: 1,
+    reload: 0.45,
+    range: 90,
+    start: false,
+    archery: { draw: 1.1, minPower: 25, speed: 42, drop: 70, spread: 0.6, headshot: 2.5, crit: 8, critMult: 2, pierce: 1, recover: 50 },
+  },
+  recurve: {
+    damage: 50,
+    shotsPerSecond: 1.2,
+    magazine: 1,
+    reload: 0.35,
+    range: 75,
+    start: false,
+    archery: { draw: 0.75, minPower: 30, speed: 38, drop: 85, spread: 0.8, headshot: 2.2, crit: 6, critMult: 2, pierce: 0, recover: 50 },
+  },
+  compound: {
+    damage: 60,
+    shotsPerSecond: 1.3,
+    magazine: 1,
+    reload: 0.35,
+    range: 90,
+    start: false,
+    archery: { draw: 0.6, minPower: 40, speed: 50, drop: 55, spread: 0.4, headshot: 2.5, crit: 10, critMult: 2, pierce: 1, recover: 60 },
+  },
+  huntbow: {
+    damage: 55,
+    shotsPerSecond: 1.1,
+    magazine: 1,
+    reload: 0.4,
+    range: 80,
+    start: false,
+    archery: { draw: 0.8, minPower: 30, speed: 40, drop: 75, spread: 0.7, headshot: 3, crit: 5, critMult: 2, pierce: 0, recover: 60 },
+  },
+  fantasybow: {
+    damage: 50,
+    shotsPerSecond: 1.5,
+    magazine: 1,
+    reload: 0.3,
+    range: 90,
+    start: false,
+    archery: { draw: 0.6, minPower: 50, speed: 48, drop: 30, spread: 0.5, headshot: 2, crit: 15, critMult: 2.5, pierce: 2, recover: 0 },
+  },
+  crudebow: {
+    damage: 30,
+    shotsPerSecond: 1.2,
+    magazine: 1,
+    reload: 0.5,
+    range: 45,
+    start: false,
+    archery: { draw: 0.8, minPower: 25, speed: 26, drop: 120, spread: 1.8, headshot: 2, crit: 3, critMult: 2, pierce: 0, recover: 70 },
+  },
+  crossbow: {
+    damage: 75,
+    shotsPerSecond: 1,
+    magazine: 1,
+    reload: 1.8,
+    range: 90,
+    start: false,
+    archery: { draw: 0, minPower: 100, speed: 55, drop: 50, spread: 0.4, headshot: 2.5, crit: 5, critMult: 2, pierce: 1, recover: 50 },
+  },
+  heavyxbow: {
+    damage: 130,
+    shotsPerSecond: 0.8,
+    magazine: 1,
+    reload: 3.2,
+    range: 110,
+    start: false,
+    archery: { draw: 0, minPower: 100, speed: 60, drop: 45, spread: 0.3, headshot: 2.5, crit: 5, critMult: 2, pierce: 2, recover: 50 },
+  },
+  repeater: {
+    damage: 35,
+    shotsPerSecond: 3,
+    magazine: 8,
+    reload: 2.6,
+    range: 60,
+    start: false,
+    archery: { draw: 0, minPower: 100, speed: 45, drop: 70, spread: 1.2, headshot: 2, crit: 3, critMult: 2, pierce: 0, recover: 30 },
+  },
+  handxbow: {
+    damage: 40,
+    shotsPerSecond: 1.6,
+    magazine: 1,
+    reload: 1.1,
+    range: 50,
+    start: false,
+    archery: { draw: 0, minPower: 100, speed: 40, drop: 80, spread: 0.9, headshot: 2, crit: 4, critMult: 2, pierce: 0, recover: 50 },
+  },
+  medievalxbow: {
+    damage: 90,
+    shotsPerSecond: 0.9,
+    magazine: 1,
+    reload: 2.6,
+    range: 100,
+    start: false,
+    archery: { draw: 0, minPower: 100, speed: 52, drop: 55, spread: 0.5, headshot: 2.5, crit: 5, critMult: 2, pierce: 1, recover: 50 },
+  },
+  huntxbow: {
+    damage: 85,
+    shotsPerSecond: 1,
+    magazine: 1,
+    reload: 2,
+    range: 120,
+    start: false,
+    archery: { draw: 0, minPower: 100, speed: 65, drop: 40, spread: 0.25, headshot: 3, crit: 6, critMult: 2, pierce: 1, recover: 60 },
+  },
+  fantasyxbow: {
+    damage: 70,
+    shotsPerSecond: 1.4,
+    magazine: 3,
+    reload: 1.8,
+    range: 110,
+    start: false,
+    archery: { draw: 0, minPower: 100, speed: 70, drop: 20, spread: 0.3, headshot: 2, crit: 12, critMult: 2.5, pierce: 2, recover: 0 },
+  },
+  crudexbow: {
+    damage: 55,
+    shotsPerSecond: 0.8,
+    magazine: 1,
+    reload: 2.4,
+    range: 60,
+    start: false,
+    archery: { draw: 0, minPower: 100, speed: 38, drop: 90, spread: 1.4, headshot: 2, crit: 3, critMult: 2, pierce: 0, recover: 70 },
+  },
 };
+for (const w of Object.keys(DEFAULT_WEAPONS) as WeaponId[]) DEFAULT_WEAPONS[w].aim = defaultWeaponAim(w);
 
 export const DEFAULT_ENEMIES: Record<EnemyId, EnemySettings> = {
   soldier: { health: 30, damage: 7, speed: 2.0, aggression: 60, sight: 16 },
@@ -324,6 +446,7 @@ export function defaultRules(): GameRules {
     barrels: DEFAULT_BARRELS,
     multiplayer: DEFAULT_MULTIPLAYER,
     flashlight: DEFAULT_FLASHLIGHT,
+    aim: DEFAULT_AIM,
   });
 }
 
@@ -369,6 +492,7 @@ export function normalizeRules(raw: Record<string, unknown>): GameRules {
       for (const k of Object.keys(out) as (keyof ArcherySettings)[]) out[k] = clampNum(ar[k], LIMITS.archery[k], base.archery[k]);
       weapons[w].archery = out;
     }
+    weapons[w].aim = normalizeWeaponAim(r.aim, w);
   }
   const enemies = d.enemies;
   const er = isObj(raw.enemies) ? raw.enemies : {};
@@ -424,6 +548,7 @@ export function normalizeRules(raw: Record<string, unknown>): GameRules {
     barrels,
     multiplayer: normalizeMultiplayer(raw.multiplayer),
     flashlight: normalizeFlashlight(raw.flashlight),
+    aim: normalizeAim(raw.aim),
   };
 }
 

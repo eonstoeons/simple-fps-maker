@@ -18,7 +18,7 @@ import {
   Swords,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { BUILTIN_DECORATIONS, BUILTIN_TEXTURES, OPEN_TEXTURE, SKY_TEXTURE } from '../../assets/builtin';
+import { BUILTIN_DECORATIONS, BUILTIN_TEXTURES, OPEN_TEXTURE, SKY_TEXTURE, getTexture } from '../../assets/builtin';
 import { ArtThumb } from './ArtThumb';
 import { favouritesFirst, toggleFavourite, useFavourites } from '../favourites';
 import { LibraryPanel, importPicture, openMaker } from './LibraryPanel';
@@ -220,6 +220,7 @@ const INTROS = {
 function TexturesPanel({ tab }: { tab: 'walls' | 'floors' | 'ceilings' }) {
   const [query, setQuery] = useState('');
   const favs = useFavourites();
+  const own = useProjectTextures();
   const q = query.trim().toLowerCase();
   const find = (items: readonly TextureItem[]) => favouritesFirst(q ? items.filter((t) => t.name.toLowerCase().includes(q)) : items, favs);
   const of = (c: string) => BUILTIN_TEXTURES.filter((t) => t.category === c);
@@ -227,7 +228,8 @@ function TexturesPanel({ tab }: { tab: 'walls' | 'floors' | 'ceilings' }) {
     tab === 'walls'
       ? [
           { items: find(of('wall')), slot: 'wall', tool: 'wall' },
-          { title: 'Doors', items: find(of('door')), slot: 'door', tool: 'door' },
+          // Any of the project's own textures can be a door too.
+          { title: 'Doors', items: [...find(of('door')), ...find(own)], slot: 'door', tool: 'door' },
           { title: 'Stair steps', items: find(of('trim')), slot: 'step', tool: 'stairs' },
         ]
       : tab === 'floors'
@@ -295,7 +297,7 @@ function TextureGrid({
               setMenu({ x: e.clientX, y: e.clientY, items: itemsFor(t) });
             }}
             className={`tex-card${current === t.id ? ' on' : ''}${favs.has(t.id) ? ' fav' : ''}`}
-            data-testid={`tex-${t.id}`}
+            data-testid={slot === 'door' && !getTexture(t.id) ? `door-tex-${t.id}` : `tex-${t.id}`}
             data-tip={dragUse ? `${t.name}: click to paint, or drag onto the map` : t.name}
             draggable={!!dragUse}
             onDragStart={(e) => {

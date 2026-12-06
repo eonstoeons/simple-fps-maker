@@ -377,8 +377,10 @@ test('adjusting a texture: colours, turn, scale, and it paints like any texture'
   const tex = await page.evaluate(() => window.sfm.art().find((a) => a.adjust)!);
   expect(tex).toMatchObject({ name: 'Bright bricks', kind: 'texture', category: 'wall', scale: 2 });
   expect(tex.adjust).toMatchObject({ from, brightness: 60, tintAmount: 50, rotate: 90 });
-  // It is ready to paint with, and listed with the wall textures.
+  // It is ready to paint with, and listed with the wall textures, and with the doors.
   await expect(page.getByTestId(`tex-${tex.id}`)).toBeVisible();
+  await page.getByTestId(`door-tex-${tex.id}`).click();
+  await expect(page.getByTestId(`door-tex-${tex.id}`)).toHaveClass(/\bon\b/);
   await page.evaluate((id) => window.sfm.paint([{ x: 4, y: 7 }, { x: 4, y: 8 }, { x: 4, y: 9 }, { x: 17, y: 7 }, { x: 17, y: 8 }, { x: 17, y: 9 }], 'wall', id), tex.id);
   expect(await page.evaluate(() => window.sfm.getCell(4, 8)!.wall)).toBe(tex.id);
   // Changing it later opens the same window with the same settings.
@@ -471,5 +473,51 @@ test('library: built-in decorations, search, favourites and copying between proj
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+z');
   expect(await page.evaluate(() => window.sfm.getProject()!.assets.length)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+// ---------------------------------------------------------------- looks for weapons in hand and objects, dropping files
+
+test('own looks for a weapon in hand and a pickup; files dropped on the library', async ({ page }) => {
+  const errors = collectErrors(page);
+  await room(page, 'Looks');
+  const ids = await page.evaluate(async () => {
+    const fill = (c: string) => Array.from({ length: 16 }, () => Array.from({ length: 16 }, () => c));
+    const hand = await window.sfm.addArt('Ray gun', 'sprite', fill('#30e0ff'));
+    const pack = await window.sfm.addArt('Yellow pack', 'sprite', fill('#ffd800'));
+    window.sfm.placeThing(9, 8, 'pickup_health');
+    return { hand: hand!, pack: pack! };
+  });
+  await page.getByTestId('open-game-settings').click();
+  await page.getByTestId('game-settings-tabs').getByText('Looks').click();
+  await page.getByTestId('gs-look-hand_pistol').selectOption(ids.hand);
+  await page.getByTestId('gs-look-pickup_health').selectOption(ids.pack);
+  await expect(page.getByTestId('gs-look-row-hand_pistol')).toContainText('One picture for everything');
+  expect(await page.evaluate(() => window.sfm.gameSettings().looks)).toEqual({ hand_pistol: ids.hand, pickup_health: ids.pack });
+  await page.getByTestId('game-settings-done').click();
+  await play(page);
+  const s = await page.evaluate(() => window.sfm.play.face(0, -0.17));
+  expect(s.viewFrame).toBe(`own/${ids.hand}`);
+  const c = (await page.evaluate(() => window.sfm.play.sample())).center;
+  await page.screenshot({ path: `${SHOTS}/a-looks-play.png` });
+  // The health pack in front is the yellow picture.
+  expect(c[0]).toBeGreaterThan(c[2] * 1.6);
+  expect(c[1]).toBeGreaterThan(c[2] * 1.4);
+  // Firing still works with the own picture.
+  const f = await page.evaluate(() => window.sfm.play.fire(0.05));
+  expect(f.viewFrame).toBe(`own/${ids.hand}`);
+  await stop(page);
+
+  // Files dropped on the Asset Library: a sound is added at once.
+  await openTab(page, 'library');
+  const bytes = [...wav(0.25)];
+  await page.evaluate((bytes) => {
+    const dt = new DataTransfer();
+    dt.items.add(new File([new Uint8Array(bytes)], 'Dropped.wav', { type: 'audio/wav' }));
+    const el = document.querySelector('[data-testid="library"]')!;
+    el.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, bytes);
+  await expect.poll(() => page.evaluate(() => window.sfm.getProject()!.assets.find((a) => a.kind === 'sound')?.name)).toBe('Dropped');
   expect(errors).toEqual([]);
 });

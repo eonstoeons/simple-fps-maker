@@ -118,5 +118,275 @@
     "name": "Stair Step",
     "category": "trim",
     "avg": "#666155"
+  },
+  {
+    "id": "wall_brick_red",
+    "name": "Red Brick",
+    "category": "wall",
+    "avg": "#845442"
+  },
+  {
+    "id": "wall_brick_grey",
+    "name": "Grey Brick",
+    "category": "wall",
+    "avg": "#4b4f53"
+  },
+  {
+    "id": "wall_brick_painted",
+    "name": "Painted Brick",
+    "category": "wall",
+    "avg": "#a69b8c"
+  },
+  {
+    "id": "wall_stone_old",
+    "name": "Old Stone Wall",
+    "category": "wall",
+    "avg": "#645a48"
+  },
+  {
+    "id": "wall_masonry",
+    "name": "Decorative Masonry",
+    "category": "wall",
+    "avg": "#867b66"
+  },
+  {
+    "id": "wall_concrete_rebar",
+    "name": "Reinforced Concrete",
+    "category": "wall",
+    "avg": "#666869"
+  },
+  {
+    "id": "wall_concrete_panels",
+    "name": "Concrete Panels",
+    "category": "wall",
+    "avg": "#6c675e"
+  },
+  {
+    "id": "wall_marble",
+    "name": "Marble Wall",
+    "category": "wall",
+    "avg": "#b6b4ac"
+  },
+  {
+    "id": "wall_rock",
+    "name": "Cave Rock",
+    "category": "wall",
+    "avg": "#453d35"
+  },
+  {
+    "id": "wall_corrugated",
+    "name": "Corrugated Metal",
+    "category": "wall",
+    "avg": "#737a7f"
+  },
+  {
+    "id": "wall_grate",
+    "name": "Metal Grate",
+    "category": "wall",
+    "avg": "#454648"
+  },
+  {
+    "id": "wall_hazard",
+    "name": "Hazard Stripes",
+    "category": "wall",
+    "avg": "#6f6035"
+  },
+  {
+    "id": "wall_machinery",
+    "name": "Machinery Panel",
+    "category": "wall",
+    "avg": "#515047"
+  },
+  {
+    "id": "wall_control",
+    "name": "Control Panel",
+    "category": "wall",
+    "avg": "#364140"
+  },
+  {
+    "id": "door_security",
+    "name": "Security Door",
+    "category": "door",
+    "avg": "#424340"
+  },
+  {
+    "id": "wall_scifi",
+    "name": "Sci-Fi Panel",
+    "category": "wall",
+    "avg": "#6d7a81"
+  },
+  {
+    "id": "wall_computer",
+    "name": "Computer Panel",
+    "category": "wall",
+    "avg": "#505457"
+  },
+  {
+    "id": "wall_conduit",
+    "name": "Energy Conduit",
+    "category": "wall",
+    "avg": "#3e5c45"
+  },
+  {
+    "id": "wall_alien",
+    "name": "Alien Wall",
+    "category": "wall",
+    "avg": "#614047"
+  },
+  {
+    "id": "door_scifi",
+    "name": "Sci-Fi Door",
+    "category": "door",
+    "avg": "#697073"
+  },
+  {
+    "id": "wall_wood",
+    "name": "Wood Planks",
+    "category": "wall",
+    "avg": "#62412f"
+  },
+  {
+    "id": "wall_wood_old",
+    "name": "Old Wood",
+    "category": "wall",
+    "avg": "#534a43"
+  },
+  {
+    "id": "wall_logs",
+    "name": "Log Wall",
+    "category": "wall",
+    "avg": "#694b31"
+  },
+  {
+    "id": "door_wood",
+    "name": "Wood Door",
+    "category": "door",
+    "avg": "#5b3622"
+  },
+  {
+    "id": "wall_poster",
+    "name": "Poster Wall",
+    "category": "wall",
+    "avg": "#825e4d"
+  },
+  {
+    "id": "wall_warning",
+    "name": "Warning Sign",
+    "category": "wall",
+    "avg": "#817b6e"
+  },
+  {
+    "id": "wall_window",
+    "name": "Window",
+    "category": "wall",
+    "avg": "#42464a"
+  },
+  {
+    "id": "wall_light",
+    "name": "Wall Light",
+    "category": "wall",
+    "avg": "#7d7a73"
+  },
+  {
+    "id": "wall_pipes",
+    "name": "Pipes and Cables",
+    "category": "wall",
+    "avg": "#5d5244"
+  },
+  {
+    "id": "wall_graffiti",
+    "name": "Graffiti Wall",
+    "category": "wall",
+    "avg": "#7b6b6a"
+  },
+  {
+    "id": "floor_tile_dirty",
+    "name": "Dirty Tiles",
+    "category": "floor",
+    "avg": "#7c7a71"
+  },
+  {
+    "id": "floor_grate",
+    "name": "Metal Grating",
+    "category": "floor",
+    "avg": "#35383b"
+  },
+  {
+    "id": "floor_wood",
+    "name": "Wood Floor",
+    "category": "floor",
+    "avg": "#725635"
+  },
+  {
+    "id": "floor_stone",
+    "name": "Stone Floor",
+    "category": "floor",
+    "avg": "#605a4a"
+  },
+  {
+    "id": "floor_marble",
+    "name": "Marble Floor",
+    "category": "floor",
+    "avg": "#6f746d"
+  },
+  {
+    "id": "floor_dirt",
+    "name": "Dirt",
+    "category": "floor",
+    "avg": "#594735"
+  },
+  {
+    "id": "floor_sand",
+    "name": "Sand",
+    "category": "floor",
+    "avg": "#a89373"
+  },
+  {
+    "id": "floor_grass",
+    "name": "Grass",
+    "category": "floor",
+    "avg": "#34471f"
+  },
+  {
+    "id": "floor_snow",
+    "name": "Snow",
+    "category": "floor",
+    "avg": "#bdc6cf"
+  },
+  {
+    "id": "floor_ice",
+    "name": "Ice",
+    "category": "floor",
+    "avg": "#528894"
+  },
+  {
+    "id": "floor_scifi",
+    "name": "Sci-Fi Floor",
+    "category": "floor",
+    "avg": "#323a42"
+  },
+  {
+    "id": "ceil_tiles",
+    "name": "Ceiling Tiles",
+    "category": "ceiling",
+    "avg": "#afaca3"
+  },
+  {
+    "id": "ceil_beams",
+    "name": "Wood Beams",
+    "category": "ceiling",
+    "avg": "#4d3324"
+  },
+  {
+    "id": "ceil_pipes",
+    "name": "Pipe Ceiling",
+    "category": "ceiling",
+    "avg": "#51504c"
+  },
+  {
+    "id": "ceil_scifi",
+    "name": "Sci-Fi Ceiling",
+    "category": "ceiling",
+    "avg": "#494f55"
   }
 ]

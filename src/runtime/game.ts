@@ -8,6 +8,7 @@
  * the same inputs always play out the same way.
  */
 import { SPRITE_UNITS, VIEW_BASE, WEAPON_FRAMES } from '../assets/builtin';
+import { DEFAULT_TEXTURES } from '../project/defaults';
 import { findPlayerStart } from '../project/maps';
 import { doorAxis } from '../project/ops';
 import {
@@ -493,7 +494,14 @@ export class Game {
     const renderer = new Renderer(canvas);
     const enemyIds = new Set<EnemyId>();
     for (const f of level.floors) for (const t of f.things) if (isEnemy(t.type)) enemyIds.add(thingInfo(t.type).enemy!);
-    const [images, enemies, weapons] = await Promise.all([loadGameImages(), loadEnemyImages(enemyIds), loadWeaponImages()]);
+    // Built-in textures: the ones painted on this map, and the defaults the game falls back to.
+    const used = new Set<string>(Object.values(DEFAULT_TEXTURES));
+    for (const f of level.floors)
+      for (const c of f.cells) {
+        used.add(c.wall).add(c.floor).add(c.ceiling);
+        if (c.door) used.add(c.door.texture);
+      }
+    const [images, enemies, weapons] = await Promise.all([loadGameImages(used), loadEnemyImages(enemyIds), loadWeaponImages()]);
     const own = options.images ?? [];
     // The creator's own pictures come before the enemy frames, so a very full map never loses them.
     renderer.setTextures([...images, ...own.map(fitSquare), ...enemies]);
@@ -2040,7 +2048,7 @@ export class Game {
     const bw = VIEW_BASE.w;
     const bh = VIEW_BASE.h;
     // As big as fits in the lower middle of the screen, keeping its shape.
-    const k = Math.min((bw * 0.5) / w, (bh * 0.55) / h) * (def.viewScale ?? 1);
+    const k = Math.min((bw * 0.4) / w, (bh * 0.5) / h) * (def.viewScale ?? 1);
     this.viewFrame = `own/${tex}`;
     return [{ id: this.viewFrame, x: bw / 2 - (w * k) / 2 + dx, y: bh - h * k + dy, w: w * k, h: h * k }];
   }

@@ -60,11 +60,14 @@ export function fitSquare(img: GameImage): GameImage {
   return { id: img.id, source: c };
 }
 
-/** Textures and 64 × 64 sprites, for the world's texture array. */
-export async function loadGameImages(): Promise<GameImage[]> {
-  const loaded = await Promise.all(
-    [...BUILTIN_TEXTURES, ...BUILTIN_SPRITES].map(async (t) => ({ id: t.id, img: await loadImage(t.url) })),
-  );
+/**
+ * Textures and 64 × 64 sprites, for the world's texture array. `textures`: only
+ * these built-in textures (the ones a map uses), so a graphics card that holds
+ * only 256 pictures still has room for every enemy frame; all of them when absent.
+ */
+export async function loadGameImages(textures?: ReadonlySet<string>): Promise<GameImage[]> {
+  const wanted = textures ? BUILTIN_TEXTURES.filter((t) => textures.has(t.id)) : BUILTIN_TEXTURES;
+  const loaded = await Promise.all([...wanted, ...BUILTIN_SPRITES].map(async (t) => ({ id: t.id, img: await loadImage(t.url) })));
   const out: GameImage[] = [];
   for (const { id, img } of loaded) if (img) out.push({ id, source: img });
   out.push({ id: 'spr_lamp', source: lampSprite() });

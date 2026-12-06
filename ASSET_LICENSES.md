@@ -89,14 +89,14 @@ All **original**, made for this project in two steps by our own scripts:
 
 1. `tools/art/models.py` builds every model in code from simple shapes: boxes, cylinders,
    spheres and extruded outlines, with plain colour materials. It renders them with
-   Blender 5 (`npm run art:models`). The script includes the six weapons, the hands and
+   Blender 5 (`npm run art:models`). The script includes the thirteen weapons, the hands and
    sleeves holding them, the muzzle flashes, the health pack and the armor vest. The gloved
    hands are modelled in code too: a smoothed palm, three-jointed fingers and a two-jointed
    thumb that the script closes round each weapon's grip until they touch it, seams, a
    cuff and a folded sleeve.
 2. `tools/art/sprites.py` shrinks the renders into pixel art. It reduces the colours and
    adds a dark outline to pickups. It also draws the effects from seeded noise: bullet
-   puffs, the explosion and the rocket.
+   puffs, the explosion, the rocket, the grenade, the plasma bolt and its zap.
 
 No downloaded models, asset libraries (such as Poly Haven or Sketchfab), reference
 images, photos or AI image or 3D generation were used. The weapons are generic designs,
@@ -107,7 +107,10 @@ under the MIT License and can be used in exported games.
 | Files | What |
 | --- | --- |
 | `weapons/<weapon>_idle.png`, `_fire1`, `_fire2` (`_fire3` for the shotgun), `weapons.json` | first-person pictures: Knife, Pistol, Shotgun, Assault rifle, Minigun, Rocket launcher |
-| `sprites/pickup_*.png` | the six weapons, the health pack and armor lying on the floor |
+| `sprites/pickup_*.png` | the weapons, the health pack and armor lying on the floor |
+| `weapons/<weapon>_idle.png`, `_fire1`, `_fire2`, `_fire3` (the axe's swing, the double-barrel broken open, the sniper's bolt drawn back) | first-person pictures: Fire axe, Magnum, Double-barrel shotgun, Submachine gun, Grenade launcher, Sniper rifle, Plasma rifle |
+| `weapons/<weapon>_aim.png`, `_aimfire.png` | aim-down-sights pictures of the pistol, magnum, shotgun, double-barrel, assault rifle, submachine gun, grenade launcher, plasma rifle and rocket launcher |
+| `sprites/fx_grenade.png`, `fx_plasma0-1.png`, `fx_zap0-2.png` | grenade and plasma bolt in flight, and the plasma bolt's zap (drawn in code by `sprites.py`) |
 | `sprites/fx_puff0-3.png`, `fx_boom0-5.png`, `fx_rocket.png` | bullet puffs, explosion, rocket in flight |
 | `sprites/ammo_*.png`, `key_*.png` | bullets, shells and rockets boxes; the red, blue and yellow keys |
 | `sprites/wall_switch_on/off.png`, `wall_button_on/off.png` | the wall switch and the button |

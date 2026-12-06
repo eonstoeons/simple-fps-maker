@@ -6,6 +6,8 @@ downloaded models, no asset libraries, no reference images). Run with:
   blender --background --factory-startup --python tools/art/models.py -- <outDir> [only]
 
 [only] is a comma-separated list of ids, or family words: deco, doc, artifact, terminal.
+A weapon's id makes all its first-person pictures; <weapon>_hip only the idle and firing
+ones, <weapon>_aim only the aim-down-sights ones, and 'aim' every weapon's sight pictures.
 
 It writes full-size renders to <outDir>; tools/art/sprites.py turns them into
 the game's pixel-art sprites. See ASSET_LICENSES.md.
@@ -124,6 +126,21 @@ ARMOR_BLUE = lambda: mat('armor_blue', (0.07, 0.11, 0.2), 0.0, 0.7)
 ARMOR_PLATE = lambda: mat('armor_plate', (0.22, 0.25, 0.28), 0.6, 0.35)
 STRAP = lambda: mat('strap', (0.03, 0.03, 0.03), 0.0, 0.8)
 YELLOW = lambda: mat('stripe_yellow', (0.75, 0.55, 0.05), 0.0, 0.5)
+# The second set of weapons (axe, magnum, double, smg, grenade, sniper, plasma).
+STAINLESS = lambda: mat('stainless', (0.4, 0.41, 0.43), 1.0, 0.3)
+AXE_RED = lambda: mat('axe_red', (0.5, 0.035, 0.025), 0.1, 0.38)
+RUBBER = lambda: mat('rubber', (0.035, 0.033, 0.032), 0.0, 0.85)
+DRUM = lambda: mat('drum_green', (0.1, 0.12, 0.075), 0.15, 0.55)
+STOCK_GREEN = lambda: mat('stock_green', (0.075, 0.09, 0.06), 0.0, 0.62)
+SCI_WHITE = lambda: mat('sci_white', (0.15, 0.16, 0.18), 0.0, 0.78, spec=0.22)
+SCI_DARK = lambda: mat('sci_dark', (0.05, 0.055, 0.065), 0.6, 0.35)
+LENS = lambda: mat('lens', (0.1, 0.2, 0.25), 0.2, 0.05)
+SHELL = lambda: mat('shell_hull', (0.55, 0.05, 0.04), 0.0, 0.35)
+SIGHT_RED = lambda: mat('sight_red', (0.9, 0.08, 0.04), 0.0, 0.4, emit=(1.0, 0.1, 0.04), strength=1.5)
+SIGHT_DOT = lambda: mat('sight_dot', (1.0, 0.1, 0.05), 0.0, 0.5, emit=(1.0, 0.12, 0.05), strength=12.0)
+PLASMA_CELL = lambda: mat('plasma_cell', (0.2, 0.6, 1.0), 0.0, 0.3, emit=(0.2, 0.6, 1.0), strength=2.5)
+PLASMA_FLASH = lambda: mat('plasma_flash', (0.5, 0.8, 1.0), 0.0, 1.0, emit=(0.35, 0.7, 1.0), strength=5.0)
+PLASMA_CORE = lambda: mat('plasma_core', (0.9, 0.97, 1.0), 0.0, 1.0, emit=(0.85, 0.95, 1.0), strength=10.0)
 
 COLL = scene.collection
 
@@ -217,8 +234,9 @@ def prism(parent, profile, thickness, loc=(0, 0, 0), rot=(0, 0, 0), m=None, bev=
     return bevel(link(name, me, m, parent, loc, rot), bev)
 
 
-def flash_star(parent, loc, size, rot=(0, 0, 0), name='flash'):
+def flash_star(parent, loc, size, rot=(0, 0, 0), name='flash', m=None, core=None):
     """A muzzle flash: crossed star-shaped blades plus a bright core, pointing along +Y."""
+    m, core = m or FLASH(), core or FLASH_CORE()
     root = empty(name, parent, loc, rot)
     pts = []
     n = 7
@@ -228,10 +246,63 @@ def flash_star(parent, loc, size, rot=(0, 0, 0), name='flash'):
         pts.append((math.cos(a) * rr, math.sin(a) * rr))
     for k in range(3):
         prof = [(y * 0.9 + size * 0.55, z) for y, z in pts]
-        prism(root, prof, 0.002, (0, 0, 0), (0, k * 60, 0), FLASH(), bev=0, name=f'{name}_blade{k}')
-    cyl(root, size * 0.32, size * 1.4, (0, size * 0.6, 0), m=FLASH_CORE(), r2=size * 0.05, name=f'{name}_core')
-    ball(root, size * 0.35, (0, size * 0.1, 0), m=FLASH_CORE(), name=f'{name}_ball')
+        prism(root, prof, 0.002, (0, 0, 0), (0, k * 60, 0), m, bev=0, name=f'{name}_blade{k}')
+    cyl(root, size * 0.32, size * 1.4, (0, size * 0.6, 0), m=core, r2=size * 0.05, name=f'{name}_core')
+    ball(root, size * 0.35, (0, size * 0.1, 0), m=core, name=f'{name}_ball')
     return root
+
+
+def flash_burst(parent, loc, size, name='flash', m=None, core=None, points=8, spin=0.0):
+    """A muzzle flash seen from behind the gun (the sight pictures): a flat star facing back
+    along the barrel, a smaller one turned between its points, the side blades and a hot core."""
+    m, core = m or FLASH(), core or FLASH_CORE()
+    root = empty(name, parent, loc)
+    for k, (scale, turn, y) in enumerate(((1.0, 0.0, size * 0.5), (0.62, 0.5, size * 0.25))):
+        pts = []
+        for i in range(points * 2):
+            a = (i + turn * 2 + spin) / (points * 2) * math.tau
+            rr = size * scale * (1.0 if i % 2 == 0 else 0.34) * (1.0 if i % 4 else 0.8)
+            pts.append((math.cos(a) * rr, math.sin(a) * rr))
+        slab(root, pts, 0.002, (0, y, 0), (90, 0, 0), m if k == 0 else core, name=f'{name}_star{k}')
+    flash_star(root, (0, 0, 0), size * 0.8, name=f'{name}_side', m=m, core=core)
+    ball(root, size * 0.3, (0, size * 0.15, 0), m=core, name=f'{name}_hot')
+    return root
+
+
+def smoke_puff(parent, loc, size, seed=3, name='puff'):
+    """A low-pressure discharge: a few grey smoke balls round a small hot core (the grenade launcher)."""
+    root = empty(name, parent, loc)
+    rnd = random.Random(seed)
+    smoke = mat('smoke', (0.42, 0.41, 0.39), 0.0, 1.0)
+    smoke_dark = mat('smoke_dark', (0.25, 0.24, 0.23), 0.0, 1.0)
+    for k in range(9):
+        a = k / 9 * math.tau + rnd.uniform(-0.3, 0.3)
+        rr = size * rnd.uniform(0.35, 0.75)
+        s = size * rnd.uniform(0.28, 0.45)
+        ball(root, s, (math.cos(a) * rr, size * rnd.uniform(0.3, 1.1), math.sin(a) * rr), m=smoke if k % 3 else smoke_dark, name=f'{name}_ball{k}')
+    ball(root, size * 0.5, (0, size * 1.3, 0), m=smoke, name=f'{name}_front')
+    flash_star(root, (0, 0, 0), size * 0.55, name=f'{name}_fire')
+    return root
+
+
+def torus(parent, R, r, loc=(0, 0, 0), rot=(0, 0, 0), m=None, seg=28, seg2=10, name='ring'):
+    """A ring round local Y (a sight aperture, a scope ring), major radius R, tube radius r."""
+    verts, faces = [], []
+    for i in range(seg):
+        a = math.tau * i / seg
+        for j in range(seg2):
+            b = math.tau * j / seg2
+            rr = R + r * math.cos(b)
+            verts.append((rr * math.cos(a), r * math.sin(b), rr * math.sin(a)))
+    for i in range(seg):
+        for j in range(seg2):
+            i2, j2 = (i + 1) % seg, (j + 1) % seg2
+            faces.append((i * seg2 + j, i2 * seg2 + j, i2 * seg2 + j2, i * seg2 + j2))
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    for p in me.polygons:
+        p.use_smooth = True
+    return link(name, me, m, parent, loc, rot)
 
 
 # --------------------------------------------------------------------- hands
@@ -973,6 +1044,272 @@ def build_rocket(root):
     return {'muzzle': (0, 0.66, 0.06)}
 
 
+# The second set (0.9). Same rules: +Y to the muzzle, +Z up, the main grip near the origin.
+# Each returns its moving parts, the muzzle, and for the sight pictures `sight`: the top of
+# the front sight, and `rear`: the rear sight's notch (or the middle of its aperture).
+
+
+def notch_sight(parent, y, base, top, gap=0.006, ear=0.007, length=0.012, m=None, name='rear_sight'):
+    """A rear sight: a base and two ears with a square notch between them, the ears' tops at `top`."""
+    m = m or BLUED()
+    box(parent, (gap + ear * 2, length, 0.004), (0, y, base + 0.002), m=m, bev=0.0008, name=f'{name}_base')
+    for s in (-1, 1):
+        box(parent, (ear, length, top - base), (s * (gap + ear) / 2, y, (top + base) / 2), m=m, bev=0.0008, name=f'{name}_ear{s}')
+
+
+def build_axe(root):
+    """A fire axe: wooden handle with a rubber grip, red head with a steel edge and a pick.
+    Built standing up: the handle along +Z, the hand's grip at the origin, the edge towards +Y."""
+    cyl(root, 0.0155, 0.6, (0, 0, 0.245), m=WOOD(), seg=16, bev=0.002, name='handle', axis='Z').scale = (0.85, 1.12, 1)
+    cyl(root, 0.0175, 0.15, (0, 0, 0.01), m=RUBBER(), seg=16, bev=0.003, name='grip', axis='Z').scale = (0.88, 1.12, 1)
+    for i in range(6):
+        cyl(root, 0.0182, 0.006, (0, 0, -0.05 + i * 0.024), m=RUBBER(), seg=16, name=f'grip_ridge{i}', axis='Z').scale = (0.88, 1.12, 1)
+    cyl(root, 0.021, 0.026, (0, 0, -0.072), m=RUBBER(), r2=0.0165, seg=16, bev=0.003, name='knob', axis='Z').scale = (0.88, 1.12, 1)
+    head = empty('head', root, (0, 0, 0.5))
+    # The eye round the handle, then the blade and the pick as thick outlines, the edge in bright steel.
+    box(head, (0.034, 0.056, 0.092), (0, 0, 0.0), m=AXE_RED(), bev=0.007, name='eye')
+    blade = [(0.02, -0.04), (0.07, -0.032), (0.105, -0.056), (0.134, -0.08), (0.146, -0.035), (0.15, 0.01), (0.146, 0.055), (0.134, 0.093),
+             (0.105, 0.072), (0.07, 0.045), (0.02, 0.045)]
+    prism(head, blade, 0.016, m=AXE_RED(), bev=0.004, name='blade')
+    edge = [(0.118, -0.067), (0.134, -0.08), (0.146, -0.035), (0.15, 0.01), (0.146, 0.055), (0.134, 0.093), (0.118, 0.081), (0.128, 0.05), (0.132, 0.01),
+            (0.128, -0.03)]
+    prism(head, edge, 0.0168, m=STEEL(), bev=0.0, name='edge')
+    pick = [(-0.02, 0.04), (-0.08, 0.026), (-0.152, 0.004), (-0.08, -0.014), (-0.02, -0.034)]
+    prism(head, pick, 0.015, m=AXE_RED(), bev=0.004, name='pick')
+    prism(head, [(-0.12, 0.013), (-0.152, 0.004), (-0.12, -0.005)], 0.0155, m=STEEL(), bev=0.0, name='pick_tip')
+    box(head, (0.0345, 0.03, 0.006), (0, 0, 0.044), m=STEEL(), bev=0.001, name='wedge')
+    return {'muzzle': (0, 0.15, 0.5), 'head': head}
+
+
+def build_magnum(root):
+    """A heavy six-shot revolver: stainless frame, fluted cylinder, barrel with a full underlug, wooden grip."""
+    frame = [(-0.045, 0.022), (-0.04, 0.046), (-0.026, 0.062), (0.066, 0.066), (0.072, 0.046), (0.07, 0.012), (0.04, 0.006), (0.006, 0.004),
+             (-0.02, 0.004), (-0.03, -0.002)]
+    prism(root, frame, 0.026, m=STAINLESS(), bev=0.003, name='frame')
+    cylinder = empty('cylinder', root, (0, 0.035, 0.0375))
+    cyl(cylinder, 0.024, 0.046, (0, 0, 0), m=STAINLESS(), seg=30, bev=0.002, name='cylinder_body')
+    dark = mat('bore', (0.005, 0.005, 0.005), 0.0, 1.0)
+    for k in range(6):
+        a = math.radians(120 + k * 60)
+        box(cylinder, (0.004, 0.03, 0.0075), (math.cos(a) * 0.0232, 0, math.sin(a) * 0.0232), (0, -math.degrees(a), 0), BLUED(), bev=0.0015, name=f'flute{k}')
+        a = math.radians(90 + k * 60)
+        cyl(cylinder, 0.0062, 0.003, (math.cos(a) * 0.0145, 0.0225, math.sin(a) * 0.0145), m=dark, seg=12, name=f'chamber{k}')
+    cyl(root, 0.0115, 0.18, (0, 0.156, 0.052), m=STAINLESS(), seg=20, name='barrel')
+    cyl(root, 0.0068, 0.004, (0, 0.2465, 0.052), m=dark, seg=14, name='bore_mouth')
+    box(root, (0.019, 0.176, 0.024), (0, 0.155, 0.034), m=STAINLESS(), bev=0.004, name='underlug')
+    box(root, (0.013, 0.18, 0.008), (0, 0.155, 0.063), m=STAINLESS(), bev=0.0015, name='rib')
+    for i in range(7):
+        box(root, (0.0135, 0.008, 0.003), (0, 0.083 + i * 0.022, 0.066), m=BLUED(), bev=0, name=f'rib_vent{i}')
+    prism(root, [(0.212, 0.067), (0.24, 0.067), (0.239, 0.08), (0.229, 0.08)], 0.0055, m=STAINLESS(), bev=0.0006, name='front_sight')
+    box(root, (0.0058, 0.0025, 0.006), (0, 0.2284, 0.0765), m=SIGHT_RED(), bev=0.0004, name='front_insert')
+    notch_sight(root, -0.014, 0.066, 0.08, gap=0.0062, ear=0.0068, m=BLUED())
+    prism(root, [(-0.045, 0.03), (-0.036, 0.034), (-0.042, 0.058), (-0.056, 0.064), (-0.06, 0.058), (-0.05, 0.05)], 0.009, m=BLUED(), bev=0.001, name='hammer')
+    box(root, (0.004, 0.012, 0.008), (-0.0145, 0.004, 0.036), m=BLUED(), bev=0.001, name='latch')
+    cyl(root, 0.004, 0.003, (0.0135, -0.01, 0.024), m=BLUED(), seg=10, name='screw', axis='X')
+    grip = [(-0.032, 0.004), (0.004, 0.004), (0.008, -0.016), (-0.002, -0.06), (-0.008, -0.088), (-0.046, -0.092), (-0.056, -0.072), (-0.05, -0.03), (-0.047, 0.016)]
+    prism(root, grip, 0.033, m=WOOD_DARK(), bev=0.007, name='grip')
+    prism(root, [(0.006, 0.006), (0.04, 0.006), (0.042, -0.014), (0.032, -0.022), (0.006, -0.02)], 0.014, m=STAINLESS(), bev=0.002, name='trigger_guard')
+    box(root, (0.004, 0.006, 0.016), (0, 0.02, -0.006), (15, 0, 0), BLUED(), bev=0.001, name='trigger')
+    return {'muzzle': (0, 0.25, 0.052), 'cylinder': cylinder, 'sight': (0, 0.2295, 0.08), 'rear': (0, -0.014, 0.08)}
+
+
+def build_double(root):
+    """A side-by-side double-barrel shotgun that breaks open: barrels, rib and forend hinge on a pin."""
+    barrels = empty('barrels', root, (0, 0, 0))
+    dark = mat('bore', (0.005, 0.005, 0.005), 0.0, 1.0)
+    for s in (-1, 1):
+        cyl(barrels, 0.0125, 0.615, (s * 0.0125, 0.3525, 0.035), m=BLUED(), seg=22, name=f'barrel{s}')
+        cyl(barrels, 0.009, 0.004, (s * 0.0125, 0.6605, 0.035), m=dark, seg=16, name=f'bore{s}')
+        cyl(barrels, 0.0095, 0.003, (s * 0.0125, 0.0445, 0.035), m=dark, seg=16, name=f'chamber{s}')
+        cyl(barrels, 0.0135, 0.012, (s * 0.0125, 0.052, 0.035), m=GUNMETAL(), seg=22, name=f'breech{s}')
+    box(barrels, (0.009, 0.6, 0.008), (0, 0.352, 0.0455), m=GUNMETAL(), bev=0.001, name='rib')
+    ball(barrels, 0.0032, (0, 0.648, 0.0525), m=BRASS(), name='bead')
+    box(barrels, (0.014, 0.6, 0.008), (0, 0.352, 0.0245), m=BLUED(), bev=0.001, name='under_rib')
+    box(barrels, (0.016, 0.05, 0.022), (0, 0.075, 0.012), m=GUNMETAL(), bev=0.003, name='lump')
+    box(barrels, (0.044, 0.2, 0.026), (0, 0.2, 0.012), m=WOOD(), bev=0.009, name='forend')
+    box(barrels, (0.02, 0.014, 0.008), (0, 0.297, 0.0), m=GUNMETAL(), bev=0.002, name='forend_tip')
+    # Two shells half out of the chambers, shown while reloading.
+    shells = empty('shells', barrels, (0, 0, 0))
+    for s in (-1, 1):
+        cyl(shells, 0.0102, 0.05, (s * 0.0125, 0.03, 0.035), m=SHELL(), seg=16, name=f'shell{s}')
+        cyl(shells, 0.0108, 0.012, (s * 0.0125, 0.0, 0.035), m=BRASS(), seg=16, name=f'shell_base{s}')
+    box(root, (0.05, 0.1, 0.05), (0, -0.005, 0.03), m=GUNMETAL(), bev=0.004, name='action')
+    box(root, (0.051, 0.055, 0.03), (0, -0.01, 0.024), m=mat('case_steel', (0.26, 0.25, 0.24), 1.0, 0.38), bev=0.003, name='side_plates')
+    box(root, (0.046, 0.05, 0.016), (0, 0.065, 0.006), m=GUNMETAL(), bev=0.003, name='action_bar')
+    cyl(root, 0.006, 0.052, (0, 0.045, 0.012), m=BLUED(), seg=12, name='hinge_pin', axis='X')
+    box(root, (0.016, 0.06, 0.005), (0, -0.07, 0.057), m=BLUED(), bev=0.0015, name='tang')
+    box(root, (0.008, 0.012, 0.005), (0, -0.075, 0.061), m=GUNMETAL(), bev=0.001, name='safety')
+    box(root, (0.012, 0.034, 0.006), (0.008, -0.04, 0.058), (0, 0, 18), BLUED(), bev=0.0015, name='top_lever')
+    stock = [(-0.055, 0.052), (-0.055, 0.008), (-0.085, -0.002), (-0.112, -0.044), (-0.15, -0.066), (-0.178, -0.062), (-0.4, -0.07), (-0.408, 0.044),
+             (-0.2, 0.046), (-0.12, 0.05)]
+    prism(root, stock, 0.037, m=WOOD(), bev=0.007, name='stock')
+    box(root, (0.039, 0.016, 0.118), (0, -0.412, -0.013), (4, 0, 0), RUBBER(), bev=0.005, name='butt_pad')
+    prism(root, [(-0.06, 0.004), (-0.004, 0.004), (-0.004, -0.02), (-0.056, -0.022)], 0.016, m=BLUED(), bev=0.002, name='trigger_guard')
+    box(root, (0.004, 0.006, 0.016), (0, -0.03, -0.005), (15, 0, 0), BLUED(), bev=0.001, name='trigger')
+    return {'muzzle': (0, 0.665, 0.035), 'barrels': barrels, 'shells': shells, 'hinge': (0, 0.045, 0.012),
+            'muzzles': [(-0.0125, 0.665, 0.035), (0.0125, 0.665, 0.035)], 'sight': (0, 0.648, 0.0557), 'rear': (0, -0.03, 0.0555)}
+
+
+def build_smg(root):
+    """A compact submachine gun: boxy receiver, perforated barrel jacket, straight magazine,
+    front grip and a folding wire stock."""
+    box(root, (0.034, 0.22, 0.05), (0, 0.04, 0.035), m=GUNMETAL(), bev=0.004, name='receiver')
+    box(root, (0.024, 0.2, 0.008), (0, 0.04, 0.062), m=BLUED(), bev=0.0015, name='top_cover')
+    cyl(root, 0.017, 0.13, (0, 0.215, 0.04), m=GUNMETAL(), seg=22, bev=0.002, name='jacket')
+    dark = mat('bore', (0.005, 0.005, 0.005), 0.0, 1.0)
+    for i in range(4):
+        for s in (-1, 1):
+            cyl(root, 0.0042, 0.006, (s * 0.0158, 0.175 + i * 0.024, 0.04), m=dark, seg=10, name=f'hole{s}{i}', axis='X')
+        cyl(root, 0.0042, 0.006, (0, 0.175 + i * 0.024, 0.0558), m=dark, seg=10, name=f'hole_top{i}', axis='Z')
+    cyl(root, 0.0095, 0.024, (0, 0.29, 0.04), m=BLUED(), seg=16, bev=0.0015, name='muzzle')
+    cyl(root, 0.0055, 0.004, (0, 0.3005, 0.04), m=dark, seg=12, name='bore_mouth')
+    # Hooded front post, rear aperture with guard ears.
+    box(root, (0.014, 0.014, 0.012), (0, 0.262, 0.0605), m=BLUED(), bev=0.001, name='front_base')
+    for s in (-1, 1):
+        box(root, (0.003, 0.012, 0.016), (s * 0.0072, 0.262, 0.074), m=BLUED(), bev=0.0006, name=f'front_ear{s}')
+        box(root, (0.003, 0.014, 0.022), (s * 0.0115, -0.058, 0.074), m=BLUED(), bev=0.0006, name=f'rear_ear{s}')
+    box(root, (0.0028, 0.006, 0.014), (0, 0.262, 0.07), m=BLUED(), bev=0.0004, name='front_post')
+    box(root, (0.02, 0.014, 0.008), (0, -0.058, 0.066), m=BLUED(), bev=0.001, name='rear_base')
+    box(root, (0.004, 0.006, 0.006), (0, -0.058, 0.071), m=BLUED(), bev=0.0005, name='rear_stem')
+    torus(root, 0.0062, 0.0019, (0, -0.058, 0.0795), m=BLUED(), seg=24, seg2=8, name='rear_ring')
+    box(root, (0.008, 0.016, 0.01), (-0.019, 0.11, 0.05), m=BLUED(), bev=0.0015, name='cocking_handle')
+    box(root, (0.0345, 0.045, 0.022), (0, 0.07, 0.0), m=GUNMETAL(), bev=0.003, name='mag_well')
+    prism(root, [(0.05, 0.0), (0.088, 0.0), (0.1, -0.14), (0.062, -0.142)], 0.022, m=POLY_LIGHT(), bev=0.003, name='magazine')
+    box(root, (0.026, 0.044, 0.008), (0, 0.081, -0.145), (-5, 0, 0), POLY(), bev=0.002, name='mag_base')
+    prism(root, [(-0.035, 0.012), (0.0, 0.012), (-0.012, -0.075), (-0.046, -0.08)], 0.028, m=POLY(), bev=0.004, name='grip')
+    box(root, (0.022, 0.06, 0.012), (0, 0.205, 0.019), m=BLUED(), bev=0.002, name='grip_mount')
+    prism(root, [(0.183, 0.015), (0.222, 0.015), (0.218, -0.078), (0.188, -0.078)], 0.026, m=POLY(), bev=0.005, name='front_grip')
+    for s in (-1, 1):
+        rod(root, (s * 0.014, -0.07, 0.04), (s * 0.014, -0.3, 0.03), 0.0042, m=BLUED(), name=f'stock_top{s}')
+        rod(root, (s * 0.014, -0.07, 0.016), (s * 0.014, -0.3, -0.03), 0.0042, m=BLUED(), name=f'stock_low{s}')
+    box(root, (0.036, 0.012, 0.09), (0, -0.302, 0.0), m=RUBBER(), bev=0.004, name='butt_plate')
+    prism(root, [(0.002, 0.012), (0.045, 0.012), (0.045, -0.014), (0.004, -0.016)], 0.014, m=POLY(), bev=0.002, name='trigger_guard')
+    box(root, (0.004, 0.006, 0.016), (0, 0.022, 0.002), (15, 0, 0), BLUED(), bev=0.001, name='trigger')
+    return {'muzzle': (0, 0.302, 0.04), 'sight': (0, 0.262, 0.077), 'rear': (0, -0.058, 0.0795)}
+
+
+def build_grenade(root):
+    """A stubby grenade launcher with a six-round revolving drum, a fat barrel, two grips and a leaf sight."""
+    drum = empty('drum', root, (0, 0.11, 0.0))
+    cyl(drum, 0.055, 0.13, (0, 0, 0), m=DRUM(), seg=30, bev=0.003, name='drum_core')
+    for k in range(6):
+        a = math.radians(90 + k * 60)
+        cyl(drum, 0.025, 0.124, (math.cos(a) * 0.043, 0, math.sin(a) * 0.043), m=DRUM(), seg=18, bev=0.003, name=f'drum_chamber{k}')
+    for y in (-0.05, 0.05):
+        cyl(drum, 0.0695, 0.008, (0, y, 0), m=YELLOW() if y > 0 else STRAP(), seg=30, name=f'drum_band{y}')
+    cyl(root, 0.014, 0.18, (0, 0.11, 0), m=GUNMETAL(), seg=14, name='axle')
+    box(root, (0.052, 0.07, 0.094), (0, 0.012, 0.012), m=GUNMETAL(), bev=0.005, name='rear_frame')
+    box(root, (0.052, 0.022, 0.1), (0, 0.186, 0.012), m=GUNMETAL(), bev=0.004, name='front_plate')
+    box(root, (0.03, 0.2, 0.014), (0, 0.1, 0.079), m=GUNMETAL(), bev=0.003, name='top_strap')
+    box(root, (0.03, 0.2, 0.014), (0, 0.1, -0.063), m=GUNMETAL(), bev=0.003, name='bottom_strap')
+    cyl(root, 0.0275, 0.25, (0, 0.31, 0.043), m=BLUED(), seg=24, bev=0.002, name='barrel')
+    for y in (0.24, 0.32, 0.4):
+        cyl(root, 0.0295, 0.012, (0, y, 0.043), m=GUNMETAL(), seg=24, bev=0.002, name=f'barrel_ring{y}')
+    dark = mat('bore', (0.005, 0.005, 0.005), 0.0, 1.0)
+    cyl(root, 0.021, 0.004, (0, 0.4355, 0.043), m=dark, seg=20, name='bore_mouth')
+    # Leaf rear sight with a notch, tall front post between guard ears.
+    box(root, (0.026, 0.016, 0.008), (0, 0.02, 0.09), m=BLUED(), bev=0.001, name='leaf_base')
+    for s in (-1, 1):
+        box(root, (0.008, 0.003, 0.02), (s * 0.0075, 0.02, 0.104), m=BLUED(), bev=0.0005, name=f'leaf_ear{s}')
+        box(root, (0.003, 0.012, 0.03), (s * 0.0085, 0.41, 0.085), m=BLUED(), bev=0.0006, name=f'front_ear{s}')
+    box(root, (0.023, 0.003, 0.006), (0, 0.02, 0.097), m=BLUED(), bev=0.0005, name='leaf_bar')
+    box(root, (0.003, 0.005, 0.036), (0, 0.41, 0.086), m=BLUED(), bev=0.0005, name='front_post')
+    box(root, (0.02, 0.016, 0.008), (0, 0.41, 0.072), m=BLUED(), bev=0.001, name='front_base')
+    prism(root, [(-0.03, -0.034), (0.008, -0.034), (-0.006, -0.12), (-0.042, -0.125)], 0.03, m=POLY(), bev=0.005, name='grip')
+    box(root, (0.022, 0.07, 0.014), (0, 0.31, 0.012), m=GUNMETAL(), bev=0.003, name='grip_mount')
+    prism(root, [(0.29, 0.008), (0.33, 0.008), (0.325, -0.088), (0.295, -0.088)], 0.028, m=POLY(), bev=0.005, name='front_grip')
+    prism(root, [(-0.02, 0.055), (-0.02, -0.025), (-0.24, -0.05), (-0.265, -0.06), (-0.265, 0.055), (-0.24, 0.06)], 0.022, m=POLY(), bev=0.005, name='stock')
+    box(root, (0.03, 0.016, 0.12), (0, -0.272, 0.0), m=RUBBER(), bev=0.005, name='butt_pad')
+    prism(root, [(0.004, -0.034), (0.045, -0.034), (0.045, -0.054), (0.006, -0.056)], 0.014, m=POLY(), bev=0.002, name='trigger_guard')
+    box(root, (0.004, 0.006, 0.016), (0, 0.022, -0.043), (15, 0, 0), BLUED(), bev=0.001, name='trigger')
+    return {'muzzle': (0, 0.44, 0.043), 'drum': drum, 'sight': (0, 0.41, 0.104), 'rear': (0, 0.02, 0.114)}
+
+
+def build_sniper(root):
+    """A bolt-action sniper rifle: long tapered barrel with a brake, scope in rings, polymer stock,
+    box magazine, a bolt with a ball knob, and a folded bipod."""
+    cyl(root, 0.0165, 0.2, (0, 0.02, 0.04), m=BLUED(), seg=22, name='receiver')
+    box(root, (0.028, 0.2, 0.02), (0, 0.02, 0.028), m=BLUED(), bev=0.002, name='receiver_base')
+    box(root, (0.004, 0.05, 0.014), (0.0158, 0.04, 0.046), m=mat('bore', (0.005, 0.005, 0.005), 0.0, 1.0), bev=0.0005, name='port')
+    cyl(root, 0.0115, 0.62, (0, 0.43, 0.04), m=BLUED(), r2=0.0088, seg=20, name='barrel')
+    cyl(root, 0.0135, 0.05, (0, 0.76, 0.04), m=GUNMETAL(), seg=20, bev=0.002, name='brake')
+    for i in range(3):
+        box(root, (0.028, 0.005, 0.007), (0, 0.748 + i * 0.012, 0.04), m=BLUED(), bev=0, name=f'brake_port{i}')
+    bolt = empty('bolt', root, (0, 0.0, 0.04))
+    cyl(bolt, 0.0095, 0.13, (0, -0.03, 0), m=STEEL(), seg=16, name='bolt_body')
+    cyl(bolt, 0.0125, 0.03, (0, -0.1, 0), m=BLUED(), r2=0.011, seg=16, bev=0.002, name='bolt_shroud')
+    rod(bolt, (0.006, -0.045, 0), (0.044, -0.052, -0.026), 0.0042, m=BLUED(), name='bolt_handle')
+    ball(bolt, 0.0095, (0.047, -0.053, -0.028), m=BLUED(), name='bolt_knob')
+    # Scope.
+    cyl(root, 0.0145, 0.2, (0, 0.07, 0.1), m=POLY(), seg=24, name='scope_tube')
+    cyl(root, 0.0145, 0.04, (0, 0.19, 0.1), m=POLY(), r2=0.023, seg=24, name='scope_cone')
+    cyl(root, 0.0235, 0.055, (0, 0.235, 0.1), m=POLY(), seg=24, bev=0.002, name='scope_bell')
+    cyl(root, 0.02, 0.004, (0, 0.2635, 0.1), m=LENS(), seg=24, name='scope_lens')
+    cyl(root, 0.0145, 0.026, (0, -0.043, 0.1), m=POLY(), r2=0.0175, seg=24, name='scope_ocular_cone')
+    cyl(root, 0.0178, 0.032, (0, -0.072, 0.1), m=POLY(), seg=24, bev=0.002, name='scope_ocular')
+    cyl(root, 0.0182, 0.008, (0, -0.091, 0.1), m=RUBBER(), seg=24, name='scope_eyecup')
+    cyl(root, 0.0105, 0.022, (0, 0.08, 0.122), m=POLY(), seg=16, bev=0.002, name='turret_top', axis='Z')
+    cyl(root, 0.0105, 0.022, (0.022, 0.08, 0.1), m=POLY(), seg=16, bev=0.002, name='turret_side', axis='X')
+    for y in (0.0, 0.13):
+        cyl(root, 0.0175, 0.014, (0, y, 0.1), m=BLUED(), seg=24, name=f'scope_ring{y}')
+        box(root, (0.02, 0.014, 0.03), (0, y, 0.07), m=BLUED(), bev=0.002, name=f'ring_base{y}')
+    box(root, (0.016, 0.22, 0.006), (0, 0.06, 0.06), m=BLUED(), bev=0.001, name='scope_rail')
+    stock = [(0.34, 0.031), (0.34, 0.002), (0.3, -0.008), (0.08, -0.012), (0.04, -0.02), (-0.03, -0.02), (-0.06, -0.088), (-0.112, -0.092),
+             (-0.088, -0.03), (-0.14, -0.04), (-0.42, -0.07), (-0.43, -0.07), (-0.43, 0.062), (-0.2, 0.074), (-0.13, 0.072), (-0.1, 0.044), (-0.08, 0.032)]
+    prism(root, stock, 0.038, m=STOCK_GREEN(), bev=0.006, name='stock')
+    box(root, (0.04, 0.016, 0.136), (0, -0.438, -0.004), m=RUBBER(), bev=0.005, name='butt_pad')
+    box(root, (0.024, 0.065, 0.032), (0, 0.06, -0.022), m=BLUED(), bev=0.003, name='magazine')
+    box(root, (0.02, 0.02, 0.014), (0, 0.33, -0.006), m=BLUED(), bev=0.002, name='bipod_mount')
+    for s in (-1, 1):
+        rod(root, (s * 0.012, 0.335, -0.008), (s * 0.012, 0.5, 0.016), 0.0048, m=BLUED(), name=f'bipod_leg{s}')
+        ball(root, 0.006, (s * 0.012, 0.502, 0.016), m=RUBBER(), name=f'bipod_foot{s}')
+    prism(root, [(-0.033, -0.02), (0.022, -0.02), (0.022, -0.044), (-0.03, -0.046)], 0.016, m=BLUED(), bev=0.002, name='trigger_guard')
+    box(root, (0.004, 0.006, 0.016), (0, -0.006, -0.026), (15, 0, 0), BLUED(), bev=0.001, name='trigger')
+    return {'muzzle': (0, 0.787, 0.04), 'bolt': bolt}
+
+
+def build_plasma(root):
+    """A plasma rifle: pale armoured body, a glowing energy cell on the right side, twin emitter
+    prongs round a glowing coil, glowing ring sight."""
+    body = [(-0.085, 0.074), (0.11, 0.074), (0.14, 0.064), (0.14, 0.0), (0.1, -0.012), (0.0, -0.012), (-0.085, 0.004)]
+    prism(root, body, 0.05, m=SCI_WHITE(), bev=0.006, name='body')
+    box(root, (0.052, 0.18, 0.012), (0, 0.03, 0.006), m=SCI_DARK(), bev=0.002, name='body_base')
+    box(root, (0.046, 0.15, 0.05), (0, 0.205, 0.036), m=SCI_DARK(), bev=0.006, name='handguard')
+    for i in range(5):
+        box(root, (0.047, 0.012, 0.03), (0, 0.15 + i * 0.026, 0.038), m=SCI_WHITE(), bev=0.002, name=f'guard_rib{i}')
+    # The energy cell, half out of the body's right side, with dark end caps and clamps.
+    cyl(root, 0.0135, 0.13, (0.022, 0.035, 0.066), m=PLASMA_CELL(), seg=20, name='cell')
+    for y in (-0.034, 0.104):
+        cyl(root, 0.0158, 0.014, (0.022, y, 0.066), m=SCI_DARK(), seg=20, bev=0.002, name=f'cell_cap{y}')
+    for y in (0.015, 0.055):
+        cyl(root, 0.0148, 0.006, (0.022, y, 0.066), m=SCI_DARK(), seg=20, name=f'cell_clamp{y}')
+    for k in range(3):
+        box(root, (0.026, 0.045, 0.004), (-0.008, 0.05, 0.077 + k * 0.007), m=SCI_DARK() if k % 2 == 0 else SCI_WHITE(), bev=0.001, name=f'fin{k}')
+    strip = mat('plasma_strip', (0.2, 0.55, 0.9), 0.0, 0.4, emit=(0.25, 0.65, 1.0), strength=1.2)
+    for s in (-1, 1):
+        box(root, (0.0512, 0.004, 0.012), (0, 0.15 + s * 0.012, 0.05), m=strip, bev=0.0, name=f'glow_strip{s}')
+    # Emitter: two prongs round a glowing core and coil.
+    for z, n in ((0.064, 'upper'), (0.008, 'lower')):
+        box(root, (0.024, 0.17, 0.012), (0, 0.355, z), m=SCI_DARK(), bev=0.003, name=f'prong_{n}')
+        box(root, (0.026, 0.03, 0.014), (0, 0.44, z), m=SCI_WHITE(), bev=0.003, name=f'prong_tip_{n}')
+    cyl(root, 0.0085, 0.17, (0, 0.36, 0.036), m=PLASMA_CELL(), seg=16, name='core')
+    for i in range(5):
+        torus(root, 0.0135, 0.0028, (0, 0.3 + i * 0.03, 0.036), m=SCI_WHITE(), seg=20, seg2=8, name=f'coil{i}')
+    cyl(root, 0.017, 0.02, (0, 0.285, 0.036), m=SCI_DARK(), seg=20, bev=0.002, name='emitter_base')
+    # Sights: a glowing rear ring on a post, a front post with a glowing tip.
+    box(root, (0.006, 0.01, 0.014), (0, -0.05, 0.081), m=SCI_DARK(), bev=0.001, name='rear_post')
+    torus(root, 0.0085, 0.0021, (0, -0.05, 0.0965), m=PLASMA_CELL(), seg=24, seg2=8, name='rear_ring')
+    box(root, (0.004, 0.008, 0.024), (0, 0.13, 0.084), m=SCI_DARK(), bev=0.0008, name='front_post')
+    ball(root, 0.0026, (0, 0.13, 0.0965), m=PLASMA_CELL(), name='front_tip')
+    prism(root, [(-0.035, -0.005), (0.0, -0.005), (-0.012, -0.085), (-0.046, -0.09)], 0.03, m=SCI_DARK(), bev=0.005, name='grip')
+    stock = [(-0.085, 0.072), (-0.085, 0.004), (-0.27, -0.035), (-0.29, -0.035), (-0.29, 0.068), (-0.2, 0.074)]
+    prism(root, stock, 0.042, m=SCI_WHITE(), bev=0.006, name='stock')
+    box(root, (0.044, 0.014, 0.106), (0, -0.295, 0.017), m=SCI_DARK(), bev=0.004, name='butt_pad')
+    prism(root, [(0.002, -0.005), (0.045, -0.005), (0.045, -0.03), (0.004, -0.032)], 0.016, m=SCI_DARK(), bev=0.002, name='trigger_guard')
+    box(root, (0.004, 0.006, 0.016), (0, 0.022, -0.014), (15, 0, 0), BLUED(), bev=0.001, name='trigger')
+    return {'muzzle': (0, 0.45, 0.036), 'sight': (0, 0.13, 0.0965), 'rear': (0, -0.05, 0.0965)}
+
+
 BUILDERS = {
     'knife': build_knife,
     'pistol': build_pistol,
@@ -980,6 +1317,13 @@ BUILDERS = {
     'rifle': build_rifle,
     'minigun': build_minigun,
     'rocket': build_rocket,
+    'axe': build_axe,
+    'magnum': build_magnum,
+    'double': build_double,
+    'smg': build_smg,
+    'grenade': build_grenade,
+    'sniper': build_sniper,
+    'plasma': build_plasma,
 }
 
 
@@ -999,22 +1343,63 @@ def view_parts(name, root):
         'shotgun': ([(-0.068, 0.002), (-0.068, -0.024), (-0.012, -0.024), (-0.009, 0.002)], (-0.04, 0.001, -0.017)),
         'rifle': ([(0.0, -0.024), (0.042, -0.024), (0.047, -0.013), (0.047, 0.005)], (0.021, 0.004, -0.015)),
         'rocket': ([(0.012, -0.028), (0.06, -0.028), (0.064, -0.014), (0.062, 0.012)], (0.035, 0.01, -0.016)),
+        'magnum': ([(0.005, -0.019), (0.034, -0.021), (0.042, -0.011), (0.042, 0.007)], (0.019, 0.004, -0.014)),
+        'double': ([(-0.062, 0.004), (-0.062, -0.021), (-0.006, -0.021), (-0.003, 0.004)], (-0.044, 0.003, -0.014)),
+        'smg': ([(0.002, -0.015), (0.037, -0.015), (0.043, -0.005), (0.044, 0.011)], (0.019, 0.01, -0.008)),
+        'grenade': ([(0.004, -0.052), (0.039, -0.052), (0.045, -0.042), (0.046, -0.034)], (0.021, -0.035, -0.051)),
+        'sniper': ([(-0.033, -0.026), (-0.033, -0.045), (0.017, -0.045), (0.021, -0.019)], (-0.007, -0.02, -0.037)),
+        'plasma': ([(0.002, -0.027), (0.039, -0.027), (0.045, -0.017), (0.045, -0.006)], (0.02, -0.007, -0.025)),
     }
+    guard_mat = {'shotgun': BLUED, 'double': BLUED, 'sniper': BLUED, 'magnum': STAINLESS, 'plasma': SCI_DARK}
     if name in guards:
         for ob in list(root.children_recursive):
             if ob.name.split('.')[0] in ('trigger_guard', 'trigger'):
                 bpy.data.objects.remove(ob, do_unlink=True)
         guard, (y, zt, zb) = guards[name]
         for k, (a, b) in enumerate(zip(guard, guard[1:])):
-            bar(root, a, b, 0.012, 0.0045, POLY() if name != 'shotgun' else BLUED(), f'guard{k}')
-        mid = (zt + zb) / 2
-        prof = [(y - 0.0025, zt), (y + 0.0025, zt), (y + 0.003, mid), (y + 0.0055, zb), (y + 0.002, zb), (y - 0.0015, mid)]
-        prism(root, prof, 0.006, m=BLUED(), bev=0.0008, name='trigger')
+            bar(root, a, b, 0.012, 0.0045, guard_mat.get(name, POLY)(), f'guard{k}')
+        for k, ty in enumerate((y, y + 0.017) if name == 'double' else (y,)):  # the double has two triggers
+            mid = (zt + zb) / 2
+            prof = [(ty - 0.0025, zt), (ty + 0.0025, zt), (ty + 0.003, mid), (ty + 0.0055, zb), (ty + 0.002, zb), (ty - 0.0015, mid)]
+            prism(root, prof, 0.006, m=BLUED(), bev=0.0008, name='trigger' if k == 0 else 'trigger_front')
     if name == 'minigun':
         # A side handle on the left of the barrel housing for the left hand.
         box(root, (0.026, 0.05, 0.036), (-0.064, 0.075, -0.004), m=GUNMETAL(), bev=0.005, name='side_mount')
         cyl(root, 0.0145, 0.1, (-0.125, 0.075, -0.004), m=POLY(), seg=18, bev=0.003, name='side_handle', axis='X')
         cyl(root, 0.0175, 0.01, (-0.177, 0.075, -0.004), m=POLY(), seg=18, bev=0.003, name='side_handle_cap', axis='X')
+
+
+def aim_parts(name, root, parts):
+    """Sights for the sight pictures only (the other frames and pickups keep their shapes): the
+    pistol's rear sight gets a notch and three white dots, the rifle's sight becomes an open
+    red-dot sight, and the rocket launcher gets an aperture and a post on its sight box."""
+    def drop(*names):
+        for ob in list(root.children_recursive):
+            if ob.name.split('.')[0] in names:
+                bpy.data.objects.remove(ob, do_unlink=True)
+
+    white = mat('sight_white', (0.85, 0.85, 0.8), 0.0, 0.4, emit=(1.0, 1.0, 0.92), strength=0.6)
+    if name == 'pistol':
+        drop('rear_sight')
+        notch_sight(parts['slide'], -0.028, 0.069, 0.0785, gap=0.0085, ear=0.0068)
+        for x, y, z in ((0, 0.1448, 0.0752), (-0.0076, -0.0342, 0.0748), (0.0076, -0.0342, 0.0748)):
+            ball(parts['slide'], 0.0017, (x, y, z), (1, 0.4, 1), m=white, name='sight_dot')
+    elif name == 'rifle':
+        drop('sight_body', 'sight_lens')
+        box(root, (0.03, 0.06, 0.008), (0, 0.0, 0.074), m=POLY(), bev=0.002, name='dot_base')
+        for s in (-1, 1):
+            box(root, (0.004, 0.06, 0.04), (s * 0.013, 0.0, 0.094), m=POLY(), bev=0.0015, name=f'dot_wall{s}')
+        box(root, (0.03, 0.06, 0.004), (0, 0.0, 0.112), m=POLY(), bev=0.0015, name='dot_roof')
+        box(root, (0.024, 0.004, 0.004), (0, 0.028, 0.107), m=LENS(), bev=0, name='dot_glass_top')
+        ball(root, 0.0017, (0, 0.026, 0.0965), (1, 0.4, 1), m=SIGHT_DOT(), name='red_dot')
+    elif name == 'rocket':
+        x = -0.065
+        box(root, (0.02, 0.014, 0.012), (x, 0.168, 0.131), m=POLY(), bev=0.002, name='aperture_post')
+        torus(root, 0.0085, 0.0024, (x, 0.168, 0.1455), m=POLY(), seg=24, seg2=8, name='aperture')
+        box(root, (0.018, 0.014, 0.008), (x, 0.236, 0.129), m=POLY(), bev=0.002, name='front_base')
+        box(root, (0.0035, 0.006, 0.014), (x, 0.236, 0.139), m=POLY(), bev=0.0005, name='front_post')
+        for s in (-1, 1):
+            box(root, (0.003, 0.012, 0.022), (x + s * 0.0085, 0.236, 0.14), m=POLY(), bev=0.0005, name=f'front_ear{s}')
 
 
 # How the hands hold each weapon, in the weapon's own frame (+Y to the muzzle, +Z up):
@@ -1057,15 +1442,60 @@ HOLDS = {
         dict(side='L', at=(0, 0.217, -0.045), up=(0, 0.055, 0.998), back=(-1, -0.3, 0), elbow=(-0.12, -0.02, -0.28),
              thumb=(-0.026, 0.234, -0.012)),
     ],
+    # The axe's arm is given per frame (POSES), as it swings.
+    'axe': [
+        dict(side='R', hug=0, at=(0, 0, 0.0), up=(0, 0, 1), back=(1, -0.15, 0), elbow=(0.06, -0.26, -0.24), thumb='fist', cup=0.35),
+    ],
+    'magnum': [
+        dict(side='R', hug=0, at=(0, -0.0226, -0.03), up=(0, 0.177, 0.984), back=(1, -0.3, 0), elbow=(0.08, -0.3, -0.22),
+             trigger=(0, 0.015, -0.006), thumb=(-0.025, 0.004, 0.01), thumb_dir=(0, 1, 0.15)),
+        dict(side='L', at=(-0.012, -0.004, -0.058), up=(0, 0.2, 0.98), back=(-1, -0.2, -0.15), elbow=(-0.12, -0.26, -0.24),
+             thumb=(-0.027, 0.032, -0.006), thumb_dir=(0, 1, 0.05)),
+    ],
+    'double': [
+        dict(side='R', hug=0, at=(0, -0.118, -0.01), up=(0, 0.55, 0.835), back=(1, -0.3, 0.15), elbow=(0.08, -0.38, -0.2),
+             trigger=(0, -0.047, -0.006), thumb=(-0.006, -0.112, 0.054), thumb_dir=(-0.9, 0.3, -0.3)),
+        dict(side='L', at=(0, 0.2, 0.012), up=(-0.4, 0.92, 0), back=(0.1, 0, -1), elbow=(-0.2, 0.04, -0.2), parent='barrels',
+             thumb=(-0.031, 0.24, 0.026), thumb_dir=(0, 1, 0.1), cup=0.3),
+    ],
+    'smg': [
+        dict(side='R', hug=0, at=(0, -0.025, -0.045), up=(0, 0.127, 0.992), back=(1, -0.3, 0), elbow=(0.08, -0.3, -0.26),
+             trigger=(0, 0.016, 0.001), thumb=(-0.026, -0.012, 0.016), thumb_dir=(0, 1, 0.1)),
+        dict(side='L', at=(0, 0.203, -0.03), up=(0, 0.043, 0.999), back=(-1, -0.3, 0), elbow=(-0.12, -0.02, -0.28),
+             thumb=(-0.025, 0.214, -0.004)),
+    ],
+    'grenade': [
+        dict(side='R', hug=0, at=(0, -0.0163, -0.07), up=(0, 0.145, 0.989), back=(1, -0.3, 0), elbow=(0.08, -0.3, -0.27),
+             trigger=(0, 0.018, -0.043), thumb=(-0.034, -0.006, -0.022), thumb_dir=(0, 1, 0.1)),
+        dict(side='L', at=(0, 0.31, -0.038), up=(0, 0.052, 0.999), back=(-1, -0.3, 0), elbow=(-0.12, 0.08, -0.3),
+             thumb=(-0.026, 0.323, -0.004)),
+    ],
+    'sniper': [
+        dict(side='R', hug=0, at=(0, -0.0695, -0.05), up=(0, 0.385, 0.923), back=(1, -0.3, 0.1), elbow=(0.08, -0.36, -0.22),
+             trigger=(0, -0.01, -0.028), thumb=(-0.027, -0.072, 0.02), thumb_dir=(0, 1, 0.2)),
+        dict(side='L', at=(0, 0.22, 0.01), up=(-0.4, 0.92, 0), back=(0.1, 0, -1), elbow=(-0.2, 0.06, -0.2),
+             thumb=(-0.03, 0.26, 0.026), thumb_dir=(0, 1, 0.1), cup=0.3),
+    ],
+    'plasma': [
+        dict(side='R', hug=0, at=(0, -0.0245, -0.055), up=(0, 0.138, 0.99), back=(1, -0.3, 0), elbow=(0.08, -0.3, -0.26),
+             trigger=(0, 0.017, -0.016), thumb=(-0.034, -0.01, 0.006), thumb_dir=(0, 1, 0.1)),
+        dict(side='L', at=(0, 0.2, 0.036), up=(-0.4, 0.92, 0), back=(0.1, 0, -1), elbow=(-0.2, 0.1, -0.2),
+             thumb=(-0.034, 0.24, 0.042), thumb_dir=(0, 1, 0.1), cup=0.3),
+    ],
 }
 
 
-def add_hands(name, root, parts):
-    """Build the weapon's hands: each one placed, pressed onto its handle, its fingers closed round it."""
-    gun = [ob for ob in root.children_recursive if ob.type == 'MESH']
+def add_hands(name, root, parts, holds=None):
+    """Build the weapon's hands: each one placed, pressed onto its handle, its fingers closed round it.
+    `holds` replaces HOLDS[name] (a pose of its own); a hold with view_elbow gives its elbow in the
+    camera's space instead of the weapon's, for arms that must come in from below the picture."""
+    gun = [ob for ob in root.children_recursive if ob.type == 'MESH' and not ob.hide_render]
     hands = []
-    for k, h in enumerate(HOLDS[name]):
+    for k, h in enumerate(holds or HOLDS[name]):
         parent = parts[h['parent']] if h.get('parent') else root
+        if h.get('view_elbow'):
+            bpy.context.view_layer.update()
+            h = dict(h, elbow=tuple(parent.matrix_world.inverted() @ Vector(h['elbow'])))
         hand = Hand(h['side'], f"hand_{h['side'].lower()}", parent, cup=h.get('cup', 0.25))
         hand.place(h['at'], h['up'], h['back'])
         for axis, deg in h.get('turn', ()):
@@ -1094,6 +1524,13 @@ VIEW = {
     'rifle': ((0.06, 0.32, -0.155), (5, -10, 9)),
     'minigun': ((0.09, 0.42, -0.2), (6, -10, 9)),
     'rocket': ((0.1, 0.3, -0.17), (4, -8, 5)),
+    'axe': ((0, 0, 0), (0, 0, 0)),  # placed per frame by AXE_SWING
+    'magnum': ((0.045, 0.255, -0.1), (6, -12, 19)),
+    'double': ((0.06, 0.33, -0.16), (5, -10, 9)),
+    'smg': ((0.06, 0.3, -0.13), (6, -11, 11)),
+    'grenade': ((0.1, 0.36, -0.14), (7, -9, 20)),
+    'sniper': ((0.075, 0.37, -0.165), (5, -9, 10)),
+    'plasma': ((0.06, 0.32, -0.155), (5, -10, 9)),
 }
 
 VIEW_SCALE = {
@@ -1103,6 +1540,13 @@ VIEW_SCALE = {
     'minigun': (1.2, 1.0, 1.15),
     'rocket': (1.0, 1.0, 1.0),
     'knife': (1.2, 1.2, 1.2),
+    'axe': (1.15, 1.15, 1.15),
+    'magnum': (1.25, 1.0, 1.1),
+    'double': (1.35, 1.0, 1.2),
+    'smg': (1.3, 1.0, 1.15),
+    'grenade': (1.2, 1.0, 1.1),
+    'sniper': (1.35, 1.0, 1.2),
+    'plasma': (1.3, 1.0, 1.15),
 }
 
 # Frames per weapon: name -> (offset (x, y, z), extra rotation (deg), flash on?, special)
@@ -1138,9 +1582,94 @@ FRAMES = {
         'fire1': ((0, -0.05, 0.02), (-6, 0, 0), True, None),
         'fire2': ((0, -0.025, 0.01), (-3, 0, 0), False, None),
     },
+    # The second set: the flash is True, False or 'alt' (a smaller flash turned between the
+    # first one's points); special is one (kind, ...) or a list of them (see pose_parts).
+    'magnum': {
+        'idle': ((0, 0, 0), (0, 0, 0), False, None),
+        'fire1': ((0, -0.012, 0.006), (3, 0, 0), True, None),
+        'fire2': ((0, -0.03, 0.026), (15, 0, 0), False, None),
+    },
+    'double': {
+        'idle': ((0, 0, 0), (0, 0, 0), False, None),
+        'fire1': ((0, -0.03, 0.012), (4, 0, 0), True, None),
+        'fire2': ((0, -0.035, 0.028), (9, 0, 0), False, None),
+        'fire3': ((-0.02, 0.0, 0.04), (28, 0, 12), False, [('pivot', 'barrels', 'hinge', (-38, 0, 0)), ('show', 'shells')]),
+    },
+    'smg': {
+        'idle': ((0, 0, 0), (0, 0, 0), False, None),
+        'fire1': ((0, -0.012, 0.006), (2, 0, 0), True, None),
+        'fire2': ((0, -0.007, 0.003), (1, 0, 0), 'alt', None),
+    },
+    'grenade': {
+        'idle': ((0, 0, 0), (0, 0, 0), False, None),
+        'fire1': ((0, -0.02, 0.01), (3, 0, 0), True, None),
+        'fire2': ((0, -0.035, 0.025), (8, 0, 0), False, [('turn', 'drum', (0, 30, 0))]),
+    },
+    'sniper': {
+        'idle': ((0, 0, 0), (0, 0, 0), False, None),
+        'fire1': ((0, -0.025, 0.01), (3, 0, 0), True, None),
+        'fire2': ((0, -0.045, 0.03), (8, 0, 0), False, None),
+        'fire3': ((-0.05, 0.02, 0.02), (4, -8, 22), False, [('move', 'bolt', (0, -0.075, 0), (0, -62, 0))]),
+    },
+    'plasma': {
+        'idle': ((0, 0, 0), (0, 0, 0), False, None),
+        'fire1': ((0, -0.014, 0.006), (2, 0, 0), True, [('glow', 'plasma_cell', 9.0)]),
+        'fire2': ((0, -0.02, 0.012), (4, 0, 0), 'alt', [('glow', 'plasma_cell', 5.0)]),
+    },
 }
 
-FLASH_SIZE = {'pistol': 0.05, 'shotgun': 0.085, 'rifle': 0.06, 'minigun': 0.07, 'rocket': 0.11}
+FLASH_SIZE = {'pistol': 0.05, 'shotgun': 0.085, 'rifle': 0.06, 'minigun': 0.07, 'rocket': 0.11,
+              'magnum': 0.065, 'double': 0.07, 'smg': 0.05, 'grenade': 0.09, 'sniper': 0.08, 'plasma': 0.07}
+
+
+def orient(handle, edge):
+    """Euler angles (degrees) that turn local +Z along `handle` and local +Y as near `edge` as it can."""
+    z = Vector(handle).normalized()
+    y = Vector(edge)
+    y = (y - y.dot(z) * z).normalized()
+    return tuple(math.degrees(a) for a in Matrix((y.cross(z), y, z)).transposed().to_euler('XYZ'))
+
+
+# The axe swings one-handed: per frame, where the hand is (camera space: +X right, +Y ahead,
+# +Z up), where the handle and the edge point, and where the elbow is, so the arm comes in
+# from the lower right in every frame.
+AXE_SWING = {
+    'idle': ((0.22, 0.36, -0.2), (-0.15, 0.62, 0.77), (-1, 0.1, 0.1), (0.34, 0.16, -0.42)),
+    'fire1': ((0.22, 0.36, -0.12), (0.28, 0.68, 0.67), (-1, 0, 0.2), (0.36, 0.16, -0.34)),
+    'fire2': ((0.16, 0.4, -0.17), (-0.756, 0.588, 0.286), (-0.2, -0.1, -1), (0.32, 0.2, -0.42)),
+    'fire3': ((0.06, 0.4, -0.2), (-0.84, 0.54, -0.09), (-0.1, 0.1, -1), (0.26, 0.22, -0.44)),
+}
+_k = VIEW_SCALE['axe'][0]
+FRAMES['axe'] = {f: (tuple(c / _k for c in hand), orient(handle, edge), False, None) for f, (hand, handle, edge, _) in AXE_SWING.items()}
+
+# Frames that need their own hand pose: the axe's arm moves with each swing. frame: place the
+# weapon for that frame before fitting the hands; holds replaces HOLDS[name]; set moves parts first.
+POSES = {('axe', f): {'frame': f, 'holds': [dict(HOLDS['axe'][0], elbow=elbow, view_elbow=True)]} for f, (_, _, _, elbow) in AXE_SWING.items()}
+
+# The sight pictures (frames aim and aimfire): the weapon is raised so that its rear and front
+# sights (rear, sight: points in the weapon's frame; the builders of the second set return
+# them) lie on the camera's centre line, the rear sight `eye` metres ahead. elbows: one per
+# hold, in camera space; holds: changes to each hold (the shotguns' thumbs move off the top of the
+# wrist, out of the line of sight). kick: the aimfire frame's offset and turn (degrees, + is muzzle
+# up); special: parts moved in aimfire. The shotguns' rear point is above the receiver: the eye
+# looks down the rib at the bead, as a shotgun is aimed.
+AIM = {
+    'pistol': dict(rear=(0, -0.028, 0.0785), sight=(0, 0.15, 0.078), eye=0.33,
+                   elbows=((0.15, 0.12, -0.36), (-0.15, 0.12, -0.36)), kick=((0, -0.012, 0.004), (4, 0, 0)), special=('slide', -0.02)),
+    'magnum': dict(eye=0.35, elbows=((0.15, 0.12, -0.36), (-0.15, 0.12, -0.36)), kick=((0, -0.016, 0.006), (6, 0, 0))),
+    'shotgun': dict(rear=(0, -0.09, 0.1), sight=(0, 0.64, 0.055), eye=0.22, elbows=((0.22, -0.02, -0.28), (-0.16, 0.16, -0.32)),
+                    kick=((0, -0.02, 0.006), (3, 0, 0)), holds=(dict(thumb=(-0.028, -0.1, 0.022), thumb_dir=(0, 1, 0.2)), None)),
+    'double': dict(rear=(0, -0.09, 0.1), eye=0.22, elbows=((0.22, -0.02, -0.28), (-0.16, 0.16, -0.32)),
+                   kick=((0, -0.022, 0.007), (3.5, 0, 0)), holds=(dict(thumb=(-0.028, -0.1, 0.022), thumb_dir=(0, 1, 0.2)), None)),
+    'rifle': dict(rear=(0, -0.03, 0.0965), sight=(0, 0.026, 0.0965), eye=0.2,
+                  elbows=((0.22, -0.02, -0.3), (-0.16, 0.16, -0.32)), kick=((0, -0.01, 0.003), (1.5, 0, 0))),
+    'smg': dict(eye=0.13, elbows=((0.22, -0.02, -0.3), (-0.16, 0.12, -0.32)), kick=((0, -0.008, 0.002), (1.5, 0, 0))),
+    'grenade': dict(eye=0.16, elbows=((0.22, -0.02, -0.3), (-0.16, 0.12, -0.34)), kick=((0, -0.02, 0.006), (3, 0, 0))),
+    'plasma': dict(eye=0.2, elbows=((0.22, -0.02, -0.3), (-0.16, 0.16, -0.32)), kick=((0, -0.01, 0.003), (1.5, 0, 0)),
+                   special=[('glow', 'plasma_cell', 9.0)]),
+    'rocket': dict(rear=(-0.065, 0.168, 0.1455), sight=(-0.065, 0.236, 0.146), eye=0.13,
+                   elbows=((0.2, -0.02, -0.32), (-0.1, 0.12, -0.36)), kick=((0, -0.025, 0.006), (2.5, 0, 0))),
+}
 
 
 def lights_view():
@@ -1182,8 +1711,9 @@ def render(path):
     bpy.ops.render.render(write_still=True)
 
 
-def setup_view(name):
-    """The first-person scene for one weapon: lights, camera, the weapon, its hands, its flash."""
+def setup_view(name, pose=None):
+    """The first-person scene for one weapon: lights, camera, the weapon, its hands, its flash.
+    pose: None for the ordinary frames, 'aim' for the sight pictures, or a POSES entry."""
     clear_scene()
     lights_view()
     cam = camera_view()
@@ -1196,39 +1726,161 @@ def setup_view(name):
     root = empty('gun', holder)
     parts = build_knife(root, upright=True) if name == 'knife' else BUILDERS[name](root)
     view_parts(name, root)
-    add_hands(name, root, parts)
+    aim = pose == 'aim'
+    if aim:
+        aim_parts(name, root, parts)
+        aim_at(name, holder, parts)
+    # Where each moving part rests, so every frame starts from there; parts shown only in some frames start hidden.
+    parts['_rest'] = {k: (v.location.copy(), v.rotation_euler.copy()) for k, v in parts.items() if isinstance(v, bpy.types.Object)}
+    for k in ('shells',):
+        if k in parts:
+            show_part(parts[k], False)
+    holds = None
+    if aim:
+        a = AIM[name]
+        changes = a.get('holds') or [None] * len(a['elbows'])
+        holds = [dict(h, **(c or {}), elbow=e, view_elbow=True) for h, e, c in zip(HOLDS[name], a['elbows'], changes)]
+    elif pose:
+        if pose.get('frame'):
+            off, drot = FRAMES[name][pose['frame']][:2]
+            root.location = off
+            root.rotation_euler = Euler([R(a) for a in drot], 'XYZ')
+        pose_parts(parts, pose.get('set'))
+        holds = pose.get('holds')
+    add_hands(name, root, parts, holds)
     flash = None
     if name in FLASH_SIZE:
-        flash = flash_star(root, parts['muzzle'], FLASH_SIZE[name])
+        flash = make_flash(name, root, parts, aim)
     return cam, root, parts, flash
 
 
-def render_view(name, meta):
-    cam, root, parts, flash = setup_view(name)
-    info = {}
-    for frame, (off, drot, show_flash, special) in FRAMES[name].items():
+def make_flash(name, root, parts, aim):
+    """The muzzle flash (a burst seen from behind for the sight pictures), at each muzzle:
+    {'main': [...], 'alt': [...]}. The existing weapons keep their one plain flash."""
+    size = FLASH_SIZE[name]
+    if name in ('pistol', 'shotgun', 'rifle', 'minigun', 'rocket') and not aim:
+        return {'main': [flash_star(root, parts['muzzle'], size)], 'alt': []}
+    m, core = (PLASMA_FLASH(), PLASMA_CORE()) if name == 'plasma' else (None, None)
+    out = {'main': [], 'alt': []}
+    for k, muzzle in enumerate(parts.get('muzzles', [parts['muzzle']])):
+        if name == 'grenade':
+            out['main'].append(smoke_puff(root, muzzle, size, name=f'flash{k}'))
+            continue
+        if aim:
+            out['main'].append(flash_burst(root, muzzle, size, name=f'flash{k}', m=m, core=core))
+            out['alt'].append(flash_burst(root, muzzle, size * 0.7, name=f'flash_alt{k}', m=m, core=core, spin=0.5))
+        else:
+            out['main'].append(flash_star(root, muzzle, size, name=f'flash{k}', m=m, core=core))
+            out['alt'].append(flash_star(root, muzzle, size * 0.72, (0, 25, 0), name=f'flash_alt{k}', m=m, core=core))
+    return out
+
+
+def aim_at(name, holder, parts):
+    """Turn and move the weapon so its rear sight and front sight lie on the camera's centre line,
+    the rear sight AIM[name]['eye'] metres ahead. Records the front sight's place for weapons.json."""
+    a = AIM[name]
+    S = Vector(VIEW_SCALE.get(name, (1, 1, 1)))
+    rear = Vector(a.get('rear') or parts['rear'])
+    sight = Vector(a.get('sight') or parts['sight'])
+    r, f = rear * S, sight * S
+    v = f - r
+    assert abs(v.x) < 1e-9, 'the sights must share x'
+    holder.rotation_euler = Euler((-math.atan2(v.z, v.y), 0, 0), 'XYZ')
+    holder.location = Vector((0, a['eye'], 0)) - holder.rotation_euler.to_matrix() @ r
+    bpy.context.view_layer.update()
+    parts['_aim_point'] = holder.matrix_world @ sight
+
+
+def show_part(ob, on):
+    for o in [ob, *ob.children_recursive]:
+        o.hide_render = not on
+
+
+GLOW_BASE = {}
+
+
+def pose_parts(parts, special):
+    """Move parts for one frame: ('slide'|'pump', y), ('spin', deg) for the minigun's barrels,
+    ('move', part, offset, rot), ('turn', part, rot), ('pivot', part, pivot, rot) to swing a part
+    round a pin (a point, or the name of one the builder returned), ('show', part), and
+    ('glow', material, strength)."""
+    if not special:
+        return
+    for sp in ([special] if isinstance(special[0], str) else special):
+        kind = sp[0]
+        if kind in ('slide', 'pump'):
+            parts[kind].location = (0, sp[1], 0)
+        elif kind == 'spin':
+            parts['barrels'].rotation_euler = Euler((0, R(sp[1]), 0), 'XYZ')
+        elif kind in ('move', 'turn'):
+            ob = parts[sp[1]]
+            loc0, _ = parts['_rest'][sp[1]]
+            if kind == 'move':
+                ob.location = loc0 + Vector(sp[2])
+            ob.rotation_euler = Euler([R(a) for a in sp[-1]], 'XYZ')
+        elif kind == 'pivot':
+            ob = parts[sp[1]]
+            p = Vector(parts[sp[2]] if isinstance(sp[2], str) else sp[2])
+            rot = Euler([R(a) for a in sp[3]], 'XYZ')
+            ob.rotation_euler = rot
+            ob.location = p - rot.to_matrix() @ p
+        elif kind == 'show':
+            show_part(parts[sp[1]], True)
+        elif kind == 'glow':
+            node = next(n for n in MATS[sp[1]].node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+            inp = _input(node, 'Emission Strength')
+            GLOW_BASE.setdefault(sp[1], inp.default_value)
+            inp.default_value = sp[2]
+
+
+def reset_parts(parts):
+    for k, (loc, rot) in parts['_rest'].items():
+        parts[k].location = loc
+        parts[k].rotation_euler = rot
+    for k in ('shells',):
+        if k in parts:
+            show_part(parts[k], False)
+    for name, strength in GLOW_BASE.items():
+        node = next(n for n in MATS[name].node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+        _input(node, 'Emission Strength').default_value = strength
+
+
+def view_frames(name, which=('hip', 'aim')):
+    """(frame, (offset, rotation, flash, special), pose) for each picture to render, in order."""
+    jobs = []
+    if 'hip' in which:
+        for frame, spec in FRAMES[name].items():
+            jobs.append((frame, spec, POSES.get((name, frame))))
+    if 'aim' in which and name in AIM:
+        a = AIM[name]
+        jobs.append(('aim', ((0, 0, 0), (0, 0, 0), False, None), 'aim'))
+        jobs.append(('aimfire', (a['kick'][0], a['kick'][1], True, a.get('special')), 'aim'))
+    return jobs
+
+
+def render_view(name, meta, which=('hip', 'aim')):
+    info = meta.setdefault(name, {})
+    current = cam = root = parts = flash = None
+    for frame, (off, drot, show_flash, special), pose in view_frames(name, which):
+        if cam is None or pose != current:
+            cam, root, parts, flash = setup_view(name, pose)
+            current = pose
         root.location = off
         root.rotation_euler = Euler([R(a) for a in drot], 'XYZ')
-        if 'slide' in parts:
-            parts['slide'].location = (0, 0, 0)
-        if 'pump' in parts:
-            parts['pump'].location = (0, 0, 0)
-        if 'barrels' in parts:
-            parts['barrels'].rotation_euler = Euler((0, 0, 0), 'XYZ')
-        if special:
-            kind, amount = special
-            if kind in ('slide', 'pump'):
-                parts[kind].location = (0, amount, 0)
-            elif kind == 'spin':
-                parts['barrels'].rotation_euler = Euler((0, R(amount), 0), 'XYZ')
+        reset_parts(parts)
+        pose_parts(parts, special)
         if flash is not None:
-            for ob in [flash, *flash.children_recursive]:
-                ob.hide_render = not show_flash
+            for key in ('main', 'alt'):
+                for f in flash[key]:
+                    show_part(f, show_flash is True if key == 'main' else show_flash == 'alt')
         bpy.context.view_layer.update()
         muzzle_world = root.matrix_world @ Vector(parts['muzzle'])
         info[frame] = {'muzzle': project(cam, muzzle_world)}
+        if pose == 'aim':
+            # Where the sights line up, at rest: the engine puts this point on the screen's centre
+            # (in aimfire too, so the kick shows).
+            info[frame]['aim'] = project(cam, parts['_aim_point'])
         render(os.path.join(OUT, f'view_{name}_{frame}.png'))
-    meta[name] = info
 
 
 # --------------------------------------------------------------------- pickups
@@ -1328,6 +1980,13 @@ PICKUPS = {
     'pickup_rifle': ('rifle', (0, 0, 0.03), (0, 90, 30), 1.0),
     'pickup_minigun': ('minigun', (0, 0, 0.06), (0, 0, 35), 1.0),
     'pickup_rocket': ('rocket', (0, 0, 0.06), (0, 0, 35), 1.0),
+    'pickup_axe': ('axe', (0, 0, 0), (0, 90, 30), 1.0),
+    'pickup_magnum': ('magnum', (0, 0, 0.015), (0, 90, 30), 0.9),
+    'pickup_double': ('double_open', (0, 0, 0.02), (0, 90, 30), 1.0),
+    'pickup_smg': ('smg', (0, 0, 0.02), (0, 90, 30), 1.0),
+    'pickup_grenade': ('grenade', (0, 0, 0.03), (0, 90, 30), 1.0),
+    'pickup_sniper': ('sniper', (0, 0, 0.03), (0, 90, 30), 1.0),
+    'pickup_plasma': ('plasma', (0, 0, 0.03), (0, 90, 30), 1.0),
     'pickup_health': ('health', (0, 0, 0), (0, 0, -25), 1.0),
     'pickup_armor': ('armor', (0, 0, 0), (0, 0, -20), 1.0),
     'ammo_bullets': ('ammo_bullets', (0, 0, 0), (0, 0, -18), 1.0),
@@ -1347,6 +2006,7 @@ PICKUP_BUILDERS = {
     'key_red': lambda root: build_keycard(root, 'red'),
     'key_blue': lambda root: build_keycard(root, 'blue'),
     'key_yellow': lambda root: build_keycard(root, 'yellow'),
+    'double_open': lambda root: pose_parts(build_double(root), [('pivot', 'barrels', 'hinge', (-34, 0, 0))]),
 }
 
 
@@ -1370,10 +2030,16 @@ def lights_pickup(tilt=0):
     area('rim', (0.5, 1.8, 1.4), 45, 1.0)
 
 
+# Camera elevation (degrees) for pickups that read badly from the usual 14.
+# Camera elevation of pickups that need more than the usual 14 degrees: the axe lies flat, so
+# its head shows only from higher up.
+PICKUP_ELEV = {'pickup_axe': 40}
+
+
 def render_pickup(pid, meta):
     kind, loc, rot, _ = PICKUPS[pid]
     build = PICKUP_BUILDERS[kind] if kind in PICKUP_BUILDERS else BUILDERS[kind]
-    shoot_pickup(pid, meta, build, loc, rot)
+    shoot_pickup(pid, meta, build, loc, rot, PICKUP_ELEV.get(pid, 14))
 
 
 def shoot_pickup(pid, meta, build, loc, rot, elevation=14):
@@ -2896,12 +3562,28 @@ def wanted(item_id, family):
 # --------------------------------------------------------------------- main
 
 
+def view_which(name):
+    """Which of a weapon's first-person pictures to make: 'hip' (idle and firing) and 'aim' (the
+    sight pictures). Its name (or view_<name>) gives both; <name>_hip or <name>_aim one; 'aim' every
+    weapon's sight pictures."""
+    if not ONLY:
+        return ('hip', 'aim')
+    which = []
+    if name in ONLY or f'view_{name}' in ONLY:
+        which += ['hip', 'aim']
+    if f'{name}_hip' in ONLY:
+        which.append('hip')
+    if f'{name}_aim' in ONLY or 'aim' in ONLY:
+        which.append('aim')
+    return tuple(dict.fromkeys(which))
+
+
 def main():
     meta = {'view': {}, 'pickups': {}, 'wall': {}, 'decor': {}}
     for name in BUILDERS:
-        if ONLY and f'view_{name}' not in ONLY and name not in ONLY:
-            continue
-        render_view(name, meta['view'])
+        which = view_which(name)
+        if which:
+            render_view(name, meta['view'], which)
     scene.cycles.samples = 64
     for pid in PICKUPS:
         if ONLY and pid not in ONLY:
@@ -2939,8 +3621,10 @@ def main():
     if os.path.exists(meta_path):
         with open(meta_path) as f:
             old = json.load(f)
-    for k in ('view', 'pickups', 'wall', 'decor'):
+    for k in ('pickups', 'wall', 'decor'):
         old.setdefault(k, {}).update(meta[k])
+    for name, frames in meta['view'].items():  # frame by frame: the sight pictures can be made on their own
+        old.setdefault('view', {}).setdefault(name, {}).update(frames)
     with open(meta_path, 'w') as f:
         json.dump(old, f, indent=1)
     print('MODELS DONE', OUT)

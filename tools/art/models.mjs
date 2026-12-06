@@ -4,6 +4,7 @@
 // Blender is found at BLENDER, or the usual Windows install folder.
 // Usage: npm run art:models               (everything, takes several minutes)
 //        npm run art:models -- pistol     (only the listed weapon or pickup models)
+//        npm run art:models -- pistol_aim (only a weapon's aim-down-sights pictures; aim: every weapon's)
 //        npm run art:models -- enemies    (only the enemies)
 //        npm run art:models -- players    (only the multiplayer player characters)
 import { spawnSync } from 'node:child_process';

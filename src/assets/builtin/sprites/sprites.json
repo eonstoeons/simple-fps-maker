@@ -62,6 +62,76 @@
     36
    ]
   },
+  "pickup_axe": {
+   "name": "Fire axe",
+   "kind": "pickup",
+   "box": [
+    4,
+    33,
+    56,
+    31
+   ]
+  },
+  "pickup_magnum": {
+   "name": "Magnum",
+   "kind": "pickup",
+   "box": [
+    14,
+    43,
+    35,
+    21
+   ]
+  },
+  "pickup_double": {
+   "name": "Double-barrel shotgun",
+   "kind": "pickup",
+   "box": [
+    1,
+    46,
+    61,
+    18
+   ]
+  },
+  "pickup_smg": {
+   "name": "Submachine gun",
+   "kind": "pickup",
+   "box": [
+    8,
+    41,
+    48,
+    23
+   ]
+  },
+  "pickup_grenade": {
+   "name": "Grenade launcher",
+   "kind": "pickup",
+   "box": [
+    4,
+    36,
+    56,
+    28
+   ]
+  },
+  "pickup_sniper": {
+   "name": "Sniper rifle",
+   "kind": "pickup",
+   "box": [
+    0,
+    32,
+    64,
+    32
+   ]
+  },
+  "pickup_plasma": {
+   "name": "Plasma rifle",
+   "kind": "pickup",
+   "box": [
+    3,
+    36,
+    58,
+    28
+   ]
+  },
   "pickup_health": {
    "name": "Health pack",
    "kind": "pickup",
@@ -426,6 +496,30 @@
   },
   "fx_ichor2": {
    "name": "Ichor 3",
+   "kind": "effect"
+  },
+  "fx_grenade": {
+   "name": "Grenade",
+   "kind": "effect"
+  },
+  "fx_plasma0": {
+   "name": "Plasma bolt 1",
+   "kind": "effect"
+  },
+  "fx_plasma1": {
+   "name": "Plasma bolt 2",
+   "kind": "effect"
+  },
+  "fx_zap0": {
+   "name": "Zap 1",
+   "kind": "effect"
+  },
+  "fx_zap1": {
+   "name": "Zap 2",
+   "kind": "effect"
+  },
+  "fx_zap2": {
+   "name": "Zap 3",
    "kind": "effect"
   },
   "floor_exit": {

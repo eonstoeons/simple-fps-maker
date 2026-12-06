@@ -7,6 +7,10 @@ Everything here is original and made by this project. See ASSET_LICENSES.md.
 Run from the project root, after models.py and enemies.py:
   python tools/art/sprites.py [renderDir] [enemyRenderDir]
 
+Only what was rendered is remade. A weapon frame, pickup, wall item, decoration or story
+item without a render keeps the picture (and weapons.json entry) already in the project,
+and without enemy renders the enemies are kept as they are.
+
 Writes:
   src/assets/builtin/weapons/<weapon>_<frame>.png   first-person frames, cropped
   src/assets/builtin/weapons/weapons.json            frame offsets and muzzle points
@@ -84,12 +88,16 @@ def bbox(im):
 # --------------------------------------------------------------------- weapons
 
 meta = json.loads((RENDERS / 'renders.json').read_text())
-weapons = {'base': [BASE_W, BASE_H], 'weapons': {}}
+weapons_path = WEAPON_DIR / 'weapons.json'
+weapons = json.loads(weapons_path.read_text()) if weapons_path.exists() else {'base': [BASE_W, BASE_H], 'weapons': {}}
 sheet_items = []
 for name, frames in meta['view'].items():
-    entry = {}
+    entry = weapons['weapons'].setdefault(name, {})
     for frame, info in frames.items():
-        src = Image.open(RENDERS / f'view_{name}_{frame}.png').convert('RGBA')
+        src_path = RENDERS / f'view_{name}_{frame}.png'
+        if not src_path.exists():
+            continue
+        src = Image.open(src_path).convert('RGBA')
         small = src.resize((BASE_W, BASE_H), Image.Resampling.BOX)
         small = quantize(harden(small), 72)
         box = bbox(small)
@@ -104,10 +112,14 @@ for name, frames in meta['view'].items():
             'x': box[0], 'y': box[1], 'w': crop.width, 'h': crop.height,
             'muzzle': [round(mx * BASE_W), round(my * BASE_H)],
         }
-        if frame in ('idle', 'fire1'):
+        if 'aim' in info:
+            # Aim-down-sights frames: the screen point (640 x 400, like muzzle) where the rear
+            # and front sights line up, measured with the gun at rest (in aimfire it has kicked).
+            ax, ay = info['aim']
+            entry[frame]['aim'] = [round(ax * BASE_W), round(ay * BASE_H)]
+        if frame in ('idle', 'fire1', 'aim'):
             sheet_items.append(small)
-    weapons['weapons'][name] = entry
-(WEAPON_DIR / 'weapons.json').write_text(json.dumps(weapons, indent=1) + '\n', newline='\n')
+weapons_path.write_text(json.dumps(weapons, indent=1) + '\n', newline='\n')
 
 # --------------------------------------------------------------------- pickups
 
@@ -119,6 +131,13 @@ PICKUPS = {
     'pickup_rifle': ('Assault rifle', 0.46),
     'pickup_minigun': ('Minigun', 0.48),
     'pickup_rocket': ('Rocket launcher', 0.48),
+    'pickup_axe': ('Fire axe', 0.42),
+    'pickup_magnum': ('Magnum', 0.26),
+    'pickup_double': ('Double-barrel shotgun', 0.46),
+    'pickup_smg': ('Submachine gun', 0.36),
+    'pickup_grenade': ('Grenade launcher', 0.42),
+    'pickup_sniper': ('Sniper rifle', 0.5),
+    'pickup_plasma': ('Plasma rifle', 0.44),
     'pickup_health': ('Health pack', 0.34),
     'pickup_armor': ('Armor', 0.3),
     'ammo_bullets': ('Bullets', 0.3),
@@ -161,14 +180,6 @@ def pickup_sprite(src, width_units):
     return outline(canvas)
 
 
-for pid, (label, width_units) in PICKUPS.items():
-    canvas = pickup_sprite(Image.open(RENDERS / f'{pid}.png').convert('RGBA'), width_units)
-    canvas.save(SPRITE_DIR / f'{pid}.png', optimize=True)
-    b = bbox(canvas)
-    # box: the visible part of the picture (x, y, w, h), used for map icons.
-    sprites['sprites'][pid] = {'name': label, 'kind': 'pickup', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]]}
-    sheet_items.append(canvas.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.NEAREST))
-
 def made_or_kept(sid, make):
     """The finished sprite from its render, or the one already in the project if there is no render."""
     src_path = RENDERS / f'{sid}.png'
@@ -182,6 +193,15 @@ def made_or_kept(sid, make):
     print(f'skipped {sid}: no render and no sprite yet')
     return None
 
+
+for pid, (label, width_units) in PICKUPS.items():
+    canvas = made_or_kept(pid, lambda src: pickup_sprite(src, width_units))
+    if canvas is None:
+        continue
+    b = bbox(canvas)
+    # box: the visible part of the picture (x, y, w, h), used for map icons.
+    sprites['sprites'][pid] = {'name': label, 'kind': 'pickup', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]]}
+    sheet_items.append(canvas.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.NEAREST))
 
 for pid, (label, width_units) in POWERUPS.items():
     canvas = made_or_kept(pid, lambda src: pickup_sprite(src, width_units))
@@ -209,8 +229,9 @@ def wall_sprite(src):
 
 
 for wid, label in WALL.items():
-    small = wall_sprite(Image.open(RENDERS / f'{wid}.png').convert('RGBA'))
-    small.save(SPRITE_DIR / f'{wid}.png', optimize=True)
+    small = made_or_kept(wid, wall_sprite)
+    if small is None:
+        continue
     b = bbox(small)
     sprites['sprites'][wid] = {'name': label, 'kind': 'wall', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]]}
     sheet_items.append(small.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.NEAREST))
@@ -294,21 +315,30 @@ def figure_entry(eid, info, name):
     }
 
 
-enemy_meta = json.loads((ENEMY_RENDERS / 'enemies.json').read_text())
+enemy_meta_path = ENEMY_RENDERS / 'enemies.json'
 enemies_out = {'canvas': CANVAS, 'enemies': {}}
-for eid, info in enemy_meta.items():
-    atlas, frames, smalls = figure_sheet(eid, info, 'enemy')
-    k = info['frames'].index('idle_r0')
-    frame = frames[k]
-    if info.get('tiles', 1) > 1:
-        frame = outline(quantize(harden(smalls[k].resize((CANVAS, CANVAS), Image.Resampling.BOX), 100), 40), (10, 8, 8, 255))
-    frame.save(SPRITE_DIR / f'enemy_{eid}.png', optimize=True)
-    b = bbox(frame)
-    sprites['sprites'][f'enemy_{eid}'] = {'name': ENEMY_NAMES[eid], 'kind': 'enemy', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]]}
-    atlas.save(ENEMY_DIR / f'{eid}.png', optimize=True)
-    enemies_out['enemies'][eid] = figure_entry(eid, info, ENEMY_NAMES[eid])
-    sheet_items.append(atlas.resize((atlas.width * 2, atlas.height * 2), Image.Resampling.NEAREST))
-(ENEMY_DIR / 'enemies.json').write_text(json.dumps(enemies_out, indent=1) + '\n', newline='\n')
+if enemy_meta_path.exists():
+    enemy_meta = json.loads(enemy_meta_path.read_text())
+    for eid, info in enemy_meta.items():
+        atlas, frames, smalls = figure_sheet(eid, info, 'enemy')
+        k = info['frames'].index('idle_r0')
+        frame = frames[k]
+        if info.get('tiles', 1) > 1:
+            frame = outline(quantize(harden(smalls[k].resize((CANVAS, CANVAS), Image.Resampling.BOX), 100), 40), (10, 8, 8, 255))
+        frame.save(SPRITE_DIR / f'enemy_{eid}.png', optimize=True)
+        b = bbox(frame)
+        sprites['sprites'][f'enemy_{eid}'] = {'name': ENEMY_NAMES[eid], 'kind': 'enemy', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]]}
+        atlas.save(ENEMY_DIR / f'{eid}.png', optimize=True)
+        enemies_out['enemies'][eid] = figure_entry(eid, info, ENEMY_NAMES[eid])
+        sheet_items.append(atlas.resize((atlas.width * 2, atlas.height * 2), Image.Resampling.NEAREST))
+    (ENEMY_DIR / 'enemies.json').write_text(json.dumps(enemies_out, indent=1) + '\n', newline='\n')
+else:
+    # No enemy renders: keep the enemies' sprite entries already in the project.
+    kept = json.loads((SPRITE_DIR / 'sprites.json').read_text())['sprites']
+    for sid, info in kept.items():
+        if info.get('kind') == 'enemy':
+            sprites['sprites'][sid] = info
+    print('enemies kept as they are: no renders in', ENEMY_RENDERS)
 
 # --------------------------------------------------------------------- players
 # Multiplayer characters, sheets laid out like the enemies'. Their armour panels are pure
@@ -378,11 +408,12 @@ if players_out['players']:
 rng = np.random.default_rng(1207)
 
 
-def blob_mask(size, radius, cx, cy, wobble, seed):
+def blob_mask(size, radius, cx, cy, wobble, seed, g=None):
+    g = rng if g is None else g
     yy, xx = np.mgrid[0:size, 0:size].astype(float)
     ang = np.arctan2(yy - cy, xx - cx)
-    amp = rng.random(5)
-    phase = rng.random(5) * math.tau
+    amp = g.random(5)
+    phase = g.random(5) * math.tau
     wave = sum(amp[i] * np.sin((i + 2) * ang + phase[i] + seed) for i in range(5)) / amp.sum()
     edge = np.maximum(radius * 0.45, radius * (1 + wobble * wave))
     dist = np.hypot(xx - cx, yy - cy)
@@ -510,6 +541,84 @@ for kind, stops in (
         img.save(SPRITE_DIR / f'fx_{kind}{i}.png', optimize=True)
         sprites['sprites'][f'fx_{kind}{i}'] = {'name': f'{kind.title()} {i + 1}', 'kind': 'effect'}
         sheet_items.append(img.resize((S * 4, S * 4), Image.Resampling.NEAREST))
+
+# The effects below draw from a random generator of their own, so the ones above stay as they were.
+fx_rng = np.random.default_rng(2611)
+S = CANVAS
+yy, xx = np.mgrid[0:S, 0:S].astype(float) + 0.5
+
+
+def effect(sid, label, rgb, alpha):
+    img = paint(rgb, alpha)
+    img.save(SPRITE_DIR / f'{sid}.png', optimize=True)
+    sprites['sprites'][sid] = {'name': label, 'kind': 'effect'}
+    sheet_items.append(img.resize((S * 4, S * 4), Image.Resampling.NEAREST))
+
+
+def bolt(rgb, alpha, a, r0, r1, colour):
+    """A zigzag of lightning from radius r0 to r1 along angle a: kinks every few pixels."""
+    n = max(2, round((r1 - r0) / 3.5))
+    pts = []
+    for k in range(n + 1):
+        t = r0 + (r1 - r0) * k / n
+        off = 0 if k == 0 else (fx_rng.random() - 0.5) * 5
+        pts.append((S / 2 + math.cos(a) * t - math.sin(a) * off, S / 2 + math.sin(a) * t + math.cos(a) * off))
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        for u in np.linspace(0, 1, int(max(abs(x1 - x0), abs(y1 - y0)) * 2) + 2):
+            xi, yi = int(x0 + (x1 - x0) * u), int(y0 + (y1 - y0) * u)
+            if 0 <= xi < S and 0 <= yi < S:
+                rgb[yi, xi] = colour
+                alpha[yi, xi] = True
+
+
+# Grenade in flight: a round, dark olive shell with a yellow band, lit from the upper left.
+cx = cy = S / 2
+r = 9.5
+d = np.hypot(xx - cx, yy - cy)
+alpha = d < r
+nx, ny = (xx - cx) / r, (yy - cy) / r
+nz = np.sqrt(np.clip(1 - nx * nx - ny * ny, 0, 1))
+light = np.clip(nx * -0.45 + ny * -0.55 + nz * 0.7, 0, 1)
+rgb = np.array((66, 76, 44))[None, None, :] * (0.3 + 0.9 * light)[..., None]
+band = np.abs((yy - cy) * 0.94 - (xx - cx) * 0.34) < 2.1
+rgb[band] = (np.array((205, 172, 40))[None, None, :] * (0.35 + 0.85 * light)[..., None])[band]
+rgb[(light > 0.9) & alpha & ~band] = (196, 204, 170)
+rgb[(d > r - 1.2) & alpha] *= 0.55
+effect('fx_grenade', 'Grenade', rgb, alpha)
+
+# Plasma bolt: a white-hot core in a ragged blue glow with a few sparks, two flickering frames.
+for i in range(2):
+    dist, edge = blob_mask(S, 12 + i * 2, S / 2, S / 2, 0.3, 41 + i * 1.9, fx_rng)
+    n = noise(S, 6, 700 + i)
+    heat = (1 - dist / edge) * 1.45 + (n - 0.5) * 0.6
+    alpha = (1 - dist / edge + (n - 0.5) * 0.4) > 0.06
+    rgb = ramp(heat, [(0.0, (20, 50, 170)), (0.3, (40, 110, 250)), (0.6, (100, 190, 255)), (0.85, (200, 240, 255)), (1.0, (255, 255, 255))])
+    # Loose sparks round it.
+    for k in range(6):
+        a, r = fx_rng.random() * math.tau, 15 + i * 2 + fx_rng.random() * 5
+        x, y = int(S / 2 + math.cos(a) * r), int(S / 2 + math.sin(a) * r)
+        rgb[y:y + 2, x:x + 2] = (200, 240, 255)
+        alpha[y:y + 2, x:x + 2] = True
+    effect(f'fx_plasma{i}', f'Plasma bolt {i + 1}', rgb, alpha)
+
+# Zap: an energy hit (the plasma bolt's) that flashes, throws arcs of lightning and fades.
+for i in range(3):
+    d = np.hypot(xx - S / 2, yy - S / 2)
+    n = noise(S, 7, 760 + i)
+    rgb = np.zeros((S, S, 3))
+    alpha = np.zeros((S, S), bool)
+    # A ring of glow that spreads and breaks up.
+    ring = np.clip(1 - np.abs(d - (5 + i * 7)) / (3.2 - i * 0.6), 0, 1) * (1.15 - i * 0.3) + (n - 0.5) * 0.7
+    alpha |= ring > 0.35
+    rgb[ring > 0.35] = ramp(ring, [(0.0, (30, 80, 220)), (0.5, (80, 170, 255)), (1.0, (220, 245, 255))])[ring > 0.35]
+    if i < 2:
+        core = d < (6 - i * 3) + (n - 0.5) * 3
+        rgb[core] = ramp(1 - d / 7, [(0.0, (120, 200, 255)), (1.0, (255, 255, 255))])[core]
+        alpha |= core
+    for k in range(5 - i):
+        a = k / (5 - i) * math.tau + fx_rng.random() * 0.9
+        bolt(rgb, alpha, a, 4 + i * 7, 15 + i * 5 + fx_rng.random() * 4, (215, 242, 255) if i < 2 else (110, 180, 255))
+    effect(f'fx_zap{i}', f'Zap {i + 1}', rgb, alpha)
 
 # Level exit pad, seen from above (it lies on the floor): a dark plate with a
 # glowing green ring and four arrows pointing in.

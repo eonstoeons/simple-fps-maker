@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef } from 'react';
 import type { Level } from '../project/types';
+import { floorHazard } from '../project/powers';
 import type { Game } from '../runtime/game';
 
 const KEY_CSS = { red: '#e0473c', blue: '#3f7fe8', yellow: '#e8c43c' } as const;
@@ -52,7 +53,8 @@ export function Automap({ game, level, onClose }: { game: React.RefObject<Game |
         for (let x = x0; x <= x1; x++) {
           const cell = cellAt(x, y);
           if (!cell || cell.kind !== 'floor' || !known(x, y)) continue;
-          ctx.fillStyle = cell.hazard ? HAZARD_CSS[cell.hazard] : 'rgba(255, 236, 200, 0.06)';
+          const hz = floorHazard(cell);
+          ctx.fillStyle = hz ? HAZARD_CSS[hz] : 'rgba(255, 236, 200, 0.06)';
           ctx.fillRect(sx(x), sy(y), k + 0.5, k + 0.5);
           if (lift.has(y * W + x)) {
             ctx.strokeStyle = 'rgba(90, 210, 230, 0.8)';

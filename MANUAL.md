@@ -233,7 +233,7 @@ Select floor cells (Select tool, **V**). The **Special** part of the Properties 
 
 - **Lift:** the floor moves up and down. **Goes to height** is the other end of its trip (16 is two walls up). **Waits** is how long it stays there before coming back; **Speed** is how fast it moves. With **Goes when stepped on** it starts when the player walks onto it; otherwise the player presses **E** on it. A switch or button can work it too: select the switch, **Pick doors and lifts on the map**, and click the lift. Joined lift cells with the same settings move together. On the map a lift shows its target height, like **→16**.
 - **Secret area:** found when the player steps in. The score screen counts secrets found.
-- **Floor hurts:** slime, acid or lava. It hurts every second (how much is in Game settings → Power-ups) and gives the floor the matching texture. The **hazard suit** power-up protects.
+- **Floor hurts:** slime, acid or lava. It hurts every second (how much is in Game settings → Power-ups) and gives the floor the matching texture. Painting a floor with the **lava**, **acid** or **slime** texture is enough on its own: it hurts without this setting. To have a lava-looking floor that is safe, choose **None** here. Enemies standing on a floor that hurts are hurt too, unless you turn that off in Game settings → Power-ups. The **hazard suit** power-up protects.
 - **Water:** shallow water to wade through or deep water to swim in. See [Water](#22-water).
 - **Light effect:** the light **flickers**, **pulses**, **strobes**, or moves like **fire**. Lights close to each other move together.
 
@@ -302,6 +302,7 @@ Open them from the right panel (with nothing selected) → **Difficulty, weapons
 - **Enemies:** health, damage, speed and sight for each kind.
 - **Power-ups:** how long each power-up lasts and how strong it is; how much slime, acid and lava hurt; how strong barrels are.
 - **Player:** starting ammunition, **walking and running speed**, and **head bob** (how much the view rises and falls with each step; 0 turns it off).
+- **Hands:** how the player's hands look in first person, holding every weapon. Pick a **skin**: people of every skin tone, machines (robot steel, gunmetal, chrome, brass, android white) or creatures (alien green, grey, blue and violet, undead, demon red, orc, lizard, stone, shadow, ice), or **any colour of your own** (with skin, metal or matte shading). Add **gloves** (bare hands, fingerless, military, tactical, leather, work gloves, sci-fi, gauntlets) and choose the **sleeves** (or bare arms). **Size** makes the weapon and hands bigger or smaller on screen, and **Left-handed** holds every weapon the other way round. The picture at the top shows the result.
 - **Sounds** and **Looks:** your own sounds and pictures for the game.
 
 ![Game settings → Aiming](docs/manual/images/aiming-settings.jpg)

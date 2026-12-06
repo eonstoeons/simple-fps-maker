@@ -133,7 +133,7 @@ function normCell(raw: unknown, note: (msg: string) => void): Cell {
     }
   }
   if (raw.secret === true && kind === 'floor') cell.secret = true;
-  if (kind === 'floor' && HAZARD_KINDS.includes(raw.hazard as HazardKind)) cell.hazard = raw.hazard as HazardKind;
+  if (kind === 'floor' && (HAZARD_KINDS.includes(raw.hazard as HazardKind) || raw.hazard === 'none')) cell.hazard = raw.hazard as HazardKind | 'none';
   if (LIGHT_FX.includes(raw.lightFx as LightFx)) cell.lightFx = raw.lightFx as LightFx;
   if (kind === 'floor' && !door && !cell.window && !cell.lift) {
     const w = normWater(raw.water);

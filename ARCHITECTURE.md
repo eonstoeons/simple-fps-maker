@@ -546,6 +546,18 @@ map; the game never changes the project.
 - **The flashlight** (`src/project/flashlight.ts`, `tickTorch`): a cone light in the world
   shader from the player's eye, with an optional battery, battery pickups and recharge
   stations.
+- **Hands** (`src/project/hands.ts`, Game settings → Hands): the built-in weapon pictures
+  carry the hands in grey with a code in the alpha channel (254 skin, 253 nail, 252
+  fingertip, 251 wrist, 250 sleeve; written by `tools/art/sprites.py`). `loadWeaponImages`
+  colours each coded pixel through a shadow–colour–highlight ramp picked from
+  `settings.hands` (skin, gloves, sleeve) and makes it opaque, once when a game loads.
+  Size scales the weapon picture; left-handed mirrors it (`OverlayItem.flip`). Reload
+  pictures `reload1…reloadN` play evenly over the reload time.
+- **Floors that hurt:** `floorHazard(cell)` (powers.ts) is the cell's own `hazard`, else
+  the hazard its floor texture implies (lava, acid, slime), unless the cell says `'none'`.
+  Players, bots and (unless `settings.hazardEnemies` is off) enemies are hurt once a second.
+- **Arrows and bolts** in flight are drawn as two crossed quads along their direction
+  (`shaft` in game.ts), so they point the way they fly from any side.
 - **`sound.ts`** makes every game sound from tones and filtered noise (WebAudio), sharing
   the rain sound's audio context. No sound files.
 - **Weapons and pickups in `game.ts`:**

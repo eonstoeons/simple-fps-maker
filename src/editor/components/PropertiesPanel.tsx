@@ -19,7 +19,7 @@ import {
   type WaterColor,
 } from '../../project/types';
 import { CURRENT_DIRECTIONS, WATER_LOOKS } from '../../project/water';
-import { HAZARDS, LIGHT_FX_NAMES } from '../../project/powers';
+import { HAZARDS, LIGHT_FX_NAMES, floorHazard } from '../../project/powers';
 import { thingInfo } from '../../project/things';
 import { MATCH_MODES, MODE_NAMES, mapModes } from '../../project/multiplayer';
 import { ThingBody } from './ThingProps';
@@ -286,7 +286,7 @@ function SpecialProps({ floors }: { floors: Cell[] }) {
   const lifts = floors.filter((c) => c.lift);
   const allLifts = liftable.length > 0 && lifts.length === liftable.length;
   const secret = common(floors, (c) => !!c.secret);
-  const hazard = common(floors, (c) => c.hazard ?? 'none');
+  const hazard = common(floors, (c) => floorHazard(c) ?? 'none');
   const fx = common(floors, (c) => c.lightFx ?? 'none');
   const rest = common(lifts, (c) => c.floorHeight);
   return (
@@ -352,7 +352,7 @@ function SpecialProps({ floors }: { floors: Cell[] }) {
       <Field
         label="Floor hurts"
         stacked
-        hint="Slime, acid and lava hurt whoever stands on them, every second. How much is set in Game settings, Power-ups. The hazard suit protects."
+        hint="Slime, acid and lava hurt whoever stands on them, every second. Painting a lava, acid or slime floor texture makes it hurt by itself; No makes it harmless. How much it hurts is set in Game settings, Power-ups. The hazard suit protects."
       >
         <Segmented<HazardKind | 'none'>
           value={hazard}

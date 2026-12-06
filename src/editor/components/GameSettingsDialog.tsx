@@ -34,9 +34,10 @@ import { TouchTab } from './TouchTab';
 import { PowerupsTab } from './PowerupsTab';
 import { MultiplayerTab } from './MultiplayerTab';
 import { FlashlightTab } from './FlashlightTab';
+import { HandsTab } from './HandsTab';
 import { AimingTab } from './AimingTab';
 
-type Tab = 'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'sounds' | 'looks' | 'touch' | 'multiplayer' | 'flashlight' | 'aiming';
+type Tab = 'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'hands' | 'sounds' | 'looks' | 'touch' | 'multiplayer' | 'flashlight' | 'aiming';
 
 /** A number box that keeps its text while typing and saves on Enter or leaving it. */
 export function NumBox({
@@ -188,6 +189,7 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
           { value: 'enemies', label: 'Enemies' },
           { value: 'powerups', label: 'Power-ups' },
           { value: 'player', label: 'Player' },
+          { value: 'hands', label: 'Hands' },
           { value: 'flashlight', label: 'Flashlight' },
           { value: 'aiming', label: 'Aiming' },
           { value: 'sounds', label: 'Sounds' },
@@ -617,6 +619,7 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
         </div>
       )}
       {tab === 'powerups' && <PowerupsTab settings={settings} />}
+      {tab === 'hands' && <HandsTab settings={settings} />}
       {tab === 'sounds' && <SoundsTab settings={settings} />}
       {tab === 'looks' && <LooksTab settings={settings} />}
       {tab === 'touch' && <TouchTab settings={settings} />}

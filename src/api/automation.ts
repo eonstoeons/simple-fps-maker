@@ -49,6 +49,7 @@ import { paintCells, cellIndex, updateCells } from '../project/ops';
 import type { AmmoType, CellPos, Difficulty, Environment, Floor, GameSettings, HazardKind, Level, Lift, LightFx, Project, ThingType } from '../project/types';
 import { copyArea, pasteArea } from '../project/clip';
 import { HAZARDS, POWERS } from '../project/powers';
+import { GLOVES, HAND_FINISHES, HAND_SIZE_LIMITS, SKINS, SLEEVES, normalizeHands, rgbToHex, type HandSettings } from '../project/hands';
 import { currentAngle, type WaterPatch } from '../project/water';
 import { clipboard } from '../editor/clipboard';
 import { PLACEABLE, type WeaponId } from '../project/things';
@@ -69,6 +70,9 @@ function needFloor(): Floor {
 
 export const automation = {
   /**
+   * 11: the player's hands (handLooks, setHands; settings.hands: skin, gloves, sleeves, size, left-handed);
+   *    a lava, acid or slime floor texture hurts by itself (setHazard(cells, null) makes it harmless);
+   *    floors that hurt hurt enemies too (settings.hazardEnemies).
    * 10: water (setWater, getWater; play.state().water: wading, swimming, breath), docs/SFM_API.md.
    * 9: dialogue and narration: speakers, dialogues, lines, choices, flags, people to talk to (docs/SFM_API.md).
    * 8: the Animation studio (window.studio, docs/STUDIO_API.md); addSheet and setLook; an enemy's own
@@ -82,7 +86,7 @@ export const automation = {
    * 4: enemies, keys, switches and exits; game settings and difficulty; pixel art.
    * 3: weapons and pickups (placeThing), jumping, shooting. 2: maps have floors.
    */
-  version: 10,
+  version: 11,
 
   // --- reading
   /** A copy of the open project (changes to it do nothing). */
@@ -289,7 +293,10 @@ export const automation = {
     automation.select(cells);
     return commands.setSelectionSecret(on);
   },
-  /** Make floors hurt: 'slime', 'acid' or 'lava' (null: stop). `texture` also paints the matching floor. */
+  /**
+   * Make floors hurt: 'slime', 'acid' or 'lava' (null: stop). `texture` also paints the matching
+   * floor. A floor painted with the lava, acid or slime texture hurts by itself; null makes it harmless.
+   */
   setHazard(cells: CellPos[], kind: HazardKind | null, texture = true): boolean {
     automation.select(cells);
     return commands.setSelectionHazard(kind, texture);
@@ -398,10 +405,47 @@ export const automation = {
   /** Change game settings, e.g. setGameSettings({ enemies: { zombie: { health: 10 } } }). Missing parts stay as they are. */
   setGameSettings(
     patch: DeepPartial<
-      Pick<GameSettings, 'difficulty' | 'weapons' | 'enemies' | 'player' | 'powerups' | 'hazards' | 'barrels' | 'multiplayer' | 'flashlight' | 'aim'>
+      Pick<
+        GameSettings,
+        'difficulty' | 'weapons' | 'enemies' | 'player' | 'powerups' | 'hazards' | 'hazardEnemies' | 'hands' | 'barrels' | 'multiplayer' | 'flashlight' | 'aim'
+      >
     >,
   ): void {
-    store.updateGameSettings('Change game settings', (s) => merge(s, patch));
+    store.updateGameSettings('Change game settings', (s) => {
+      const out = merge(s, patch);
+      return { ...out, hands: normalizeHands(out.hands), hazardEnemies: out.hazardEnemies !== false };
+    });
+  },
+  /**
+   * The looks the player's hands can have in first person: skins (people of every skin tone,
+   * machines, creatures), gloves and sleeves, by id. Any '#rrggbb' colour works as a skin or sleeve too.
+   */
+  handLooks() {
+    return {
+      skins: SKINS.map((s) => ({ id: s.id, name: s.name, group: s.group, finish: s.finish, color: rgbToHex(s.color) })),
+      gloves: GLOVES.map((g) => ({ id: g.id, name: g.name, fingerless: !!g.fingerless })),
+      sleeves: SLEEVES.map((s) => ({ id: s.id, name: s.name, color: rgbToHex(s.color) })),
+      finishes: [...HAND_FINISHES],
+      size: [...HAND_SIZE_LIMITS],
+      current: clone(needProject().settings.hands),
+    };
+  },
+  /**
+   * The player's hands: setHands({ skin: 'skin7', gloves: 'tactical', sleeve: 'black' }), a robot
+   * setHands({ skin: 'steel', sleeve: 'armor' }), any colour setHands({ skin: '#3a8f5c', finish: 'skin' }),
+   * size (60–140 %) and left: true for left-handed. Missing parts stay as they are. Returns the result.
+   */
+  setHands(patch: Partial<HandSettings>): HandSettings {
+    const cur = needProject().settings.hands;
+    if (patch.skin !== undefined && !/^#[0-9a-f]{6}$/i.test(patch.skin) && !SKINS.some((s) => s.id === patch.skin))
+      throw new Error(`"${patch.skin}" is not a skin. Use one from sfm.handLooks().skins, or a colour like "#a0785a".`);
+    if (patch.gloves !== undefined && !GLOVES.some((g) => g.id === patch.gloves))
+      throw new Error(`"${patch.gloves}" is not a kind of glove. Use one of: ${GLOVES.map((g) => g.id).join(', ')}.`);
+    if (patch.sleeve !== undefined && !/^#[0-9a-f]{6}$/i.test(patch.sleeve) && !SLEEVES.some((s) => s.id === patch.sleeve))
+      throw new Error(`"${patch.sleeve}" is not a sleeve. Use one of: ${SLEEVES.map((s) => s.id).join(', ')}, or a colour like "#334455".`);
+    const hands = normalizeHands({ ...cur, ...patch });
+    store.updateGameSettings('Change the hands', (s) => ({ ...s, hands }));
+    return clone(hands);
   },
   /** The project's own pictures (pixel art). */
   art() {

@@ -12,6 +12,7 @@
  */
 import { NO_FLOOR, SPAN_PIT, SPAN_ROOF, SPAN_SKY, SPAN_UNDERSIDE, bandAt, type Space } from '../project/space';
 import { DEFAULT_TEXTURES } from '../project/defaults';
+import { floorHazard } from '../project/powers';
 import { FLOOR_SPACING, HEIGHT_STEPS_PER_WALL, OPEN, SKY, type Cell, type Level, type LightFx } from '../project/types';
 
 /** World units per height step. */
@@ -34,7 +35,7 @@ export function lightFxCode(cell: Cell | null, x: number, y: number, floorSurfac
   if (!cell || cell.kind !== 'floor') return 0;
   let kind = cell.lightFx ? FX_KIND[cell.lightFx] : 0;
   let flow = 0;
-  if (floorSurface && cell.hazard) {
+  if (floorSurface && floorHazard(cell)) {
     flow = FX_FLOW;
     if (!kind) kind = FX_GLOW;
   }
@@ -206,7 +207,7 @@ export function buildMapMesh(space: Space, layerOf: LayerOf, out = new MeshBuild
           if (roof) tex = fCell.kind === 'floor' && fCell.ceiling !== SKY ? fCell.ceiling : fCell.wall;
           else tex = fCell.floor === OPEN ? fCell.wall : fCell.floor;
           // Lava glows in the dark; acid and slime a little.
-          const hazard = !roof && fCell.kind === 'floor' && fCell.hazard;
+          const hazard = !roof && floorHazard(fCell);
           const lit = hazard ? Math.max(light, hazard === 'lava' ? 1.15 : 0.8) : light;
           out.flat(x, z, bottom * UNIT, layerOf(tex), lit, outdoor, scaleOf(tex), roof ? 0 : lightFxCode(fCell, x, z, true));
         }

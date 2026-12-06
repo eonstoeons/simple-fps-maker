@@ -8,6 +8,8 @@ import { GAME_SOUNDS, LOOKS, pickAnimation, type LookInfo, type SoundId } from '
 import { thingInfo } from '../../project/things';
 import type { AssetMeta, GameSettings, ThingType } from '../../project/types';
 import { WEAPON_FRAMES } from '../../assets/builtin';
+import type { HandSettings } from '../../project/hands';
+import { useHandPicture } from '../handPictures';
 import { store, useEditor } from '../store';
 import { ArtThumb } from './ArtThumb';
 import { SpriteThumb } from './SpriteThumb';
@@ -77,13 +79,17 @@ export function SoundsTab({ settings }: { settings: GameSettings }) {
   );
 }
 
-/** The built-in picture of something a look replaces. */
-function BuiltinLook({ look }: { look: LookInfo }) {
+/** The built-in picture of something a look replaces (a weapon in hand with the project's hands). */
+function BuiltinLook({ look, hands }: { look: LookInfo; hands: HandSettings }) {
   if (look.id.startsWith('hand_')) {
     const frame = WEAPON_FRAMES[look.id.slice(5) as keyof typeof WEAPON_FRAMES]?.idle;
-    return frame ? <img className="gs-look-hand" src={frame.url} alt="" /> : null;
+    return frame ? <HandLook url={frame.url} hands={hands} /> : null;
   }
   return <SpriteThumb id={thingInfo(look.id as ThingType).sprite} size={32} />;
+}
+
+function HandLook({ url, hands }: { url: string; hands: HandSettings }) {
+  return <img className="gs-look-hand" src={useHandPicture(url, hands)} alt="" />;
 }
 
 function lookNote(look: LookInfo, a: AssetMeta | undefined): string {
@@ -118,7 +124,7 @@ export function LooksTab({ settings }: { settings: GameSettings }) {
             return (
               <div key={l.id} className="gs-media-row" data-testid={`gs-look-row-${l.id}`}>
                 <span className="gs-look-thumb">
-                  <BuiltinLook look={l} />
+                  <BuiltinLook look={l} hands={settings.hands} />
                 </span>
                 <span className="gs-media-name">{l.name}</span>
                 <select

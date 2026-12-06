@@ -397,6 +397,8 @@ export interface Enemy {
   /** Multiplayer: the player it is after, and when it looks for the nearest one again (game time). */
   foe?: Target | null;
   foeCheck?: number;
+  /** Seconds until a floor (or water) that hurts hurts it again. */
+  burnIn?: number;
 }
 
 /** What an enemy needs from the game around it. */

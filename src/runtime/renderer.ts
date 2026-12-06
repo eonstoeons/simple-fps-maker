@@ -384,6 +384,8 @@ export interface OverlayItem {
   y: number;
   w: number;
   h: number;
+  /** Drawn mirrored left to right (a left-handed player). */
+  flip?: boolean;
 }
 
 export interface Camera {
@@ -846,8 +848,9 @@ export class Renderer {
       const tex = this.overlayTex.get(it.id);
       if (!tex) continue;
       // Picture pixels → screen pixels (origin top-left) → clip space.
-      const x0 = w / 2 + (it.x - o.base.w / 2) * scale;
-      const x1 = x0 + it.w * scale;
+      let x0 = w / 2 + (it.x - o.base.w / 2) * scale;
+      let x1 = x0 + it.w * scale;
+      if (it.flip) [x0, x1] = [x1, x0];
       const y0 = h - (o.base.h - it.y) * scale;
       const y1 = y0 + it.h * scale;
       gl.bindTexture(gl.TEXTURE_2D, tex);

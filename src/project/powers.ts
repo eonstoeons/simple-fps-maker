@@ -3,7 +3,7 @@
  * the numbers a creator can change in Game settings. The game (src/runtime)
  * reads the settings; the Game settings window shows the fields listed here.
  */
-import type { BarrelSettings, HazardKind, PowerId, PowerSettings, ThingType } from './types';
+import type { BarrelSettings, Cell, HazardKind, PowerId, PowerSettings, ThingType } from './types';
 
 export interface PowerField {
   key: keyof PowerSettings;
@@ -215,6 +215,18 @@ export const HAZARDS: readonly HazardInfo[] = [
 ];
 
 export const DEFAULT_HAZARDS: Record<HazardKind, number> = { slime: 5, acid: 10, lava: 20 };
+
+/** Floor textures that hurt by themselves: painting lava makes lava. */
+export const HAZARD_TEXTURES: Readonly<Record<string, HazardKind>> = Object.fromEntries(HAZARDS.map((h) => [h.texture, h.id]));
+
+/**
+ * What hurts on a floor cell: its own setting, else what its floor texture is (lava, acid,
+ * slime), unless it is set to 'none'. Null for walls and harmless floors.
+ */
+export function floorHazard(c: Cell | null | undefined): HazardKind | null {
+  if (!c || c.kind !== 'floor' || c.hazard === 'none') return null;
+  return c.hazard ?? HAZARD_TEXTURES[c.floor] ?? null;
+}
 export const HAZARD_LIMIT: readonly [number, number] = [0, 200];
 
 export const DEFAULT_BARRELS: BarrelSettings = { health: 20, damage: 80, radius: 2.5 };

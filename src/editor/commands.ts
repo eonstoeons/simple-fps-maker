@@ -18,7 +18,7 @@ import {
   type Rect,
   type ThingType,
 } from '../project/types';
-import { HAZARDS } from '../project/powers';
+import { HAZARDS, HAZARD_TEXTURES } from '../project/powers';
 import { patchWater, type WaterPatch } from '../project/water';
 import { copyArea, pasteArea } from '../project/clip';
 import { clipboard } from './clipboard';
@@ -385,7 +385,11 @@ export const commands = {
       }),
     );
   },
-  /** Make the selected floors hurt (slime, acid, lava), or stop them (null). `texture`: also give them the matching floor texture. */
+  /**
+   * Make the selected floors hurt (slime, acid, lava), or stop them (null). `texture`: also
+   * give them the matching floor texture. A lava, acid or slime texture hurts by itself, so
+   * stopping such a floor marks it 'none' (harmless, it keeps its look).
+   */
   setSelectionHazard(kind: HazardKind | null, texture = true): boolean {
     const { selection } = s();
     const tex = kind ? HAZARDS.find((h) => h.id === kind)?.texture : undefined;
@@ -393,6 +397,7 @@ export const commands = {
       updateCells(l, selection.cells, (c) => {
         if (c.kind !== 'floor') return c;
         if (!kind) {
+          if (HAZARD_TEXTURES[c.floor]) return c.hazard === 'none' ? c : { ...c, hazard: 'none' };
           if (!c.hazard) return c;
           const { hazard: _h, ...rest } = c;
           return rest;

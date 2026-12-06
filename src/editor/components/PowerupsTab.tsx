@@ -9,6 +9,7 @@ import type { BarrelSettings, GameSettings, PowerSettings } from '../../project/
 import { getTexture } from '../../assets/builtin';
 import { store } from '../store';
 import { NumBox } from './GameSettingsDialog';
+import { Toggle } from './controls';
 import { SpriteThumb } from './SpriteThumb';
 
 export function PowerupsTab({ settings }: { settings: GameSettings }) {
@@ -60,7 +61,10 @@ export function PowerupsTab({ settings }: { settings: GameSettings }) {
       </button>
 
       <h3 className="gs-sub">Floors that hurt</h3>
-      <p className="muted">Damage each second to whoever stands on them (before armor). Make a floor hurt in its cell settings: Special, Floor hurts.</p>
+      <p className="muted">
+        Damage each second to whoever stands on them (before armor). Lava, acid and slime floor textures hurt by themselves; any other floor can be made to hurt
+        in its cell settings (Special, Floor hurts), and a lava floor can be made harmless there.
+      </p>
       <div className="gs-grid">
         {HAZARDS.map((h) => (
           <label key={h.id} className="gs-field" data-tip={h.hint}>
@@ -78,6 +82,14 @@ export function PowerupsTab({ settings }: { settings: GameSettings }) {
             />
           </label>
         ))}
+      </div>
+      <div className="gs-toggles">
+        <Toggle
+          checked={settings.hazardEnemies}
+          label="Enemies get hurt too"
+          testId="gs-hazard-enemies"
+          onChange={(v) => update(`Enemies hurt by floors: ${v ? 'on' : 'off'}`, (s) => ({ ...s, hazardEnemies: v }))}
+        />
       </div>
       <button className="mini-btn" onClick={() => update('Reset floors that hurt', (s) => ({ ...s, hazards: { ...DEFAULT_HAZARDS } }))}>
         <RotateCcw size={13} /> Reset

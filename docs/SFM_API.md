@@ -1,11 +1,12 @@
 # window.sfm reference
 
-`window.sfm` is Simple FPS Maker's scripting API (version 10). Scripts, tests and
+`window.sfm` is Simple FPS Maker's scripting API (version 11). Scripts, tests and
 AI helpers use it in the browser console or through a browser driver such as
 Playwright. Every change it makes goes through the editor's own commands, so
 **Ctrl+Z** undoes it.
 
-This page covers dialogue and narration (version 9) and water (version 10). The rest of the
+This page covers dialogue and narration (version 9), water (version 10), and the player's
+hands and floors that hurt (version 11). The rest of the
 API (rooms, objects, game settings, play-testing) is in
 [MAP_SCRIPTING.md](MAP_SCRIPTING.md), and the Animation studio's API is in
 [STUDIO_API.md](STUDIO_API.md).
@@ -243,4 +244,42 @@ your Downloads folder.
 
 Enemies: Hellhounds, Stalkers and Bloaters swim after the player; the others
 wade but stay out of deep water. Rockets and fireballs slow down under water.
+
+## Hands and floors that hurt (version 11)
+
+### The player's hands
+
+The hands holding every weapon in first person can have any skin: people of
+every skin tone, machines, creatures, or a colour of your own. Gloves, sleeves,
+size on screen and left-handed are set the same way.
+
+```js
+sfm.handLooks();   // { skins, gloves, sleeves, finishes, size: [60, 140], current }
+sfm.setHands({ skin: 'skin7', gloves: 'tactical', sleeve: 'black' });   // returns the hands now
+sfm.setHands({ skin: 'steel', gloves: 'none', sleeve: 'armor' });       // a robot
+sfm.setHands({ skin: '#5aa0c8', finish: 'skin' });                      // a blue alien, own colour
+sfm.setHands({ size: 85, left: true });                                 // smaller, left-handed
+```
+
+| Field | Values |
+| --- | --- |
+| `skin` | People `skin1` (very light) to `skin9` (deep); machines `steel`, `gunmetal`, `chrome`, `brass`, `android`; creatures `alien_green`, `alien_grey`, `alien_blue`, `alien_violet`, `undead`, `demon`, `orc`, `lizard`, `stone`, `shadow`, `ice`; or a colour `'#rrggbb'` |
+| `finish` | How an own colour is shaded: `'skin'`, `'metal'` or `'matte'` |
+| `gloves` | `'none'`, `'fingerless'` (fingertips stay bare), `'military'`, `'tactical'`, `'leather'`, `'work'`, `'scifi'`, `'gauntlet'` |
+| `sleeve` | `'olive'`, `'black'`, `'navy'`, `'desert'`, `'grey'`, `'white'`, `'red'`, `'brown'`, `'armor'`, `'bare'` (bare arms in the skin colour), or `'#rrggbb'` |
+| `size` | The weapon and hands on screen, 60 to 140 percent (100: as drawn) |
+| `left` | `true`: left-handed (every weapon is held the other way round) |
+
+An unknown skin, glove or sleeve throws an error that lists the right names. They
+are kept in `gameSettings().hands` and go into exported games.
+
+### Floors that hurt
+
+A floor painted with the `floor_lava`, `floor_acid` or `floor_slime` texture
+hurts by itself; `setHazard` is only needed to make another floor hurt.
+`setHazard(cells, null)` on a lava floor keeps the texture and makes it harmless
+(the cell's `hazard` is then `'none'`).
+
+Enemies standing on a floor that hurts, or in water that hurts, take the same
+damage every second. `setGameSettings({ hazardEnemies: false })` turns that off.
 

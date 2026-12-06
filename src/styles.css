@@ -6563,6 +6563,55 @@ body.sfm-player {
   outline: 2px solid var(--accent-2);
   outline-offset: 1px;
 }
+/* Game settings → Hands. */
+.hands-preview {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  margin: 6px 0 4px;
+  border-radius: 6px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  image-rendering: pixelated;
+}
+.hands-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 4px 0;
+}
+.hands-row-name {
+  width: 84px;
+  flex: none;
+  font-size: 12px;
+  opacity: 0.8;
+}
+.hands-choices {
+  gap: 6px;
+}
+.hands-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 4px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.hands-choice .swatch {
+  width: 20px;
+  height: 20px;
+  cursor: inherit;
+}
+.hands-choice.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
 .dlg-line.dragging {
   opacity: 0.45;
 }

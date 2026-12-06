@@ -13,6 +13,7 @@
  */
 import type { MapModes, MultiplayerSettings } from './multiplayer';
 import type { FlashlightSettings } from './flashlight';
+import type { HandSettings } from './hands';
 import type { AimSettings, WeaponAim } from './aiming';
 import type { Campaign, Episode } from './campaign';
 import type { ExportSettings } from './exporting';
@@ -160,8 +161,11 @@ export interface Cell {
   lift?: Lift;
   /** A secret area: finding it is counted on the score screen. Joined secret cells count as one. */
   secret?: boolean;
-  /** The floor hurts (floor cells only). */
-  hazard?: HazardKind;
+  /**
+   * The floor hurts (floor cells only). When absent, a lava, acid or slime floor texture
+   * hurts by itself (see floorHazard); 'none' makes such a floor harmless.
+   */
+  hazard?: HazardKind | 'none';
   /** Water over the floor (floor cells only, not doors, windows or lifts). */
   water?: Water;
   /** The cell's light flickers, pulses, strobes or burns like fire. */
@@ -535,6 +539,10 @@ export interface GameSettings {
   powerups: Record<PowerId, PowerSettings>;
   /** Damage per second from each kind of floor that hurts. */
   hazards: Record<HazardKind, number>;
+  /** Floors (and water) that hurt hurt enemies standing in them too. */
+  hazardEnemies: boolean;
+  /** The player's hands in first person: skin, gloves, sleeves, size, left-handed. */
+  hands: HandSettings;
   barrels: BarrelSettings;
   /** Advanced mode: multiplayer (deathmatch, team deathmatch, co-op, horde, bots, online play). */
   multiplayer: MultiplayerSettings;
@@ -551,7 +559,20 @@ export interface GameSettings {
 /** The parts of the game settings edited in the Game settings window. */
 export type GameRules = Pick<
   GameSettings,
-  'difficulty' | 'weapons' | 'enemies' | 'player' | 'sounds' | 'looks' | 'powerups' | 'hazards' | 'barrels' | 'multiplayer' | 'flashlight' | 'aim'
+  | 'difficulty'
+  | 'weapons'
+  | 'enemies'
+  | 'player'
+  | 'sounds'
+  | 'looks'
+  | 'powerups'
+  | 'hazards'
+  | 'hazardEnemies'
+  | 'hands'
+  | 'barrels'
+  | 'multiplayer'
+  | 'flashlight'
+  | 'aim'
 >;
 
 export interface Project {

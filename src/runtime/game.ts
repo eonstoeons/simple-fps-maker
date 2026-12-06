@@ -27,7 +27,7 @@ import {
 } from '../project/rules';
 import { SPAN_ROOF, SPAN_SKY, bandAt, buildSpace, columnIndex, spanAt, standHeight, type Space } from '../project/space';
 import { WEAPON_IDS, angleDir, isEnemy, isItem, isMarker, isPower, thingInfo, type WeaponId } from '../project/things';
-import { POWERS, powerInfo, powerOfThing } from '../project/powers';
+import { POWERS, floorHazard, powerInfo, powerOfThing } from '../project/powers';
 import { isScope, type AimStyle } from '../project/aiming';
 import { callLift, collectLifts, liftAt, stepLifts, type LiftState } from './lifts';
 import {
@@ -1107,7 +1107,7 @@ export class Game {
     const [images, enemies, weapons, fighters] = await Promise.all([
       loadGameImages(used),
       loadEnemyImages(enemyIds),
-      loadWeaponImages(),
+      loadWeaponImages(options.settings?.hands),
       colors.length ? loadFighterImages(colors) : Promise.resolve([]),
     ]);
     const own = options.images ?? [];
@@ -1966,6 +1966,7 @@ export class Game {
         this.brain.update(e, dt);
         // Anything that did not walk this step still falls (off a ledge, after a leap, when killed in the air).
         if (!this.enemyMoved) this.settleEnemy(e, dt);
+        this.enemyFloor(e, dt);
       }
     }
     // Switches, doors and the exit.
@@ -2464,10 +2465,7 @@ export class Game {
     }
     // A floor that hurts: only when standing on it (not jumping over it). Water that burns: while in it.
     const cell = under?.cell;
-    const floorHz =
-      under && cell && cell.kind === 'floor' && cell.hazard && p.onGround && !liftAt(this.lifts, under.f, Math.floor(p.x), Math.floor(p.y))
-        ? cell.hazard
-        : null;
+    const floorHz = under && p.onGround && !liftAt(this.lifts, under.f, Math.floor(p.x), Math.floor(p.y)) ? floorHazard(cell) : null;
     const waterHz = this.wetNow?.water.hazard ?? null;
     const hz = floorHz ?? waterHz;
     if (hz) {
@@ -4265,9 +4263,9 @@ export class Game {
       const look = SHOT_LOOKS[r.kind ?? 'rocket'];
       const frame = look.frames > 1 ? `${look.tex}${Math.floor(this.time * 12) % look.frames}` : look.tex;
       const tex = this.renderer.hasLayer(frame) ? frame : 'fx_rocket';
-      // Arrows and bolts point the way they fly across the screen.
-      const flip = (r.kind === 'arrow' || r.kind === 'quarrel') && Math.sin(Math.atan2(r.vy, r.vx) - this.player.yaw) < 0;
-      this.billboard(r.x, r.y, r.z * UNIT - look.size / 2, look.size, tex, look.light, flip);
+      // Arrows and bolts are a shaft pointing the way they fly (seen from behind, the fletching).
+      if ((r.kind === 'arrow' || r.kind === 'quarrel') && this.renderer.hasLayer(tex)) this.shaft(r, look.size, tex, look.light);
+      else this.billboard(r.x, r.y, r.z * UNIT - look.size / 2, look.size, tex, look.light);
     }
     for (const f of this.fireballs)
       if (f.rocket) this.billboard(f.x, f.y, f.z * UNIT - 0.18, 0.36, 'fx_rocket', 2.4);
@@ -4581,6 +4579,62 @@ export class Game {
     );
   }
 
+  /**
+   * An arrow or a crossbow bolt in flight: two crossed planes along the way it flies, both
+   * carrying its side-on picture (tail at the left, tip at the right), so it points where it
+   * goes from every side: across the screen side-on, and away from the player tail-first.
+   */
+  private shaft(r: Rocket, size: number, texture: string, light: number): void {
+    // Mesh space: x east, y up (world units), z south.
+    let dx = r.vx;
+    let dy = r.vz * UNIT;
+    let dz = r.vy;
+    const len = Math.hypot(dx, dy, dz);
+    if (len < 1e-6) {
+      this.billboard(r.x, r.y, r.z * UNIT - size / 2, size, texture, light);
+      return;
+    }
+    dx /= len;
+    dy /= len;
+    dz /= len;
+    // Across the flight, level with the ground (up × d), then the second plane at right angles to both.
+    let ax = dz;
+    let az = -dx;
+    const al = Math.hypot(ax, az);
+    if (al < 1e-4) {
+      ax = 1;
+      az = 0;
+    } else {
+      ax /= al;
+      az /= al;
+    }
+    const bx = dy * az;
+    const by = dz * ax - dx * az;
+    const bz = -dy * ax;
+    const h = size / 2;
+    const cx = r.x;
+    const cy = r.z * UNIT;
+    const cz = r.y;
+    const layer = this.renderer.layerOf(texture);
+    const outdoor = this.outdoorAt(r.x, r.y, r.z + 1);
+    for (const [wx, wy, wz] of [
+      [ax, 0, az],
+      [bx, by, bz],
+    ]) {
+      this.dynamic.quad(
+        [
+          [cx - dx * h + wx * h, cy - dy * h + wy * h, cz - dz * h + wz * h, 0, 0],
+          [cx + dx * h + wx * h, cy + dy * h + wy * h, cz + dz * h + wz * h, 1, 0],
+          [cx + dx * h - wx * h, cy + dy * h - wy * h, cz + dz * h - wz * h, 1, 1],
+          [cx - dx * h - wx * h, cy - dy * h - wy * h, cz - dz * h - wz * h, 0, 1],
+        ],
+        layer,
+        light,
+        outdoor,
+      );
+    }
+  }
+
   /** A switch or button: a plate on the wall it hangs on, a little in front of it. */
   private switchPlate(s: SwitchState): void {
     const w = 0.5;
@@ -4762,8 +4816,19 @@ export class Game {
     );
   }
 
-  /** The weapon picture for this frame, moved by walking, switching and reloading. */
+  /** The weapon picture for this frame, moved by walking, switching and reloading; mirrored for a left-handed player. */
   private weaponOverlay(): OverlayItem[] | null {
+    const items = this.weaponPicture();
+    if (!items || !this.settings.hands?.left) return items;
+    return items.map((it) => ({ ...it, x: VIEW_BASE.w - it.x - it.w, flip: true }));
+  }
+
+  /** How big the weapon and hands are on screen (Game settings, Hands). */
+  private handScale(): number {
+    return (this.settings.hands?.size ?? 100) / 100;
+  }
+
+  private weaponPicture(): OverlayItem[] | null {
     this.viewFrame = null;
     if (this.dead) return null;
     // Through a scope the weapon is out of sight.
@@ -4778,12 +4843,14 @@ export class Game {
     if (!frames) return null;
     let name = 'idle';
     const def = this.defs[this.weapon];
-    // Weapons with their own reload pictures (crossbows) show them instead of dipping out of sight.
-    const reloadFrames = !!frames.reload1;
+    // Weapons with their own reload pictures (reload1, reload2, …) play them over the reload time instead of dipping out of sight.
+    let reloadCount = 0;
+    while (frames[`reload${reloadCount + 1}`]) reloadCount++;
+    const reloadFrames = reloadCount > 0;
     const reloadT = this.reloadLeft > 0 && def.reload > 0 ? 1 - this.reloadLeft / def.reload : -1;
     if (this.anim) name = this.anim.frames[this.anim.i][0];
     else if (this.drawing) name = this.drawn < 0.55 ? 'draw1' : 'draw2';
-    else if (reloadT >= 0 && reloadFrames) name = reloadT < 0.5 ? 'reload1' : 'reload2';
+    else if (reloadT >= 0 && reloadFrames) name = `reload${Math.min(reloadCount, Math.floor(reloadT * reloadCount) + 1)}`;
     else if (this.weapon === 'minigun' && this.spin > 0 && this.spin < 1) name = Math.floor(this.time * 24) % 2 ? 'fire2' : 'idle';
     // Aiming: the weapon's aim picture, or the weapon moved towards the middle.
     const aimE = this.aimEase();
@@ -4795,6 +4862,14 @@ export class Game {
     const steady = 1 - aimE * 0.8;
     let dx = Math.sin(b.phase) * 9 * b.amount * steady;
     let dy = Math.abs(Math.cos(b.phase)) * 7 * b.amount * steady + this.lowered * 300;
+    // Standing still, the hands breathe a little; running, they carry the weapon lower and to the side.
+    const rest = Math.max(0, 1 - b.amount * 3) * steady;
+    dx += Math.sin(this.time * 1.25) * 1.8 * rest;
+    dy += (1 + Math.sin(this.time * 2.5)) * 1.6 * rest;
+    if (this.controls.run && !this.anim && reloadT < 0 && !this.drawing) {
+      dx -= 14 * b.amount;
+      dy += 20 * b.amount;
+    }
     if (!aimPic && aimE > 0) dx += (VIEW_BASE.w / 2 - (f.x + f.w / 2)) * aimE * (this.settings.aim.centre / 100);
     if (reloadT >= 0) {
       const dip = reloadFrames || def.archery?.draw ? 36 : 190;
@@ -4817,7 +4892,7 @@ export class Game {
       return [{ id: this.viewFrame, x: f.x + dx, y: f.y + dy, w: f.w, h: f.h }];
     }
     // Shrink towards the bottom centre of the screen, where the arms come in.
-    const k = def.viewScale ?? 1;
+    const k = (def.viewScale ?? 1) * this.handScale();
     return [{ id: this.viewFrame, x: bw / 2 + (f.x - bw / 2) * k + dx, y: bh - (bh - f.y) * k + dy, w: f.w * k, h: f.h * k }];
   }
 
@@ -4856,7 +4931,7 @@ export class Game {
     const bw = VIEW_BASE.w;
     const bh = VIEW_BASE.h;
     // As big as fits in the lower middle of the screen, keeping its shape.
-    const k = Math.min((bw * 0.4) / w, (bh * 0.5) / h) * (def.viewScale ?? 1);
+    const k = Math.min((bw * 0.4) / w, (bh * 0.5) / h) * (def.viewScale ?? 1) * this.handScale();
     this.viewFrame = `own/${tex}`;
     return [{ id: this.viewFrame, x: bw / 2 - (w * k) / 2 + dx, y: bh - h * k + dy, w: w * k, h: h * k }];
   }
@@ -5058,7 +5133,7 @@ export class Game {
     for (let y = 0; y < floor.height; y++)
       for (let x = 0; x < floor.width; x++) {
         const c = floor.cells[y * floor.width + x];
-        if (c.kind !== 'floor' || c.hazard || c.window || c.door) continue;
+        if (c.kind !== 'floor' || floorHazard(c) || c.window || c.door) continue;
         const z = standHeight(this.space, floorIndex, x + 0.5, y + 0.5);
         if (!Number.isFinite(z)) continue;
         cells.push({ x: x + 0.5, y: y + 0.5, z });
@@ -5419,17 +5494,33 @@ export class Game {
     }
   }
 
+  /** Lava, acid and slime hurt enemies standing (or swimming) in them too, once a second. */
+  private enemyFloor(e: Enemy, dt: number): void {
+    if (e.mode === 'dead') return;
+    const under = e.onGround ? this.cellUnder(e.x, e.y, e.z) : null;
+    const hz = floorHazard(under?.cell) ?? (this.hasWater ? (waterIn(this.space, e.x, e.y, e.z)?.water.hazard ?? null) : null);
+    if (!hz) {
+      e.burnIn = undefined;
+      return;
+    }
+    e.burnIn = (e.burnIn ?? HAZARD_EVERY * 0.5) - dt;
+    if (e.burnIn > 0) return;
+    e.burnIn += HAZARD_EVERY;
+    const amount = this.settings.hazards[hz];
+    if (amount > 0 && this.settings.hazardEnemies) this.hurtEnemy(e, amount, null);
+  }
+
   /** A bot's floor: hazards and teleporters. */
   private fighterFloor(f: Fighter, dt: number): void {
     const p = f.p;
     const under = this.cellUnder(p.x, p.y, p.z);
-    const cell = under?.cell;
-    if (cell && cell.kind === 'floor' && cell.hazard && p.onGround) {
+    const hz = floorHazard(under?.cell);
+    if (hz && p.onGround) {
       // Hurts once a second while standing in it (respawnIn is not needed while alive).
       f.respawnIn -= dt;
       if (f.respawnIn <= 0) {
         f.respawnIn = HAZARD_EVERY;
-        this.hurtFighter(f, this.settings.hazards[cell.hazard], null, `fell into the ${cell.hazard}`);
+        this.hurtFighter(f, this.settings.hazards[hz], null, `fell into the ${hz}`);
       }
     }
     for (const t of this.teleporters)

@@ -2,7 +2,7 @@
 
 This guide is for scripts and coding agents (such as Codex) that build maps for
 Simple FPS Maker. Everything goes through `window.sfm`, the app's automation API
-(version 10). It uses the same commands and undo history as the mouse. So a script
+(version 11). It uses the same commands and undo history as the mouse. So a script
 cannot make a map the editor can't, and the owner can undo, edit and play
 whatever it builds.
 
@@ -104,7 +104,7 @@ Every call works on the map and floor being edited. "Cells" means a list of
 | --- | --- |
 | `setLift(cells, { to, wait, speed, touch })` | Cells become a lift. It rests at the cells' floor height and goes to `to` (steps). `wait` seconds at the far end (default 3), `speed` steps per second (16), `touch: true` goes when stepped on (otherwise E or a linked switch). Joined lift cells with the same settings move together. `null` stops it being a lift |
 | `setSecret(cells, on)` | A secret area, counted on the score screen when the player steps in |
-| `setHazard(cells, 'slime' \| 'acid' \| 'lava' \| null)` | Floors that hurt every second. Also paints the matching floor texture (pass `false` as a third argument to keep the texture) |
+| `setHazard(cells, 'slime' \| 'acid' \| 'lava' \| null)` | Floors that hurt every second. Also paints the matching floor texture (pass `false` as a third argument to keep the texture). A lava, acid or slime texture hurts by itself; `null` on one makes it harmless. Enemies on it are hurt too (`setGameSettings({ hazardEnemies: false })` stops that) |
 | `setLightEffect(cells, 'flicker' \| 'pulse' \| 'strobe' \| 'fire' \| null)` | Light that changes. Neighbouring cells move together |
 | `setWater(area, { depth, colour, current, hazard, sink })` (version 10) | Water: `'shallow'` to wade, `'deep'` to swim, or steps. It digs the floor down so the top is where the floor was; `null` drains it. `getWater(x, y)` reads it. See [SFM_API.md](SFM_API.md#water-version-10) |
 | `copyArea({ x, y, w, h })` or `copyArea(cells)` | Copy cells and the objects in them |
@@ -177,6 +177,11 @@ sfm.setGameSettings({
 sfm.powerUps(); // every power-up: its object type, what its settings mean, and their values
 sfm.hazards();  // slime, acid and lava with their damage
 ```
+
+The player's hands (version 11): `sfm.setHands({ skin: 'skin7', gloves: 'tactical', sleeve: 'black' })`,
+a robot `sfm.setHands({ skin: 'steel' })`, any colour `sfm.setHands({ skin: '#5aa0c8' })`,
+`size` (60–140 %) and `left: true`. `sfm.handLooks()` lists every skin, glove and sleeve. See
+[SFM_API.md](SFM_API.md#hands-and-floors-that-hurt-version-11).
 
 A power-up's `seconds` of 0 means "until the end of the map".
 

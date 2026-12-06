@@ -13,6 +13,7 @@ import type { Layers, Selection, View } from '../types';
 import type { TextureCache } from './textureCache';
 import { WADE_DEPTH } from '../../project/types';
 import { WATER_LOOKS } from '../../project/water';
+import { floorHazard } from '../../project/powers';
 
 export interface Ghost {
   /** Dashed outline of the shape being drawn. */
@@ -231,7 +232,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, p: DrawParams): void {
       if (c.window) drawWindow(ctx, p, c, x, y, px, py, z);
       else if (c.door) drawDoor(ctx, p, c, x, y, px, py, z);
       else if (!layers.ceilings && z >= 12 && !c.lift) drawStairArrow(ctx, cellAt, c, x, y, px, py, z);
-      if (c.lift || c.secret || c.hazard || c.lightFx) drawSpecial(ctx, c, px, py, z, layers.ceilings);
+      if (c.lift || c.secret || floorHazard(c) || c.lightFx) drawSpecial(ctx, c, px, py, z, layers.ceilings);
       if (layers.heights && z >= 16) {
         const text = layers.ceilings ? String(c.ceilingHeight) : String(c.floorHeight);
         ctx.fillStyle = 'rgba(0,0,0,0.65)';
@@ -379,11 +380,12 @@ function drawSpecial(ctx: CanvasRenderingContext2D, c: Cell, px: number, py: num
       ctx.textBaseline = 'top';
     }
   }
-  if (c.hazard && !ceilings) {
+  const hazard = floorHazard(c);
+  if (hazard && !ceilings) {
     const h = Math.max(5, z * 0.22);
     const x0 = px + 3;
     const y0 = py + z - 3;
-    ctx.fillStyle = c.hazard === 'lava' ? '#ff7a1a' : c.hazard === 'acid' ? '#c8ff2a' : '#6fd04a';
+    ctx.fillStyle = hazard === 'lava' ? '#ff7a1a' : hazard === 'acid' ? '#c8ff2a' : '#6fd04a';
     ctx.strokeStyle = 'rgba(0,0,0,0.8)';
     ctx.lineWidth = 1;
     ctx.beginPath();

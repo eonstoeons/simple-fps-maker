@@ -9,6 +9,7 @@ import { isLookId, isSoundId } from './media';
 import { BARREL_LIMITS, DEFAULT_BARRELS, DEFAULT_HAZARDS, DEFAULT_POWERS, HAZARD_LIMIT, POWERS } from './powers';
 import { DEFAULT_MULTIPLAYER, normalizeMultiplayer } from './multiplayer';
 import { DEFAULT_FLASHLIGHT, normalizeFlashlight } from './flashlight';
+import { DEFAULT_HANDS, normalizeHands } from './hands';
 import { DEFAULT_AIM, defaultWeaponAim, normalizeAim, normalizeWeaponAim } from './aiming';
 import type {
   AmmoType,
@@ -443,6 +444,8 @@ export function defaultRules(): GameRules {
     looks: {},
     powerups: DEFAULT_POWERS,
     hazards: DEFAULT_HAZARDS,
+    hazardEnemies: true,
+    hands: DEFAULT_HANDS,
     barrels: DEFAULT_BARRELS,
     multiplayer: DEFAULT_MULTIPLAYER,
     flashlight: DEFAULT_FLASHLIGHT,
@@ -545,6 +548,8 @@ export function normalizeRules(raw: Record<string, unknown>): GameRules {
     looks,
     powerups,
     hazards,
+    hazardEnemies: raw.hazardEnemies !== false,
+    hands: normalizeHands(raw.hands),
     barrels,
     multiplayer: normalizeMultiplayer(raw.multiplayer),
     flashlight: normalizeFlashlight(raw.flashlight),

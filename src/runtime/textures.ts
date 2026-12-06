@@ -1,6 +1,7 @@
 /** Loads the pictures the game needs: built-in textures, sprites, enemies and weapon pictures. */
 import { BUILTIN_SPRITES, BUILTIN_TEXTURES, WEAPON_FRAMES, enemySheetUrl } from '../assets/builtin';
 import type { EnemyId } from '../project/types';
+import { DEFAULT_HANDS, handColors, paintHands, type HandSettings } from '../project/hands';
 import { ENEMY_SHEETS } from './enemies';
 import { TEX_SIZE } from './renderer';
 
@@ -99,10 +100,26 @@ export async function loadEnemyImages(ids: Iterable<EnemyId>): Promise<GameImage
   return out;
 }
 
-/** First-person weapon pictures, keyed "pistol/fire1". */
-export async function loadWeaponImages(): Promise<GameImage[]> {
+/** First-person weapon pictures, keyed "pistol/fire1", with the hands coloured as `hands` asks. */
+export async function loadWeaponImages(hands: HandSettings = DEFAULT_HANDS): Promise<GameImage[]> {
+  const colors = handColors(hands);
   const jobs: Promise<GameImage | null>[] = [];
   for (const [weapon, frames] of Object.entries(WEAPON_FRAMES))
-    for (const [frame, f] of Object.entries(frames)) jobs.push(loadImage(f.url).then((img) => (img ? { id: `${weapon}/${frame}`, source: img } : null)));
+    for (const [frame, f] of Object.entries(frames))
+      jobs.push(loadImage(f.url).then((img) => (img ? { id: `${weapon}/${frame}`, source: colourHands(img, colors) } : null)));
   return (await Promise.all(jobs)).filter((x): x is GameImage => x !== null);
+}
+
+/** A weapon picture with its grey, coded hand pixels coloured (see project/hands.ts); the picture itself when it has none. */
+export function colourHands(img: HTMLImageElement, colors: Uint8ClampedArray[]): HTMLImageElement | HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth || img.width;
+  c.height = img.naturalHeight || img.height;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  if (!g || !c.width || !c.height) return img;
+  g.drawImage(img, 0, 0);
+  const data = g.getImageData(0, 0, c.width, c.height);
+  if (!paintHands(data.data, colors)) return img;
+  g.putImageData(data, 0, 0);
+  return c;
 }

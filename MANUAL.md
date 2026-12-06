@@ -144,6 +144,8 @@ With nothing selected, the right panel sets the map's **sky** (Sunny, Cloudy, Du
 - **Theme packs:** the buttons under the search box show only one kind of place: Classic, Industrial, Military, Sci-fi, Horror, Urban, Nature and so on. **All** shows everything again. The same buttons are on the Decorations tab.
 - **Search** finds things by name or by kind: "metal", "hospital", "scifi", "wood".
 - **Recently used:** the last textures and decorations you picked sit in a row at the top, so you can go back to them in one click.
+
+![Theme packs: only the sci-fi walls](docs/manual/images/library-packs.jpg)
 - **Draw one** opens the pixel art maker; **From a picture** turns any picture into a texture.
 - **Asset Library:** your own pictures, sprites, sprite sheets (animated enemies) and sounds. You can record sounds with the microphone, and copy pictures and sounds from your other projects.
 - **Game settings → Sounds** replaces the game's sounds (shots, doors, pickups…) with your own; **Looks** gives enemies and weapons your own pictures.
@@ -167,6 +169,12 @@ Click an enemy, weapon or object in its tab, then click open floor to place it (
 - **Decorations:** 56 props in theme packs. Lamps, emergency lights, work lights, light pillars, candelabras, braziers, reactor cores and searchlights **light up what is round them** in their own colour.
 - **Power-ups:** their own tab. See the next chapter.
 
+![The Weapons tab: guns, bows and crossbows](docs/manual/images/weapons-tab.jpg)
+
+![The new enemies in the game: Stalker, Heavy gunner, Hellhound and Bloater, lit by the flashlight](docs/manual/images/game-enemies.jpg)
+
+![A recharge station and a health station on a wall](docs/manual/images/game-stations.jpg)
+
 Select something to change it in the **Properties** panel:
 
 ![Properties of a selected enemy](docs/manual/images/properties.jpg)
@@ -175,10 +183,14 @@ An enemy can have its own health, damage and speed, wait in ambush, appear only 
 
 ### Bows and crossbows
 
+![A longbow at full draw](docs/manual/images/game-bow.jpg)
+
 - **Bows:** hold the fire button to draw, let go to shoot. The longer you draw (up to the bow's draw time), the harder, faster and straighter the arrow flies. A bar under the crosshair shows the draw. After each shot the next arrow is put on the string by itself.
 - **Crossbows:** press fire to shoot a bolt; then the crossbow is wound and loaded again (it shows this). The **Repeating crossbow** shoots eight bolts before it needs loading.
 - Arrows and bolts **fly and drop** (they are not instant), stop at walls, can **go through** enemies (the Longbow, Compound bow, Crossbow, Medieval and Hunting crossbows go through one; the Fantasy bow, Heavy and Fantasy crossbows through two), hit harder on the **head**, and sometimes land a **critical hit**. Arrows and bolts that hit a wall or the floor can often be **picked up again**.
 - Bows use **arrows** and crossbows use **bolts**: there are no other kinds of arrow.
+
+![Arrow settings for the longbow](docs/manual/images/archery-settings.jpg)
 - **Game settings → Weapons → Arrows… / Bolts…** changes each one: draw time (0 makes a bow shoot at once), how weak a quick shot is (100 = always full damage), how fast and how much they drop, how much they wander, head-shot and critical-hit damage, how many enemies they go through, and how often they can be picked up again.
 
 ---
@@ -262,6 +274,13 @@ Open them from the right panel (with nothing selected) → **Difficulty, weapons
 - **Power-ups:** how long each power-up lasts and how strong it is; how much slime, acid and lava hurt; how strong barrels are.
 - **Player:** starting ammunition, **walking and running speed**, and **head bob** (how much the view rises and falls with each step; 0 turns it off).
 - **Sounds** and **Looks:** your own sounds and pictures for the game.
+
+![Game settings → Aiming](docs/manual/images/aiming-settings.jpg)
+
+![Looking through the sniper rifle's scope](docs/manual/images/game-scope.jpg)
+
+![Game settings → Flashlight](docs/manual/images/flashlight-settings.jpg)
+
 - **Phone controls:** see [Phone controls](#15-phone-controls).
 - **Multiplayer:** the **Advanced mode** switch and the rules of each mode. See [Multiplayer](#20-multiplayer-advanced-mode).
 

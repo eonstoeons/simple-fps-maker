@@ -479,3 +479,85 @@ test('manual pictures: multiplayer (Advanced mode)', async ({ page }) => {
   await shot(page, 'mp-scores');
   await page.keyboard.up('Tab');
 });
+
+test('manual pictures: bows and crossbows, aiming, the flashlight, new enemies, theme packs', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Relay Armory', 'empty');
+    sfm.createRoom(2, 2, 22, 12, { roomHeight: 32 });
+    sfm.placePlayerStart(4, 8, 0);
+    for (const [i, w] of (['longbow', 'recurve', 'crossbow', 'repeater', 'sniper', 'grenade'] as const).entries()) sfm.placeThing(6 + i * 2, 4, `weapon_${w}`);
+    for (const [i, e] of (['alien', 'gunner', 'hound', 'bloater'] as const).entries()) {
+      const id = sfm.placeThing(16 + (i % 2) * 3, 6 + Math.floor(i / 2) * 4, `enemy_${e}`, { angle: 180 })!;
+      sfm.setThingProps(id, { ambush: true });
+    }
+    sfm.placeThing(14, 12, 'decoration', { props: { art: 'deco_brazier' } });
+    sfm.placeThing(3, 3, 'charger', { angle: 270 });
+    sfm.placeThing(5, 3, 'medic_station', { angle: 270 });
+    sfm.setGameSettings({ aim: { mode: 'hold' } });
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  // The weapons tab in its three groups, and the theme packs on the walls tab.
+  await openTab(page, 'weapons');
+  await shot(page, 'weapons-tab');
+  await openTab(page, 'walls');
+  await page.getByTestId('tex-pack-scifi').click();
+  await shot(page, 'library-packs');
+  await page.getByTestId('tex-pack-all').click();
+  // Game settings: arrows and bolts, aiming, the flashlight.
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.sfm.setTool('select'));
+  await page.getByTestId('open-game-settings').click();
+  await page.getByTestId('game-settings-tabs').getByText('Weapons', { exact: true }).click();
+  await page.getByTestId('gs-weapon-longbow-more').click();
+  await page.getByTestId('gs-archery-longbow').scrollIntoViewIfNeeded();
+  await shot(page, 'archery-settings', page.getByTestId('game-settings'));
+  await page.getByTestId('game-settings-tabs').getByText('Aiming', { exact: true }).click();
+  await shot(page, 'aiming-settings', page.getByTestId('game-settings'));
+  await page.getByTestId('game-settings-tabs').getByText('Flashlight', { exact: true }).click();
+  await shot(page, 'flashlight-settings', page.getByTestId('game-settings'));
+  await page.getByTestId('game-settings-done').click();
+
+  // In the game: a bow at full draw, the sniper scope, the flashlight, the new enemies.
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect(page.getByTestId('play-view')).toBeVisible();
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.holdTime(true);
+    p.give('longbow');
+    p.simulate({ weapon: 'longbow' }, 0.8);
+    p.teleport(8.5, 8.5);
+    p.face(0);
+    p.simulate({ fire: true }, 1.4);
+  });
+  await shot(page, 'game-bow');
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.simulate({}, 0.3);
+    p.give('sniper');
+    p.simulate({ weapon: 'sniper' }, 0.8);
+    p.simulate({ aim: true }, 0.4);
+  });
+  await shot(page, 'game-scope');
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.simulate({}, 0.4);
+    p.give('crossbow');
+    p.simulate({ weapon: 'crossbow' }, 0.8);
+    p.teleport(11.5, 9.5);
+    p.face(0);
+    p.flashlight();
+    p.simulate({}, 0.1);
+  });
+  await shot(page, 'game-enemies');
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.teleport(4.5, 4.4);
+    p.face(270, -0.1);
+    p.simulate({}, 0.1);
+  });
+  await shot(page, 'game-stations');
+});

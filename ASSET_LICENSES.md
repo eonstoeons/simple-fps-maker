@@ -108,6 +108,9 @@ under the MIT License and can be used in exported games.
 | `sprites/fx_puff0-3.png`, `fx_boom0-5.png`, `fx_rocket.png` | bullet puffs, explosion, rocket in flight |
 | `sprites/ammo_*.png`, `key_*.png` | bullets, shells and rockets boxes; the red, blue and yellow keys |
 | `sprites/wall_switch_on/off.png`, `wall_button_on/off.png` | the wall switch and the button |
+| `sprites/pickup_battery.png`, `pickup_vial.png`, `pickup_medkit.png`, `pickup_helmet.png` | the flashlight battery, the health vial, the big medkit and the helmet (0.8) |
+| `sprites/ammo_heavy.png`, `ammo_grenades.png`, `ammo_cells.png` | a box of heavy rounds, a crate of grenades and a case of glowing energy cells (0.8) |
+| `sprites/wall_charger_off/on.png`, `wall_medic_off/on.png` | the flashlight charging station and the health station, spent and charged (0.8) |
 | `sprites/floor_exit.png` | the level exit pad |
 | `sprites/fx_fireball0-1.png`, `fx_blood0-2.png`, `fx_ichor0-2.png` | the demon's fireball, blood and the skitter's ichor (drawn from seeded noise) |
 | `sprites/enemy_*.png` | the library pictures of the five enemies |
@@ -137,32 +140,78 @@ original SVG drawn for this project.
 
 ## Decorations (src/assets/builtin/sprites/deco_*.png)
 
-All 19 props are **original**. Each was built from simple shapes by our script
-`tools/art/models.py` (cylinders, boxes and bent tubes, with our own materials), rendered
-in Blender, then turned into 64 × 64 pixel art by `tools/art/sprites.py`. No downloaded
-models, asset libraries, reference images or AI generation. MIT, like the rest.
+All 56 props are **original**. Each was built from simple shapes by our script
+`tools/art/models.py` (cylinders, boxes, spheres, tori and bent tubes, with our own
+materials), rendered in Blender, then turned into 64 × 64 pixel art by
+`tools/art/sprites.py`. No downloaded models, asset libraries, reference images or AI
+generation. MIT, like the rest.
 
-| ID | Name | Solid when placed |
-| --- | --- | --- |
-| deco_barrel | Barrel | yes |
-| deco_barrel_toxic | Toxic barrel | yes |
-| deco_crate | Wooden crate | yes |
-| deco_crates | Stacked crates | yes |
-| deco_lamp | Floor lamp | yes |
-| deco_street_light | Street light | yes |
-| deco_plant | Potted plant | yes |
-| deco_tree | Dead tree | yes |
-| deco_rock | Boulder | yes |
-| deco_chair | Office chair | yes |
-| deco_table | Table | yes |
-| deco_cabinet | Filing cabinet | yes |
-| deco_desk | Computer desk | yes |
-| deco_trash | Trash can | yes |
-| deco_cone | Traffic cone | yes |
-| deco_sandbags | Sandbags | yes |
-| deco_gurney | Gurney | yes |
-| deco_pillar | Pillar | yes |
-| deco_bones | Pile of bones | no |
+The 37 added in 0.8 are eight props each for the industrial, military, sci-fi and horror
+packs, plus five lights. Glass, frost and liquid (the cryo pod, the specimen tank, the medicine cabinet)
+are our own see-through materials; light parts (lamps, flames, screens, glowing cores) are
+emissive. The stencil marks are made-up shapes, not real text or logos. `sprites.py` writes
+each prop's `units` (the world size of the picture), `solid`, `packs`, `tags` (search words)
+and, for props that give off light, `glow` (colour, radius in map cells, strength) into
+`sprites.json`.
+
+| ID | Name | Solid when placed | Units | Packs | Glow |
+| --- | --- | --- | --- | --- | --- |
+| deco_barrel | Barrel | yes | 1 | industrial, classic |  |
+| deco_barrel_toxic | Toxic barrel | yes | 1 | industrial, classic |  |
+| deco_crate | Wooden crate | yes | 1 | industrial, military, classic |  |
+| deco_crates | Stacked crates | yes | 1 | industrial, military, classic |  |
+| deco_lamp | Floor lamp | yes | 1 | urban, horror | #ffd08a, 3 cells, 0.8 |
+| deco_street_light | Street light | yes | 1 | urban | #ffcc78, 4 cells, 1 |
+| deco_plant | Potted plant | yes | 1 | urban |  |
+| deco_tree | Dead tree | yes | 1 | nature |  |
+| deco_rock | Boulder | yes | 1 | nature |  |
+| deco_chair | Office chair | yes | 1 | urban |  |
+| deco_table | Table | yes | 1 | urban, horror |  |
+| deco_cabinet | Filing cabinet | yes | 1 | urban |  |
+| deco_desk | Computer desk | yes | 1 | urban |  |
+| deco_trash | Trash can | yes | 1 | urban |  |
+| deco_cone | Traffic cone | yes | 1 | urban |  |
+| deco_sandbags | Sandbags | yes | 1 | military |  |
+| deco_gurney | Gurney | yes | 1 | horror |  |
+| deco_pillar | Pillar | yes | 1 | classic |  |
+| deco_bones | Pile of bones | no | 1 | horror, classic |  |
+| deco_generator | Diesel generator | yes | 1 | industrial |  |
+| deco_pipes | Pipes and valves | yes | 1 | industrial |  |
+| deco_gas_tanks | Gas cylinders | yes | 1 | industrial |  |
+| deco_workbench | Workbench | yes | 1 | industrial |  |
+| deco_oil_drum | Oil drum | yes | 1 | industrial, urban |  |
+| deco_electric_cabinet | Electrical cabinet | yes | 1 | industrial |  |
+| deco_tool_cart | Tool chest | yes | 1 | industrial |  |
+| deco_pallet_boxes | Pallet of boxes | yes | 1 | industrial, urban |  |
+| deco_weapon_rack | Weapon rack | yes | 1 | military |  |
+| deco_ammo_crates | Ammo crates | yes | 1 | military |  |
+| deco_radio_set | Field radio | yes | 1 | military |  |
+| deco_army_cot | Army cot | yes | 1 | military |  |
+| deco_hedgehog | Tank trap | yes | 1 | military |  |
+| deco_searchlight | Searchlight | yes | 1 | military | #e6f0ff, 4 cells, 1 |
+| deco_jerry_cans | Jerry cans | no | 0.5 | military, industrial |  |
+| deco_footlocker | Footlocker | yes | 1 | military |  |
+| deco_cryo_pod | Cryo pod | yes | 1 | scifi |  |
+| deco_reactor_core | Reactor core | yes | 1 | scifi | #50d0ff, 4 cells, 1.2 |
+| deco_holo_terminal | Hologram console | yes | 1 | scifi |  |
+| deco_server_rack | Server rack | yes | 1 | scifi |  |
+| deco_specimen_tank | Specimen tank | yes | 1 | scifi, horror |  |
+| deco_energy_pylon | Energy pylon | yes | 1 | scifi | #80a8ff, 3 cells, 0.8 |
+| deco_alien_pod | Alien egg | yes | 1 | scifi, horror |  |
+| deco_cargo_container | Cargo case | yes | 1 | scifi |  |
+| deco_hospital_bed | Hospital bed | yes | 1 | horror |  |
+| deco_wheelchair | Wheelchair | yes | 1 | horror |  |
+| deco_iv_stand | IV drip stand | no | 1 | horror |  |
+| deco_body_bag | Body bag | no | 1 | horror, military |  |
+| deco_medicine_cabinet | Medicine cabinet | yes | 1 | horror |  |
+| deco_operating_table | Operating table | yes | 1 | horror |  |
+| deco_rusty_cage | Rusty cage | yes | 1 | horror, classic |  |
+| deco_broken_doll | Broken doll | no | 0.5 | horror |  |
+| deco_emergency_light | Emergency beacon | no | 1 | industrial, military, scifi | #ff2a14, 3 cells, 1 |
+| deco_work_light | Work light | yes | 1 | industrial, military | #fff0cc, 5 cells, 1.4 |
+| deco_light_pillar | Light pillar | yes | 1 | scifi | #66dcff, 4 cells, 1 |
+| deco_candelabra | Candelabra | no | 1 | horror, classic | #ffa850, 3 cells, 0.7 |
+| deco_brazier | Brazier | yes | 1 | classic, horror | #ff8030, 4 cells, 1.2 |
 
 ## Documents, artifacts and terminals (src/assets/builtin/sprites/doc_*.png, artifact_*.png, terminal_console.png, wall_terminal.png)
 

@@ -237,7 +237,7 @@ export const LOOKS: readonly LookInfo[] = [
     id: `hand_${w}` as LookId,
     name: WEAPON_NAMES[w],
     group: 'Weapons in hand' as const,
-    animations: ['idle', 'fire'],
+    animations: ['idle', 'fire', 'reload'],
   })),
   ...(
     [
@@ -310,7 +310,7 @@ export const isLookId = (v: string): v is LookId => LOOK_ID_SET.has(v);
 // ---------------------------------------------------------------- sprite sheets
 
 /** The animation names the editor offers; creators can also type their own. */
-export const ANIMATION_NAMES = ['idle', 'walk', 'attack', 'pain', 'death', 'fire'] as const;
+export const ANIMATION_NAMES = ['idle', 'walk', 'attack', 'pain', 'death', 'fire', 'reload'] as const;
 
 export interface SheetAnimation {
   name: string;
@@ -327,7 +327,7 @@ export interface SpriteSheet {
   animations: SheetAnimation[];
 }
 
-export const SHEET_LIMITS = { maxImage: 4096, maxFrame: 512, minFrame: 4, maxFrames: 256, maxAnimations: 12, fps: [1, 30] as const };
+export const SHEET_LIMITS = { maxImage: 4096, maxFrame: 512, minFrame: 4, maxFrames: 256, maxAnimations: 40, fps: [1, 30] as const };
 
 /** Columns and rows of whole frames in a sheet. */
 export function sheetGrid(width: number, height: number, sheet: Pick<SpriteSheet, 'frameW' | 'frameH'>): { cols: number; rows: number; count: number } {

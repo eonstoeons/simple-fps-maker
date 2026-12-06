@@ -119,6 +119,14 @@ const BOOM_TIME = 0.6;
 const BLOOD_TIME = 0.36;
 const FIRE_TIME = 0.4;
 const FIREBALL_SPEED = 8;
+/** For each side an enemy is seen from (0 front … 4 back), the views of its own sprite sheet to use, best first. */
+const VIEW_FALLBACK: readonly (readonly string[])[] = [
+  ['front'],
+  ['front-side', 'side', 'front'],
+  ['side', 'front-side', 'back-side', 'front'],
+  ['back-side', 'side', 'back', 'front'],
+  ['back', 'back-side', 'front'],
+];
 /** Built-in pictures that give off light: colour, reach and strength. */
 const GLOWS = new Map(
   BUILTIN_SPRITES.filter((s) => s.glow).map((s) => [s.id, { rgb: hexToRgb(s.glow!.color), radius: s.glow!.radius, strength: s.glow!.strength }]),
@@ -4090,18 +4098,45 @@ export class Game {
     return this.ownImages.has(id) ? id : assetId;
   }
 
+  /**
+   * Like ownFrame, for an enemy seen from one side (`view` 0 its front … 4 its back). A sheet can
+   * have an animation for each view: "walk" (front), "walk-front-side", "walk-side",
+   * "walk-back-side", "walk-back". Side views are drawn facing right and mirrored when the enemy
+   * faces the other way (`otherSide`). A missing view falls back to the nearest one drawn.
+   */
+  private ownViewFrame(assetId: string, names: readonly string[], view: number, otherSide: boolean, t: number, once = false): { tex: string | null; flip: boolean } {
+    const sheet = this.sheets[assetId];
+    if (!sheet) return { tex: this.ownImages.has(assetId) ? assetId : null, flip: false };
+    const order = VIEW_FALLBACK[view] ?? VIEW_FALLBACK[0];
+    for (const base of names)
+      for (const v of order) {
+        const name = v === 'front' ? base : `${base}-${v}`;
+        const anim = sheet.animations.find((a) => a.name === name && a.frames.length);
+        if (!anim) continue;
+        const id = frameId(assetId, frameAt(once ? { ...anim, loop: false } : anim, t));
+        return { tex: this.ownImages.has(id) ? id : assetId, flip: otherSide && v !== 'front' && v !== 'back' };
+      }
+    return { tex: this.ownFrame(assetId, names, t, once), flip: false };
+  }
+
   private drawEnemy(e: Enemy): void {
     const own = this.lookOf(`enemy_${e.def.id}`);
     if (own) {
-      let tex: string | null;
-      if (e.mode === 'dead') tex = this.ownFrame(own, ['death', 'pain'], e.modeTime, true);
-      else if (e.mode === 'pain') tex = this.ownFrame(own, ['pain', 'idle', 'walk'], e.modeTime, true);
-      else if (e.mode === 'attack') tex = this.ownFrame(own, ['attack', 'idle', 'walk'], e.modeTime, true);
-      else if (e.mode === 'chase' && e.walk > 0) tex = this.ownFrame(own, ['walk', 'idle'], this.time);
-      else tex = this.ownFrame(own, ['idle', 'walk'], this.time);
+      // Which side of the enemy the player sees: 0 its front … 4 its back; the other half is mirrored.
+      const toViewer = Math.atan2(this.player.y - e.y, this.player.x - e.x);
+      let rel = (e.yaw - toViewer) % (Math.PI * 2);
+      if (rel > Math.PI) rel -= Math.PI * 2;
+      if (rel < -Math.PI) rel += Math.PI * 2;
+      const view = Math.min(4, Math.round(Math.abs(rel) / (Math.PI / 4)));
+      let f: { tex: string | null; flip: boolean };
+      if (e.mode === 'dead') f = this.ownViewFrame(own, ['death', 'pain'], view, rel > 0, e.modeTime, true);
+      else if (e.mode === 'pain') f = this.ownViewFrame(own, ['pain', 'idle', 'walk'], view, rel > 0, e.modeTime, true);
+      else if (e.mode === 'attack') f = this.ownViewFrame(own, ['attack', 'idle', 'walk'], view, rel > 0, e.modeTime, true);
+      else if (e.mode === 'chase' && e.walk > 0) f = this.ownViewFrame(own, ['walk', 'idle'], view, rel > 0, this.time);
+      else f = this.ownViewFrame(own, ['idle', 'walk'], view, rel > 0, this.time);
       const light = Math.min(1.6, this.lightAt(e.x, e.y, e.z));
-      this.drawnLooks.set(e.id, tex ?? own);
-      this.billboard(e.x, e.y, e.z * UNIT, ENEMY_SHEETS[e.def.id].size, tex ?? own, light);
+      this.drawnLooks.set(e.id, f.tex ?? own);
+      this.billboard(e.x, e.y, e.z * UNIT, ENEMY_SHEETS[e.def.id].size, f.tex ?? own, light, f.flip);
       return;
     }
     const p = this.player;
@@ -4381,7 +4416,14 @@ export class Game {
   private ownWeaponOverlay(assetId: string): OverlayItem[] {
     const sheet = this.sheets[assetId];
     let tex: string = assetId;
-    if (sheet) {
+    const def = this.defs[this.weapon];
+    const reloadAnim = sheet && this.reloadLeft > 0 && def.reload > 0 ? sheet.animations.find((a) => a.name === 'reload' && a.frames.length) : undefined;
+    if (sheet && reloadAnim) {
+      // A reload animation is spread over the weapon's reload time.
+      const progress = 1 - this.reloadLeft / def.reload;
+      const id = frameId(assetId, reloadAnim.frames[Math.min(reloadAnim.frames.length - 1, Math.floor(progress * reloadAnim.frames.length))]);
+      if (this.ownImages.has(id)) tex = id;
+    } else if (sheet) {
       const fire = this.anim ? sheet.animations.find((a) => a.name === 'fire' && a.frames.length) : null;
       if (fire && this.anim) {
         // Spread the fire animation over the weapon's own firing time.
@@ -4394,8 +4436,7 @@ export class Game {
     const b = this.bob;
     let dx = Math.sin(b.phase) * 9 * b.amount;
     let dy = Math.abs(Math.cos(b.phase)) * 7 * b.amount + this.lowered * 300;
-    const def = this.defs[this.weapon];
-    if (this.reloadLeft > 0 && def.reload > 0) {
+    if (this.reloadLeft > 0 && def.reload > 0 && !reloadAnim) {
       const t = 1 - this.reloadLeft / def.reload;
       dy += Math.sin(t * Math.PI) * 190;
       dx += Math.sin(t * Math.PI) * 30;

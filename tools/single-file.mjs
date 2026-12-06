@@ -1,6 +1,8 @@
 // Turns the Vite build in dist/ into ONE self-contained HTML file:
 //   release/Simple FPS Maker.html
-// With --ship it is also copied to the user's Downloads folder.
+// With --ship it is also copied to the user's Downloads folder and to the top of
+// the repository ("Simple FPS Maker.html", which the owner asked to keep current
+// on GitHub: commit it with each round).
 //
 // Pictures and fonts are already inlined by Vite (assetsInlineLimit), so only
 // the script and the stylesheet are pulled in here. Replacer functions are
@@ -56,4 +58,6 @@ if (process.argv.includes('--ship')) {
   const target = join(homedir(), 'Downloads', 'Simple FPS Maker.html');
   copyFileSync(outFile, target);
   console.log(`single-file: copied to ${target}`);
+  copyFileSync(outFile, 'Simple FPS Maker.html');
+  console.log('single-file: copied to Simple FPS Maker.html at the top of the repository (commit it)');
 }

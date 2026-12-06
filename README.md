@@ -26,6 +26,8 @@ Earlier versions are in `docs/spec-history/`.
 | [Simple-FPS-Maker-Manual.html](https://github.com/eonstoeons/simple-fps-maker/releases/latest/download/Simple-FPS-Maker-Manual.html) | The user manual with its pictures, in one file you can read offline |
 | [simple-fps-maker.zip](https://github.com/eonstoeons/simple-fps-maker/releases/latest/download/simple-fps-maker.zip) | Every file of the project (source code, art, tools, documents) plus the HTML file |
 
+The same app file is also at the top of this repository: [Simple FPS Maker.html](Simple%20FPS%20Maker.html)
+(GitHub shows it as code; use the **Download raw file** button). It is updated with every version.
 Older versions are on the [Releases](https://github.com/eonstoeons/simple-fps-maker/releases) page.
 On a phone, copy the HTML file to the phone and open it in Chrome.
 
@@ -116,7 +118,7 @@ for the weapon and pickup models).
 npm install
 npm run dev          # editor at http://localhost:5190 with live reload
 npm run build        # typecheck, build to dist/, then release/Simple FPS Maker.html
-npm run ship         # build, then copy the single file to Downloads
+npm run ship         # build, then copy the single file to Downloads and to the top of the repository
 npm run release      # build, then make release/Simple-FPS-Maker.html and release/simple-fps-maker.zip
 npm test             # unit tests (Vitest)
 npm run test:e2e     # browser tests (Playwright + Chrome) against the built app

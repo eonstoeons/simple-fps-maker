@@ -5587,3 +5587,12 @@ body.sfm-player {
   gap: 8px 20px;
   margin: 4px 0 6px;
 }
+
+/* The flashlight (0.9): its state and battery next to health and armor, and its phone button. */
+.play-stat.torch { gap: 6px; color: #9aa3ad; }
+.play-stat.torch.on { color: #ffe9a8; }
+.play-stat.torch.low .play-battery > span { background: #e0533f; }
+.play-battery { display: inline-block; width: 46px; height: 8px; border-radius: 3px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
+.play-battery > span { display: block; height: 100%; background: #ffd36a; transition: width 0.25s linear; }
+.play-battery.charging > span { background: #6ad2ff; }
+.touch-btn.light.on { background: rgba(255, 220, 120, 0.42); color: #fff6d0; box-shadow: 0 0 14px rgba(255, 220, 120, 0.55); }

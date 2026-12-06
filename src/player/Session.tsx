@@ -11,6 +11,8 @@ import {
   CloudRain,
   FastForward,
   Flag,
+  Flashlight,
+  FlashlightOff,
   FolderOpen,
   Gauge,
   Hand,
@@ -47,6 +49,9 @@ import { coarsePointer, prefs, setPrefs, usePrefs, type ControlScheme } from './
 import { SequencePlayer } from './SequencePlayer';
 import { TouchControls, TouchLayoutEditor, vibrate } from './TouchControls';
 
+/** The weapon slots, keys 1 to 9 and 0. */
+const SLOTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
 export function formatTime(seconds: number): string {
   const s = Math.round(seconds);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -80,6 +85,7 @@ const EMPTY_HUD: Hud = {
   powers: [],
   tint: null,
   boss: null,
+  torch: null,
 };
 
 const KEY_COLORS_CSS = { red: '#e0473c', blue: '#3f7fe8', yellow: '#e8c43c' } as const;
@@ -481,9 +487,10 @@ export function Session(props: SessionProps) {
       if (!g || g.paused || pausedRef.current) return;
       if (e.code === 'Space') e.preventDefault();
       if (e.repeat && !KEYS[e.code]) return;
-      const slot = /^Digit([1-6])$/.exec(e.code);
+      // Number keys pick a slot (0 is slot 10); pressing one again goes to the next weapon in it.
+      const slot = /^Digit([0-9])$/.exec(e.code);
       if (slot) {
-        g.selectWeapon(WEAPON_IDS[Number(slot[1]) - 1]);
+        g.selectSlot(Number(slot[1]) || 10);
         return;
       }
       switch (e.code) {
@@ -509,6 +516,9 @@ export function Session(props: SessionProps) {
           return;
         case 'KeyV':
           g.jump();
+          return;
+        case 'KeyF':
+          g.toggleFlashlight();
           return;
         case 'KeyR':
           g.reload();
@@ -688,6 +698,20 @@ export function Session(props: SessionProps) {
               <Shield size={18} strokeWidth={2.5} />
               <span data-testid="play-armor">{hud.armor}</span>
             </div>
+            {hud.torch && (hud.torch.on || hud.torch.battery !== null) && (
+              <div
+                className={`play-stat torch${hud.torch.on ? ' on' : ''}${hud.torch.battery !== null && hud.torch.battery < 0.15 ? ' low' : ''}`}
+                data-tip={hud.torch.charging ? 'Flashlight: charging' : `Flashlight: ${hud.torch.on ? 'on' : 'off'} (F)`}
+                data-testid="play-torch"
+              >
+                {hud.torch.on ? <Flashlight size={18} strokeWidth={2.4} /> : <FlashlightOff size={18} strokeWidth={2.4} />}
+                {hud.torch.battery !== null && (
+                  <span className={`play-battery${hud.torch.charging ? ' charging' : ''}`} data-testid="play-battery">
+                    <span style={{ width: `${hud.torch.battery * 100}%` }} />
+                  </span>
+                )}
+              </div>
+            )}
             {hud.keys.length > 0 && (
               <div className="play-keys" data-testid="play-keys">
                 {hud.keys.map((k) => (
@@ -698,21 +722,22 @@ export function Session(props: SessionProps) {
           </div>
           <div className="play-weapon-box">
             <div className="play-slots">
-              {WEAPON_IDS.map((w, i) => {
-                const has = hud.owned.includes(w);
+              {SLOTS.map((n) => {
+                const inSlot = WEAPON_IDS.filter((w) => WEAPONS[w].slot === n);
+                const has = inSlot.filter((w) => hud.owned.includes(w));
                 return (
                   <button
-                    key={w}
-                    className={`play-slot${has ? ' has' : ''}${hud.weapon === w ? ' on' : ''}`}
-                    data-testid={`play-slot-${w}`}
-                    aria-label={`${WEAPONS[w].name}${has ? '' : ' (not found yet)'}`}
-                    disabled={!has}
+                    key={n}
+                    className={`play-slot${has.length ? ' has' : ''}${inSlot.includes(hud.weapon) ? ' on' : ''}`}
+                    data-testid={`play-slot-${n % 10}`}
+                    aria-label={has.length ? has.map((w) => WEAPONS[w].name).join(', ') : `Slot ${n % 10} (nothing yet)`}
+                    disabled={!has.length}
                     onPointerDown={(e) => {
                       e.stopPropagation();
-                      gameRef.current?.selectWeapon(w);
+                      gameRef.current?.selectSlot(n);
                     }}
                   >
-                    {i + 1}
+                    {n % 10}
                   </button>
                 );
               })}
@@ -746,7 +771,7 @@ export function Session(props: SessionProps) {
               {message}
             </div>
           )}
-          {hint && !paused && !touch && !done && !held && <ControlsHint scheme={scheme} allowJump={allowJump} match={!!match} />}
+          {hint && !paused && !touch && !done && !held && <ControlsHint scheme={scheme} allowJump={allowJump} match={!!match} torch={!!hud.torch} />}
           <button className="play-pause-btn" aria-label="Pause" data-testid="play-pause" onClick={() => pause(true)}>
             <Pause size={18} />
           </button>
@@ -760,6 +785,7 @@ export function Session(props: SessionProps) {
               weapon={hud.weapon}
               onPause={() => pause(true)}
               onMap={() => setMapOpen((o) => !o)}
+              torch={hud.torch}
             />
           )}
           {done && (
@@ -1064,7 +1090,7 @@ export function Session(props: SessionProps) {
   );
 }
 
-function ControlsHint({ scheme, allowJump, match }: { scheme: ControlScheme; allowJump: boolean; match: boolean }) {
+function ControlsHint({ scheme, allowJump, match, torch }: { scheme: ControlScheme; allowJump: boolean; match: boolean; torch: boolean }) {
   const alt = scheme === 'alternative';
   return (
     <div className="play-hint" data-testid="play-hint">
@@ -1086,6 +1112,11 @@ function ControlsHint({ scheme, allowJump, match }: { scheme: ControlScheme; all
         </>
       )}{' '}
       · <kbd>R</kbd> reload · <kbd>1</kbd>–<kbd>6</kbd> weapons · <kbd>E</kbd> use ·{' '}
+      {torch && (
+        <>
+          <kbd>F</kbd> flashlight ·{' '}
+        </>
+      )}
       {match ? (
         <>
           <kbd>Tab</kbd> scores · <kbd>M</kbd> map · <kbd>Esc</kbd> menu

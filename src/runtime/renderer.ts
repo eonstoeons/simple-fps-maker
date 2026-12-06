@@ -104,8 +104,24 @@ in float vLight;
 in float vOutdoor;
 in vec3 vWorld;
 uniform vec3 uSkyLight;
+// The player's flashlight: colour × brightness (zero when off), where it shines from and to,
+// and its cone (cosine of the outer edge, cosine where it is full strength) and reach.
+uniform vec3 uTorchColor;
+uniform vec3 uTorchPos;
+uniform vec3 uTorchDir;
+uniform vec3 uTorchCone;
 out vec4 outColor;
 ${SHADE}
+vec3 torch(vec3 world) {
+  vec3 to = world - uTorchPos;
+  float dist = max(length(to), 0.001);
+  float c = dot(to / dist, uTorchDir);
+  float cone = smoothstep(uTorchCone.x, uTorchCone.y, c);
+  float reach = clamp(1.0 - dist / uTorchCone.z, 0.0, 1.0);
+  // A soft spill around the beam so the edge of the cone is not the only thing lit.
+  float spill = 0.12 * smoothstep(uTorchCone.x - 0.25, uTorchCone.x, c);
+  return uTorchColor * (cone + spill) * reach * reach;
+}
 void main() {
   vec4 t = texture(uTex, vec3(vUV, vLayer));
   if (t.a < 0.5) discard;
@@ -115,6 +131,7 @@ void main() {
   vec3 light = max(vec3(lit) * mix(vec3(1.0), uSkyLight, vOutdoor), vec3(uAmbient));
   // Muzzle flash: a quick warm light around the player.
   light += uFlash * clamp(1.0 - d * 0.16, 0.0, 1.0);
+  if (uTorchColor.r + uTorchColor.g + uTorchColor.b > 0.0) light += torch(vWorld);
   vec3 c = t.rgb * light * uTint * mix(vec3(1.0), vec3(1.12, 1.0, 0.8), clamp(uFlash, 0.0, 1.0));
   outColor = vec4(finish(c, vWorld), 1.0);
 }`;
@@ -252,7 +269,23 @@ in vec2 vUV;
 out vec4 outColor;
 void main() { outColor = texture(uImage, vUV * uScale); }`;
 
-const WORLD_UNIFORMS = ['uViewProj', 'uTex', 'uEye', 'uFogColor', 'uFogDensity', 'uAmbient', 'uTint', 'uDither', 'uFlash', 'uSkyLight', 'uTime'] as const;
+const WORLD_UNIFORMS = [
+  'uViewProj',
+  'uTex',
+  'uEye',
+  'uFogColor',
+  'uFogDensity',
+  'uAmbient',
+  'uTint',
+  'uDither',
+  'uFlash',
+  'uSkyLight',
+  'uTime',
+  'uTorchColor',
+  'uTorchPos',
+  'uTorchDir',
+  'uTorchCone',
+] as const;
 const SKY_UNIFORMS = [
   'uInvViewProj',
   'uTime',
@@ -339,6 +372,8 @@ export interface FrameInput {
   dynamic: MeshBuilder;
   /** Muzzle-flash light, 0 = none. */
   flash?: number;
+  /** The player's flashlight while it is on: colour × brightness, beam half-angle and edge (radians), reach (map units). */
+  torch?: { color: Vec3; angle: number; soft: number; range: number };
   /** The weapon in the player's hands. Its picture's bottom centre sits on the screen's bottom centre. */
   overlay?: { items: OverlayItem[]; light: number; base: { w: number; h: number } };
 }
@@ -488,6 +523,8 @@ export class Renderer {
   }
 
   layerOf = (id: string): number => this.layers.get(id) ?? 0;
+  /** Is there a picture with this id (built-in or the creator's)? */
+  hasLayer = (id: string): boolean => this.layers.has(id);
 
   /** Upload the screen pictures (weapon frames), each as its own texture. */
   setOverlayImages(images: { id: string; source: TexImageSource }[]): void {
@@ -579,6 +616,19 @@ export class Renderer {
     gl.uniform1f(u.uFlash, f.flash ?? 0);
     gl.uniform3fv(u.uSkyLight ?? null, skyLook(env.sky, !!f.rain).light);
     if (u.uTime) gl.uniform1f(u.uTime, f.time);
+    if (u.uTorchColor) {
+      const t = f.torch;
+      const { eye, yaw, pitch } = f.camera;
+      const dir = [Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch)];
+      gl.uniform3fv(u.uTorchColor, t ? t.color : [0, 0, 0]);
+      // Held a little below and to the right of the eye, like a torch in the hand.
+      const side = [-Math.sin(yaw), 0, Math.cos(yaw)];
+      gl.uniform3fv(u.uTorchPos, [eye[0] + side[0] * 0.12, eye[1] - 0.1, eye[2] + side[2] * 0.12]);
+      gl.uniform3fv(u.uTorchDir, dir);
+      const outer = t ? t.angle : 0.5;
+      const inner = Math.max(0.01, outer * (1 - (t?.soft ?? 0.4)));
+      gl.uniform3fv(u.uTorchCone, [Math.cos(outer), Math.cos(inner), t ? t.range : 1]);
+    }
   }
 
   render(f: FrameInput): void {

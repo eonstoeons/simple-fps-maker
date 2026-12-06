@@ -12,16 +12,40 @@ const tex = { wall: 'wall_concrete', floor: 'floor_concrete', ceiling: 'ceil_pan
 const on = (l: Level, fn: (f: Floor) => Floor) => editFloor(l, l.floors[0].id, fn);
 
 describe('things catalogue', () => {
-  it('has the six weapons in slot order, five enemies, the pickups, keys, switches, exit and specials, and twelve power-ups', () => {
-    expect(WEAPON_IDS).toEqual(['knife', 'pistol', 'shotgun', 'rifle', 'minigun', 'rocket']);
-    expect(PLACEABLE.filter((t) => t.tab === 'weapons').map((t) => t.weapon)).toEqual(WEAPON_IDS);
-    expect(PLACEABLE.filter((t) => t.tab === 'enemies').map((t) => t.enemy)).toEqual(['soldier', 'zombie', 'demon', 'skitter', 'boss']);
+  it('has every weapon (classic ones first), nine enemies, the pickups, keys, switches, exit and specials, and twelve power-ups', () => {
+    expect(WEAPON_IDS.slice(0, 3)).toEqual(['knife', 'axe', 'pistol']);
+    expect(WEAPON_IDS).toHaveLength(28);
+    const placed = PLACEABLE.filter((t) => t.tab === 'weapons').map((t) => t.weapon);
+    expect(placed.slice(0, 6)).toEqual(['knife', 'pistol', 'shotgun', 'rifle', 'minigun', 'rocket']);
+    expect([...placed].sort()).toEqual([...WEAPON_IDS].sort());
+    expect(PLACEABLE.filter((t) => t.tab === 'enemies').map((t) => t.enemy)).toEqual([
+      'soldier',
+      'zombie',
+      'demon',
+      'skitter',
+      'boss',
+      'alien',
+      'gunner',
+      'hound',
+      'bloater',
+    ]);
     expect(PLACEABLE.filter((t) => t.tab === 'objects').map((t) => t.type)).toEqual([
       'pickup_health',
       'pickup_armor',
       'ammo_bullets',
       'ammo_shells',
       'ammo_rockets',
+      'pickup_vial',
+      'pickup_medkit',
+      'pickup_helmet',
+      'pickup_battery',
+      'ammo_heavy',
+      'ammo_grenades',
+      'ammo_cells',
+      'ammo_arrows',
+      'ammo_bolts',
+      'charger',
+      'medic_station',
       'key_red',
       'key_blue',
       'key_yellow',

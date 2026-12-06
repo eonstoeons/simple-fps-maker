@@ -33,7 +33,14 @@ export type SoundId =
   | 'teleport'
   | 'secret'
   | 'lift'
-  | 'splash';
+  | 'splash'
+  | 'flashlight'
+  | 'charge'
+  | 'medic'
+  | 'bow_draw'
+  | 'crossbow_reload'
+  | 'arrow_hit'
+  | 'zap';
 
 export interface GameSoundInfo {
   id: SoundId;
@@ -41,7 +48,48 @@ export interface GameSoundInfo {
   group: string;
 }
 
-const ENEMY_NAMES: Record<EnemyId, string> = { soldier: 'Soldier', zombie: 'Zombie', demon: 'Fire demon', skitter: 'Skitter', boss: 'Warlord' };
+const ENEMY_NAMES: Record<EnemyId, string> = {
+  soldier: 'Soldier',
+  zombie: 'Zombie',
+  demon: 'Fire demon',
+  skitter: 'Skitter',
+  boss: 'Warlord',
+  alien: 'Stalker',
+  gunner: 'Heavy gunner',
+  hound: 'Hellhound',
+  bloater: 'Bloater',
+};
+const ALL_ENEMIES = ['soldier', 'zombie', 'demon', 'skitter', 'boss', 'alien', 'gunner', 'hound', 'bloater'] as const;
+const ALL_WEAPONS = [
+  'knife',
+  'axe',
+  'pistol',
+  'magnum',
+  'shotgun',
+  'double',
+  'rifle',
+  'smg',
+  'minigun',
+  'rocket',
+  'grenade',
+  'sniper',
+  'plasma',
+  'shortbow',
+  'longbow',
+  'recurve',
+  'compound',
+  'huntbow',
+  'fantasybow',
+  'crudebow',
+  'crossbow',
+  'heavyxbow',
+  'repeater',
+  'handxbow',
+  'medievalxbow',
+  'huntxbow',
+  'fantasyxbow',
+  'crudexbow',
+] as const;
 const ENEMY_SOUND_NAMES = { sight: 'sees you', attack: 'attacks', pain: 'is hurt', death: 'dies', idle: 'growls (now and then)' } as const;
 
 /** Every sound the game makes, in the order the Game settings list shows them. */
@@ -53,6 +101,32 @@ export const GAME_SOUNDS: readonly GameSoundInfo[] = [
   { id: 'minigun', name: 'Minigun shot', group: 'Weapons' },
   { id: 'spin', name: 'Minigun spinning up', group: 'Weapons' },
   { id: 'rocket', name: 'Rocket launch', group: 'Weapons' },
+  { id: 'axe', name: 'Fire axe swing', group: 'Weapons' },
+  { id: 'magnum', name: 'Magnum shot', group: 'Weapons' },
+  { id: 'double', name: 'Double-barrel shot', group: 'Weapons' },
+  { id: 'smg', name: 'Submachine gun shot', group: 'Weapons' },
+  { id: 'grenade', name: 'Grenade launch', group: 'Weapons' },
+  { id: 'sniper', name: 'Sniper rifle shot', group: 'Weapons' },
+  { id: 'plasma', name: 'Plasma shot', group: 'Weapons' },
+  { id: 'shortbow', name: 'Shortbow shot', group: 'Bows and crossbows' },
+  { id: 'longbow', name: 'Longbow shot', group: 'Bows and crossbows' },
+  { id: 'recurve', name: 'Recurve bow shot', group: 'Bows and crossbows' },
+  { id: 'compound', name: 'Compound bow shot', group: 'Bows and crossbows' },
+  { id: 'huntbow', name: 'Hunting bow shot', group: 'Bows and crossbows' },
+  { id: 'fantasybow', name: 'Fantasy bow shot', group: 'Bows and crossbows' },
+  { id: 'crudebow', name: 'Improvised bow shot', group: 'Bows and crossbows' },
+  { id: 'crossbow', name: 'Crossbow shot', group: 'Bows and crossbows' },
+  { id: 'heavyxbow', name: 'Heavy crossbow shot', group: 'Bows and crossbows' },
+  { id: 'repeater', name: 'Repeating crossbow shot', group: 'Bows and crossbows' },
+  { id: 'handxbow', name: 'Compact crossbow shot', group: 'Bows and crossbows' },
+  { id: 'medievalxbow', name: 'Medieval crossbow shot', group: 'Bows and crossbows' },
+  { id: 'huntxbow', name: 'Hunting crossbow shot', group: 'Bows and crossbows' },
+  { id: 'fantasyxbow', name: 'Fantasy crossbow shot', group: 'Bows and crossbows' },
+  { id: 'crudexbow', name: 'Improvised crossbow shot', group: 'Bows and crossbows' },
+  { id: 'bow_draw', name: 'Drawing a bow', group: 'Bows and crossbows' },
+  { id: 'crossbow_reload', name: 'Reloading a crossbow', group: 'Bows and crossbows' },
+  { id: 'arrow_hit', name: 'Arrow or bolt hits', group: 'Bows and crossbows' },
+  { id: 'zap', name: 'Energy bolt hits', group: 'Weapons' },
   { id: 'explosion', name: 'Explosion', group: 'Weapons' },
   { id: 'reload', name: 'Reload', group: 'Weapons' },
   { id: 'empty', name: 'Out of ammo click', group: 'Weapons' },
@@ -66,6 +140,7 @@ export const GAME_SOUNDS: readonly GameSoundInfo[] = [
   { id: 'key', name: 'Key picked up', group: 'Player' },
   { id: 'powerup', name: 'Power-up picked up', group: 'Player' },
   { id: 'splash', name: 'Hurt by the floor (slime, acid, lava)', group: 'Player' },
+  { id: 'flashlight', name: 'Flashlight on or off', group: 'Player' },
   { id: 'lever', name: 'Switch used', group: 'World' },
   { id: 'button', name: 'Button pressed', group: 'World' },
   { id: 'locked', name: 'Locked door', group: 'World' },
@@ -74,7 +149,9 @@ export const GAME_SOUNDS: readonly GameSoundInfo[] = [
   { id: 'teleport', name: 'Teleporter', group: 'World' },
   { id: 'secret', name: 'Secret found', group: 'World' },
   { id: 'lift', name: 'Lift moves', group: 'World' },
-  ...(['soldier', 'zombie', 'demon', 'skitter', 'boss'] as const).flatMap((e) =>
+  { id: 'charge', name: 'Recharge station', group: 'World' },
+  { id: 'medic', name: 'Health station', group: 'World' },
+  ...ALL_ENEMIES.flatMap((e) =>
     (['sight', 'attack', 'pain', 'death', 'idle'] as const).map((k) => ({
       id: `${e}_${k}` as SoundId,
       name: `${ENEMY_NAMES[e]} ${ENEMY_SOUND_NAMES[k]}`,
@@ -125,16 +202,38 @@ const WEAPON_NAMES: Record<WeaponId, string> = {
   rifle: 'Assault rifle',
   minigun: 'Minigun',
   rocket: 'Rocket launcher',
+  axe: 'Fire axe',
+  magnum: 'Magnum revolver',
+  double: 'Double-barrel shotgun',
+  smg: 'Submachine gun',
+  grenade: 'Grenade launcher',
+  sniper: 'Sniper rifle',
+  plasma: 'Plasma rifle',
+  shortbow: 'Shortbow',
+  longbow: 'Longbow',
+  recurve: 'Recurve bow',
+  compound: 'Compound bow',
+  huntbow: 'Hunting bow',
+  fantasybow: 'Fantasy bow',
+  crudebow: 'Improvised bow',
+  crossbow: 'Crossbow',
+  heavyxbow: 'Heavy crossbow',
+  repeater: 'Repeating crossbow',
+  handxbow: 'Compact crossbow',
+  medievalxbow: 'Medieval crossbow',
+  huntxbow: 'Hunting crossbow',
+  fantasyxbow: 'Fantasy crossbow',
+  crudexbow: 'Improvised crossbow',
 };
 
 export const LOOKS: readonly LookInfo[] = [
-  ...(['soldier', 'zombie', 'demon', 'skitter', 'boss'] as const).map((e) => ({
+  ...ALL_ENEMIES.map((e) => ({
     id: `enemy_${e}` as LookId,
     name: ENEMY_NAMES[e],
     group: 'Enemies' as const,
     animations: ['walk', 'attack', 'pain', 'death', 'idle'],
   })),
-  ...(['knife', 'pistol', 'shotgun', 'rifle', 'minigun', 'rocket'] as const).map((w) => ({
+  ...ALL_WEAPONS.map((w) => ({
     id: `hand_${w}` as LookId,
     name: WEAPON_NAMES[w],
     group: 'Weapons in hand' as const,
@@ -148,11 +247,43 @@ export const LOOKS: readonly LookInfo[] = [
       ['weapon_rifle', 'Assault rifle (on the floor)'],
       ['weapon_minigun', 'Minigun (on the floor)'],
       ['weapon_rocket', 'Rocket launcher (on the floor)'],
+      ['weapon_axe', 'Fire axe (on the floor)'],
+      ['weapon_magnum', 'Magnum revolver (on the floor)'],
+      ['weapon_double', 'Double-barrel shotgun (on the floor)'],
+      ['weapon_smg', 'Submachine gun (on the floor)'],
+      ['weapon_grenade', 'Grenade launcher (on the floor)'],
+      ['weapon_sniper', 'Sniper rifle (on the floor)'],
+      ['weapon_plasma', 'Plasma rifle (on the floor)'],
+      ['weapon_shortbow', 'Shortbow (on the floor)'],
+      ['weapon_longbow', 'Longbow (on the floor)'],
+      ['weapon_recurve', 'Recurve bow (on the floor)'],
+      ['weapon_compound', 'Compound bow (on the floor)'],
+      ['weapon_huntbow', 'Hunting bow (on the floor)'],
+      ['weapon_fantasybow', 'Fantasy bow (on the floor)'],
+      ['weapon_crudebow', 'Improvised bow (on the floor)'],
+      ['weapon_crossbow', 'Crossbow (on the floor)'],
+      ['weapon_heavyxbow', 'Heavy crossbow (on the floor)'],
+      ['weapon_repeater', 'Repeating crossbow (on the floor)'],
+      ['weapon_handxbow', 'Compact crossbow (on the floor)'],
+      ['weapon_medievalxbow', 'Medieval crossbow (on the floor)'],
+      ['weapon_huntxbow', 'Hunting crossbow (on the floor)'],
+      ['weapon_fantasyxbow', 'Fantasy crossbow (on the floor)'],
+      ['weapon_crudexbow', 'Improvised crossbow (on the floor)'],
+
       ['pickup_health', 'Health pack'],
       ['pickup_armor', 'Armor'],
+      ['pickup_vial', 'Health vial'],
+      ['pickup_medkit', 'Large medkit'],
+      ['pickup_helmet', 'Helmet'],
+      ['pickup_battery', 'Flashlight battery'],
       ['ammo_bullets', 'Bullets'],
       ['ammo_shells', 'Shells'],
       ['ammo_rockets', 'Rockets'],
+      ['ammo_heavy', 'Heavy rounds'],
+      ['ammo_grenades', 'Grenades'],
+      ['ammo_cells', 'Energy cells'],
+      ['ammo_arrows', 'Arrows'],
+      ['ammo_bolts', 'Bolts'],
       ['key_red', 'Red key'],
       ['key_blue', 'Blue key'],
       ['key_yellow', 'Yellow key'],

@@ -12,6 +12,7 @@
  * steps make one standard wall, which is as tall as a cell is wide.
  */
 import type { MapModes, MultiplayerSettings } from './multiplayer';
+import type { FlashlightSettings } from './flashlight';
 import type { Campaign, Episode } from './campaign';
 import type { ExportSettings } from './exporting';
 import type { LookId, SoundId, SpriteSheet, TextureAdjust } from './media';
@@ -139,9 +140,37 @@ export interface Cell {
   lightFx?: LightFx;
 }
 
-export type WeaponId = 'knife' | 'pistol' | 'shotgun' | 'rifle' | 'minigun' | 'rocket';
-export type EnemyId = 'soldier' | 'zombie' | 'demon' | 'skitter' | 'boss';
-export type AmmoType = 'bullets' | 'shells' | 'rockets';
+export type WeaponId =
+  | 'knife'
+  | 'axe'
+  | 'pistol'
+  | 'magnum'
+  | 'shotgun'
+  | 'double'
+  | 'rifle'
+  | 'smg'
+  | 'minigun'
+  | 'rocket'
+  | 'grenade'
+  | 'sniper'
+  | 'plasma'
+  | 'shortbow'
+  | 'longbow'
+  | 'recurve'
+  | 'compound'
+  | 'huntbow'
+  | 'fantasybow'
+  | 'crudebow'
+  | 'crossbow'
+  | 'heavyxbow'
+  | 'repeater'
+  | 'handxbow'
+  | 'medievalxbow'
+  | 'huntxbow'
+  | 'fantasyxbow'
+  | 'crudexbow';
+export type EnemyId = 'soldier' | 'zombie' | 'demon' | 'skitter' | 'boss' | 'alien' | 'gunner' | 'hound' | 'bloater';
+export type AmmoType = 'bullets' | 'shells' | 'rockets' | 'heavy' | 'grenades' | 'cells' | 'arrows' | 'bolts';
 
 export type ThingType =
   | 'player_start'
@@ -151,11 +180,42 @@ export type ThingType =
   | 'weapon_rifle'
   | 'weapon_minigun'
   | 'weapon_rocket'
+  | 'weapon_axe'
+  | 'weapon_magnum'
+  | 'weapon_double'
+  | 'weapon_smg'
+  | 'weapon_grenade'
+  | 'weapon_sniper'
+  | 'weapon_plasma'
+  | 'weapon_shortbow'
+  | 'weapon_longbow'
+  | 'weapon_recurve'
+  | 'weapon_compound'
+  | 'weapon_huntbow'
+  | 'weapon_fantasybow'
+  | 'weapon_crudebow'
+  | 'weapon_crossbow'
+  | 'weapon_heavyxbow'
+  | 'weapon_repeater'
+  | 'weapon_handxbow'
+  | 'weapon_medievalxbow'
+  | 'weapon_huntxbow'
+  | 'weapon_fantasyxbow'
+  | 'weapon_crudexbow'
   | 'pickup_health'
   | 'pickup_armor'
+  | 'pickup_vial'
+  | 'pickup_medkit'
+  | 'pickup_helmet'
+  | 'pickup_battery'
   | 'ammo_bullets'
   | 'ammo_shells'
   | 'ammo_rockets'
+  | 'ammo_heavy'
+  | 'ammo_grenades'
+  | 'ammo_cells'
+  | 'ammo_arrows'
+  | 'ammo_bolts'
   | 'key_red'
   | 'key_blue'
   | 'key_yellow'
@@ -164,6 +224,12 @@ export type ThingType =
   | 'enemy_demon'
   | 'enemy_skitter'
   | 'enemy_boss'
+  | 'enemy_alien'
+  | 'enemy_gunner'
+  | 'enemy_hound'
+  | 'enemy_bloater'
+  | 'charger'
+  | 'medic_station'
   | 'barrel'
   | 'teleporter'
   | 'teleport_dest'
@@ -352,6 +418,30 @@ export interface DifficultySettings {
 }
 
 /** A weapon's numbers, set by the creator. */
+/** How a bow or crossbow shoots (Game settings → Weapons). */
+export interface ArcherySettings {
+  /** Seconds to draw a bow fully (0: no drawing, it shoots at once at full strength, like a crossbow). */
+  draw: number;
+  /** How strong a shot is with no draw at all, in percent of full strength. */
+  minPower: number;
+  /** How fast arrows or bolts fly, in map cells a second. */
+  speed: number;
+  /** How much they drop in flight, in percent of normal gravity (0: straight lines). */
+  drop: number;
+  /** How far shots wander from the crosshair, in degrees (a full draw halves it). */
+  spread: number;
+  /** Damage times this for a hit on the head. */
+  headshot: number;
+  /** Chance of a critical hit, in percent. */
+  crit: number;
+  /** Damage times this for a critical hit. */
+  critMult: number;
+  /** How many enemies one arrow or bolt can pass through. */
+  pierce: number;
+  /** Chance that an arrow or bolt that hits a wall or floor can be picked up again, in percent. */
+  recover: number;
+}
+
 export interface WeaponSettings {
   /** Damage per bullet, pellet or rocket. */
   damage: number;
@@ -364,6 +454,8 @@ export interface WeaponSettings {
   range: number;
   /** The player has it from the start of the game. */
   start: boolean;
+  /** Bows and crossbows only: how their arrows and bolts fly and hit. */
+  archery?: ArcherySettings;
 }
 
 /** An enemy's normal numbers, set by the creator. Placed enemies can override them. */
@@ -411,6 +503,8 @@ export interface GameSettings {
   barrels: BarrelSettings;
   /** Advanced mode: multiplayer (deathmatch, team deathmatch, co-op, horde, bots, online play). */
   multiplayer: MultiplayerSettings;
+  /** The player's flashlight (F). */
+  flashlight: FlashlightSettings;
   /** On-screen controls for players on phones and tablets. */
   touch: TouchSettings;
   /** What the last export used (what to play, version, app id, icon…). */
@@ -420,7 +514,7 @@ export interface GameSettings {
 /** The parts of the game settings edited in the Game settings window. */
 export type GameRules = Pick<
   GameSettings,
-  'difficulty' | 'weapons' | 'enemies' | 'player' | 'sounds' | 'looks' | 'powerups' | 'hazards' | 'barrels' | 'multiplayer'
+  'difficulty' | 'weapons' | 'enemies' | 'player' | 'sounds' | 'looks' | 'powerups' | 'hazards' | 'barrels' | 'multiplayer' | 'flashlight'
 >;
 
 export interface Project {

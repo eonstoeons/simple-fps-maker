@@ -95,6 +95,10 @@ const HORDE_MIX: Record<Exclude<EnemyId, 'boss'>, { from: number; weight: number
   soldier: { from: 1, weight: 3 },
   skitter: { from: 2, weight: 2 },
   demon: { from: 3, weight: 2 },
+  hound: { from: 2, weight: 2 },
+  bloater: { from: 3, weight: 1.5 },
+  gunner: { from: 4, weight: 1.5 },
+  alien: { from: 4, weight: 1.5 },
 };
 /** Most horde enemies alive at once (the rest come in as these fall). */
 const HORDE_AT_ONCE = 18;

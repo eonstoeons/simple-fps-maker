@@ -27,7 +27,7 @@ describe('game rules', () => {
     expect(r.weapons.knife.magazine).toBe(0);
     expect(r.enemies.zombie.speed).toBe(12);
     expect(r.enemies.zombie.health).toBe(13);
-    expect(r.player.startAmmo).toEqual({ bullets: 50, shells: 12, rockets: 0 });
+    expect(r.player.startAmmo).toEqual({ bullets: 50, shells: 12, rockets: 0, heavy: 0, grenades: 0, cells: 0, arrows: 0, bolts: 0 });
     expect(normalizeRules({})).toEqual(defaultRules());
   });
 

@@ -410,7 +410,7 @@ test.describe('on a phone', () => {
     expect(await high).toBeGreaterThan(1.5);
     await page.getByTestId('touch-switch').tap();
     await expect.poll(async () => (await state(page)).weapon).not.toBe('pistol');
-    await page.getByTestId('play-slot-pistol').tap();
+    await page.getByTestId('play-slot-2').tap();
     await expect.poll(async () => (await state(page)).weapon).toBe('pistol');
     expect(errors).toEqual([]);
   });

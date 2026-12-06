@@ -8,7 +8,7 @@
  * TouchLayoutEditor lets the creator (Game settings) or the player (options)
  * move the controls by dragging them and change the other settings.
  */
-import { ArrowUpFromLine, Crosshair, Hand, Map as MapIcon, Pause, RefreshCw, Repeat, RotateCcw } from 'lucide-react';
+import { ArrowUpFromLine, Crosshair, Flashlight, FlashlightOff, Hand, Map as MapIcon, Pause, RefreshCw, Repeat, RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { WEAPON_IDS } from '../project/things';
 import { DEFAULT_TOUCH_POSITIONS, defaultTouchLayout, stickInput, touchPosition, type TouchButton, type TouchLayout } from '../project/touch';
@@ -18,7 +18,7 @@ import { WEAPONS } from '../runtime/weapons';
 
 /** The stick's reach in pixels at size 1. */
 const REACH = 52;
-const BASE: Record<TouchButton, number> = { stick: 120, fire: 98, jump: 66, use: 60, reload: 54, switch: 52, weapons: 40, pause: 44 };
+const BASE: Record<TouchButton, number> = { stick: 120, fire: 98, jump: 66, use: 60, reload: 54, switch: 52, weapons: 40, pause: 44, light: 50 };
 
 export function vibrate(layout: TouchLayout, ms: number): void {
   if (layout.haptics && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
@@ -51,6 +51,7 @@ const ICON: Record<Exclude<TouchButton, 'stick' | 'weapons'>, (size: number) => 
   reload: (s) => <RefreshCw size={s * 0.38} />,
   switch: (s) => <Repeat size={s * 0.4} />,
   pause: (s) => <Pause size={s * 0.42} />,
+  light: (s) => <Flashlight size={s * 0.4} />,
 };
 
 export function TouchControls({
@@ -61,6 +62,7 @@ export function TouchControls({
   weapon,
   onPause,
   onMap,
+  torch,
 }: {
   game: React.RefObject<Game | null>;
   layout: TouchLayout;
@@ -70,6 +72,8 @@ export function TouchControls({
   onPause: () => void;
   /** Open or close the automap: its button sits next to the pause button, wherever that is. */
   onMap?: () => void;
+  /** The flashlight, when the game has one: its button shows whether it is on. */
+  torch?: { on: boolean } | null;
 }) {
   const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
   const [firing, setFiring] = useState(false);
@@ -191,6 +195,18 @@ export function TouchControls({
       {btn('use', 'Use: doors, switches and reading', (g) => g.use())}
       {btn('reload', 'Reload', (g) => g.reload())}
       {btn('switch', 'Next weapon', (g) => g.cycleWeapon(1))}
+      {torch && (
+        <button
+          className={`touch-btn light${torch.on ? ' on' : ''}`}
+          style={place(layout, 'light')}
+          aria-label={torch.on ? 'Flashlight: on (tap to turn off)' : 'Flashlight: off (tap to turn on)'}
+          aria-pressed={torch.on}
+          data-testid="touch-light"
+          onPointerDown={tap((g) => g.toggleFlashlight())}
+        >
+          {torch.on ? <Flashlight size={BASE.light * layout.size * 0.4} /> : <FlashlightOff size={BASE.light * layout.size * 0.4} />}
+        </button>
+      )}
       <button
         className="touch-btn pause"
         style={place(layout, 'pause')}
@@ -240,7 +256,7 @@ function WeaponRow({ layout, owned, weapon, onPick }: { layout: TouchLayout; own
             onPick(w);
           }}
         >
-          {WEAPON_IDS.indexOf(w) + 1}
+          {WEAPONS[w].slot % 10}
         </button>
       ))}
     </div>
@@ -258,6 +274,7 @@ const EDITABLE: { id: TouchButton; name: string }[] = [
   { id: 'switch', name: 'Weapon' },
   { id: 'weapons', name: 'Weapons' },
   { id: 'pause', name: 'Pause' },
+  { id: 'light', name: 'Light' },
 ];
 
 function Slider({

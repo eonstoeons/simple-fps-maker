@@ -1,5 +1,5 @@
 /**
- * The four enemies and how they think. Each one is a small state machine:
+ * The enemies and how they think. Each one is a small state machine:
  *
  *   idle   standing where it was placed until it sees or hears the player
  *   chase  heading for the player along the distance map (nav.ts), or
@@ -42,6 +42,8 @@ export interface AttackDef {
   maxRange: number;
   /** Seconds before it attacks again, at aggression 50. */
   cooldown: number;
+  /** What a 'fireball' attack throws: fire (default), a boss rocket, or an energy bolt. */
+  missile?: 'fire' | 'rocket' | 'bolt';
 }
 
 export interface EnemyDef {
@@ -61,6 +63,8 @@ export interface EnemyDef {
   blood: 'blood' | 'ichor';
   /** Dropped when it dies. */
   drop?: { type: 'ammo_bullets'; amount: number };
+  /** It bursts when killed: a blast this many times its damage, this wide (map units). */
+  burst?: { damage: number; radius: number };
 }
 
 export const ENEMY_DEFS: Record<EnemyId, EnemyDef> = {
@@ -212,6 +216,118 @@ export const ENEMY_DEFS: Record<EnemyId, EnemyDef> = {
     keepAway: 5,
     blood: 'blood',
   },
+  // The Stalker: a tall grey alien that keeps its distance and fires energy bolts.
+  alien: {
+    id: 'alien',
+    name: 'Stalker',
+    radius: 0.27,
+    height: 7.4,
+    stride: 0.5,
+    attacks: [
+      {
+        kind: 'fireball',
+        missile: 'bolt',
+        steps: [
+          { frame: 'attack0', time: 0.4 },
+          { frame: 'attack1', time: 0.16, act: true },
+          { frame: 'attack0', time: 0.22 },
+        ],
+        minRange: 1.2,
+        maxRange: 100,
+        cooldown: 1.5,
+      },
+    ],
+    painChance: 0.4,
+    keepAway: 5,
+    blood: 'ichor',
+  },
+  // The Heavy gunner: slow and tough, with long bursts from a heavy machine gun.
+  gunner: {
+    id: 'gunner',
+    name: 'Heavy gunner',
+    radius: 0.34,
+    height: 7,
+    stride: 0.4,
+    attacks: [
+      {
+        kind: 'burst',
+        steps: [
+          { frame: 'attack0', time: 0.6 },
+          ...Array.from({ length: 6 }, () => [
+            { frame: 'attack1', time: 0.06, act: true },
+            { frame: 'attack0', time: 0.08 },
+          ]).flat(),
+          { frame: 'attack0', time: 0.35 },
+        ],
+        minRange: 0,
+        maxRange: 100,
+        cooldown: 2.2,
+      },
+    ],
+    painChance: 0.15,
+    keepAway: 5,
+    blood: 'blood',
+    drop: { type: 'ammo_bullets', amount: 20 },
+  },
+  // The Hellhound: a fast beast that bites up close and pounces from a few cells away.
+  hound: {
+    id: 'hound',
+    name: 'Hellhound',
+    radius: 0.32,
+    height: 3.6,
+    stride: 0.55,
+    attacks: [
+      {
+        kind: 'melee',
+        steps: [
+          { frame: 'attack1', time: 0.14, act: true },
+          { frame: 'attack2', time: 0.24 },
+        ],
+        minRange: 0,
+        maxRange: 0.32 + PLAYER_RADIUS + 0.4,
+        cooldown: 0.5,
+      },
+      {
+        kind: 'leap',
+        steps: [
+          { frame: 'attack0', time: 0.28 },
+          { frame: 'attack1', time: 0.4, act: true },
+          { frame: 'attack2', time: 0.3 },
+        ],
+        minRange: 1.4,
+        maxRange: 4,
+        cooldown: 1.4,
+      },
+    ],
+    painChance: 0.35,
+    keepAway: 0,
+    blood: 'blood',
+  },
+  // The Bloater: a swollen zombie that slams up close and bursts when it dies. Keep your distance.
+  bloater: {
+    id: 'bloater',
+    name: 'Bloater',
+    radius: 0.38,
+    height: 6.4,
+    stride: 0.28,
+    attacks: [
+      {
+        kind: 'melee',
+        steps: [
+          { frame: 'attack0', time: 0.45 },
+          { frame: 'attack1', time: 0.16, act: true },
+          { frame: 'attack0', time: 0.3 },
+        ],
+        minRange: 0,
+        maxRange: 0.38 + PLAYER_RADIUS + 0.4,
+        cooldown: 0.9,
+      },
+    ],
+    painChance: 0.2,
+    keepAway: 0,
+    blood: 'ichor',
+    burst: { damage: 2.5, radius: 2.4 },
+  },
 };
 
 /** The sprite sheet layout written by tools/art/sprites.py. */
@@ -296,8 +412,8 @@ export interface EnemyHost {
   hurtTarget(e: Enemy, t: Target, amount: number): void;
   /** A soldier's bullet: hit or a miss puff near its target. */
   bullet(e: Enemy, t: Target, hit: boolean): void;
-  /** `spread`: radians off straight at the target. `rocket`: a boss rocket that bursts. */
-  throwFireball(e: Enemy, t: Target, spread?: number, rocket?: boolean): void;
+  /** `spread`: radians off straight at the target. `missile`: fire, a boss rocket that bursts, or an energy bolt. */
+  throwFireball(e: Enemy, t: Target, spread?: number, missile?: 'fire' | 'rocket' | 'bolt'): void;
   /** How likely the enemy's attack on this target is to miss on purpose (a shadow cloak), 0 to 1. */
   missChance(t: Target): number;
   sound(id: string, x: number, y: number): void;
@@ -549,14 +665,14 @@ export class EnemyBrain {
         break;
       case 'fireball':
         h.sound(`${e.def.id}_attack`, e.x, e.y);
-        h.throwFireball(e, t, h.rand() < h.missChance(t) ? (h.rand() < 0.5 ? -1 : 1) * (0.18 + h.rand() * 0.2) : 0);
+        h.throwFireball(e, t, h.rand() < h.missChance(t) ? (h.rand() < 0.5 ? -1 : 1) * (0.18 + h.rand() * 0.2) : 0, a.missile ?? 'fire');
         break;
       case 'volley': {
         h.sound(`${e.def.id}_attack`, e.x, e.y);
         // Three rockets a volley: the middle one aimed, the others a little to each side.
         const side = (e.step % 3) - 1;
         const miss = h.rand() < h.missChance(t) ? (h.rand() < 0.5 ? -1 : 1) * 0.25 : 0;
-        h.throwFireball(e, t, side * 0.09 + miss, true);
+        h.throwFireball(e, t, side * 0.09 + miss, 'rocket');
         break;
       }
       case 'leap': {

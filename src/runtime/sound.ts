@@ -379,6 +379,23 @@ export class Sounds {
         this.burst(t, { len: 0.25, type: 'bandpass', freq: 900, to: 300, q: 1.5, vol: 0.45 });
         this.tone(t, { len: 0.2, type: 'sawtooth', from: 180, to: 90, vol: 0.2 });
         break;
+      // The flashlight's switch: a short, dry click.
+      case 'flashlight':
+        this.burst(t, { len: 0.025, type: 'highpass', freq: 3800, vol: 0.32 });
+        this.tone(t, { len: 0.03, type: 'square', from: 1700, to: 1200, vol: 0.05 });
+        break;
+      // A recharge station: a rising electric hum.
+      case 'charge':
+        this.tone(t, { len: 0.9, type: 'sawtooth', from: 110, to: 220, vol: 0.1 });
+        this.tone(t, { len: 0.9, type: 'sine', from: 440, to: 880, vol: 0.08 });
+        this.burst(t, { len: 0.5, type: 'bandpass', freq: 2400, q: 6, vol: 0.12 });
+        break;
+      // A health station: a soft two-note chime and a hiss.
+      case 'medic':
+        this.tone(t, { len: 0.3, type: 'triangle', from: 660, to: 660, vol: 0.22 });
+        this.tone(t + 0.14, { len: 0.45, type: 'triangle', from: 990, to: 990, vol: 0.2 });
+        this.burst(t, { len: 0.35, type: 'highpass', freq: 3000, vol: 0.12 });
+        break;
     }
   }
 }

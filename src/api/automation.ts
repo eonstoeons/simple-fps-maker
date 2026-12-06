@@ -326,7 +326,7 @@ export const automation = {
   },
   /** Change game settings, e.g. setGameSettings({ enemies: { zombie: { health: 10 } } }). Missing parts stay as they are. */
   setGameSettings(
-    patch: DeepPartial<Pick<GameSettings, 'difficulty' | 'weapons' | 'enemies' | 'player' | 'powerups' | 'hazards' | 'barrels' | 'multiplayer'>>,
+    patch: DeepPartial<Pick<GameSettings, 'difficulty' | 'weapons' | 'enemies' | 'player' | 'powerups' | 'hazards' | 'barrels' | 'multiplayer' | 'flashlight'>>,
   ): void {
     store.updateGameSettings('Change game settings', (s) => merge(s, patch));
   },

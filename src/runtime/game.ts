@@ -21,6 +21,7 @@ import {
   WEAPON_AMMO,
   WEAPON_PICKUP_AMMO,
   appearsOn,
+  isMelee,
   enemyStats,
   keptByCount,
 } from '../project/rules';
@@ -66,6 +67,7 @@ import { Match, type MatchHost, type MatchSetup, type MatchStatus } from './matc
 import { appearsInMode, type MatchMode, type PlayMode } from '../project/multiplayer';
 import { r2, r3, type NetEnemy, type NetEvent, type NetLink, type NetSnapshot, type NetState } from '../net/protocol';
 import { Renderer, TEX_SIZE, skyLook, type OverlayItem, type Preset } from './renderer';
+import { hexToRgb } from './gl';
 import { Sounds, type SoundId } from './sound';
 import { frameAt, frameId, pickAnimation, type SpriteSheet } from '../project/media';
 import type { CarryRules } from '../project/campaign';
@@ -116,6 +118,28 @@ const BOOM_TIME = 0.6;
 const BLOOD_TIME = 0.36;
 const FIRE_TIME = 0.4;
 const FIREBALL_SPEED = 8;
+/** How fast arrows and bolts fall at a drop of 100%, and grenades, in height steps per second per second. */
+const ARROW_GRAVITY = 24;
+const GRENADE_GRAVITY = 70;
+/** Grenades go off this many seconds after leaving the launcher, and keep this much speed when they bounce. */
+const GRENADE_FUSE = 2;
+const GRENADE_BOUNCE = 0.5;
+/** The top part of a body that counts as the head, for arrow and bolt headshots. */
+const HEAD_SHARE = 0.2;
+const ZAP_TIME = 0.25;
+/** Health from a vial and a medkit (on Medium), armor from a helmet, and what a health station holds. */
+const VIAL = 10;
+const MEDKIT = 50;
+const HELMET = 25;
+const MEDIC_CHARGE = 100;
+/** How each flying shot looks: its picture (with frame numbers when it has more than one), size and brightness. */
+const SHOT_LOOKS: Record<ShotKind, { tex: string; frames: number; size: number; light: number }> = {
+  rocket: { tex: 'fx_rocket', frames: 1, size: 0.24, light: 2.2 },
+  grenade: { tex: 'fx_grenade', frames: 1, size: 0.18, light: 1.4 },
+  plasma: { tex: 'fx_plasma', frames: 2, size: 0.3, light: 3 },
+  arrow: { tex: 'fx_arrow', frames: 1, size: 0.34, light: 1.3 },
+  quarrel: { tex: 'fx_quarrel', frames: 1, size: 0.28, light: 1.3 },
+};
 /** Shots that pass just above or below an enemy still hit it (height steps); helps with mouse and touch aiming. */
 const AIM_HELP = 2.5;
 
@@ -167,6 +191,8 @@ export interface Hud {
   tint: string | null;
   /** A boss fighting the player: its name and how much health it has left (0 to 1). */
   boss: { name: string; health: number } | null;
+  /** The flashlight (null: the game has none): on or off, and the battery left (0 to 1; null: it never runs out). */
+  torch: { on: boolean; battery: number | null; charging: boolean } | null;
 }
 
 interface DoorState {
@@ -203,7 +229,7 @@ interface Sprite {
 /** A sign or a computer screen on a wall. */
 interface WallItem {
   id: string;
-  kind: 'sign' | 'terminal';
+  kind: 'sign' | 'terminal' | 'charger' | 'medic';
   x: number;
   y: number;
   dx: number;
@@ -219,6 +245,8 @@ interface WallItem {
   h: number;
   base: number;
   doc: string | null;
+  /** A health station: health it still holds. */
+  charge?: number;
 }
 
 /** A sign standing on a post (drawn facing the player, like other sprites). */
@@ -301,7 +329,7 @@ interface TeleportDest {
 
 /** A bullet puff, an explosion, a splash of blood or a fireball bursting, in world units (y up). */
 interface Effect {
-  kind: 'puff' | 'boom' | 'blood' | 'ichor' | 'fire' | 'tele';
+  kind: 'puff' | 'boom' | 'blood' | 'ichor' | 'fire' | 'tele' | 'splinter' | 'zap';
   x: number;
   y: number;
   z: number;
@@ -322,7 +350,22 @@ interface Rocket {
   flown: number;
   /** Who fired it (fighter slot). */
   owner: number;
+  /** What flies: a rocket (when absent), a bouncing grenade, a plasma bolt, an arrow or a crossbow bolt. */
+  kind?: ShotKind;
+  /** The weapon that fired it (the rocket launcher when absent). */
+  weapon?: WeaponId;
+  /** Damage on a direct hit, worked out when it was fired (arrows, bolts, plasma). */
+  damage?: number;
+  /** How fast it falls, height steps per second per second. */
+  gravity?: number;
+  /** How many more bodies it can pass through, and the ones it already went through. */
+  pierce?: number;
+  through?: string[];
 }
+
+/** What a weapon's shot is when it flies (in snapshot order: the index goes over the network). */
+const SHOT_KINDS = ['rocket', 'grenade', 'plasma', 'arrow', 'quarrel'] as const;
+type ShotKind = (typeof SHOT_KINDS)[number];
 
 interface Fireball {
   x: number;
@@ -335,6 +378,8 @@ interface Fireball {
   damage: number;
   /** A boss rocket: it bursts with a blast. */
   rocket?: boolean;
+  /** An energy bolt (the Stalker's): faster, and it zaps instead of burning. */
+  bolt?: boolean;
 }
 
 interface SwitchState {
@@ -587,10 +632,19 @@ function weaponDefs(settings: GameSettings): Record<WeaponId, WeaponDef> {
       ...WEAPONS[w],
       damage: s.damage,
       rate: 1 / s.shotsPerSecond,
-      magazine: w === 'knife' ? 0 : s.magazine,
-      reload: w === 'knife' ? 0 : s.reload,
+      magazine: isMelee(w) ? 0 : s.magazine,
+      reload: isMelee(w) ? 0 : s.reload,
       range: s.range,
     };
+    const ar = s.archery;
+    const base = WEAPONS[w].projectile;
+    if (ar && base) {
+      // Bows hold one arrow at a time: the "reload" is nocking the next one.
+      if (ar.draw > 0) out[w].magazine = 1;
+      out[w].archery = ar;
+      out[w].spread = (ar.spread * Math.PI) / 180;
+      out[w].projectile = { ...base, speed: ar.speed };
+    }
   }
   return out;
 }
@@ -599,6 +653,12 @@ function weaponDefs(settings: GameSettings): Record<WeaponId, WeaponDef> {
 const aName = (name: string): string => (/^[aeiou]/i.test(name) ? 'an ' : 'a ') + name.toLowerCase();
 /** Enemy modes by number (for messages between computers). */
 const ENEMY_MODES: readonly EnemyMode[] = ['idle', 'chase', 'attack', 'pain', 'dead'];
+
+/** A steady pseudo-random number in 0..1 for a seed (visual flicker; the same every run). */
+const hash01 = (n: number): number => {
+  const x = Math.sin(n) * 43758.5453;
+  return x - Math.floor(x);
+};
 
 export class Game {
   readonly space: Space;
@@ -659,6 +719,17 @@ export class Game {
   private bob = { phase: 0, amount: 0 };
   /** The player's Head bob switch: the view bobs while walking (the weapon always does). */
   viewBobOn = true;
+  /** The player's flashlight: on or off, and its battery (0 to 1). */
+  readonly torch = { on: false, battery: 1 };
+  /** A bow being drawn, and how far (0 to 1). */
+  private drawing = false;
+  private drawn = 0;
+  /** Arrows and bolts that fell where they hit (for their ids). */
+  private shafts = 0;
+  /** The last arrow or bolt of the player's that hit the head or critically (tests). */
+  lastShotNote: 'head' | 'crit' | null = null;
+  /** The recharge station filling the flashlight's battery, if any. */
+  private charging: { x: number; y: number } | null = null;
   private shots = 0;
   private lastHit: Hit | null = null;
   private viewFrame: string | null = null;
@@ -834,6 +905,7 @@ export class Game {
     this.sheets = options.sheets ?? {};
     this.musicOn = options.music !== false;
     this.viewBobOn = options.bob !== false;
+    this.resetTorch();
     renderer.setPreset(options.preset);
     const mesh = new MeshBuilder(8192);
     const scales = options.textureScales ?? {};
@@ -1115,6 +1187,26 @@ export class Game {
       const deco: Sprite = { id: t.id, x: t.x, y: t.y, z, texture: art, size, light };
       if (t.props.solid === true) deco.body = { x: t.x, y: t.y, z, r: Math.min(0.45, size * 0.3), h: size / UNIT, solid: true };
       this.decorations.push(deco);
+    } else if (t.type === 'charger' || t.type === 'medic_station') {
+      const { dx, dy } = angleDir(t.angle);
+      const medic = t.type === 'medic_station';
+      this.wallItems.push({
+        id: t.id,
+        kind: medic ? 'medic' : 'charger',
+        x: Math.floor(t.x),
+        y: Math.floor(t.y),
+        dx,
+        dy,
+        floor: f,
+        z,
+        light,
+        tex: medic ? 'wall_medic_on' : 'wall_charger_off',
+        w: 0.5,
+        h: 0.5,
+        base: 0.3,
+        doc: null,
+        ...(medic ? { charge: MEDIC_CHARGE } : {}),
+      });
     } else if (t.type === 'sign' || t.type === 'terminal') {
       const { dx, dy } = angleDir(t.angle);
       const sign = t.type === 'sign';
@@ -1277,7 +1369,7 @@ export class Game {
     for (const w of WEAPON_IDS) mags[w] = this.defs[w].magazine;
     const reserve = {} as Record<AmmoType, number>;
     for (const a of AMMO_TYPES) reserve[a] = Math.min(AMMO_MAX[a], Math.round((this.settings.player.startAmmo[a] * this.rules.startAmmo) / 100));
-    const weapon = owned.includes('pistol') ? 'pistol' : (owned.find((w) => w !== 'knife') ?? owned[0]);
+    const weapon = owned.includes('pistol') ? 'pistol' : (owned.find((w) => !isMelee(w)) ?? owned[0]);
     return { health: this.rules.startHealth, armor: 0, owned, mags, reserve, weapon };
   }
 
@@ -1331,6 +1423,7 @@ export class Game {
     this.secretsFound.clear();
     this.hazardTimer = 0;
     this.hazardNow = null;
+    this.resetTorch();
     this.teleArmed = true;
     this.powers.clear();
     this.mapRevealed = false;
@@ -1469,7 +1562,20 @@ export class Game {
     this.switchTo = w;
     this.reloadLeft = 0;
     this.anim = null;
+    this.drawing = false;
+    this.drawn = 0;
     return true;
+  }
+
+  /**
+   * A number key: the weapon in that slot. Two or more weapons can share a slot
+   * (pistol and magnum, all the bows...): pressing it again goes to the next one.
+   */
+  selectSlot(slot: number): boolean {
+    const inSlot = WEAPON_IDS.filter((w) => this.owned.has(w) && this.defs[w].slot === slot);
+    if (!inSlot.length) return false;
+    const cur = inSlot.indexOf(this.switchTo ?? this.weapon);
+    return this.selectWeapon(inSlot[(cur + 1) % inSlot.length]);
   }
 
   /** Next (1) or previous (−1) weapon the player has, in slot order. */
@@ -1621,6 +1727,7 @@ export class Game {
     this.effects = this.effects.filter((e) => (e.age += dt) < this.effectTime(e.kind));
     this.flash = Math.max(0, this.flash - dt * 9);
     if (!this.dead && !scene) this.collect();
+    this.tickTorch(dt, scene);
     // Enemies (online, the host runs them; guests see where they are).
     if (!scene && !this.runsWorld) this.glideEnemies(dt);
     else if (!scene) {
@@ -1821,7 +1928,17 @@ export class Game {
   }
 
   private effectTime(kind: Effect['kind']): number {
-    return kind === 'puff' ? PUFF_TIME : kind === 'boom' ? BOOM_TIME : kind === 'fire' ? FIRE_TIME : kind === 'tele' ? TELE_TIME : BLOOD_TIME;
+    return kind === 'puff' || kind === 'splinter'
+      ? PUFF_TIME
+      : kind === 'zap'
+        ? ZAP_TIME
+        : kind === 'boom'
+          ? BOOM_TIME
+          : kind === 'fire'
+            ? FIRE_TIME
+            : kind === 'tele'
+              ? TELE_TIME
+              : BLOOD_TIME;
   }
 
   // ------------------------------------------------------------ lifts, secrets, floors that hurt, teleporters
@@ -2069,7 +2186,7 @@ export class Game {
   private damageBoost(w: WeaponId): number {
     let k = 1;
     if (this.powers.has('damage')) k *= this.settings.powerups.damage.amount;
-    if (w === 'knife' && this.powers.has('berserk')) k *= this.settings.powerups.berserk.amount;
+    if (isMelee(w) && this.powers.has('berserk')) k *= this.settings.powerups.berserk.amount;
     return k;
   }
 
@@ -2106,6 +2223,7 @@ export class Game {
         this.health = Math.max(this.health, s.max);
         this.powers.set(id, s.seconds > 0 ? s.seconds : Infinity);
         if (this.owned.has('knife')) this.selectWeapon('knife');
+        else if (this.owned.has('axe')) this.selectWeapon('axe');
         this.onMessage(`Berserk! The knife hits ${s.amount}× harder${s.seconds > 0 ? ` for ${s.seconds} seconds` : ''}.`);
         break;
       default:
@@ -2206,7 +2324,7 @@ export class Game {
       columnAt: (x, y) => columnIndex(game.space, Math.floor(x), Math.floor(y)),
       hurtTarget: (e, t, amount) => game.hurtFighter(t as Fighter, amount, null, `was killed by ${aName(e.def.name)}`),
       bullet: (e, t, hit) => game.enemyBullet(e, (t as Fighter).p, hit),
-      throwFireball: (e, t, spread, rocket) => game.throwFireball(e, (t as Fighter).p, spread, rocket),
+      throwFireball: (e, t, spread, missile) => game.throwFireball(e, (t as Fighter).p, spread, missile),
       missChance: (t) => (t === game.me && game.powers.has('invis') ? game.settings.powerups.invis.amount / 100 : 0),
       sound: (id, x, y) => game.playAt(id as SoundId, x, y),
     };
@@ -2282,7 +2400,7 @@ export class Game {
     };
     for (const u of this.usables) if (!u.gone) look(u, u.x, u.y, u.z, USE_REACH, 0.55);
     for (const w of this.wallItems) {
-      if (w.kind !== 'terminal') continue;
+      if (w.kind === 'sign') continue;
       const px = w.x + 0.5 + w.dx * 0.5;
       const py = w.y + 0.5 + w.dy * 0.5;
       if ((px - p.x) * w.dx + (py - p.y) * w.dy <= 0) continue;
@@ -2296,9 +2414,13 @@ export class Game {
     return ('kind' in u && u.kind === 'terminal') || ('type' in u && u.type === 'computer');
   }
 
-  /** Use a document, artifact or computer. */
+  /** Use a document, artifact, computer, recharge station or health station. */
   private useThing(u: Usable | WallItem): void {
     this.storyRunner.notify('use', { thing: u.id });
+    if ('kind' in u && (u.kind === 'charger' || u.kind === 'medic')) {
+      this.useStation(u);
+      return;
+    }
     if ('artifact' in u && u.artifact) {
       this.play('switch');
       this.onInspect(u.id, u.artifact);
@@ -2314,6 +2436,42 @@ export class Game {
     this.readThings.add(u.id);
     this.storyRunner.notify('read', { thing: u.id });
     this.onRead(doc, u.id, computer);
+  }
+
+  /** A recharge station fills the flashlight battery while the player stays close; a health station heals from what it holds. */
+  private useStation(w: WallItem): void {
+    if (w.kind === 'charger') {
+      const fl = this.settings.flashlight;
+      if (!fl.enabled || !fl.battery) {
+        this.play('empty');
+        this.onMessage(fl.enabled ? 'The flashlight never runs down in this game.' : 'The station hums. Nothing to charge.');
+        return;
+      }
+      if (this.torch.battery >= 1) {
+        this.onMessage('Flashlight battery full.');
+        return;
+      }
+      this.charging = { x: w.x + 0.5 + w.dx * 0.5, y: w.y + 0.5 + w.dy * 0.5 };
+      this.play('charge');
+      this.onMessage('Charging the flashlight... stay close.');
+      return;
+    }
+    const left = w.charge ?? 0;
+    if (left <= 0) {
+      this.play('empty');
+      this.onMessage('The health station is empty.');
+      return;
+    }
+    if (this.health >= MAX_HEALTH) {
+      this.onMessage(`Health is full. The station holds ${Math.round(left)} more.`);
+      return;
+    }
+    const gain = Math.min(left, MAX_HEALTH - this.health);
+    this.health += gain;
+    w.charge = left - gain;
+    if (w.charge <= 0) w.tex = 'wall_medic_off';
+    this.play('medic');
+    this.onMessage(`+${gain} health${w.charge > 0 ? ` (${Math.round(w.charge)} left in the station)` : '. The station is empty now'}.`);
   }
 
   /** The player takes an artifact they are looking at (after inspecting it). */
@@ -2463,7 +2621,9 @@ export class Game {
       if (thing && (!sw || thing.dist <= sw.dist) && (!door || thing.dist <= door.dist + 0.2)) {
         const u = thing.u;
         const doc = u.doc ? this.story.documents.find((d) => d.id === u.doc) : undefined;
-        if ('artifact' in u && u.artifact) prompt = `Look at: ${u.artifact.name}`;
+        if ('kind' in u && u.kind === 'charger') prompt = 'Charge the flashlight';
+        else if ('kind' in u && u.kind === 'medic') prompt = (u.charge ?? 0) > 0 ? `Heal (${Math.round(u.charge ?? 0)} left)` : 'Health station (empty)';
+        else if ('artifact' in u && u.artifact) prompt = `Look at: ${u.artifact.name}`;
         else if (this.isComputer(u)) prompt = doc ? `Use the computer: ${doc.title || doc.name}` : 'Use the computer';
         else prompt = doc ? `Read: ${doc.title || doc.name}` : 'Read';
       } else if (sw && (!door || sw.dist <= door.dist + 0.2))
@@ -2501,6 +2661,13 @@ export class Game {
       powers: this.powerList(),
       tint: this.powerTint(),
       boss: this.bossBar(),
+      torch: this.settings.flashlight.enabled
+        ? {
+            on: this.torch.on,
+            battery: this.settings.flashlight.battery ? Math.round(this.torch.battery * 100) / 100 : null,
+            charging: this.charging !== null,
+          }
+        : null,
     };
     const key = JSON.stringify(hud);
     if (key !== this.hudKey) {
@@ -2582,6 +2749,26 @@ export class Game {
       }
       return;
     }
+    const ar = def.archery;
+    if (ar && ar.draw > 0) {
+      // A bow: hold fire to draw (stronger and steadier the longer), let go to shoot.
+      // With aim help on a phone, it lets go by itself once fully drawn.
+      const assisted = this.assistFire && !this.controls.fire;
+      const hold = c.fire && !(assisted && this.drawn >= 1);
+      if (hold && this.cooldown === 0 && this.mags[w] > 0) {
+        if (!this.drawing) {
+          this.drawing = true;
+          this.drawn = 0;
+          this.play('bow_draw');
+        }
+        this.drawn = Math.min(1, this.drawn + dt / ar.draw);
+      } else if (this.drawing) {
+        this.drawing = false;
+        this.fire(def, this.drawn);
+        this.drawn = 0;
+      }
+      return;
+    }
     if (def.spinUp) {
       if (c.fire && this.spin === 0) this.play('spin');
       this.spin = c.fire ? Math.min(1, this.spin + dt / def.spinUp) : Math.max(0, this.spin - dt / (def.spinUp * 2));
@@ -2592,7 +2779,9 @@ export class Game {
 
   /** The best weapon that can still shoot (never the rocket launcher: its blast is too risky to switch to unasked). */
   private bestWeapon(): WeaponId | null {
-    for (const w of ['rifle', 'shotgun', 'minigun', 'pistol', 'knife'] as WeaponId[]) {
+    const order: WeaponId[] = ['rifle', 'smg', 'shotgun', 'double', 'plasma', 'magnum', 'minigun', 'pistol', 'sniper'];
+    for (const w of WEAPON_IDS) if (this.defs[w].archery && !order.includes(w)) order.push(w);
+    for (const w of [...order, 'axe', 'knife'] as WeaponId[]) {
       if (!this.owned.has(w)) continue;
       const a = WEAPON_AMMO[w];
       if (!a || this.mags[w] > 0 || this.reserve[a] > 0) return w;
@@ -2606,36 +2795,31 @@ export class Game {
     if (!def.magazine || !a || this.mags[this.weapon] >= def.magazine || this.reserve[a] <= 0) return;
     this.reloadLeft = Math.max(TICK, def.reload);
     this.anim = null;
-    this.play('reload');
+    // A bow just nocks the next arrow, quietly; a crossbow winds and loads.
+    if (def.archery?.draw) return;
+    this.play(def.archery ? 'crossbow_reload' : 'reload');
   }
 
-  private fire(def: WeaponDef): void {
+  /** Fire once. `drawn`: how far a bow was drawn (0 to 1; everything else fires at full strength). */
+  private fire(def: WeaponDef, drawn = 1): void {
     if (def.magazine) this.mags[def.id]--;
     this.cooldown = def.rate;
     this.anim = { frames: def.frames, i: 0, t: 0 };
     this.flash = Math.max(this.flash, def.flash);
     this.shots++;
     this.play(def.id);
-    if (def.id !== 'knife') this.noise = true;
+    if (!isMelee(def.id)) this.noise = true;
     const p = this.player;
     const eye = { x: p.x, y: p.y, z: p.eyeZ };
     if (def.projectile) {
-      const d = this.aim(p.yaw, p.pitch);
-      // It leaves from just in front of the player, so it never starts inside a wall.
-      const rocket = {
-        x: eye.x + d.x * 0.3,
-        y: eye.y + d.y * 0.3,
-        z: eye.z - 0.6 + d.z * 0.3,
-        vx: d.x * def.projectile.speed,
-        vy: d.y * def.projectile.speed,
-        vz: d.z * def.projectile.speed,
-        age: 0,
-        flown: 0,
-        owner: this.me.slot,
-      };
-      // Online, the host flies everyone's rockets.
-      if (this.isGuest) this.net!.event({ k: 'rocket', x: rocket.x, y: rocket.y, z: rocket.z, vx: rocket.vx, vy: rocket.vy, vz: rocket.vz });
-      else this.rockets.push(rocket);
+      // Arrows and bolts wander a little (a full draw halves it); rockets, grenades and plasma go straight.
+      const wander = def.archery ? def.spread * (def.archery.draw > 0 ? 1 - 0.5 * drawn : 1) : 0;
+      const d = this.aim(p.yaw + (this.rand() * 2 - 1) * wander, p.pitch + (this.rand() * 2 - 1) * wander * 0.6);
+      const shot = this.makeShot(def, this.me.slot, eye, d, drawn, this.damageBoost(def.id));
+      // Online, the host flies everyone's shots.
+      if (this.isGuest)
+        this.net!.event({ k: 'rocket', x: shot.x, y: shot.y, z: shot.z, vx: shot.vx, vy: shot.vy, vz: shot.vz, w: def.id, p: Math.round(drawn * 100) / 100 });
+      else this.rockets.push(shot);
       return;
     }
     for (let i = 0; i < def.pellets; i++) {
@@ -2655,7 +2839,7 @@ export class Game {
       let target: Enemy | null = null;
       let at = reach;
       for (const e of this.enemies) {
-        const t = rayHitsEnemy(e, eye, d, at, def.id === 'knife' ? 4 : AIM_HELP);
+        const t = rayHitsEnemy(e, eye, d, at, isMelee(def.id) ? 4 : AIM_HELP);
         if (t !== null && t < at) {
           at = t;
           target = e;
@@ -2665,7 +2849,7 @@ export class Game {
       let barrel: Barrel | null = null;
       for (const b of this.barrels) {
         if (b.gone) continue;
-        const t = rayHitsBody(b.x, b.y, b.z, BARREL_R, BARREL_H, eye, d, at, def.id === 'knife' ? 4 : AIM_HELP);
+        const t = rayHitsBody(b.x, b.y, b.z, BARREL_R, BARREL_H, eye, d, at, isMelee(def.id) ? 4 : AIM_HELP);
         if (t !== null && t < at) {
           at = t;
           barrel = b;
@@ -2676,7 +2860,7 @@ export class Game {
       if (this.fighters.length > 1)
         for (const f of this.fighters) {
           if (f === shooter || f.dead || f.left) continue;
-          const t = rayHitsBody(f.p.x, f.p.y, f.p.z, PLAYER_RADIUS + 0.04, PLAYER_HEIGHT, eye, d, at, def.id === 'knife' ? 3 : 1.5);
+          const t = rayHitsBody(f.p.x, f.p.y, f.p.z, PLAYER_RADIUS + 0.04, PLAYER_HEIGHT, eye, d, at, isMelee(def.id) ? 3 : 1.5);
           if (t !== null && t < at) {
             at = t;
             foe = f;
@@ -2716,6 +2900,12 @@ export class Game {
   private hurtEnemy(e: Enemy, amount: number, by: Fighter | null = this.me): void {
     if (this.brain.hurt(e, amount)) {
       if (by === this.me) this.kills++;
+      // A bloater bursts: it hurts everything close, enemies too, and sets off barrels.
+      if (e.def.burst) {
+        const dmg = Math.round(e.stats.damage * e.def.burst.damage);
+        this.effects.push({ kind: e.def.blood, x: e.x, y: e.y, z: (e.z + e.def.height * 0.5) * UNIT, age: 0 });
+        this.blast(e.x, e.y, e.z + e.def.height * 0.4, dmg, e.def.burst.radius, { enemies: true, self: dmg, how: `was caught when ${aName(e.def.name)} burst` });
+      }
       this.match?.killedEnemy(by);
       this.storyRunner.notify('kill', { thing: e.id });
       if (e.def.drop) {
@@ -2796,11 +2986,72 @@ export class Game {
     return null;
   }
 
+  /** A shot that flies (rocket, grenade, plasma, arrow or crossbow bolt), leaving from just in front of `eye` along `d`. */
+  private makeShot(def: WeaponDef, owner: number, eye: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, drawn: number, boost: number): Rocket {
+    const kind: ShotKind = def.projectile?.kind ?? 'rocket';
+    const ar = def.archery;
+    // A bow drawn only part way shoots slower and weaker (unless its weakest shot is set to 100%).
+    const power = ar && ar.draw > 0 ? ar.minPower / 100 + (1 - ar.minPower / 100) * drawn : 1;
+    const speed = (def.projectile?.speed ?? 13) * (ar && ar.draw > 0 ? 0.55 + 0.45 * power : 1);
+    // It starts just in front of the shooter, so it never starts inside a wall.
+    const shot: Rocket = {
+      x: eye.x + d.x * 0.3,
+      y: eye.y + d.y * 0.3,
+      z: eye.z - 0.6 + d.z * 0.3,
+      vx: d.x * speed,
+      vy: d.y * speed,
+      vz: d.z * speed,
+      age: 0,
+      flown: 0,
+      owner,
+    };
+    if (kind === 'rocket') return shot;
+    shot.kind = kind;
+    shot.weapon = def.id;
+    if (kind === 'grenade') shot.gravity = GRENADE_GRAVITY;
+    else {
+      shot.damage = Math.max(1, Math.round(def.damage * power * boost * (0.9 + this.rand() * 0.2)));
+      if (ar) {
+        shot.gravity = (ARROW_GRAVITY * ar.drop) / 100;
+        shot.pierce = ar.pierce;
+        shot.through = [];
+      }
+    }
+    return shot;
+  }
+
+  /** What a flying shot runs into at (x, y, z): an enemy, a barrel or another player (not the shooter, nor bodies it already went through). */
+  private shotStrikes(r: Rocket, x: number, y: number, z: number): { enemy?: Enemy; barrel?: Barrel; fighter?: Fighter } | null {
+    const pad = r.kind === 'arrow' || r.kind === 'quarrel' || r.kind === 'plasma' ? 0.06 : 0.1;
+    const enemy = this.enemies.find(
+      (e) => e.mode !== 'dead' && Math.hypot(x - e.x, y - e.y) < e.def.radius + pad && z >= e.z && z <= e.z + e.def.height && !r.through?.includes(e.id),
+    );
+    if (enemy) return { enemy };
+    const barrel = this.barrels.find((b) => !b.gone && Math.hypot(x - b.x, y - b.y) < BARREL_R + pad && z >= b.z && z <= b.z + BARREL_REACH);
+    if (barrel) return { barrel };
+    if (this.fighters.length > 1) {
+      const fighter = this.fighters.find(
+        (f) =>
+          f.slot !== r.owner &&
+          !f.dead &&
+          !f.left &&
+          !r.through?.includes(`f${f.slot}`) &&
+          Math.hypot(x - f.p.x, y - f.p.y) < PLAYER_RADIUS + 0.12 &&
+          z >= f.p.z &&
+          z <= f.p.z + PLAYER_HEIGHT,
+      );
+      if (fighter) return { fighter };
+    }
+    return null;
+  }
+
   private tickRockets(dt: number): void {
-    const def = this.defs.rocket;
     const keep: Rocket[] = [];
     for (const r of this.rockets) {
       r.age += dt;
+      const kind = r.kind ?? 'rocket';
+      const def = this.defs[r.weapon ?? 'rocket'];
+      if (r.gravity) r.vz -= r.gravity * dt;
       const dist = Math.hypot(r.vx, r.vy, r.vz * UNIT) * dt;
       const steps = Math.max(1, Math.ceil(dist / 0.05));
       let gone = false;
@@ -2809,37 +3060,135 @@ export class Game {
         const ny = r.y + (r.vy * dt) / steps;
         const nz = r.z + (r.vz * dt) / steps;
         const what = this.pointAt(nx, ny, nz);
-        const struck =
-          this.enemies.find((e) => e.mode !== 'dead' && Math.hypot(nx - e.x, ny - e.y) < e.def.radius + 0.1 && nz >= e.z && nz <= e.z + e.def.height) ??
-          this.barrels.find((b) => !b.gone && Math.hypot(nx - b.x, ny - b.y) < BARREL_R + 0.1 && nz >= b.z && nz <= b.z + BARREL_REACH) ??
-          (this.fighters.length > 1
-            ? this.fighters.find(
-                (f) =>
-                  f.slot !== r.owner &&
-                  !f.dead &&
-                  !f.left &&
-                  Math.hypot(nx - f.p.x, ny - f.p.y) < PLAYER_RADIUS + 0.12 &&
-                  nz >= f.p.z &&
-                  nz <= f.p.z + PLAYER_HEIGHT,
-              )
-            : undefined);
+        const struck = this.shotStrikes(r, nx, ny, nz);
         if (what === 'open' && !struck) {
           r.x = nx;
           r.y = ny;
           r.z = nz;
           r.flown += dist / steps;
-          if (r.flown >= def.range) {
+          if (r.flown >= def.range && kind !== 'grenade') {
+            gone = true;
+            // A rocket goes off at the end of its range; the others just fall away.
+            if (kind === 'rocket') this.explode(r.x, r.y, r.z, def, r.owner);
+          }
+          continue;
+        }
+        if (kind === 'grenade') {
+          // A grenade goes off when it hits someone, and bounces off walls and floors.
+          if (struck) {
             gone = true;
             this.explode(r.x, r.y, r.z, def, r.owner);
-          }
-        } else {
+          } else if (what === 'sky') gone = true;
+          else this.bounce(r, nx, ny, nz);
+          continue;
+        }
+        if (kind === 'rocket') {
           gone = true;
           if (what === 'solid' || struck) this.explode(r.x, r.y, r.z, def, r.owner);
+          continue;
         }
+        if (struck) {
+          this.shotHits(r, def, struck, nx, ny, nz);
+          // Arrows and bolts that pierce go on through the body, a little slower.
+          const body = struck.enemy?.id ?? (struck.fighter ? `f${struck.fighter.slot}` : null);
+          if (body && r.pierce && r.through) {
+            r.pierce--;
+            r.through.push(body);
+            r.vx *= 0.8;
+            r.vy *= 0.8;
+            r.vz *= 0.8;
+            continue;
+          }
+          gone = true;
+          continue;
+        }
+        gone = true;
+        if (what === 'solid') this.shotLands(r, def);
+      }
+      if (!gone && kind === 'grenade' && r.age >= GRENADE_FUSE) {
+        gone = true;
+        this.explode(r.x, r.y, r.z, def, r.owner);
       }
       if (!gone && r.age < 8) keep.push(r);
     }
     this.rockets = keep;
+  }
+
+  /** A grenade bounces off what it hit: the blocked direction turns round, and it loses speed. */
+  private bounce(r: Rocket, nx: number, ny: number, nz: number): void {
+    const xBlocked = this.pointAt(nx, r.y, r.z) !== 'open';
+    const yBlocked = this.pointAt(r.x, ny, r.z) !== 'open';
+    const zBlocked = this.pointAt(r.x, r.y, nz) !== 'open';
+    if (xBlocked) r.vx = -r.vx * GRENADE_BOUNCE;
+    if (yBlocked) r.vy = -r.vy * GRENADE_BOUNCE;
+    if (zBlocked || (!xBlocked && !yBlocked)) {
+      r.vz = -r.vz * GRENADE_BOUNCE;
+      // Rolling on the floor slows it down.
+      r.vx *= 0.7;
+      r.vy *= 0.7;
+    }
+    if (Math.hypot(r.vx, r.vy, r.vz * UNIT) > 1.2) this.playAt('arrow_hit', r.x, r.y);
+  }
+
+  /** An arrow, bolt or plasma shot hits a body or a barrel. Arrows and bolts can hit the head, and hit critically. */
+  private shotHits(r: Rocket, def: WeaponDef, s: { enemy?: Enemy; barrel?: Barrel; fighter?: Fighter }, x: number, y: number, z: number): void {
+    const ar = def.archery;
+    let amount = r.damage ?? def.damage;
+    let head = false;
+    let crit = false;
+    if (ar) {
+      const top = s.enemy ? s.enemy.z + s.enemy.def.height : s.fighter ? s.fighter.p.z + PLAYER_HEIGHT : null;
+      const height = s.enemy ? s.enemy.def.height : PLAYER_HEIGHT;
+      if (top !== null && z >= top - height * HEAD_SHARE && ar.headshot > 1) {
+        head = true;
+        amount *= ar.headshot;
+      }
+      if (ar.crit > 0 && this.rand() * 100 < ar.crit) {
+        crit = true;
+        amount *= ar.critMult;
+      }
+    }
+    amount = Math.round(amount);
+    const owner = this.fighter(r.owner);
+    const plasma = r.kind === 'plasma';
+    if (s.enemy) {
+      this.effects.push({ kind: plasma ? 'zap' : s.enemy.def.blood, x, y, z: z * UNIT, age: 0 });
+      this.hurtEnemy(s.enemy, amount, owner);
+    } else if (s.barrel) {
+      this.effects.push({ kind: plasma ? 'zap' : 'splinter', x, y, z: z * UNIT, age: 0 });
+      this.hurtBarrel(s.barrel, amount, false, r.owner);
+    } else if (s.fighter) {
+      this.effects.push({ kind: plasma ? 'zap' : 'blood', x, y, z: z * UNIT, age: 0 });
+      this.hurtFighter(s.fighter, amount, owner, def.name.toLowerCase());
+    }
+    this.playAt(plasma ? 'zap' : 'arrow_hit', x, y);
+    if (owner === this.me && (head || crit)) {
+      this.onMessage(head && crit ? 'Critical headshot!' : head ? 'Headshot!' : 'Critical hit!');
+      this.lastShotNote = head ? 'head' : 'crit';
+    }
+  }
+
+  /** An arrow, bolt or plasma shot hits a wall, floor or ceiling. Arrows and bolts may fall where they hit, to be picked up again. */
+  private shotLands(r: Rocket, def: WeaponDef): void {
+    const plasma = r.kind === 'plasma';
+    const sp = Math.max(1e-3, Math.hypot(r.vx, r.vy, r.vz * UNIT));
+    // Step back out of the wall, towards where it came from.
+    const x = r.x - (r.vx / sp) * 0.08;
+    const y = r.y - (r.vy / sp) * 0.08;
+    this.effects.push({ kind: plasma ? 'zap' : 'splinter', x, y, z: r.z * UNIT, age: 0 });
+    this.playAt(plasma ? 'zap' : 'arrow_hit', x, y);
+    const ar = def.archery;
+    if (!ar || ar.recover <= 0 || this.rand() * 100 >= ar.recover || !this.runsWorld) return;
+    const s = spanAt(this.space, Math.floor(x), Math.floor(y), r.z);
+    if (s < 0) return;
+    const quarrel = r.kind === 'quarrel';
+    const type: ThingType = quarrel ? 'ammo_bolts' : 'ammo_arrows';
+    const stuck = quarrel ? 'fx_quarrel_stuck' : 'fx_arrow_stuck';
+    const sprite = this.renderer.hasLayer(stuck) ? stuck : thingInfo(type).sprite;
+    const z = this.space.bottom[s];
+    const id = `shaft-${++this.shafts}`;
+    if (this.net?.role === 'host') this.net.event({ k: 'addpk', id, type, x, y, z, amount: 1, s: sprite });
+    this.pickups.push({ id, type, x, y, z, sprite, light: this.lightAt(x, y, z), taken: false, amount: 1, dropped: true });
   }
 
   private explode(x: number, y: number, z: number, def: WeaponDef, owner: number): void {
@@ -2913,7 +3262,9 @@ export class Game {
     if (wall && !wall.sky) this.addPuff(wall, d);
   }
 
-  private throwFireball(e: Enemy, p: PlayerState, spread = 0, rocket = false): void {
+  private throwFireball(e: Enemy, p: PlayerState, spread = 0, missile: 'fire' | 'rocket' | 'bolt' = 'fire'): void {
+    const rocket = missile === 'rocket';
+    const bolt = missile === 'bolt';
     const from = { x: e.x, y: e.y, z: e.z + e.def.height * 0.7 };
     const to = { x: p.x, y: p.y, z: p.z + PLAYER_HEIGHT * 0.55 };
     const flat = Math.max(0.01, Math.hypot(to.x - from.x, to.y - from.y));
@@ -2923,7 +3274,7 @@ export class Game {
     // Start just in front of the demon's hand.
     const start = { x: from.x + d.x * (e.def.radius + 0.15), y: from.y + d.y * (e.def.radius + 0.15), z: from.z + d.z * (e.def.radius + 0.15) };
     if (this.pointAt(start.x, start.y, start.z) !== 'open') return;
-    const speed = rocket ? FIREBALL_SPEED * 1.35 : FIREBALL_SPEED;
+    const speed = rocket ? FIREBALL_SPEED * 1.35 : bolt ? FIREBALL_SPEED * 1.7 : FIREBALL_SPEED;
     this.fireballs.push({
       ...start,
       vx: d.x * speed,
@@ -2932,6 +3283,7 @@ export class Game {
       age: 0,
       damage: Math.round(e.stats.damage * (0.8 + this.rand() * 0.4)),
       ...(rocket ? { rocket: true } : {}),
+      ...(bolt ? { bolt: true } : {}),
     });
   }
 
@@ -2969,12 +3321,13 @@ export class Game {
             if (what !== 'sky') this.blast(f.x, f.y, f.z, f.damage, 1.6, { enemies: false, self: f.damage, how: 'was blown up by a rocket' });
             continue;
           }
-          if (hitsPlayer) this.hurtFighter(this.me, f.damage, null, 'was burned by a fireball');
-          if (hitsOther) this.hurtFighter(hitsOther, f.damage, null, 'was burned by a fireball');
+          const how = f.bolt ? 'was shot by an energy bolt' : 'was burned by a fireball';
+          if (hitsPlayer) this.hurtFighter(this.me, f.damage, null, how);
+          if (hitsOther) this.hurtFighter(hitsOther, f.damage, null, how);
           if (barrel) this.hurtBarrel(barrel, f.damage);
           if (what !== 'sky') {
-            this.effects.push({ kind: 'fire', x: f.x, y: f.y, z: f.z * UNIT, age: 0 });
-            this.playAt('fireball_hit', f.x, f.y);
+            this.effects.push({ kind: f.bolt ? 'zap' : 'fire', x: f.x, y: f.y, z: f.z * UNIT, age: 0 });
+            this.playAt(f.bolt ? 'zap' : 'fireball_hit', f.x, f.y);
           }
         } else {
           f.x = nx;
@@ -3079,12 +3432,35 @@ export class Game {
         this.health += gain;
         this.onMessage(`Health pack: +${gain} health.`);
         this.play('health');
+      } else if (pk.type === 'pickup_vial' || pk.type === 'pickup_medkit') {
+        if (this.health >= MAX_HEALTH) return false;
+        if (dry) return true;
+        const size = pk.type === 'pickup_vial' ? VIAL : MEDKIT;
+        const gain = Math.min(Math.max(1, Math.round((size * this.rules.healthPickups) / 100)), MAX_HEALTH - this.health);
+        this.health += gain;
+        this.onMessage(`${pk.type === 'pickup_vial' ? 'Health vial' : 'Medkit'}: +${gain} health.`);
+        this.play('health');
       } else if (pk.type === 'pickup_armor') {
         if (this.armor >= ARMOR_VEST) return false;
         if (dry) return true;
         this.armor = ARMOR_VEST;
         this.onMessage('Armor: 100.');
         this.play('armor');
+      } else if (pk.type === 'pickup_helmet') {
+        if (this.armor >= ARMOR_VEST) return false;
+        if (dry) return true;
+        const gain = Math.min(HELMET, ARMOR_VEST - this.armor);
+        this.armor += gain;
+        this.onMessage(`Helmet: +${gain} armor.`);
+        this.play('armor');
+      } else if (pk.type === 'pickup_battery') {
+        // Only useful when the flashlight runs on a battery that is not full: otherwise it stays for later.
+        const fl = this.settings.flashlight;
+        if (!fl.enabled || !fl.battery || this.torch.battery >= 1) return false;
+        if (dry) return true;
+        this.torch.battery = Math.min(1, this.torch.battery + fl.pickup / 100);
+        this.onMessage(`Battery: flashlight at ${Math.round(this.torch.battery * 100)}%.`);
+        this.play('charge');
       } else if (powerOfThing(pk.type)) {
         const id = powerOfThing(pk.type)!.id;
         if (dry) return id !== 'mega' || this.health < this.settings.powerups.mega.max;
@@ -3400,20 +3776,37 @@ export class Game {
         // A burst of bright sparks rising from the pad.
         const f = Math.min(3, Math.floor((e.age / TELE_TIME) * 4));
         this.billboard(e.x, e.y, e.z + e.age * 0.6, 0.9, `fx_puff${f}`, 2.6);
+      } else if (e.kind === 'splinter') {
+        const f = Math.min(2, Math.floor((e.age / PUFF_TIME) * 3));
+        const tex = this.renderer.hasLayer(`fx_splinter${f}`) ? `fx_splinter${f}` : `fx_puff${f}`;
+        this.billboard(e.x, e.y, e.z - 0.16, 0.32, tex, 1.1);
+      } else if (e.kind === 'zap') {
+        const f = Math.min(2, Math.floor((e.age / ZAP_TIME) * 3));
+        const tex = this.renderer.hasLayer(`fx_zap${f}`) ? `fx_zap${f}` : `fx_puff${f}`;
+        this.billboard(e.x, e.y, e.z - 0.25, 0.5, tex, 2.8);
       } else {
         const f = Math.min(2, Math.floor((e.age / BLOOD_TIME) * 3));
         this.billboard(e.x, e.y, e.z - 0.18, 0.36, `fx_${e.kind}${f}`, 1);
       }
     }
-    for (const r of this.rockets) this.billboard(r.x, r.y, r.z * UNIT - 0.12, 0.24, 'fx_rocket', 2.2);
+    for (const r of this.rockets) {
+      const look = SHOT_LOOKS[r.kind ?? 'rocket'];
+      const frame = look.frames > 1 ? `${look.tex}${Math.floor(this.time * 12) % look.frames}` : look.tex;
+      const tex = this.renderer.hasLayer(frame) ? frame : 'fx_rocket';
+      // Arrows and bolts point the way they fly across the screen.
+      const flip = (r.kind === 'arrow' || r.kind === 'quarrel') && Math.sin(Math.atan2(r.vy, r.vx) - this.player.yaw) < 0;
+      this.billboard(r.x, r.y, r.z * UNIT - look.size / 2, look.size, tex, look.light, flip);
+    }
     for (const f of this.fireballs)
       if (f.rocket) this.billboard(f.x, f.y, f.z * UNIT - 0.18, 0.36, 'fx_rocket', 2.4);
+      else if (f.bolt && this.renderer.hasLayer('fx_bolt0')) this.billboard(f.x, f.y, f.z * UNIT - 0.2, 0.4, `fx_bolt${Math.floor(this.time * 12) % 2}`, 2.8);
       else this.billboard(f.x, f.y, f.z * UNIT - 0.2, 0.4, `fx_fireball${Math.floor(this.time * 12) % 2}`, 2.4);
     const rainCount = this.rain ? this.buildRainVerts() : 0;
     const overlay = this.weaponOverlay();
     const scene = this.storyRunner.cutscene;
     const bob = this.viewBob();
     const cam = scene ? scene.cam : { x: p.x + bob.x, y: p.y + bob.y, z: (p.eyeZ + bob.z) * UNIT, yaw: p.yaw, pitch: p.pitch };
+    const torch = this.torchLight(!!scene);
     this.renderer.render({
       camera: { eye: [cam.x, cam.z, cam.y], yaw: cam.yaw, pitch: cam.pitch },
       env: this.environment(),
@@ -3422,9 +3815,90 @@ export class Game {
       rainCount,
       dynamic: dyn,
       flash: this.flash,
-      overlay: overlay && !scene ? { items: overlay, light: this.viewLight(), base: VIEW_BASE } : undefined,
+      torch,
+      overlay: overlay && !scene ? { items: overlay, light: Math.min(1.9, this.viewLight() + (torch ? 0.35 * torch.strength : 0)), base: VIEW_BASE } : undefined,
     });
     this.frames++;
+  }
+
+  /** Back to the start of a map: the flashlight as the creator set it, with a full battery. */
+  private resetTorch(): void {
+    const s = this.settings.flashlight;
+    this.torch.on = s.enabled && s.startOn;
+    this.torch.battery = 1;
+    this.charging = null;
+  }
+
+  /** F (or the flashlight button): turn the flashlight on or off. */
+  toggleFlashlight(): void {
+    const s = this.settings.flashlight;
+    if (!s.enabled || this.finished || (this.dead && !s.onDeath)) return;
+    if (!this.torch.on && s.battery && this.torch.battery <= 0) {
+      this.onMessage('The flashlight battery is flat. Find a battery or a recharge station.');
+      if (s.sound) this.play('empty');
+      return;
+    }
+    this.torch.on = !this.torch.on;
+    if (s.sound) this.play('flashlight');
+    this.updateHud();
+  }
+
+  /** Battery use, charging at a station, and going out on death. */
+  private tickTorch(dt: number, scene: boolean): void {
+    const s = this.settings.flashlight;
+    const t = this.torch;
+    if (!s.enabled) {
+      t.on = false;
+      return;
+    }
+    if (this.dead && !s.onDeath) t.on = false;
+    if (t.on && s.battery && !scene && !this.dead) {
+      t.battery = Math.max(0, t.battery - dt / s.capacity);
+      if (t.battery <= 0) {
+        t.on = false;
+        this.onMessage('The flashlight battery ran out.');
+        if (s.sound) this.play('flashlight');
+      }
+    }
+    const c = this.charging;
+    if (c) {
+      const p = this.player;
+      if (this.dead || Math.hypot(c.x - p.x, c.y - p.y) > USE_REACH + 0.6) {
+        this.charging = null;
+        this.onMessage(`Charging stopped at ${Math.round(t.battery * 100)}%.`);
+      } else {
+        t.battery = Math.min(1, t.battery + (s.recharge / 100) * dt);
+        if (t.battery >= 1) {
+          this.charging = null;
+          this.onMessage('Flashlight battery full.');
+        }
+      }
+    }
+  }
+
+  /** The flashlight's light for the renderer this frame (undefined: off). */
+  private torchLight(scene: boolean): { color: [number, number, number]; angle: number; soft: number; range: number; strength: number } | undefined {
+    const s = this.settings.flashlight;
+    if (!s.enabled || !this.torch.on || (scene && !s.inCutscenes)) return undefined;
+    let k = s.brightness / 100;
+    // Flicker: now and then the light dips or cuts out; more often the higher the setting, and when the battery is nearly flat.
+    let fl = s.flicker / 100;
+    if (s.battery && this.torch.battery < 0.15) fl = Math.max(fl, 0.25 + 0.6 * (1 - this.torch.battery / 0.15));
+    if (fl > 0) {
+      const slot = Math.floor(this.time * 15);
+      const h = hash01(slot * 12.9898 + 0.37);
+      if (h < fl * 0.22) k *= 0.08 + 0.3 * hash01(slot * 3.17 + 1.1);
+      else if (h < fl * 0.4) k *= 0.6;
+    }
+    const [r, g, b] = hexToRgb(s.color);
+    const gain = 1.5 * k;
+    return {
+      color: [r * gain, g * gain, b * gain],
+      angle: (Math.max(5, s.width / 2) * Math.PI) / 180,
+      soft: 0.1 + (s.softness / 100) * 0.8,
+      range: s.range,
+      strength: k,
+    };
   }
 
   /** How far the view is moved by walking now: up and down twice per stride, a little side to side once (z in height steps). */
@@ -3548,13 +4022,15 @@ export class Game {
     const cx = w.x + 0.5 + w.dx * (0.5 - 0.014);
     const cy = w.y + 0.5 + w.dy * (0.5 - 0.014);
     const b = w.z * UNIT + w.base;
-    const light = Math.max(w.kind === 'terminal' ? 0.7 : 0.35, w.light);
+    const light = Math.max(w.kind === 'sign' ? 0.35 : 0.7, w.light);
     const outdoor = this.outdoorAt(w.x + 0.5, w.y + 0.5, w.z + 1);
     // The viewer's right when facing the wall.
     const ux = -w.dy;
     const uy = w.dx;
-    if (w.kind === 'terminal') {
+    if (w.kind !== 'sign') {
       const r = w.w / 2;
+      // A recharge station lights up while it charges.
+      const tex = w.kind === 'charger' && this.charging && Math.hypot(this.charging.x - (w.x + 0.5 + w.dx * 0.5), this.charging.y - (w.y + 0.5 + w.dy * 0.5)) < 0.01 ? 'wall_charger_on' : w.tex;
       this.dynamic.quad(
         [
           [cx - ux * r, b + w.h, cy - uy * r, 0, 0],
@@ -3562,7 +4038,7 @@ export class Game {
           [cx + ux * r, b, cy + uy * r, 1, 1],
           [cx - ux * r, b, cy - uy * r, 0, 1],
         ],
-        this.renderer.layerOf(w.tex),
+        this.renderer.layerOf(this.renderer.hasLayer(tex) ? tex : 'wall_terminal'),
         light,
         outdoor,
       );
@@ -3691,18 +4167,28 @@ export class Game {
     const frames = WEAPON_FRAMES[this.weapon];
     if (!frames) return null;
     let name = 'idle';
+    const def = this.defs[this.weapon];
+    // Weapons with their own reload pictures (crossbows) show them instead of dipping out of sight.
+    const reloadFrames = !!frames.reload1;
+    const reloadT = this.reloadLeft > 0 && def.reload > 0 ? 1 - this.reloadLeft / def.reload : -1;
     if (this.anim) name = this.anim.frames[this.anim.i][0];
+    else if (this.drawing) name = this.drawn < 0.55 ? 'draw1' : 'draw2';
+    else if (reloadT >= 0 && reloadFrames) name = reloadT < 0.5 ? 'reload1' : 'reload2';
     else if (this.weapon === 'minigun' && this.spin > 0 && this.spin < 1) name = Math.floor(this.time * 24) % 2 ? 'fire2' : 'idle';
     if (!frames[name]) name = 'idle';
     const f = frames[name];
     const b = this.bob;
     let dx = Math.sin(b.phase) * 9 * b.amount;
     let dy = Math.abs(Math.cos(b.phase)) * 7 * b.amount + this.lowered * 300;
-    const def = this.defs[this.weapon];
-    if (this.reloadLeft > 0 && def.reload > 0) {
-      const t = 1 - this.reloadLeft / def.reload;
-      dy += Math.sin(t * Math.PI) * 190;
-      dx += Math.sin(t * Math.PI) * 30;
+    if (reloadT >= 0) {
+      const dip = reloadFrames || def.archery?.draw ? 36 : 190;
+      dy += Math.sin(reloadT * Math.PI) * dip;
+      dx += Math.sin(reloadT * Math.PI) * (dip / 6);
+    }
+    // A fully drawn bow trembles a little.
+    if (this.drawing && this.drawn >= 1) {
+      dx += Math.sin(this.time * 23) * 1.5;
+      dy += Math.sin(this.time * 17) * 1.2;
     }
     dy += Math.max(-10, Math.min(16, this.player.vz * 0.35));
     this.viewFrame = `${this.weapon}/${name}`;
@@ -4104,21 +4590,10 @@ export class Game {
     f.shotAge = 0;
     f.shots++;
     this.playAt(def.id, f.p.x, f.p.y, false);
-    if (def.id !== 'knife') this.noise = true;
+    if (!isMelee(def.id)) this.noise = true;
     const eye = { x: f.p.x, y: f.p.y, z: f.p.eyeZ };
     if (def.projectile) {
-      const d = this.aim(yaw, pitch);
-      this.rockets.push({
-        x: eye.x + d.x * 0.35,
-        y: eye.y + d.y * 0.35,
-        z: eye.z - 0.6 + d.z * 0.35,
-        vx: d.x * def.projectile.speed,
-        vy: d.y * def.projectile.speed,
-        vz: d.z * def.projectile.speed,
-        age: 0,
-        flown: 0,
-        owner: f.slot,
-      });
+      this.rockets.push(this.makeShot(def, f.slot, eye, this.aim(yaw, pitch), 1, 1));
       return;
     }
     for (let i = 0; i < def.pellets; i++) {
@@ -4467,8 +4942,8 @@ export class Game {
       t: r2(this.time),
       f: this.fighters.filter((f) => !f.left).map((f) => this.ownState(f)),
       e,
-      r: this.rockets.map((r) => [r2(r.x), r2(r.y), r2(r.z)]),
-      b: this.fireballs.map((b) => [r2(b.x), r2(b.y), r2(b.z), b.rocket ? 1 : 0]),
+      r: this.rockets.map((r) => [r2(r.x), r2(r.y), r2(r.z), SHOT_KINDS.indexOf(r.kind ?? 'rocket'), r2(r.vx), r2(r.vy)]),
+      b: this.fireballs.map((b) => [r2(b.x), r2(b.y), r2(b.z), b.rocket ? 1 : b.bolt ? 2 : 0]),
       fx,
       snd: this.netSounds.splice(0, 40),
     };
@@ -4506,7 +4981,7 @@ export class Game {
       if (!first) {
         f.shotAge = 0;
         this.playAt(f.weapon, f.p.x, f.p.y, false);
-        if (f.weapon !== 'knife' && this.runsWorld) this.noise = true;
+        if (!isMelee(f.weapon) && this.runsWorld) this.noise = true;
       }
       f.shots = st.n;
     }
@@ -4559,8 +5034,18 @@ export class Game {
       });
       this.carryRiders(before);
     }
-    this.rockets = snap.r.map(([x, y, z]) => ({ x, y, z, vx: 0, vy: 0, vz: 0, age: 0, flown: 0, owner: -1 }));
-    this.fireballs = snap.b.map(([x, y, z, rocket]) => ({ x, y, z, vx: 0, vy: 0, vz: 0, age: 0, damage: 0, ...(rocket ? { rocket: true } : {}) }));
+    this.rockets = snap.r.map(([x, y, z, k, vx, vy]) => ({ x, y, z, vx: vx ?? 0, vy: vy ?? 0, vz: 0, age: 0, flown: 0, owner: -1, kind: SHOT_KINDS[k ?? 0] ?? 'rocket' }));
+    this.fireballs = snap.b.map(([x, y, z, style]) => ({
+      x,
+      y,
+      z,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      age: 0,
+      damage: 0,
+      ...(style === 1 ? { rocket: true } : style === 2 ? { bolt: true } : {}),
+    }));
     for (const [kind, x, y, z] of snap.fx) this.effects.push({ kind: kind as Effect['kind'], x, y, z, age: 0 });
     for (const [id, x, y] of snap.snd) this.playAt(id as SoundId, x, y, false);
     if (snap.ms && this.match) this.match.remote = snap.ms;
@@ -4588,7 +5073,12 @@ export class Game {
       case 'rocket':
         if (!f) return;
         f.shotAge = 0;
-        this.rockets.push({ x: ev.x, y: ev.y, z: ev.z, vx: ev.vx, vy: ev.vy, vz: ev.vz, age: 0, flown: 0, owner: f.slot });
+        {
+          // A guest's shot: the host flies it, with the host's own numbers for that weapon.
+          const def = this.defs[ev.w && WEAPON_IDS.includes(ev.w) ? ev.w : 'rocket'];
+          const shot = this.makeShot(def, f.slot, { x: ev.x, y: ev.y, z: ev.z + 0.6 }, { x: 0, y: 0, z: 0 }, ev.p ?? 1, 1);
+          this.rockets.push({ ...shot, x: ev.x, y: ev.y, z: ev.z, vx: ev.vx, vy: ev.vy, vz: ev.vz });
+        }
         this.noise = true;
         return;
       case 'use':
@@ -4654,7 +5144,7 @@ export class Game {
           x: ev.x,
           y: ev.y,
           z: ev.z,
-          sprite: info.sprite,
+          sprite: ev.s ?? info.sprite,
           light: this.lightAt(ev.x, ev.y, ev.z),
           taken: false,
           amount: ev.amount,

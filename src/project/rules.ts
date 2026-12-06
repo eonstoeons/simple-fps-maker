@@ -8,8 +8,10 @@
 import { isLookId, isSoundId } from './media';
 import { BARREL_LIMITS, DEFAULT_BARRELS, DEFAULT_HAZARDS, DEFAULT_POWERS, HAZARD_LIMIT, POWERS } from './powers';
 import { DEFAULT_MULTIPLAYER, normalizeMultiplayer } from './multiplayer';
+import { DEFAULT_FLASHLIGHT, normalizeFlashlight } from './flashlight';
 import type {
   AmmoType,
+  ArcherySettings,
   Difficulty,
   DifficultyRules,
   DifficultySettings,
@@ -26,26 +28,125 @@ import type {
 } from './types';
 
 export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'medium', 'hard', 'insane'];
-export const WEAPON_IDS: readonly WeaponId[] = ['knife', 'pistol', 'shotgun', 'rifle', 'minigun', 'rocket'];
-export const ENEMY_IDS: readonly EnemyId[] = ['soldier', 'zombie', 'demon', 'skitter', 'boss'];
-export const AMMO_TYPES: readonly AmmoType[] = ['bullets', 'shells', 'rockets'];
+/** Every weapon, in the order of their number keys (two weapons can share a key: pressing it again switches between them). */
+export const WEAPON_IDS: readonly WeaponId[] = [
+  'knife',
+  'axe',
+  'pistol',
+  'magnum',
+  'shotgun',
+  'double',
+  'rifle',
+  'smg',
+  'minigun',
+  'rocket',
+  'grenade',
+  'sniper',
+  'plasma',
+  'shortbow',
+  'longbow',
+  'recurve',
+  'compound',
+  'huntbow',
+  'fantasybow',
+  'crudebow',
+  'crossbow',
+  'heavyxbow',
+  'repeater',
+  'handxbow',
+  'medievalxbow',
+  'huntxbow',
+  'fantasyxbow',
+  'crudexbow',
+];
+/** Bows (hold fire to draw, let go to shoot; they use arrows) and crossbows (they use bolts). */
+export const BOWS: readonly WeaponId[] = ['shortbow', 'longbow', 'recurve', 'compound', 'huntbow', 'fantasybow', 'crudebow'];
+export const CROSSBOWS: readonly WeaponId[] = ['crossbow', 'heavyxbow', 'repeater', 'handxbow', 'medievalxbow', 'huntxbow', 'fantasyxbow', 'crudexbow'];
+export const isArchery = (w: WeaponId): boolean => BOWS.includes(w) || CROSSBOWS.includes(w);
+/** The weapons of the first versions (0.3–0.8), whose number keys were 1 to 6. */
+export const CLASSIC_WEAPONS: readonly WeaponId[] = ['knife', 'pistol', 'shotgun', 'rifle', 'minigun', 'rocket'];
+/** Weapons that hit up close and need no ammunition. */
+export const MELEE_WEAPONS: readonly WeaponId[] = ['knife', 'axe'];
+export const isMelee = (w: WeaponId): boolean => MELEE_WEAPONS.includes(w);
+export const ENEMY_IDS: readonly EnemyId[] = ['soldier', 'zombie', 'demon', 'skitter', 'boss', 'alien', 'gunner', 'hound', 'bloater'];
+export const AMMO_TYPES: readonly AmmoType[] = ['bullets', 'shells', 'rockets', 'heavy', 'grenades', 'cells'];
 
-export const AMMO_NAMES: Record<AmmoType, string> = { bullets: 'Bullets', shells: 'Shells', rockets: 'Rockets' };
+export const AMMO_NAMES: Record<AmmoType, string> = {
+  bullets: 'Bullets',
+  shells: 'Shells',
+  rockets: 'Rockets',
+  heavy: 'Heavy rounds',
+  grenades: 'Grenades',
+  cells: 'Energy cells',
+  arrows: 'Arrows',
+  bolts: 'Bolts',
+};
 /** The most spare ammunition the player can carry. */
-export const AMMO_MAX: Record<AmmoType, number> = { bullets: 300, shells: 60, rockets: 30 };
+export const AMMO_MAX: Record<AmmoType, number> = { bullets: 300, shells: 60, rockets: 30, heavy: 60, grenades: 30, cells: 300, arrows: 60, bolts: 40 };
 /** What one ammo pickup gives on Medium. */
-export const AMMO_PICKUP: Record<AmmoType, number> = { bullets: 30, shells: 8, rockets: 3 };
-/** Which ammunition each weapon uses (the knife needs none). */
+export const AMMO_PICKUP: Record<AmmoType, number> = { bullets: 30, shells: 8, rockets: 3, heavy: 10, grenades: 4, cells: 40, arrows: 12, bolts: 8 };
+/** Which ammunition each weapon uses (melee weapons need none). */
 export const WEAPON_AMMO: Record<WeaponId, AmmoType | null> = {
   knife: null,
+  axe: null,
   pistol: 'bullets',
+  magnum: 'heavy',
   shotgun: 'shells',
+  double: 'shells',
   rifle: 'bullets',
+  smg: 'bullets',
   minigun: 'bullets',
   rocket: 'rockets',
+  grenade: 'grenades',
+  sniper: 'heavy',
+  plasma: 'cells',
+  shortbow: 'arrows',
+  longbow: 'arrows',
+  recurve: 'arrows',
+  compound: 'arrows',
+  huntbow: 'arrows',
+  fantasybow: 'arrows',
+  crudebow: 'arrows',
+  crossbow: 'bolts',
+  heavyxbow: 'bolts',
+  repeater: 'bolts',
+  handxbow: 'bolts',
+  medievalxbow: 'bolts',
+  huntxbow: 'bolts',
+  fantasyxbow: 'bolts',
+  crudexbow: 'bolts',
 };
 /** Spare ammunition that comes with a weapon pickup, on Medium. */
-export const WEAPON_PICKUP_AMMO: Record<WeaponId, number> = { knife: 0, pistol: 12, shotgun: 8, rifle: 30, minigun: 60, rocket: 3 };
+export const WEAPON_PICKUP_AMMO: Record<WeaponId, number> = {
+  knife: 0,
+  axe: 0,
+  pistol: 12,
+  magnum: 6,
+  shotgun: 8,
+  double: 8,
+  rifle: 30,
+  smg: 40,
+  minigun: 60,
+  rocket: 3,
+  grenade: 4,
+  sniper: 5,
+  plasma: 40,
+  shortbow: 8,
+  longbow: 8,
+  recurve: 8,
+  compound: 8,
+  huntbow: 8,
+  fantasybow: 8,
+  crudebow: 8,
+  crossbow: 5,
+  heavyxbow: 5,
+  repeater: 8,
+  handxbow: 5,
+  medievalxbow: 5,
+  huntxbow: 5,
+  fantasyxbow: 5,
+  crudexbow: 5,
+};
 /** A health pack gives this much on Medium. */
 export const HEALTH_PACK = 25;
 
@@ -123,6 +224,28 @@ export const DEFAULT_WEAPONS: Record<WeaponId, WeaponSettings> = {
   rifle: { damage: 11, shotsPerSecond: 10, magazine: 30, reload: 1.6, range: 40, start: false },
   minigun: { damage: 9, shotsPerSecond: 18, magazine: 120, reload: 2.6, range: 36, start: false },
   rocket: { damage: 90, shotsPerSecond: 1, magazine: 1, reload: 1.2, range: 60, start: false },
+  axe: { damage: 55, shotsPerSecond: 1.33, magazine: 0, reload: 0, range: 1.5, start: false },
+  magnum: { damage: 45, shotsPerSecond: 1.67, magazine: 6, reload: 1.9, range: 50, start: false },
+  double: { damage: 9, shotsPerSecond: 0.7, magazine: 2, reload: 1.6, range: 20, start: false },
+  smg: { damage: 8, shotsPerSecond: 13, magazine: 40, reload: 1.4, range: 30, start: false },
+  grenade: { damage: 80, shotsPerSecond: 1.33, magazine: 6, reload: 2.2, range: 40, start: false },
+  sniper: { damage: 110, shotsPerSecond: 0.77, magazine: 5, reload: 2.4, range: 120, start: false },
+  plasma: { damage: 16, shotsPerSecond: 9, magazine: 50, reload: 2, range: 60, start: false },
+  shortbow: { damage: 35, shotsPerSecond: 1.6, magazine: 1, reload: 0.3, range: 60, start: false, archery: { draw: 0.5, minPower: 30, speed: 30, drop: 100, spread: 1.0, headshot: 2, crit: 5, critMult: 2, pierce: 0, recover: 50 } },
+  longbow: { damage: 70, shotsPerSecond: 0.9, magazine: 1, reload: 0.45, range: 90, start: false, archery: { draw: 1.1, minPower: 25, speed: 42, drop: 70, spread: 0.6, headshot: 2.5, crit: 8, critMult: 2, pierce: 1, recover: 50 } },
+  recurve: { damage: 50, shotsPerSecond: 1.2, magazine: 1, reload: 0.35, range: 75, start: false, archery: { draw: 0.75, minPower: 30, speed: 38, drop: 85, spread: 0.8, headshot: 2.2, crit: 6, critMult: 2, pierce: 0, recover: 50 } },
+  compound: { damage: 60, shotsPerSecond: 1.3, magazine: 1, reload: 0.35, range: 90, start: false, archery: { draw: 0.6, minPower: 40, speed: 50, drop: 55, spread: 0.4, headshot: 2.5, crit: 10, critMult: 2, pierce: 1, recover: 60 } },
+  huntbow: { damage: 55, shotsPerSecond: 1.1, magazine: 1, reload: 0.4, range: 80, start: false, archery: { draw: 0.8, minPower: 30, speed: 40, drop: 75, spread: 0.7, headshot: 3, crit: 5, critMult: 2, pierce: 0, recover: 60 } },
+  fantasybow: { damage: 50, shotsPerSecond: 1.5, magazine: 1, reload: 0.3, range: 90, start: false, archery: { draw: 0.6, minPower: 50, speed: 48, drop: 30, spread: 0.5, headshot: 2, crit: 15, critMult: 2.5, pierce: 2, recover: 0 } },
+  crudebow: { damage: 30, shotsPerSecond: 1.2, magazine: 1, reload: 0.5, range: 45, start: false, archery: { draw: 0.8, minPower: 25, speed: 26, drop: 120, spread: 1.8, headshot: 2, crit: 3, critMult: 2, pierce: 0, recover: 70 } },
+  crossbow: { damage: 75, shotsPerSecond: 1, magazine: 1, reload: 1.8, range: 90, start: false, archery: { draw: 0, minPower: 100, speed: 55, drop: 50, spread: 0.4, headshot: 2.5, crit: 5, critMult: 2, pierce: 1, recover: 50 } },
+  heavyxbow: { damage: 130, shotsPerSecond: 0.8, magazine: 1, reload: 3.2, range: 110, start: false, archery: { draw: 0, minPower: 100, speed: 60, drop: 45, spread: 0.3, headshot: 2.5, crit: 5, critMult: 2, pierce: 2, recover: 50 } },
+  repeater: { damage: 35, shotsPerSecond: 3, magazine: 8, reload: 2.6, range: 60, start: false, archery: { draw: 0, minPower: 100, speed: 45, drop: 70, spread: 1.2, headshot: 2, crit: 3, critMult: 2, pierce: 0, recover: 30 } },
+  handxbow: { damage: 40, shotsPerSecond: 1.6, magazine: 1, reload: 1.1, range: 50, start: false, archery: { draw: 0, minPower: 100, speed: 40, drop: 80, spread: 0.9, headshot: 2, crit: 4, critMult: 2, pierce: 0, recover: 50 } },
+  medievalxbow: { damage: 90, shotsPerSecond: 0.9, magazine: 1, reload: 2.6, range: 100, start: false, archery: { draw: 0, minPower: 100, speed: 52, drop: 55, spread: 0.5, headshot: 2.5, crit: 5, critMult: 2, pierce: 1, recover: 50 } },
+  huntxbow: { damage: 85, shotsPerSecond: 1, magazine: 1, reload: 2, range: 120, start: false, archery: { draw: 0, minPower: 100, speed: 65, drop: 40, spread: 0.25, headshot: 3, crit: 6, critMult: 2, pierce: 1, recover: 60 } },
+  fantasyxbow: { damage: 70, shotsPerSecond: 1.4, magazine: 3, reload: 1.8, range: 110, start: false, archery: { draw: 0, minPower: 100, speed: 70, drop: 20, spread: 0.3, headshot: 2, crit: 12, critMult: 2.5, pierce: 2, recover: 0 } },
+  crudexbow: { damage: 55, shotsPerSecond: 0.8, magazine: 1, reload: 2.4, range: 60, start: false, archery: { draw: 0, minPower: 100, speed: 38, drop: 90, spread: 1.4, headshot: 2, crit: 3, critMult: 2, pierce: 0, recover: 70 } },
 };
 
 export const DEFAULT_ENEMIES: Record<EnemyId, EnemySettings> = {
@@ -131,9 +254,18 @@ export const DEFAULT_ENEMIES: Record<EnemyId, EnemySettings> = {
   demon: { health: 100, damage: 18, speed: 1.8, aggression: 50, sight: 20 },
   skitter: { health: 25, damage: 7, speed: 4.2, aggression: 85, sight: 14 },
   boss: { health: 1500, damage: 20, speed: 1.5, aggression: 60, sight: 40 },
+  alien: { health: 70, damage: 12, speed: 2.6, aggression: 65, sight: 22 },
+  gunner: { health: 160, damage: 6, speed: 1.4, aggression: 55, sight: 20 },
+  hound: { health: 55, damage: 14, speed: 5, aggression: 90, sight: 16 },
+  bloater: { health: 90, damage: 20, speed: 1, aggression: 60, sight: 12 },
 };
 
-export const DEFAULT_PLAYER: PlayerSettings = { startAmmo: { bullets: 50, shells: 0, rockets: 0 }, walkSpeed: 4.4, runSpeed: 7.2, viewBob: 35 };
+export const DEFAULT_PLAYER: PlayerSettings = {
+  startAmmo: { bullets: 50, shells: 0, rockets: 0, heavy: 0, grenades: 0, cells: 0, arrows: 0, bolts: 0 },
+  walkSpeed: 4.4,
+  runSpeed: 7.2,
+  viewBob: 35,
+};
 
 /** Limits for every number a creator can type, so a game can never break. */
 export const LIMITS = {
@@ -156,6 +288,18 @@ export const LIMITS = {
     sight: [1, 100],
   },
   startAmmo: [0, 999],
+  archery: {
+    draw: [0, 5],
+    minPower: [5, 100],
+    speed: [5, 150],
+    drop: [0, 300],
+    spread: [0, 15],
+    headshot: [1, 10],
+    crit: [0, 100],
+    critMult: [1, 10],
+    pierce: [0, 10],
+    recover: [0, 100],
+  },
   speed: [1, 16],
   viewBob: [0, 100],
 } as const;
@@ -179,6 +323,7 @@ export function defaultRules(): GameRules {
     hazards: DEFAULT_HAZARDS,
     barrels: DEFAULT_BARRELS,
     multiplayer: DEFAULT_MULTIPLAYER,
+    flashlight: DEFAULT_FLASHLIGHT,
   });
 }
 
@@ -213,11 +358,17 @@ export function normalizeRules(raw: Record<string, unknown>): GameRules {
     weapons[w] = {
       damage: clampNum(r.damage, LIMITS.weapon.damage, base.damage),
       shotsPerSecond: clampNum(r.shotsPerSecond, LIMITS.weapon.shotsPerSecond, base.shotsPerSecond),
-      magazine: w === 'knife' ? 0 : Math.round(clampNum(r.magazine, LIMITS.weapon.magazine, base.magazine)),
-      reload: w === 'knife' ? 0 : clampNum(r.reload, LIMITS.weapon.reload, base.reload),
+      magazine: isMelee(w) ? 0 : Math.round(clampNum(r.magazine, LIMITS.weapon.magazine, base.magazine)),
+      reload: isMelee(w) ? 0 : clampNum(r.reload, LIMITS.weapon.reload, base.reload),
       range: clampNum(r.range, LIMITS.weapon.range, base.range),
       start: typeof r.start === 'boolean' ? r.start : base.start,
     };
+    if (base.archery) {
+      const ar = isObj(r.archery) ? r.archery : {};
+      const out = { ...base.archery };
+      for (const k of Object.keys(out) as (keyof ArcherySettings)[]) out[k] = clampNum(ar[k], LIMITS.archery[k], base.archery[k]);
+      weapons[w].archery = out;
+    }
   }
   const enemies = d.enemies;
   const er = isObj(raw.enemies) ? raw.enemies : {};
@@ -261,7 +412,19 @@ export function normalizeRules(raw: Record<string, unknown>): GameRules {
   const br = isObj(raw.barrels) ? raw.barrels : {};
   const barrels = d.barrels;
   for (const k of Object.keys(barrels) as (keyof typeof barrels)[]) barrels[k] = clampNum(br[k], BARREL_LIMITS[k], barrels[k]);
-  return { difficulty, weapons, enemies, player, sounds, looks, powerups, hazards, barrels, multiplayer: normalizeMultiplayer(raw.multiplayer) };
+  return {
+    difficulty,
+    weapons,
+    enemies,
+    player,
+    sounds,
+    looks,
+    powerups,
+    hazards,
+    barrels,
+    multiplayer: normalizeMultiplayer(raw.multiplayer),
+    flashlight: normalizeFlashlight(raw.flashlight),
+  };
 }
 
 /** Does a placed thing appear on this difficulty (its own tick boxes)? */

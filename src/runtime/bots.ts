@@ -25,12 +25,35 @@ const SKILL = {
 /** Weapons a bot prefers, best first, with the distances (map units) each is good at. */
 const PREFER: { w: WeaponId; min: number; max: number }[] = [
   { w: 'rocket', min: 3.5, max: 30 },
+  { w: 'plasma', min: 0, max: 30 },
+  { w: 'grenade', min: 3.5, max: 18 },
   { w: 'minigun', min: 0, max: 22 },
+  { w: 'sniper', min: 6, max: 80 },
+  { w: 'double', min: 0, max: 5 },
   { w: 'shotgun', min: 0, max: 6 },
+  { w: 'smg', min: 0, max: 18 },
   { w: 'rifle', min: 0, max: 40 },
+  { w: 'heavyxbow', min: 2, max: 50 },
+  { w: 'huntxbow', min: 2, max: 60 },
+  { w: 'medievalxbow', min: 2, max: 50 },
+  { w: 'fantasyxbow', min: 2, max: 50 },
+  { w: 'repeater', min: 0, max: 30 },
+  { w: 'crossbow', min: 2, max: 45 },
+  { w: 'compound', min: 2, max: 45 },
+  { w: 'longbow', min: 3, max: 50 },
+  { w: 'fantasybow', min: 2, max: 45 },
+  { w: 'recurve', min: 2, max: 40 },
+  { w: 'huntbow', min: 2, max: 40 },
+  { w: 'magnum', min: 0, max: 40 },
+  { w: 'handxbow', min: 0, max: 25 },
+  { w: 'crudexbow', min: 2, max: 30 },
+  { w: 'shortbow', min: 0, max: 30 },
+  { w: 'crudebow', min: 0, max: 25 },
   { w: 'pistol', min: 0, max: 40 },
+  { w: 'axe', min: 0, max: 1.4 },
   { w: 'knife', min: 0, max: 1.2 },
 ];
+const MELEE: readonly WeaponId[] = ['knife', 'axe'];
 
 export interface BotItem {
   id: string;
@@ -178,14 +201,21 @@ export function thinkBot(h: BotHost, f: Fighter, b: BotState, dt: number): void 
       b.strafeTimer = 0.5 + h.rand() * 1.2;
       b.strafeDir = h.rand() < 0.5 ? -1 : 1;
     }
-    const ideal = f.weapon === 'shotgun' || f.weapon === 'knife' ? 1.5 : f.weapon === 'rocket' ? 7 : 5;
+    const ideal =
+      f.weapon === 'shotgun' || f.weapon === 'double' || MELEE.includes(f.weapon)
+        ? 1.5
+        : f.weapon === 'rocket' || f.weapon === 'grenade'
+          ? 7
+          : f.weapon === 'sniper'
+            ? 12
+            : 5;
     const toward = dist > ideal + 1.5 ? 1 : dist < ideal - 1.5 ? -0.7 : 0;
     const fx = Math.cos(wantYaw);
     const fy = Math.sin(wantYaw);
     mx = fx * toward - fy * b.strafeDir * s.strafe;
     my = fy * toward + fx * b.strafeDir * s.strafe;
     // A melee foe (an enemy) up close: back off rather than stand in its reach.
-    if (b.foe?.kind === 'enemy' && dist < 1.6 && f.weapon !== 'knife') {
+    if (b.foe?.kind === 'enemy' && dist < 1.6 && !MELEE.includes(f.weapon)) {
       mx -= fx;
       my -= fy;
     }

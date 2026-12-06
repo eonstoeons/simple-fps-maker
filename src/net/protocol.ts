@@ -17,7 +17,7 @@
  * Messages are small JSON objects; numbers are rounded to keep them short.
  */
 import type { MatchStatus } from '../runtime/match';
-import type { KeyColor, ThingType } from '../project/types';
+import type { KeyColor, ThingType, WeaponId } from '../project/types';
 
 /** Raised when the messages change in a way older copies of the game would not understand. */
 export const NET_PROTOCOL = 1;
@@ -68,7 +68,7 @@ export interface NetSnapshot {
 export type NetEvent =
   // guest → host
   | { k: 'hit'; what: 'enemy' | 'barrel' | 'fighter'; id: string; a: number; how: string }
-  | { k: 'rocket'; x: number; y: number; z: number; vx: number; vy: number; vz: number }
+  | { k: 'rocket'; x: number; y: number; z: number; vx: number; vy: number; vz: number; w?: WeaponId; p?: number }
   | { k: 'use'; x: number; y: number; z: number; yaw: number }
   | { k: 'take'; id: string }
   | { k: 'died'; by: number; how: string }
@@ -78,7 +78,7 @@ export type NetEvent =
   | { k: 'hurt'; a: number; by: number; how: string; kick?: number }
   | { k: 'give'; id: string }
   | { k: 'pk'; id: string; taken: boolean }
-  | { k: 'addpk'; id: string; type: ThingType; x: number; y: number; z: number; amount: number }
+  | { k: 'addpk'; id: string; type: ThingType; x: number; y: number; z: number; amount: number; s?: string }
   | { k: 'enemy'; id: string; kind: string; x: number; y: number; z: number; yaw: number }
   | { k: 'barrel'; id: string }
   /** A map event showed a hidden object (an ambush). */

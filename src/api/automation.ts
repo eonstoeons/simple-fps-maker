@@ -7,11 +7,14 @@
  */
 import { BUILTIN_TEXTURES } from '../assets/builtin';
 import { commands } from '../editor/commands';
+import { getActiveGame, type GameState } from '../editor/components/PlayView';
+import type { Controls } from '../runtime/game';
+import type { Preset } from '../runtime/renderer';
 import { store } from '../editor/store';
 import { levelProblems } from '../editor/problems';
 import { TEMPLATES, type TemplateId } from '../project/templates';
 import { paintCells, cellIndex } from '../project/ops';
-import type { CellPos, Level, Project } from '../project/types';
+import type { CellPos, Environment, Floor, Level, Project } from '../project/types';
 import type { ToolId } from '../editor/types';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -22,8 +25,14 @@ function needLevel(): Level {
   return l;
 }
 
+function needFloor(): Floor {
+  needLevel();
+  return store.floor!;
+}
+
 export const automation = {
-  version: 1,
+  /** 2: maps have floors; cell functions work on the floor being edited. */
+  version: 2,
 
   // --- reading
   /** A copy of the open project (changes to it do nothing). */
@@ -36,8 +45,32 @@ export const automation = {
     return store.level ? clone(store.level) : null;
   },
   getCell(x: number, y: number) {
-    const l = needLevel();
+    const l = needFloor();
     return x >= 0 && y >= 0 && x < l.width && y < l.height ? clone(l.cells[cellIndex(l, x, y)]) : null;
+  },
+  // --- floors
+  /** The floors of the current map, bottom to top, and which one is being edited. */
+  floors(): { id: string; name: string; elevation: number; current: boolean }[] {
+    const cur = needFloor().id;
+    return needLevel().floors.map((f) => ({ id: f.id, name: f.name, elevation: f.elevation, current: f.id === cur }));
+  },
+  /** Edit another floor, by id or by number from the bottom (0 = lowest). */
+  switchFloor(which: string | number): boolean {
+    const l = needLevel();
+    const f = typeof which === 'number' ? l.floors[which] : l.floors.find((x) => x.id === which);
+    if (!f) return false;
+    store.switchFloor(f.id);
+    return store.floor?.id === f.id;
+  },
+  /** Add an empty floor on top of the building (or below it) and switch to it. Returns its id. */
+  addFloor(where: 'top' | 'bottom' = 'top'): string | null {
+    const before = needLevel().floors.length;
+    store.addFloor(where);
+    return needLevel().floors.length > before ? store.floor!.id : null;
+  },
+  /** Change the map's atmosphere, e.g. setEnvironment({ rain: true }). */
+  setEnvironment(patch: Partial<Environment>): boolean {
+    return store.setEnvironment(patch);
   },
   /** Problems on the current map, as shown in the Problems panel. */
   problems() {
@@ -52,6 +85,15 @@ export const automation = {
   /** The map view: pixels per cell and where the map's corner is on the canvas (for tests and tools that must click). */
   getView() {
     return { ...store.view };
+  },
+  /** Move or zoom the map view (any of zoom, x, y). */
+  setView(view: Partial<{ zoom: number; x: number; y: number }>): void {
+    store.setView({ ...store.view, ...view });
+  },
+  /** Names of the steps Undo and Redo would take, oldest first. */
+  history(): { undo: string[]; redo: string[] } {
+    const s = store.getState();
+    return { undo: s.past.map((e) => e.label), redo: s.future.map((e) => e.label) };
   },
   isDirty(): boolean {
     return store.dirty;
@@ -92,7 +134,7 @@ export const automation = {
     if (opts?.bend) store.setOptions({ corridorBend: opts.bend });
     return commands.corridor(from, to);
   },
-  createStairs(from: CellPos, to: CellPos, opts?: { direction?: 'up' | 'down'; stepHeight?: 1 | 2; width?: number; step?: string }): boolean {
+  createStairs(from: CellPos, to: CellPos, opts?: { direction?: 'up' | 'down' | 'next-floor'; stepHeight?: 1 | 2; width?: number; step?: string }): boolean {
     if (opts?.direction) store.setOptions({ stairsDirection: opts.direction });
     if (opts?.stepHeight) store.setOptions({ stairsStep: opts.stepHeight });
     if (opts?.width) store.setOptions({ stairsWidth: opts.width });
@@ -117,7 +159,7 @@ export const automation = {
           : what === 'floor'
             ? ({ mode: 'floor', texture: texture ?? b.floor, ceiling: b.ceiling } as const)
             : ({ mode: 'ceiling', texture: texture ?? b.ceiling } as const);
-    return store.editLevel(what === 'erase' ? 'Erase' : `Paint ${what}`, (l) => paintCells(l, cells, paint));
+    return store.editFloor(what === 'erase' ? 'Erase' : `Paint ${what}`, (l) => paintCells(l, cells, paint));
   },
   fill(x: number, y: number, layer: 'floor' | 'wall' | 'ceiling', texture?: string): boolean {
     if (texture) store.setBrush(layer === 'wall' ? { wall: texture } : layer === 'ceiling' ? { ceiling: texture } : { floor: texture });
@@ -125,7 +167,7 @@ export const automation = {
   },
   /** Select cells, then use setHeights / setLight / setTexture on them. */
   select(cells: CellPos[]): void {
-    const l = needLevel();
+    const l = needFloor();
     store.setSelection({ cells: cells.filter((c) => c.x >= 0 && c.y >= 0 && c.x < l.width && c.y < l.height).map((c) => cellIndex(l, c.x, c.y)) });
   },
   selectRoom(x: number, y: number): number {
@@ -150,11 +192,66 @@ export const automation = {
   setTool(tool: ToolId): void {
     store.setTool(tool);
   },
-  /** Running playtests arrives with the game engine in Phase 2. */
-  playtest(): never {
-    throw new Error('Playtesting arrives in Phase 2.');
+  /** The playtest: start it, drive it and read it. */
+  play: {
+    /** Start playing the current map. Resolves once the game is running (false if it cannot start). */
+    async start(timeoutMs = 10_000): Promise<boolean> {
+      if (!store.startPlay() && !store.getState().play) return false;
+      const until = Date.now() + timeoutMs;
+      while (Date.now() < until) {
+        const g = getActiveGame();
+        if (g && g.frames > 0) return true;
+        await new Promise((r) => setTimeout(r, 30));
+      }
+      return false;
+    },
+    stop(): void {
+      store.stopPlay();
+    },
+    state(): GameState | null {
+      return getActiveGame()?.state() ?? null;
+    },
+    /** Hold the given controls for `seconds` of game time (runs instantly), then draw a frame. */
+    simulate(controls: Partial<Controls> & { use?: boolean; lookX?: number; lookY?: number }, seconds: number): GameState {
+      const g = needGame();
+      g.simulate(controls, seconds);
+      return g.state();
+    },
+    /** Turn to face a compass angle in degrees (0 east, 90 south, 180 west, 270 north). */
+    face(angle: number, pitch = 0): GameState {
+      const g = needGame();
+      g.player.yaw = (angle * Math.PI) / 180;
+      g.player.pitch = pitch;
+      g.simulate({}, 0);
+      return g.state();
+    },
+    teleport(x: number, y: number, floor = 0): GameState {
+      const g = needGame();
+      g.teleport(x, y, floor);
+      g.simulate({}, 0);
+      return g.state();
+    },
+    setRain(on: boolean): void {
+      needGame().setRain(on);
+    },
+    setPreset(preset: Preset): void {
+      needGame().setPreset(preset);
+    },
+    addSprite(x: number, y: number, floor = 0): void {
+      needGame().addSprite(x, y, floor);
+    },
+    /** Brightness and coverage of the last picture drawn. */
+    sample() {
+      return needGame().renderer.sample();
+    },
   },
 };
+
+function needGame() {
+  const g = getActiveGame();
+  if (!g) throw new Error('The game is not running. Call sfm.play.start() first.');
+  return g;
+}
 
 function applyBrush(opts?: { wall?: string; floor?: string; ceiling?: string }): void {
   if (!opts) return;

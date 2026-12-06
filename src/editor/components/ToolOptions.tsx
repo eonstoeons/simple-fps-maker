@@ -1,5 +1,5 @@
 /** The bar above the map: the active tool's name, a hint, and its options. */
-import { Eraser, Grid3x3, Layers, Maximize, Mountain, TriangleAlert, ZoomIn, ZoomOut } from 'lucide-react';
+import { Eraser, Grid3x3, Layers, Layers2, Maximize, Mountain, TriangleAlert, ZoomIn, ZoomOut } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { store, useEditor } from '../store';
 import { toolInfo } from '../tools';
@@ -80,7 +80,16 @@ export function ToolOptionsBar() {
           <Opt label="Floor"><TexturePicker compact use="floor" value={brush.floor} onChange={(floor) => setB({ floor })} /></Opt>
           <Opt label="Side walls"><TexturePicker compact use="wall" value={brush.wall} onChange={(wall) => setB({ wall })} /></Opt>
           <Opt label="Direction">
-            <Segmented value={o.stairsDirection} options={[{ value: 'up', label: 'Up' }, { value: 'down', label: 'Down' }]} onChange={(stairsDirection) => setO({ stairsDirection })} testId="opt-stairs-dir" />
+            <Segmented
+              value={o.stairsDirection}
+              options={[
+                { value: 'up', label: 'Up' },
+                { value: 'down', label: 'Down' },
+                { value: 'next-floor', label: 'To floor above', tip: 'Climb exactly to the floor above. Drag to choose the direction; the stairs get as long as they need. To go down a floor, build the stairs on the floor below.' },
+              ]}
+              onChange={(stairsDirection) => setO({ stairsDirection })}
+              testId="opt-stairs-dir"
+            />
           </Opt>
           <Opt label="Step height">
             <Segmented
@@ -190,7 +199,7 @@ export function ViewControls() {
   const zoom = useEditor((s) => (s.levelId && s.views[s.levelId]?.zoom) || 20);
   const layers = useEditor((s) => s.layers);
   const toggle = (k: keyof typeof layers, icon: ReactNode, tip: string, key?: string) => (
-    <button className={`vc-btn${layers[k] ? ' on' : ''}`} aria-pressed={layers[k]} data-tip={tip} data-key={key} data-tip-side="above" onClick={() => store.toggleLayer(k)}>
+    <button className={`vc-btn${layers[k] !== false ? ' on' : ''}`} aria-pressed={layers[k] !== false} data-testid={`layer-${k}`} data-tip={tip} data-key={key} data-tip-side="above" onClick={() => store.toggleLayer(k)}>
       {icon}
     </button>
   );
@@ -210,6 +219,7 @@ export function ViewControls() {
       {toggle('grid', <Grid3x3 size={15} />, 'Show the grid', 'Shift+G')}
       {toggle('heights', <Mountain size={15} />, 'Show floor heights (ceiling heights in ceiling view)', 'Shift+H')}
       {toggle('ceilings', <Layers size={15} />, 'Show ceilings instead of floors', 'Shift+C')}
+      {toggle('below', <Layers2 size={15} />, 'Show the floor below, faintly')}
       {toggle('problems', <TriangleAlert size={15} />, 'Mark problem areas on the map')}
     </div>
   );

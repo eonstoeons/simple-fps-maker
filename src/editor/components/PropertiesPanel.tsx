@@ -1,11 +1,11 @@
 /** Right panel: settings for whatever is selected, or for the map when nothing is. */
 import { ChevronRight, Flag, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { KEY_COLORS, PLAYER_HEIGHT, type Cell, type KeyColor, type Level, type Thing } from '../../project/types';
-import { playerStart } from '../../project/ops';
+import { KEY_COLORS, OPEN, PLAYER_HEIGHT, type Cell, type Floor, type KeyColor, type Level, type Thing } from '../../project/types';
+import { elevationRange, findPlayerStart } from '../../project/maps';
 import { commands } from '../commands';
 import { store, useEditor } from '../store';
-import { Field, Segmented, Slider, Stepper } from './controls';
+import { Field, Segmented, Slider, Stepper, Toggle } from './controls';
 import { TexturePicker } from './TexturePicker';
 
 /** The shared value of a property across cells, or null when they differ. */
@@ -19,10 +19,12 @@ export function PropertiesPanel() {
   const open = useEditor((s) => s.panels.right);
   const project = useEditor((s) => s.project);
   const levelId = useEditor((s) => s.levelId);
+  const floorId = useEditor((s) => s.floorId);
   const selection = useEditor((s) => s.selection);
   const tick = useEditor((s) => s.focusPropsTick);
   const ref = useRef<HTMLDivElement>(null);
-  const level = project?.levels.find((l) => l.id === levelId) ?? null;
+  const map = project?.levels.find((l) => l.id === levelId) ?? null;
+  const level = map ? (map.floors.find((f) => f.id === floorId) ?? map.floors[0]) : null;
 
   useEffect(() => {
     if (!tick || !ref.current) return;
@@ -32,10 +34,10 @@ export function PropertiesPanel() {
     el.classList.add('flash');
   }, [tick]);
 
-  if (!open || !project || !level) {
+  if (!open || !project || !map || !level) {
     return (
       <aside className="props collapsed">
-        <button className="props-open" data-tip="Show properties" data-tip-side="above" onClick={() => store.setPanels({ right: true })}>
+        <button className="props-open" data-tip="Show properties" data-tip-side="above" data-testid="props-open" onClick={() => store.focusProperties()}>
           Properties
         </button>
       </aside>
@@ -54,14 +56,19 @@ export function PropertiesPanel() {
     title = cells.length === 1 ? 'Cell' : `${cells.length} Cells`;
     body = <CellProps cells={cells} level={level} />;
   } else {
-    body = <LevelProps level={level} />;
+    body = <LevelProps level={map} floor={level} />;
   }
 
   return (
     <aside className="props" data-testid="properties" ref={ref}>
       <div className="panel-head">
         <h2>{title}</h2>
-        <button className="icon-btn" data-tip="Hide panel" onClick={() => store.setPanels({ right: false })}>
+        {title !== 'Map' && (
+          <button className="mini-btn props-map" data-tip="Clear the selection and show this map's settings (Esc)" data-testid="props-map" onClick={() => store.clearSelection()}>
+            Map settings
+          </button>
+        )}
+        <button className="icon-btn props-close" data-tip="Hide panel" data-testid="props-close" onClick={() => store.setPanels({ right: false })}>
           <ChevronRight size={16} />
         </button>
       </div>
@@ -72,7 +79,7 @@ export function PropertiesPanel() {
 
 // ---------------------------------------------------------------- cells
 
-function CellProps({ cells, level }: { cells: Cell[]; level: Level }) {
+function CellProps({ cells, level }: { cells: Cell[]; level: Floor }) {
   const walls = cells.filter((c) => c.kind === 'wall').length;
   const floors = cells.filter((c) => c.kind === 'floor');
   const empty = cells.length - walls - floors.length;
@@ -168,7 +175,7 @@ function CellProps({ cells, level }: { cells: Cell[]; level: Level }) {
                   onChange={(texture) => commands.setSelectionDoor({ texture, key: common(doors, (c) => c.door!.key) ?? null })}
                 />
               </Field>
-              <Field label="Needs key" stacked hint="Keys and locked doors become playable in Phase 4.">
+              <Field label="Needs key" stacked hint="A locked door stays shut in the game. Keys to pick up arrive with gameplay in Phase 5.">
                 <Segmented<KeyColor | 'none'>
                   value={common(doors, (c) => c.door!.key ?? 'none')}
                   options={[{ value: 'none', label: 'None' }, ...KEY_COLORS.map((k) => ({ value: k, label: <span className={`key-dot ${k}`}>{k[0].toUpperCase() + k.slice(1)}</span> }))]}
@@ -234,7 +241,7 @@ function ThingProps({ thing }: { thing: Thing }) {
         <button
           className="btn btn-block danger-outline"
           onClick={() => {
-            store.editLevel('Delete player start', (l) => ({ ...l, things: l.things.filter((t) => t.id !== thing.id) }));
+            store.editFloor('Delete player start', (l) => ({ ...l, things: l.things.filter((t) => t.id !== thing.id) }));
             store.clearSelection();
           }}
         >
@@ -268,15 +275,21 @@ function TextInput({ value, onCommit, testId }: { value: string; onCommit: (v: s
   );
 }
 
-function LevelProps({ level }: { level: Level }) {
+function LevelProps({ level, floor }: { level: Level; floor: Floor }) {
   const project = useEditor((s) => s.project)!;
-  const start = playerStart(level);
+  const found = findPlayerStart(level);
   const isStart = project.settings.startLevelId === level.id;
+  const env = level.environment;
+  const range = elevationRange(level, floor.id);
+  const multi = level.floors.length > 1;
   let floors = 0;
   let walls = 0;
-  for (const c of level.cells) {
-    if (c.kind === 'floor') floors++;
-    else if (c.kind === 'wall') walls++;
+  let openings = 0;
+  for (const c of floor.cells) {
+    if (c.kind === 'floor') {
+      if (c.floor === OPEN) openings++;
+      else floors++;
+    } else if (c.kind === 'wall') walls++;
   }
   return (
     <div className="prop-sections">
@@ -307,12 +320,16 @@ function LevelProps({ level }: { level: Level }) {
           )}
         </Field>
         <Field label="Player start">
-          {start ? (
-            <button className="mini-btn" onClick={() => {
-              store.setSelection({ things: [start.id] });
-              store.centerOn(Math.floor(start.x), Math.floor(start.y));
-            }}>
-              Show it
+          {found ? (
+            <button
+              className="mini-btn"
+              onClick={() => {
+                store.switchFloor(found.floor.id);
+                store.setSelection({ things: [found.thing.id] });
+                store.centerOn(Math.floor(found.thing.x), Math.floor(found.thing.y));
+              }}
+            >
+              {multi && found.floor.id !== floor.id ? `Show it (${found.floor.name})` : 'Show it'}
             </button>
           ) : (
             <button className="mini-btn warn" onClick={() => store.setTool('start')}>
@@ -320,19 +337,45 @@ function LevelProps({ level }: { level: Level }) {
             </button>
           )}
         </Field>
+      </section>
+      <section className="prop-section" data-testid="floor-props">
+        <h3>
+          This floor{multi ? ` (${level.floors.indexOf(floor) + 1} of ${level.floors.length})` : ''}
+        </h3>
+        <Field label="Floor name">
+          <TextInput value={floor.name} onCommit={(v) => store.renameFloor(floor.id, v)} testId="prop-floor-name" />
+        </Field>
+        <Field label="Height" hint="How high this whole floor sits, in height steps (8 steps = one wall). Everything on it moves too.">
+          <Stepper
+            value={floor.elevation}
+            min={range.min}
+            max={range.max}
+            onChange={(v) => store.setFloorElevation(floor.id, v)}
+          />
+        </Field>
         <p className="prop-stats">
-          {floors} floor cells · {walls} wall cells · {level.things.length} object{level.things.length === 1 ? '' : 's'}
+          {floors} floor cells · {walls} wall cells
+          {openings ? ` · ${openings} opening${openings === 1 ? '' : 's'}` : ''} · {floor.things.length} object
+          {floor.things.length === 1 ? '' : 's'}
         </p>
+      </section>
+      <section className="prop-section" data-testid="atmosphere">
+        <h3>Atmosphere</h3>
+        <Field plain label="Rain" hint="Rain falls wherever the ceiling is open to the sky. Players can still turn it off in the game's pause menu.">
+          <Toggle checked={env.rain} onChange={(rain) => store.setEnvironment({ rain })} label={env.rain ? 'On' : 'Off'} testId="prop-rain" />
+        </Field>
+        <Field label="Fog" hint="How quickly distant things fade into the fog colour.">
+          <Slider value={env.fogDensity} min={0} max={100} onChange={(fogDensity) => store.setEnvironment({ fogDensity })} testId="prop-fog" />
+        </Field>
+        <Field label="Darkness" hint="How dark unlit places are. Higher means brighter shadows.">
+          <Slider value={env.ambientLight} min={0} max={100} onChange={(ambientLight) => store.setEnvironment({ ambientLight })} testId="prop-ambient" />
+        </Field>
       </section>
       <section className="prop-section">
         <h3>Game</h3>
         <Field label="Game title" hint="Shown on the title screen of the exported game.">
           <TextInput value={project.settings.title} onCommit={(v) => store.setGameTitle(v.trim())} testId="prop-game-title" />
         </Field>
-      </section>
-      <section className="prop-section muted">
-        <h3>Atmosphere</h3>
-        <p className="prop-summary">Sky, fog and lighting settings arrive with the game engine in Phase 2 and the asset library in Phase 3, so you can see them while you adjust them.</p>
       </section>
     </div>
   );

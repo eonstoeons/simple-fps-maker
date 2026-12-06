@@ -1,10 +1,11 @@
 /**
- * Draws the top-down map: textures, walls with a raised look, step and ledge
- * edges, doors, stairs arrows, heights, problems, selection, things and the
- * preview of whatever tool is being dragged.
+ * Draws the top-down map of one floor: textures, walls with a raised look,
+ * step and ledge edges, doors, stairs arrows, heights, problems, selection,
+ * things and the preview of whatever tool is being dragged. The floor below
+ * shows through faintly where nothing is built, and through openings.
  */
 import { doorAxis } from '../../project/ops';
-import { SKY, type Cell, type CellPos, type Level, type Rect, type Thing } from '../../project/types';
+import { OPEN, SKY, type Cell, type CellPos, type Floor, type Level, type Rect, type Thing } from '../../project/types';
 import type { Hover } from '../hover';
 import type { Layers, Selection, View } from '../types';
 import type { TextureCache } from './textureCache';
@@ -23,7 +24,12 @@ export interface Ghost {
 }
 
 export interface DrawParams {
-  level: Level;
+  /** The floor being drawn. */
+  level: Floor;
+  /** The floor under it, drawn faintly (or null). */
+  below: Floor | null;
+  /** The map's rain setting: rain is drawn on open-sky cells. */
+  rain: boolean;
   view: View;
   width: number;
   height: number;
@@ -106,13 +112,41 @@ export function drawMap(ctx: CanvasRenderingContext2D, p: DrawParams): void {
   const cellAt = (x: number, y: number): Cell | null =>
     x < 0 || y < 0 || x >= level.width || y >= level.height ? null : level.cells[y * W + x];
 
+  const below = layers.below !== false ? p.below : null;
+  const ghostBelow = (x: number, y: number, px: number, py: number, alpha: number) => {
+    const b = below!.cells[y * W + x];
+    if (b.kind === 'empty') return;
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = b.kind === 'wall' ? shade(textures.avg(b.wall), 0.55) : textures.avg(b.floor === OPEN ? b.wall : b.floor);
+    ctx.fillRect(px, py, z + 0.5, z + 0.5);
+    ctx.globalAlpha = 1;
+  };
+
   // 1. Surfaces.
   for (let y = y0; y <= y1; y++)
     for (let x = x0; x <= x1; x++) {
       const c = level.cells[y * W + x];
-      if (c.kind === 'empty') continue;
       const px = mx + x * z;
       const py = my + y * z;
+      if (c.kind === 'empty') {
+        if (below) ghostBelow(x, y, px, py, 0.26);
+        continue;
+      }
+      if (c.kind === 'floor' && c.floor === OPEN && !layers.ceilings) {
+        // An opening: a dark hole with the floor below showing through.
+        ctx.fillStyle = '#040506';
+        ctx.fillRect(px, py, z + 0.5, z + 0.5);
+        if (below) ghostBelow(x, y, px, py, 0.45);
+        if (z >= 8) {
+          ctx.strokeStyle = 'rgba(120,180,255,0.55)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(px + z * 0.2, py + z * 0.8);
+          ctx.lineTo(px + z * 0.8, py + z * 0.2);
+          ctx.stroke();
+        }
+        continue;
+      }
       if (c.kind === 'wall') {
         drawTex(ctx, textures, c.wall, px, py, z, detail);
         ctx.fillStyle = 'rgba(0,0,0,0.16)';
@@ -143,6 +177,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, p: DrawParams): void {
         ctx.fillStyle = `rgba(0,0,0,${((100 - c.light) / 100) * 0.5})`;
         ctx.fillRect(px, py, z, z);
       }
+      if (p.rain && c.ceiling === SKY && !layers.ceilings && z >= 6) drawRain(ctx, x, y, px, py, z);
     }
 
   // 2. Edges: room outlines, steps and ledges.
@@ -246,6 +281,22 @@ export function drawMap(ctx: CanvasRenderingContext2D, p: DrawParams): void {
     ctx.lineWidth = 1;
     ctx.strokeRect(Math.round(mx + p.hover.x * z) + 0.5, Math.round(my + p.hover.y * z) + 0.5, Math.round(z) - 1, Math.round(z) - 1);
   }
+}
+
+/** Short slanted streaks marking cells that get rained on. */
+function drawRain(ctx: CanvasRenderingContext2D, x: number, y: number, px: number, py: number, z: number): void {
+  ctx.strokeStyle = 'rgba(170,205,255,0.5)';
+  ctx.lineWidth = Math.max(1, z / 24);
+  ctx.beginPath();
+  for (let k = 0; k < 2; k++) {
+    // Fixed pseudo-random spots so the pattern does not flicker while editing.
+    const h = ((x * 73856093) ^ (y * 19349663) ^ (k * 83492791)) >>> 0;
+    const fx = ((h % 1000) / 1000) * 0.7 + 0.1;
+    const fy = (((h >>> 10) % 1000) / 1000) * 0.6 + 0.1;
+    ctx.moveTo(px + fx * z, py + fy * z);
+    ctx.lineTo(px + (fx - 0.08) * z, py + (fy + 0.25) * z);
+  }
+  ctx.stroke();
 }
 
 function drawBorder(ctx: CanvasRenderingContext2D, p: DrawParams): void {
@@ -483,7 +534,12 @@ function drawGhost(ctx: CanvasRenderingContext2D, p: DrawParams, g: Ghost): void
 }
 
 /** A small picture of a map for the project browser (PNG data URL). */
-export function drawThumbnail(level: Level, textures: TextureCache, w = 192, h = 128): string | undefined {
+export function drawThumbnail(map: Level, textures: TextureCache, w = 192, h = 128): string | undefined {
+  // Show the floor the player starts on (or the ground floor).
+  const level =
+    map.floors.find((f) => f.things.some((t) => t.type === 'player_start')) ??
+    map.floors.find((f) => f.elevation === 0) ??
+    map.floors[0];
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;

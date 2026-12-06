@@ -13,7 +13,7 @@ import {
   Swords,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { BUILTIN_TEXTURES, SKY_TEXTURE, type TextureInfo } from '../../assets/builtin';
+import { BUILTIN_TEXTURES, OPEN_TEXTURE, SKY_TEXTURE, type TextureInfo } from '../../assets/builtin';
 import { setTextureDrag, TEXTURE_DRAG_TYPE } from '../map/MapCanvas';
 import { levelProblems } from '../problems';
 import { store, useEditor } from '../store';
@@ -34,11 +34,11 @@ const TABS: TabInfo[] = [
   { id: 'walls', label: 'Textures', icon: <BrickWall size={18} /> },
   { id: 'floors', label: 'Floors', icon: <FloorIcon /> },
   { id: 'ceilings', label: 'Ceilings', icon: <CeilingIcon /> },
-  { id: 'enemies', label: 'Enemies', icon: <Skull size={18} />, phase: 4 },
-  { id: 'weapons', label: 'Weapons', icon: <Swords size={18} />, phase: 4 },
-  { id: 'objects', label: 'Objects', icon: <Box size={18} />, phase: 3 },
-  { id: 'decorations', label: 'Decorations', icon: <Flower size={18} />, phase: 3 },
-  { id: 'library', label: 'Asset Library', icon: <Library size={18} />, phase: 3 },
+  { id: 'enemies', label: 'Enemies', icon: <Skull size={18} />, phase: 5 },
+  { id: 'weapons', label: 'Weapons', icon: <Swords size={18} />, phase: 5 },
+  { id: 'objects', label: 'Objects', icon: <Box size={18} />, phase: 5 },
+  { id: 'decorations', label: 'Decorations', icon: <Flower size={18} />, phase: 4 },
+  { id: 'library', label: 'Asset Library', icon: <Library size={18} />, phase: 4 },
 ];
 
 export function Sidebar() {
@@ -76,8 +76,8 @@ export function Sidebar() {
             {tab === 'walls' && <WallsPanel />}
             {tab === 'floors' && (
               <TextureGrid
-                intro="Click a floor to paint with it. Drag one onto a room to repaint its whole floor."
-                items={BUILTIN_TEXTURES.filter((t) => t.category === 'floor')}
+                intro="Click a floor to paint with it. Drag one onto a room to repaint its whole floor. Opening cuts a hole down to the floor below."
+                items={[...BUILTIN_TEXTURES.filter((t) => t.category === 'floor'), OPEN_TEXTURE]}
                 slot="floor"
                 tool="floor"
               />
@@ -241,6 +241,7 @@ function TextureGrid({
             onClick={() => {
               store.setBrush({ [slot]: t.id });
               store.setTool(tool);
+              store.closeOverlays();
             }}
           >
             <TextureThumb id={t.id} size={64} />
@@ -268,7 +269,7 @@ function LaterPanel({ tab }: { tab: TabInfo }) {
       <div className="later-icon">{tab.icon}</div>
       <p className="later-title">Coming in Phase {tab.phase}</p>
       <p className="later-text">{LATER[tab.id]}</p>
-      <p className="later-small">This build is Phase 1: the map editor and saving. See PROGRESS.md for the plan.</p>
+      <p className="later-small">This build is the first prototype: maps with up to 64 floors, the editor and playtesting. See PROGRESS.md for the plan.</p>
     </div>
   );
 }

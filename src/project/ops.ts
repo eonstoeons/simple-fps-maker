@@ -1,10 +1,12 @@
 /**
- * Level editing operations.
+ * Floor editing operations.
  *
- * Every function here is pure: it takes a Level and returns a new Level
- * (or the same object when nothing changed). Cells are never mutated, so old
- * levels stay valid for undo. The editor's tools, the starter templates, the
- * automation API (window.sfm) and the tests all build levels through these
+ * Every function here works on ONE floor of a map (a Floor grid; maps.ts has
+ * the operations on whole maps and their floor stacks). Every function is
+ * pure: it takes a Floor and returns a new Floor (or the same object when
+ * nothing changed). Cells are never mutated, so old
+ * floors stay valid for undo. The editor's tools, the starter templates, the
+ * automation API (window.sfm) and the tests all build maps through these
  * functions, so behaviour is identical whichever of them is driving.
  */
 import { DEFAULT_LIGHT, DEFAULT_TEXTURES, EMPTY_CELL } from './defaults';
@@ -19,23 +21,23 @@ import {
   type Cell,
   type CellPos,
   type KeyColor,
-  type Level,
+  type Floor,
   type Rect,
   type Thing,
 } from './types';
 
 // ---------------------------------------------------------------- basics
 
-export function inBounds(level: Level, x: number, y: number): boolean {
-  return x >= 0 && y >= 0 && x < level.width && y < level.height;
+export function inBounds(floor: Floor, x: number, y: number): boolean {
+  return x >= 0 && y >= 0 && x < floor.width && y < floor.height;
 }
 
-export function cellIndex(level: Level, x: number, y: number): number {
-  return y * level.width + x;
+export function cellIndex(floor: Floor, x: number, y: number): number {
+  return y * floor.width + x;
 }
 
-export function cellAt(level: Level, x: number, y: number): Cell | null {
-  return inBounds(level, x, y) ? level.cells[y * level.width + x] : null;
+export function cellAt(floor: Floor, x: number, y: number): Cell | null {
+  return inBounds(floor, x, y) ? floor.cells[y * floor.width + x] : null;
 }
 
 export function isOpen(cell: Cell | null | undefined): boolean {
@@ -111,22 +113,22 @@ const N4 = [
 ] as const;
 const N8 = [...N4, [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 
-/** Copy-on-write cell editing for one level. */
+/** Copy-on-write cell editing for one floor. */
 class CellWriter {
   private cells: Cell[] | null = null;
-  constructor(private readonly level: Level) {}
+  constructor(private readonly floor: Floor) {}
 
   get(x: number, y: number): Cell | null {
-    if (!inBounds(this.level, x, y)) return null;
-    return (this.cells ?? this.level.cells)[y * this.level.width + x];
+    if (!inBounds(this.floor, x, y)) return null;
+    return (this.cells ?? this.floor.cells)[y * this.floor.width + x];
   }
 
   set(x: number, y: number, cell: Cell): void {
-    if (!inBounds(this.level, x, y)) return;
-    const i = y * this.level.width + x;
-    const cur = (this.cells ?? this.level.cells)[i];
+    if (!inBounds(this.floor, x, y)) return;
+    const i = y * this.floor.width + x;
+    const cur = (this.cells ?? this.floor.cells)[i];
     if (cellsEqual(cur, cell)) return;
-    if (!this.cells) this.cells = this.level.cells.slice();
+    if (!this.cells) this.cells = this.floor.cells.slice();
     this.cells[i] = cell;
   }
 
@@ -148,8 +150,8 @@ class CellWriter {
     return null;
   }
 
-  result(): Level {
-    return this.cells ? { ...this.level, cells: this.cells } : this.level;
+  result(): Floor {
+    return this.cells ? { ...this.floor, cells: this.cells } : this.floor;
   }
 }
 
@@ -196,8 +198,8 @@ function paintOne(w: CellWriter, x: number, y: number, paint: Paint): void {
 }
 
 /** Paint a set of cells (walls, floors, ceilings or erase). Out-of-map cells are ignored. */
-export function paintCells(level: Level, points: Iterable<CellPos>, paint: Paint): Level {
-  const w = new CellWriter(level);
+export function paintCells(floor: Floor, points: Iterable<CellPos>, paint: Paint): Floor {
+  const w = new CellWriter(floor);
   for (const p of points) paintOne(w, p.x, p.y, paint);
   let out = w.result();
   if (paint.mode === 'wall' || paint.mode === 'erase') out = dropThingsInSolid(out);
@@ -205,12 +207,12 @@ export function paintCells(level: Level, points: Iterable<CellPos>, paint: Paint
 }
 
 /** Things (other than the player start) cannot live inside walls; remove them. */
-function dropThingsInSolid(level: Level): Level {
-  const keep = level.things.filter((t) => {
+function dropThingsInSolid(floor: Floor): Floor {
+  const keep = floor.things.filter((t) => {
     if (t.type === 'player_start') return true;
-    return isOpen(cellAt(level, Math.floor(t.x), Math.floor(t.y)));
+    return isOpen(cellAt(floor, Math.floor(t.x), Math.floor(t.y)));
   });
-  return keep.length === level.things.length ? level : { ...level, things: keep };
+  return keep.length === floor.things.length ? floor : { ...floor, things: keep };
 }
 
 // ---------------------------------------------------------------- rooms, corridors, stairs
@@ -246,11 +248,11 @@ function openCell(base: Cell, o: RoomOptions, floorHeight: number, ceilingHeight
  * (only where the map was empty, so rooms that overlap or touch join up) and
  * the inside becomes floor. Rects smaller than 3 × 3 do nothing.
  */
-export function createRoom(level: Level, rect: Rect, o: RoomOptions): Level {
-  if (rect.w < MIN_ROOM_SIZE || rect.h < MIN_ROOM_SIZE) return level;
+export function createRoom(floor: Floor, rect: Rect, o: RoomOptions): Floor {
+  if (rect.w < MIN_ROOM_SIZE || rect.h < MIN_ROOM_SIZE) return floor;
   const fh = clampHeight(o.floorHeight ?? DEFAULT_FLOOR_HEIGHT);
   const ch = Math.max(fh + PLAYER_HEIGHT, clampHeight(o.ceilingHeight ?? fh + HEIGHT_STEPS_PER_WALL));
-  const w = new CellWriter(level);
+  const w = new CellWriter(floor);
   for (let y = rect.y; y < rect.y + rect.h; y++)
     for (let x = rect.x; x < rect.x + rect.w; x++) {
       const cell = w.get(x, y);
@@ -286,20 +288,20 @@ export function corridorPath(a: CellPos, b: CellPos, bend: CorridorOptions['bend
  * through are left as they are; new floor continues the height of the room
  * it starts in.
  */
-export function createCorridor(level: Level, a: CellPos, b: CellPos, o: CorridorOptions): Level {
+export function createCorridor(floor: Floor, a: CellPos, b: CellPos, o: CorridorOptions): Floor {
   const width = Math.max(1, Math.min(4, Math.round(o.width)));
   const path = corridorPath(a, b, o.bend);
   const carved = new Map<number, CellPos>();
   for (const p of path)
-    for (const q of brushFootprint(p, width)) if (inBounds(level, q.x, q.y)) carved.set(cellIndex(level, q.x, q.y), q);
+    for (const q of brushFootprint(p, width)) if (inBounds(floor, q.x, q.y)) carved.set(cellIndex(floor, q.x, q.y), q);
 
-  const startCell = cellAt(level, a.x, a.y);
-  const endCell = cellAt(level, b.x, b.y);
+  const startCell = cellAt(floor, a.x, a.y);
+  const endCell = cellAt(floor, b.x, b.y);
   const ref = isOpen(startCell) ? startCell : isOpen(endCell) ? endCell : null;
   const fh = clampHeight(o.floorHeight ?? ref?.floorHeight ?? DEFAULT_FLOOR_HEIGHT);
   const ch = Math.max(fh + PLAYER_HEIGHT, clampHeight(o.ceilingHeight ?? fh + HEIGHT_STEPS_PER_WALL));
 
-  const w = new CellWriter(level);
+  const w = new CellWriter(floor);
   for (const p of carved.values()) {
     const cell = w.get(p.x, p.y)!;
     if (cell.kind === 'floor') continue;
@@ -321,6 +323,11 @@ export interface StairsOptions {
   /** Texture for the stair risers. */
   step: string;
   light?: number;
+  /**
+   * Climb exactly to this floor height (for stairs up to the next floor).
+   * The drag then only sets the direction; there are as many stairs as needed.
+   */
+  targetHeight?: number;
 }
 
 export interface StairsPlan {
@@ -338,43 +345,48 @@ export interface StairsPlan {
  * height of the cell just before a (or a itself), so stairs continue from
  * the room they are drawn out of.
  */
-export function planStairs(level: Level, a: CellPos, b: CellPos, o: StairsOptions): StairsPlan {
+export function planStairs(floor: Floor, a: CellPos, b: CellPos, o: StairsOptions): StairsPlan {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const axis: 'x' | 'y' = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
   const delta = axis === 'x' ? dx : dy;
   const sign: 1 | -1 = delta < 0 ? -1 : 1;
-  const steps = Math.abs(delta) + 1;
   const width = Math.max(1, Math.min(4, Math.round(o.width)));
-  const stepH = Math.max(1, Math.min(2, Math.round(o.stepHeight))) * (o.direction === 'down' ? -1 : 1);
+  const rise = Math.max(1, Math.min(2, Math.round(o.stepHeight)));
 
-  const behind = axis === 'x' ? cellAt(level, a.x - sign, a.y) : cellAt(level, a.x, a.y - sign);
-  const self = cellAt(level, a.x, a.y);
+  const behind = axis === 'x' ? cellAt(floor, a.x - sign, a.y) : cellAt(floor, a.x, a.y - sign);
+  const self = cellAt(floor, a.x, a.y);
   const ref = isOpen(behind) && !behind!.door ? behind : isOpen(self) ? self : null;
   const startHeight = ref ? ref.floorHeight : DEFAULT_FLOOR_HEIGHT;
   const baseCeiling = ref ? ref.ceilingHeight : startHeight + HEIGHT_STEPS_PER_WALL;
+  const target = o.targetHeight;
+  const stepH = target !== undefined ? (target < startHeight ? -rise : rise) : o.direction === 'down' ? -rise : rise;
+  const steps =
+    target !== undefined ? Math.max(1, Math.ceil(Math.abs(target - startHeight) / rise)) : Math.abs(delta) + 1;
 
   const first = -Math.floor((width - 1) / 2);
   const cells: StairsPlan['cells'] = [];
   for (let i = 0; i < steps; i++) {
-    const fh = clampHeight(startHeight + (i + 1) * stepH);
+    let fh = clampHeight(startHeight + (i + 1) * stepH);
+    if (target !== undefined && (stepH > 0 ? fh > target : fh < target)) fh = clampHeight(target);
     for (let k = 0; k < width; k++) {
       const x = axis === 'x' ? a.x + i * sign : a.x + first + k;
       const y = axis === 'x' ? a.y + first + k : a.y + i * sign;
-      if (!inBounds(level, x, y)) continue;
-      const existing = cellAt(level, x, y)!;
+      if (!inBounds(floor, x, y)) continue;
+      const existing = cellAt(floor, x, y)!;
       const keepCeil = existing.kind === 'floor' ? existing.ceilingHeight : -Infinity;
       const ch = clampHeight(Math.max(keepCeil, baseCeiling, fh + HEIGHT_STEPS_PER_WALL));
       cells.push({ x, y, floorHeight: fh, ceilingHeight: ch, stepIndex: i });
     }
   }
-  return { cells, steps, startHeight, endHeight: clampHeight(startHeight + steps * stepH), axis, sign };
+  const endHeight = target !== undefined ? clampHeight(target) : clampHeight(startHeight + steps * stepH);
+  return { cells, steps, startHeight, endHeight, axis, sign };
 }
 
 /** Build real stairs: each stair is a cell with its own floor height. */
-export function createStairs(level: Level, a: CellPos, b: CellPos, o: StairsOptions): Level {
-  const plan = planStairs(level, a, b, o);
-  const w = new CellWriter(level);
+export function createStairs(floor: Floor, a: CellPos, b: CellPos, o: StairsOptions): Floor {
+  const plan = planStairs(floor, a, b, o);
+  const w = new CellWriter(floor);
   for (const c of plan.cells) {
     const cell = w.get(c.x, c.y)!;
     w.set(c.x, c.y, {
@@ -405,9 +417,9 @@ export interface DoorOptions {
  * doorway; the door takes its floor from the open space next to it and is at
  * most one standard wall tall.
  */
-export function placeDoor(level: Level, pos: CellPos, o: DoorOptions): Level {
-  const cell = cellAt(level, pos.x, pos.y);
-  if (!cell) return level;
+export function placeDoor(grid: Floor, pos: CellPos, o: DoorOptions): Floor {
+  const cell = cellAt(grid, pos.x, pos.y);
+  if (!cell) return grid;
   let floorHeight = cell.floorHeight;
   let ceilingHeight = cell.ceilingHeight;
   let floor = cell.floor;
@@ -415,7 +427,7 @@ export function placeDoor(level: Level, pos: CellPos, o: DoorOptions): Level {
   if (cell.kind !== 'floor') {
     const open: Cell[] = [];
     for (const [dx, dy] of N4) {
-      const n = cellAt(level, pos.x + dx, pos.y + dy);
+      const n = cellAt(grid, pos.x + dx, pos.y + dy);
       if (isOpen(n) && !n!.door) open.push(n!);
     }
     if (open.length) {
@@ -430,7 +442,7 @@ export function placeDoor(level: Level, pos: CellPos, o: DoorOptions): Level {
   }
   ceilingHeight = Math.min(ceilingHeight, floorHeight + HEIGHT_STEPS_PER_WALL);
   ceilingHeight = Math.max(ceilingHeight, floorHeight + PLAYER_HEIGHT);
-  const w = new CellWriter(level);
+  const w = new CellWriter(grid);
   w.set(pos.x, pos.y, {
     ...cell,
     kind: 'floor',
@@ -443,18 +455,18 @@ export function placeDoor(level: Level, pos: CellPos, o: DoorOptions): Level {
   return w.result();
 }
 
-export function removeDoor(level: Level, pos: CellPos): Level {
-  const cell = cellAt(level, pos.x, pos.y);
-  if (!cell || !cell.door) return level;
-  const w = new CellWriter(level);
+export function removeDoor(floor: Floor, pos: CellPos): Floor {
+  const cell = cellAt(floor, pos.x, pos.y);
+  if (!cell || !cell.door) return floor;
+  const w = new CellWriter(floor);
   w.set(pos.x, pos.y, { ...cell, door: null });
   return w.result();
 }
 
 /** Which way a door's passage runs, judged by where its walls are. */
-export function doorAxis(level: Level, pos: CellPos): 'x' | 'y' | null {
+export function doorAxis(floor: Floor, pos: CellPos): 'x' | 'y' | null {
   const solid = (x: number, y: number) => {
-    const c = cellAt(level, x, y);
+    const c = cellAt(floor, x, y);
     return !c || c.kind !== 'floor';
   };
   const lr = solid(pos.x - 1, pos.y) && solid(pos.x + 1, pos.y);
@@ -467,26 +479,26 @@ export function doorAxis(level: Level, pos: CellPos): 'x' | 'y' | null {
 // ---------------------------------------------------------------- fill and regions
 
 /** 4-connected flood from start over cells that satisfy `match`. Returns cell indices. */
-export function floodRegion(level: Level, start: CellPos, match: (c: Cell) => boolean): number[] {
-  const first = cellAt(level, start.x, start.y);
+export function floodRegion(floor: Floor, start: CellPos, match: (c: Cell) => boolean): number[] {
+  const first = cellAt(floor, start.x, start.y);
   if (!first || !match(first)) return [];
-  const seen = new Uint8Array(level.width * level.height);
+  const seen = new Uint8Array(floor.width * floor.height);
   const out: number[] = [];
-  const stack = [cellIndex(level, start.x, start.y)];
+  const stack = [cellIndex(floor, start.x, start.y)];
   seen[stack[0]] = 1;
   while (stack.length) {
     const i = stack.pop()!;
     out.push(i);
-    const x = i % level.width;
-    const y = (i - x) / level.width;
+    const x = i % floor.width;
+    const y = (i - x) / floor.width;
     for (const [dx, dy] of N4) {
       const nx = x + dx;
       const ny = y + dy;
-      if (!inBounds(level, nx, ny)) continue;
-      const ni = ny * level.width + nx;
+      if (!inBounds(floor, nx, ny)) continue;
+      const ni = ny * floor.width + nx;
       if (seen[ni]) continue;
       seen[ni] = 1;
-      if (match(level.cells[ni])) stack.push(ni);
+      if (match(floor.cells[ni])) stack.push(ni);
     }
   }
   return out.sort((p, q) => p - q);
@@ -500,32 +512,32 @@ export type FillLayer = 'floor' | 'wall' | 'ceiling';
  *             on empty space, turns the enclosed empty area into floor.
  *  - wall:    repaints the connected run of walls with the same texture.
  *  - ceiling: repaints the connected ceiling of the same texture.
- * Returns the level unchanged when the click is on the wrong kind of cell.
+ * Returns the floor unchanged when the click is on the wrong kind of cell.
  */
-export function fillArea(level: Level, pos: CellPos, layer: FillLayer, texture: string, newCeiling: string): Level {
-  const c = cellAt(level, pos.x, pos.y);
-  if (!c) return level;
+export function fillArea(floor: Floor, pos: CellPos, layer: FillLayer, texture: string, newCeiling: string): Floor {
+  const c = cellAt(floor, pos.x, pos.y);
+  if (!c) return floor;
   let region: number[] = [];
   let paint: Paint | null = null;
   if (layer === 'floor') {
     if (c.kind === 'floor') {
-      region = floodRegion(level, pos, (n) => n.kind === 'floor' && n.floor === c.floor);
+      region = floodRegion(floor, pos, (n) => n.kind === 'floor' && n.floor === c.floor);
       paint = { mode: 'floor', texture, ceiling: newCeiling };
     } else if (c.kind === 'empty') {
-      region = floodRegion(level, pos, (n) => n.kind === 'empty');
+      region = floodRegion(floor, pos, (n) => n.kind === 'empty');
       paint = { mode: 'floor', texture, ceiling: newCeiling };
     }
   } else if (layer === 'wall') {
     if (c.kind === 'wall') {
-      region = floodRegion(level, pos, (n) => n.kind === 'wall' && n.wall === c.wall);
+      region = floodRegion(floor, pos, (n) => n.kind === 'wall' && n.wall === c.wall);
       paint = { mode: 'wall', texture };
     }
   } else if (c.kind === 'floor') {
-    region = floodRegion(level, pos, (n) => n.kind === 'floor' && n.ceiling === c.ceiling);
+    region = floodRegion(floor, pos, (n) => n.kind === 'floor' && n.ceiling === c.ceiling);
     paint = { mode: 'ceiling', texture };
   }
-  if (!paint || !region.length) return level;
-  return paintCells(level, indicesToPositions(level, region), paint);
+  if (!paint || !region.length) return floor;
+  return paintCells(floor, indicesToPositions(floor, region), paint);
 }
 
 /**
@@ -533,66 +545,66 @@ export function fillArea(level: Level, pos: CellPos, layer: FillLayer, texture: 
  * open area (not crossing doors). From a wall cell: the connected run of
  * walls with the same texture.
  */
-export function roomWalls(level: Level, pos: CellPos): number[] {
-  const c = cellAt(level, pos.x, pos.y);
+export function roomWalls(floor: Floor, pos: CellPos): number[] {
+  const c = cellAt(floor, pos.x, pos.y);
   if (!c) return [];
-  if (c.kind === 'wall') return floodRegion(level, pos, (n) => n.kind === 'wall' && n.wall === c.wall);
+  if (c.kind === 'wall') return floodRegion(floor, pos, (n) => n.kind === 'wall' && n.wall === c.wall);
   if (c.kind !== 'floor' || c.door) return [];
-  const area = floodRegion(level, pos, (n) => n.kind === 'floor' && !n.door);
+  const area = floodRegion(floor, pos, (n) => n.kind === 'floor' && !n.door);
   const walls = new Set<number>();
   for (const i of area) {
-    const x = i % level.width;
-    const y = Math.floor(i / level.width);
+    const x = i % floor.width;
+    const y = Math.floor(i / floor.width);
     for (const [dx, dy] of N8) {
-      const n = cellAt(level, x + dx, y + dy);
-      if (n && n.kind === 'wall') walls.add(cellIndex(level, x + dx, y + dy));
+      const n = cellAt(floor, x + dx, y + dy);
+      if (n && n.kind === 'wall') walls.add(cellIndex(floor, x + dx, y + dy));
     }
   }
   return [...walls].sort((p, q) => p - q);
 }
 
 /** Repaint the walls around a room (or a run of walls) with one texture. */
-export function paintRoomWalls(level: Level, pos: CellPos, texture: string): Level {
-  const walls = roomWalls(level, pos);
-  if (!walls.length) return level;
-  return paintCells(level, indicesToPositions(level, walls), { mode: 'wall', texture });
+export function paintRoomWalls(floor: Floor, pos: CellPos, texture: string): Floor {
+  const walls = roomWalls(floor, pos);
+  if (!walls.length) return floor;
+  return paintCells(floor, indicesToPositions(floor, walls), { mode: 'wall', texture });
 }
 
 /** The connected open area around pos that shares its floor height and texture ("this room"). */
-export function roomRegion(level: Level, pos: CellPos): number[] {
-  const c = cellAt(level, pos.x, pos.y);
+export function roomRegion(floor: Floor, pos: CellPos): number[] {
+  const c = cellAt(floor, pos.x, pos.y);
   if (!c || c.kind !== 'floor') return [];
-  if (c.door) return [cellIndex(level, pos.x, pos.y)];
+  if (c.door) return [cellIndex(floor, pos.x, pos.y)];
   return floodRegion(
-    level,
+    floor,
     pos,
     (n) => n.kind === 'floor' && !n.door && n.floorHeight === c.floorHeight && n.floor === c.floor,
   );
 }
 
-export function indicesToPositions(level: Level, indices: Iterable<number>): CellPos[] {
+export function indicesToPositions(floor: Floor, indices: Iterable<number>): CellPos[] {
   const out: CellPos[] = [];
-  for (const i of indices) out.push({ x: i % level.width, y: Math.floor(i / level.width) });
+  for (const i of indices) out.push({ x: i % floor.width, y: Math.floor(i / floor.width) });
   return out;
 }
 
 // ---------------------------------------------------------------- cell properties
 
 /** Apply fn to each listed cell. Use for property edits on a selection. */
-export function updateCells(level: Level, indices: Iterable<number>, fn: (c: Cell) => Cell): Level {
-  const w = new CellWriter(level);
+export function updateCells(floor: Floor, indices: Iterable<number>, fn: (c: Cell) => Cell): Floor {
+  const w = new CellWriter(floor);
   for (const i of indices) {
-    if (i < 0 || i >= level.cells.length) continue;
-    const x = i % level.width;
-    const y = Math.floor(i / level.width);
+    if (i < 0 || i >= floor.cells.length) continue;
+    const x = i % floor.width;
+    const y = Math.floor(i / floor.width);
     w.set(x, y, fn(w.get(x, y)!));
   }
   return w.result();
 }
 
 /** Raise or lower floors by `delta` steps, keeping the player's headroom. */
-export function shiftFloors(level: Level, indices: Iterable<number>, delta: number): Level {
-  return updateCells(level, indices, (c) => {
+export function shiftFloors(floor: Floor, indices: Iterable<number>, delta: number): Floor {
+  return updateCells(floor, indices, (c) => {
     if (c.kind !== 'floor') return c;
     const floorHeight = clampHeight(c.floorHeight + delta);
     const ceilingHeight = Math.max(c.ceilingHeight, floorHeight + PLAYER_HEIGHT);
@@ -601,8 +613,8 @@ export function shiftFloors(level: Level, indices: Iterable<number>, delta: numb
 }
 
 /** Raise or lower ceilings by `delta` steps; never below the player's headroom. */
-export function shiftCeilings(level: Level, indices: Iterable<number>, delta: number): Level {
-  return updateCells(level, indices, (c) => {
+export function shiftCeilings(floor: Floor, indices: Iterable<number>, delta: number): Floor {
+  return updateCells(floor, indices, (c) => {
     if (c.kind !== 'floor') return c;
     const ceilingHeight = clampHeight(Math.max(c.floorHeight + PLAYER_HEIGHT, c.ceilingHeight + delta));
     return { ...c, ceilingHeight };
@@ -611,11 +623,11 @@ export function shiftCeilings(level: Level, indices: Iterable<number>, delta: nu
 
 /** Set floor and/or ceiling heights directly; the ceiling is pushed up if needed. */
 export function setHeights(
-  level: Level,
+  floor: Floor,
   indices: Iterable<number>,
   h: { floorHeight?: number; ceilingHeight?: number },
-): Level {
-  return updateCells(level, indices, (c) => {
+): Floor {
+  return updateCells(floor, indices, (c) => {
     if (c.kind !== 'floor') return c;
     const floorHeight = clampHeight(h.floorHeight ?? c.floorHeight);
     let ceilingHeight = clampHeight(h.ceilingHeight ?? c.ceilingHeight);
@@ -626,14 +638,14 @@ export function setHeights(
 
 // ---------------------------------------------------------------- things
 
-export function playerStart(level: Level): Thing | null {
-  return level.things.find((t) => t.type === 'player_start') ?? null;
+export function playerStart(floor: Floor): Thing | null {
+  return floor.things.find((t) => t.type === 'player_start') ?? null;
 }
 
 /** Place the (single) player start at the centre of a cell. */
-export function setPlayerStart(level: Level, pos: CellPos, angle?: number): Level {
-  if (!inBounds(level, pos.x, pos.y)) return level;
-  const old = playerStart(level);
+export function setPlayerStart(floor: Floor, pos: CellPos, angle?: number): Floor {
+  if (!inBounds(floor, pos.x, pos.y)) return floor;
+  const old = playerStart(floor);
   const thing: Thing = {
     id: old?.id ?? makeId('thg'),
     type: 'player_start',
@@ -642,7 +654,7 @@ export function setPlayerStart(level: Level, pos: CellPos, angle?: number): Leve
     angle: normAngle(angle ?? old?.angle ?? 0),
     props: old?.props ?? {},
   };
-  return { ...level, things: [...level.things.filter((t) => t.type !== 'player_start'), thing] };
+  return { ...floor, things: [...floor.things.filter((t) => t.type !== 'player_start'), thing] };
 }
 
 export function normAngle(a: number): number {
@@ -650,28 +662,28 @@ export function normAngle(a: number): number {
   return r < 0 ? r + 360 : r;
 }
 
-export function updateThing(level: Level, id: string, patch: Partial<Omit<Thing, 'id'>>): Level {
+export function updateThing(floor: Floor, id: string, patch: Partial<Omit<Thing, 'id'>>): Floor {
   let changed = false;
-  const things = level.things.map((t) => {
+  const things = floor.things.map((t) => {
     if (t.id !== id) return t;
     changed = true;
     const next = { ...t, ...patch };
     if (patch.angle !== undefined) next.angle = normAngle(patch.angle);
     return next;
   });
-  return changed ? { ...level, things } : level;
+  return changed ? { ...floor, things } : floor;
 }
 
-export function removeThings(level: Level, ids: readonly string[]): Level {
+export function removeThings(floor: Floor, ids: readonly string[]): Floor {
   const set = new Set(ids);
-  const things = level.things.filter((t) => !set.has(t.id));
-  return things.length === level.things.length ? level : { ...level, things };
+  const things = floor.things.filter((t) => !set.has(t.id));
+  return things.length === floor.things.length ? floor : { ...floor, things };
 }
 
-export function thingAt(level: Level, x: number, y: number, radius = 0.45): Thing | null {
+export function thingAt(floor: Floor, x: number, y: number, radius = 0.45): Thing | null {
   let best: Thing | null = null;
   let bestD = radius * radius;
-  for (const t of level.things) {
+  for (const t of floor.things) {
     const d = (t.x - x) ** 2 + (t.y - y) ** 2;
     if (d <= bestD) {
       bestD = d;
@@ -681,37 +693,38 @@ export function thingAt(level: Level, x: number, y: number, radius = 0.45): Thin
   return best;
 }
 
-// ---------------------------------------------------------------- level-wide
+// ---------------------------------------------------------------- floor-wide
 
 /**
- * Change the map size. offsetX/offsetY move the existing content (for
- * growing the map to the left or top). Content that falls off is removed.
+ * Change a floor's size (maps.ts resizes every floor of a map together).
+ * offsetX/offsetY move the existing content (for growing the map to the
+ * left or top). Content that falls off is removed.
  */
-export function resizeLevel(level: Level, width: number, height: number, offsetX = 0, offsetY = 0): Level {
-  if (width === level.width && height === level.height && !offsetX && !offsetY) return level;
+export function resizeFloor(floor: Floor, width: number, height: number, offsetX = 0, offsetY = 0): Floor {
+  if (width === floor.width && height === floor.height && !offsetX && !offsetY) return floor;
   const cells: Cell[] = new Array(width * height).fill(EMPTY_CELL);
-  for (let y = 0; y < level.height; y++)
-    for (let x = 0; x < level.width; x++) {
+  for (let y = 0; y < floor.height; y++)
+    for (let x = 0; x < floor.width; x++) {
       const nx = x + offsetX;
       const ny = y + offsetY;
       if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
-      cells[ny * width + nx] = level.cells[y * level.width + x];
+      cells[ny * width + nx] = floor.cells[y * floor.width + x];
     }
-  const things = level.things
+  const things = floor.things
     .map((t) => ({ ...t, x: t.x + offsetX, y: t.y + offsetY }))
     .filter((t) => t.x >= 0 && t.y >= 0 && t.x < width && t.y < height);
-  return { ...level, width, height, cells, things };
+  return { ...floor, width, height, cells, things };
 }
 
 /** Bounding box of everything that is not empty, or null for an empty map. */
-export function contentBounds(level: Level): Rect | null {
+export function contentBounds(floor: Floor): Rect | null {
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -Infinity;
   let y1 = -Infinity;
-  for (let y = 0; y < level.height; y++)
-    for (let x = 0; x < level.width; x++)
-      if (level.cells[y * level.width + x].kind !== 'empty') {
+  for (let y = 0; y < floor.height; y++)
+    for (let x = 0; x < floor.width; x++)
+      if (floor.cells[y * floor.width + x].kind !== 'empty') {
         if (x < x0) x0 = x;
         if (y < y0) y0 = y;
         if (x > x1) x1 = x;
@@ -719,17 +732,6 @@ export function contentBounds(level: Level): Rect | null {
       }
   if (x1 < 0) return null;
   return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
-}
-
-/** Copy of a level with new ids, for "Duplicate map". */
-export function duplicateLevel(level: Level, name: string): Level {
-  return {
-    ...level,
-    id: makeId('lvl'),
-    name,
-    things: level.things.map((t) => ({ ...t, id: makeId('thg') })),
-    environment: { ...level.environment },
-  };
 }
 
 export { DEFAULT_TEXTURES };

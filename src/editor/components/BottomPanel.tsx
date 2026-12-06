@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp, CircleX, Info, LocateFixed, TriangleAlert } fro
 import { useSyncExternalStore } from 'react';
 import { getTexture } from '../../assets/builtin';
 import { countBySeverity, type Problem } from '../../project/validate';
-import { SKY } from '../../project/types';
+import { OPEN, SKY } from '../../project/types';
 import { hoverStore } from '../hover';
 import { levelProblems, projectProblems } from '../problems';
 import { store, useEditor } from '../store';
@@ -66,7 +66,7 @@ function ProblemsList({ problems }: { problems: Problem[] }) {
   if (!problems.length)
     return (
       <div className="empty-note good" data-testid="no-problems">
-        No problems on this map. It is ready to play once the game engine arrives in Phase 2.
+        No problems on this map. Press Play to try it.
       </div>
     );
   return (
@@ -121,7 +121,12 @@ function ProjectInfo() {
   const project = useEditor((s) => s.project);
   const saved = useEditor((s) => s.savedProject);
   if (!project) return null;
-  const cells = project.levels.reduce((n, l) => n + l.cells.filter((c) => c.kind !== 'empty').length, 0);
+  let cells = 0;
+  let floors = 0;
+  for (const l of project.levels) {
+    floors += l.floors.length;
+    for (const f of l.floors) for (const c of f.cells) if (c.kind !== 'empty') cells++;
+  }
   return (
     <dl className="info-grid">
       <dt>Project</dt>
@@ -130,10 +135,12 @@ function ProjectInfo() {
       <dd>{project.settings.title}</dd>
       <dt>Maps</dt>
       <dd>{project.levels.length}</dd>
+      <dt>Floors</dt>
+      <dd>{floors}</dd>
       <dt>Built cells</dt>
       <dd>{cells.toLocaleString()}</dd>
       <dt>Imported files</dt>
-      <dd>{project.assets.length} (importing arrives in Phase 3)</dd>
+      <dd>{project.assets.length} (importing arrives in Phase 4)</dd>
       <dt>Created</dt>
       <dd>{new Date(project.createdAt).toLocaleString()}</dd>
       <dt>Last saved</dt>
@@ -175,16 +182,19 @@ function StatusLine() {
   const hover = useSyncExternalStore(hoverStore.subscribe, hoverStore.get);
   const project = useEditor((s) => s.project);
   const levelId = useEditor((s) => s.levelId);
-  const level = project?.levels.find((l) => l.id === levelId);
-  if (!level) return <div className="status-line" />;
-  let text = `${level.width} × ${level.height} map`;
+  const floorId = useEditor((s) => s.floorId);
+  const map = project?.levels.find((l) => l.id === levelId);
+  const level = map && (map.floors.find((f) => f.id === floorId) ?? map.floors[0]);
+  if (!map || !level) return <div className="status-line" />;
+  const where = map.floors.length > 1 ? `${level.name} · ` : '';
+  let text = `${where}${map.width} × ${map.height} map`;
   if (hover && hover.x >= 0 && hover.y >= 0 && hover.x < level.width && hover.y < level.height) {
     const c = level.cells[hover.y * level.width + hover.x];
     const name = (id: string) => (id === SKY ? 'Open Sky' : (getTexture(id)?.name ?? id));
-    if (c.kind === 'empty') text = `${hover.x}, ${hover.y} · Empty`;
-    else if (c.kind === 'wall') text = `${hover.x}, ${hover.y} · Wall · ${name(c.wall)}`;
+    if (c.kind === 'empty') text = `${where}${hover.x}, ${hover.y} · Empty`;
+    else if (c.kind === 'wall') text = `${where}${hover.x}, ${hover.y} · Wall · ${name(c.wall)}`;
     else
-      text = `${hover.x}, ${hover.y} · ${c.door ? 'Door' : 'Floor'} · ${name(c.floor)} · floor ${c.floorHeight} · ceiling ${c.ceilingHeight} · light ${c.light}%`;
+      text = `${where}${hover.x}, ${hover.y} · ${c.door ? 'Door' : c.floor === OPEN ? 'Opening' : 'Floor'} · ${name(c.floor)} · floor ${c.floorHeight} · ceiling ${c.ceilingHeight} · light ${c.light}%`;
   }
   return (
     <div className="status-line" data-testid="status-line">

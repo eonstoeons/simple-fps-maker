@@ -6,6 +6,7 @@ import {
   PROJECT_VERSION,
   type Cell,
   type Environment,
+  type Floor,
   type Level,
   type Project,
 } from './types';
@@ -46,6 +47,25 @@ export function defaultEnvironment(): Environment {
     ambientLight: 12,
     lightTint: '#ffffff',
     music: null,
+    rain: false,
+  };
+}
+
+/** Plain names for floors: Ground floor, Floor 2, … and Basement for floors below ground. */
+export function defaultFloorName(elevation: number, index: number): string {
+  if (elevation < 0) return index === 0 ? 'Basement' : `Basement ${index + 1}`;
+  return elevation === 0 ? 'Ground floor' : `Floor ${index + 1}`;
+}
+
+export function createFloor(width: number, height: number, elevation = 0, name = 'Ground floor'): Floor {
+  return {
+    id: makeId('flr'),
+    name,
+    elevation,
+    width,
+    height,
+    cells: new Array(width * height).fill(EMPTY_CELL),
+    things: [],
   };
 }
 
@@ -55,8 +75,7 @@ export function createLevel(name: string, width = DEFAULT_MAP_SIZE, height = DEF
     name,
     width,
     height,
-    cells: new Array(width * height).fill(EMPTY_CELL),
-    things: [],
+    floors: [createFloor(width, height)],
     environment: defaultEnvironment(),
   };
 }

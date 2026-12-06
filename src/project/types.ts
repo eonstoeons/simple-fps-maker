@@ -1,6 +1,6 @@
 /**
  * The project data model. This is the contract between the editor, the
- * (Phase 2) game runtime, the exporter and any future AI tooling.
+ * game runtime, the exporter and any future AI tooling.
  *
  * Everything here is plain JSON-compatible data. The editor never stores
  * UI state in a Project, and the runtime only ever reads a Project.
@@ -13,10 +13,13 @@
  */
 
 export const PROJECT_FORMAT = 'simple-fps-maker/project';
-export const PROJECT_VERSION = 1;
+/** 2: maps hold a stack of floors (was one grid per map in version 1). */
+export const PROJECT_VERSION = 2;
 
 /** Ceiling texture id that means "open to the sky". */
 export const SKY = 'sky';
+/** Floor texture id that means "no floor here: an opening down to the floor below". */
+export const OPEN = 'open';
 
 /** Height steps in one standard wall (a wall as tall as a cell is wide). */
 export const HEIGHT_STEPS_PER_WALL = 8;
@@ -32,6 +35,19 @@ export const MAX_HEIGHT = 128;
 
 export const MIN_MAP_SIZE = 8;
 export const MAX_MAP_SIZE = 256;
+
+/** A map can stack up to this many floors (storeys). */
+export const MAX_FLOORS = 64;
+/** Default height between one floor and the next: an 8-step room plus a 2-step slab. */
+export const FLOOR_SPACING = 10;
+/**
+ * Safeguard for memory and speed on phones: width × height × floors may not
+ * exceed this. 64 floors fit at 128 × 128; a 256 × 256 map can have 16 floors.
+ */
+export const MAX_TOTAL_CELLS = 1 << 20;
+/** Floors can be placed between these heights (in height steps). */
+export const MIN_ELEVATION = -1024;
+export const MAX_ELEVATION = 2048;
 
 /**
  * empty: nothing here, outside the level. The runtime treats it as solid.
@@ -86,7 +102,7 @@ export interface Thing {
   props: Record<string, string | number | boolean>;
 }
 
-/** Atmosphere settings, used by the runtime (Phase 2+). */
+/** Atmosphere settings, used by the game runtime. */
 export interface Environment {
   /** Sky picture shown where ceilings are SKY. */
   sky: string;
@@ -98,16 +114,40 @@ export interface Environment {
   /** Colour multiplied into all lighting. */
   lightTint: string;
   music: string | null;
+  /** Rain falls wherever the ceiling is open to the sky. */
+  rain: boolean;
 }
 
-export interface Level {
+/**
+ * One storey of a map. Every floor has the same width and height as its map.
+ * Cell heights are measured from the floor's `elevation`, so moving a floor up
+ * or down moves everything on it. Level editing operations (ops.ts) work on
+ * one Floor at a time.
+ */
+export interface Floor {
   id: string;
   name: string;
+  /** Height of this floor's 0 above the map's ground level, in height steps. */
+  elevation: number;
   width: number;
   height: number;
   /** Row-major: cells[y * width + x]. Length is always width * height. */
   cells: Cell[];
   things: Thing[];
+}
+
+/**
+ * A map (called a level in the game): one place the player plays through,
+ * made of 1 to MAX_FLOORS floors stacked bottom to top (elevations strictly
+ * increasing). Where floors overlap, the game joins them into one space; see
+ * space.ts for the exact rules.
+ */
+export interface Level {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  floors: Floor[];
   environment: Environment;
 }
 

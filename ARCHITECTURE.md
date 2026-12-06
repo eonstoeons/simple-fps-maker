@@ -2,21 +2,30 @@
 
 This document explains how Simple FPS Maker is put together, so that a person or another
 AI coding agent can find their way around quickly. The product brief is
-[docs/MASTER_SPEC.md](docs/MASTER_SPEC.md).
+[docs/MASTER_SPEC.md](docs/MASTER_SPEC.md) (version 3).
 
 ## Choices in one paragraph
 
 TypeScript + React + Vite for the editor. A plain 2D canvas draws the map. Projects are
-plain JSON objects stored in IndexedDB. The level format is a **grid of cells with a
-floor height and a ceiling height per cell**, so that stairs, raised platforms, lowered
-ceilings and raising doors are real geometry, and a fast grid raycaster (Phase 2) can draw
-them. There is no server: the whole app ships as one self-contained HTML file. Desktop
-builds (Phase 6) wrap the same runtime in Electron.
+plain JSON objects stored in IndexedDB. A map is a **stack of up to 64 floors**; each
+floor is a **grid of cells with a floor height and a ceiling height per cell**, so
+stairs, raised platforms, lowered ceilings, raising doors, rooms above rooms, holes and
+balconies are real geometry. The game turns the floors into one 3D **space model** and
+draws it with **WebGL 2**. There is no server: the whole app ships as one self-contained
+HTML file, which also runs on phones. Desktop and Android builds (Phase 10) wrap the same
+game.
 
-Why a grid and not free-form sectors: a grid is far easier for beginners to draw on
-("paint rooms like pixels"), easy to validate, easy for scripts and AI tools to edit
-(`createRoom(x, y, w, h)`), and fast to raycast. Per-cell heights give most of what
-sectors offer for this kind of game (stairs, ledges, height-varied rooms, sky openings).
+Why grids and not free-form sectors: a grid is far easier for beginners to draw on
+("paint rooms like pixels"), on a phone as well as with a mouse, easy to validate, and easy
+for scripts and AI tools to edit (`createRoom(x, y, w, h)`). Per-cell heights give most
+of what sectors offer for this kind of game, and stacked floors give what a single grid
+cannot: one room directly above another.
+
+Why WebGL and not the grid raycaster the first plan described: a raycaster draws one
+floor and one ceiling per column, so it cannot show a room above a room, a balcony over
+a courtyard, or 64 storeys. The span model below can, and the graphics card draws it fast
+on computers and phones alike. The retro look is kept by drawing at a low resolution with
+sharp pixels (the visual styles).
 
 ### Reuse from the workspace
 
@@ -39,46 +48,86 @@ src/
     components/ React panels, dialogs, controls.
   api/         window.sfm automation API (scripts, tests, future AI tools).
   app/         App shell: home screen vs editor, global handlers.
-  runtime/     (Phase 2) the game: renderer, movement, collision. Reads a Project only.
-  export/      (Phase 6) HTML exporter and desktop packaging.
+  runtime/     The game: mesh building, WebGL renderer, player movement, doors, rain.
+               Reads a map only, never editor state.
+  export/      (Phase 10) HTML exporter, desktop and Android packaging.
 ```
 
 Dependency direction: `project` depends on nothing else. `editor` and `api` depend on
-`project` and `assets`. The Phase 2 `runtime` will depend only on `project` and `assets`,
-never on `editor`: that is what lets an exported game run without the editor.
+`project` and `assets`. `runtime` depends only on `project` and `assets`, never on
+`editor`: that is what will let an exported game run without the editor. (The playtest
+screen, `editor/components/PlayView.tsx`, is the editor's wrapper around the runtime.)
 
 ## The data model (`src/project/types.ts`)
 
 A **Project** holds `levels` (maps), `assets` (metadata for imported files), and
 `settings` (game title, start map). It never holds UI state.
 
-A **Level** is `width × height` cells stored row by row (`cells[y * width + x]`), plus
-`things` (placed objects) and an `environment` (sky, fog, ambient light, music).
+A **Level** (a map) has a name, a size (`width × height`, shared by all its floors),
+an `environment` (sky, fog, ambient light, **rain on/off**, music) and `floors`.
+
+A **Floor** has an id, a name, an `elevation` in height steps, `cells` stored row by row
+(`cells[y * width + x]`) and `things` (placed objects). Floors are kept sorted by
+elevation, strictly increasing, at most `MAX_FLOORS = 64` per map, and at most
+`MAX_TOTAL_CELLS` (about a million) cells per map. New floors are `FLOOR_SPACING = 10`
+steps apart, one storey: an 8-step room plus a 2-step slab.
 
 A **Cell** is:
 
 | Field | Meaning |
 | --- | --- |
-| `kind` | `empty` (outside the level, solid to the game), `wall` (solid block) or `floor` (open space) |
+| `kind` | `empty` (nothing built on this floor here), `wall` (solid block) or `floor` (open space) |
 | `wall` | Wall texture. For floor cells: the texture of this cell's risers (step faces) and the face under a lowered ceiling |
-| `floor`, `ceiling` | Textures. `ceiling: 'sky'` means open to the sky |
-| `floorHeight`, `ceilingHeight` | Whole numbers in **height steps**. 8 steps = one standard wall, as tall as a cell is wide |
+| `floor`, `ceiling` | Textures. `ceiling: 'sky'` means open to the sky. `floor: 'open'` means a hole down to the floor below |
+| `floorHeight`, `ceilingHeight` | Whole numbers in **height steps**, measured from the floor's elevation. 8 steps = one standard wall, as tall as a cell is wide |
 | `light` | 0 to 100 |
 | `door` | `null`, or `{ texture, key }`. A door is a block that rises into the ceiling when opened |
 
 Rules the editor, validator and runtime all share:
 
 - The player can step up at most `MAX_STEP_UP = 2` steps and needs `PLAYER_HEIGHT = 6`
-  steps of headroom (`canStep` in validate.ts).
-- Stairs are just consecutive floor cells whose heights go up by 1 or 2.
-- A riser or lintel face uses the `wall` texture of the cell that sticks out (the higher
-  floor or the lower ceiling).
+  steps of headroom (`canStepSpans` in space.ts, `canStep` for the 2D edge colours).
+- Stairs are consecutive floor cells whose heights go up by 1 or 2. Stairs that reach the
+  next floor's height join it by themselves (see the space model).
+- A riser or lintel face uses the `wall` texture of the cell that sticks out.
 
-A **Thing** has a stable `id`, a `type` (only `player_start` in Phase 1), a position in
-map units (cell centres are `x + 0.5`), an `angle` in degrees (0 = east, 90 = south)
-and free-form `props`. Enemies, pickups and decorations (Phases 3–4) will be Things.
+A **Thing** has a stable `id`, a `type` (only `player_start` so far), a position in map
+units (cell centres are `x + 0.5`), an `angle` in degrees (0 = east, 90 = south) and
+free-form `props`. A thing belongs to the floor it is on. Enemies, pickups and
+decorations (Phases 4–5) will be Things. There is one player start per map.
 
-IDs are random and stable (`makeId('lvl')`, etc.), so references survive renaming and reordering.
+IDs are random and stable (`makeId('lvl')`, `makeId('flr')`, etc.), so references
+survive renaming and reordering.
+
+Saved files store each floor's cells **packed**: a palette of the distinct cells and runs
+of `[count, paletteIndex]`. A 64-floor map of repeated rooms stays small. `normalize.ts`
+unpacks and also opens version 1 projects (single-grid maps), turning each into one floor.
+
+## The space model (`src/project/space.ts`)
+
+The validator and the game both work on the same 3D description of a map, built by
+`buildSpace(level)`. For every column (x, y) it lists the **spans** of open space from
+bottom to top:
+
+1. Each floor cell on floor *f* is a box from `elevation + floorHeight` to
+   `elevation + ceilingHeight`.
+2. Boxes in the same column that **overlap** merge into one span. This is how stairs
+   climbing into the next floor join it: the top steps overlap the floor above, so the
+   player walks from one to the other. Boxes that only touch do not merge (a slab
+   between storeys stays solid).
+3. An **opening** (`floor: 'open'`) extends the span down to the box below it, so you can
+   see and drop through. With nothing below, it is a pit (a problem is reported).
+4. A **sky** ceiling is open upwards until the next thing built above it in that column,
+   whether a floor or a wall on a higher floor. That is how a balcony shelters the
+   courtyard under it and rain falls only where the sky is really open.
+5. Walls on other floors cut off any box that reaches into their storey.
+6. The air above the highest built part of a sky column is marked as the roof span, and a
+   column with nothing built is solid.
+
+Each span records its floor, the floor whose cell caps it, and flags (sky, roof,
+underside, pit). Typed arrays keep it compact: a 64-floor tower has a few spans per
+column. `reachableSpans` is a 3D flood fill using `canStepSpans`, which is what the
+Problems panel's "cannot be reached" uses.
 
 ## Level operations (`src/project/ops.ts`)
 
@@ -86,20 +135,27 @@ Every edit is a **pure function** `(level, …) → new level`. Nothing is chang
 a `CellWriter` copies the cell array once and replaces only the cells that change.
 Untouched cells are shared between versions, which keeps undo cheap.
 
-Main operations: `createRoom`, `createCorridor` (cuts through walls, keeps existing
-floor), `planStairs`/`createStairs`, `placeDoor`/`removeDoor`, `paintCells`, `fillArea`,
-`roomRegion` (what a double-click selects), `updateCells`, `shiftFloors`,
-`shiftCeilings`, `setHeights`, `setPlayerStart`, `updateThing`, `removeThings`,
-`resizeLevel`, `duplicateLevel`.
+Main operations work on one floor: `createRoom`, `createCorridor` (cuts through walls,
+keeps existing floor), `planStairs`/`createStairs` (with `targetHeight` for stairs to
+the next floor), `placeDoor`/`removeDoor`, `paintCells`, `fillArea`, `roomRegion` (what
+a double-click selects), `updateCells`, `shiftFloors`, `shiftCeilings`, `setHeights`,
+`updateThing`, `removeThings`, `resizeFloor`.
+
+Map-level operations are in `src/project/maps.ts`: `addFloor` (top or bottom),
+`duplicateFloor`, `removeFloor`, `renameFloor`, `moveFloor` (swaps elevations),
+`setFloorElevation`, `editFloor`, `resizeMap`, `duplicateMap`, `findPlayerStart`,
+`setMapPlayerStart` (moves the start between floors).
 
 ## Validation (`src/project/validate.ts`)
 
 `validateLevel(level, textureExists)` returns a list of **problems** with a severity,
-a plain-English message and hint, and the cells involved: no player start, start inside a
-wall or under a low ceiling, more than one start, areas that cannot be reached from the
-start (a flood fill using the same step rules as the player), doors without a wall on both
-sides, ceilings too low to walk under, missing textures, open edges onto the void. The
-editor caches results per level object (`editor/problems.ts`).
+a plain-English message and hint, the floor and the cells involved: no player start,
+start inside a wall or under a low ceiling, more than one start, areas on any floor that
+cannot be reached from the start (the 3D flood fill over the space model), doors without
+a wall on both sides, ceilings too low to walk under (unless floors overlap there to give
+enough room), openings with nothing below, missing textures, open edges onto the void.
+The editor caches results per map object (`editor/problems.ts`); **Show** switches to
+the right floor.
 
 ## Editor state and undo (`src/editor/store.ts`)
 
@@ -113,8 +169,18 @@ One store object holds all editor state. React components read it with
 - **Commands** (`editor/commands.ts`) turn tool input into level operations and give
   each undo step a readable label ("Create room", "Place door"…), shown in Undo's tooltip.
 - **Tools** (`editor/tools.ts`) have names, keys and hints. `map/MapCanvas.tsx` turns
-  mouse drags into commands and shows a live preview by running the same operation on a
-  copy of the level.
+  mouse and touch input into commands and shows a live preview by running the same
+  operation on a copy of the floor.
+- The store knows the current map (`levelId`) and floor (`floorId`). Undo entries
+  remember both, so undoing an edit on another floor takes you there.
+- **Small screens**: `compact` is true when the window is at most 820 px wide or 500 px
+  tall (`COMPACT_QUERY`). The editor then gets the `compact` class: the library and
+  properties panels slide over the map, the toolbar shows icons, and panel choices are
+  not saved over the desktop layout.
+- **Touch on the map**: one finger acts like the mouse's left button. A second finger
+  cancels what the first one started (`cancelStroke`, no undo step) and becomes a
+  pinch-zoom and pan. Holding one finger still for half a second opens the same menu as
+  right-click.
 
 ## Storage (`src/project/storage.ts`)
 
@@ -126,7 +192,7 @@ IndexedDB database `simple-fps-maker`:
 | `data` | the saved Project |
 | `backup` | the previous save (the old `data` moves here on every save) |
 | `autosave` | a **recovery copy** of unsaved changes, written a few seconds after each change and when the page is hidden or closed |
-| `files` | imported asset files (Phase 3), keyed `<projectId>/<assetId>` |
+| `files` | imported asset files (Phase 4), keyed `<projectId>/<assetId>` |
 
 Safety rules: autosave never overwrites the saved project, it only keeps a recovery copy.
 On opening a project with a newer recovery copy, the editor asks whether to restore it.
@@ -157,42 +223,73 @@ magenta checkerboard, never as a crash.
 height and darkened by light), edges (dark outline against solids, amber for walkable
 steps, red for ledges too high to climb), doors with key colours, stair arrows, optional
 height numbers, problem hatching, grid, selection, the player start, the tool preview,
-and the hover outline. `drawThumbnail` makes the small map pictures for the project browser.
+and the hover outline. Under the current floor it draws a faint ghost of the floor below
+(darker through openings), and rain streaks over sky cells when the map has rain.
+`drawThumbnail` makes the small map pictures for the project browser.
 
-## The game renderer (Phase 2 plan)
+## The game (`src/runtime/`)
 
-The runtime (`src/runtime/`, not yet written) will be a **software grid raycaster**
-drawing into a low-resolution framebuffer that is scaled up with sharp pixels:
+The game reads one map and nothing else. The editor's Play button hands it the current
+map; the game never changes the project.
 
-1. For each screen column, march a ray through the grid (DDA).
-2. Draw front to back with per-column top/bottom clip limits. At each cell boundary,
-   compare the heights of the two cells: draw the **lower wall piece** (the riser where
-   the floor goes up) and the **upper wall piece** (where the ceiling comes down), then
-   floor and ceiling spans between them. Stop at a solid wall.
-3. Floors and ceilings are textured per pixel. A `sky` ceiling draws the panoramic sky.
-4. Distance fog and per-cell light shade everything. A depth buffer lets sprites
-   (enemies, pickups) be drawn correctly behind or in front of walls.
-5. Looking up and down uses y-shearing (classic, no distortion of walls).
-6. Doors: a door cell's ceiling animates down to its floor when closed and back up when
-   opened, so a door is just a cell whose ceiling height moves.
+- **`mesh.ts`** turns the space model into triangles once, when the game starts: a floor
+  surface at the bottom of every span (except pits), a ceiling at the top (except open
+  sky), and wall faces wherever a neighbouring column is solid at that height, split at
+  storey boundaries so each storey's part of a wall uses that floor's texture. Seen from
+  the side, the walls of a sky column rise to the top of the building. Units: 1 world unit
+  = 1 cell; height steps are 1/8 (`UNIT`). World X = map x, Z = map y, Y = up.
+- **`renderer.ts`** (WebGL 2) draws, in order: the sky (gradient, clouds and stars made in
+  the shader; overcast when raining), the map, moving things (doors, sprites), and rain as
+  short lines. All textures live in one texture array (64×64 each, with mipmaps), so the
+  whole map is one draw call. Fog is exponential and coloured by the map's fog settings;
+  light falls off with distance; side walls are slightly darker. The picture is drawn
+  into a small framebuffer and scaled up with sharp pixels:
+  | Style | Picture height | Extras |
+  | --- | --- | --- |
+  | Authentic DOS Era | 200 lines | ordered dithering, no texture smoothing |
+  | Enhanced 90s | 400 lines | mipmaps for distant textures |
+  | High-Resolution Retro | the screen's own | mipmaps; texture pixels stay sharp up close |
+- **`player.ts`** moves the player with the same rules as the validator: in each column
+  the player's 0.24-cell radius overlaps, it finds the highest span the feet can stand in
+  (at most 2 steps up, at least 6 steps of room) and takes the highest floor and lowest
+  ceiling of those. Movement is split into small steps along x and y, so the player
+  slides along walls. Gravity pulls the player down ledges and through openings. The eye
+  eases up stairs and drops instantly.
+- **`game.ts`** runs the simulation in fixed steps of 1/60 s, separately from drawing, so
+  it behaves the same on every computer and tests can run it instantly
+  (`simulate(controls, seconds)`). Doors are boxes that rise into the ceiling and block
+  the player's headroom until they are high enough; they wait four seconds, then close
+  unless the player is under them. Rain keeps about 1,400 drops around the player, each
+  falling to the bottom of the open-sky span of its column. The rain sound is filtered
+  noise made in code.
+- **`textures.ts`** loads the built-in textures (embedded in the single file) and makes
+  sprites in code.
 
-Player movement uses the same `canStep` rule as the validator, so whatever the Problems
-panel calls "reachable" is what the player can actually reach.
+The playtest screen (`editor/components/PlayView.tsx`) adds the HUD, the pause menu
+(resume, restart, rain, touch controls, visual style, back to the editor) and touch
+controls: the left half of the screen is a floating stick, the right half looks around,
+and buttons for use and pause.
 
 ## Automation API (`window.sfm`, `src/api/automation.ts`)
 
-Stable, documented operations for scripts, tests and (later) an MCP server or AI assistant.
-Coordinates are cells. Every call goes through the same commands and undo history as the
-mouse, so anything a script does can be undone by the user.
+Stable, documented operations for scripts, tests and (Phase 7) the AI assistant.
+Coordinates are cells, on the current floor. Every call goes through the same commands
+and undo history as the mouse, so anything a script does can be undone by the user.
 
-- Read: `getProject()`, `getLevel()`, `getCell(x, y)`, `problems()`, `textures()`,
-  `templates()`, `getView()`, `isDirty()`, `listProjects()`
+- Read: `getProject()`, `getLevel()`, `getCell(x, y)`, `floors()`, `problems()`,
+  `textures()`, `templates()`, `getView()`, `history()`, `isDirty()`, `listProjects()`
 - Projects: `newProject(name, template)`, `openProject(id)`, `save()`, `addMap(template, name)`, `switchMap(id)`
+- Floors: `switchFloor(idOrIndex)`, `addFloor('top' | 'bottom')`
+- Map settings: `setEnvironment({ rain, fogDensity, … })`, `setView({ zoom, x, y })`
 - Build: `createRoom(x, y, w, h, opts)`, `connect(from, to, opts)`,
   `createStairs(from, to, opts)`, `placeDoor(x, y, opts)`, `placePlayerStart(x, y, angle)`,
   `paint(cells, what, texture)`, `fill(x, y, layer, texture)`
 - Edit selection: `select(cells)`, `selectRoom(x, y)`, `setHeights({…})`, `setLight(n)`, `setTexture(slot, id)`
-- `undo()`, `redo()`, `setTool(id)`. `playtest()` arrives in Phase 2.
+- `undo()`, `redo()`, `setTool(id)`
+- The game: `play.start()`, `play.stop()`, `play.state()` (position, floor, doors,
+  rain…), `play.simulate(controls, seconds)`, `play.face(angle, pitch)`,
+  `play.teleport(x, y, floor)`, `play.setRain(on)`, `play.setPreset(style)`,
+  `play.addSprite(x, y, floor)`, `play.sample()` (brightness of the last picture)
 
 Example (browser console):
 
@@ -211,5 +308,53 @@ sfm.problems();   // → []
   and one CSS file.
 - `tools/single-file.mjs` then inlines those into `release/Simple FPS Maker.html` and
   checks that nothing still points at a separate file. `--ship` copies it to Downloads.
-- The page works from `file://` in Chrome (IndexedDB is available there). This is
-  covered by an end-to-end test.
+- The page works from `file://` in Chrome (IndexedDB is available there), and Play works
+  there too. This is covered by an end-to-end test.
+
+## Plans the v3 "First task" asked for
+
+### Episodes and campaigns (Phase 8)
+
+Maps already live in `project.levels`. Episodes and campaigns will be lists of IDs on
+top of them, so a map can be edited once and used anywhere:
+
+```ts
+interface Episode { id; name; levelIds: string[]; intro?: StoryRef }
+interface Campaign { id; name; episodeIds: string[]; difficulty; carryOver: { health; weapons; ammo; keys: false } }
+project.episodes: Episode[]; project.campaigns: Campaign[]
+```
+
+A map's exit names what comes next ("next map in the episode" by default), and the
+validator checks that every exit leads somewhere. Old projects get one episode holding
+all their maps, in order.
+
+### One project format for desktop and phone
+
+There is one format and one editor. The phone layout is a different arrangement of the
+same panels and commands (`compact`), and every edit, whether from a mouse, a finger, a
+script or the AI, goes through the same operations and undo history. A `.sfm` backup made
+on a phone opens on a computer and the other way round. Projects are stored in the
+browser on each device; moving them is done with backup files (later, optionally, a
+folder the user picks).
+
+### Android APK (Phase 10)
+
+The exported HTML game is wrapped in a native Android app with **Capacitor** (an
+Android WebView with the game files inside the app, so it runs offline). The build needs
+the Android SDK and a Java JDK; they install on this PC, and Gradle produces the APK. The
+APK is signed with a key made once and kept by the owner (losing it means you can't
+update the app on Google Play). The full steps will go into EXPORT_GUIDE.md when built.
+
+### AI editing that cannot break a project (Phase 7)
+
+The AI will never edit project JSON directly. It gets a description of what is selected
+(map, floor, cells, object), proposes a list of **structured operations** from the same
+set as `window.sfm` (create room, paint, place door…), and the editor:
+
+1. runs them on a copy and shows the result as a preview, the same way tool previews work;
+2. runs the validator on the preview and shows any new problems;
+3. applies them as **one undo step** when the user accepts;
+4. asks before anything destructive (deleting maps or floors, erasing many cells).
+
+Operations are checked like user input (sizes, IDs, texture names), so a wrong answer
+from the AI can at worst produce a change the user rejects or undoes.

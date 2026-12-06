@@ -3,7 +3,7 @@
  * tools/art/textures.py (see ASSET_LICENSES.md). Vite inlines each PNG.
  */
 import manifest from './builtin/textures/textures.json';
-import { SKY } from '../project/types';
+import { OPEN, SKY } from '../project/types';
 
 export type TextureCategory = 'wall' | 'door' | 'floor' | 'ceiling' | 'trim' | 'sky';
 
@@ -38,7 +38,17 @@ export const SKY_TEXTURE: TextureInfo = {
   builtin: true,
 };
 
-const byId = new Map<string, TextureInfo>([...BUILTIN_TEXTURES, SKY_TEXTURE].map((t) => [t.id, t]));
+/** The "opening" floor choice: no floor, a hole down to the floor below. */
+export const OPEN_TEXTURE: TextureInfo = {
+  id: OPEN,
+  name: 'Opening (hole)',
+  category: 'floor',
+  avg: '#050607',
+  url: '',
+  builtin: true,
+};
+
+const byId = new Map<string, TextureInfo>([...BUILTIN_TEXTURES, SKY_TEXTURE, OPEN_TEXTURE].map((t) => [t.id, t]));
 
 export function getTexture(id: string): TextureInfo | undefined {
   return byId.get(id);
@@ -55,7 +65,7 @@ export function texturesFor(use: 'wall' | 'floor' | 'ceiling' | 'door' | 'step')
     case 'wall':
       return [...all.filter((t) => t.category === 'wall'), ...all.filter((t) => t.category === 'trim' || t.category === 'door')];
     case 'floor':
-      return all.filter((t) => t.category === 'floor');
+      return [...all.filter((t) => t.category === 'floor'), OPEN_TEXTURE];
     case 'ceiling':
       return [SKY_TEXTURE, ...all.filter((t) => t.category === 'ceiling')];
     case 'door':

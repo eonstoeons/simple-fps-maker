@@ -219,6 +219,14 @@ test('the single-file build works straight from disk', async ({ browser }) => {
   await openTab(page, 'walls');
   const broken = await page.$$eval('.tex-card img', (imgs) => imgs.filter((i) => !(i as HTMLImageElement).naturalWidth).length);
   expect(broken).toBe(0);
+  // The game runs from the disk file too, with its textures.
+  await page.getByTestId('play-button').click();
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  const look = await page.evaluate(() => window.sfm.play.sample());
+  expect(look.coverage).toBeGreaterThan(0.5);
+  await page.keyboard.press('Escape');
+  await page.getByTestId('play-exit').click();
+  await expect(page.getByTestId('play-view')).toBeHidden();
   expect(errors).toEqual([]);
   await ctx.close();
 });
@@ -238,5 +246,5 @@ test('the automation API example in ARCHITECTURE.md works as written', async ({ 
   expect(result.raised).toBe(2);
   // Each call was one undo step, just like using the mouse.
   await page.keyboard.press('Control+z');
-  expect(await page.evaluate(() => window.sfm.getLevel()!.things.length)).toBe(0);
+  expect(await page.evaluate(() => window.sfm.getLevel()!.floors[0].things.length)).toBe(0);
 });

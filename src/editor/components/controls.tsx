@@ -2,14 +2,28 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Minus, Plus } from 'lucide-react';
 
-export function Field({ label, hint, stacked, children }: { label: string; hint?: string; stacked?: boolean; children: ReactNode }) {
+export function Field({
+  label,
+  hint,
+  stacked,
+  plain,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  stacked?: boolean;
+  /** Use a div instead of a label (for controls that are labels themselves, like Toggle). */
+  plain?: boolean;
+  children: ReactNode;
+}) {
+  const Tag = plain ? 'div' : 'label';
   return (
-    <label className={stacked ? 'field stacked' : 'field'}>
+    <Tag className={stacked ? 'field stacked' : 'field'}>
       <span className="field-label" data-tip={hint}>
         {label}
       </span>
       <div className="field-control">{children}</div>
-    </label>
+    </Tag>
   );
 }
 
@@ -103,10 +117,20 @@ export function Segmented<T extends string | number>({
   );
 }
 
-export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Toggle({
+  checked,
+  onChange,
+  label,
+  testId,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  testId?: string;
+}) {
   return (
     <label className="toggle">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" checked={checked} data-testid={testId} onChange={(e) => onChange(e.target.checked)} />
       <span className="toggle-track" aria-hidden />
       <span>{label}</span>
     </label>

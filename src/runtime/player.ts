@@ -1,0 +1,151 @@
+/**
+ * Player movement and collision, worked out on the space model so it matches
+ * the editor's reachability check exactly: climb up to MAX_STEP_UP height
+ * steps, drop down any distance (with gravity), and need PLAYER_HEIGHT of
+ * room to fit. Positions are in map units (x, y) and height steps (z).
+ */
+import { MAX_STEP_UP, PLAYER_HEIGHT } from '../project/types';
+import { columnIndex, type Space } from '../project/space';
+
+export const PLAYER_RADIUS = 0.24;
+/** Eye height above the feet, in height steps. */
+export const EYE_HEIGHT = 5;
+export const WALK_SPEED = 3.4;
+export const RUN_SPEED = 5.6;
+/** Gravity in height steps per second². */
+const GRAVITY = 160;
+const EPS = 1e-4;
+
+export interface PlayerState {
+  x: number;
+  y: number;
+  /** Feet height, in height steps. */
+  z: number;
+  /** Vertical speed, height steps per second. */
+  vz: number;
+  yaw: number;
+  pitch: number;
+  onGround: boolean;
+  /** Eye height that follows z smoothly, so stairs do not jolt the view. */
+  eyeZ: number;
+}
+
+/** Something blocking part of a column from `bottom` upwards, like a closing door. */
+export interface Blocker {
+  column: number;
+  /** Lowest edge of the blocker, in height steps. Space below it is free. */
+  bottom: number;
+  top: number;
+}
+
+export interface Probe {
+  floor: number;
+  ceil: number;
+}
+
+export class Mover {
+  constructor(
+    private space: Space,
+    private blockers: () => readonly Blocker[],
+  ) {}
+
+  /**
+   * Can the player stand with feet at height z centred on (x, y)? Returns the
+   * floor and ceiling they would have there, or null when blocked.
+   */
+  probe(x: number, y: number, z: number): Probe | null {
+    const s = this.space;
+    const r = PLAYER_RADIUS;
+    const x0 = Math.floor(x - r);
+    const x1 = Math.floor(x + r - EPS);
+    const y0 = Math.floor(y - r);
+    const y1 = Math.floor(y + r - EPS);
+    let floor = -Infinity;
+    let ceil = Infinity;
+    const blockers = this.blockers();
+    for (let cy = y0; cy <= y1; cy++)
+      for (let cx = x0; cx <= x1; cx++) {
+        const c = columnIndex(s, cx, cy);
+        if (c < 0) return null;
+        let best = -1;
+        const end = s.first[c] + s.count[c];
+        for (let k = s.first[c]; k < end; k++) {
+          const b = s.bottom[k];
+          if (b > z + MAX_STEP_UP + EPS) break;
+          if (s.top[k] - Math.max(b, z) < PLAYER_HEIGHT - EPS) continue;
+          best = k;
+        }
+        if (best < 0) return null;
+        let top = s.top[best];
+        for (const bl of blockers)
+          if (bl.column === c && bl.top > s.bottom[best] && bl.bottom < top) {
+            if (bl.bottom <= Math.max(s.bottom[best], z) + EPS) return null;
+            top = Math.min(top, bl.bottom);
+          }
+        floor = Math.max(floor, s.bottom[best]);
+        ceil = Math.min(ceil, top);
+      }
+    if (floor - z > MAX_STEP_UP + EPS) return null;
+    if (ceil - Math.max(floor, z) < PLAYER_HEIGHT - EPS) return null;
+    return { floor, ceil };
+  }
+
+  /** Move by (dx, dy) map units, sliding along walls; then apply gravity for dt seconds. */
+  move(p: PlayerState, dx: number, dy: number, dt: number): void {
+    const dist = Math.hypot(dx, dy);
+    const steps = Math.max(1, Math.ceil(dist / 0.1));
+    const sx = dx / steps;
+    const sy = dy / steps;
+    for (let i = 0; i < steps; i++) {
+      if (sx) this.tryAxis(p, p.x + sx, p.y);
+      if (sy) this.tryAxis(p, p.x, p.y + sy);
+    }
+    this.fall(p, dt);
+  }
+
+  private tryAxis(p: PlayerState, nx: number, ny: number): void {
+    const pr = this.probe(nx, ny, p.z);
+    if (!pr) return;
+    p.x = nx;
+    p.y = ny;
+    if (pr.floor > p.z) {
+      p.z = pr.floor; // step up
+      p.vz = Math.max(0, p.vz);
+    }
+  }
+
+  private fall(p: PlayerState, dt: number): void {
+    const pr = this.probe(p.x, p.y, p.z);
+    if (!pr) {
+      // Squeezed (a door closing on us, or a stale position): stay put.
+      p.vz = 0;
+      return;
+    }
+    if (p.z > pr.floor + EPS || p.vz > 0) {
+      p.vz -= GRAVITY * dt;
+      p.z += p.vz * dt;
+      if (p.z + PLAYER_HEIGHT > pr.ceil) {
+        p.z = pr.ceil - PLAYER_HEIGHT;
+        if (p.vz > 0) p.vz = 0;
+      }
+      if (p.z <= pr.floor) {
+        p.z = pr.floor;
+        p.vz = 0;
+        p.onGround = true;
+      } else p.onGround = false;
+    } else {
+      p.z = pr.floor;
+      p.vz = 0;
+      p.onGround = true;
+    }
+  }
+
+  /** Smooth the eye height towards the feet height (stairs, drops). */
+  settleEye(p: PlayerState, dt: number): void {
+    const target = p.z + EYE_HEIGHT;
+    // Follow drops at once; ease up steps so stairs feel smooth.
+    if (target < p.eyeZ) p.eyeZ = target;
+    else p.eyeZ += (target - p.eyeZ) * (1 - Math.exp(-dt * 16));
+    if (Math.abs(target - p.eyeZ) < 0.01) p.eyeZ = target;
+  }
+}

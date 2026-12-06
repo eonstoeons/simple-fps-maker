@@ -1,6 +1,6 @@
 {
   "name": "simple-fps-maker",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Simple FPS Maker: a browser-based studio for making retro 2.5D first-person shooters without writing code.",
   "type": "module",

@@ -2,7 +2,9 @@ import { useEffect } from 'react';
 import { CircleCheck, CircleX, Info, TriangleAlert } from 'lucide-react';
 import { BottomPanel } from '../editor/components/BottomPanel';
 import { DialogHost } from '../editor/components/Dialogs';
+import { FloorBar } from '../editor/components/FloorBar';
 import { HomeScreen } from '../editor/components/HomeScreen';
+import { PlayView } from '../editor/components/PlayView';
 import { PropertiesPanel } from '../editor/components/PropertiesPanel';
 import { Sidebar } from '../editor/components/Sidebar';
 import { Toolbar } from '../editor/components/Toolbar';
@@ -11,7 +13,7 @@ import { ToolStrip } from '../editor/components/ToolStrip';
 import { TooltipLayer } from '../editor/components/Tooltips';
 import { MapCanvas } from '../editor/map/MapCanvas';
 import { installShortcuts } from '../editor/shortcuts';
-import { store, useEditor } from '../editor/store';
+import { COMPACT_QUERY, store, useEditor } from '../editor/store';
 
 const TOAST_ICON = {
   info: <Info size={16} />,
@@ -34,9 +36,24 @@ function Toasts() {
   );
 }
 
+function useCompactLayout(): boolean {
+  const compact = useEditor((s) => s.compact);
+  useEffect(() => {
+    const mq = matchMedia(COMPACT_QUERY);
+    const update = () => store.setCompact(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+  return compact;
+}
+
 function Editor() {
+  const compact = useCompactLayout();
+  const left = useEditor((s) => s.panels.left);
+  const right = useEditor((s) => s.panels.right);
   return (
-    <div className="editor" data-testid="editor">
+    <div className={`editor${compact ? ' compact' : ''}`} data-testid="editor">
       <Toolbar />
       <div className="editor-main">
         <Sidebar />
@@ -45,10 +62,12 @@ function Editor() {
           <ToolOptionsBar />
           <div className="map-area">
             <MapCanvas />
+            <FloorBar />
             <ViewControls />
           </div>
         </div>
         <PropertiesPanel />
+        {compact && (left || right) && <div className="overlay-scrim" data-testid="overlay-scrim" onPointerDown={() => store.closeOverlays()} />}
       </div>
       <BottomPanel />
     </div>
@@ -82,6 +101,7 @@ export function App() {
   return (
     <>
       {screen === 'home' ? <HomeScreen /> : <Editor />}
+      <PlayView />
       <DialogHost />
       <Toasts />
       <TooltipLayer />

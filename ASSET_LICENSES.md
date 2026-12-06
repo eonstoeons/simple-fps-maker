@@ -58,7 +58,20 @@ as the fonts themselves are not sold on their own.
 Development-only tools (not shipped): TypeScript (Apache-2.0), Vite (MIT), Vitest (MIT),
 Playwright (Apache-2.0), fake-indexeddb (Apache-2.0), @vitejs/plugin-react (MIT).
 
-## Imported assets (Phase 3)
+## Made in code (no image files)
+
+| What | Where |
+| --- | --- |
+| Game sky (gradient, clouds, stars, overcast when raining) | drawn by a shader in `src/runtime/renderer.ts` |
+| Rain drops and the rain sound (filtered noise) | `src/runtime/game.ts` |
+| Test sprite: a standing lamp | drawn on a canvas in `src/runtime/textures.ts` |
+| "Opening" swatch (a hole in the floor) | CSS in the editor |
+
+All original to this project. Nothing was taken from RAYOFDOOM, Doom, Wolfenstein or any
+other game. The RAYOFDOOM hospital file in Downloads was only looked at to find out what
+it is; nothing from it is used.
+
+## Imported assets (Phase 4)
 
 Images and sounds that users import belong to them. The editor will remind users that
 they need the right to use anything they import, especially in games they share.

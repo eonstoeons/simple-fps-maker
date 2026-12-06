@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { MAX_MAP_SIZE, MIN_MAP_SIZE } from '../../project/types';
-import { contentBounds } from '../../project/ops';
+import { mapContentBounds } from '../../project/maps';
 import { TEMPLATES, buildTemplateLevel, type TemplateId } from '../../project/templates';
 import { textureCache } from '../map/textureCache';
 import { drawThumbnail } from '../map/render';
@@ -320,7 +320,7 @@ function ResizeDialog() {
   const [w, setW] = useState(level.width);
   const [h, setH] = useState(level.height);
   const [anchor, setAnchor] = useState({ x: 0, y: 0 });
-  const b = contentBounds(level);
+  const b = mapContentBounds(level);
   const offX = Math.round((w - level.width) * anchor.x);
   const offY = Math.round((h - level.height) * anchor.y);
   const cuts = !!b && (b.x + offX < 0 || b.y + offY < 0 || b.x + b.w + offX > w || b.y + b.h + offY > h);
@@ -388,6 +388,7 @@ const SHORTCUTS: [string, string][] = [
   ['Escape', 'Clear the selection / cancel a drag'],
   ['Ctrl+A', 'Select the whole map'],
   ['Page Up / Page Down', 'Raise / lower the selected floors'],
+  ['Shift + Page Up / Page Down', 'Go to the floor above / below'],
   ['[ and ]', 'Smaller / bigger brush'],
   ['Mouse wheel', 'Zoom'],
   ['Space + drag, or middle mouse', 'Move the view'],
@@ -423,7 +424,7 @@ function SettingsDialog() {
           </p>
           <Toggle checked={settings.reopenLast} onChange={(reopenLast) => store.updateSettings({ reopenLast })} label="Open the last project when Simple FPS Maker starts" />
           <Toggle checked={settings.confirmDeletes} onChange={(confirmDeletes) => store.updateSettings({ confirmDeletes })} label="Ask before deleting maps and projects" />
-          <p className="muted">Game settings such as mouse sensitivity and movement speed arrive with the game engine in Phase 2.</p>
+          <p className="muted">The visual style, rain and touch controls are in the game's pause menu (press Esc while playing). More game settings, such as mouse sensitivity, arrive with gameplay in Phase 5.</p>
         </div>
       ) : (
         <div className="shortcut-cols">

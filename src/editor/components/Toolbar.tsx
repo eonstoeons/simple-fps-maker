@@ -6,7 +6,6 @@ import {
   Redo2,
   Save,
   Settings,
-  SquareStop,
   Undo2,
   FileArchive,
 } from 'lucide-react';
@@ -38,7 +37,7 @@ export function Toolbar() {
         <LogoMark />
         <div className="brand-text">
           <span className="brand-name">Simple FPS Maker</span>
-          <span className="brand-sub">Alpha · Phase 1</span>
+          <span className="brand-sub">Alpha · Prototype</span>
         </div>
       </div>
 
@@ -77,17 +76,18 @@ export function Toolbar() {
         </button>
       </div>
 
-      <div className="tb-group">
-        <span className="tb-soon" data-tip="Playtesting arrives in Phase 2, when the game engine is built.">
-          <button className="tb-btn play" disabled>
-            <Play size={17} />
-            <span>Play</span>
-          </button>
-          <button className="tb-btn icon" disabled>
-            <SquareStop size={17} />
-          </button>
-        </span>
-        <span className="tb-soon" data-tip="Exporting games arrives in Phase 6 (HTML first, then Windows, macOS and Linux).">
+      <div className="tb-group tb-play-group">
+        <button
+          className="tb-btn play"
+          data-tip="Play this map in the game. Esc pauses; the pause menu goes back to the editor."
+          data-key="F5"
+          data-testid="play-button"
+          onClick={() => store.startPlay()}
+        >
+          <Play size={17} />
+          <span>Play</span>
+        </button>
+        <span className="tb-soon" data-tip="Exporting games arrives in Phase 10 (HTML first, then Windows, macOS, Linux and Android).">
           <button className="tb-btn" disabled>
             <Package size={17} />
             <span>Export</span>

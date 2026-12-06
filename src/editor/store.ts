@@ -15,7 +15,23 @@
  */
 import { useSyncExternalStore } from 'react';
 import { DEFAULT_TEXTURES } from '../project/defaults';
-import { contentBounds, duplicateLevel as copyLevel, resizeLevel } from '../project/ops';
+import {
+  addFloor,
+  cannotAddFloor,
+  duplicateFloor,
+  duplicateMap,
+  editFloor as editFloorOf,
+  getFloor,
+  mapContentBounds,
+  maxFloorsFor,
+  moveFloor,
+  removeFloor,
+  renameFloor,
+  resizeMap,
+  setFloorElevation,
+} from '../project/maps';
+import { levelsFingerprint } from '../project/normalize';
+import { levelProblems } from './problems';
 import { ProjectError } from '../project/normalize';
 import { buildPackage, packageFileName, readPackage } from '../project/package';
 import { ProjectLoadError, ProjectStore, type ProjectSummary } from '../project/storage';
@@ -24,7 +40,7 @@ import {
   createProjectFromTemplate,
   type TemplateId,
 } from '../project/templates';
-import type { Level, Project } from '../project/types';
+import type { Floor, Level, Project } from '../project/types';
 import type { Problem } from '../project/validate';
 import { makeId } from '../project/ids';
 import type {
@@ -52,6 +68,8 @@ export interface EditorState {
   /** The project as last saved; unsaved changes exist when project !== savedProject. */
   savedProject: Project | null;
   levelId: string | null;
+  /** The floor of the current map being edited. */
+  floorId: string | null;
   tool: ToolId;
   brush: Brush;
   options: ToolOptions;
@@ -71,8 +89,17 @@ export interface EditorState {
   focusPropsTick: number;
   /** Cells flashed on the map after clicking a problem. */
   highlight: number[] | null;
+  /** A playtest is running on this map (a copy taken when Play was pressed). */
+  play: { level: Level } | null;
+  /**
+   * Small screen (phone, or a small window): side panels slide over the map
+   * instead of taking room from it, and start closed.
+   */
+  compact: boolean;
 }
 
+/** Phones, small tablets and small windows get the compact layout. */
+export const COMPACT_QUERY = '(max-width: 820px), (max-height: 500px)';
 const HISTORY_LIMIT = 200;
 const LS_LAYOUT = 'sfm.layout';
 const LS_SETTINGS = 'sfm.settings';
@@ -110,7 +137,7 @@ export class EditorStore {
   private state: EditorState;
   private listeners = new Set<() => void>();
   private db: ProjectStore | null = null;
-  private strokeBase: { project: Project; label: string; levelId: string } | null = null;
+  private strokeBase: { project: Project; label: string; levelId: string; floorId: string | null } | null = null;
   private autosaveTimer: ReturnType<typeof setTimeout> | null = null;
   private autosaveDue = 0;
   private highlightTimer: ReturnType<typeof setTimeout> | null = null;
@@ -121,8 +148,11 @@ export class EditorStore {
   canvasSize = { w: 900, h: 600 };
 
   constructor() {
+    // Decide the small-screen layout before the first draw, so the map is
+    // fitted to the space it really gets.
+    const compact = typeof matchMedia === 'function' && matchMedia(COMPACT_QUERY).matches;
     const layout = readLocal<{ layers: Layers; panels: Panels }>(LS_LAYOUT, {
-      layers: { grid: true, heights: false, ceilings: false, problems: true },
+      layers: { grid: true, heights: false, ceilings: false, problems: true, below: true },
       panels: { left: true, right: true, bottom: true, sidebarTab: 'walls', bottomTab: 'problems' },
     });
     this.state = {
@@ -132,6 +162,7 @@ export class EditorStore {
       project: null,
       savedProject: null,
       levelId: null,
+      floorId: null,
       tool: 'room',
       brush: { ...DEFAULT_TEXTURES, size: 1 },
       options: {
@@ -148,7 +179,7 @@ export class EditorStore {
       selection: { cells: [], things: [] },
       views: {},
       layers: layout.layers,
-      panels: layout.panels,
+      panels: compact ? { ...layout.panels, left: false, right: false, bottom: false } : layout.panels,
       past: [],
       future: [],
       saving: false,
@@ -159,6 +190,8 @@ export class EditorStore {
       settings: readLocal(LS_SETTINGS, DEFAULT_SETTINGS),
       focusPropsTick: 0,
       highlight: null,
+      play: null,
+      compact,
     };
   }
 
@@ -175,7 +208,8 @@ export class EditorStore {
     const prev = this.state;
     this.state = { ...prev, ...patch };
     if (patch.project !== undefined && patch.project !== prev.project) this.onProjectChanged(prev);
-    if (patch.layers || patch.panels) writeLocal(LS_LAYOUT, { layers: this.state.layers, panels: this.state.panels });
+    // Panel choices made on a small screen are not kept for the big layout.
+    if ((patch.layers || patch.panels) && !this.state.compact) writeLocal(LS_LAYOUT, { layers: this.state.layers, panels: this.state.panels });
     for (const fn of this.listeners) fn();
   }
 
@@ -183,9 +217,17 @@ export class EditorStore {
     return !!this.state.project && this.state.project !== this.state.savedProject;
   }
 
+  /** The current map. */
   get level(): Level | null {
     const { project, levelId } = this.state;
     return project?.levels.find((l) => l.id === levelId) ?? null;
+  }
+
+  /** The floor of the current map being edited. */
+  get floor(): Floor | null {
+    const level = this.level;
+    if (!level) return null;
+    return level.floors.find((f) => f.id === this.state.floorId) ?? level.floors[0];
   }
 
   // ------------------------------------------------------------ messages
@@ -281,6 +323,7 @@ export class EditorStore {
       project,
       savedProject: project,
       levelId,
+      floorId: defaultFloorId(project.levels.find((l) => l.id === levelId)!),
       past: [],
       future: [],
       selection: { cells: [], things: [] },
@@ -321,7 +364,7 @@ export class EditorStore {
       return;
     }
     const auto = await db.getAutosave(id);
-    if (auto && JSON.stringify(auto.project.levels) !== JSON.stringify(loaded.project.levels)) {
+    if (auto && levelsFingerprint(auto.project.levels) !== levelsFingerprint(loaded.project.levels)) {
       this.openDialog({ kind: 'recover', projectName: loaded.project.name, savedAt: auto.savedAt, recovered: auto.project });
     } else if (auto) {
       await db.clearAutosave(id);
@@ -332,12 +375,16 @@ export class EditorStore {
   acceptRecovery(recovered: Project): void {
     const current = this.state.project;
     if (!current) return;
+    const level = recovered.levels.find((l) => l.id === this.state.levelId) ?? recovered.levels[0];
+    const floorId = getFloor(level, this.state.floorId ?? '') ? this.state.floorId : defaultFloorId(level);
     this.set({
       project: recovered,
-      past: [{ project: current, levelId: this.state.levelId!, label: 'Recover unsaved changes' }],
+      past: [{ project: current, levelId: this.state.levelId!, floorId: this.state.floorId, label: 'Recover unsaved changes' }],
       future: [],
       dialog: null,
-      levelId: recovered.levels.some((l) => l.id === this.state.levelId) ? this.state.levelId : recovered.levels[0].id,
+      levelId: level.id,
+      floorId,
+      selection: { cells: [], things: [] },
     });
     this.log('success', 'Recovered your unsaved changes. Save to keep them.', true);
   }
@@ -363,7 +410,7 @@ export class EditorStore {
     this.guardUnsaved(() => {
       this.cancelAutosave();
       localStorage.removeItem(LS_LAST);
-      this.set({ screen: 'home', project: null, savedProject: null, levelId: null, past: [], future: [] });
+      this.set({ screen: 'home', project: null, savedProject: null, levelId: null, floorId: null, past: [], future: [] });
       void this.refreshProjects();
     }, 'close it');
   }
@@ -560,7 +607,7 @@ export class EditorStore {
     if (!project || this.strokeBase) return false;
     const next = fn(project);
     if (next === project) return false;
-    const past = [...this.state.past, { project, levelId, label }].slice(-HISTORY_LIMIT);
+    const past = [...this.state.past, { project, levelId, floorId: this.state.floorId, label }].slice(-HISTORY_LIMIT);
     this.set({ project: next, past, future: [] });
     return true;
   }
@@ -572,10 +619,23 @@ export class EditorStore {
     return this.edit(label, (p) => replaceLevel(p, id, fn));
   }
 
+  /** Apply one undoable change to the floor being edited. */
+  editFloor(label: string, fn: (f: Floor) => Floor): boolean {
+    const floor = this.floor;
+    if (!floor) return false;
+    return this.editLevel(label, (l) => editFloorOf(l, floor.id, fn));
+  }
+
   beginStroke(label: string): void {
     const { project, levelId } = this.state;
     if (!project || !levelId) return;
-    this.strokeBase = { project, label, levelId };
+    this.strokeBase = { project, label, levelId, floorId: this.floor?.id ?? null };
+  }
+
+  /** Change the floor being edited during a stroke. */
+  strokeFloor(fn: (f: Floor) => Floor): void {
+    const id = this.strokeBase?.floorId;
+    if (id) this.strokeLevel((l) => editFloorOf(l, id, fn));
   }
 
   /** Change the map during a stroke; the whole stroke becomes one undo step. */
@@ -590,10 +650,17 @@ export class EditorStore {
     const base = this.strokeBase;
     this.strokeBase = null;
     if (!base || base.project === this.state.project) return;
-    const past = [...this.state.past, { project: base.project, levelId: base.levelId, label: base.label }].slice(
+    const past = [...this.state.past, { project: base.project, levelId: base.levelId, floorId: base.floorId, label: base.label }].slice(
       -HISTORY_LIMIT,
     );
     this.set({ past, future: [] });
+  }
+
+  /** Throw away a stroke in progress (a second finger turned a paint stroke into a pinch). */
+  cancelStroke(): void {
+    const base = this.strokeBase;
+    this.strokeBase = null;
+    if (base && base.project !== this.state.project) this.set({ project: base.project });
   }
 
   get inStroke(): boolean {
@@ -607,8 +674,8 @@ export class EditorStore {
     this.set({
       project: entry.project,
       past: past.slice(0, -1),
-      future: [{ project, levelId: entry.levelId, label: entry.label }, ...this.state.future],
-      ...this.levelAfterHistory(entry.project, entry.levelId, levelId),
+      future: [{ project, levelId: entry.levelId, floorId: entry.floorId, label: entry.label }, ...this.state.future],
+      ...this.levelAfterHistory(entry.project, entry, levelId),
     });
   }
 
@@ -619,24 +686,34 @@ export class EditorStore {
     this.set({
       project: entry.project,
       future: future.slice(1),
-      past: [...this.state.past, { project, levelId: entry.levelId, label: entry.label }],
-      ...this.levelAfterHistory(entry.project, entry.levelId, levelId),
+      past: [...this.state.past, { project, levelId: entry.levelId, floorId: entry.floorId, label: entry.label }],
+      ...this.levelAfterHistory(entry.project, entry, levelId),
     });
   }
 
-  /** After undo/redo, show the map the change was made on and drop a stale selection. */
-  private levelAfterHistory(p: Project, changedLevel: string, current: string | null): Partial<EditorState> {
+  /** After undo/redo, show the map and floor the change was made on and drop a stale selection. */
+  private levelAfterHistory(p: Project, entry: HistoryEntry, current: string | null): Partial<EditorState> {
+    const changedLevel = entry.levelId;
     const target = p.levels.some((l) => l.id === changedLevel)
       ? changedLevel
       : p.levels.some((l) => l.id === current)
         ? current
         : p.levels[0].id;
-    const patch: Partial<EditorState> = { levelId: target };
     const lvl = p.levels.find((l) => l.id === target)!;
+    const curFloor = this.state.floorId;
+    const floorId =
+      (target === changedLevel && entry.floorId && getFloor(lvl, entry.floorId) && entry.floorId) ||
+      (curFloor && getFloor(lvl, curFloor) && curFloor) ||
+      defaultFloorId(lvl);
+    const patch: Partial<EditorState> = { levelId: target, floorId };
+    const floor = getFloor(lvl, floorId)!;
     const sel = this.state.selection;
     patch.selection =
-      target === current
-        ? { cells: sel.cells.filter((i) => i < lvl.cells.length), things: sel.things.filter((t) => lvl.things.some((x) => x.id === t)) }
+      target === current && floorId === curFloor
+        ? {
+            cells: sel.cells.filter((i) => i < floor.cells.length),
+            things: sel.things.filter((t) => floor.things.some((x) => x.id === t)),
+          }
         : { cells: [], things: [] };
     return patch;
   }
@@ -674,6 +751,7 @@ export class EditorStore {
   /** Jump to a problem on the map and flash the cells involved. */
   showProblem(p: Problem): void {
     if (p.levelId !== this.state.levelId) this.switchLevel(p.levelId);
+    if (p.floorId) this.switchFloor(p.floorId);
     const lvl = this.level;
     if (!lvl) return;
     if (p.at) this.centerOn(p.at.x, p.at.y);
@@ -684,7 +762,8 @@ export class EditorStore {
   }
 
   focusProperties(): void {
-    const panels = this.state.panels.right ? this.state.panels : { ...this.state.panels, right: true };
+    const p = this.state.panels;
+    const panels = p.right && !(this.state.compact && p.left) ? p : { ...p, right: true, ...(this.state.compact ? { left: false } : {}) };
     this.set({ panels, focusPropsTick: this.state.focusPropsTick + 1 });
   }
 
@@ -713,7 +792,7 @@ export class EditorStore {
   fitView(whole = false): void {
     const level = this.level;
     if (!level) return;
-    const r = (!whole && contentBounds(level)) || { x: 0, y: 0, w: level.width, h: level.height };
+    const r = (!whole && mapContentBounds(level)) || { x: 0, y: 0, w: level.width, h: level.height };
     const pad = 2;
     const { w, h } = this.canvasSize;
     const zoom = Math.max(3, Math.min(40, Math.min(w / (r.w + pad * 2), h / (r.h + pad * 2))));
@@ -734,8 +813,25 @@ export class EditorStore {
     this.set({ panels: { ...this.state.panels, ...patch } });
   }
 
+  /** Switch between the full layout and the small-screen layout. */
+  setCompact(compact: boolean): void {
+    if (compact === this.state.compact) return;
+    if (compact) {
+      this.set({ compact, panels: { ...this.state.panels, left: false, right: false, bottom: false } });
+    } else {
+      const saved = readLocal<{ panels?: Panels }>(LS_LAYOUT, {}).panels;
+      this.set({ compact, panels: saved ?? { ...this.state.panels, left: true, right: true, bottom: true } });
+    }
+  }
+
+  /** On a small screen, close the panel covering the map so the user can work on it. */
+  closeOverlays(): void {
+    if (this.state.compact && (this.state.panels.left || this.state.panels.right))
+      this.set({ panels: { ...this.state.panels, left: false, right: false } });
+  }
+
   setSidebarTab(tab: SidebarTab): void {
-    this.setPanels({ sidebarTab: tab, left: true });
+    this.setPanels({ sidebarTab: tab, left: true, ...(this.state.compact ? { right: false } : {}) });
   }
 
   updateSettings(patch: Partial<EditorSettings>): void {
@@ -750,8 +846,99 @@ export class EditorStore {
   switchLevel(id: string): void {
     if (id === this.state.levelId || !this.state.project?.levels.some((l) => l.id === id)) return;
     const hadView = !!this.state.views[id];
-    this.set({ levelId: id, selection: { cells: [], things: [] } });
+    const level = this.state.project.levels.find((l) => l.id === id)!;
+    this.set({ levelId: id, floorId: defaultFloorId(level), selection: { cells: [], things: [] } });
     if (!hadView) this.fitView();
+  }
+
+  // ------------------------------------------------------------ floors
+
+  switchFloor(id: string): void {
+    const level = this.level;
+    if (!level || id === this.state.floorId || !getFloor(level, id)) return;
+    this.set({ floorId: id, selection: { cells: [], things: [] } });
+  }
+
+  /** Step to the floor above (+1) or below (-1). */
+  stepFloor(dir: 1 | -1): void {
+    const level = this.level;
+    const floor = this.floor;
+    if (!level || !floor) return;
+    const next = level.floors[level.floors.indexOf(floor) + dir];
+    if (next) this.switchFloor(next.id);
+  }
+
+  addFloor(where: 'top' | 'bottom'): void {
+    const level = this.level;
+    if (!level) return;
+    const why = cannotAddFloor(level);
+    if (why) {
+      this.log('warning', why, true);
+      return;
+    }
+    const res = addFloor(level, where);
+    if (!res.floor) return;
+    const floor = res.floor;
+    this.editLevel(where === 'top' ? 'Add floor above' : 'Add floor below', () => res.level);
+    this.set({ floorId: floor.id, selection: { cells: [], things: [] } });
+    this.log('info', `Added "${floor.name}".`);
+  }
+
+  duplicateFloor(id: string): void {
+    const level = this.level;
+    if (!level) return;
+    const why = cannotAddFloor(level);
+    if (why) {
+      this.log('warning', why, true);
+      return;
+    }
+    const res = duplicateFloor(level, id);
+    if (!res.floor) return;
+    const floor = res.floor;
+    this.editLevel('Duplicate floor', () => res.level);
+    this.set({ floorId: floor.id, selection: { cells: [], things: [] } });
+    this.log('info', `Copied the floor to the top of the building as "${floor.name}".`);
+  }
+
+  renameFloor(id: string, name: string): void {
+    this.editLevel('Rename floor', (l) => renameFloor(l, id, name));
+  }
+
+  moveFloor(id: string, dir: 1 | -1): void {
+    this.editLevel(dir > 0 ? 'Move floor up' : 'Move floor down', (l) => moveFloor(l, id, dir));
+  }
+
+  setFloorElevation(id: string, elevation: number): void {
+    this.editLevel('Change floor height', (l) => setFloorElevation(l, id, elevation));
+  }
+
+  deleteFloor(id: string): void {
+    const level = this.level;
+    const floor = level && getFloor(level, id);
+    if (!level || !floor) return;
+    if (level.floors.length === 1) {
+      this.log('warning', 'A map needs at least one floor, so the last floor cannot be deleted.', true);
+      return;
+    }
+    const run = () => {
+      this.closeDialog();
+      const i = level.floors.indexOf(floor);
+      if (this.editLevel('Delete floor', (l) => removeFloor(l, id))) {
+        const after = this.level!;
+        if (this.state.floorId === id) this.switchFloor(after.floors[Math.max(0, i - 1)].id);
+        this.log('info', `Deleted "${floor.name}". Undo brings it back.`, true);
+      }
+    };
+    const empty = floor.cells.every((c) => c.kind === 'empty') && !floor.things.length;
+    if (empty || !this.state.settings.confirmDeletes) return run();
+    this.openDialog({
+      kind: 'confirm',
+      title: 'Delete floor?',
+      message: `"${floor.name}" and everything built on it will be removed. You can undo this.`,
+      confirmLabel: 'Delete Floor',
+      danger: true,
+      onConfirm: run,
+    });
   }
 
   addLevel(template: TemplateId = 'starter-room', name?: string): void {
@@ -767,7 +954,7 @@ export class EditorStore {
     const p = this.state.project;
     const src = p?.levels.find((l) => l.id === id);
     if (!p || !src) return;
-    const copy = copyLevel(src, `${src.name} (copy)`);
+    const copy = duplicateMap(src, `${src.name} (copy)`);
     this.edit('Duplicate map', (proj) => {
       const i = proj.levels.findIndex((l) => l.id === id);
       const levels = [...proj.levels];
@@ -833,14 +1020,56 @@ export class EditorStore {
   resizeCurrentLevel(width: number, height: number, anchor: { x: number; y: number }): void {
     const lvl = this.level;
     if (!lvl) return;
+    const max = maxFloorsFor(width, height);
+    if (lvl.floors.length > max) {
+      this.log('warning', `A ${width} × ${height} map can have at most ${max} floors, and this one has ${lvl.floors.length}. Delete some floors first.`, true);
+      return;
+    }
     const offX = Math.round((width - lvl.width) * anchor.x);
     const offY = Math.round((height - lvl.height) * anchor.y);
-    if (this.editLevel('Resize map', (l) => resizeLevel(l, width, height, offX, offY))) {
+    if (this.editLevel('Resize map', (l) => resizeMap(l, width, height, offX, offY))) {
       this.clearSelection();
       const v = this.view;
       this.setView({ ...v, x: v.x - offX * v.zoom, y: v.y - offY * v.zoom });
       this.log('info', `Map is now ${width} × ${height}.`);
     }
+  }
+
+  // ------------------------------------------------------------ playtest
+
+  /** Play the current map in the real game. Errors (like no player start) are shown instead. */
+  startPlay(): boolean {
+    const level = this.level;
+    if (!level || this.state.play) return false;
+    const errors = levelProblems(level).filter((p) => p.severity === 'error');
+    if (errors.length) {
+      this.openDialog({
+        kind: 'notice',
+        title: 'Not ready to play yet',
+        message: 'Fix this first, then press Play again:',
+        items: errors.map((p) => (p.hint ? `${p.message} ${p.hint}` : p.message)),
+      });
+      return false;
+    }
+    void this.flushAutosave();
+    this.set({ play: { level } });
+    this.log('info', `Playtest of "${level.name}" started.`);
+    return true;
+  }
+
+  stopPlay(): void {
+    if (!this.state.play) return;
+    this.set({ play: null });
+  }
+
+  /** Change the current map's atmosphere (sky, fog, light, rain). */
+  setEnvironment(patch: Partial<Level['environment']>): boolean {
+    const label = patch.rain !== undefined ? (patch.rain ? 'Turn rain on' : 'Turn rain off') : 'Change atmosphere';
+    return this.editLevel(label, (l) => {
+      const env = { ...l.environment, ...patch };
+      const same = (Object.keys(patch) as (keyof typeof env)[]).every((k) => l.environment[k] === env[k]);
+      return same ? l : { ...l, environment: env };
+    });
   }
 
   renameProject(name: string): void {
@@ -867,6 +1096,13 @@ export function replaceLevel(p: Project, id: string, fn: (l: Level) => Level): P
     return n;
   });
   return changed ? { ...p, levels } : p;
+}
+
+/** The floor to show when a map is opened: the one with the player start, else ground level. */
+export function defaultFloorId(level: Level): string {
+  const withStart = level.floors.find((f) => f.things.some((t) => t.type === 'player_start'));
+  if (withStart) return withStart.id;
+  return (level.floors.find((f) => f.elevation === 0) ?? level.floors[0]).id;
 }
 
 function nextMapName(p: Project): string {

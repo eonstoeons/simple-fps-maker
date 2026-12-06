@@ -18,13 +18,13 @@ import {
   playerStart,
   roomWalls,
   floodRegion,
-  setPlayerStart,
   thingAt,
   updateThing,
   indicesToPositions,
   type Paint,
 } from '../../project/ops';
-import type { CellPos, Level } from '../../project/types';
+import type { CellPos, Floor } from '../../project/types';
+import { setMapPlayerStart } from '../../project/maps';
 import { commands, corridorOptions, roomOptions, stairsOptions } from '../commands';
 import { hoverStore } from '../hover';
 import { keyState } from '../keys';
@@ -39,7 +39,14 @@ type Drag =
   | { kind: 'paint'; last: CellPos; paint: Paint }
   | { kind: 'shape'; tool: 'room' | 'corridor' | 'stairs' | 'select'; start: CellPos; cur: CellPos; add: boolean }
   | { kind: 'thing'; id: string; moved: boolean }
-  | { kind: 'start'; at: CellPos };
+  | { kind: 'start'; at: CellPos }
+  /** Two fingers on a touch screen: zoom and move the view. */
+  | { kind: 'pinch'; dist: number; mx: number; my: number; zoom: number }
+  /** A pinch ended with one finger still down: ignore it until it lifts. */
+  | { kind: 'idle' };
+
+/** How long a finger must rest on the map to open the menu (like a right click). */
+const LONG_PRESS_MS = 500;
 
 export const TEXTURE_DRAG_TYPE = 'application/x-sfm-texture';
 
@@ -72,7 +79,7 @@ export function MapCanvas() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drag = useRef<Drag | null>(null);
-  const preview = useRef<{ level: Level | null; ghost: Ghost | null }>({ level: null, ghost: null });
+  const preview = useRef<{ level: Floor | null; ghost: Ghost | null }>({ level: null, ghost: null });
   const dropGhost = useRef<Ghost | null>(null);
   const raf = useRef(0);
   const redraw = useRef<() => void>(() => {});
@@ -90,7 +97,7 @@ export function MapCanvas() {
     const draw = () => {
       raf.current = 0;
       const s = store.getState();
-      const level = store.level;
+      const level = store.floor;
       const ctx = canvas.getContext('2d');
       if (!ctx || !level) return;
       const dpr = window.devicePixelRatio || 1;
@@ -102,8 +109,11 @@ export function MapCanvas() {
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const pv = preview.current;
+      const map = store.level!;
       drawMap(ctx, {
         level: pv.level ?? level,
+        below: map.floors[map.floors.indexOf(level) - 1] ?? null,
+        rain: map.environment.rain,
         view: store.view,
         width: w,
         height: h,
@@ -111,7 +121,7 @@ export function MapCanvas() {
         textures,
         selection: s.selection,
         hover: hoverStore.get(),
-        problemCells: pv.level ? null : problemCells(level),
+        problemCells: pv.level ? null : problemCells(map, level.id),
         highlight: s.highlight,
         ghost: dropGhost.current ?? pv.ghost ?? hoverGhost(),
         hideHover: drag.current?.kind === 'pan',
@@ -179,13 +189,13 @@ export function MapCanvas() {
     return null;
   }
 
-  const setPreview = (level: Level | null, ghost: Ghost | null) => {
+  const setPreview = (level: Floor | null, ghost: Ghost | null) => {
     preview.current = { level, ghost };
     redraw.current();
   };
 
   function updateShapePreview(d: Extract<Drag, { kind: 'shape' }>) {
-    const level = store.level!;
+    const level = store.floor!;
     if (d.tool === 'select') {
       setPreview(null, { outline: normRect(d.start, d.cur) });
       return;
@@ -217,13 +227,95 @@ export function MapCanvas() {
     });
   }
 
+  // ------------------------------------------------------------ touch gestures
+  const touches = useRef(new Map<number, { x: number; y: number; sx: number; sy: number }>());
+  const longPress = useRef<{ timer: ReturnType<typeof setTimeout>; id: number } | null>(null);
+
+  const clearLongPress = () => {
+    if (longPress.current) clearTimeout(longPress.current.timer);
+    longPress.current = null;
+  };
+
+  /** Drop whatever the first finger had started (paint, shape, move). */
+  const abandonDrag = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d) return;
+    if (d.kind === 'paint' || d.kind === 'thing' || d.kind === 'start') store.cancelStroke();
+    if (d.kind === 'shape') setPreview(null, null);
+  };
+
+  const pinchInfo = () => {
+    const [a, b] = [...touches.current.values()];
+    const r = canvasRef.current!.getBoundingClientRect();
+    return { dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), cx: (a.x + b.x) / 2 - r.left, cy: (a.y + b.y) / 2 - r.top };
+  };
+
+  /** Returns true when the touch was taken over by a gesture. */
+  const touchDown = (e: React.PointerEvent<HTMLCanvasElement>): boolean => {
+    touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
+    canvasRef.current!.setPointerCapture(e.pointerId);
+    if (touches.current.size === 2) {
+      clearLongPress();
+      abandonDrag();
+      const p = pinchInfo();
+      const v = store.view;
+      drag.current = { kind: 'pinch', dist: p.dist, mx: (p.cx - v.x) / v.zoom, my: (p.cy - v.y) / v.zoom, zoom: v.zoom };
+      return true;
+    }
+    if (touches.current.size > 2) return true;
+    clearLongPress();
+    const at = { x: e.clientX, y: e.clientY };
+    longPress.current = {
+      id: e.pointerId,
+      timer: setTimeout(() => {
+        longPress.current = null;
+        const level = store.floor;
+        if (!level || touches.current.size !== 1) return;
+        abandonDrag();
+        const { mx, my, cell } = toMap({ clientX: at.x, clientY: at.y });
+        setMenu({ x: at.x, y: at.y, items: contextItems(level, cell, mx, my) });
+        navigator.vibrate?.(15);
+      }, LONG_PRESS_MS),
+    };
+    return false;
+  };
+
+  /** Returns true when the move belonged to a gesture. */
+  const touchMove = (e: React.PointerEvent<HTMLCanvasElement>): boolean => {
+    const t = touches.current.get(e.pointerId);
+    if (!t) return false;
+    t.x = e.clientX;
+    t.y = e.clientY;
+    if (longPress.current?.id === e.pointerId && Math.hypot(t.x - t.sx, t.y - t.sy) > 10) clearLongPress();
+    const d = drag.current;
+    if (d?.kind === 'pinch' && touches.current.size >= 2) {
+      const p = pinchInfo();
+      const zoom = Math.max(3, Math.min(96, d.zoom * (p.dist / d.dist)));
+      store.setView({ zoom, x: p.cx - d.mx * zoom, y: p.cy - d.my * zoom });
+      return true;
+    }
+    return touches.current.size > 1;
+  };
+
+  const touchUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    touches.current.delete(e.pointerId);
+    if (longPress.current?.id === e.pointerId) clearLongPress();
+    // Lifting one finger of a pinch ends it; the other finger does nothing more.
+    const d = drag.current;
+    if (d?.kind === 'pinch' || d?.kind === 'idle') drag.current = touches.current.size ? { kind: 'idle' } : null;
+  };
+
+  useEffect(() => clearLongPress, []);
+
   // ------------------------------------------------------------ pointer input
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (menu) setMenu(null);
-    const level = store.level;
+    const level = store.floor;
     if (!level) return;
     const canvas = canvasRef.current!;
     canvas.focus();
+    if (e.pointerType === 'touch' && touchDown(e)) return;
     if (e.button === 1 || (e.button === 0 && keyState.space)) {
       const v = store.view;
       drag.current = { kind: 'pan', sx: e.clientX, sy: e.clientY, vx: v.x, vy: v.y };
@@ -239,7 +331,7 @@ export function MapCanvas() {
     const paint = paintFor(s.tool);
     if (paint) {
       store.beginStroke(PAINT_LABEL[s.tool]);
-      store.strokeLevel((l) => paintCells(l, brushFootprint(cell, s.brush.size), paint));
+      store.strokeFloor((l) => paintCells(l, brushFootprint(cell, s.brush.size), paint));
       drag.current = { kind: 'paint', last: cell, paint };
       return;
     }
@@ -280,7 +372,7 @@ export function MapCanvas() {
       }
       case 'start':
         store.beginStroke('Place player start');
-        store.strokeLevel((l) => setPlayerStart(l, cell));
+        store.strokeLevel((l) => setMapPlayerStart(l, store.floor!.id, cell));
         drag.current = { kind: 'start', at: cell };
         return;
       case 'pick':
@@ -290,8 +382,9 @@ export function MapCanvas() {
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const level = store.level;
+    const level = store.floor;
     if (!level) return;
+    if (e.pointerType === 'touch' && touchMove(e)) return;
     const { mx, my, cell } = toMap(e);
     hoverStore.set(cell);
     const d = drag.current;
@@ -304,7 +397,7 @@ export function MapCanvas() {
         if (cell.x === d.last.x && cell.y === d.last.y) return;
         const size = store.getState().brush.size;
         const pts = lineCells(d.last, cell).flatMap((p) => brushFootprint(p, size));
-        store.strokeLevel((l) => paintCells(l, pts, d.paint));
+        store.strokeFloor((l) => paintCells(l, pts, d.paint));
         d.last = cell;
         return;
       }
@@ -318,7 +411,7 @@ export function MapCanvas() {
         const y = e.altKey ? Math.round(my * 4) / 4 : Math.floor(my) + 0.5;
         if (x < 0 || y < 0 || x >= level.width || y >= level.height) return;
         d.moved = true;
-        store.strokeLevel((l) => updateThing(l, d.id, { x, y }));
+        store.strokeFloor((l) => updateThing(l, d.id, { x, y }));
         return;
       }
       case 'start': {
@@ -328,16 +421,26 @@ export function MapCanvas() {
         const dy = my - ps.y;
         if (dx * dx + dy * dy < 0.5 * 0.5) return;
         const angle = snap45((Math.atan2(dy, dx) * 180) / Math.PI);
-        if (angle !== ps.angle) store.strokeLevel((l) => updateThing(l, ps.id, { angle }));
+        if (angle !== ps.angle) store.strokeFloor((l) => updateThing(l, ps.id, { angle }));
         return;
       }
     }
   };
 
   const finishDrag = (e: React.PointerEvent<HTMLCanvasElement> | null) => {
+    if (!e) {
+      touches.current.clear();
+      clearLongPress();
+    } else if (e.pointerType === 'touch') {
+      const kind = drag.current?.kind;
+      const gesture = kind === 'pinch' || kind === 'idle' || touches.current.size > 1;
+      touchUp(e);
+      if (gesture) return;
+    }
     const d = drag.current;
     drag.current = null;
     if (!d) return;
+    if (d.kind === 'pinch' || d.kind === 'idle') return;
     if (d.kind === 'pan') {
       setCursor(store.getState().tool === 'select' ? 'default' : 'crosshair');
       return;
@@ -349,7 +452,7 @@ export function MapCanvas() {
     setPreview(null, null);
     if (!e) return; // cancelled
     if (d.tool === 'select') {
-      const level = store.level!;
+      const level = store.floor!;
       const r = normRect(d.start, d.cur);
       const cells: number[] = [];
       for (let y = Math.max(0, r.y); y < Math.min(level.height, r.y + r.h); y++)
@@ -375,7 +478,7 @@ export function MapCanvas() {
   };
 
   const onDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const level = store.level;
+    const level = store.floor;
     if (!level || store.getState().tool !== 'select') return;
     const { mx, my, cell } = toMap(e);
     const t = thingAt(level, mx, my);
@@ -386,7 +489,7 @@ export function MapCanvas() {
 
   const onContextMenu = (e: React.MouseEvent<HTMLCanvasElement>) => {
     e.preventDefault();
-    const level = store.level;
+    const level = store.floor;
     if (!level || drag.current) return;
     const { mx, my, cell } = toMap(e);
     setMenu({ x: e.clientX, y: e.clientY, items: contextItems(level, cell, mx, my) });
@@ -404,7 +507,7 @@ export function MapCanvas() {
     if (!t) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
-    const level = store.level!;
+    const level = store.floor!;
     hoverStore.set(t.cell);
     const cells = dropRegion(level, t.cell, t.use);
     dropGhost.current = cells.length
@@ -456,7 +559,7 @@ export function setTextureDrag(d: { use: string; id: string } | null): void {
   currentDrag = d;
 }
 
-function dropRegion(level: Level, cell: CellPos, use: string): number[] {
+function dropRegion(level: Floor, cell: CellPos, use: string): number[] {
   const c = cellAt(level, cell.x, cell.y);
   if (!c) return [];
   if (use === 'wall') return roomWalls(level, cell);
@@ -472,7 +575,7 @@ function dropLabel(use: string): string {
   return use === 'wall' ? 'Paint these walls' : use === 'floor' ? 'Paint this floor' : 'Paint this ceiling';
 }
 
-function fillHint(level: Level, cell: CellPos, layer: string): string {
+function fillHint(level: Floor, cell: CellPos, layer: string): string {
   const c = cellAt(level, cell.x, cell.y);
   if (!c) return 'Click inside the map to fill.';
   if (layer === 'wall') return 'Wall fill repaints walls: click on a wall.';
@@ -480,7 +583,7 @@ function fillHint(level: Level, cell: CellPos, layer: string): string {
   return c.kind === 'wall' ? 'Floor fill works on floors and empty space, not walls.' : 'Nothing to change here.';
 }
 
-function contextItems(level: Level, cell: CellPos, mx: number, my: number): MenuItem[] {
+function contextItems(level: Floor, cell: CellPos, mx: number, my: number): MenuItem[] {
   const s = store.getState();
   const items: MenuItem[] = [];
   const t = thingAt(level, mx, my);
@@ -489,7 +592,7 @@ function contextItems(level: Level, cell: CellPos, mx: number, my: number): Menu
       { label: 'Select player start', action: () => store.setSelection({ things: [t.id] }) },
       { label: 'Turn left 45°', action: () => commands.setThingAngle(t.id, t.angle - 45) },
       { label: 'Turn right 45°', action: () => commands.setThingAngle(t.id, t.angle + 45) },
-      { label: 'Delete', danger: true, action: () => store.editLevel('Delete object', (l) => ({ ...l, things: l.things.filter((x) => x.id !== t.id) })) },
+      { label: 'Delete', danger: true, action: () => store.editFloor('Delete object', (l) => ({ ...l, things: l.things.filter((x) => x.id !== t.id) })) },
       { separator: true },
     );
   }

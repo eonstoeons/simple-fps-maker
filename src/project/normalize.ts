@@ -6,11 +6,15 @@
  * happened instead of failing or silently changing their work. It throws
  * ProjectError only when there is nothing recognisable to recover.
  */
-import { DEFAULT_LIGHT, DEFAULT_TEXTURES, EMPTY_CELL, createLevel, defaultEnvironment } from './defaults';
+import { DEFAULT_LIGHT, DEFAULT_TEXTURES, EMPTY_CELL, createLevel, defaultEnvironment, defaultFloorName } from './defaults';
 import { makeId } from './ids';
+import { maxFloorsFor } from './maps';
 import { clampHeight, normAngle } from './ops';
 import {
+  FLOOR_SPACING,
   KEY_COLORS,
+  MAX_ELEVATION,
+  MIN_ELEVATION,
   MAX_MAP_SIZE,
   MIN_MAP_SIZE,
   PLAYER_HEIGHT,
@@ -21,6 +25,7 @@ import {
   type Cell,
   type CellKind,
   type Environment,
+  type Floor,
   type KeyColor,
   type Level,
   type Project,
@@ -50,6 +55,26 @@ const color = (v: unknown, fallback: string) => (typeof v === 'string' && HEX.te
 
 const CELL_KINDS: readonly CellKind[] = ['empty', 'wall', 'floor'];
 const ASSET_KINDS: readonly AssetKind[] = ['texture', 'sky', 'sprite', 'sound', 'music'];
+
+/**
+ * Identical cells share one object. Big multi-floor maps have up to a million
+ * cells but only a few hundred different ones, so this keeps memory small.
+ */
+export function cellKey(c: Cell): string {
+  return `${c.kind}|${c.wall}|${c.floor}|${c.ceiling}|${c.floorHeight}|${c.ceilingHeight}|${c.light}|${c.door ? `${c.door.key}|${c.door.texture}` : ''}`;
+}
+
+class CellInterner {
+  private map = new Map<string, Cell>();
+  get(c: Cell): Cell {
+    if (c.kind === 'empty') return EMPTY_CELL;
+    const key = cellKey(c);
+    const hit = this.map.get(key);
+    if (hit) return hit;
+    this.map.set(key, c);
+    return c;
+  }
+}
 
 function normCell(raw: unknown, note: (msg: string) => void): Cell {
   if (!isObj(raw)) {
@@ -92,6 +117,7 @@ function normEnvironment(raw: unknown): Environment {
     ambientLight: clamp(num(raw.ambientLight, d.ambientLight), 0, 100),
     lightTint: color(raw.lightTint, d.lightTint),
     music: typeof raw.music === 'string' ? raw.music : null,
+    rain: raw.rain === true,
   };
 }
 
@@ -112,21 +138,85 @@ function normThing(raw: unknown, level: { width: number; height: number }, usedI
   return { id, type: 'player_start', x, y, angle: normAngle(num(raw.angle, 0)), props };
 }
 
+/** Cells as stored: a plain array (version 1 and old saves) or packed as a palette plus runs. */
+function unpackCells(raw: unknown): unknown[] | null {
+  if (Array.isArray(raw)) return raw;
+  if (!isObj(raw) || !Array.isArray(raw.palette) || !Array.isArray(raw.runs)) return null;
+  const out: unknown[] = [];
+  const { palette, runs } = raw;
+  for (let k = 0; k + 1 < runs.length; k += 2) {
+    const n = Math.max(0, Math.min(Math.round(num(runs[k + 1], 0)), 1 << 20));
+    const cell = palette[Math.round(num(runs[k], -1))];
+    if (out.length + n > 1 << 20) break;
+    for (let m = 0; m < n; m++) out.push(cell);
+  }
+  return out;
+}
+
+function normFloor(
+  raw: Obj,
+  index: number,
+  map: { name: string; width: number; height: number; multi: boolean },
+  usedIds: Set<string>,
+  intern: CellInterner,
+  repairs: string[],
+): Floor {
+  const elevation = clamp(Math.round(num(raw.elevation, index * FLOOR_SPACING)), MIN_ELEVATION, MAX_ELEVATION);
+  const name = str(raw.name, defaultFloorName(elevation, index));
+  const where = map.multi ? `"${map.name}", ${name}` : `"${map.name}"`;
+  let id = str(raw.id, '');
+  if (!id || usedIds.has(id)) id = makeId('flr');
+  usedIds.add(id);
+
+  const { width, height } = map;
+  const cellsRaw = unpackCells(raw.cells);
+  const count = width * height;
+  const cells: Cell[] = new Array(count);
+  let badCells = 0;
+  let badHeights = 0;
+  const note = (what: string) => (what === 'height' ? badHeights++ : badCells++);
+  for (let i = 0; i < count; i++)
+    cells[i] = cellsRaw && i < cellsRaw.length ? intern.get(normCell(cellsRaw[i], note)) : EMPTY_CELL;
+  if (!cellsRaw) repairs.push(`${where} was missing its map grid; it starts empty.`);
+  else if (cellsRaw.length !== count)
+    repairs.push(`${where} had ${cellsRaw.length} cells instead of ${count}; the grid was fixed to fit.`);
+  if (badCells) repairs.push(`${where}: ${badCells} damaged cell${badCells === 1 ? ' was' : 's were'} cleared.`);
+  if (badHeights) repairs.push(`${where}: ${badHeights} ceiling${badHeights === 1 ? ' was' : 's were'} below the floor and were raised.`);
+
+  const thingsRaw = Array.isArray(raw.things) ? raw.things : [];
+  const things: Thing[] = [];
+  let dropped = 0;
+  for (const t of thingsRaw) {
+    const n = normThing(t, { width, height }, usedIds);
+    if (n) things.push(n);
+    else dropped++;
+  }
+  if (dropped) repairs.push(`${where}: ${dropped} unreadable object${dropped === 1 ? ' was' : 's were'} removed.`);
+  return { id, name, elevation, width, height, cells, things };
+}
+
 function normLevel(raw: unknown, index: number, usedIds: Set<string>, repairs: string[]): Level | null {
   if (!isObj(raw)) {
     repairs.push(`Map ${index + 1} was unreadable and has been left out.`);
     return null;
   }
   const name = str(raw.name, `Map ${index + 1}`);
+  // Version 1 maps had one grid; they become a map with one floor.
+  const floorsRaw: Obj[] = Array.isArray(raw.floors)
+    ? raw.floors.filter(isObj)
+    : [{ id: '', name: '', elevation: 0, cells: raw.cells, things: raw.things }];
+  if (Array.isArray(raw.floors) && floorsRaw.length < raw.floors.length)
+    repairs.push(`"${name}": ${raw.floors.length - floorsRaw.length} unreadable floor(s) were left out.`);
+
   let width = Math.round(num(raw.width, 0));
   let height = Math.round(num(raw.height, 0));
-  const cellsRaw = Array.isArray(raw.cells) ? raw.cells : null;
   if (width < MIN_MAP_SIZE || height < MIN_MAP_SIZE || width > MAX_MAP_SIZE || height > MAX_MAP_SIZE) {
-    if (!cellsRaw) {
+    const sample = unpackCells(floorsRaw[0]?.cells);
+    if (!sample || !sample.length) {
       repairs.push(`"${name}" had no usable map grid and has been left out.`);
       return null;
     }
-    const side = clamp(Math.round(Math.sqrt(cellsRaw.length)), MIN_MAP_SIZE, MAX_MAP_SIZE);
+    const side = clamp(Math.round(Math.sqrt(sample.length)), MIN_MAP_SIZE, MAX_MAP_SIZE);
     repairs.push(`"${name}" had an invalid size; it was set to ${side} × ${side}.`);
     width = side;
     height = side;
@@ -138,29 +228,29 @@ function normLevel(raw: unknown, index: number, usedIds: Set<string>, repairs: s
   }
   usedIds.add(id);
 
-  const count = width * height;
-  const cells: Cell[] = new Array(count);
-  let badCells = 0;
-  let badHeights = 0;
-  const note = (what: string) => (what === 'height' ? badHeights++ : badCells++);
-  for (let i = 0; i < count; i++) cells[i] = cellsRaw && i < cellsRaw.length ? normCell(cellsRaw[i], note) : EMPTY_CELL;
-  if (!cellsRaw) repairs.push(`"${name}" was missing its map grid; it starts empty.`);
-  else if (cellsRaw.length !== count)
-    repairs.push(`"${name}" had ${cellsRaw.length} cells instead of ${count}; the grid was fixed to fit.`);
-  if (badCells) repairs.push(`"${name}": ${badCells} damaged cell${badCells === 1 ? ' was' : 's were'} cleared.`);
-  if (badHeights) repairs.push(`"${name}": ${badHeights} ceiling${badHeights === 1 ? ' was' : 's were'} below the floor and were raised.`);
-
-  const thingsRaw = Array.isArray(raw.things) ? raw.things : [];
-  const things: Thing[] = [];
-  let dropped = 0;
-  for (const t of thingsRaw) {
-    const n = normThing(t, { width, height }, usedIds);
-    if (n) things.push(n);
-    else dropped++;
+  const max = maxFloorsFor(width, height);
+  if (floorsRaw.length > max) {
+    repairs.push(`"${name}" had ${floorsRaw.length} floors; a map this size can have ${max}, so the top ones were left out.`);
+    floorsRaw.length = max;
   }
-  if (dropped) repairs.push(`"${name}": ${dropped} unreadable object${dropped === 1 ? ' was' : 's were'} removed.`);
+  const intern = new CellInterner();
+  const multi = floorsRaw.length > 1;
+  let floors = floorsRaw.map((f, i) => normFloor(f, i, { name, width, height, multi }, usedIds, intern, repairs));
+  if (!floors.length) {
+    repairs.push(`"${name}" had no floors; an empty one was added.`);
+    floors = createLevel(name, width, height).floors;
+  }
+  // Floors are kept bottom to top with strictly increasing heights.
+  const sorted = floors.slice().sort((a, b) => a.elevation - b.elevation);
+  let fixed = sorted.some((f, i) => f !== floors[i]);
+  for (let i = 1; i < sorted.length; i++)
+    if (sorted[i].elevation <= sorted[i - 1].elevation) {
+      sorted[i] = { ...sorted[i], elevation: sorted[i - 1].elevation + 1 };
+      fixed = true;
+    }
+  if (fixed) repairs.push(`"${name}": the floors were out of order and have been sorted from bottom to top.`);
 
-  return { id, name, width, height, cells, things, environment: normEnvironment(raw.environment) };
+  return { id, name, width, height, floors: sorted, environment: normEnvironment(raw.environment) };
 }
 
 function normAsset(raw: unknown, usedIds: Set<string>): AssetMeta | null {
@@ -249,6 +339,41 @@ export function parseProjectJson(text: string): NormalizeResult {
   return normalizeProject(raw);
 }
 
+/** A floor's cells packed as a palette of different cells plus [palette index, count] runs. */
+export function packCells(cells: readonly Cell[]): { palette: Cell[]; runs: number[] } {
+  const palette: Cell[] = [];
+  const index = new Map<Cell, number>();
+  const byKey = new Map<string, number>();
+  const runs: number[] = [];
+  for (const c of cells) {
+    let k = index.get(c);
+    if (k === undefined) {
+      // Different objects with the same content still share one palette entry.
+      const key = c.kind === 'empty' ? 'empty' : cellKey(c);
+      k = byKey.get(key);
+      if (k === undefined) {
+        k = palette.length;
+        palette.push(c);
+        byKey.set(key, k);
+      }
+      index.set(c, k);
+    }
+    const n = runs.length;
+    if (n && runs[n - 2] === k) runs[n - 1]++;
+    else runs.push(k, 1);
+  }
+  return { palette, runs };
+}
+
+const packReplacer = (key: string, value: unknown) =>
+  key === 'cells' && Array.isArray(value) ? packCells(value as Cell[]) : value;
+
+/** A string that is equal for maps with equal content (cheap even for big maps). */
+export function levelsFingerprint(levels: readonly Level[]): string {
+  return JSON.stringify(levels, packReplacer);
+}
+
+/** Project JSON for backup files. Cells are packed, which makes big maps far smaller. */
 export function serializeProject(project: Project): string {
-  return JSON.stringify(project);
+  return JSON.stringify(project, packReplacer);
 }

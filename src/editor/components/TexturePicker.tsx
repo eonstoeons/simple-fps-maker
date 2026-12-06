@@ -3,13 +3,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 import { getTexture, texturesFor, type TextureInfo } from '../../assets/builtin';
-import { SKY } from '../../project/types';
+import { OPEN, SKY } from '../../project/types';
 
 export type TextureUse = 'wall' | 'floor' | 'ceiling' | 'door' | 'step';
 
 export function TextureThumb({ id, size = 40 }: { id: string; size?: number }) {
   const t = getTexture(id);
   if (id === SKY) return <span className="tex-thumb tex-sky" style={{ width: size, height: size }} aria-label="Open sky" />;
+  if (id === OPEN) return <span className="tex-thumb tex-open" style={{ width: size, height: size }} aria-label="Opening" />;
   if (!t) return <span className="tex-thumb tex-missing" style={{ width: size, height: size }} aria-label="Missing texture" />;
   return <img className="tex-thumb" src={t.url} width={size} height={size} alt="" draggable={false} />;
 }

@@ -1,78 +1,115 @@
 # Development plan
 
-The master specification ([docs/MASTER_SPEC.md](docs/MASTER_SPEC.md)) defines seven phases.
-This file says how each one will be built here. It is written once and changed only if
-the plan itself changes. Day-to-day status goes in [PROGRESS.md](PROGRESS.md).
+The master specification is version 3 ([docs/MASTER_SPEC.md](docs/MASTER_SPEC.md)), sent
+by the owner on 2026-12-05. It has twelve phases (section 28). This file says how each
+one will be built here. It changes only when the plan changes. Day-to-day status goes in
+[PROGRESS.md](PROGRESS.md).
 
-**Working rule from the owner:** one phase at a time. At the end of each phase the owner
-reviews the working app, and the next phase starts only when they say so.
-The owner's top priority is that **the map editor and the game runtime work together
-beautifully**: what you draw is exactly what you play.
+The first plan (spec v1, seven phases) is kept in `docs/spec-history/`. Its Phase 1
+was built before v3 arrived. That work carries over into the phases below.
 
-## Phase 1: Application foundation (built, awaiting review)
+**Working rules from the owner** (docs/OWNER_NOTES.md):
+- One round at a time. The owner reviews the working app, and the next round starts only
+  when they say so.
+- Top priority: **the map editor and the game work together beautifully**. What you
+  draw is exactly what you play.
+- Exports: build and test HTML first, then set up desktop packaging.
 
-Project setup, architecture, editor layout, project creation, save and load, the map
-editor, undo and redo.
-Deliverable: a working browser app where users create and save basic maps.
+## Status at a glance
 
-## Phase 2: Playable game engine
+| Phase | What it covers | Status |
+| --- | --- | --- |
+| 1 | Foundation: projects, saving, undo, data model, 64-floor architecture, responsive shell | Done (Phase 1 of the first plan, plus floors and the phone layout) |
+| 2 | Rendering and vertical engine | Prototype done: walls, floors, ceilings, textures, movement, collision, doors, a test sprite, light, floors, stairs |
+| 3 | Desktop and mobile editor | Desktop done. Phone layout and touch drawing done; needs testing on real devices |
+| 4 | Assets and importing | Not started (storage and backup files already carry imported files) |
+| 5 | Gameplay | Not started |
+| 6 | Storytelling and events | Not started |
+| 7 | AI point-and-click editing | Not started (the safe edit operations it needs exist: `window.sfm`) |
+| 8 | Episodes and campaigns | Not started (data plan in ARCHITECTURE.md) |
+| 9 | Touchscreen game controls | Basic version done: move, look, use, pause, on/off |
+| 10 | Exports: HTML, Windows, macOS, Linux, Android | Not started (plan in EXPORT_GUIDE.md) |
+| 11 | Demonstration level | Not started |
+| 12 | Final Alpha checks | Not started |
 
-- Grid raycaster with per-cell floor and ceiling heights (see ARCHITECTURE.md): walls,
-  steps, ledges, lowered ceilings, textured floors and ceilings, sky, fog, light.
-- Player movement, mouse look, collision, climbing stairs with the same rule as the
-  editor's reachability check, raising doors that open with Use.
-- Basic sprite drawing with a depth buffer (the player start marker, test sprites).
-- **Play button**: plays the current map from the player start, or from the spot under
-  the mouse. Esc returns to the editor at the same place. A playtest never changes the project.
-- Atmosphere panel in the editor: sky, fog colour and density, ambient light.
-- Runtime lives in `src/runtime/` and reads only a Project, never editor state.
-- Tests: renderer unit tests on small maps (what a given ray hits), movement and collision
-  tests, an end-to-end test that walks up the template stairs and through its door.
+## Phase 1: Foundation
 
-Deliverable: a player can walk around a level made in the editor.
+Project creation and saving, crash recovery, backups, undo and redo, the data model,
+**maps of up to 64 floors**, and a shell that works on computers and phones.
+Built: Phase 1 of the first plan, the floors model and the small-screen layout.
 
-## Phase 3: Assets and content
+## Phase 2: Rendering and vertical engine
 
-- Built-in library grows: more textures, skies, sprites for weapons, enemies, pickups and
-  decorations, all original (generated or drawn for this project).
-- Importing custom images (PNG, JPEG, GIF, WebP) with checks on size and format;
-  sprite sheets for animations; stored in the `files` store and in `.sfm` packages.
-- Object placement tools: things with properties, shown on the map and in the game.
+- WebGL 2 renderer working from a **space model** (ARCHITECTURE.md): rooms above rooms,
+  stairs between floors, holes, balconies, open sky.
+- Three visual styles: Authentic DOS Era, Enhanced 90s, High-Resolution Retro.
+- Movement and collision with the same rules as the editor's reachability check.
+- Doors, sprites, lighting, fog, sky, rain.
+- Proof of 64 floors: a 64-floor tower is checked, climbed and timed in the tests.
 
-Deliverable: a recognisable retro FPS look with the user's own assets.
+Still to do here: sprites with transparency sorting for many objects, per-cell light in
+the game (coloured light), animated textures, and splitting very big maps into chunks.
 
-## Phase 4: Gameplay
+## Phase 3: Desktop and mobile editor
 
-Six weapons, four enemy types with simple behaviour, health, ammunition, pickups,
-keys and locked doors, stairs and interactions, a game HUD, level exit.
-Deliverable: a complete playable level.
+Desktop editor (done in the first plan's Phase 1). Phone and tablet layout: library and
+properties slide over the map, one-finger drawing, two-finger pinch and pan,
+press-and-hold menu (done). Still to do: testing on real phones and tablets, larger touch
+targets for precise work, a phone-friendly way to type names, and drag-and-drop of
+textures by touch.
 
-## Phase 5: Demonstration level
+## Phase 4: Assets and importing
 
-The Abandoned Hospital test level from the brief, built with the editor itself, with
-gameplay and atmosphere polish.
-Deliverable: a demonstration project that shows what the app can do.
+Bigger built-in library (all original). Importing images (PNG, JPEG, WebP, GIF), sound
+(WAV, MP3, OGG) and sprite sheets, with size and format checks. Texture adjustments
+(tint, brightness, scale). Assets are stored inside the project and its backup file.
 
-## Phase 6: Export system
+## Phase 5: Gameplay
 
-In this order, as the owner asked:
+Six weapons, four enemy types with simple AI, health, armor, ammunition, pickups, keys and
+locked doors, switches, interactions, an exit, the game HUD, and difficulty settings.
+Every difficulty level is tested.
 
-1. **Standalone HTML**: one file with the runtime (not the editor), the project, and its
-   assets embedded. Built and tested first, including playing the exported file.
-2. **Desktop packaging pipeline**: Electron + electron-builder wrapping the same runtime.
-   Windows builds on this PC. macOS and Linux need their own build environments
-   (see EXPORT_GUIDE.md).
-3. Export screen with clear choices, progress and errors. An export is only reported as
-   done after the file has been made and checked.
+## Phase 6: Storytelling and events
 
-Deliverable: games that run without Simple FPS Maker.
+Signs, journals, documents, artifacts, computer terminals, picture story sequences,
+optional narration, simple cutscenes, and an event system ("when the player does X,
+then Y"), all set up with forms rather than code.
 
-## Phase 7: Final polish
+## Phase 7: AI point-and-click editing
 
-Bug fixing, usability, performance, documentation, save/load and export testing,
-an Alpha release.
+Select something on the map, describe the change, see a preview, accept or reject.
+The AI only uses the same structured operations as the editor (`window.sfm`), so every
+change shows in Undo, and anything destructive asks first. The editor works fully
+without AI. See ARCHITECTURE.md, "AI editing".
 
-## Out of scope for Alpha
+## Phase 8: Episodes and campaigns
 
-Per the brief: no multiplayer, no campaign system, no deathmatch or horde modes, no
-general-purpose 3D editor. Nothing outside the Alpha scope is added without the owner's approval.
+Episodes (ordered maps with names), campaigns (ordered episodes), transitions between
+maps, difficulty per campaign, and what the player keeps between maps (health, weapons,
+ammunition). Tested with a complete multi-episode campaign.
+
+## Phase 9: Touchscreen game controls
+
+Builds on the prototype's stick, look area, use and pause buttons: fire, reload,
+weapon switching, a layout editor, left-handed mode, sensitivity. Tested in exported
+games on phones.
+
+## Phase 10: Exports
+
+In the owner's order: standalone HTML first (built and checked), then the desktop
+pipeline (Windows on this PC; macOS and Linux need their own machines), then Android
+APK. Campaign exports and export checks. See EXPORT_GUIDE.md.
+
+## Phase 11: Demonstration level
+
+An abandoned hospital built in this editor with this project's own art: several
+floors, stairs, textures, weapons, enemies, story items, narration, events,
+difficulty, and an episode. (The RAYOFDOOM hospital file in Downloads is not used: it is
+another program's project with that program's art.)
+
+## Phase 12: Final Alpha checks
+
+Usability, bugs, speed, desktop and phone editing, touch gameplay, AI editing,
+moving projects between devices, exports, documentation, a known-bugs list, and a
+check of every Alpha requirement.

@@ -24,7 +24,12 @@ export function installShortcuts(): () => void {
       if (s.project) void store.save();
       return;
     }
-    if (typing(e) || s.dialog) return;
+    if (typing(e) || s.dialog || s.play) return;
+    if (e.key === 'F5') {
+      e.preventDefault();
+      if (s.project) store.startPlay();
+      return;
+    }
 
     if (ctrl && key === 'n') {
       e.preventDefault();
@@ -51,7 +56,7 @@ export function installShortcuts(): () => void {
     }
     if (ctrl && key === 'a') {
       e.preventDefault();
-      const l = store.level;
+      const l = store.floor;
       if (l) store.setSelection({ cells: l.cells.map((_, i) => i) });
       return;
     }
@@ -63,7 +68,10 @@ export function installShortcuts(): () => void {
       return;
     }
     if (e.shiftKey) {
-      if (key === 'g') store.toggleLayer('grid');
+      if (e.key === 'PageUp' || e.key === 'PageDown') {
+        e.preventDefault();
+        store.stepFloor(e.key === 'PageUp' ? 1 : -1);
+      } else if (key === 'g') store.toggleLayer('grid');
       else if (key === 'h') store.toggleLayer('heights');
       else if (key === 'c') store.toggleLayer('ceilings');
       return;

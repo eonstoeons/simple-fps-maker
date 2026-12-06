@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_CELL, createLevel } from './defaults';
+import { EMPTY_CELL, createLevel as createMap } from './defaults';
 import {
   brushFootprint,
   cellAt,
@@ -15,17 +15,20 @@ import {
   placeDoor,
   planStairs,
   playerStart,
-  resizeLevel,
+  resizeFloor,
   roomRegion,
   setHeights,
   setPlayerStart,
   shiftFloors,
 } from './ops';
-import { PLAYER_HEIGHT, type Level } from './types';
+import { PLAYER_HEIGHT, type Floor as Level } from './types';
 
 const tex = { wall: 'wall_brick', floor: 'floor_tile', ceiling: 'ceil_metal' };
 const kinds = (l: Level, y: number, x0: number, x1: number) =>
   Array.from({ length: x1 - x0 + 1 }, (_, i) => cellAt(l, x0 + i, y)!.kind[0]).join('');
+
+/** Floor operations work on one floor grid; tests use the first floor of a new map. */
+const createLevel = (name: string, w?: number, h?: number) => createMap(name, w, h).floors[0];
 
 describe('rooms', () => {
   it('builds walls around a floor', () => {
@@ -223,7 +226,7 @@ describe('things and map size', () => {
   it('resizes and shifts content', () => {
     let l = createRoom(createLevel('t', 10, 10), { x: 0, y: 0, w: 4, h: 4 }, tex);
     l = setPlayerStart(l, { x: 1, y: 1 });
-    const r = resizeLevel(l, 20, 12, 3, 2);
+    const r = resizeFloor(l, 20, 12, 3, 2);
     expect(r.cells).toHaveLength(240);
     expect(cellAt(r, 4, 3)!.kind).toBe('floor');
     expect(playerStart(r)).toMatchObject({ x: 4.5, y: 3.5 });

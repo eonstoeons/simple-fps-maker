@@ -46,15 +46,16 @@ export interface ToolOptions {
   corridorBend: 'horizontal-first' | 'vertical-first';
   stairsWidth: number;
   stairsStep: number;
-  stairsDirection: 'up' | 'down';
+  /** 'next-floor': climb exactly to the floor above. */
+  stairsDirection: 'up' | 'down' | 'next-floor';
   fillLayer: FillLayer;
   doorKey: 'none' | 'red' | 'blue' | 'yellow';
 }
 
 export interface Selection {
-  /** Selected cell indices in the current map (sorted). */
+  /** Selected cell indices on the current floor (sorted). */
   cells: number[];
-  /** Selected thing ids in the current map. */
+  /** Selected thing ids on the current floor. */
   things: string[];
 }
 
@@ -72,6 +73,8 @@ export interface Layers {
   /** Show ceilings instead of floors. */
   ceilings: boolean;
   problems: boolean;
+  /** Show the floor below, faintly, under empty cells and openings. */
+  below: boolean;
 }
 
 export interface Panels {
@@ -145,5 +148,7 @@ export type DialogState =
 export interface HistoryEntry {
   project: Project;
   levelId: string;
+  /** The floor that was being edited, so undo can show it again. */
+  floorId?: string | null;
   label: string;
 }

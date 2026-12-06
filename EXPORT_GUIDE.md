@@ -1,6 +1,6 @@
 # Export guide
 
-Exporting a finished game is Phase 6. Nothing in this file is built yet. It records the
+Exporting a finished game is Phase 10 of the current plan. Nothing in this file is built yet. It records the
 plan and the build requirements, so they are settled before the work starts. The
 **Export** button in the editor is greyed out until then, with a tooltip saying so.
 
@@ -9,7 +9,8 @@ desktop packaging pipeline.
 
 ## How an export is put together
 
-The game runtime (`src/runtime/`, Phase 2) is built on its own, without the editor.
+The game runtime (`src/runtime/`) is built on its own, without the editor. It already
+runs inside the editor as the playtest.
 An export is:
 
 1. the runtime bundle (JavaScript, no React, no editor code);
@@ -28,7 +29,8 @@ the editor or a server.
 
 Fallback for very large games: a ZIP containing `index.html` plus an `assets/` folder,
 offered only when the single file would be very large (the limit will be set by testing
-in Phase 6). Single-file HTML stays the main target.
+in Phase 10). Single-file HTML stays the main target. The game needs WebGL 2, which every
+current desktop and phone browser has.
 
 The editor app itself already ships this way (`release/Simple FPS Maker.html`, made by
 `tools/single-file.mjs`), so the method is proven.
@@ -71,4 +73,22 @@ A web page cannot run a compiler. Two ways around that, both planned:
    code-hosting account and is only set up if the owner wants it.
 
 In both cases the editor's Export screen produces the HTML game first; the desktop
-formats are made from that, so all four targets run the same game code.
+formats are made from that, so every target runs the same game code.
+
+## E. Android (.apk)
+
+Added by spec v3.
+
+- The exported HTML game goes inside a native Android app made with **Capacitor**
+  (an Android WebView with the game's files bundled in the app, so it works offline).
+  The touch controls already in the game are what the player uses.
+- Build machine: this PC can do it. It needs the **Android SDK** (command-line tools
+  are enough; Android Studio is optional) and a **Java JDK 17 or newer**. Gradle,
+  run by Capacitor, produces the APK.
+- **Signing:** every APK must be signed. A signing key (keystore file and password) is
+  made once and kept safe by the owner. The same key is needed for every update of the
+  same game; if it is lost, the game cannot be updated on Google Play.
+- Installing on a phone for testing: copy the APK to the phone and allow "install unknown
+  apps" for the file manager, or use `adb install` over USB.
+- Google Play needs an Android App Bundle (`.aab`) instead of an APK, and a Google Play
+  developer account (one-time fee). The same build makes both.

@@ -95,6 +95,28 @@ await page.waitForTimeout(250);
 await shot('12-settings');
 await page.keyboard.press('Escape');
 
+// A two-floor map: Floor 2 with the ground floor showing faintly underneath, and rain.
+await page.keyboard.press('Control+s');
+await page.waitForTimeout(400);
+await page.evaluate(() => window.sfm.newProject('Courtyard House', 'courtyard-house'));
+await page.waitForTimeout(400);
+await page.click('[data-testid=floor-1]');
+await page.keyboard.press('v');
+await page.waitForTimeout(300);
+await shot('14-floor-2-over-ground');
+await page.click('[data-testid=play-button]');
+await page.waitForFunction(() => (window.sfm.play.state()?.frames ?? 0) > 2);
+await page.evaluate(() => {
+  window.sfm.play.teleport(25.5, 14.5, 1);
+  window.sfm.play.face(20, -0.35);
+  window.sfm.play.simulate({}, 0.4);
+});
+await shot('15-playtest-balcony');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(200);
+await shot('16-pause-menu');
+await page.click('[data-testid=play-exit]');
+
 await page.keyboard.press('Control+s');
 await page.waitForTimeout(400);
 await page.getByRole('button', { name: 'Open', exact: true }).click();

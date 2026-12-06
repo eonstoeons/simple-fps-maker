@@ -1,9 +1,13 @@
 /**
- * Level checks shown in the editor's Problems panel (and, from Phase 2, before
- * a playtest). Messages are plain language with a hint on how to fix them.
+ * Map checks shown in the editor's Problems panel and before a playtest.
+ * Messages are plain language with a hint on how to fix them. Walking is
+ * checked in 3D through every floor, using the same space model (space.ts)
+ * as the game.
  */
-import { cellAt, doorAxis, inBounds, isOpen, playerStart } from './ops';
-import { MAX_STEP_UP, PLAYER_HEIGHT, SKY, type Cell, type CellPos, type Level } from './types';
+import { allPlayerStarts } from './maps';
+import { cellAt, doorAxis, inBounds } from './ops';
+import { SPAN_PIT, buildSpace, cellSpan, reachableSpans, spanAt, type Space } from './space';
+import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT, SKY, type Cell, type CellPos, type Floor, type Level } from './types';
 
 export type Severity = 'error' | 'warning' | 'info';
 
@@ -11,19 +15,22 @@ export interface Problem {
   /** Stable key, e.g. "no-start" or "unreachable:204". */
   id: string;
   levelId: string;
+  /** The floor the problem is on (absent for map-wide problems). */
+  floorId?: string;
   severity: Severity;
   message: string;
   hint?: string;
   /** Where to look on the map. */
   at?: CellPos;
-  /** Cells to highlight. */
+  /** Cells to highlight on that floor. */
   cells?: number[];
 }
 
 /**
- * Can the player walk from open cell a into open neighbour b? They can climb
- * up to MAX_STEP_UP, drop down any distance, and need PLAYER_HEIGHT of
- * headroom through the gap. Doors count as open (keys arrive in Phase 4).
+ * Can the player walk from open cell a into open neighbour b on the same
+ * floor? They can climb up to MAX_STEP_UP, drop down any distance, and need
+ * PLAYER_HEIGHT of headroom through the gap. The map editor uses this to
+ * colour ledges; the full 3D check is space.ts canStepSpans.
  */
 export function canStep(a: Cell, b: Cell): boolean {
   if (a.kind !== 'floor' || b.kind !== 'floor') return false;
@@ -39,38 +46,8 @@ const N4 = [
   [0, -1],
 ] as const;
 
-/** Cells the player can walk to from the player start (1 = reachable), or null without a valid start. */
-export function reachableFromStart(level: Level): Uint8Array | null {
-  const start = playerStart(level);
-  if (!start) return null;
-  const sx = Math.floor(start.x);
-  const sy = Math.floor(start.y);
-  if (!isOpen(cellAt(level, sx, sy))) return null;
-  const seen = new Uint8Array(level.width * level.height);
-  const stack = [sy * level.width + sx];
-  seen[stack[0]] = 1;
-  while (stack.length) {
-    const i = stack.pop()!;
-    const x = i % level.width;
-    const y = (i - x) / level.width;
-    const here = level.cells[i];
-    for (const [dx, dy] of N4) {
-      const nx = x + dx;
-      const ny = y + dy;
-      if (!inBounds(level, nx, ny)) continue;
-      const ni = ny * level.width + nx;
-      if (seen[ni]) continue;
-      if (canStep(here, level.cells[ni])) {
-        seen[ni] = 1;
-        stack.push(ni);
-      }
-    }
-  }
-  return seen;
-}
-
 /** Group a set of cell indices into 4-connected pieces. */
-function components(level: Level, member: Uint8Array): number[][] {
+function components(floor: Floor, member: Uint8Array): number[][] {
   const seen = new Uint8Array(member.length);
   const out: number[][] = [];
   for (let i = 0; i < member.length; i++) {
@@ -81,13 +58,13 @@ function components(level: Level, member: Uint8Array): number[][] {
     while (stack.length) {
       const j = stack.pop()!;
       comp.push(j);
-      const x = j % level.width;
-      const y = (j - x) / level.width;
+      const x = j % floor.width;
+      const y = (j - x) / floor.width;
       for (const [dx, dy] of N4) {
         const nx = x + dx;
         const ny = y + dy;
-        if (!inBounds(level, nx, ny)) continue;
-        const nj = ny * level.width + nx;
+        if (!inBounds(floor, nx, ny)) continue;
+        const nj = ny * floor.width + nx;
         if (member[nj] && !seen[nj]) {
           seen[nj] = 1;
           stack.push(nj);
@@ -99,8 +76,35 @@ function components(level: Level, member: Uint8Array): number[][] {
   return out;
 }
 
-function posOf(level: Level, i: number): CellPos {
-  return { x: i % level.width, y: Math.floor(i / level.width) };
+function posOf(floor: Floor, i: number): CellPos {
+  return { x: i % floor.width, y: Math.floor(i / floor.width) };
+}
+
+/** The span the player start stands in, or -1. */
+function startSpan(level: Level, space: Space): number {
+  const start = allPlayerStarts(level)[0];
+  if (!start) return -1;
+  const f = level.floors.indexOf(start.floor);
+  return cellSpan(space, f, Math.floor(start.thing.x), Math.floor(start.thing.y));
+}
+
+/**
+ * For each floor, which of its cells the player can walk to from the player
+ * start (1 = reachable), or null without a valid start.
+ */
+export function reachableFromStart(level: Level, space = buildSpace(level)): Uint8Array[] | null {
+  const s = startSpan(level, space);
+  if (s < 0) return null;
+  const reach = reachableSpans(space, s);
+  return level.floors.map((floor, f) => {
+    const out = new Uint8Array(floor.cells.length);
+    for (let i = 0; i < floor.cells.length; i++) {
+      if (floor.cells[i].kind !== 'floor') continue;
+      const sp = cellSpan(space, f, i % floor.width, Math.floor(i / floor.width));
+      if (sp >= 0 && reach[sp]) out[i] = 1;
+    }
+    return out;
+  });
 }
 
 const SEVERITY_ORDER: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
@@ -108,9 +112,12 @@ const SEVERITY_ORDER: Record<Severity, number> = { error: 0, warning: 1, info: 2
 export function validateLevel(level: Level, textureExists: (id: string) => boolean): Problem[] {
   const out: Problem[] = [];
   const add = (p: Omit<Problem, 'levelId'>) => out.push({ ...p, levelId: level.id });
+  const space = buildSpace(level);
+  const multi = level.floors.length > 1;
+  const on = (floor: Floor) => (multi ? ` on ${floor.name}` : '');
 
   let openCount = 0;
-  for (const c of level.cells) if (c.kind === 'floor') openCount++;
+  for (const f of level.floors) for (const c of f.cells) if (c.kind === 'floor') openCount++;
   if (!openCount) {
     add({
       id: 'no-floor',
@@ -121,10 +128,9 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
   }
 
   // Player start.
-  const start = playerStart(level);
-  const starts = level.things.filter((t) => t.type === 'player_start');
+  const starts = allPlayerStarts(level);
   let startOk = false;
-  if (!start) {
+  if (!starts.length) {
     add({
       id: 'no-start',
       severity: 'error',
@@ -132,20 +138,25 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
       hint: 'Pick the Player Start tool (P) and click inside a room.',
     });
   } else {
-    const sx = Math.floor(start.x);
-    const sy = Math.floor(start.y);
-    const cell = cellAt(level, sx, sy);
-    if (!isOpen(cell)) {
+    const { floor, thing } = starts[0];
+    const f = level.floors.indexOf(floor);
+    const sx = Math.floor(thing.x);
+    const sy = Math.floor(thing.y);
+    const cell = cellAt(floor, sx, sy);
+    const sp = cellSpan(space, f, sx, sy);
+    if (!cell || cell.kind !== 'floor' || sp < 0) {
       add({
         id: 'start-in-wall',
+        floorId: floor.id,
         severity: 'error',
-        message: 'The player start is inside a wall or outside the level.',
+        message: `The player start is inside a wall or outside the level${on(floor)}.`,
         hint: 'Move it onto an open floor with the Player Start tool (P).',
         at: { x: sx, y: sy },
       });
-    } else if (cell!.ceilingHeight - cell!.floorHeight < PLAYER_HEIGHT) {
+    } else if (space.top[sp] - space.bottom[sp] < PLAYER_HEIGHT) {
       add({
         id: 'start-low',
+        floorId: floor.id,
         severity: 'error',
         message: 'The ceiling above the player start is too low to stand in.',
         hint: `Give that spot at least ${PLAYER_HEIGHT} height steps between floor and ceiling.`,
@@ -162,101 +173,133 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
     }
   }
 
-  // Areas the player cannot reach.
+  // Areas the player cannot reach, floor by floor.
   if (startOk) {
-    const reach = reachableFromStart(level)!;
-    const unreached = new Uint8Array(level.cells.length);
-    let any = false;
-    level.cells.forEach((c, i) => {
-      if (c.kind === 'floor' && !reach[i]) {
-        unreached[i] = 1;
-        any = true;
-      }
-    });
-    if (any) {
-      for (const comp of components(level, unreached)) {
+    const reach = reachableFromStart(level, space)!;
+    level.floors.forEach((floor, f) => {
+      const unreached = new Uint8Array(floor.cells.length);
+      let any = false;
+      floor.cells.forEach((c, i) => {
+        if (c.kind === 'floor' && c.floor !== OPEN && !reach[f][i]) {
+          unreached[i] = 1;
+          any = true;
+        }
+      });
+      if (!any) return;
+      for (const comp of components(floor, unreached)) {
         add({
-          id: `unreachable:${comp[0]}`,
+          id: `unreachable:${floor.id}:${comp[0]}`,
+          floorId: floor.id,
           severity: 'warning',
           message:
             comp.length === 1
-              ? 'One floor cell cannot be reached from the player start.'
-              : `An area of ${comp.length} floor cells cannot be reached from the player start.`,
-          hint: 'Connect it with a corridor, a door or stairs. The player can climb 2 height steps at a time.',
-          at: posOf(level, comp[0]),
+              ? `One floor cell${on(floor)} cannot be reached from the player start.`
+              : `An area of ${comp.length} floor cells${on(floor)} cannot be reached from the player start.`,
+          hint: multi
+            ? 'Connect it with a corridor, a door or stairs. Stairs reach another floor when their top step is level with it.'
+            : `Connect it with a corridor, a door or stairs. The player can climb ${MAX_STEP_UP} height steps at a time.`,
+          at: posOf(floor, comp[0]),
           cells: comp,
         });
       }
-    }
+    });
   }
 
-  // Per-cell checks.
-  const lowCeilings: number[] = [];
-  const openToVoid: number[] = [];
-  const missing = new Map<string, number[]>();
-  const noteTexture = (id: string, i: number) => {
-    if (id === SKY || textureExists(id)) return;
-    const list = missing.get(id);
-    if (list) list.push(i);
-    else missing.set(id, [i]);
-  };
-  level.cells.forEach((c, i) => {
-    if (c.kind === 'empty') return;
-    const p = posOf(level, i);
-    noteTexture(c.wall, i);
-    if (c.kind !== 'floor') return;
-    noteTexture(c.floor, i);
-    noteTexture(c.ceiling, i);
-    if (c.door) {
-      noteTexture(c.door.texture, i);
-      if (!doorAxis(level, p)) {
-        add({
-          id: `door-frame:${i}`,
-          severity: 'warning',
-          message: 'This door is not set in a wall.',
-          hint: 'Doors work best in a one-cell gap between two walls, like the end of a corridor.',
-          at: p,
-          cells: [i],
-        });
+  // Per-cell checks, floor by floor.
+  const missing = new Map<string, { floor: Floor; cells: number[]; total: number }>();
+  level.floors.forEach((floor, f) => {
+    const lowCeilings: number[] = [];
+    const openToVoid: number[] = [];
+    const pits: number[] = [];
+    const noteTexture = (id: string, i: number) => {
+      if (id === SKY || id === OPEN || textureExists(id)) return;
+      const m = missing.get(id);
+      if (!m) missing.set(id, { floor, cells: [i], total: 1 });
+      else {
+        m.total++;
+        if (m.floor === floor) m.cells.push(i);
       }
-    } else if (c.ceilingHeight - c.floorHeight < PLAYER_HEIGHT) lowCeilings.push(i);
-    for (const [dx, dy] of N4) {
-      const n = cellAt(level, p.x + dx, p.y + dy);
-      if (n && n.kind === 'empty') {
-        openToVoid.push(i);
-        break;
+    };
+    floor.cells.forEach((c, i) => {
+      if (c.kind === 'empty') return;
+      const p = posOf(floor, i);
+      noteTexture(c.wall, i);
+      if (c.kind !== 'floor') return;
+      noteTexture(c.floor, i);
+      noteTexture(c.ceiling, i);
+      if (c.floor === OPEN) {
+        const sp = spanAt(space, p.x, p.y, floor.elevation + c.floorHeight);
+        if (sp >= 0 && space.flags[sp] & SPAN_PIT) pits.push(i);
       }
+      if (c.door) {
+        noteTexture(c.door.texture, i);
+        if (!doorAxis(floor, p)) {
+          add({
+            id: `door-frame:${floor.id}:${i}`,
+            floorId: floor.id,
+            severity: 'warning',
+            message: `This door${on(floor)} is not set in a wall.`,
+            hint: 'Doors work best in a one-cell gap between two walls, like the end of a corridor.',
+            at: p,
+            cells: [i],
+          });
+        }
+      } else if (c.ceilingHeight - c.floorHeight < PLAYER_HEIGHT && c.floor !== OPEN) {
+        const sp = cellSpan(space, f, p.x, p.y);
+        // Joined with the floor above (stairs into the next floor) it can be fine.
+        if (sp < 0 || space.top[sp] - space.bottom[sp] < PLAYER_HEIGHT) lowCeilings.push(i);
+      }
+      for (const [dx, dy] of N4) {
+        const n = cellAt(floor, p.x + dx, p.y + dy);
+        if (n && n.kind === 'empty') {
+          openToVoid.push(i);
+          break;
+        }
+      }
+    });
+    if (lowCeilings.length) {
+      add({
+        id: `low-ceiling:${floor.id}`,
+        floorId: floor.id,
+        severity: 'warning',
+        message: `${lowCeilings.length} floor cell${lowCeilings.length === 1 ? ' has' : 's have'} a ceiling too low to walk under${on(floor)}.`,
+        hint: `Leave at least ${PLAYER_HEIGHT} height steps between floor and ceiling.`,
+        at: posOf(floor, lowCeilings[0]),
+        cells: lowCeilings,
+      });
+    }
+    if (pits.length) {
+      add({
+        id: `open-pit:${floor.id}`,
+        floorId: floor.id,
+        severity: 'warning',
+        message: `${pits.length} opening${pits.length === 1 ? ' has' : 's have'} nothing underneath${on(floor)}.`,
+        hint: 'An opening drops to the floor below. Build a room under it, or paint a normal floor there.',
+        at: posOf(floor, pits[0]),
+        cells: pits,
+      });
+    }
+    if (openToVoid.length) {
+      add({
+        id: `open-to-void:${floor.id}`,
+        floorId: floor.id,
+        severity: 'info',
+        message: `${openToVoid.length} floor cell${openToVoid.length === 1 ? ' touches' : 's touch'} empty space with no wall${on(floor)}.`,
+        hint: 'The player can walk out there if something is built below it. Paint walls around them to close the room.',
+        at: posOf(floor, openToVoid[0]),
+        cells: openToVoid,
+      });
     }
   });
-
-  if (lowCeilings.length) {
-    add({
-      id: 'low-ceiling',
-      severity: 'warning',
-      message: `${lowCeilings.length} floor cell${lowCeilings.length === 1 ? ' has' : 's have'} a ceiling too low to walk under.`,
-      hint: `Leave at least ${PLAYER_HEIGHT} height steps between floor and ceiling.`,
-      at: posOf(level, lowCeilings[0]),
-      cells: lowCeilings,
-    });
-  }
-  for (const [id, cells] of missing) {
+  for (const [id, m] of missing) {
     add({
       id: `missing-texture:${id}`,
+      floorId: m.floor.id,
       severity: 'warning',
-      message: `Missing texture "${id}" (used in ${cells.length} place${cells.length === 1 ? '' : 's'}).`,
+      message: `Missing texture "${id}" (used in ${m.total} place${m.total === 1 ? '' : 's'}).`,
       hint: 'It shows as a checkerboard. Repaint those cells with a texture from the library.',
-      at: posOf(level, cells[0]),
-      cells,
-    });
-  }
-  if (openToVoid.length) {
-    add({
-      id: 'open-to-void',
-      severity: 'info',
-      message: `${openToVoid.length} floor cell${openToVoid.length === 1 ? ' touches' : 's touch'} empty space with no wall.`,
-      hint: 'The game shows the default wall there. Paint walls around them to choose the look.',
-      at: posOf(level, openToVoid[0]),
-      cells: openToVoid,
+      at: posOf(m.floor, m.cells[0]),
+      cells: m.cells,
     });
   }
 

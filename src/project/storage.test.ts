@@ -3,6 +3,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ProjectLoadError, ProjectStore } from './storage';
 import { createProjectFromTemplate } from './templates';
+import { editFloor } from './maps';
 import { createRoom } from './ops';
 
 let store: ProjectStore;
@@ -37,11 +38,12 @@ describe('ProjectStore', () => {
   it('keeps autosave apart from the saved project until saved', async () => {
     const p = createProjectFromTemplate('Auto', 'starter-room');
     await store.save(p);
-    const changed = { ...p, levels: [createRoom(p.levels[0], { x: 1, y: 1, w: 5, h: 5 }, { wall: 'a', floor: 'b', ceiling: 'c' })] };
+    const lvl = p.levels[0];
+    const changed = { ...p, levels: [editFloor(lvl, lvl.floors[0].id, (f) => createRoom(f, { x: 1, y: 1, w: 5, h: 5 }, { wall: 'a', floor: 'b', ceiling: 'c' }))] };
     await store.saveAutosave(changed);
     expect((await store.load(p.id)).project).toEqual(p);
     const auto = await store.getAutosave(p.id);
-    expect(auto!.project.levels[0].cells[2 * 48 + 2].floor).toBe('b');
+    expect(auto!.project.levels[0].floors[0].cells[2 * 48 + 2].floor).toBe('b');
     await store.save(changed);
     expect(await store.getAutosave(p.id)).toBeNull();
   });

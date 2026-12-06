@@ -279,7 +279,7 @@ Untouched cells are shared between versions, which keeps undo cheap.
 
 Main operations work on one floor: `createRoom`, `createCorridor` (cuts through walls,
 keeps existing floor), `planStairs`/`createStairs` (with `targetHeight` for stairs to
-the next floor), `placeDoor`/`removeDoor`, `paintCells`, `fillArea`, `roomRegion` (what
+the next floor, and `meet`: stairs dragged into an area at another height are fitted to reach it), `placeDoor`/`removeDoor`, `paintCells`, `fillArea`, `roomRegion` (what
 a double-click selects), `updateCells`, `shiftFloors`, `shiftCeilings`, `setHeights`,
 `updateThing`, `removeThings`, `resizeFloor`.
 

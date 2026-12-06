@@ -24,6 +24,7 @@ import {
   isMelee,
 } from '../../project/rules';
 import { enemyThing, weaponThing } from '../../project/things';
+import { enemyAt, enemyStrength, STRENGTHS, weaponAt, weaponStrength, type Strength } from '../../project/strength';
 import type { ArcherySettings, Difficulty, DifficultyRules, EnemySettings, GameSettings, WeaponId, WeaponSettings } from '../../project/types';
 import { store, useEditor } from '../store';
 import { Modal } from './Dialogs';
@@ -38,6 +39,9 @@ import { HandsTab } from './HandsTab';
 import { AimingTab } from './AimingTab';
 
 type Tab = 'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'hands' | 'sounds' | 'looks' | 'touch' | 'multiplayer' | 'flashlight' | 'aiming';
+
+/** Tabs that "just the basics" (Settings) leaves out. */
+const ADVANCED_TABS: readonly Tab[] = ['aiming', 'sounds', 'looks', 'touch', 'multiplayer'];
 
 /** A number box that keeps its text while typing and saves on Enter or leaving it. */
 export function NumBox({
@@ -152,10 +156,26 @@ const DIFF_ROWS: { key: keyof DifficultyRules; label: string; hint: string; suff
   },
 ];
 
+/** Weak / Normal / Strong for one enemy or weapon; "Custom" when its numbers were changed by hand. */
+function StrengthPick({ value, onPick, testId }: { value: Strength | 'custom'; onPick: (s: Strength) => void; testId: string }) {
+  return (
+    <span className="gs-strength">
+      <Segmented
+        value={value === 'custom' ? null : value}
+        options={STRENGTHS.map((x) => ({ value: x.id, label: x.name, tip: x.tip }))}
+        onChange={onPick}
+        testId={testId}
+      />
+      {value === 'custom' && <small className="muted">Custom</small>}
+    </span>
+  );
+}
+
 export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
   /** Bows and crossbows whose arrow or bolt settings are open. */
   const [more, setMore] = useState<Set<WeaponId>>(() => new Set());
   const settings = useEditor((s) => s.project?.settings);
+  const basics = useEditor((s) => s.settings.basics);
   const [tab, setTab] = useState<Tab>(first ?? 'difficulty');
   const [diff, setDiff] = useState<Difficulty>(settings?.difficulty.default ?? 'medium');
   if (!settings) return null;
@@ -183,22 +203,32 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
       <Segmented
         value={tab}
         testId="game-settings-tabs"
-        options={[
-          { value: 'difficulty', label: 'Difficulty' },
-          { value: 'weapons', label: 'Weapons' },
-          { value: 'enemies', label: 'Enemies' },
-          { value: 'powerups', label: 'Power-ups' },
-          { value: 'player', label: 'Player' },
-          { value: 'hands', label: 'Hands' },
-          { value: 'flashlight', label: 'Flashlight' },
-          { value: 'aiming', label: 'Aiming' },
-          { value: 'sounds', label: 'Sounds' },
-          { value: 'looks', label: 'Looks' },
-          { value: 'touch', label: 'Phone controls' },
-          { value: 'multiplayer', label: 'Multiplayer' },
-        ]}
+        options={(
+          [
+            { value: 'difficulty', label: 'Difficulty' },
+            { value: 'weapons', label: 'Weapons' },
+            { value: 'enemies', label: 'Enemies' },
+            { value: 'powerups', label: 'Power-ups' },
+            { value: 'player', label: 'Player' },
+            { value: 'hands', label: 'Hands' },
+            { value: 'flashlight', label: 'Flashlight' },
+            { value: 'aiming', label: 'Aiming' },
+            { value: 'sounds', label: 'Sounds' },
+            { value: 'looks', label: 'Looks' },
+            { value: 'touch', label: 'Phone controls' },
+            { value: 'multiplayer', label: 'Multiplayer' },
+          ] as { value: Tab; label: string }[]
+        ).filter((o) => !basics || !ADVANCED_TABS.includes(o.value) || o.value === tab)}
         onChange={setTab}
       />
+      {basics && (
+        <p className="muted tiny" data-testid="gs-basics-note">
+          Showing just the basics.{' '}
+          <button className="link-btn" onClick={() => store.updateSettings({ basics: false })}>
+            Show every tab
+          </button>
+        </p>
+      )}
 
       {tab === 'difficulty' && (
         <div className="gs-body" data-testid="gs-difficulty">
@@ -285,22 +315,33 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
 
       {tab === 'weapons' && (
         <div className="gs-body" data-testid="gs-weapons">
-          <table className="gs-table">
+          <table className={`gs-table${basics ? ' basics' : ''}`}>
             <thead>
               <tr>
                 <th />
-                <th data-tip="Damage per bullet, shotgun pellet, rocket, arrow or bolt (a fully drawn bow).">Damage</th>
-                <th data-tip="How many times a second it fires while the trigger is held.">Shots / s</th>
-                <th data-tip="Rounds before it needs a reload.">Magazine</th>
-                <th data-tip="Seconds a reload takes.">Reload</th>
-                <th data-tip="How far a shot reaches, in map cells.">Range</th>
+                <th data-tip="Quick choice: weaker or stronger than the built-in damage and rate of fire.">Strength</th>
+                <th className="gs-num" data-tip="Damage per bullet, shotgun pellet, rocket, arrow or bolt (a fully drawn bow).">
+                  Damage
+                </th>
+                <th className="gs-num" data-tip="How many times a second it fires while the trigger is held.">
+                  Shots / s
+                </th>
+                <th className="gs-num" data-tip="Rounds before it needs a reload.">
+                  Magazine
+                </th>
+                <th className="gs-num" data-tip="Seconds a reload takes.">
+                  Reload
+                </th>
+                <th className="gs-num" data-tip="How far a shot reaches, in map cells.">
+                  Range
+                </th>
                 <th data-tip="The player has it from the start of the game.">Start with</th>
               </tr>
             </thead>
             <tbody>
               {WEAPON_GROUPS.flatMap((g) => [
                 <tr key={`group-${g.name}`} className="gs-group">
-                  <th colSpan={7}>
+                  <th colSpan={8}>
                     {g.name}
                     {g.tip && <small>{g.tip}</small>}
                   </th>
@@ -342,6 +383,13 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
                           )}
                         </small>
                       </th>
+                      <td>
+                        <StrengthPick
+                          value={weaponStrength(w, ws)}
+                          testId={`gs-weapon-${w}-strength`}
+                          onPick={(k) => set(weaponAt(w, k, ws), `strength (${k})`)}
+                        />
+                      </td>
                       <td>
                         <NumBox
                           value={ws.damage}
@@ -407,7 +455,7 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
                   return [
                     row,
                     <tr key={`${w}-archery`} className="gs-archery" data-testid={`gs-archery-${w}`}>
-                      <td colSpan={7}>
+                      <td colSpan={8}>
                         <div className="gs-archery-grid">
                           {ARCHERY_FIELDS.filter((f) => bow || !f.bowOnly).map((f) => (
                             <label key={f.key} data-tip={f.tip}>
@@ -456,15 +504,26 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
 
       {tab === 'enemies' && (
         <div className="gs-body" data-testid="gs-enemies">
-          <table className="gs-table">
+          <table className={`gs-table${basics ? ' basics' : ''}`}>
             <thead>
               <tr>
                 <th />
-                <th data-tip="How much damage it takes to kill.">Health</th>
-                <th data-tip="Damage per hit (per bullet for the soldier, per fireball for the demon).">Damage</th>
-                <th data-tip="Map cells per second. The player walks at 3.4 and runs at 5.6.">Speed</th>
-                <th data-tip="0 to 100: how quickly it reacts and how often it attacks.">Aggression</th>
-                <th data-tip="How far it can see the player, in map cells.">Sight</th>
+                <th data-tip="Quick choice: weaker or stronger than the built-in numbers.">Strength</th>
+                <th className="gs-num" data-tip="How much damage it takes to kill.">
+                  Health
+                </th>
+                <th className="gs-num" data-tip="Damage per hit (per bullet for the soldier, per fireball for the demon).">
+                  Damage
+                </th>
+                <th className="gs-num" data-tip="Map cells per second. The player walks at 3.4 and runs at 5.6.">
+                  Speed
+                </th>
+                <th className="gs-num" data-tip="0 to 100: how quickly it reacts and how often it attacks.">
+                  Aggression
+                </th>
+                <th className="gs-num" data-tip="How far it can see the player, in map cells.">
+                  Sight
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -481,6 +540,9 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
                         {info.name}
                       </span>
                     </th>
+                    <td>
+                      <StrengthPick value={enemyStrength(e, es)} testId={`gs-enemy-${e}-strength`} onPick={(k) => set(enemyAt(e, k), `strength (${k})`)} />
+                    </td>
                     <td>
                       <NumBox
                         value={es.health}

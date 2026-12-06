@@ -25,6 +25,8 @@ export interface Brush {
 }
 
 export interface ToolOptions {
+  /** The Room tool's style: '' for a plain room, or a room preset id (its look and furniture). */
+  roomPreset: string;
   roomFloorHeight: number;
   roomCeilingHeight: number;
   corridorWidth: number;
@@ -80,6 +82,11 @@ export interface EditorSettings {
   confirmDeletes: boolean;
   /** Open the last project when the app starts. */
   reopenLast: boolean;
+  /**
+   * Just the basics: hide the tabs a first game rarely needs (episodes, multiplayer,
+   * debug; and in Game settings aiming, sounds, looks, phone controls, multiplayer).
+   */
+  basics: boolean;
 }
 
 export type LogLevel = 'info' | 'success' | 'warning' | 'error';
@@ -100,7 +107,7 @@ export interface Toast {
 export type DialogState =
   | {
       kind: 'game-settings';
-      tab?: 'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'sounds' | 'looks' | 'touch' | 'multiplayer' | 'flashlight' | 'aiming';
+      tab?: 'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'hands' | 'sounds' | 'looks' | 'touch' | 'multiplayer' | 'flashlight' | 'aiming';
     }
   /** Story editors: a document, a story sequence (slides), and the current map's events and cutscenes. */
   | { kind: 'story-doc'; id: string }
@@ -147,7 +154,9 @@ export type DialogState =
     }
   | { kind: 'new-project' }
   | { kind: 'new-map' }
-  | { kind: 'settings' }
+  | { kind: 'settings'; tab?: 'editor' | 'keys' }
+  /** Find a command (Ctrl+K). */
+  | { kind: 'commands' }
   | { kind: 'resize-map' }
   | {
       kind: 'confirm';

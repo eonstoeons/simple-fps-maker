@@ -1,15 +1,91 @@
 # window.sfm reference
 
-`window.sfm` is Simple FPS Maker's scripting API (version 11). Scripts, tests and
+`window.sfm` is Simple FPS Maker's scripting API (version 12). Scripts, tests and
 AI helpers use it in the browser console or through a browser driver such as
 Playwright. Every change it makes goes through the editor's own commands, so
 **Ctrl+Z** undoes it.
 
-This page covers dialogue and narration (version 9), water (version 10), and the player's
-hands and floors that hurt (version 11). The rest of the
-API (rooms, objects, game settings, play-testing) is in
-[MAP_SCRIPTING.md](MAP_SCRIPTING.md), and the Animation studio's API is in
-[STUDIO_API.md](STUDIO_API.md).
+This page covers the rules every call keeps (version 12), dialogue and narration
+(version 9), water (version 10), the player's hands and floors that hurt
+(version 11), and a [Reference](#reference) of every call. A guided tour of
+building maps is in [MAP_SCRIPTING.md](MAP_SCRIPTING.md), getting an AI helper
+to build in your game is in [AI_GUIDE.md](AI_GUIDE.md), and the Animation
+studio's API is in [STUDIO_API.md](STUDIO_API.md).
+
+## Rules every call keeps (version 12)
+
+**Wrong input throws.** An unknown texture, object type, key colour, option or
+setting, or a value of the wrong kind, throws an `Error` that says what was
+wrong and lists what is allowed (or where to find it):
+
+```js
+sfm.paint(cells, 'wall', 'wall_rusty_hospital');
+// Error: "wall_rusty_hospital" is not a texture. Did you mean 'wall_rust', …? Use an id from sfm.textures(), …
+sfm.placeDoor(9, 4, { key: 'green' });
+// Error: sfm.placeDoor: opts.key must be 'red', 'blue', 'yellow' or null, not "green". See sfm.help('placeDoor').
+sfm.setGameSettings({ enemies: { spider: { health: 5 } } });
+// Error: setGameSettings: "spider" is not an enemy. Use one of: soldier, zombie, demon, …
+```
+
+**"Can't do that here" answers false or null, and says why.** A door in empty
+space, an object in a wall, a corridor between two points of empty space or
+stairs from a cell to itself change nothing and answer `false` (or `null` for
+calls that return an id). `sfm.lastError()` then gives the reason; after a call
+that worked it is `null`:
+
+```js
+if (!sfm.placeDoor(40, 40)) console.log(sfm.lastError());
+// { code: 'empty_space', message: 'There is nothing at (40, 40): it is empty space.', hint: 'A door goes in a doorway: …' }
+```
+
+The codes are fixed words: `off_map`, `too_small`, `empty_space`,
+`not_in_wall`, `not_open_floor`, `no_wall_beside`, `no_wall_that_side`,
+`not_from_a_room`, `same_point`, `no_floor_above`, `no_such_floor`,
+`no_such_thing`, `not_a_switch`, `not_a_door`, `nothing_selected`,
+`nothing_copied`, `nothing_there`, `nothing_given`, `wrong_cell`, `cannot_add_floor`,
+`import_failed`, `no_window_here`, `no_such_problem`, `no_fix`, `cannot_fix`,
+`failed` (any other refusal; the message says why), and `bad_input` (or
+`error`) after a throw.
+A call asked for something that is already so (the same room twice, the same
+object) answers `true` (or the id): the map is as asked.
+
+**Same input, same result.** Calls never read the editor's brush or tool
+options, and never change them. An option you leave out gets a fixed default:
+`wall_concrete`, `floor_concrete`, `ceil_panels`, `door_metal`, `trim_step`,
+floor height 0, room height 8, corridor and stairs width 1, stairs step 1.
+`copyArea` keeps its own copy, so the editor's Ctrl+C is not touched either.
+The editor's mouse hints ("Objects go on open floor…") never pop up during a
+call.
+
+**One request, one undo step.** `sfm.batch(label, fn)` runs `fn` (plain or
+`async`); everything it changes becomes ONE undo step called `label`. If `fn`
+throws, what it changed so far is undone and the error is passed on. It returns
+what `fn` returns. `sfm.changes()` tells what the last few batches changed:
+
+```js
+sfm.batch('AI: build the hospital', () => {
+  sfm.createRoom(2, 2, 14, 10, { wall: 'wall_tiles' });
+  sfm.createRoom(20, 2, 10, 10);
+  sfm.connect({ x: 14, y: 6 }, { x: 21, y: 6 });
+});
+sfm.history().undo.at(-1);   // 'AI: build the hospital' — one Ctrl+Z takes it all away
+sfm.changes().at(-1);        // { label, ok, maps, floors: [{ cells: { added, removed, changed, area }, things: { added, … } }], other }
+```
+
+`placeTeleporter` and `placeDoor` with `remote: true` are one undo step each
+too. `undo()` and `redo()` throw inside a batch.
+
+**Help.** `sfm.help()` lists every call in one line each; `sfm.help('createRoom')`
+shows one call in full: its arguments with types, defaults and allowed values,
+what it returns and an example. The [Reference](#reference) below is the same
+text.
+
+**From the command line.** `npm run sfm -- run my-map.js --out "My Map.sfm" --check --play`
+opens the app without a window, runs the script's default export
+`async (sfm) => { … }` inside one batch, prints the map checker's problems and a
+short play-test, and writes the `.sfm` file. `npm run sfm -- help createRoom`
+prints the help. See [tools/sfm.mjs](../tools/sfm.mjs) and the example
+[tools/examples/two-rooms.js](../tools/examples/two-rooms.js).
 
 ## Dialogue and narration (version 9)
 
@@ -285,3 +361,1946 @@ hurts by itself; `setHazard` is only needed to make another floor hurt.
 Enemies standing on a floor that hurts, or in water that hurts, take the same
 damage every second. `setGameSettings({ hazardEnemies: false })` turns that off.
 
+## Reference
+
+Every call, made from the same table as `sfm.help()` (src/api/help.ts). Types
+are written like TypeScript: `integer` is a whole number, `CellPos` is a cell
+`{ x, y }`, and `opts.name` is an option of the options object.
+
+<!-- reference:start (made from src/api/help.ts; do not edit by hand) -->
+
+### Help and undo
+
+#### `help(name?)`
+
+This reference: every call in one line, or one call in full.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `name` | `string` | optional | A call, such as 'createRoom', 'play.start' or 'story.addDocument'. Left out: list every call. |
+
+Returns: string: the text to read.
+
+```js
+console.log(sfm.help('createRoom'))
+```
+
+#### `lastError()`
+
+Why the last call could not do what it was asked, or null after a success.
+
+Returns: { code, message, hint } | null. code is a fixed word such as 'empty_space', 'off_map', 'not_open_floor', 'nothing_changed' or 'bad_input'.
+
+Calls that cannot work here answer false or null and set this. Wrong input (an unknown texture, type, colour or option) throws an Error instead, and sets this too.
+
+```js
+if (!sfm.placeDoor(9, 4)) console.log(sfm.lastError().message)
+```
+
+#### `batch(label, fn)`
+
+Run fn; every change it makes becomes ONE undo step called label. If fn throws, its changes are undone.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `label` | `string` | required | The name of the undo step, e.g. "AI: build the hospital". |
+| `fn` | `function` | required | Does the work: (sfm) => { … } or async (sfm) => { … }. It gets sfm as its argument. |
+
+Returns: What fn returns (a Promise of it when fn is async). If fn throws, the error is passed on after the undo.
+
+A batch inside a batch joins the outer one. undo() and redo() cannot be used inside a batch. sfm.changes() then tells what the batch changed.
+
+```js
+sfm.batch('AI: two rooms', () => {
+  sfm.createRoom(2, 2, 10, 8);
+  sfm.createRoom(14, 2, 10, 8);
+  sfm.connect({ x: 10, y: 5 }, { x: 15, y: 5 });
+});
+```
+
+#### `changes()`
+
+What the last few batches changed: maps, floors, cells and objects added, removed or changed.
+
+Returns: { label, time, ok, error?, maps: { added, removed }, floors: [{ map, mapName, floor, floorName, status, cells: { added, removed, changed, area }, things: { added, removed, changed } }], other }[], oldest first (up to 10).
+
+```js
+sfm.changes().at(-1).floors[0].things.added
+```
+
+#### `undo()`
+
+Undo the last step, as Ctrl+Z does.
+
+Returns: void
+
+Throws inside sfm.batch (the batch is one step: throw inside it to undo all of it).
+
+```js
+sfm.undo()
+```
+
+#### `redo()`
+
+Redo the last undone step, as Ctrl+Y does.
+
+Returns: void
+
+```js
+sfm.redo()
+```
+
+#### `history()`
+
+The names of the steps Undo and Redo would take, oldest first.
+
+Returns: { undo: string[], redo: string[] }
+
+```js
+sfm.history().undo.at(-1)   // "AI: two rooms"
+```
+
+#### `isDirty()`
+
+Whether the open project has changes that are not saved.
+
+Returns: boolean
+
+```js
+if (sfm.isDirty()) await sfm.save()
+```
+
+### Projects
+
+#### `newProject(name, template?)`
+
+Make a new project from a template, save it and open it.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `name` | `string` | required | The project name. |
+| `template` | `string` | `'starter-room'` | What the first map starts as. A template id (sfm.templates() lists them). To start from: 'starter-room', 'two-rooms', 'courtyard-house', 'empty'. The 'game' templates are small ready-to-play games in a style: 'horror', 'classic', 'military', 'scifi', 'fantasy', 'survival'. |
+
+Returns: Promise<void>
+
+```js
+await sfm.newProject('Hospital', 'empty')
+```
+
+#### `openProject(id)`
+
+Open a project kept in this browser.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `id` | `string` | required | Its id, from sfm.listProjects(). |
+
+Returns: Promise<void>
+
+```js
+await sfm.openProject(sfm.listProjects()[0].id)
+```
+
+#### `listProjects()`
+
+The projects kept in this browser.
+
+Returns: { id, name, updatedAt, … }[]
+
+```js
+sfm.listProjects().map((p) => p.name)
+```
+
+#### `save()`
+
+Save the open project in this browser.
+
+Returns: Promise<boolean>: true when saved.
+
+```js
+await sfm.save()
+```
+
+#### `backupFile()`
+
+The open project as a backup file (.sfm), for a script to write to disk. The owner opens it with Open → Import.
+
+Returns: Promise<{ name, base64, bytes }>
+
+```js
+const f = await sfm.backupFile();   // in Node: fs.writeFileSync('My Game.sfm', Buffer.from(f.base64, 'base64'))
+```
+
+#### `importBackup(base64)`
+
+Add a project from a backup file (.sfm, or an exported game .html) given as base64, and open it.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `base64` | `string` | required | The file, base64-encoded. |
+
+Returns: Promise<string | null>: the new project id, or null when the file cannot be read (sfm.lastError() says why).
+
+If this browser already has that project, the import is added as a copy.
+
+```js
+const id = await sfm.importBackup(base64)
+```
+
+#### `getProject()`
+
+A copy of the open project (changing it does nothing).
+
+Returns: Project | null
+
+```js
+sfm.getProject().levels.map((l) => l.name)
+```
+
+#### `templates()`
+
+The templates a new project or map can start from. group 'start': a plain start; group 'game': a small ready-to-play game in a style.
+
+Returns: { id, name, description, group: 'start' | 'game' }[]
+
+```js
+sfm.templates()
+```
+
+### Maps and floors
+
+#### `addMap(template?, name?)`
+
+Add a map to the project and switch to it. Maps play in order.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `template` | `string` | `'empty'` | What it starts as. A template id (sfm.templates() lists them). To start from: 'starter-room', 'two-rooms', 'courtyard-house', 'empty'. The 'game' templates are small ready-to-play games in a style: 'horror', 'classic', 'military', 'scifi', 'fantasy', 'survival'. |
+| `name` | `string` | optional | Its name (default: "Map 2" and so on). |
+
+Returns: string: the new map id.
+
+```js
+const second = sfm.addMap('empty', 'The Basement')
+```
+
+#### `switchMap(id)`
+
+Edit another map of the project.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `id` | `string` | required | The map id (sfm.getProject().levels[i].id). |
+
+Returns: void
+
+```js
+sfm.switchMap(sfm.getProject().levels[0].id)
+```
+
+#### `getLevel()`
+
+A copy of the map being edited: size, floors, cells, objects, atmosphere, story.
+
+Returns: Level | null
+
+```js
+const { width, height } = sfm.getLevel()
+```
+
+#### `floors()`
+
+The floors (storeys) of the current map, bottom to top, and which one is being edited.
+
+Returns: { id, name, elevation, current }[]
+
+```js
+sfm.floors().find((f) => f.current).id
+```
+
+#### `switchFloor(which)`
+
+Edit another floor of the current map.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `which` | `string \| integer` | required | A floor id, or its number from the bottom (0 = lowest). |
+
+Returns: boolean: true when done (or already so), false when it cannot find that floor; sfm.lastError() says why.
+
+```js
+sfm.switchFloor(1)
+```
+
+#### `addFloor(where?)`
+
+Add an empty floor on top of the building (or below it) and switch to it.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `where` | `'top' \| 'bottom'` | `'top'` | Where it goes. |
+
+Returns: string | null: the new floor id, or null when no more floors fit (sfm.lastError() says why).
+
+```js
+const upstairs = sfm.addFloor('top')
+```
+
+#### `setEnvironment(patch)`
+
+The current map's atmosphere: sky, fog, darkness, light colour, music, rain. Only what is given changes.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `patch` | `{ … }` | required | What to change. |
+| `patch.sky` | `'sunny' \| 'cloudy' \| 'dusk' \| 'night'` | optional | The sky where ceilings are open (the fog colour follows it unless fogColor is given). |
+| `patch.fogColor` | `string` | optional | A colour '#rrggbb'. |
+| `patch.fogDensity` | `number` | optional | 0 (no fog) to 100 (very thick). |
+| `patch.ambientLight` | `number` | optional | The darkest anything gets, 0 to 100. |
+| `patch.lightTint` | `string` | optional | A colour '#rrggbb' mixed into all light ('#ffffff': none). |
+| `patch.music` | `string \| null` | optional | One of your own sounds (an asset id), or null for none. |
+| `patch.rain` | `boolean` | optional | Rain falls wherever the ceiling is open to the sky. |
+
+Returns: boolean: true when something changed.
+
+```js
+sfm.setEnvironment({ sky: 'night', fogDensity: 30, rain: true })
+```
+
+#### `problems()`
+
+The map checker: what is wrong with the current map (as in the Problems panel).
+
+Returns: { id, severity: 'error' | 'warning' | 'info', message, hint?, at?, floorId?, fix: string | null }[]
+
+Fix every error and warning; an info is only a note. `fix` says what sfm.fixProblem(id) would do (null: fix it by hand).
+
+```js
+sfm.problems().filter((p) => p.severity !== 'info')
+```
+
+#### `fixProblem(problem)`
+
+Fix a problem as the "Fix it" button in the Problems panel does, as one undo step.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `problem` | `string \| Problem` | required | The problem's id from sfm.problems() (e.g. 'no-start' or 'locked-no-key:204'), or the problem itself. |
+
+Returns: { problem, did } | null: the id and what was done, or null when it has no one-click fix or cannot be fixed here; sfm.lastError() says why (no_such_problem, no_fix, cannot_fix).
+
+Fixes: 'no-start' puts a player start in the first room, 'no-exit' an exit at the farthest spot the player can reach, 'locked-no-key' a key before the door, 'door-frame' removes a door not set in a wall. It may switch to the floor it fixed.
+
+```js
+for (const p of sfm.problems()) if (p.fix) console.log(sfm.fixProblem(p.id)?.did)
+```
+
+### Building
+
+#### `createRoom(x, y, w, h, opts?)`
+
+A rectangular room with its walls. The floor inside runs from x+1 to x+w-2 and y+1 to y+h-2.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `x` | `integer` | required | Left edge (its wall), in cells. |
+| `y` | `integer` | required | Top edge (its wall), in cells. |
+| `w` | `integer` | required | Width with the walls, 3 or more. |
+| `h` | `integer` | required | Height with the walls, 3 or more. |
+| `opts` | `{ … }` | `{}` | How it looks. |
+| `opts.wall` | `string` | `'wall_concrete'` | Wall texture id (sfm.textures(), or your own from sfm.art()). |
+| `opts.floor` | `string` | `'floor_concrete'` | Floor texture id (sfm.textures(), or your own from sfm.art()). |
+| `opts.ceiling` | `string` | `'ceil_panels'` | Ceiling ('sky': open to the sky) texture id (sfm.textures(), or your own from sfm.art()). |
+| `opts.floorHeight` | `number` | `0` | Floor height in steps (8 steps = one wall). |
+| `opts.roomHeight` | `number` | `8` | Floor to ceiling in steps (at least 6, the player). |
+
+Returns: boolean: true when done (or already so), false when it cannot build there (too small, or not inside the map); sfm.lastError() says why.
+
+Rooms that overlap or touch join up (walls only go where the map was empty). Options left out use the defaults, never the editor's brush.
+
+```js
+sfm.createRoom(2, 2, 12, 10, { roomHeight: 24, wall: 'wall_brick' })   // inside x 3..12, y 3..10
+```
+
+#### `addRoomPreset(x, y, w, h, preset, opts?)`
+
+A furnished room in a style (office, lab, ward, bunker, cave…): its walls, floor, ceiling, light and furniture in one go.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `x` | `integer` | required | Left edge (its wall), in cells. |
+| `y` | `integer` | required | Top edge (its wall), in cells. |
+| `w` | `integer` | required | Width with the walls, 3 or more. |
+| `h` | `integer` | required | Height with the walls, 3 or more. |
+| `preset` | `string` | required | The style: 'office', 'lab', 'ward', 'morgue', 'storage', 'security', 'warehouse', 'bunker', 'armory', 'server', 'engine', 'cave', 'hall', 'cabin', 'cellblock', 'yard', 'corridor'. sfm.roomPresets() describes them. |
+| `opts` | `{ … }` | `{}` | Changes to the style. |
+| `opts.wall` | `string` | optional | Wall texture id instead of the style's. |
+| `opts.floor` | `string` | optional | Floor texture id instead of the style's. |
+| `opts.ceiling` | `string` | optional | Ceiling texture id instead of the style's ('sky': open to the sky). |
+| `opts.floorHeight` | `number` | `0` | Floor height in steps (8 steps = one wall). |
+| `opts.roomHeight` | `number` | `8` | Floor to ceiling in steps (at least 6, the player). |
+
+Returns: boolean: true when done (or already so), false when it cannot build there (too small, or not inside the map); sfm.lastError() says why.
+
+The furniture stands in the corners and along the walls, with the middle of each wall and the cells in front of doorways left clear, so the room can be walked through. It is all ordinary objects: move or delete any of it.
+
+```js
+sfm.addRoomPreset(2, 2, 12, 9, 'lab')
+```
+
+#### `roomPresets()`
+
+The room styles addRoomPreset and buildLevel take.
+
+Returns: { id, name, description, wall, floor, ceiling }[]
+
+```js
+sfm.roomPresets().map((p) => p.id)
+```
+
+#### `buildLevel(plan, opts?)`
+
+A whole map from a short plan: named rooms, links between them (corridors, doors, locked doors with their keys), objects by room, a start and an exit.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `plan` | `{ … }` | required | What to build. |
+| `plan.name` | `string` | `'Map 1'` | The map name. |
+| `plan.width` | `integer` | `48` | Map width in cells. |
+| `plan.height` | `integer` | `48` | Map height in cells. |
+| `plan.environment` | `{ … }` | optional | Sky, fog, darkness, rain, as setEnvironment takes. |
+| `plan.rooms` | `{ … }[]` | required | Rooms: { id, x, y, w, h, preset?, wall?, floor?, ceiling?, light?, floorHeight?, ceilingHeight? }. x, y, w, h include the walls. Rooms may share a wall but not overlap. A preset (see sfm.roomPresets()) gives a room its look and furniture. |
+| `plan.links` | `{ … }[]` | optional | Links: { from, to, door?, key?, width?, wall?, floor?, ceiling? }. A corridor from room `from` to room `to`; door: true (or a door texture id) puts a door where it meets `to`; key: 'red' \| 'blue' \| 'yellow' locks it and puts the key in `from`. |
+| `plan.things` | `{ … }[]` | optional | Objects: { type, room, count?, props? }. type is a thing type (enemy_zombie, weapon_shotgun, pickup_health…) or a decoration (deco_crate); they are spread over the room's free cells. Enemies face the start. |
+| `plan.start` | `string` | required | The room the player starts in (its middle, facing the first link). |
+| `plan.exit` | `string` | optional | The room with the level exit (put at its spot farthest from the start). |
+| `opts` | `{ … }` | `{}` | Where it goes. |
+| `opts.replace` | `boolean` | `false` | true: replace the open map; false: add it as a new map and open it. |
+
+Returns: { mapId, notes, problems }: notes say in plain words what in the plan could not be done; problems are the map checker's (as sfm.problems()).
+
+One undo step. Corridors run straight between rooms that face each other, else with one bend; they use the default look unless a link gives one. Unknown textures throw; an unknown room, preset or object is left out and named in notes. Check notes and problems, then play-test.
+
+```js
+sfm.buildLevel({
+  rooms: [
+    { id: 'lobby', x: 2, y: 2, w: 10, h: 8, preset: 'office' },
+    { id: 'lab', x: 16, y: 2, w: 12, h: 10, preset: 'lab' },
+  ],
+  links: [{ from: 'lobby', to: 'lab', door: true, key: 'red' }],
+  things: [{ type: 'enemy_zombie', room: 'lab', count: 3 }, { type: 'weapon_shotgun', room: 'lobby' }],
+  start: 'lobby',
+  exit: 'lab',
+})
+```
+
+#### `connect(from, to, opts?)`
+
+A corridor between two points (an L shape). It cuts through walls on the way.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `from` | `CellPos` | required | Where it starts, { x, y }: in a room, or on its wall. |
+| `to` | `CellPos` | required | Where it ends, { x, y }. |
+| `opts` | `{ … }` | `{}` | How it looks. |
+| `opts.width` | `integer` | `1` | Width in cells, 1 to 4. |
+| `opts.bend` | `'horizontal-first' \| 'vertical-first'` | `'horizontal-first'` | Which way it goes first. |
+| `opts.wall` | `string` | `'wall_concrete'` | Wall texture id (sfm.textures(), or your own from sfm.art()). |
+| `opts.floor` | `string` | `'floor_concrete'` | Floor texture id (sfm.textures(), or your own from sfm.art()). |
+| `opts.ceiling` | `string` | `'ceil_panels'` | Ceiling texture id (sfm.textures(), or your own from sfm.art()). |
+
+Returns: boolean: true when done (or already so), false when it cannot dig one there (both ends in empty space, or off the map); sfm.lastError() says why.
+
+New floor takes the height of the room it starts in.
+
+```js
+sfm.connect({ x: 12, y: 6 }, { x: 19, y: 6 }, { width: 2 })
+```
+
+#### `createStairs(from, to, opts?)`
+
+Straight stairs from one point towards another, one stair per cell.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `from` | `CellPos` | required | The first stair, { x, y }. The stairs start from the floor height just before it. |
+| `to` | `CellPos` | required | The last stair (it sets the direction and length). |
+| `opts` | `{ … }` | `{}` | How they rise and look. |
+| `opts.direction` | `'up' \| 'down' \| 'next-floor'` | `'up'` | 'next-floor': climb exactly to the floor above (as many stairs as needed). |
+| `opts.stepHeight` | `1 \| 2` | `1` | Height of each stair in steps (the player climbs up to 2). |
+| `opts.width` | `integer` | `1` | Width in cells, 1 to 4. |
+| `opts.step` | `string` | `'trim_step'` | Riser texture id (sfm.textures(), or your own from sfm.art()). |
+| `opts.wall` | `string` | `'wall_concrete'` | Wall (built beside the stairs) texture id (sfm.textures(), or your own from sfm.art()). |
+| `opts.floor` | `string` | `'floor_concrete'` | Floor texture id (sfm.textures(), or your own from sfm.art()). |
+| `opts.ceiling` | `string` | `'ceil_panels'` | Ceiling texture id (sfm.textures(), or your own from sfm.art()). |
+
+Returns: boolean: true when done (or already so), false when it cannot build them (the same point twice, off the map, or no floor above); sfm.lastError() says why.
+
+```js
+sfm.createStairs({ x: 8, y: 5 }, { x: 15, y: 5 }, { stepHeight: 2 })
+```
+
+#### `placeDoor(x, y, opts?)`
+
+A door in a doorway: across a corridor, or in a wall between two rooms.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `x` | `integer` | required | Cell column, from 0 at the left. |
+| `y` | `integer` | required | Cell row, from 0 at the top. |
+| `opts` | `{ … }` | `{}` | Lock and look. |
+| `opts.key` | `'red' \| 'blue' \| 'yellow' \| null` | `null` | The key it needs (null: none). |
+| `opts.remote` | `boolean` | `false` | true: it opens only with a linked switch or button (linkSwitch). |
+| `opts.texture` | `string` | `'door_metal'` | Door texture id (sfm.textures(), or your own from sfm.art()). |
+
+Returns: boolean: true when done (or already so), false when it cannot go there (empty space, off the map, or out in the open with no wall beside it); sfm.lastError() says why.
+
+```js
+sfm.placeDoor(15, 6, { key: 'red' })
+```
+
+#### `placeWindow(x, y, size?)`
+
+Cut a window into a wall that has open floor on both sides.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `x` | `integer` | required | Cell column, from 0 at the left. |
+| `y` | `integer` | required | Cell row, from 0 at the top. |
+| `size` | `'small' \| 'large'` | `'small'` | How tall it is. |
+
+Returns: true, or a string saying why it cannot go there (also in sfm.lastError()).
+
+```js
+sfm.placeWindow(13, 5)
+```
+
+#### `paint(cells, what, texture?)`
+
+Paint cells as wall, floor or ceiling, or erase them to empty space.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `cells` | `CellPos[]` | required | A list of cells [{ x, y }, …] on the floor being edited. |
+| `what` | `'wall' \| 'floor' \| 'ceiling' \| 'erase'` | required | What they become. 'ceiling' only repaints the ceiling of open cells. |
+| `texture` | `string` | optional | The texture (default: 'wall_concrete', 'floor_concrete' or 'ceil_panels', never the editor's brush). |
+
+Returns: boolean: true when done (or already so), false when it cannot paint there (all the cells are off the map, or a ceiling with no open floor); sfm.lastError() says why.
+
+Objects in cells that become wall or empty space are removed.
+
+```js
+sfm.paint([{ x: 5, y: 3 }, { x: 5, y: 4 }], 'wall', 'wall_brick')
+```
+
+#### `fill(x, y, layer, texture?)`
+
+Paint-bucket fill from a cell: the connected floor, wall run or ceiling with the same texture.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `x` | `integer` | required | Cell column, from 0 at the left. |
+| `y` | `integer` | required | Cell row, from 0 at the top. |
+| `layer` | `'floor' \| 'wall' \| 'ceiling'` | required | What to fill. 'floor' on empty space fills the enclosed empty area with floor. |
+| `texture` | `string` | optional | The texture (default: 'floor_concrete', 'wall_concrete' or 'ceil_panels'). |
+
+Returns: boolean: true when done (or already so), false when it cannot fill from there (off the map, or the wrong kind of cell); sfm.lastError() says why.
+
+```js
+sfm.fill(5, 5, 'floor', 'floor_tiles')
+```
+
+#### `getCell(x, y)`
+
+A copy of one cell of the floor being edited.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `x` | `integer` | required | Cell column, from 0 at the left. |
+| `y` | `integer` | required | Cell row, from 0 at the top. |
+
+Returns: { kind: 'empty' | 'wall' | 'floor', wall, floor, ceiling, floorHeight, ceilingHeight, light, door, … } | null (off the map)
+
+```js
+sfm.getCell(4, 4).kind
+```
+
+#### `textures()`
+
+Every built-in texture: id, name and category.
+
+Returns: { id, name, category }[]
+
+'sky' (a ceiling open to the sky) and 'open' (a floor with a hole) are allowed too, and your own from sfm.art().
+
+```js
+sfm.textures().filter((t) => t.category === 'wall').map((t) => t.id)
+```
+
+### Selected cells
+
+#### `select(cells)`
+
+Select cells, for setHeights, setLight and setTexture.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `cells` | `CellPos[]` | required | A list of cells [{ x, y }, …] on the floor being edited. |
+
+Returns: void
+
+```js
+sfm.select([{ x: 4, y: 4 }, { x: 5, y: 4 }])
+```
+
+#### `selectRoom(x, y)`
+
+Select the room around a cell: the connected floor with the same height and texture.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `x` | `integer` | required | Cell column, from 0 at the left. |
+| `y` | `integer` | required | Cell row, from 0 at the top. |
+
+Returns: number: how many cells were selected.
+
+```js
+sfm.selectRoom(6, 6)
+```
+
+#### `setHeights(h)`
+
+Set the floor and/or ceiling height of the selected cells.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `h` | `{ … }` | required | The heights, in steps (8 steps = one wall). |
+| `h.floorHeight` | `number` | optional | Floor height. |
+| `h.ceilingHeight` | `number` | optional | Ceiling height. |
+
+Returns: boolean: true when done (or already so), false when it cannot change them (nothing selected); sfm.lastError() says why.
+
+```js
+sfm.select(cells); sfm.setHeights({ floorHeight: 16 })
+```
+
+#### `setLight(light)`
+
+Set how bright the selected cells are.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `light` | `number` | required | 0 (dark) to 100 (bright). |
+
+Returns: boolean: true when done (or already so), false when it cannot change them (nothing selected); sfm.lastError() says why.
+
+```js
+sfm.selectRoom(6, 6); sfm.setLight(40)
+```
+
+#### `setTexture(slot, texture)`
+
+Give the selected cells a wall, floor or ceiling texture (without changing what they are).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `slot` | `'wall' \| 'floor' \| 'ceiling'` | required | Which texture. |
+| `texture` | `string` | required | A texture id. |
+
+Returns: boolean: true when done (or already so), false when it cannot change them (nothing selected, or no open floor for a floor or ceiling texture); sfm.lastError() says why.
+
+```js
+sfm.selectRoom(6, 6); sfm.setTexture('floor', 'floor_tiles')
+```
+
+### Special cells
+
+#### `setLift(cells, lift?)`
+
+Make floor cells a lift (null: stop being one). Joined lift cells with the same settings move together.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `cells` | `CellPos[]` | required | A list of cells [{ x, y }, …] on the floor being edited. |
+| `lift` | `{ … } \| null` | `{}` | The lift, or null to remove it. |
+| `lift.to` | `number` | `one wall (8) above where it rests` | The other end of its trip, as a floor height in steps. |
+| `lift.wait` | `number` | `3` | Seconds it waits at the far end. |
+| `lift.speed` | `number` | `16` | Steps per second. |
+| `lift.touch` | `boolean` | `false` | true: it goes when stepped on (otherwise E, or a linked switch). |
+
+Returns: boolean: true when done (or already so), false when it cannot make any of them a lift (none is open floor; doors and windows do not count); sfm.lastError() says why.
+
+A lift needs headroom at the top: ceiling at least its top height + 6.
+
+```js
+sfm.setLift([{ x: 10, y: 5 }, { x: 11, y: 5 }], { to: 16 })
+```
+
+#### `setSecret(cells, on?)`
+
+Mark floor cells as a secret area (counted on the score screen when the player steps in).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `cells` | `CellPos[]` | required | A list of cells [{ x, y }, …] on the floor being edited. |
+| `on` | `boolean` | `true` | false: no longer secret. |
+
+Returns: boolean: true when done (or already so), false when it cannot change any of them (none is open floor); sfm.lastError() says why.
+
+```js
+sfm.setSecret([{ x: 20, y: 4 }, { x: 21, y: 4 }])
+```
+
+#### `setHazard(cells, kind, texture?)`
+
+Make floors hurt every second (null: stop). Enemies on them are hurt too.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `cells` | `CellPos[]` | required | A list of cells [{ x, y }, …] on the floor being edited. |
+| `kind` | `'slime' \| 'acid' \| 'lava' \| null` | required | What kind. |
+| `texture` | `boolean` | `true` | Also paint the matching floor texture. |
+
+Returns: boolean: true when done (or already so), false when it cannot change any of them (none is open floor); sfm.lastError() says why.
+
+A floor painted with floor_lava, floor_acid or floor_slime hurts by itself; null on one makes it harmless.
+
+```js
+sfm.setHazard(cells, 'lava')
+```
+
+#### `setLightEffect(cells, fx)`
+
+Light that changes in floor cells (null: steady light). Neighbouring cells move together.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `cells` | `CellPos[]` | required | A list of cells [{ x, y }, …] on the floor being edited. |
+| `fx` | `'flicker' \| 'pulse' \| 'strobe' \| 'fire' \| null` | required | The effect. |
+
+Returns: boolean: true when done (or already so), false when it cannot change any of them (none is open floor); sfm.lastError() says why.
+
+```js
+sfm.setLightEffect(cells, 'flicker')
+```
+
+#### `setWater(area, opts?)`
+
+Water over floor cells (null instead of options: drain it). Only the options given change.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `area` | `{ x, y, w, h } \| CellPos[]` | required | A rectangle { x, y, w, h } or a list of cells [{ x, y }, …]. |
+| `opts` | `{ … } \| null` | `{}` | The water, or null to drain it. |
+| `opts.depth` | `number \| 'shallow' \| 'deep'` | optional | 'shallow' (3, waded), 'deep' (16, swum) or steps 1 to 64 (more than 4 is swum in). |
+| `opts.colour` | `'clear' \| 'murky' \| 'sewer' \| 'blood'` | optional | Its colour. |
+| `opts.color` | `'clear' \| 'murky' \| 'sewer' \| 'blood'` | optional | The same as colour. |
+| `opts.current` | `{ … } \| null` | optional | { dir: 'north' \| 'east' \| 'south' \| 'west', speed } or { angle, speed } (cells a second, up to 8; 2 if left out). null: none. |
+| `opts.hazard` | `'slime' \| 'acid' \| 'lava' \| null` | optional | The water hurts. |
+| `opts.sink` | `boolean` | optional | Bodies and items sink instead of floating. |
+| `opts.keepFloor` | `boolean` | optional | Leave the floor where it is (normally new water digs the floor down by its depth). |
+
+Returns: boolean: true when done (or already so), false when it cannot change any of them (doors, windows and lifts never hold water); sfm.lastError() says why.
+
+```js
+sfm.setWater({ x: 13, y: 4, w: 5, h: 7 }, { depth: 'deep', colour: 'murky' })
+```
+
+#### `getWater(x, y)`
+
+The water in a cell of the floor being edited.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `x` | `integer` | required | Cell column, from 0 at the left. |
+| `y` | `integer` | required | Cell row, from 0 at the top. |
+
+Returns: { depth, color, current?, hazard?, sink? } | null (dry)
+
+```js
+sfm.getWater(14, 5)
+```
+
+#### `copyArea(area)`
+
+Copy part of the floor being edited, with the objects in it (sfm keeps its own copy; the editor's Ctrl+C is not touched).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `area` | `{ x, y, w, h } \| CellPos[]` | required | A rectangle { x, y, w, h } or a list of cells [{ x, y }, …]. |
+
+Returns: { w, h } | null: the size copied, or null when there is nothing there (sfm.lastError() says why).
+
+```js
+sfm.copyArea({ x: 2, y: 2, w: 14, h: 10 })
+```
+
+#### `pasteArea(x, y)`
+
+Paste what copyArea copied, with its top-left corner at x, y (on any floor or map).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `x` | `integer` | required | Cell column, from 0 at the left. |
+| `y` | `integer` | required | Cell row, from 0 at the top. |
+
+Returns: boolean: true when done (or already so), false when it cannot paste (nothing copied yet); sfm.lastError() says why.
+
+Links between copied switches and doors, and teleporters and their destinations, are kept.
+
+```js
+sfm.pasteArea(2, 14)
+```
+
+### Objects
+
+#### `placePlayerStart(x, y, angle?)`
+
+Put the player start (there is one per map) on an open floor cell.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `x` | `integer` | required | Cell column, from 0 at the left. |
+| `y` | `integer` | required | Cell row, from 0 at the top. |
+| `angle` | `number` | optional | Which way the player faces: 0 east, 90 south, 180 west, 270 north. |
+
+Returns: boolean: true when done (or already so), false when it cannot go there (not open floor); sfm.lastError() says why.
+
+```js
+sfm.placePlayerStart(4, 6, 0)
+```
+
+#### `placeThing(x, y, type, opts?)`
+
+Put an object on an open floor cell (one per cell: it replaces what is there).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `x` | `integer` | required | Cell column, from 0 at the left. |
+| `y` | `integer` | required | Cell row, from 0 at the top. |
+| `type` | `string` | required | The object type, e.g. 'weapon_shotgun', 'enemy_zombie', 'key_red', 'exit', 'switch' (sfm.thingTypes()). |
+| `opts` | `{ … }` | `{}` | Facing and settings. |
+| `opts.angle` | `number` | optional | Facing: 0 east, 90 south, 180 west, 270 north. Switches, buttons, signs and stations face the wall they hang on. |
+| `opts.props` | `{ … }` | optional | Its settings, e.g. { ambush: true }, { exit: true }, { art: spriteId } (a 'decoration' needs art). |
+
+Returns: string | null: its id, or null when it cannot go there (a wall, empty space, no wall to hang on); sfm.lastError() says why.
+
+Enemies face the player start unless angle is given. Wall objects (switch, button, sign, terminal, charger, medic_station…) need a wall beside the cell.
+
+```js
+const sw = sfm.placeThing(4, 3, 'switch', { angle: 270 })
+```
+
+#### `things()`
+
+The objects on the floor being edited.
+
+Returns: { id, type, x, y, angle }[] (x, y are the centre: cell + 0.5)
+
+```js
+sfm.things().filter((t) => t.type.startsWith('enemy_')).length
+```
+
+#### `thingTypes()`
+
+Everything placeThing can put down: type, name and library tab.
+
+Returns: { type, name, tab }[]
+
+```js
+sfm.thingTypes().map((t) => t.type)
+```
+
+#### `setThingProps(id, patch)`
+
+Change an object's settings. undefined removes one.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `id` | `string` | required | The object id (placeThing returned it). |
+| `patch` | `{ … }` | required | Settings: strings, numbers or booleans, e.g. { health: 200, ambush: true, hard: false }. |
+
+Returns: boolean: true when done (or already so), false when it cannot find that object on this floor; sfm.lastError() says why.
+
+Any object: easy, medium, hard, insane (false leaves it out on that difficulty). Enemies: ambush, health, damage, speed, aggression, sight, boss, name, hidden. Switch: exit.
+
+```js
+sfm.setThingProps(boss, { name: 'The Warden', boss: true })
+```
+
+#### `removeThing(id)`
+
+Remove an object from the floor being edited.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `id` | `string` | required | The object id. |
+
+Returns: boolean: true when done (or already so), false when it cannot find that object on this floor; sfm.lastError() says why.
+
+```js
+sfm.removeThing(id)
+```
+
+#### `linkSwitch(switchId, x, y)`
+
+Link (or unlink, if already linked) a door or lift cell to a switch or button.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `switchId` | `string` | required | The switch or button id. |
+| `x` | `integer` | required | Cell column, from 0 at the left. |
+| `y` | `integer` | required | Cell row, from 0 at the top. |
+
+Returns: boolean: true when done (or already so), false when it cannot link them (no such switch on this floor, or the cell is not a door or lift); sfm.lastError() says why.
+
+```js
+sfm.linkSwitch(sw, 16, 4)
+```
+
+#### `linkDoor(switchId, x, y)`
+
+The same as linkSwitch: link (or unlink) a door or lift cell to a switch or button.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `switchId` | `string` | required | The switch or button id. |
+| `x` | `integer` | required | Cell column, from 0 at the left. |
+| `y` | `integer` | required | Cell row, from 0 at the top. |
+
+Returns: boolean: true when done (or already so), false when it cannot link them; sfm.lastError() says why.
+
+```js
+sfm.linkDoor(sw, 16, 4)
+```
+
+#### `placeTeleporter(x, y, destX, destY, opts?)`
+
+A teleporter pad at x, y and where it sends the player (destX, destY), in one undo step.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `x` | `integer` | required | Cell column, from 0 at the left. |
+| `y` | `integer` | required | Cell row, from 0 at the top. |
+| `destX` | `integer` | required | Destination cell column. |
+| `destY` | `integer` | required | Destination cell row. |
+| `opts` | `{ … }` | `{}` | Where and facing. |
+| `opts.destFloor` | `string \| integer` | `this floor` | The destination floor (id or number from 0). |
+| `opts.angle` | `number` | `0` | Which way the player faces on arrival. |
+
+Returns: { teleporter, destination } | null: both ids, or null when either cannot go there (nothing is placed then; sfm.lastError() says why).
+
+```js
+sfm.placeTeleporter(3, 9, 13, 18, { angle: 180 })
+```
+
+### Game settings
+
+#### `gameSettings()`
+
+A copy of the project's game settings: difficulty, weapons, enemies, player, power-ups, hands…
+
+Returns: GameSettings
+
+```js
+sfm.gameSettings().enemies.zombie.health
+```
+
+#### `setGameSettings(patch)`
+
+Change game settings; the parts left out stay as they are. One undo step.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `patch` | `{ … }` | required | Any of: difficulty, weapons, enemies, player, powerups, hazards, hazardEnemies, hands, barrels, multiplayer, flashlight, aim (the same shape as gameSettings()). |
+
+Returns: void
+
+Unknown parts throw with the allowed names: enemies are soldier, zombie, demon, skitter, boss, alien, gunner, hound, bloater; weapons are the keys of gameSettings().weapons.
+
+```js
+sfm.setGameSettings({ enemies: { zombie: { health: 40 } }, aim: { mode: 'hold' } })
+```
+
+#### `powerUps()`
+
+Every power-up: its object type, what it does, and its settings.
+
+Returns: { id, type, name, hint, fields, settings }[]
+
+```js
+sfm.powerUps().map((p) => p.type)
+```
+
+#### `hazards()`
+
+Floors that hurt: slime, acid and lava, with their texture and damage per second.
+
+Returns: { id, name, texture, damage, … }[]
+
+```js
+sfm.hazards()
+```
+
+#### `setAllowJump(on)`
+
+The "Players can jump" setting for the whole game.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `on` | `boolean` | required | true: players can jump. |
+
+Returns: void
+
+```js
+sfm.setAllowJump(true)
+```
+
+#### `handLooks()`
+
+The looks the player's hands can have: skins, gloves, sleeves, finishes, size limits, and the current hands.
+
+Returns: { skins, gloves, sleeves, finishes, size, current }
+
+```js
+sfm.handLooks().skins.map((s) => s.id)
+```
+
+#### `setHands(patch)`
+
+The player's hands in first person. Only what is given changes.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `patch` | `{ … }` | required | The hands. |
+| `patch.skin` | `string` | optional | A skin id from handLooks().skins, or a colour '#rrggbb'. |
+| `patch.finish` | `'skin' \| 'metal' \| 'matte'` | optional | How an own colour is shaded. |
+| `patch.gloves` | `string` | optional | A glove id from handLooks().gloves. |
+| `patch.sleeve` | `string` | optional | A sleeve id from handLooks().sleeves, or '#rrggbb'. |
+| `patch.size` | `number` | optional | 60 to 140 percent. |
+| `patch.left` | `boolean` | optional | Left-handed. |
+| `patch.x` | `number` | optional | Move right on screen, −60 to 60. |
+| `patch.y` | `number` | optional | Move down on screen, −60 to 60. |
+| `patch.sway` | `number` | optional | 0 (steady) to 200 percent. |
+
+Returns: HandSettings: the hands now.
+
+```js
+sfm.setHands({ skin: 'skin7', gloves: 'tactical', sleeve: 'black' })
+```
+
+### Pictures
+
+#### `art()`
+
+The project's own pictures (textures and sprites).
+
+Returns: AssetMeta[]
+
+```js
+sfm.art().filter((a) => a.kind === 'texture').map((a) => a.id)
+```
+
+#### `addArt(name, kind, rows, category?)`
+
+Make a square pixel-art picture from rows of colours, as a texture or a sprite.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `name` | `string` | required | Its name. |
+| `kind` | `'texture' \| 'sprite'` | required | A texture for walls and floors, or a sprite for objects and looks. |
+| `rows` | `string[][]` | required | Rows of colours '#rrggbb' ('' is see-through). As many rows as columns (16 or 32 is usual). |
+| `category` | `'wall' \| 'floor' \| 'ceiling'` | optional | For a texture: which library list it shows in. |
+
+Returns: Promise<string | null>: its id.
+
+Original art only: no pictures from other games or asset sites.
+
+```js
+const id = await sfm.addArt('Moss', 'texture', rows, 'wall')
+```
+
+#### `addSheet(name, png, sheet)`
+
+Add a sprite sheet (a PNG data URL and its frames and animations) to the project.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `name` | `string` | required | Its name. |
+| `png` | `string` | required | The picture: 'data:image/png;base64,…'. |
+| `sheet` | `{ … }` | required | { frameW, frameH, animations: [{ name, frames, fps, loop }] } (docs/SPRITE_SHEETS.md). |
+
+Returns: Promise<string>: its id.
+
+```js
+const id = await sfm.addSheet('Stomper', png, { frameW: 32, frameH: 48, animations: [{ name: 'idle', frames: [0], fps: 4, loop: true }] })
+```
+
+#### `setLook(look, assetId)`
+
+Use one of your sprites (or sheets) as the look of an enemy, a weapon in hand or an object.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `look` | `string` | required | What gets the look: 'enemy_<id>', 'hand_<weapon>' or an object type (studio.looks() lists them). |
+| `assetId` | `string \| null` | required | Your sprite id, or null for the built-in look. |
+
+Returns: void
+
+```js
+sfm.setLook('enemy_zombie', id)
+```
+
+### Dialogue
+
+#### `addSpeaker(name, opts?)`
+
+Someone who speaks in dialogues: a name, a look and a voice.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `name` | `string` | required | Their name. |
+| `opts` | `{ … }` | `{}` | Look and voice. |
+| `opts.style` | `'box' \| 'radio'` | `'box'` | 'box': a dialogue box with a portrait; 'radio': an intercom voice, no face. |
+| `opts.portrait` | `string \| null` | `null` | One of your pictures, shown beside their lines. |
+| `opts.color` | `string` | `'#ffcf5a'` | The colour of their name, '#rrggbb'. |
+| `opts.speak` | `boolean` | `true` | Read their lines aloud with the device's voice. |
+| `opts.voice` | `string` | `''` | A device voice name ('': the usual one). |
+| `opts.pitch` | `number` | `1` | 0 to 2. |
+| `opts.rate` | `number` | `1` | Speed, 0.5 to 2. |
+| `opts.radio` | `boolean` | `false` | A gritty radio sound. |
+
+Returns: string: their id.
+
+```js
+const control = sfm.addSpeaker('Control', { style: 'radio', radio: true })
+```
+
+#### `speakers()`
+
+Every speaker.
+
+Returns: Speaker[]
+
+```js
+sfm.speakers().map((s) => s.name)
+```
+
+#### `addDialogue(name, opts?)`
+
+A new, empty dialogue (add lines with addLine).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `name` | `string` | required | Its name. |
+| `opts` | `{ … }` | `{}` | How it plays. |
+| `opts.pause` | `boolean` | `true` | Freeze the game while it plays. |
+| `opts.skippable` | `boolean` | `true` | Esc skips it. |
+
+Returns: string: its id.
+
+```js
+const d = sfm.addDialogue('Intercom')
+```
+
+#### `addLine(dialogueId, text, opts?)`
+
+Add a line to a dialogue.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `dialogueId` | `string` | required | The dialogue (its id or name). |
+| `text` | `string` | required | What is said. |
+| `opts` | `{ … }` | `{}` | Who says it, and what happens. |
+| `opts.speaker` | `string \| null` | optional | A speaker id or name (null: a narrator). |
+| `opts.audio` | `string \| null` | optional | One of your sounds, played instead of the device voice. |
+| `opts.voiced` | `boolean` | optional | false: never read aloud. |
+| `opts.when` | `{ … } \| null` | optional | A condition: { if: 'flag', flag } \| { if: 'no_flag', flag } \| { if: 'key', key } \| { if: 'killed', thing }. |
+| `opts.set` | `{ … } \| { flag, on }[]` | optional | Flags to turn on or off, e.g. { met_guard: true }. |
+| `opts.actions` | `{ … }[]` | optional | Event actions, e.g. [{ do: 'door', floor, x, y, open: true }]. |
+| `opts.next` | `string` | optional | 'next' (default), 'end' or a line id. |
+| `opts.after` | `string` | optional | Put it after this line id instead of at the end. |
+
+Returns: string: the line id.
+
+```js
+const ask = sfm.addLine(d, 'Want me to open it?', { speaker: control })
+```
+
+#### `setLine(dialogueId, lineId, patch)`
+
+Change a line: any of the addLine options, and text.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `dialogueId` | `string` | required | The dialogue. |
+| `lineId` | `string` | required | The line. |
+| `patch` | `{ … }` | required | What to change. |
+| `patch.text` | `string` | optional | What is said. |
+| `patch.speaker` | `string \| null` | optional | A speaker id or name. |
+| `patch.audio` | `string \| null` | optional | One of your sounds. |
+| `patch.voiced` | `boolean` | optional | false: never read aloud. |
+| `patch.when` | `{ … } \| null` | optional | A condition. |
+| `patch.set` | `{ … } \| { flag, on }[]` | optional | Flags to turn on or off. |
+| `patch.next` | `string` | optional | 'next', 'end' or a line id. |
+
+Returns: void
+
+```js
+sfm.setLine(d, ask, { next: 'end' })
+```
+
+#### `addChoice(dialogueId, lineId, text, opts?)`
+
+A choice the player can pick after a line (up to 6 per line).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `dialogueId` | `string` | required | The dialogue. |
+| `lineId` | `string` | required | The line it follows. |
+| `text` | `string` | required | The choice. |
+| `opts` | `{ … }` | `{}` | Where it leads. |
+| `opts.goto` | `string \| null` | optional | The line it leads to (add that line first). null: the dialogue ends. |
+| `opts.when` | `{ … } \| null` | optional | Show it only when this condition is met. |
+| `opts.set` | `{ … } \| { flag, on }[]` | optional | Flags to turn on or off when picked. |
+
+Returns: string: the choice id.
+
+```js
+sfm.addChoice(d, ask, 'Open it', { goto: yes })
+```
+
+#### `triggerDialogue(dialogueId, on, opts?)`
+
+Start a dialogue when something happens on the current map (makes an event).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `dialogueId` | `string` | required | The dialogue. |
+| `on` | `string \| { … }` | required | 'start' \| 'finish' \| 'all_killed' \| { enter: { x, y, w, h } } \| { use \| pickup \| kill \| read \| artifact: thingId } \| { door: { x, y } } \| { time: seconds } \| { flag: name }. |
+| `opts` | `{ … }` | `{}` | Event options. |
+| `opts.once` | `boolean` | `true` | Only the first time. |
+| `opts.name` | `string` | optional | The event's name. |
+
+Returns: string: the event id.
+
+```js
+sfm.triggerDialogue(d, { enter: { x: 12, y: 5, w: 2, h: 8 } })
+```
+
+#### `dialogues()`
+
+Every dialogue, with its lines and their choices.
+
+Returns: Dialogue[]
+
+```js
+sfm.dialogues()[0].lines.length
+```
+
+### Story (sfm.story)
+
+#### `story.addSequence(name, slides?, patch?)`
+
+A story sequence: full-screen slides with text, shown as a map intro or outro, or by an event.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `name` | `string` | required | Its name. |
+| `slides` | `{ … }[]` | `[{}]` | Slides: { title, text, subtext, image, portrait, sound, narration, seconds, fade }. |
+| `patch` | `{ … }` | `{}` | More: { advance: 'click' \| 'timed' \| 'narration', music, narration, speak, voice, rate, skippable }. |
+
+Returns: string: its id.
+
+```js
+const intro = sfm.story.addSequence('Opening', [{ title: 'Night Shift', text: 'The lights went out.' }])
+```
+
+#### `story.addDocument(name, patch?)`
+
+A document the player can read: a note, diary, letter, computer message… Show it with a document or terminal object.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `name` | `string` | required | Its name in the editor (also its title unless title is given). |
+| `patch` | `{ … }` | `{}` | { title, text (one page), pages: [{ text, image }] or ['page 1', 'page 2'], kind: 'note' \| 'journal' \| 'diary' \| 'letter' \| 'medical' \| 'research' \| 'classified' \| 'audio' \| 'newspaper' \| 'computer', style, author, date, background, audio }. |
+
+Returns: string: its id.
+
+Page text: "# " starts a heading, **bold**, *italic*, a blank line starts a paragraph.
+
+```js
+const diary = sfm.story.addDocument('Diary', { kind: 'diary', text: 'Day 14. The door will not open.' })
+sfm.placeThing(9, 8, 'document', { props: { doc: diary } })
+```
+
+#### `story.addEvent(name, trigger, actions, once?)`
+
+An event on the current map: when its trigger happens, its actions run.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `name` | `string` | required | Its name. |
+| `trigger` | `{ … } \| string` | required | { kind: 'start' \| 'enter' \| 'use' \| 'door' \| 'kill' \| 'all_killed' \| 'pickup' \| 'read' \| 'artifact' \| 'time' \| 'finish' \| 'flag', area?, thing?, door?, seconds?, flag? }, or the short forms triggerDialogue takes ('start', { enter: { x, y, w, h } }…). |
+| `actions` | `{ … }[]` | required | [{ do: 'message', text } \| { do: 'door', floor, x, y, open } \| { do: 'show' \| 'hide', thing } \| { do: 'sequence' \| 'cutscene' \| 'document' \| 'dialogue', id } \| { do: 'sound', sound } \| { do: 'music', asset } \| { do: 'light', level } \| { do: 'give', item } \| { do: 'flag', flag, on } \| { do: 'end' }] |
+| `once` | `boolean` | `true` | Only the first time. |
+
+Returns: string: its id.
+
+An area or door needs the floor id (sfm.floors()[i].id); the short forms fill it in from the floor being edited.
+
+```js
+sfm.story.addEvent('Lights out', { kind: 'enter', area: { floor, x: 15, y: 5, w: 2, h: 8 } }, [{ do: 'light', level: 5 }, { do: 'message', text: 'The lights die.' }])
+```
+
+#### `story.addCutscene(name, steps, skippable?)`
+
+A cutscene on the current map: camera moves, captions, waits and actions. Start it with an event { do: "cutscene", id }.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `name` | `string` | required | Its name. |
+| `steps` | `{ … }[]` | required | [{ do: 'camera', floor, x, y, angle, pitch, seconds } \| { do: 'wait', seconds } \| { do: 'fade', out, seconds } \| { do: 'text', text, seconds } \| { do: 'walk', thing, x, y } \| any event action] |
+| `skippable` | `boolean` | `true` | The player can skip it. |
+
+Returns: string: its id.
+
+```js
+const cut = sfm.story.addCutscene('Look back', [{ do: 'camera', floor, x: 20.5, y: 8.5, angle: 180, pitch: 0, seconds: 1 }, { do: 'text', text: 'Something moves.', seconds: 3 }])
+```
+
+#### `story.setMapStory(patch)`
+
+The story sequences shown before (intro) and after (outro) the current map.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `patch` | `{ … }` | required | What to change. |
+| `patch.intro` | `string \| null` | optional | A sequence id, or null for none. |
+| `patch.outro` | `string \| null` | optional | A sequence id, or null for none. |
+
+Returns: void
+
+```js
+sfm.story.setMapStory({ intro })
+```
+
+#### `story.addEpisode(name, levels, patch?)`
+
+An episode: maps played in order, with a title card.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `name` | `string` | required | Its name. |
+| `levels` | `string[]` | required | Map ids in play order. |
+| `patch` | `{ … }` | `{}` | More: { description, cover, titleImage, intro, ending, difficulty }. |
+
+Returns: string: its id.
+
+```js
+const ep = sfm.story.addEpisode('Episode 1', sfm.getProject().levels.map((l) => l.id), { description: 'The start.' })
+```
+
+#### `story.addCampaign(name, episodes, patch?)`
+
+A campaign: episodes played in order, with its own title screen.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `name` | `string` | required | Its name. |
+| `episodes` | `string[]` | required | Episode ids in play order. |
+| `patch` | `{ … }` | `{}` | More: { description, cover, titleImage, titleMusic, intro, ending, difficulty, carryMaps, carryEpisodes, titleCards, stats, preview, transitionMusic }. |
+
+Returns: string: its id.
+
+```js
+sfm.story.addCampaign('Relay Station', [ep], { description: 'A short story.' })
+```
+
+### Editor view
+
+#### `getView()`
+
+The map view: pixels per cell and where the map's corner is on the canvas (for tools that must click).
+
+Returns: { zoom, x, y }
+
+```js
+sfm.getView().zoom
+```
+
+#### `setView(view)`
+
+Move or zoom the map view.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `view` | `{ … }` | required | Any of zoom, x, y. |
+| `view.zoom` | `number` | optional | Pixels per cell (3 to 96). |
+| `view.x` | `number` | optional | Screen x of the map's corner. |
+| `view.y` | `number` | optional | Screen y of the map's corner. |
+
+Returns: void
+
+```js
+sfm.setView({ zoom: 24 })
+```
+
+#### `setTool(tool)`
+
+Pick the editor's tool, as clicking it in the toolbar does.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `tool` | `'select' \| 'hand' \| 'wall' \| 'floor' \| 'ceiling' \| 'erase' \| 'room' \| 'corridor' \| 'fill' \| 'door' \| 'window' \| 'stairs' \| 'start' \| 'thing' \| 'pick'` | required | The tool. |
+
+Returns: void
+
+```js
+sfm.setTool('select')
+```
+
+### Play-testing (sfm.play)
+
+#### `play.start(timeoutMs?)`
+
+Play the current map. Resolves once the game is running.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `timeoutMs` | `number` | `10000` | How long to wait. |
+
+Returns: Promise<boolean>: false if it cannot start.
+
+```js
+await sfm.play.start(); sfm.play.holdTime(true)
+```
+
+#### `play.startGame(target?, timeoutMs?)`
+
+Play the whole game from its title screen. Resolves when the title screen shows.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `target` | `string` | `'maps'` | 'maps', 'map:<id>', 'episode:<id>' or 'campaign:<id>'. |
+| `timeoutMs` | `number` | `10000` | How long to wait. |
+
+Returns: Promise<boolean>
+
+```js
+await sfm.play.startGame('campaign:' + camp)
+```
+
+#### `play.stop()`
+
+Stop playing and go back to the editor.
+
+Returns: void
+
+```js
+sfm.play.stop()
+```
+
+#### `play.restart()`
+
+Start the map again from the beginning.
+
+Returns: GameState
+
+```js
+sfm.play.restart().health
+```
+
+#### `play.setDifficulty(d, timeoutMs?)`
+
+Restart the playtest on another difficulty. Resolves once the new game is running.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `d` | `'easy' \| 'medium' \| 'hard' \| 'insane'` | required | The difficulty. |
+| `timeoutMs` | `number` | `10000` | How long to wait. |
+
+Returns: Promise<boolean>
+
+```js
+await sfm.play.setDifficulty('hard')
+```
+
+#### `play.state()`
+
+Everything about the running game: position, health, weapons, enemies, doors, lifts, water, finished…
+
+Returns: GameState | null (null: not playing)
+
+```js
+const s = sfm.play.state(); s.health; s.enemies.filter((e) => e.health > 0).length; s.finished
+```
+
+#### `play.holdTime(on?)`
+
+Stop game time running by itself, so only simulate() and fire() move it: tests give the same result on any computer.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `on` | `boolean` | `true` | false lets time run again. |
+
+Returns: void
+
+```js
+sfm.play.holdTime(true)
+```
+
+#### `play.simulate(controls, seconds)`
+
+Hold controls for some seconds of game time (runs at once), then draw a frame.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `controls` | `{ … }` | required | Held: forward, strafe, turn (−1 to 1), run, fire, aim (booleans), rise (swim up 1 / down −1). Pressed once: use, jump, reload, weapon (an id), cycle (1 or −1), lookX, lookY. |
+| `seconds` | `number` | required | How long. |
+
+Returns: GameState
+
+```js
+sfm.play.simulate({ forward: 1, run: true }, 1.5)
+```
+
+#### `play.face(angle, pitch?)`
+
+Turn to face a compass angle.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `angle` | `number` | required | 0 east, 90 south, 180 west, 270 north. |
+| `pitch` | `number` | `0` | Look up (+) or down (−). |
+
+Returns: GameState
+
+```js
+sfm.play.face(0)
+```
+
+#### `play.teleport(x, y, floor?)`
+
+Move the player (map units: the centre of cell 3, 4 is 3.5, 4.5).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `x` | `number` | required | Map x. |
+| `y` | `number` | required | Map y. |
+| `floor` | `integer` | `0` | The floor's number from 0. |
+
+Returns: GameState
+
+```js
+sfm.play.teleport(9.5, 6.5)
+```
+
+#### `play.use(seconds?)`
+
+Press E once (doors, switches, buttons, people) and let time pass.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `seconds` | `number` | `0.05` | How long to let pass. |
+
+Returns: GameState
+
+```js
+sfm.play.use(1)
+```
+
+#### `play.fire(seconds?, controls?)`
+
+Hold fire for some seconds (with any other controls), then draw a frame.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `seconds` | `number` | `0.05` | How long. |
+| `controls` | `{ … }` | `{}` | Other controls held at the same time. |
+
+Returns: GameState
+
+```js
+sfm.play.fire(0.5)
+```
+
+#### `play.drawAndRelease(seconds, controls?)`
+
+Draw a bow for some seconds, then let go (it shoots). Other weapons just fire for that long.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `seconds` | `number` | required | How long to draw. |
+| `controls` | `{ … }` | `{}` | Other controls held at the same time. |
+
+Returns: GameState
+
+```js
+sfm.play.drawAndRelease(1.2)
+```
+
+#### `play.slot(n)`
+
+Press a number key: 1 to 9, or 10 for 0. Pressing it again picks the next weapon in that slot.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `n` | `integer` | required | 1 to 10. |
+
+Returns: GameState
+
+```js
+sfm.play.slot(3)
+```
+
+#### `play.flashlight()`
+
+Turn the flashlight on or off (like F). Does nothing when the game has no flashlight.
+
+Returns: GameState
+
+```js
+sfm.play.flashlight().torch.on
+```
+
+#### `play.give(weapon)`
+
+Give the player a weapon (a test helper).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `weapon` | `string` | required | A weapon id: a key of gameSettings().weapons, e.g. 'shotgun'. |
+
+Returns: GameState
+
+```js
+sfm.play.give('shotgun')
+```
+
+#### `play.setCondition(health, armor?)`
+
+Set the player's health (and armor).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `health` | `number` | required | Health. |
+| `armor` | `number` | optional | Armor. |
+
+Returns: GameState
+
+```js
+sfm.play.setCondition(100, 50)
+```
+
+#### `play.damage(amount)`
+
+Hurt the player.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `amount` | `number` | required | How much. |
+
+Returns: GameState
+
+```js
+sfm.play.damage(30)
+```
+
+#### `play.setReserve(ammo, n)`
+
+Set how much spare ammunition of one kind the player has.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `ammo` | `'bullets' \| 'shells' \| 'rockets' \| 'heavy' \| 'grenades' \| 'cells' \| 'arrows' \| 'bolts'` | required | The kind. |
+| `n` | `number` | required | How many. |
+
+Returns: GameState
+
+```js
+sfm.play.setReserve('shells', 20)
+```
+
+#### `play.wakeAll()`
+
+Every enemy notices the player at once.
+
+Returns: GameState
+
+```js
+sfm.play.wakeAll()
+```
+
+#### `play.moveEnemy(id, x, y, floor?)`
+
+Move an enemy (map units).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `id` | `string` | required | The enemy id (play.state().enemies[i].id). |
+| `x` | `number` | required | Map x. |
+| `y` | `number` | required | Map y. |
+| `floor` | `integer` | `0` | Floor number from 0. |
+
+Returns: GameState
+
+```js
+sfm.play.moveEnemy(sfm.play.state().enemies[0].id, 8.5, 6.5)
+```
+
+#### `play.navDistance(x, y, z?)`
+
+How many steps an enemy at x, y, z would walk to reach the player (−1: no way there).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `x` | `number` | required | Map x. |
+| `y` | `number` | required | Map y. |
+| `z` | `number` | `0` | Height. |
+
+Returns: number
+
+```js
+sfm.play.navDistance(20.5, 8.5)
+```
+
+#### `play.automap()`
+
+What the automap (Tab) shows: the player's floor, seen cells, doors, lifts, exits, teleporters.
+
+Returns: { floor, seen: number[], … }
+
+```js
+sfm.play.automap().seen.length
+```
+
+#### `play.quickSave()`
+
+Quick save (like F5).
+
+Returns: boolean: false when it cannot save now (dead, finished, in a cutscene).
+
+```js
+sfm.play.quickSave()
+```
+
+#### `play.quickLoad()`
+
+Go back to the last quick save (like F9).
+
+Returns: GameState | null (null: no quick save)
+
+```js
+sfm.play.quickLoad()
+```
+
+#### `play.playCutscene(id)`
+
+Play one of the map's cutscenes now.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `id` | `string` | required | The cutscene id. |
+
+Returns: boolean
+
+```js
+sfm.play.playCutscene(cut)
+```
+
+#### `play.skipCutscene()`
+
+Skip the cutscene playing now (like Esc).
+
+Returns: void
+
+```js
+sfm.play.skipCutscene()
+```
+
+#### `play.dialogue()`
+
+The dialogue line on screen, with its speaker and choices.
+
+Returns: { id, name, line, speaker, choices, holds } | null
+
+```js
+sfm.play.dialogue()?.line.text
+```
+
+#### `play.talk(dialogueId)`
+
+Start a dialogue now.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `dialogueId` | `string` | required | The dialogue. |
+
+Returns: boolean
+
+```js
+sfm.play.talk(d)
+```
+
+#### `play.dialogueNext()`
+
+Go on to the next line (as Space does).
+
+Returns: void
+
+```js
+sfm.play.dialogueNext()
+```
+
+#### `play.choose(i)`
+
+Pick a choice of the line on screen.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `i` | `integer` | required | The choice, from 0. |
+
+Returns: boolean
+
+```js
+sfm.play.choose(0)
+```
+
+#### `play.said()`
+
+The dialogue lines said on this map, in order.
+
+Returns: { … }[]
+
+```js
+sfm.play.said().length
+```
+
+#### `play.voices()`
+
+What was read aloud or played as voices so far.
+
+Returns: { kind, text, voice, pitch, rate, radio }[]
+
+```js
+sfm.play.voices()
+```
+
+#### `play.match()`
+
+A multiplayer game: the mode, the match (scores, clock, wave) and everyone in it.
+
+Returns: { mode, fighters, … } | null
+
+```js
+sfm.play.match()
+```
+
+#### `play.respawn()`
+
+Come back after dying in a multiplayer game (when the wait is over).
+
+Returns: boolean
+
+```js
+sfm.play.respawn()
+```
+
+#### `play.setRain(on)`
+
+Turn rain on or off in the running game (not the map setting: see setEnvironment).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `on` | `boolean` | required | Rain or not. |
+
+Returns: void
+
+```js
+sfm.play.setRain(true)
+```
+
+#### `play.setPreset(preset)`
+
+The picture style of the running game.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `preset` | `'dos' \| 'enhanced' \| 'hires'` | required | The style. |
+
+Returns: void
+
+```js
+sfm.play.setPreset('dos')
+```
+
+#### `play.addSprite(x, y, floor?)`
+
+Put a test sprite in the running game (for picture tests).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `x` | `number` | required | Map x. |
+| `y` | `number` | required | Map y. |
+| `floor` | `integer` | `0` | Floor number from 0. |
+
+Returns: void
+
+```js
+sfm.play.addSprite(8.5, 6.5)
+```
+
+#### `play.sample()`
+
+Brightness and coverage of the last picture drawn (for picture tests).
+
+Returns: { … }
+
+```js
+sfm.play.sample()
+```
+
+### Title screens (sfm.shell)
+
+#### `shell.screen()`
+
+What the game's own screens show while playing from the title screen.
+
+Returns: 'title' | 'sequence' | 'card' | 'play' | 'episode-done' | 'the-end' | null
+
+```js
+sfm.shell.screen()
+```
+
+#### `shell.skipStory()`
+
+Close a story screen, document or artifact view (as if the player clicked on).
+
+Returns: boolean
+
+```js
+sfm.shell.skipStory()
+```
+
+#### `shell.position()`
+
+Where in the game the player is: episode and map.
+
+Returns: { episode, level, levelId } | null
+
+```js
+sfm.shell.position()
+```
+
+#### `shell.journal()`
+
+The documents read so far.
+
+Returns: string[]
+
+```js
+sfm.shell.journal()
+```
+
+<!-- reference:end -->

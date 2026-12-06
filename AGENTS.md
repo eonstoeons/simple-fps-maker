@@ -17,6 +17,7 @@ npm run map:example -- "My Map.sfm"    # a worked example: build, check, play-te
 Drive the app through `window.sfm` (the automation API). Don't write project JSON
 by hand. Hand the owner a `.sfm` backup file made by `sfm.backupFile()`; they
 open it with Open → Import. Put map scripts in `tools/` or `maps/`, not `src/`.
+Working for the owner on their map, by file (`npm run sfm -- run <script>`) or live in their open editor: read [docs/AI_GUIDE.md](docs/AI_GUIDE.md).
 
 ## Rules
 

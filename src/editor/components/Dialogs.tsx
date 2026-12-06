@@ -20,6 +20,7 @@ import { DialogueDialog, SpeakerDialog } from './DialogueDialogs';
 import { CampaignDialog, EpisodeDialog } from './CampaignDialogs';
 import { ExportDialog } from './ExportDialog';
 import { ImportPartsDialog } from './ImportPartsDialog';
+import { CommandPalette } from './CommandPalette';
 
 export function Modal({
   title,
@@ -118,7 +119,9 @@ export function DialogHost() {
     case 'new-map':
       return <NewMapDialog />;
     case 'settings':
-      return <SettingsDialog />;
+      return <SettingsDialog tab={d.tab} />;
+    case 'commands':
+      return <CommandPalette />;
     case 'resize-map':
       return <ResizeDialog />;
     case 'confirm':
@@ -286,22 +289,28 @@ function PromptDialog(d: { title: string; label: string; value: string; confirmL
 function TemplatePicker({ value, onChange }: { value: TemplateId; onChange: (t: TemplateId) => void }) {
   const thumbs = useRef(new Map<TemplateId, string>());
   for (const t of TEMPLATES) if (!thumbs.current.has(t.id)) thumbs.current.set(t.id, drawThumbnail(buildTemplateLevel(t.id), textureCache(), 192, 112) ?? '');
+  const card = (t: (typeof TEMPLATES)[number]) => (
+    <button
+      key={t.id}
+      role="radio"
+      aria-checked={value === t.id}
+      className={`template-card${value === t.id ? ' on' : ''}`}
+      onClick={() => onChange(t.id)}
+      data-testid={`template-${t.id}`}
+    >
+      <img src={thumbs.current.get(t.id)} alt="" />
+      <span className="template-name">{t.name}</span>
+      <span className="template-desc">{t.description}</span>
+    </button>
+  );
   return (
-    <div className="template-grid" role="radiogroup">
-      {TEMPLATES.map((t) => (
-        <button
-          key={t.id}
-          role="radio"
-          aria-checked={value === t.id}
-          className={`template-card${value === t.id ? ' on' : ''}`}
-          onClick={() => onChange(t.id)}
-          data-testid={`template-${t.id}`}
-        >
-          <img src={thumbs.current.get(t.id)} alt="" />
-          <span className="template-name">{t.name}</span>
-          <span className="template-desc">{t.description}</span>
-        </button>
-      ))}
+    <div role="radiogroup" aria-label="Start from">
+      <div className="template-grid four">{TEMPLATES.filter((t) => t.group === 'start').map(card)}</div>
+      <h4 className="template-group" data-testid="template-games">
+        Or start from a small game, ready to play
+      </h4>
+      <p className="muted template-group-note">Three rooms, enemies, weapons, a key and an exit, in a style. Play it at once, then change anything.</p>
+      <div className="template-grid">{TEMPLATES.filter((t) => t.group === 'game').map(card)}</div>
     </div>
   );
 }
@@ -482,15 +491,17 @@ const SHORTCUTS: [string, string][] = [
   ['Mouse wheel', 'Zoom'],
   ['Space + drag, or middle mouse', 'Move the view'],
   ['Arrow keys', 'Move the view'],
-  ['+ / − / 0', 'Zoom in / zoom out / fit the map'],
+  ['+ / − / 0', "Zoom in / zoom out / fit what's drawn (0 again: the whole map)"],
+  ['Ctrl+K', 'Find a command: type what you want to do'],
+  ['?', 'This list of keys'],
   ['Shift+G / Shift+H / Shift+C', 'Grid / heights / ceiling view'],
   ['Right-click', 'Menu for the cell under the mouse'],
   ['Double-click', 'Select a whole room (Select tool)'],
 ];
 
-function SettingsDialog() {
+function SettingsDialog({ tab: first }: { tab?: 'editor' | 'keys' }) {
   const settings = useEditor((s) => s.settings);
-  const [tab, setTab] = useState<'editor' | 'keys'>('editor');
+  const [tab, setTab] = useState<'editor' | 'keys'>(first ?? 'editor');
   return (
     <Modal
       title="Settings"
@@ -513,6 +524,22 @@ function SettingsDialog() {
       />
       {tab === 'editor' ? (
         <div className="settings-list">
+          <div className="field">
+            <span className="field-label">Show</span>
+            <Segmented
+              value={settings.basics ? 'basics' : 'all'}
+              testId="settings-basics"
+              options={[
+                { value: 'basics', label: 'Just the basics' },
+                { value: 'all', label: 'Everything' },
+              ]}
+              onChange={(v) => store.updateSettings({ basics: v === 'basics' })}
+            />
+          </div>
+          <p className="muted indent">
+            Just the basics hides what a first game rarely needs: the Episodes and Multiplayer tabs, the Debug panel, and the Aiming, Sounds, Looks, Phone
+            controls and Multiplayer settings. Nothing in your game changes, and you can switch back any time.
+          </p>
           <Toggle
             checked={settings.autosave}
             onChange={(autosave) => store.updateSettings({ autosave })}

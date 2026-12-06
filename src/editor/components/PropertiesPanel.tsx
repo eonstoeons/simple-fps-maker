@@ -599,7 +599,7 @@ function LevelProps({ level, floor }: { level: Level; floor: Floor }) {
         <Field plain label="Rain" hint="Rain falls wherever the ceiling is open to the sky. Players can still turn it off in the game's pause menu.">
           <Toggle checked={env.rain} onChange={(rain) => store.setEnvironment({ rain })} label={env.rain ? 'On' : 'Off'} testId="prop-rain" />
         </Field>
-        <Field label="Music" hint="One of your sounds, played over and over while this map is played. Import sounds in the Asset Library.">
+        <Field label="Music" hint="One of your sounds, played over and over while this map is played. Import sounds in My files.">
           <div className="music-pick">
             <select
               className="select"

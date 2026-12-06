@@ -14,8 +14,7 @@ function fingers(cdp: CDPSession) {
   return {
     async drag(from: Pt, to: Pt, steps = 8) {
       await send('touchStart', [from]);
-      for (let i = 1; i <= steps; i++)
-        await send('touchMove', [{ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps }]);
+      for (let i = 1; i <= steps; i++) await send('touchMove', [{ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps }]);
       await send('touchEnd', []);
     },
     async pinch(center: Pt, from: number, to: number, steps = 8) {
@@ -73,9 +72,12 @@ test('the editor works on a phone: panels slide over the map, touch drawing, pin
   await expect(page.locator('.side-panel')).toBeHidden();
 
   // Draw a room with one finger on an empty part of Floor 2.
-  await page.getByTestId('floor-1').tap(); // floor-N is the map's floor number N, counted from the bottom
+  // On a phone the floors fold into one chip in the map's corner; it opens a menu of floors.
+  await page.getByTestId('floor-chip').tap();
+  await page.getByRole('menuitem', { name: /Floor 2/ }).tap();
+  await expect(page.getByTestId('floor-chip')).toContainText('2');
   await page.locator('[data-tool="room"]').tap();
-  // Keep the drawing clear of the floor buttons in the map's top-left corner.
+  // Keep the drawing clear of the floor chip in the map's top-left corner.
   await page.evaluate(() => window.sfm.setView({ zoom: 12, x: 40, y: 150 }));
   const cdp = await page.context().newCDPSession(page);
   const touch = fingers(cdp);

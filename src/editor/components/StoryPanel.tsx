@@ -1,7 +1,7 @@
 /**
- * Story tab, under the story objects: this map's introduction, ending,
- * events and cutscenes, and the project's dialogues, speakers, story
- * sequences and documents.
+ * Story tab: this map's events, the project's dialogues, the story objects
+ * to place, then this map's introduction, ending and cutscenes, and the
+ * project's speakers, story sequences and documents.
  */
 import { BookOpen, Clapperboard, Copy, Film, MessagesSquare, Plus, Radio, Trash2, UserRound, Zap } from 'lucide-react';
 import { newDialogue, newLine, newSpeaker } from '../../project/dialogue';
@@ -68,7 +68,8 @@ function StoryList({
   );
 }
 
-export function StoryPanel() {
+/** The Story tab: events and dialogues first, then `objects` (the story objects to place), then the rest. */
+export function StoryPanel({ objects }: { objects?: ReactNode }) {
   const project = useEditor((s) => s.project);
   const level = useEditor((s) => s.project?.levels.find((l) => l.id === s.levelId));
   if (!project || !level) return null;
@@ -76,24 +77,6 @@ export function StoryPanel() {
   const story = project.story;
   return (
     <div className="story-panel">
-      <section className="story-list">
-        <h3 className="sub-head">
-          <Film size={14} /> This map: before and after
-        </h3>
-        <label className="field stacked">
-          <span className="field-label">Story before the map</span>
-          <SequencePick
-            value={ls.intro}
-            testId="story-map-intro"
-            onChange={(v) => store.editLevelStory('Change map introduction', (s) => ({ ...s, intro: v }))}
-          />
-        </label>
-        <label className="field stacked">
-          <span className="field-label">Story when it is finished</span>
-          <SequencePick value={ls.outro} testId="story-map-outro" onChange={(v) => store.editLevelStory('Change map ending', (s) => ({ ...s, outro: v }))} />
-        </label>
-      </section>
-
       <StoryList
         title="Events on this map"
         icon={<Zap size={14} />}
@@ -135,50 +118,6 @@ export function StoryPanel() {
             }));
         }}
         onDelete={(id) => store.editLevelStory('Delete event', (s) => ({ ...s, events: s.events.filter((e) => e.id !== id) }))}
-      />
-
-      <StoryList
-        title="Cutscenes on this map"
-        icon={<Clapperboard size={14} />}
-        testId="story-cutscenes"
-        empty="A cutscene moves the camera through the map and makes things happen while the player watches. Start one from an event."
-        items={ls.cutscenes.map((c) => ({ id: c.id, name: c.name, note: `${c.steps.length} step${c.steps.length === 1 ? '' : 's'}` }))}
-        newLabel="New cutscene"
-        onOpen={(id) => store.openDialog({ kind: 'story-cutscene', id })}
-        onNew={() => {
-          const c = newCutscene(
-            uniqueName(
-              'Cutscene',
-              ls.cutscenes.map((x) => x.name),
-            ),
-          );
-          if (store.editLevelStory('New cutscene', (s) => ({ ...s, cutscenes: [...s.cutscenes, c] }))) store.openDialog({ kind: 'story-cutscene', id: c.id });
-        }}
-        onCopy={(id) => {
-          const src = ls.cutscenes.find((c) => c.id === id);
-          if (src)
-            store.editLevelStory('Copy cutscene', (s) => ({
-              ...s,
-              cutscenes: [
-                ...s.cutscenes,
-                {
-                  ...structuredClone(src),
-                  id: makeId('cut'),
-                  name: uniqueName(
-                    src.name,
-                    s.cutscenes.map((c) => c.name),
-                  ),
-                },
-              ],
-            }));
-        }}
-        onDelete={(id) =>
-          store.editLevelStory('Delete cutscene', (s) => ({
-            ...s,
-            cutscenes: s.cutscenes.filter((c) => c.id !== id),
-            events: s.events.map((e) => ({ ...e, actions: e.actions.filter((a) => !(a.do === 'cutscene' && a.id === id)) })),
-          }))
-        }
       />
 
       <StoryList
@@ -231,6 +170,70 @@ export function StoryPanel() {
           }));
         }}
         onDelete={(id) => store.editStory('Delete dialogue', (s) => ({ ...s, dialogues: s.dialogues.filter((d) => d.id !== id) }))}
+      />
+
+      {objects}
+
+      <section className="story-list">
+        <h3 className="sub-head">
+          <Film size={14} /> This map: before and after
+        </h3>
+        <label className="field stacked">
+          <span className="field-label">Story before the map</span>
+          <SequencePick
+            value={ls.intro}
+            testId="story-map-intro"
+            onChange={(v) => store.editLevelStory('Change map introduction', (s) => ({ ...s, intro: v }))}
+          />
+        </label>
+        <label className="field stacked">
+          <span className="field-label">Story when it is finished</span>
+          <SequencePick value={ls.outro} testId="story-map-outro" onChange={(v) => store.editLevelStory('Change map ending', (s) => ({ ...s, outro: v }))} />
+        </label>
+      </section>
+
+      <StoryList
+        title="Cutscenes on this map"
+        icon={<Clapperboard size={14} />}
+        testId="story-cutscenes"
+        empty="A cutscene moves the camera through the map and makes things happen while the player watches. Start one from an event."
+        items={ls.cutscenes.map((c) => ({ id: c.id, name: c.name, note: `${c.steps.length} step${c.steps.length === 1 ? '' : 's'}` }))}
+        newLabel="New cutscene"
+        onOpen={(id) => store.openDialog({ kind: 'story-cutscene', id })}
+        onNew={() => {
+          const c = newCutscene(
+            uniqueName(
+              'Cutscene',
+              ls.cutscenes.map((x) => x.name),
+            ),
+          );
+          if (store.editLevelStory('New cutscene', (s) => ({ ...s, cutscenes: [...s.cutscenes, c] }))) store.openDialog({ kind: 'story-cutscene', id: c.id });
+        }}
+        onCopy={(id) => {
+          const src = ls.cutscenes.find((c) => c.id === id);
+          if (src)
+            store.editLevelStory('Copy cutscene', (s) => ({
+              ...s,
+              cutscenes: [
+                ...s.cutscenes,
+                {
+                  ...structuredClone(src),
+                  id: makeId('cut'),
+                  name: uniqueName(
+                    src.name,
+                    s.cutscenes.map((c) => c.name),
+                  ),
+                },
+              ],
+            }));
+        }}
+        onDelete={(id) =>
+          store.editLevelStory('Delete cutscene', (s) => ({
+            ...s,
+            cutscenes: s.cutscenes.filter((c) => c.id !== id),
+            events: s.events.map((e) => ({ ...e, actions: e.actions.filter((a) => !(a.do === 'cutscene' && a.id === id)) })),
+          }))
+        }
       />
 
       <StoryList

@@ -3,23 +3,15 @@
  * campaign) and for which system, check it, and download it.
  */
 import { AlertTriangle, CircleCheck, Download, KeyRound, MonitorPlay, OctagonX, Package } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { parseTarget, targetKey } from '../../project/campaign';
-import {
-  PLATFORMS,
-  defaultPackageId,
-  exportProblems,
-  packageIdProblem,
-  forGame,
-  type ExportPlatform,
-  type ExportSettings,
-} from '../../project/exporting';
+import { PLATFORMS, defaultPackageId, exportProblems, packageIdProblem, forGame, type ExportPlatform, type ExportSettings } from '../../project/exporting';
 import { buildPackage } from '../../project/package';
 import { buildAndroidProject } from '../../export/android';
 import { buildApk, type IconMaker } from '../../export/apk/apk';
 import { createSigningKey } from '../../export/apk/apksign';
 import { loadShell } from '../../export/apk/shell';
-import { buildGameHtml } from '../../export/game';
+import { appHtml, buildGameHtml } from '../../export/game';
 import { buildLinuxSh, buildMacZip, buildWindowsExe, safeFileName } from '../../export/desktop';
 import { encodePng, makeCanvas, ctx2d } from '../art';
 import { levelProblems } from '../problems';
@@ -64,12 +56,37 @@ function apkIcon(id: string | null): IconMaker | undefined {
 
 type AndroidKind = 'apk' | 'studio';
 
+/** About how big an exported web page will be: the game itself plus the project's own pictures and sounds (written as text, a third bigger). */
+function useGameSize(): number | null {
+  const projectId = useEditor((s) => s.project?.id);
+  const assets = useEditor((s) => s.project?.assets.length ?? 0);
+  const [size, setSize] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const [html, files] = await Promise.all([appHtml(), store.projectFiles()]);
+        let own = 0;
+        for (const f of files.values()) own += f.length;
+        if (live) setSize(html.length + Math.ceil((own * 4) / 3) + 4096);
+      } catch {
+        if (live) setSize(null); // a copy that cannot export says so when exporting
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [projectId, assets]);
+  return size;
+}
+
 export function ExportDialog() {
   const project = useEditor((s) => s.project);
   const [platform, setPlatform] = useState<ExportPlatform>('html');
   const [androidKind, setAndroidKind] = useState<AndroidKind>('apk');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const size = useGameSize();
   if (!project) return null;
   const ex = project.settings.export;
   const target = parseTarget(ex.play);
@@ -346,6 +363,12 @@ export function ExportDialog() {
           ))}
         </ul>
         {errors.length > 0 && <p className="panel-note warn">Fix the problems marked in red to export.</p>}
+        {size !== null && (
+          <p className="muted" data-testid="export-size">
+            The game file will be about {formatBytes(size)}
+            {platform === 'html' ? '' : ' before packing for this system'}.
+          </p>
+        )}
         {done && (
           <p className="panel-note" data-testid="export-done">
             <Package size={13} /> {done}

@@ -165,6 +165,7 @@ Start with [ARCHITECTURE.md](ARCHITECTURE.md) for how the code fits together, th
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Modules, data model, floors and the space model, the game, storage, automation API, plans for Android and online play |
 | [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) | The phases, their status and what each one delivers |
 | [docs/MAP_SCRIPTING.md](docs/MAP_SCRIPTING.md) | Building maps with a script or a coding agent (`window.sfm`) |
+| [docs/AI_GUIDE.md](docs/AI_GUIDE.md) | Building with an AI helper: a `.sfm` file it makes (`npm run sfm`), or live in your open editor, with copy-paste prompts |
 | [docs/SFM_API.md](docs/SFM_API.md) | The `window.sfm` reference: dialogue scenes by script (`addSpeaker`, `addDialogue`, `addLine`, `addChoice`, `triggerDialogue`) and water (`setWater`, `getWater`) |
 | [docs/STUDIO_API.md](docs/STUDIO_API.md) | Drawing animated sprites with a script (`window.studio`) |
 | [docs/SPRITE_SHEETS.md](docs/SPRITE_SHEETS.md) | The exact sprite sheet format: the picture and its description |

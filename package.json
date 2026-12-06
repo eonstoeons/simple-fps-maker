@@ -23,6 +23,7 @@
     "map:example": "node tools/scripted-map.mjs",
     "map:dialogue": "node tools/dialogue-demo.mjs",
     "map:water": "node tools/water-demo.mjs",
+    "sfm": "node tools/sfm.mjs",
     "catalog": "node tools/asset-catalog.mjs",
     "manual:shots": "node tools/manual-shots.mjs",
     "manual:html": "node tools/manual-html.mjs",

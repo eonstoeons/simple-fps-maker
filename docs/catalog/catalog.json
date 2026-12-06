@@ -2845,7 +2845,7 @@
     {"cat":"Audio and music","sub":"Enemies and wildlife","name":"Demon attack","src":["M12.3"],"kind":"n/a","covers":["sound:demon_attack"]},
     {"cat":"Audio and music","sub":"Enemies and wildlife","name":"Spider movement","src":["M12.3"],"kind":"n/a"},
     {"cat":"Audio and music","sub":"Enemies and wildlife","name":"Spider attack","src":["M12.3"],"kind":"n/a","partly":["sound:skitter_attack"],"notes":"The Skitter is not a spider."},
-    {"cat":"Audio and music","sub":"Enemies and wildlife","name":"Alien vocalization","src":["M12.3"],"kind":"n/a","covers":["sound:alien_sight"],"partly":["sound:alien_idle"],"notes":"The stalker cries out when it sees you. Its idle growl slot has no built-in sound (silent unless the creator adds one)."},
+    {"cat":"Audio and music","sub":"Enemies and wildlife","name":"Alien vocalization","src":["M12.3"],"kind":"n/a","covers":["sound:alien_sight","sound:alien_idle"],"notes":"The stalker cries out when it sees you and chirps now and then."},
     {"cat":"Audio and music","sub":"Enemies and wildlife","name":"Alien movement","src":["M12.3"],"kind":"n/a"},
     {"cat":"Audio and music","sub":"Enemies and wildlife","name":"Alien attack","src":["M12.3"],"kind":"n/a","covers":["sound:alien_attack"]},
     {"cat":"Audio and music","sub":"Enemies and wildlife","name":"Mutant breathing","src":["M12.3"],"kind":"n/a"},

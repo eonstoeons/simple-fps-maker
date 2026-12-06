@@ -1,12 +1,13 @@
-import { FilePlus, FolderOpen, Package, Play, Redo2, Save, Settings, Undo2, FileArchive } from 'lucide-react';
+import { FilePlus, FolderOpen, Package, Play, Redo2, Save, Search, Settings, Undo2, FileArchive } from 'lucide-react';
 import { store, useEditor } from '../store';
 import { LogoMark } from './icons';
 
-function savedLabel(dirty: boolean, saving: boolean, autosavedAt: number | null): { text: string; tone: string } {
-  if (saving) return { text: 'Saving…', tone: 'busy' };
-  if (!dirty) return { text: 'All changes saved', tone: 'ok' };
-  if (autosavedAt) return { text: 'Unsaved · recovery copy kept', tone: 'warn' };
-  return { text: 'Unsaved changes', tone: 'warn' };
+function savedLabel(dirty: boolean, saving: boolean, autosavedAt: number | null): { text: string; tone: string; tip: string } {
+  if (saving) return { text: 'Saving…', tone: 'busy', tip: 'Saving the project.' };
+  if (!dirty) return { text: 'All changes saved', tone: 'ok', tip: 'Everything is saved in this browser.' };
+  const tip = 'Not saved yet: press Save (Ctrl+S). Until then a recovery copy of your changes is kept, so closing the browser loses nothing.';
+  if (autosavedAt) return { text: 'Unsaved · recovery copy kept', tone: 'warn', tip };
+  return { text: 'Unsaved changes', tone: 'warn', tip };
 }
 
 export function Toolbar() {
@@ -117,13 +118,22 @@ export function Toolbar() {
           >
             {project.name}
           </button>
-          <span className={`tb-status ${status.tone}`} data-testid="save-status">
+          <span className={`tb-status ${status.tone}`} data-testid="save-status" data-tip={status.tip}>
             <i />
             {status.text}
           </span>
         </div>
       )}
 
+      <button
+        className="tb-btn icon"
+        data-testid="open-commands"
+        data-tip="Find a command: type what you want to do"
+        data-key="Ctrl+K"
+        onClick={() => store.openDialog({ kind: 'commands' })}
+      >
+        <Search size={17} />
+      </button>
       <button
         className="tb-btn icon"
         data-testid="open-settings"

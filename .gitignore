@@ -15,3 +15,6 @@ docs/OWNER_NOTES.md
 
 # Claude Code worktrees and local settings
 .claude/
+
+# Helper agents: their own builds and test output
+.agents/

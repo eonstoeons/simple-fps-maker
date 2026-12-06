@@ -44,6 +44,8 @@ Simple FPS Maker is one file: **Simple FPS Maker.html**. Double-click it and it 
 ![The home screen](docs/manual/images/home.jpg)
 
 - **New project** makes a project from a template.
+- **Start from a game, ready to play:** one click on Horror, Classic, Military, Sci-fi, Fantasy or Survival makes a small finished game in that style (see [A new project](#a-new-project)). Press **Play** to try it, then change anything.
+- **Make it with AI (optional)** explains how an AI assistant that can drive a web browser (Claude Code, Codex and the like) can build with you through the same commands as the editor, with a prompt to copy. The app itself never calls an AI and never sends your work anywhere.
 - **Import project** opens a backup file (`.sfm`), or any game exported from Simple FPS Maker (`.html`, `.exe`, `.sh`, the Mac or Android `.zip`) as a project you can edit.
 - Each project card can be opened, backed up or deleted.
 
@@ -53,6 +55,8 @@ Simple FPS Maker is one file: **Simple FPS Maker.html**. Double-click it and it 
 
 Give it a name and choose a template: an empty map, one starter room, two rooms with a corridor, or a courtyard house with stairs and two floors. You can change everything afterwards.
 
+Or start from a **small game, ready to play**, in a style: **Horror** (an abandoned hospital), **Classic shooter** (a demon base over lava), **Military** (a bunker), **Sci-fi** (a research station), **Fantasy** (an old keep with an open courtyard) or **Survival** (a frozen outpost at night). Each has three rooms, enemies, weapons, supplies, a red key and a locked door, and an exit, with lighting, sky, flashlight and the player's hands to match. Press **Play** to try it at once, then change anything.
+
 ---
 
 ## 2. The editor at a glance
@@ -60,15 +64,17 @@ Give it a name and choose a template: an empty map, one starter room, two rooms 
 ![The editor](docs/manual/images/editor.jpg)
 
 - **Top bar:** New, Open, Save, Backup, Undo and Redo, **Play** and **Export**. The project's name and its save state are on the right.
-- **Left rail:** the library tabs: Maps, Textures, Floors, Ceilings, Enemies, Weapons, Objects, Decorations, **Story**, **Episodes & campaigns**, and the Asset Library.
+- **Left rail:** the library tabs: Maps, Textures, Floors, Ceilings, Enemies, Weapons, Objects, Decorations, **Story**, **Episodes & campaigns**, and **My files**. Each icon has a short label under it.
 - **Tool strip:** the map tools (see below).
 - **The map** in the middle, with **scroll bars** along its bottom and right side. Scroll the mouse wheel to zoom. See [Moving around the map](#moving-around-the-map).
 - **Right panel:** the properties of whatever is selected. With nothing selected it shows the map's settings: size, sky, rain, music, fog, darkness, the game title, and the button for **Game settings**.
 - **Bottom panel:** **Problems** (things that would stop the map working), Activity, Project and Debug.
+- **Just the basics:** new to it? **Settings** (the cog at the top right) → **Show: Just the basics** hides what a first game rarely needs (the Episodes and Multiplayer tabs, the Debug panel, and the Aiming, Sounds, Looks, Phone controls and Multiplayer settings). **Everything** brings them back. It changes nothing in your game.
+- **Find a command:** press **Ctrl+K** (or the magnifier at the top right) and type what you want to do.
 
 ![The top bar](docs/manual/images/toolbar.jpg)
 
-Everything you do can be undone with **Ctrl+Z** and redone with **Ctrl+Y**. The project saves itself as you work; **Ctrl+S** saves at once.
+Everything you do can be undone with **Ctrl+Z** and redone with **Ctrl+Y**. Press **Save** (or **Ctrl+S**) to save the project. Until you do, the top bar says **Unsaved** and a recovery copy of your changes is kept: if the browser closes or crashes, the app offers to bring them back next time.
 
 ---
 
@@ -80,16 +86,16 @@ Everything you do can be undone with **Ctrl+Z** and redone with **Ctrl+Y**. The 
 | --- | --- | --- |
 | Select | V | Click or drag to select. Double-click a room to select all of it. Drag objects to move them. |
 | Grab | M | Drag the map to move around it. It never changes the map. |
-| Room | R | Drag a rectangle to build a room with walls. Rooms that overlap join together. |
+| Room | R | Drag a rectangle to build a room with walls. Rooms that overlap join together. Choose a **Style** in the options bar (Office, Laboratory, Hospital ward, Morgue, Storage room, Security office, Warehouse, Bunker, Armory, Server room, Engine room, Cave, Stone hall, Log cabin, Cell block, Yard, Corridor) and the room comes with that style's textures, light and furniture. The furniture stands in the corners and along the walls, with the middle of each wall left clear for doors. **Plain room** makes an empty one. |
 | Corridor | H | Drag from one room to another; it cuts through the walls to connect them. |
-| Stairs | S | Drag in the direction the stairs should climb. Each cell is one stair. |
-| Door | D | Click a wall or a corridor gap to put a door there. |
+| Stairs | S | Drag in the direction the stairs should climb. Each cell is one stair. Drag them into a room at another height and they fit themselves to meet it: the preview says how ("4 stairs up: height 0 → 4, meets the room"), or turns red if the drag is too short even at the steepest. |
+| Door | D | Click a wall or a corridor gap to put a door there. Click an existing door to give it the key colour and texture chosen in the options bar. |
 | Window | W | Click a wall between two open spaces to cut a window. |
 | Wall, Floor, Ceiling | B, F, C | Paint cells with the chosen texture. |
 | Fill | G | Fill a connected area. |
 | Eraser | E | Clear cells back to empty space. |
 | Player Start | P | Click where the player begins; drag away to choose which way they face. |
-| Place Object | O | Click open floor to place the object chosen in a library tab. |
+| Place Object | O | Click open floor to place the object chosen in a library tab. The new object is selected, so its settings show at once. |
 | Pick Textures | I | Click a cell to copy its textures into your brushes. |
 
 ### Moving around the map
@@ -99,7 +105,7 @@ When the map is bigger than the screen, there are several ways to see the rest o
 - **Scroll bars:** drag the handle in the bar along the bottom of the map (left and right) or down the right side (up and down). Click the bar beside the handle to jump a screen at a time, or press the small arrows at the ends. The mouse wheel over a scroll bar scrolls it too.
 - **Grab tool (M):** the hand button under the Select arrow. Drag the map with it, like sliding a sheet of paper. It only moves your view and never changes the map. On a phone, it lets one finger move the map.
 - **At any time, with any tool:** hold **Space** and drag, drag with the **middle mouse button** (the wheel), or press the **arrow keys**. On a phone, drag with two fingers.
-- **Zoom:** the mouse wheel over the map, the **+** and **−** buttons at the bottom right, or pinch on a phone. The **fit** button (or **0**) shows the whole map again.
+- **Zoom:** the mouse wheel over the map, the **+** and **−** buttons at the bottom right, or pinch on a phone. The **fit** button (or **0**) fits what you have drawn in view; press it again to see the whole map. Its tooltip says which one comes next. A map opens showing what is drawn with some free space round it.
 
 ![The Grab tool chosen, and the scroll bars along the bottom and right of the map](docs/manual/images/moving-around.jpg)
 
@@ -109,7 +115,7 @@ When a tool is chosen, its options appear in the bar above the map (sizes, heigh
 
 ### Floors and heights
 
-A map can have many floors, one above the other. Use **+ Floor** and **+ Below** at the top left of the map to add them, and click a floor to edit it. Stairs that climb to the next floor's height join the two floors.
+A map can have many floors, one above the other. The **floor strip** beside the map lists them: click a floor to edit it, **+ Above** and **+ Below** add one, and **⋯** (or a right-click) has the rest. With two or more floors, the map's corner names the floor you are editing. On a phone the strip folds into a small button in the map's corner. Stairs that climb to the next floor's height join the two floors.
 
 Each cell has a floor height and a ceiling height (in steps; a standard wall is 8). The player can climb 2 steps at a time and needs 6 steps of headroom. Select cells and change their heights in the right panel.
 
@@ -144,17 +150,17 @@ With nothing selected, the right panel sets the map's **sky** (Sunny, Cloudy, Du
 
 - **Textures, Floors, Ceilings:** click a texture to paint with it, or drag it onto a room to repaint all its walls, its floor or its ceiling. Right-click to make it a favourite, put it in a collection, or make an adjusted copy (colour, brightness, size).
 - **Theme packs:** the buttons under the search box show only one kind of place: Classic, Industrial, Military, Sci-fi, Horror, Urban, Nature and so on. **All** shows everything again. The same buttons are on the Decorations tab.
-- **Search** finds things by name or by kind: "metal", "hospital", "scifi", "wood".
+- **Search** finds things by name or by kind: "metal", "hospital", "scifi", "wood". Type several words in any order and it shows what matches **all** of them ("dark metal door", "red brick"). Plurals and common other words work too ("crates", "keycard", "castle", "monster"). If nothing has every word, it shows the closest matches and says so. The Enemies, Weapons, Objects, Power-ups and Story tabs have a search box as well; weapons can be found by kind ("melee", "bow") or by their ammo.
 - **Recently used:** the last textures and decorations you picked sit in a row at the top, so you can go back to them in one click.
 
 ![Theme packs: only the sci-fi walls](docs/manual/images/library-packs.jpg)
 - **Draw one** opens the pixel art maker; **From a picture** turns any picture into a texture.
-- **Asset Library:** your own pictures, sprites, sprite sheets (animated enemies) and sounds. You can record sounds with the microphone, and copy pictures and sounds from your other projects.
+- **My files** (it used to be called the Asset Library): your own pictures, sprites, sprite sheets (animated enemies) and sounds. You can record sounds with the microphone, and copy pictures and sounds from your other projects.
 - **Game settings → Sounds** replaces the game's sounds (shots, doors, pickups…) with your own; **Looks** gives enemies and weapons your own pictures.
 
 ### The Animation studio
 
-The studio draws pictures that move: an enemy that walks, attacks and dies, a gun that fires and reloads, a torch that flickers. Open it with **Asset Library → Animation studio…**, with **Animate…** in the pixel art maker, or by right-clicking one of your sprites.
+The studio draws pictures that move: an enemy that walks, attacks and dies, a gun that fires and reloads, a torch that flickers. Open it with **My files → Animation studio…**, with **Animate…** in the pixel art maker, or by right-clicking one of your sprites.
 
 ![Starting a drawing in the Animation studio](docs/manual/images/studio-start.jpg)
 
@@ -184,7 +190,9 @@ The exact sprite sheet format is in [docs/SPRITE_SHEETS.md](docs/SPRITE_SHEETS.m
 
 ![The Enemies tab](docs/manual/images/enemies.jpg)
 
-Click an enemy, weapon or object in its tab, then click open floor to place it (or drag it onto the map).
+Click an enemy, weapon or object in its tab, then click open floor to place it (or drag it onto the map). The new object is selected, so its settings show on the right. A **Document**, **Wall computer** or **Computer console** opens its writing window straight away, and a **Sign** puts the cursor in its Words box. If a click can't place anything there (a wall, empty space, outside the map), a message says why.
+
+Dropping a floor or ceiling texture on the map paints just the room under the pointer, the same as walls.
 
 ![The Objects tab](docs/manual/images/objects.jpg)
 
@@ -340,6 +348,10 @@ Players can turn **head bob** off in Options (on the title screen and in the pau
 ![The pause menu](docs/manual/images/pause-menu.jpg)
 
 **Problems** at the bottom of the editor lists anything that would stop the map from working (no player start, areas the player cannot reach, objects inside walls, doors with no wall around them…). Click **Show** to jump to it.
+
+Some problems have a **Fix it** button that mends them in one go: it puts in a missing player start or exit, puts a missing key somewhere the player can reach before its door, or takes away a door that has no wall around it. The map shows what changed, and **Ctrl+Z** undoes it.
+
+Problems also checks the story: an event or cutscene that points at something you deleted, or has a step with nothing picked (**Open** takes you to it); a document or computer with nothing to read; a hidden enemy or object that nothing ever shows; and a map's intro or outro story that is gone.
 
 ![The Problems panel](docs/manual/images/problems.jpg)
 
@@ -596,6 +608,8 @@ Good to know:
 | Keys | Does |
 | --- | --- |
 | V M R H S D W B F C G E P O I | Map tools (see [Building a map](#3-building-a-map)) |
+| Ctrl+K | **Find a command:** type what you want to do ("zombie", "gloves", "export", "lab room") and press Enter. The magnifier button at the top right does the same. |
+| ? | The list of keys |
 | Ctrl+S | Save |
 | Ctrl+Z / Ctrl+Y | Undo / redo |
 | Ctrl+A | Select the whole floor |
@@ -605,7 +619,7 @@ Good to know:
 | F5 | Play |
 | Space + drag, middle mouse drag, arrow keys | Move around the map (or use the scroll bars or the Grab tool) |
 | Mouse wheel | Zoom |
-| + / − / 0 | Zoom in / zoom out / fit the map |
+| + / − / 0 | Zoom in / zoom out / fit what's drawn (press 0 again for the whole map) |
 | Shift+G / Shift+H / Shift+C | Show the grid / heights / ceilings |
 | Shift+Page Up / Page Down | Show the floor above / below |
 | Page Up / Page Down | Move what is selected up or down a floor |
@@ -640,7 +654,7 @@ Good to know:
 - **A lift won't go up:** it needs room at the top: its ceiling must be at least 6 above its top height. Problems says so.
 - **A teleporter does nothing:** select it and choose a destination under **Sends to**.
 - **The story text isn't read aloud:** the device has no voice for it, or the browser blocks speech; recordings always work.
-- **Exported game is big:** pictures and sounds make most of the size. Use the Asset Library to remove ones you don't use.
+- **Exported game is big:** pictures and sounds make most of the size. Use My files to remove ones you don't use.
 - **Back up** before big changes: **Backup** in the top bar.
 
 ---

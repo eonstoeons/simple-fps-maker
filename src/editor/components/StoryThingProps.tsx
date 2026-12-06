@@ -3,6 +3,7 @@
  * wall computers and consoles, artifacts, and people to talk to.
  */
 import { FilePlus2, MessageSquarePlus, Pencil } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { newDialogue, newLine } from '../../project/dialogue';
 import { PLAYER_COLORS, PLAYER_COLOR_NAMES } from '../../project/multiplayer';
 import { ARTIFACT_ARTS, SIGN_FONTS, SIGN_ICONS, SIGN_TEMPLATES, artifactInfo, docKindInfo, newDocument, signStyle, type SignSize } from '../../project/story';
@@ -46,8 +47,22 @@ function SignProps({ thing }: { thing: Thing }) {
   const st = signStyle(thing.props);
   const post = thing.type === 'sign_post';
   const template = typeof thing.props.template === 'string' ? thing.props.template : 'exit';
+  const placed = useEditor((s) => s.justPlaced === thing.id);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!placed) return;
+    // A sign just placed with the mouse: the cursor goes in its words, ready to type over them.
+    // Wait for the click to finish first, or it puts the focus back on the map.
+    const t = setTimeout(() => {
+      store.notePlaced(null);
+      const box = ref.current?.querySelector<HTMLTextAreaElement>('[data-testid="prop-sign-text"]');
+      box?.focus();
+      box?.select();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [placed]);
   return (
-    <section className="prop-section">
+    <section className="prop-section" ref={ref}>
       <div className="sign-preview-wrap">
         <SignPreview style={st} post={post} image={st.image} />
       </div>

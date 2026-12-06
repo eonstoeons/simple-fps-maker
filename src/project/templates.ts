@@ -5,22 +5,18 @@
 import { SKIES } from './skies';
 import { DEFAULT_TEXTURES, createLevel, createProject } from './defaults';
 import { addFloor, replaceFloor, setMapPlayerStart } from './maps';
-import {
-  createCorridor,
-  createRoom,
-  createStairs,
-  paintCells,
-  placeDoor,
-  updateCells,
-} from './ops';
+import { createCorridor, createRoom, createStairs, paintCells, placeDoor, updateCells } from './ops';
 import { OPEN, SKY, type CellPos, type Floor, type Level, type Project } from './types';
+import { GENRES, buildGenreLevel, genreSettings, isGenre, type GenreId } from './genres';
 
-export type TemplateId = 'starter-room' | 'two-rooms' | 'courtyard-house' | 'empty';
+export type TemplateId = 'starter-room' | 'two-rooms' | 'courtyard-house' | 'empty' | GenreId;
 
 export interface TemplateInfo {
   id: TemplateId;
   name: string;
   description: string;
+  /** 'start': a place to begin building; 'game': a small game, ready to play, in a style. */
+  group: 'start' | 'game';
 }
 
 export const TEMPLATES: readonly TemplateInfo[] = [
@@ -28,22 +24,27 @@ export const TEMPLATES: readonly TemplateInfo[] = [
     id: 'starter-room',
     name: 'Starter Room',
     description: 'One room with a player start. A clean place to begin.',
+    group: 'start',
   },
   {
     id: 'two-rooms',
     name: 'Two Rooms',
     description: 'Two rooms joined by a corridor, stairs and a door. Shows how the pieces fit together.',
+    group: 'start',
   },
   {
     id: 'courtyard-house',
     name: 'Courtyard House',
     description: 'Two floors joined by stairs, a balcony over an open-air courtyard, and rain.',
+    group: 'start',
   },
   {
     id: 'empty',
     name: 'Empty Map',
     description: 'A blank grid. Draw everything yourself.',
+    group: 'start',
   },
+  ...GENRES.map((g) => ({ ...g, group: 'game' as const })),
 ];
 
 const T = DEFAULT_TEXTURES;
@@ -62,6 +63,7 @@ const line = (x0: number, y0: number, x1: number, y1: number): CellPos[] => {
 const idx = (floor: Floor, pts: CellPos[]) => pts.map((p) => p.y * floor.width + p.x);
 
 export function buildTemplateLevel(id: TemplateId, name = 'Map 1'): Level {
+  if (isGenre(id)) return buildGenreLevel(id, name);
   let level = createLevel(name, 48, 48);
   if (id === 'empty') return level;
   const ground = level.floors[0].id;
@@ -76,29 +78,35 @@ export function buildTemplateLevel(id: TemplateId, name = 'Map 1'): Level {
   // two-rooms
   level = on(level, 0, (f) => {
     f = createRoom(f, { x: 6, y: 16, w: 12, h: 11 }, { wall: T.wall, floor: T.floor, ceiling: T.ceiling });
-    f = createRoom(
-      f,
-      { x: 28, y: 13, w: 14, h: 17 },
-      { wall: 'wall_hospital', floor: 'floor_tile', ceiling: T.ceiling, floorHeight: 4, ceilingHeight: 16 },
-    );
+    f = createRoom(f, { x: 28, y: 13, w: 14, h: 17 }, { wall: 'wall_hospital', floor: 'floor_tile', ceiling: T.ceiling, floorHeight: 4, ceilingHeight: 16 });
     // Pillars in the big room.
     f = paintCells(f, [...line(32, 17, 33, 18), ...line(37, 24, 38, 25)], { mode: 'wall', texture: 'wall_metal' });
-    f = createCorridor(f, { x: 16, y: 21 }, { x: 23, y: 21 }, {
-      width: 1,
-      bend: 'horizontal-first',
-      wall: T.wall,
-      floor: T.floor,
-      ceiling: T.ceiling,
-    });
-    f = createStairs(f, { x: 24, y: 21 }, { x: 27, y: 21 }, {
-      width: 1,
-      stepHeight: 1,
-      direction: 'up',
-      floor: T.floor,
-      ceiling: T.ceiling,
-      wall: T.wall,
-      step: T.step,
-    });
+    f = createCorridor(
+      f,
+      { x: 16, y: 21 },
+      { x: 23, y: 21 },
+      {
+        width: 1,
+        bend: 'horizontal-first',
+        wall: T.wall,
+        floor: T.floor,
+        ceiling: T.ceiling,
+      },
+    );
+    f = createStairs(
+      f,
+      { x: 24, y: 21 },
+      { x: 27, y: 21 },
+      {
+        width: 1,
+        stepHeight: 1,
+        direction: 'up',
+        floor: T.floor,
+        ceiling: T.ceiling,
+        wall: T.wall,
+        step: T.step,
+      },
+    );
     return placeDoor(f, { x: 28, y: 21 }, { texture: T.door, key: null });
   });
   return setMapPlayerStart(level, ground, { x: 9, y: 21 }, 0);
@@ -119,25 +127,35 @@ function courtyardHouse(level: Level): Level {
     f = createRoom(f, { x: 6, y: 10, w: 16, h: 20 }, { wall: T.wall, floor: T.floor, ceiling: T.ceiling });
     f = createRoom(f, { x: 24, y: 8, w: 16, h: 24 }, { wall: brick, floor: 'floor_damaged', ceiling: SKY });
     f = paintCells(f, pillars, { mode: 'wall', texture: brick });
-    f = createCorridor(f, { x: 20, y: 19 }, { x: 24, y: 19 }, {
-      width: 1,
-      bend: 'horizontal-first',
-      wall: T.wall,
-      floor: T.floor,
-      ceiling: T.ceiling,
-    });
+    f = createCorridor(
+      f,
+      { x: 20, y: 19 },
+      { x: 24, y: 19 },
+      {
+        width: 1,
+        bend: 'horizontal-first',
+        wall: T.wall,
+        floor: T.floor,
+        ceiling: T.ceiling,
+      },
+    );
     f = placeDoor(f, { x: 22, y: 19 }, { texture: T.door, key: null });
     // Stairs along the south wall, climbing exactly to Floor 2 (10 steps up).
-    return createStairs(f, { x: 9, y: 28 }, { x: 13, y: 28 }, {
-      width: 1,
-      stepHeight: 2,
-      direction: 'up',
-      floor: T.floor,
-      ceiling: T.ceiling,
-      wall: T.wall,
-      step: T.step,
-      targetHeight: 10,
-    });
+    return createStairs(
+      f,
+      { x: 9, y: 28 },
+      { x: 13, y: 28 },
+      {
+        width: 1,
+        stepHeight: 2,
+        direction: 'up',
+        floor: T.floor,
+        ceiling: T.ceiling,
+        wall: T.wall,
+        step: T.step,
+        targetHeight: 10,
+      },
+    );
   });
 
   level = on(level, 1, (f) => {
@@ -150,13 +168,18 @@ function courtyardHouse(level: Level): Level {
       mode: 'wall',
       texture: brick,
     });
-    f = createCorridor(f, { x: 20, y: 19 }, { x: 24, y: 19 }, {
-      width: 1,
-      bend: 'horizontal-first',
-      wall: 'wall_hospital',
-      floor: 'floor_tile',
-      ceiling: 'ceil_concrete',
-    });
+    f = createCorridor(
+      f,
+      { x: 20, y: 19 },
+      { x: 24, y: 19 },
+      {
+        width: 1,
+        bend: 'horizontal-first',
+        wall: 'wall_hospital',
+        floor: 'floor_tile',
+        ceiling: 'ceil_concrete',
+      },
+    );
     f = placeDoor(f, { x: 22, y: 19 }, { texture: 'door_hospital', key: null });
     // Balcony along the courtyard's west side, open to the sky, on brick pillars.
     f = paintCells(f, line(25, 9, 26, 30), { mode: 'floor', texture: 'floor_metal', ceiling: SKY });
@@ -168,5 +191,7 @@ function courtyardHouse(level: Level): Level {
 }
 
 export function createProjectFromTemplate(name: string, template: TemplateId): Project {
-  return createProject(name, buildTemplateLevel(template));
+  const project = createProject(name, buildTemplateLevel(template));
+  // A genre template's game settings fit its style (its flashlight and the player's hands).
+  return isGenre(template) ? { ...project, settings: genreSettings(template, project.settings) } : project;
 }

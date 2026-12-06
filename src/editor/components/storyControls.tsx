@@ -151,7 +151,7 @@ export function PicturePick({
   return (
     <span className="pick-row">
       <Select value={value} options={options} onChange={onChange} testId={testId} none={none} />
-      {!options.length && <span className="panel-note tiny">Import pictures in the Asset Library first.</span>}
+      {!options.length && <span className="panel-note tiny">Import pictures in My files first.</span>}
     </span>
   );
 }

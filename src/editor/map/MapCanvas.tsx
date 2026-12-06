@@ -19,6 +19,7 @@ import {
   paintCells,
   planStairs,
   playerStart,
+  roomArea,
   roomWalls,
   floodRegion,
   thingAt,
@@ -209,6 +210,10 @@ export function MapCanvas() {
       setPreview(null, { outline: normRect(d.start, d.cur) });
       return;
     }
+    if (!inMap(level, d.start) || !inMap(level, d.cur)) {
+      setPreview(null, { outline: d.tool === 'room' ? normRect(d.start, d.cur) : undefined, label: OUTSIDE_LABEL, labelAt: d.cur, tone: 'invalid' });
+      return;
+    }
     if (d.tool === 'room') {
       const r = normRect(d.start, d.cur);
       const ok = r.w >= MIN_ROOM_SIZE && r.h >= MIN_ROOM_SIZE;
@@ -226,12 +231,24 @@ export function MapCanvas() {
       setPreview(next, { label: `Corridor · ${len} cells`, labelAt: d.cur });
       return;
     }
-    const plan = planStairs(level, d.start, d.cur, stairsOptions());
-    const next = createStairs(level, d.start, d.cur, stairsOptions());
+    // Stairs drawn by hand meet an area at another height where they end.
+    const opts = { ...stairsOptions(), meet: true };
+    const plan = planStairs(level, d.start, d.cur, opts);
+    if (plan.needs) {
+      setPreview(null, {
+        outline: normRect(d.start, d.cur),
+        label: `Too short: it takes ${plan.needs} stairs to reach height ${plan.endHeight}`,
+        labelAt: d.cur,
+        tone: 'invalid',
+      });
+      return;
+    }
+    const next = createStairs(level, d.start, d.cur, opts);
+    const dir = plan.meets ? (plan.endHeight > plan.startHeight ? 'up' : 'down') : opts.direction;
     setPreview(next, {
       cells: plan.cells,
       numbers: plan.cells.map((c) => ({ x: c.x, y: c.y, text: String(c.floorHeight) })),
-      label: `${plan.steps} stair${plan.steps === 1 ? '' : 's'} ${stairsOptions().direction}: height ${plan.startHeight} → ${plan.endHeight}`,
+      label: `${plan.steps} stair${plan.steps === 1 ? '' : 's'} ${dir}: height ${plan.startHeight} → ${plan.endHeight}${plan.meets ? ', meets the room' : ''}`,
       labelAt: d.cur,
     });
   }
@@ -399,18 +416,22 @@ export function MapCanvas() {
         return;
       case 'door': {
         const c = cellAt(level, cell.x, cell.y);
+        // On a door that is already there: give it the chosen key and texture, and show it in Properties.
+        commands.door(cell, { hand: true });
         if (c?.door) {
           store.setSelection({ cells: [cell.y * level.width + cell.x] });
           store.focusProperties();
-          return;
         }
-        commands.door(cell);
         return;
       }
       case 'window':
         commands.window(cell);
         return;
       case 'start':
+        if (!inMap(level, cell)) {
+          store.log('info', "That's outside the map. Click inside a room for the player start.", true);
+          return;
+        }
         store.beginStroke('Place player start');
         store.strokeLevel((l) => setMapPlayerStart(l, store.floor!.id, cell));
         drag.current = { kind: 'start', at: cell };
@@ -424,6 +445,7 @@ export function MapCanvas() {
         commands.placeThing(cell, type, {
           toward: isWallThing(type) ? toward : undefined,
           props: type === 'decoration' && s.brush.art ? decorationProps(s.brush.art) : undefined,
+          hand: true,
         });
         return;
       }
@@ -503,6 +525,11 @@ export function MapCanvas() {
     }
     setPreview(null, null);
     if (!e) return; // cancelled
+    const floor = store.floor;
+    if (d.tool !== 'select' && floor && (!inMap(floor, d.start) || !inMap(floor, d.cur))) {
+      store.log('info', 'Nothing was built: the drag went outside the map. Start and finish inside the map.', true);
+      return;
+    }
     if (d.tool === 'select') {
       const level = store.floor!;
       const r = normRect(d.start, d.cur);
@@ -532,9 +559,9 @@ export function MapCanvas() {
         store.log('info', 'Rooms need at least 3 × 3 cells, walls included. Drag a bigger rectangle.', true);
         return;
       }
-      commands.room(r);
-    } else if (d.tool === 'corridor') commands.corridor(d.start, d.cur);
-    else commands.stairs(d.start, d.cur);
+      commands.room(r, { hand: true });
+    } else if (d.tool === 'corridor') commands.corridor(d.start, d.cur, { hand: true });
+    else commands.stairs(d.start, d.cur, { hand: true });
   };
 
   const onDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -598,8 +625,8 @@ export function MapCanvas() {
     if (t.use === 'thing') {
       // The dropped object also becomes the one the Place Object tool puts down.
       store.setBrush({ thing: t.id as Exclude<ThingType, 'player_start'> });
-      commands.placeThing(t.cell, t.id as Exclude<ThingType, 'player_start'>);
-    } else commands.dropTexture(t.cell, t.use as 'wall' | 'floor' | 'ceiling', t.id);
+      commands.placeThing(t.cell, t.id as Exclude<ThingType, 'player_start'>, { hand: true });
+    } else commands.dropTexture(t.cell, t.use as 'wall' | 'floor' | 'ceiling', t.id, { hand: true });
   };
 
   return (
@@ -676,17 +703,17 @@ export function setTextureDrag(d: { use: string; id: string } | null): void {
   currentDrag = d;
 }
 
+/** The cells a dropped texture paints: the walls, floor or ceiling of the one room under it (or an enclosed empty area). */
 function dropRegion(level: Floor, cell: CellPos, use: string): number[] {
   const c = cellAt(level, cell.x, cell.y);
   if (!c) return [];
   if (use === 'wall') return roomWalls(level, cell);
-  if (use === 'floor') {
-    if (c.kind === 'floor') return floodRegion(level, cell, (n) => n.kind === 'floor' && n.floor === c.floor);
-    if (c.kind === 'empty') return floodRegion(level, cell, (n) => n.kind === 'empty');
-    return [];
-  }
-  return c.kind === 'floor' ? floodRegion(level, cell, (n) => n.kind === 'floor' && n.ceiling === c.ceiling) : [];
+  if (use === 'floor' && c.kind === 'empty') return floodRegion(level, cell, (n) => n.kind === 'empty');
+  return roomArea(level, cell);
 }
+
+const inMap = (level: Floor, p: CellPos) => p.x >= 0 && p.y >= 0 && p.x < level.width && p.y < level.height;
+const OUTSIDE_LABEL = 'Outside the map: let go inside it';
 
 function dropLabel(use: string): string {
   return use === 'wall' ? 'Paint these walls' : use === 'floor' ? 'Paint this floor' : 'Paint this ceiling';
@@ -744,11 +771,12 @@ function contextItems(level: Floor, cell: CellPos, mx: number, my: number): Menu
   }
   items.push({ separator: true });
   if (c.door) items.push({ label: 'Remove door', action: () => commands.removeDoor(cell) });
-  else items.push({ label: 'Put a door here', action: () => commands.door(cell) });
+  else items.push({ label: 'Put a door here', action: () => commands.door(cell, { hand: true }) });
   if (c.kind === 'floor') items.push({ label: 'Put player start here', action: () => commands.playerStart(cell) });
   if (c.kind === 'floor' && c.floor !== OPEN) {
     const pick = thingInfo(s.brush.thing);
-    items.push({ label: `Put ${pick.name.toLowerCase()} here`, shortcut: 'O', action: () => commands.placeThing(cell) });
+    const props = s.brush.thing === 'decoration' && s.brush.art ? decorationProps(s.brush.art) : undefined;
+    items.push({ label: `Put ${pick.name.toLowerCase()} here`, shortcut: 'O', action: () => commands.placeThing(cell, undefined, { props, hand: true }) });
   }
   if (c.kind !== 'empty') items.push({ label: 'Pick textures from here', shortcut: 'I', action: () => commands.pick(cell) });
   items.push({ separator: true }, { label: `Erase ${what}`, danger: true, shortcut: 'Del', action: () => (target(), commands.eraseSelection()) });

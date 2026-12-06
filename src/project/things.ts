@@ -403,7 +403,7 @@ export const THINGS: readonly ThingInfo[] = [
     hint: 'Where a teleporter sends the player, facing the way it points. Players do not see it.',
   },
   ...POWERS.map((p) => ({ type: p.thing, name: p.name, tab: 'powerups' as const, sprite: p.sprite, hint: p.hint })),
-  { type: 'decoration', name: 'Decoration', tab: 'decorations', sprite: '', hint: 'One of your own pixel-art sprites, standing on the floor.' },
+  { type: 'decoration', name: 'Decoration', tab: 'decorations', sprite: '', hint: 'A built-in decoration or one of your own sprites, standing on the floor.' },
   { type: 'sign', name: 'Wall sign', tab: 'story', sprite: '', wall: true, hint: 'A sign on a wall: EXIT, WARNING, a floor number, or your own words.' },
   { type: 'sign_post', name: 'Sign on a post', tab: 'story', sprite: '', hint: 'A free-standing sign for big rooms and open ground.' },
   { type: 'document', name: 'Document', tab: 'story', sprite: 'doc_paper', hint: 'A note, journal, letter or report the player can read.' },

@@ -553,6 +553,10 @@ export class Sounds {
       case 'alien_death':
         this.voice(t, { len: 1.1, from: 820, to: 140, vol: 0.45, formant: 1600, wobble: 18, depth: 0.15, type: 'triangle', rough: 0.3 });
         break;
+      case 'alien_idle': // a soft warbling chirp
+        this.voice(t, { len: 0.35, from: 600, to: 680, vol: 0.18, formant: 1900, wobble: 30, depth: 0.1, type: 'triangle' });
+        this.voice(t + 0.3, { len: 0.25, from: 700, to: 560, vol: 0.14, formant: 2100, wobble: 26, depth: 0.08, type: 'triangle' });
+        break;
       // Heavy gunner: a deep voice and a heavy machine gun.
       case 'gunner_sight':
         this.burst(t, { len: 0.06, type: 'highpass', freq: 3000, vol: 0.2 });
@@ -569,6 +573,10 @@ export class Sounds {
         this.voice(t, { len: 1, from: 150, to: 55, vol: 0.55, formant: 550, wobble: 6, type: 'sawtooth', rough: 0.5 });
         this.burst(t + 0.6, { len: 0.3, type: 'lowpass', freq: 500, vol: 0.5 }); // falls with a thud
         break;
+      case 'gunner_idle': // a heavy breath and the rattle of the ammo belt
+        this.burst(t, { len: 0.5, type: 'bandpass', freq: 700, to: 450, q: 1.5, vol: 0.12 });
+        for (let i = 0; i < 3; i++) this.burst(t + 0.45 + i * 0.05, { len: 0.03, type: 'bandpass', freq: 2600, q: 5, vol: 0.12 });
+        break;
       // Hellhound: a growl, a snapping bite, a yelp.
       case 'hound_sight':
         this.voice(t, { len: 0.7, from: 90, to: 70, vol: 0.55, formant: 420, wobble: 22, depth: 0.15, type: 'sawtooth', rough: 0.8 });
@@ -582,6 +590,10 @@ export class Sounds {
         break;
       case 'hound_death':
         this.voice(t, { len: 0.9, from: 620, to: 180, vol: 0.4, formant: 1200, wobble: 10, type: 'triangle', rough: 0.4 });
+        break;
+      case 'hound_idle': // a low, rumbling growl and a sniff
+        this.voice(t, { len: 0.8, from: 75, to: 68, vol: 0.32, formant: 380, wobble: 24, depth: 0.12, type: 'sawtooth', rough: 0.8 });
+        this.burst(t + 0.85, { len: 0.08, type: 'highpass', freq: 2200, vol: 0.12 });
         break;
       // Bloater: wet gurgles, and a big burst when it dies.
       case 'bloater_sight':
@@ -598,6 +610,10 @@ export class Sounds {
       case 'bloater_death':
         this.burst(t, { len: 0.7, type: 'lowpass', freq: 900, to: 150, q: 0.6, vol: 1 });
         this.burst(t + 0.05, { len: 0.4, type: 'bandpass', freq: 700, to: 300, q: 2, vol: 0.6 });
+        break;
+      case 'bloater_idle': // a wet gurgle
+        this.voice(t, { len: 0.6, from: 70, to: 62, vol: 0.28, formant: 300, wobble: 11, depth: 0.22, type: 'sawtooth', rough: 0.7 });
+        this.burst(t + 0.2, { len: 0.25, type: 'bandpass', freq: 450, to: 300, q: 3, vol: 0.18 });
         break;
       // A health station: a soft two-note chime and a hiss.
       case 'medic':

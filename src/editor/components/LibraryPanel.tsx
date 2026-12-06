@@ -1,5 +1,5 @@
 /**
- * The Asset Library tab: the project's own pictures (textures, sprites,
+ * The My files tab (it used to be called the Asset Library): the project's own pictures (textures, sprites,
  * sprite sheets, adjusted textures) and sounds. Import, record, listen,
  * rename, download, delete, search, and copy from other projects.
  * Files can also be dropped onto the panel.

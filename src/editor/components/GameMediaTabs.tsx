@@ -32,10 +32,10 @@ export function SoundsTab({ settings }: { settings: GameSettings }) {
   return (
     <div className="gs-body" data-testid="gs-sounds">
       <p className="muted">
-        Use your own sounds in place of the game&rsquo;s. Import or record them in the Asset Library first. Sounds made by enemies and explosions come from
-        where they happen: quieter far away, and from the left or right.
+        Use your own sounds in place of the game&rsquo;s. Import or record them in My files first. Sounds made by enemies and explosions come from where they
+        happen: quieter far away, and from the left or right.
       </p>
-      {sounds.length === 0 && <p className="panel-note warn">You have no sounds yet. Open the Asset Library tab and press Import sounds or Record.</p>}
+      {sounds.length === 0 && <p className="panel-note warn">You have no sounds yet. Open the My files tab and press Import sounds or Record.</p>}
       {groupsOf(GAME_SOUNDS).map(([group, list]) => (
         <section key={group} className="gs-media-group">
           <h4>{group}</h4>
@@ -112,9 +112,7 @@ export function LooksTab({ settings }: { settings: GameSettings }) {
         , <b>pain</b> and <b>death</b>; weapons in the player&rsquo;s hands use <b>idle</b> and <b>fire</b>; objects use <b>idle</b>. Your pictures look the
         same from every side.
       </p>
-      {sprites.length === 0 && (
-        <p className="panel-note warn">You have no sprites yet. Draw one, import a picture or a sprite sheet in the Asset Library first.</p>
-      )}
+      {sprites.length === 0 && <p className="panel-note warn">You have no sprites yet. Draw one, import a picture or a sprite sheet in My files first.</p>}
       {groupsOf(LOOKS).map(([group, list]) => (
         <section key={group} className="gs-media-group">
           <h4>{group}</h4>

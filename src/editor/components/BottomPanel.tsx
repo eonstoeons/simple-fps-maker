@@ -1,10 +1,11 @@
 /** Bottom panel: problems, activity log, project info and debug info, plus the status line. */
-import { ChevronDown, ChevronUp, CircleX, Info, LocateFixed, TriangleAlert } from 'lucide-react';
+import { ChevronDown, ChevronUp, CircleX, Info, LocateFixed, SquarePen, TriangleAlert, Wrench } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import { getTexture } from '../../assets/builtin';
 import { countBySeverity, type Problem } from '../../project/validate';
 import { OPEN, SKY } from '../../project/types';
 import { hoverStore } from '../hover';
+import { fixFor, fixProblem } from '../fixes';
 import { levelProblems, projectProblems } from '../problems';
 import { store, useEditor } from '../store';
 import type { BottomTab } from '../types';
@@ -18,17 +19,20 @@ const SEV_ICON = {
 export function BottomPanel() {
   const open = useEditor((s) => s.panels.bottom);
   const tab = useEditor((s) => s.panels.bottomTab);
+  const basics = useEditor((s) => s.settings.basics);
   const project = useEditor((s) => s.project);
   const levelId = useEditor((s) => s.levelId);
   const level = project?.levels.find((l) => l.id === levelId) ?? null;
   const problems = level ? levelProblems(level) : [];
   const counts = countBySeverity(problems);
-  const tabs: { id: BottomTab; label: string; badge?: number; tone?: string }[] = [
+  const all: { id: BottomTab; label: string; badge?: number; tone?: string }[] = [
     { id: 'problems', label: 'Problems', badge: counts.error + counts.warning, tone: counts.error ? 'error' : 'warn' },
     { id: 'activity', label: 'Activity' },
     { id: 'info', label: 'Project' },
     { id: 'debug', label: 'Debug' },
   ];
+  // "Just the basics" (Settings) leaves out the Debug panel.
+  const tabs = all.filter((t) => t.id !== 'debug' || !basics || tab === 'debug');
   const select = (id: BottomTab) => store.setPanels({ bottomTab: id, bottom: true });
 
   return (
@@ -36,7 +40,14 @@ export function BottomPanel() {
       <div className="bottom-bar">
         <div className="bottom-tabs" role="tablist">
           {tabs.map((t) => (
-            <button key={t.id} role="tab" aria-selected={open && tab === t.id} className={`bottom-tab${open && tab === t.id ? ' on' : ''}`} onClick={() => (open && tab === t.id ? store.setPanels({ bottom: false }) : select(t.id))} data-testid={`bottom-tab-${t.id}`}>
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={open && tab === t.id}
+              className={`bottom-tab${open && tab === t.id ? ' on' : ''}`}
+              onClick={() => (open && tab === t.id ? store.setPanels({ bottom: false }) : select(t.id))}
+              data-testid={`bottom-tab-${t.id}`}
+            >
               {t.label}
               {!!t.badge && <span className={`badge ${t.tone}`}>{t.badge}</span>}
             </button>
@@ -59,6 +70,19 @@ export function BottomPanel() {
   );
 }
 
+/** Story problems with no place on the map: open what they are about instead. */
+function openStory(p: Problem): (() => void) | null {
+  const [kind, id] = p.id.split(':');
+  const go = (then: () => void) => () => {
+    if (p.levelId !== store.getState().levelId) store.switchLevel(p.levelId);
+    then();
+  };
+  if (kind === 'event-missing') return go(() => store.openDialog({ kind: 'story-event', id }));
+  if (kind === 'cutscene-missing') return go(() => store.openDialog({ kind: 'story-cutscene', id }));
+  if (kind === 'map-story-missing') return go(() => store.setSidebarTab('story'));
+  return null;
+}
+
 function ProblemsList({ problems }: { problems: Problem[] }) {
   const project = useEditor((s) => s.project);
   const levelId = useEditor((s) => s.levelId);
@@ -69,22 +93,41 @@ function ProblemsList({ problems }: { problems: Problem[] }) {
         No problems on this map. Press Play to try it.
       </div>
     );
+  // With no floor at all there is nowhere to put a player start yet.
+  const noFloor = problems.some((p) => p.id === 'no-floor');
   return (
     <ul className="problem-list" data-testid="problem-list">
-      {problems.map((p) => (
-        <li key={p.id} className={`problem ${p.severity}`} data-testid={`problem-${p.id.split(':')[0]}`}>
-          <span className="problem-icon">{SEV_ICON[p.severity]}</span>
-          <div className="problem-text">
-            <span className="problem-msg">{p.message}</span>
-            {p.hint && <span className="problem-hint">{p.hint}</span>}
-          </div>
-          {(p.at || p.cells) && (
-            <button className="mini-btn" onClick={() => store.showProblem(p)}>
-              <LocateFixed size={13} /> Show
-            </button>
-          )}
-        </li>
-      ))}
+      {problems.map((p) => {
+        const kind = p.id.split(':')[0];
+        const fix = kind === 'no-start' && noFloor ? null : fixFor(p);
+        const open = openStory(p);
+        return (
+          <li key={p.id} className={`problem ${p.severity}`} data-testid={`problem-${kind}`}>
+            <span className="problem-icon">{SEV_ICON[p.severity]}</span>
+            <div className="problem-text">
+              <span className="problem-msg">{p.message}</span>
+              {p.hint && <span className="problem-hint">{p.hint}</span>}
+            </div>
+            <span className="problem-actions">
+              {fix && (
+                <button className="mini-btn problem-fix" data-tip={fix} data-tip-side="above" data-testid={`fix-${kind}`} onClick={() => fixProblem(p)}>
+                  <Wrench size={13} /> Fix it
+                </button>
+              )}
+              {open && (
+                <button className="mini-btn" data-testid={`open-${kind}`} onClick={open}>
+                  <SquarePen size={13} /> Open
+                </button>
+              )}
+              {(p.at || p.cells) && (
+                <button className="mini-btn" onClick={() => store.showProblem(p)}>
+                  <LocateFixed size={13} /> Show
+                </button>
+              )}
+            </span>
+          </li>
+        );
+      })}
       {elsewhere.length > 0 && (
         <li className="problem info">
           <span className="problem-icon">{SEV_ICON.info}</span>

@@ -10,6 +10,7 @@ import { DIFFICULTIES } from './rules';
 import { cellAt, doorAxis, inBounds, wallSides } from './ops';
 import { SPAN_PIT, buildSpace, cellSpan, reachableSpans, spanAt, type Space } from './space';
 import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT, SKY, type Cell, type CellPos, type Floor, type KeyColor, type Level } from './types';
+import type { CutsceneStep, Story } from './story';
 
 export type Severity = 'error' | 'warning' | 'info';
 
@@ -638,6 +639,185 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
   }
 
   return out.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
+}
+
+/** Every check: the map's own (validateLevel) and its story (validateStory). */
+export function validateAll(level: Level, textureExists: (id: string) => boolean, story?: Story): Problem[] {
+  return [...validateLevel(level, textureExists), ...validateStory(level, story)].sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
+}
+
+/** "an object", "an object and a door", "an object, a door and a floor". */
+function andList(words: readonly string[]): string {
+  return words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}
+
+/** Documents, wall computers and computer consoles: they show one of the project's documents. */
+const SHOWS_DOCUMENT = new Set(['document', 'terminal', 'computer']);
+
+/**
+ * Story checks for one map: events and cutscenes that point at something
+ * deleted (or not picked yet), documents and computers with nothing to show,
+ * and hidden objects that nothing ever shows. `story` is the project's story
+ * library; without it, the parts that need it (deleted sequences, documents
+ * and dialogues, empty documents, dialogues that show objects) are skipped.
+ *
+ * Loading a project drops references to deleted story (normalize.ts); these
+ * warnings tell the creator while they edit, before anything is dropped.
+ */
+export function validateStory(level: Level, story?: Story): Problem[] {
+  const out: Problem[] = [];
+  const add = (p: Omit<Problem, 'levelId'>) => out.push({ ...p, levelId: level.id });
+  const multi = level.floors.length > 1;
+  const on = (floor: Floor) => (multi ? ` on ${floor.name}` : '');
+  const ls = level.story ?? { intro: null, outro: null, events: [], cutscenes: [] };
+  const things = new Set(level.floors.flatMap((f) => f.things.map((t) => t.id)));
+  const floors = new Map(level.floors.map((f) => [f.id, f]));
+  const cutscenes = new Set(ls.cutscenes.map((c) => c.id));
+  const ids = (list: readonly { id: string }[] | undefined) => (list ? new Set(list.map((x) => x.id)) : null);
+  const sequences = ids(story?.sequences);
+  const documents = ids(story?.documents);
+  const dialogues = ids(story?.dialogues);
+  const isDoor = (floor: string, x: number, y: number) => {
+    const c = cellAt(floors.get(floor)!, x, y);
+    return !!(c && c.kind === 'floor' && c.door);
+  };
+
+  /** What one action or step points at that is gone (added to `gone`), or whether nothing is picked yet. */
+  const check = (a: CutsceneStep, gone: Set<string>): boolean => {
+    const ref = (id: string, known: Set<string> | null, what: string) => {
+      if (!id) return true;
+      if (known && !known.has(id)) gone.add(what);
+      return false;
+    };
+    switch (a.do) {
+      case 'show':
+      case 'hide':
+        return ref(a.thing, things, 'an object');
+      case 'walk':
+        return ref(a.thing, things, 'an enemy');
+      case 'door':
+        if (!a.floor) return true;
+        if (!floors.has(a.floor)) gone.add('a floor');
+        else if (!isDoor(a.floor, a.x, a.y)) gone.add('a door');
+        return false;
+      case 'camera':
+        if (a.floor && !floors.has(a.floor)) gone.add('a floor');
+        return false;
+      case 'cutscene':
+        return ref(a.id, cutscenes, 'a cutscene');
+      case 'sequence':
+        return ref(a.id, sequences, 'a story sequence');
+      case 'document':
+        return ref(a.id, documents, 'a document');
+      case 'dialogue':
+        return ref(a.id, dialogues, 'a dialogue');
+      default:
+        return false;
+    }
+  };
+
+  const report = (kind: 'event' | 'cutscene', id: string, name: string, gone: Set<string>, blank: boolean, triggerGone: boolean) => {
+    if (!gone.size && !blank) return;
+    const what = [...gone];
+    add({
+      id: `${kind}-missing:${id}`,
+      severity: 'warning',
+      message: what.length
+        ? `The ${kind} "${name}" points at ${andList(what)} that ${what.length === 1 ? 'was' : 'were'} deleted.`
+        : `The ${kind} "${name}" has a step with nothing picked yet.`,
+      hint: triggerGone
+        ? 'Open it (Story tab) and pick what sets it off again. Until then it never happens.'
+        : 'Open it (Story tab) and pick another one, or take that step out. Until then that step does nothing.',
+    });
+  };
+
+  for (const e of ls.events) {
+    const gone = new Set<string>();
+    let blank = false;
+    const t = e.trigger;
+    if (t.thing && !things.has(t.thing)) gone.add(t.kind === 'kill' ? 'an enemy' : 'an object');
+    if (t.kind === 'door') {
+      if (!t.door) blank = true;
+      else if (!floors.has(t.door.floor)) gone.add('a floor');
+      else if (!isDoor(t.door.floor, t.door.x, t.door.y)) gone.add('a door');
+    }
+    if (t.kind === 'enter') {
+      if (!t.area) blank = true;
+      else if (!floors.has(t.area.floor)) gone.add('a floor');
+    }
+    if (t.kind === 'flag' && !t.flag) blank = true;
+    const triggerGone = gone.size > 0;
+    for (const a of e.actions) if (check(a, gone)) blank = true;
+    report('event', e.id, e.name, gone, blank, triggerGone);
+  }
+  for (const c of ls.cutscenes) {
+    const gone = new Set<string>();
+    let blank = false;
+    for (const s of c.steps) if (check(s, gone)) blank = true;
+    report('cutscene', c.id, c.name, gone, blank, false);
+  }
+  if (sequences)
+    for (const [key, when] of [
+      ['intro', 'before'],
+      ['outro', 'after'],
+    ] as const) {
+      const id = ls[key];
+      if (id && !sequences.has(id))
+        add({
+          id: `map-story-missing:${key}`,
+          severity: 'warning',
+          message: `The story sequence ${when} this map was deleted.`,
+          hint: 'Pick another one in the Story tab, under "This map: before and after".',
+        });
+    }
+
+  // Objects that show a document, and hidden objects nothing ever shows.
+  const shown = new Set<string>();
+  const noteShown = (a: CutsceneStep) => {
+    if (a.do === 'show' && a.thing) shown.add(a.thing);
+  };
+  for (const e of ls.events) e.actions.forEach(noteShown);
+  for (const c of ls.cutscenes) c.steps.forEach(noteShown);
+  for (const d of story?.dialogues ?? []) for (const l of d.lines) l.actions.forEach(noteShown);
+  for (const floor of level.floors) {
+    for (const t of floor.things) {
+      const p = { x: Math.floor(t.x), y: Math.floor(t.y) };
+      const cells = inBounds(floor, p.x, p.y) ? [p.y * floor.width + p.x] : undefined;
+      const name = thingInfo(t.type).name.toLowerCase();
+      if (SHOWS_DOCUMENT.has(t.type)) {
+        const id = typeof t.props.doc === 'string' && t.props.doc ? t.props.doc : null;
+        const doc = id ? story?.documents.find((d) => d.id === id) : undefined;
+        const why = !id
+          ? 'no document is chosen'
+          : story && !doc
+            ? 'its document was deleted'
+            : doc && !doc.audio && doc.pages.every((pg) => !pg.text.trim() && !pg.image)
+              ? `"${doc.name}" has no text yet`
+              : null;
+        if (why)
+          add({
+            id: `doc-empty:${t.id}`,
+            floorId: floor.id,
+            severity: 'warning',
+            message: `A ${name}${on(floor)} shows nothing: ${why}.`,
+            hint: 'Select it and choose a document, or write a new one. Documents are in the Story tab.',
+            at: p,
+            cells,
+          });
+      }
+      if (t.props.hidden === true && !shown.has(t.id))
+        add({
+          id: `hidden-never-shown:${t.id}`,
+          floorId: floor.id,
+          severity: 'warning',
+          message: `A hidden ${name}${on(floor)} never appears: no event shows it.`,
+          hint: 'Make an event in the Story tab with "Show (spawn) a hidden object or enemy", or untick Hidden in its properties.',
+          at: p,
+          cells,
+        });
+    }
+  }
+  return out;
 }
 
 export function countBySeverity(problems: readonly Problem[]): Record<Severity, number> {

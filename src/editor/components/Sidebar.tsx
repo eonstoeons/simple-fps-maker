@@ -25,7 +25,8 @@ import { BUILTIN_DECORATIONS, BUILTIN_TEXTURES, OPEN_TEXTURE, SKY_TEXTURE, getTe
 import { ArtThumb } from './ArtThumb';
 import { favouritesFirst, noteRecent, useCollections, useFavourites, useRecent } from '../favourites';
 import { BOWS, CROSSBOWS, isArchery } from '../../project/rules';
-import { FilterBar, packsOf, passes, useCollectionItems, useLibraryFilter, type LibraryFilter } from './LibraryFilter';
+import { CloseNote, FilterBar, libraryMatcher, packsOf, useCollectionItems, useLibraryFilter } from './LibraryFilter';
+import { thingSearchItem, type SearchItem } from '../search';
 import { LibraryPanel, importPicture, openMaker } from './LibraryPanel';
 import { setTextureDrag, TEXTURE_DRAG_TYPE } from '../map/MapCanvas';
 import { levelProblems } from '../problems';
@@ -45,33 +46,41 @@ import { ImportPartsButton } from './ImportPartsDialog';
 
 interface TabInfo {
   id: SidebarTab;
+  /** The panel's title. */
   label: string;
+  /** The word under the icon. */
+  short: string;
+  /** A tooltip, where the word alone does not say enough. */
+  tip?: string;
   icon: ReactNode;
 }
 
 const TABS: TabInfo[] = [
-  { id: 'maps', label: 'Maps', icon: <MapIcon size={18} /> },
-  { id: 'walls', label: 'Textures', icon: <BrickWall size={18} /> },
-  { id: 'floors', label: 'Floors', icon: <FloorIcon /> },
-  { id: 'ceilings', label: 'Ceilings', icon: <CeilingIcon /> },
-  { id: 'enemies', label: 'Enemies', icon: <Skull size={18} /> },
-  { id: 'weapons', label: 'Weapons', icon: <Swords size={18} /> },
-  { id: 'objects', label: 'Objects', icon: <Box size={18} /> },
-  { id: 'powerups', label: 'Power-ups', icon: <Zap size={18} /> },
-  { id: 'decorations', label: 'Decorations', icon: <Flower size={18} /> },
-  { id: 'story', label: 'Story', icon: <BookOpen size={18} /> },
-  { id: 'campaigns', label: 'Episodes & campaigns', icon: <Layers size={18} /> },
-  { id: 'multiplayer', label: 'Multiplayer', icon: <Users size={18} /> },
-  { id: 'library', label: 'Asset Library', icon: <Library size={18} /> },
+  { id: 'maps', label: 'Maps', short: 'Maps', icon: <MapIcon size={17} /> },
+  { id: 'walls', label: 'Textures', short: 'Textures', tip: 'Walls, doors and stair steps', icon: <BrickWall size={17} /> },
+  { id: 'floors', label: 'Floors', short: 'Floors', icon: <FloorIcon size={17} /> },
+  { id: 'ceilings', label: 'Ceilings', short: 'Ceilings', icon: <CeilingIcon size={17} /> },
+  { id: 'enemies', label: 'Enemies', short: 'Enemies', icon: <Skull size={17} /> },
+  { id: 'weapons', label: 'Weapons', short: 'Weapons', icon: <Swords size={17} /> },
+  { id: 'objects', label: 'Objects', short: 'Objects', icon: <Box size={17} /> },
+  { id: 'powerups', label: 'Power-ups', short: 'Power-ups', icon: <Zap size={17} /> },
+  { id: 'decorations', label: 'Decorations', short: 'Decorations', icon: <Flower size={17} /> },
+  { id: 'story', label: 'Story', short: 'Story', tip: 'Events, dialogues, documents, signs and computers', icon: <BookOpen size={17} /> },
+  { id: 'campaigns', label: 'Episodes & campaigns', short: 'Episodes', tip: 'Episodes & campaigns', icon: <Layers size={17} /> },
+  { id: 'multiplayer', label: 'Multiplayer', short: 'Multiplayer', icon: <Users size={17} /> },
+  { id: 'library', label: 'My files', short: 'My files', tip: 'Your own pictures and sounds', icon: <Library size={17} /> },
 ];
 
 export function Sidebar() {
   const tab = useEditor((s) => s.panels.sidebarTab);
   const open = useEditor((s) => s.panels.left);
   const advanced = useEditor((s) => !!s.project?.settings.multiplayer.enabled);
+  // Small screens show the icons only, so the tooltip names the tab.
+  const compact = useEditor((s) => s.compact);
   const info = TABS.find((t) => t.id === tab)!;
-  // The Multiplayer tab is there in Advanced mode only.
-  const tabs = TABS.filter((t) => t.id !== 'multiplayer' || advanced);
+  const basics = useEditor((s) => s.settings.basics);
+  // The Multiplayer tab is there in Advanced mode only; "just the basics" hides it and Episodes.
+  const tabs = TABS.filter((t) => (t.id !== 'multiplayer' || (advanced && !basics)) && (t.id !== 'campaigns' || !basics || tab === 'campaigns'));
   return (
     <aside className={`sidebar${open ? '' : ' collapsed'}`} data-testid="sidebar">
       <div className="side-rail" role="tablist" aria-label="Library">
@@ -81,12 +90,14 @@ export function Sidebar() {
             role="tab"
             aria-selected={tab === t.id && open}
             className={`rail-btn${tab === t.id && open ? ' on' : ''}`}
-            data-tip={t.label}
+            aria-label={t.label}
+            data-tip={t.tip ?? (compact ? t.label : undefined)}
             data-tip-side="right"
             data-testid={`tab-${t.id}`}
             onClick={() => (tab === t.id && open ? store.setPanels({ left: false }) : store.setSidebarTab(t.id))}
           >
             {t.icon}
+            <span className="rail-label">{t.short}</span>
           </button>
         ))}
       </div>
@@ -128,6 +139,7 @@ export function Sidebar() {
             )}
             {tab === 'multiplayer' && (
               <ThingGrid
+                search={false}
                 tab="multiplayer"
                 intro="Where players start in each multiplayer mode, and where horde enemies come in. Click one, then click open floor. They are not seen in the game."
               >
@@ -162,13 +174,15 @@ export function Sidebar() {
             )}
             {tab === 'decorations' && <DecorationsPanel />}
             {tab === 'story' && (
-              <>
-                <ThingGrid
-                  tab="story"
-                  intro="Signs, notes, computers and artifacts. Click one, then click the map. Wall signs and wall computers go beside a wall, like switches."
-                />
-                <StoryPanel />
-              </>
+              <StoryPanel
+                objects={
+                  <ThingGrid
+                    tab="story"
+                    title="Story objects"
+                    intro="Signs, notes, computers, people and artifacts. Click one, then click the map. Wall signs and wall computers go beside a wall, like switches."
+                  />
+                }
+              />
             )}
             {tab === 'campaigns' && <CampaignsPanel />}
             {tab === 'library' && <LibraryPanel />}
@@ -287,26 +301,25 @@ function TexturesPanel({ tab }: { tab: 'walls' | 'floors' | 'ceilings' }) {
   const favs = useFavourites();
   const collections = useCollections();
   const own = useProjectTextures();
+  const category = tab === 'walls' ? 'wall' : tab === 'floors' ? 'floor' : 'ceiling';
+  const mine = useProjectTextures(category);
   const recent = useRecent();
   const q = filter.q;
-  const find = (items: readonly TextureItem[]) =>
-    favouritesFirst(
-      items.filter((t) => passes(filter, favs, collections, t)),
-      favs,
-    );
   const of = (c: string) => BUILTIN_TEXTURES.filter((t) => t.category === c);
-  const sections: { title?: string; items: TextureItem[]; slot: 'wall' | 'floor' | 'ceiling' | 'door' | 'step'; tool: ToolId }[] =
+  const lists: { title?: string; items: readonly TextureItem[]; slot: 'wall' | 'floor' | 'ceiling' | 'door' | 'step'; tool: ToolId }[] =
     tab === 'walls'
       ? [
-          { items: find(of('wall')), slot: 'wall', tool: 'wall' },
+          { items: of('wall'), slot: 'wall', tool: 'wall' },
           // Any of the project's own textures can be a door too.
-          { title: 'Doors', items: [...find(of('door')), ...find(own)], slot: 'door', tool: 'door' },
-          { title: 'Stair steps', items: find(of('trim')), slot: 'step', tool: 'stairs' },
+          { title: 'Doors', items: [...of('door'), ...own], slot: 'door', tool: 'door' },
+          { title: 'Stair steps', items: of('trim'), slot: 'step', tool: 'stairs' },
         ]
       : tab === 'floors'
-        ? [{ items: find([...of('floor'), OPEN_TEXTURE]), slot: 'floor', tool: 'floor' }]
-        : [{ items: find([SKY_TEXTURE, ...of('ceiling')]), slot: 'ceiling', tool: 'ceiling' }];
-  const category = tab === 'walls' ? 'wall' : tab === 'floors' ? 'floor' : 'ceiling';
+        ? [{ items: [...of('floor'), OPEN_TEXTURE], slot: 'floor', tool: 'floor' }]
+        : [{ items: [SKY_TEXTURE, ...of('ceiling')], slot: 'ceiling', tool: 'ceiling' }];
+  // One search over everything in the tab, so "closest matches" are judged together.
+  const { test, close } = libraryMatcher(filter, favs, collections, [...lists.flatMap((l) => l.items), ...mine]);
+  const sections = lists.map((l) => ({ ...l, items: favouritesFirst(l.items.filter(test), favs) }));
   const found = sections.reduce((n, s) => n + s.items.length, 0);
   return (
     <>
@@ -333,6 +346,7 @@ function TexturesPanel({ tab }: { tab: 'walls' | 'floors' | 'ceilings' }) {
       {(q || filter.show || filter.pack) && found === 0 && (
         <p className="panel-note side-empty">{filter.show ? 'Nothing here matches.' : 'No built-in textures with that name.'}</p>
       )}
+      {close && <CloseNote testId="tex" />}
       {sections.map(
         (s) =>
           s.items.length > 0 && (
@@ -342,7 +356,7 @@ function TexturesPanel({ tab }: { tab: 'walls' | 'floors' | 'ceilings' }) {
             </div>
           ),
       )}
-      <MyTextures category={category} filter={filter} />
+      <MyTextures category={category} items={mine.filter(test)} />
     </>
   );
 }
@@ -462,17 +476,39 @@ function MarkerPic({ type }: { type: ThingType }) {
   );
 }
 
+const TAB_NAMES = { weapons: 'weapons', objects: 'objects', powerups: 'power-ups', enemies: 'enemies', story: 'story objects', multiplayer: 'markers' };
+
+/** What the search looks at for each placeable thing (made once, so results can be remembered). */
+const THING_SEARCH = new Map(PLACEABLE.map((t) => [t.type, thingSearchItem(t)]));
+
 function ThingGrid({
   tab,
   intro,
+  title,
+  search = true,
   children,
 }: {
   tab: 'weapons' | 'objects' | 'powerups' | 'enemies' | 'story' | 'multiplayer';
   intro: string;
+  /** A heading above the list (when the tab holds more than this list). */
+  title?: string;
+  /** Show a search box above the list. */
+  search?: boolean;
   children?: ReactNode;
 }) {
   const current = useEditor((s) => s.brush.thing);
   const tool = useEditor((s) => s.tool);
+  const [filter, setFilter] = useLibraryFilter();
+  const favs = useFavourites();
+  const collections = useCollections();
+  const all = PLACEABLE.filter((t) => t.tab === tab);
+  const { test, close } = libraryMatcher(
+    filter,
+    favs,
+    collections,
+    all.map((t) => THING_SEARCH.get(t.type)!),
+  );
+  const list = all.filter((t) => test(THING_SEARCH.get(t.type)!));
   const card = (t: (typeof PLACEABLE)[number]) => (
     <button
       key={t.type}
@@ -510,16 +546,29 @@ function ThingGrid({
   const groups = THING_GROUPS[tab];
   return (
     <>
+      {title && <h3 className="sub-head">{title}</h3>}
       <p className="panel-note">{intro}</p>
+      {search && <FilterBar value={filter} onChange={setFilter} testId={`things-${tab}`} label={TAB_NAMES[tab]} showChoice={false} />}
+      {close && <CloseNote testId={`things-${tab}`} />}
+      {!list.length && (
+        <p className="panel-note side-empty" data-testid={`things-${tab}-none`}>
+          Nothing here matches.
+        </p>
+      )}
       <div className="thing-grid" data-testid={`thing-grid-${tab}`}>
         {groups
-          ? groups.map((g) => [
-              <h3 key={`h-${g.id}`} className="sub-head thing-group">
-                {g.name}
-              </h3>,
-              ...PLACEABLE.filter((t) => t.tab === tab && g.has(t)).map(card),
-            ])
-          : PLACEABLE.filter((t) => t.tab === tab).map(card)}
+          ? groups.map((g) => {
+              const cards = list.filter(g.has);
+              return cards.length
+                ? [
+                    <h3 key={`h-${g.id}`} className="sub-head thing-group">
+                      {g.name}
+                    </h3>,
+                    ...cards.map(card),
+                  ]
+                : [];
+            })
+          : list.map(card)}
       </div>
       {children}
     </>
@@ -554,11 +603,8 @@ function RecentRow({ ids, kind, onPick }: { ids: readonly string[]; kind: 'textu
 
 // ---------------------------------------------------------------- the project's own pixel art
 
-/** The project's textures for one use, under the built-in ones. */
-function MyTextures({ category, filter }: { category: 'wall' | 'floor' | 'ceiling'; filter: LibraryFilter }) {
-  const favs = useFavourites();
-  const collections = useCollections();
-  const items = useProjectTextures(category).filter((t) => passes(filter, favs, collections, t));
+/** The project's textures for one use (those the search finds), under the built-in ones. */
+function MyTextures({ category, items }: { category: 'wall' | 'floor' | 'ceiling'; items: TextureItem[] }) {
   const slot = category;
   return (
     <>
@@ -594,11 +640,10 @@ function DecorationsPanel() {
   const [filter, setFilter] = useLibraryFilter();
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const q = filter.q;
-  const sprites = (assets ?? []).filter((a) => a.kind === 'sprite' && passes(filter, favs, collections, a));
-  const builtins = favouritesFirst(
-    BUILTIN_DECORATIONS.filter((d) => passes(filter, favs, collections, d)),
-    favs,
-  );
+  const own = (assets ?? []).filter((a) => a.kind === 'sprite');
+  const { test, close } = libraryMatcher<SearchItem & { id: string }>(filter, favs, collections, [...BUILTIN_DECORATIONS, ...own]);
+  const sprites = own.filter(test);
+  const builtins = favouritesFirst(BUILTIN_DECORATIONS.filter(test), favs);
   const recent = useRecent();
   const pick = (art: string) => {
     store.setBrush({ thing: 'decoration', art });
@@ -616,6 +661,12 @@ function DecorationsPanel() {
       <FilterBar value={filter} onChange={setFilter} testId="deco" label="decorations" packs={packsOf(BUILTIN_DECORATIONS)} />
       {!q && !filter.show && !filter.pack && (
         <RecentRow ids={recent.filter((id) => BUILTIN_DECORATIONS.some((d) => d.id === id) || sprites.some((a) => a.id === id))} kind="sprite" onPick={pick} />
+      )}
+      {close && <CloseNote testId="deco" />}
+      {(q || filter.show || filter.pack) && !builtins.length && (
+        <p className="panel-note side-empty" data-testid="deco-none">
+          No built-in decorations match.
+        </p>
       )}
       {builtins.length > 0 && (
         <div className="tex-grid" data-testid="deco-builtin-grid">

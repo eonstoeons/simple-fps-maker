@@ -1,5 +1,5 @@
 /** The bar above the map: the active tool's name, a hint, and its options. */
-import { Eraser, Grid3x3, Layers, Layers2, Maximize, Mountain, TriangleAlert, ZoomIn, ZoomOut } from 'lucide-react';
+import { Eraser, Focus, Grid3x3, Layers, Layers2, Maximize, Mountain, TriangleAlert, ZoomIn, ZoomOut } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { store, useEditor } from '../store';
 import { toolInfo } from '../tools';
@@ -7,6 +7,7 @@ import { Segmented, Stepper } from './controls';
 import { TexturePicker } from './TexturePicker';
 import { commands } from '../commands';
 import { PLACEABLE, thingInfo } from '../../project/things';
+import { getRoomPreset, ROOM_PRESETS } from '../../project/presets';
 import { ArtThumb } from './ArtThumb';
 import { SpriteThumb } from './SpriteThumb';
 
@@ -52,6 +53,28 @@ export function ToolOptionsBar() {
     case 'room':
       opts = (
         <>
+          <Opt label="Style">
+            <select
+              className="select"
+              value={o.roomPreset}
+              data-testid="opt-room-style"
+              data-tip={
+                getRoomPreset(o.roomPreset)?.description ?? 'A plain room with the textures beside. Or choose a style: its textures, light and furniture.'
+              }
+              onChange={(e) => {
+                const p = getRoomPreset(e.target.value);
+                setO({ roomPreset: p?.id ?? '' });
+                if (p) setB({ wall: p.wall, floor: p.floor, ceiling: p.ceiling });
+              }}
+            >
+              <option value="">Plain room</option>
+              {ROOM_PRESETS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </Opt>
           <Opt label="Walls">
             <TexturePicker compact use="wall" value={brush.wall} onChange={(wall) => setB({ wall })} testId="opt-wall" />
           </Opt>
@@ -114,8 +137,8 @@ export function ToolOptionsBar() {
             <Segmented
               value={o.stairsDirection}
               options={[
-                { value: 'up', label: 'Up' },
-                { value: 'down', label: 'Down' },
+                { value: 'up', label: 'Up', tip: 'One stair up per cell. Stairs that end at a room at another height meet it by themselves.' },
+                { value: 'down', label: 'Down', tip: 'One stair down per cell. Stairs that end at a room at another height meet it by themselves.' },
                 {
                   value: 'next-floor',
                   label: 'To floor above',
@@ -152,10 +175,14 @@ export function ToolOptionsBar() {
             <Segmented
               value={o.doorKey}
               options={[
-                { value: 'none', label: 'None' },
-                { value: 'red', label: <span className="key-dot red">Red</span> },
-                { value: 'blue', label: <span className="key-dot blue">Blue</span> },
-                { value: 'yellow', label: <span className="key-dot yellow">Yellow</span> },
+                { value: 'none', label: 'None', tip: 'No key. Click a door that is already there to take its key away.' },
+                { value: 'red', label: <span className="key-dot red">Red</span>, tip: 'Click a door that is already there to give it the red key.' },
+                { value: 'blue', label: <span className="key-dot blue">Blue</span>, tip: 'Click a door that is already there to give it the blue key.' },
+                {
+                  value: 'yellow',
+                  label: <span className="key-dot yellow">Yellow</span>,
+                  tip: 'Click a door that is already there to give it the yellow key.',
+                },
               ]}
               onChange={(doorKey) => setO({ doorKey })}
             />
@@ -305,6 +332,9 @@ export function ToolOptionsBar() {
 
 export function ViewControls() {
   const zoom = useEditor((s) => (s.levelId && s.views[s.levelId]?.zoom) || 20);
+  // One button, two jobs in turn: fit what is drawn, then the whole map. It always says which comes next.
+  const nextFit = useEditor(() => store.nextFit());
+  const fitTip = nextFit === 'drawn' ? "Fit what's drawn in view. Press again for the whole map." : 'Show the whole map';
   const layers = useEditor((s) => s.layers);
   const toggle = (k: keyof typeof layers, icon: ReactNode, tip: string, key?: string) => (
     <button
@@ -328,8 +358,17 @@ export function ViewControls() {
       <button className="vc-btn" data-tip="Zoom in" data-key="+" data-tip-side="above" onClick={() => store.zoomAt(1.25)}>
         <ZoomIn size={15} />
       </button>
-      <button className="vc-btn" data-tip="Fit the map in view" data-key="0" data-tip-side="above" onClick={() => store.fitView()}>
-        <Maximize size={15} />
+      <button
+        className="vc-btn"
+        data-testid="view-fit"
+        data-fit={nextFit}
+        aria-label={nextFit === 'drawn' ? "Fit what's drawn in view" : 'Show the whole map'}
+        data-tip={fitTip}
+        data-key="0"
+        data-tip-side="above"
+        onClick={() => store.toggleFit()}
+      >
+        {nextFit === 'drawn' ? <Focus size={15} /> : <Maximize size={15} />}
       </button>
       <span className="vc-sep" />
       {toggle('grid', <Grid3x3 size={15} />, 'Show the grid', 'Shift+G')}

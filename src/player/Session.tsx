@@ -982,6 +982,12 @@ export function Session(props: SessionProps) {
                 <button className="btn btn-primary" data-testid="play-resume" onClick={() => pause(false)}>
                   <Play size={15} /> Resume
                 </button>
+                {/* Testing from the editor, the way back is near the top; in a game it is the last thing in the menu. */}
+                {test && (
+                  <button className="btn" data-testid="play-exit" onClick={props.onExit}>
+                    <Undo2 size={15} /> {props.exitLabel}
+                  </button>
+                )}
                 {!match && (
                   <button className="btn" data-testid="play-restart" onClick={restart}>
                     <RotateCcw size={15} /> Restart
@@ -1055,9 +1061,11 @@ export function Session(props: SessionProps) {
                   {pad && <PadOptions pads={pads.current} name={pad} />}
                   <PresetOptions onPreset={(p) => gameRef.current?.setPreset(p)} />
                 </div>
-                <button className="btn" data-testid="play-exit" onClick={props.onExit}>
-                  <Undo2 size={15} /> {props.exitLabel}
-                </button>
+                {!test && (
+                  <button className="btn" data-testid="play-exit" onClick={props.onExit}>
+                    <Undo2 size={15} /> {props.exitLabel}
+                  </button>
+                )}
               </div>
             </div>
           )}

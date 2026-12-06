@@ -11,6 +11,7 @@ import {
   SKY,
   type Cell,
   type CellPos,
+  type Floor,
   type HazardKind,
   type KeyColor,
   type Lift,
@@ -25,15 +26,20 @@ import { clipboard } from './clipboard';
 import { isEnemy, isWallThing, thingInfo } from '../project/things';
 import {
   cellAt,
+  cellIndex,
   cellsEqual,
   createCorridor,
   createRoom,
   createStairs,
   fillArea,
+  planStairs,
   indicesToPositions,
   paintCells,
+  paintRoom,
   paintRoomWalls,
   placeDoor,
+  roomArea,
+  roomWalls,
   placeThing,
   removeDoor,
   placeWindow,
@@ -51,8 +57,10 @@ import {
   type FillLayer,
 } from '../project/ops';
 import { getTexture } from '../assets/builtin';
-import { findPlayerStart, setMapPlayerStart } from '../project/maps';
-import { store } from './store';
+import { editFloor as editFloorOf, findPlayerStart, setMapPlayerStart } from '../project/maps';
+import { newDocument } from '../project/story';
+import { createPresetRoom, getRoomPreset } from '../project/presets';
+import { replaceLevel, store } from './store';
 
 const s = () => store.getState();
 const texName = (id: string) => (id === SKY ? 'Open Sky' : (getTexture(id)?.name ?? id));
@@ -109,18 +117,111 @@ export function doorOptions() {
   return { texture: brush.door, key: options.doorKey === 'none' ? null : (options.doorKey as KeyColor) };
 }
 
+/**
+ * Options for commands the mouse (or a finger) gave. `hand: true` means a
+ * person did it: a command that cannot do anything says why in a message,
+ * and a placed object is selected. Scripts (window.sfm) leave it out and
+ * stay quiet.
+ */
+export interface ByHand {
+  hand?: boolean;
+}
+
+/** A short message for the person using the editor (only for commands given by hand). */
+function tell(o: ByHand, message: string, level: 'info' | 'success' = 'info'): void {
+  if (o.hand) store.log(level, message, true);
+}
+
+/** Why an object cannot go in this cell, or null when it can. */
+export function placeRefusal(cell: Cell | null): string | null {
+  if (!cell) return "That's outside the map. Click inside a room.";
+  if (cell.kind === 'empty') return 'Nothing is built there yet. Objects go on open floor: click inside a room.';
+  if (cell.kind === 'wall') return 'Objects cannot go inside a wall. Click open floor inside a room.';
+  if (cell.window) return 'Objects cannot go in a window. Click open floor inside a room.';
+  if (cell.floor === OPEN) return 'That floor is an opening with nothing under it. Click solid floor.';
+  return null;
+}
+
+/** Objects that show writing: placed by hand, they get a new document and its window opens. */
+const DOC_THINGS: Partial<Record<ThingType, { name: string; kind: 'note' | 'computer' }>> = {
+  document: { name: 'New note', kind: 'note' },
+  terminal: { name: 'Computer message', kind: 'computer' },
+  computer: { name: 'Computer message', kind: 'computer' },
+};
+
+/** Why a texture dropped on the map changed nothing. */
+function dropRefusal(floor: Floor, pos: CellPos, use: 'wall' | 'floor' | 'ceiling'): string {
+  const cell = cellAt(floor, pos.x, pos.y)!;
+  const area = use === 'wall' ? roomWalls(floor, pos) : cell.kind === 'empty' && use === 'floor' ? [0] : roomArea(floor, pos);
+  if (area.length) return `Nothing changed: it already has that ${use} texture.`;
+  if (cell.kind === 'empty') return 'Nothing is built there yet. Drop it on a room.';
+  if (cell.kind === 'wall') return `That's a wall. Drop a ${use} texture on the floor of a room.`;
+  return 'Drop it on the floor of a room, or on a wall.';
+}
+
+/** What changed when the Door tool clicks a door that already exists. */
+function doorChange(old: { key: KeyColor | null; texture: string }, next: { key: KeyColor | null; texture: string }): string {
+  const key = next.key ? `needs the ${next.key} key` : 'no longer needs a key';
+  if (old.texture === next.texture) return `Door now ${key}.`;
+  const look = `Door changed to ${texName(next.texture)}.`;
+  return old.key === next.key ? look : `${look} It now ${key}.`;
+}
+
 export const commands = {
-  room(rect: Rect): boolean {
-    return store.editFloor('Draw room', (l) => createRoom(l, rect, roomOptions()));
+  room(rect: Rect, o: ByHand = {}): boolean {
+    // With a style chosen, the room gets that style's light and furniture (the textures are the brush's).
+    const preset = getRoomPreset(s().options.roomPreset);
+    const ok = preset
+      ? store.editFloor(`Draw ${preset.name.toLowerCase()}`, (l) => createPresetRoom(l, rect, preset.id, roomOptions()))
+      : store.editFloor('Draw room', (l) => createRoom(l, rect, roomOptions()));
+    if (!ok) tell(o, 'Nothing changed: a room just like that is already there.');
+    return ok;
   },
-  corridor(a: CellPos, b: CellPos): boolean {
-    return store.editFloor('Draw corridor', (l) => createCorridor(l, a, b, corridorOptions()));
+  corridor(a: CellPos, b: CellPos, o: ByHand = {}): boolean {
+    const ok = store.editFloor('Draw corridor', (l) => createCorridor(l, a, b, corridorOptions()));
+    if (!ok) tell(o, 'Nothing changed: that way is already open floor.');
+    return ok;
   },
-  stairs(a: CellPos, b: CellPos): boolean {
-    return store.editFloor('Build stairs', (l) => createStairs(l, a, b, stairsOptions()));
+  /**
+   * Stairs from a towards b. By hand they meet an area at another height
+   * where they end (the top reaches it); scripts get the stairs as dragged.
+   */
+  stairs(a: CellPos, b: CellPos, o: ByHand = {}): boolean {
+    const opts = { ...stairsOptions(), meet: !!o.hand };
+    const ok = store.editFloor('Build stairs', (l) => createStairs(l, a, b, opts));
+    if (!ok && o.hand && store.floor) {
+      const plan = planStairs(store.floor, a, b, opts);
+      tell(
+        o,
+        plan.needs
+          ? `Too short: it takes ${plan.needs} stairs to get from height ${plan.startHeight} to ${plan.endHeight}. Start the drag further back.`
+          : 'Nothing changed: those stairs are already there.',
+      );
+    }
+    return ok;
   },
-  door(pos: CellPos): boolean {
-    return store.editFloor('Place door', (l) => placeDoor(l, pos, doorOptions()));
+  /**
+   * Put a door in a cell. By hand, clicking a door that is already there gives
+   * it the chosen key and texture (one undo step) and says what changed.
+   */
+  door(pos: CellPos, o: ByHand = {}): boolean {
+    const floor = store.floor;
+    const cell = floor && cellAt(floor, pos.x, pos.y);
+    if (!floor || !cell) {
+      tell(o, "That's outside the map. Click a wall or a gap inside the map.");
+      return false;
+    }
+    const want = doorOptions();
+    if (o.hand && cell.door) {
+      const old = cell.door;
+      if (old.key === want.key && old.texture === want.texture) return false;
+      const ok = store.editFloor('Change door', (l) =>
+        updateCells(l, [cellIndex(l, pos.x, pos.y)], (c) => (c.door ? { ...c, door: { ...c.door, key: want.key, texture: want.texture } } : c)),
+      );
+      if (ok) tell(o, doorChange(old, want), 'success');
+      return ok;
+    }
+    return store.editFloor('Place door', (l) => placeDoor(l, pos, want));
   },
   /** Cut a window into the wall at pos (or fill a window there back in). */
   window(pos: CellPos): boolean {
@@ -151,24 +252,34 @@ export const commands = {
   placeThing(
     pos: CellPos,
     type: Exclude<ThingType, 'player_start'> = s().brush.thing,
-    opts: { toward?: number; props?: Record<string, string | number | boolean> } = {},
+    opts: { toward?: number; props?: Record<string, string | number | boolean> } & ByHand = {},
   ): boolean {
     const floor = store.floor;
     const level = store.level;
-    const cell = floor && cellAt(floor, pos.x, pos.y);
-    if (!cell || !floor || !level) return false;
-    if (cell.kind !== 'floor' || cell.floor === OPEN || cell.window) {
-      store.log('info', 'Objects go on open floor: click inside a room.', true);
+    if (!floor || !level) return false;
+    const cell = cellAt(floor, pos.x, pos.y);
+    const refusal = placeRefusal(cell);
+    if (refusal) {
+      tell(opts, refusal);
       return false;
     }
     if (type === 'decoration' && !opts.props?.art) {
-      store.log('info', 'Pick one of your sprites in the Decorations tab first.', true);
+      tell(opts, 'Pick one of your sprites in the Decorations tab first.');
       return false;
     }
     let angle = opts.toward ?? 0;
     if (isWallThing(type) && !wallSides(floor, pos).length) {
-      store.log('info', `A ${thingInfo(type).name.toLowerCase()} goes on a wall: click a floor cell right next to one.`, true);
+      tell(opts, `A ${thingInfo(type).name.toLowerCase()} goes on a wall: click a floor cell right next to one.`);
       return false;
+    }
+    const inCell = (f: typeof floor) => f.things.find((t) => t.type !== 'player_start' && Math.floor(t.x) === pos.x && Math.floor(t.y) === pos.y);
+    if (opts.hand) {
+      // Clicking an object that is already there picks it instead of replacing it (and losing its settings).
+      const there = inCell(floor);
+      if (there && there.type === type && (type !== 'decoration' || there.props.art === opts.props?.art)) {
+        store.setSelection({ things: [there.id] });
+        return false;
+      }
     }
     if (isEnemy(type) && opts.toward === undefined) {
       const start = findPlayerStart(level);
@@ -177,7 +288,35 @@ export const commands = {
         angle = Math.round(a / 45) * 45;
       }
     }
-    return store.editFloor(`Place ${thingInfo(type).name.toLowerCase()}`, (l) => placeThing(l, type, pos, angle, undefined, opts.props));
+    const label = `Place ${thingInfo(type).name.toLowerCase()}`;
+    const writing = opts.hand && !opts.props?.doc ? DOC_THINGS[type] : undefined;
+    if (!opts.hand || !writing) {
+      const ok = store.editFloor(label, (l) => placeThing(l, type, pos, angle, undefined, opts.props));
+      const placed = opts.hand && inCell(store.floor ?? floor);
+      if (placed && placed.type === type) {
+        store.setSelection({ things: [placed.id] });
+        if (ok && (type === 'sign' || type === 'sign_post')) {
+          // Its words are in the Properties panel: open it with the words ready to type over.
+          store.notePlaced(placed.id);
+          store.focusProperties();
+        }
+      }
+      return ok;
+    }
+    // A document or a computer: a new document goes with it (one undo step), and its window opens to write in.
+    const doc = newDocument(writing.name, writing.kind);
+    const levelId = level.id;
+    const ok = store.edit(label, (p) =>
+      replaceLevel({ ...p, story: { ...p.story, documents: [...p.story.documents, doc] } }, levelId, (l) =>
+        editFloorOf(l, floor.id, (f) => placeThing(f, type, pos, angle, undefined, { ...opts.props, doc: doc.id })),
+      ),
+    );
+    const placed = ok && inCell(store.floor ?? floor);
+    if (placed) {
+      store.setSelection({ things: [placed.id] });
+      store.openDialog({ kind: 'story-doc', id: doc.id });
+    }
+    return ok;
   },
   /** Change an object's settings (difficulty, enemy numbers, switch options). undefined clears one. */
   setThingProps(id: string, patch: Record<string, string | number | boolean | undefined>, label = 'Change object'): boolean {
@@ -206,21 +345,34 @@ export const commands = {
     const tex = layer === 'wall' ? brush.wall : layer === 'ceiling' ? brush.ceiling : brush.floor;
     return store.editFloor(`Fill ${layer}`, (l) => fillArea(l, pos, layer, tex, brush.ceiling));
   },
-  /** What a texture dragged from the library does when dropped on a cell. */
-  dropTexture(pos: CellPos, use: 'wall' | 'floor' | 'ceiling', texture: string): boolean {
+  /**
+   * What a texture dragged from the library does when dropped on a cell: it
+   * paints the walls, floor or ceiling of that one room (roomArea), or turns
+   * an enclosed empty area into floor.
+   */
+  dropTexture(pos: CellPos, use: 'wall' | 'floor' | 'ceiling', texture: string, o: ByHand = {}): boolean {
     const level = store.floor;
     const cell = level && cellAt(level, pos.x, pos.y);
-    if (!cell) return false;
+    if (!cell) {
+      tell(o, "That's outside the map. Drop it on a room inside the map.");
+      return false;
+    }
+    let ok: boolean;
     if (use === 'wall') {
       store.setBrush({ wall: texture });
-      return store.editFloor(`Paint walls ${texName(texture)}`, (l) => paintRoomWalls(l, pos, texture));
-    }
-    if (use === 'floor') {
+      ok = store.editFloor(`Paint walls ${texName(texture)}`, (l) => paintRoomWalls(l, pos, texture));
+    } else if (use === 'floor') {
       store.setBrush({ floor: texture });
-      return store.editFloor(`Paint floor ${texName(texture)}`, (l) => fillArea(l, pos, 'floor', texture, s().brush.ceiling));
+      ok =
+        cell.kind === 'empty'
+          ? store.editFloor(`Paint floor ${texName(texture)}`, (l) => fillArea(l, pos, 'floor', texture, s().brush.ceiling))
+          : store.editFloor(`Paint floor ${texName(texture)}`, (l) => paintRoom(l, pos, 'floor', texture));
+    } else {
+      store.setBrush({ ceiling: texture });
+      ok = store.editFloor(`Paint ceiling ${texName(texture)}`, (l) => paintRoom(l, pos, 'ceiling', texture));
     }
-    store.setBrush({ ceiling: texture });
-    return store.editFloor(`Paint ceiling ${texName(texture)}`, (l) => fillArea(l, pos, 'ceiling', texture, texture));
+    if (!ok) tell(o, dropRefusal(level, pos, use));
+    return ok;
   },
   /** Copy a cell's textures into the brushes. */
   pick(pos: CellPos): void {

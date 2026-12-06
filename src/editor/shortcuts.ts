@@ -25,7 +25,18 @@ export function installShortcuts(): () => void {
       if (s.project) void store.save();
       return;
     }
+    if (ctrl && key === 'k' && s.project && !s.play) {
+      e.preventDefault();
+      if (s.dialog?.kind === 'commands') store.closeDialog();
+      else if (!s.dialog) store.openDialog({ kind: 'commands' });
+      return;
+    }
     if (typing(e) || s.dialog || s.play) return;
+    if (e.key === '?' && s.project) {
+      e.preventDefault();
+      store.openDialog({ kind: 'settings', tab: 'keys' });
+      return;
+    }
     if (e.key === 'F5') {
       e.preventDefault();
       if (s.project) store.startPlay();
@@ -126,7 +137,8 @@ export function installShortcuts(): () => void {
         store.zoomAt(1 / 1.25);
         return;
       case '0':
-        store.fitView();
+        // Fit what is drawn; pressed again, the whole map.
+        store.toggleFit();
         return;
     }
     const pan = 60;

@@ -2,7 +2,7 @@
  * The Properties panel for a selected object: the player start, weapons and
  * pickups, enemies, switches and buttons, the level exit and decorations.
  */
-import { decorationSize } from '../../assets/builtin';
+import { BUILTIN_DECORATIONS, decorationSize } from '../../assets/builtin';
 import { Crosshair, Link2, Settings2, Trash2, Unlink, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { DIFFICULTIES, LIMITS } from '../../project/rules';
@@ -675,35 +675,60 @@ function ExitProps({ thing }: { thing: Thing }) {
   );
 }
 
+/** Built-in decorations by name, for the picture list. */
+const DECORATIONS_BY_NAME = [...BUILTIN_DECORATIONS].sort((a, b) => a.name.localeCompare(b.name));
+
+/** Whether a decoration picture is usually solid (built-in barrels, crates…). */
+const usuallySolid = (art: string) => BUILTIN_DECORATIONS.some((d) => d.id === art && d.solid);
+
 function DecorationProps({ thing }: { thing: Thing }) {
   const assets = useEditor((s) => s.project?.assets);
   const sprites = (assets ?? []).filter((a) => a.kind === 'sprite');
   const art = typeof thing.props.art === 'string' ? thing.props.art : '';
+  const builtin = BUILTIN_DECORATIONS.find((d) => d.id === art);
+  const own = sprites.find((a) => a.id === art);
   const natural = decorationSize(art);
   const size = typeof thing.props.size === 'number' ? thing.props.size : natural;
+  const swap = (next: string) => {
+    if (!next || next === art) return;
+    // "Solid" follows the new picture, unless the creator changed it from the old picture's usual setting.
+    const solid = thing.props.solid === true;
+    const patch = solid === usuallySolid(art) ? { art: next, solid: usuallySolid(next) ? true : undefined } : { art: next };
+    commands.setThingProps(thing.id, patch, 'Change decoration');
+  };
   return (
     <div className="prop-sections">
       <section className="prop-section">
         <div className="pickup-head">
-          <span className="thing-card-pic">
-            <ArtThumb id={art} size={64} />
-          </span>
-          <p className="prop-summary">One of your own pixel-art sprites, standing on the floor and always facing the player.</p>
+          <span className="thing-card-pic">{builtin ? <SpriteThumb id={art} size={64} /> : <ArtThumb id={art} size={64} />}</span>
+          <p className="prop-summary" data-testid="prop-deco-summary">
+            {builtin
+              ? `${builtin.name}: a built-in decoration, standing on the floor and always facing the player.`
+              : own
+                ? `${own.name}: one of your own sprites, standing on the floor and always facing the player.`
+                : 'Its picture is missing. Pick another one below.'}
+          </p>
         </div>
         <Position thing={thing} />
-        <Field label="Picture" stacked>
-          <select
-            className="select"
-            value={art}
-            data-testid="prop-deco-art"
-            onChange={(e) => commands.setThingProps(thing.id, { art: e.target.value }, 'Change decoration')}
-          >
-            {!sprites.some((a) => a.id === art) && <option value={art}>(missing picture)</option>}
-            {sprites.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
+        <Field label="Picture" stacked hint="Swap it for any built-in decoration or one of your own sprites. It stays where it is.">
+          <select className="select" value={art} data-testid="prop-deco-art" onChange={(e) => swap(e.target.value)}>
+            {!builtin && !own && <option value={art}>(missing picture)</option>}
+            <optgroup label="Built-in">
+              {DECORATIONS_BY_NAME.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </optgroup>
+            {sprites.length > 0 && (
+              <optgroup label="Your sprites">
+                {sprites.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
         </Field>
         <Field label="Size" hint="How wide and tall it stands, in map cells (a wall is 1 tall).">

@@ -8,6 +8,7 @@
  * Undo/redo: projects are immutable, so the history is simply a list of
  * earlier Project objects (unchanged parts are shared, so this is cheap).
  * A paint stroke is one undo step: beginStroke() / strokeLevel() / endStroke().
+ * So is a batch of scripted changes (sfm.batch): beginBatch() / endBatch().
  *
  * Saving: save() writes the project (the old copy becomes a backup). While
  * there are unsaved changes, a recovery copy is written a few seconds after
@@ -118,6 +119,9 @@ export interface PickResult {
 
 export type PickKind = 'cell' | 'thing' | 'area';
 
+/** Which part of the map fitView shows (see fitView). */
+export type FitMode = 'start' | 'drawn' | 'whole';
+
 export interface EditorState {
   ready: boolean;
   screen: 'home' | 'editor';
@@ -158,6 +162,11 @@ export interface EditorState {
   /** Picking a place, an area or an object on the map for a story editor (its window waits meanwhile). */
   picking: { kind: PickKind; prompt: string } | null;
   /**
+   * The object just placed with the mouse, until its properties have used it
+   * (a new sign puts the cursor in its words). Scripts never set it.
+   */
+  justPlaced: string | null;
+  /**
    * Small screen (phone, or a small window): side panels slide over the map
    * instead of taking room from it, and start closed.
    */
@@ -176,6 +185,7 @@ const DEFAULT_SETTINGS: EditorSettings = {
   autosaveDelay: 3,
   confirmDeletes: true,
   reopenLast: true,
+  basics: false,
 };
 
 function readLocal<T>(key: string, fallback: T): T {
@@ -204,6 +214,11 @@ export class EditorStore {
   private listeners = new Set<() => void>();
   private db: ProjectStore | null = null;
   private strokeBase: { project: Project; label: string; levelId: string; floorId: string | null } | null = null;
+  /**
+   * A batch in progress (beginBatch): its label, the project as it was when the batch and
+   * each batch inside it began, and the map and floor its first change was made on.
+   */
+  private batch: { label: string; stack: (Project | null)[]; levelId: string; floorId: string | null; started: boolean } | null = null;
   private autosaveTimer: ReturnType<typeof setTimeout> | null = null;
   private autosaveDue = 0;
   private highlightTimer: ReturnType<typeof setTimeout> | null = null;
@@ -242,6 +257,7 @@ export class EditorStore {
       tool: 'room',
       brush: { ...DEFAULT_TEXTURES, size: 1, thing: 'weapon_pistol' },
       options: {
+        roomPreset: '',
         roomFloorHeight: 0,
         roomCeilingHeight: 8,
         corridorWidth: 1,
@@ -269,6 +285,7 @@ export class EditorStore {
       highlight: null,
       linking: null,
       picking: null,
+      justPlaced: null,
       play: null,
       previewing: null,
       recording: null,
@@ -324,7 +341,8 @@ export class EditorStore {
       return;
     }
     const t: Toast = { id: entry.id, level, message };
-    this.set({ log, toasts: [...this.state.toasts, t].slice(-4) });
+    // The same message again replaces the one showing, rather than stacking up.
+    this.set({ log, toasts: [...this.state.toasts.filter((x) => x.message !== message), t].slice(-3) });
     setTimeout(() => this.set({ toasts: this.state.toasts.filter((x) => x.id !== t.id) }), level === 'error' ? 7000 : 3200);
   }
 
@@ -1264,9 +1282,60 @@ export class EditorStore {
     if (!project || this.strokeBase) return false;
     const next = fn(project);
     if (next === project) return false;
+    const b = this.batch;
+    if (b) {
+      // Inside a batch every change joins one undo step, made when the batch ends. A project
+      // opened during the batch starts it again: undo can only go back within one project.
+      if (b.stack[0]?.id !== project.id) b.stack = b.stack.map(() => project);
+      if (!b.started || b.stack[0] === project) Object.assign(b, { started: true, levelId, floorId: this.state.floorId });
+      this.set({ project: next });
+      return true;
+    }
     const past = [...this.state.past, { project, levelId, floorId: this.state.floorId, label }].slice(-HISTORY_LIMIT);
     this.set({ project: next, past, future: [] });
     return true;
+  }
+
+  /**
+   * Start a batch: every change until endBatch() becomes ONE undo step called `label`
+   * (an AI request, a scripted build). A batch started inside a batch joins the outer one.
+   */
+  beginBatch(label: string): void {
+    const project = this.state.project;
+    if (this.batch) {
+      this.batch.stack.push(project);
+      return;
+    }
+    this.batch = { label, stack: [project], levelId: this.state.levelId ?? '', floorId: this.state.floorId, started: false };
+  }
+
+  /**
+   * End the innermost batch. `keep` false puts the project back as it was when that batch
+   * began (no undo step). When the outermost batch ends having changed the project, its
+   * one undo step is added and the project from before it is returned; otherwise null.
+   */
+  endBatch(keep: boolean): Project | null {
+    const b = this.batch;
+    if (!b) return null;
+    const base = b.stack.pop() ?? null;
+    const now = this.state.project;
+    if (!keep && base && now && base.id === now.id && base !== now) {
+      this.set({
+        project: base,
+        ...this.levelAfterHistory(base, { project: base, levelId: b.levelId, floorId: b.floorId, label: b.label }, this.state.levelId),
+      });
+    }
+    if (b.stack.length) return null;
+    this.batch = null;
+    const after = this.state.project;
+    if (!base || !after || base.id !== after.id || base === after) return null;
+    const past = [...this.state.past, { project: base, levelId: b.levelId, floorId: b.floorId, label: b.label }].slice(-HISTORY_LIMIT);
+    this.set({ past, future: [] });
+    return base;
+  }
+
+  get inBatch(): boolean {
+    return !!this.batch;
   }
 
   /** Apply one undoable change to the current map. */
@@ -1306,7 +1375,8 @@ export class EditorStore {
   endStroke(): void {
     const base = this.strokeBase;
     this.strokeBase = null;
-    if (!base || base.project === this.state.project) return;
+    // During a batch the stroke is part of the batch's one undo step.
+    if (!base || base.project === this.state.project || this.batch) return;
     const past = [...this.state.past, { project: base.project, levelId: base.levelId, floorId: base.floorId, label: base.label }].slice(-HISTORY_LIMIT);
     this.set({ past, future: [] });
   }
@@ -1324,7 +1394,7 @@ export class EditorStore {
 
   undo(): void {
     const { past, project, levelId } = this.state;
-    if (this.strokeBase || !past.length || !project) return;
+    if (this.strokeBase || this.batch || !past.length || !project) return;
     const entry = past[past.length - 1];
     this.set({
       project: entry.project,
@@ -1336,7 +1406,7 @@ export class EditorStore {
 
   redo(): void {
     const { future, project, levelId } = this.state;
-    if (this.strokeBase || !future.length || !project) return;
+    if (this.strokeBase || this.batch || !future.length || !project) return;
     const entry = future[0];
     this.set({
       project: entry.project,
@@ -1417,6 +1487,11 @@ export class EditorStore {
     this.set({ panels, focusPropsTick: this.state.focusPropsTick + 1 });
   }
 
+  /** Remember the object just placed with the mouse (see justPlaced), or forget it (null). */
+  notePlaced(id: string | null): void {
+    if (this.state.justPlaced !== id) this.set({ justPlaced: id });
+  }
+
   // ------------------------------------------------------------ view
 
   get view(): View {
@@ -1438,15 +1513,62 @@ export class EditorStore {
     this.setView({ zoom, x: sx - (sx - v.x) * k, y: sy - (sy - v.y) * k });
   }
 
-  /** Fit the drawn part of the map (or the whole map) into the canvas. */
-  fitView(whole = false): void {
+  /**
+   * Fit part of the map into the canvas:
+   *  - 'start' (how a map opens): what is drawn with plenty of free space
+   *    round it to draw more, or the whole map when that is most of it;
+   *  - 'drawn': just what is drawn (the whole map when nothing is);
+   *  - 'whole': the whole map.
+   * `true` and `false` are the old way of asking for 'whole' and 'drawn'.
+   */
+  fitView(mode: FitMode | boolean = 'start'): void {
+    const v = this.fittedView(mode === true ? 'whole' : mode === false ? 'drawn' : mode);
+    if (v) this.setView(v);
+  }
+
+  /** What the Fit button (key 0) does next: fit what is drawn, or, when that is already in view, show the whole map. */
+  nextFit(): 'drawn' | 'whole' {
     const level = this.level;
-    if (!level) return;
-    const r = (!whole && mapContentBounds(level)) || { x: 0, y: 0, w: level.width, h: level.height };
+    const drawn = this.fittedView('drawn');
+    if (!level || !drawn || !this.drawnBounds(level)) return 'whole';
+    const v = this.view;
+    const same = Math.abs(v.zoom - drawn.zoom) < drawn.zoom * 0.01 && Math.abs(v.x - drawn.x) < 2 && Math.abs(v.y - drawn.y) < 2;
+    return same ? 'whole' : 'drawn';
+  }
+
+  /** The Fit button and key 0: fit what is drawn, and press again for the whole map. */
+  toggleFit(): void {
+    this.fitView(this.nextFit());
+  }
+
+  /** What is drawn on a map, kept per map version (the Fit button asks on every change, even while panning). */
+  private boundsCache = new WeakMap<Level, ReturnType<typeof mapContentBounds>>();
+  private drawnBounds(level: Level): ReturnType<typeof mapContentBounds> {
+    if (!this.boundsCache.has(level)) this.boundsCache.set(level, mapContentBounds(level));
+    return this.boundsCache.get(level)!;
+  }
+
+  private fittedView(mode: FitMode): View | null {
+    const level = this.level;
+    if (!level) return null;
+    const whole = { x: 0, y: 0, w: level.width, h: level.height };
+    const drawn = this.drawnBounds(level);
+    let r = mode === 'whole' || !drawn ? whole : drawn;
+    if (mode === 'start' && drawn) {
+      // Free space on every side: 10 cells, or half the drawn size if that is more.
+      const mx = Math.max(10, Math.ceil(drawn.w / 2));
+      const my = Math.max(10, Math.ceil(drawn.h / 2));
+      const x0 = Math.max(0, drawn.x - mx);
+      const y0 = Math.max(0, drawn.y - my);
+      const x1 = Math.min(level.width, drawn.x + drawn.w + mx);
+      const y1 = Math.min(level.height, drawn.y + drawn.h + my);
+      r = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+      if (r.w * r.h >= 0.6 * whole.w * whole.h) r = whole;
+    }
     const pad = 2;
     const { w, h } = this.canvasSize;
     const zoom = Math.max(3, Math.min(40, Math.min(w / (r.w + pad * 2), h / (r.h + pad * 2))));
-    this.setView({ zoom, x: w / 2 - (r.x + r.w / 2) * zoom, y: h / 2 - (r.y + r.h / 2) * zoom });
+    return { zoom, x: w / 2 - (r.x + r.w / 2) * zoom, y: h / 2 - (r.y + r.h / 2) * zoom };
   }
 
   centerOn(x: number, y: number): void {
@@ -1491,6 +1613,14 @@ export class EditorStore {
   }
 
   // ------------------------------------------------------------ maps (levels)
+
+  /** Show a map again from its start floor (after its floors were replaced, e.g. by sfm.buildLevel). */
+  reopenLevel(id: string): void {
+    const level = this.state.project?.levels.find((l) => l.id === id);
+    if (!level) return;
+    this.set({ levelId: id, floorId: defaultFloorId(level), selection: { cells: [], things: [] } });
+    this.fitView();
+  }
 
   switchLevel(id: string): void {
     if (id === this.state.levelId || !this.state.project?.levels.some((l) => l.id === id)) return;

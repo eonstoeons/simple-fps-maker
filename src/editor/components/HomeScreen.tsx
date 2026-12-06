@@ -1,8 +1,9 @@
 /** The project browser shown at start-up and after "Open". */
-import { Copy, Download, Ellipsis, FolderOpen, Pencil, Plus, Trash2, Upload } from 'lucide-react';
+import { Bot, Copy, Download, Ellipsis, FolderOpen, Gamepad2, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { store, useEditor } from '../store';
 import type { ProjectSummary } from '../../project/storage';
+import { GENRES } from '../../project/genres';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { LogoMark } from './icons';
 
@@ -12,6 +13,79 @@ function ago(t: number): string {
   if (s < 3600) return `${Math.round(s / 60)} min ago`;
   if (s < 86400) return `${Math.round(s / 3600)} h ago`;
   return new Date(t).toLocaleDateString();
+}
+
+const AI_GUIDE = 'https://github.com/eonstoeons/simple-fps-maker/blob/main/docs/AI_GUIDE.md';
+const AI_PROMPT = `Open Simple FPS Maker in a browser you can control. The page has a window.sfm object with commands for everything the editor does (sfm.help() lists them). Use it to make this game: [describe your game: the style, the maps, the enemies, the story]. Build whole maps with sfm.buildLevel, check sfm.problems() until there are none, play-test with sfm.play, and tell me what you made.`;
+
+/** Short names for the ready-to-play games, for the quick-start buttons. */
+const SHORT: Record<string, string> = { horror: 'Horror', classic: 'Classic', military: 'Military', scifi: 'Sci-fi', fantasy: 'Fantasy', survival: 'Survival' };
+
+/** One click to a small game in a style: a project made from its template, ready to play. */
+function QuickStart() {
+  const [busy, setBusy] = useState(false);
+  const start = async (id: (typeof GENRES)[number]['id']) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await store.createProject(`${SHORT[id]} game`, id);
+    } catch (e) {
+      store.log('error', `Could not create the project: ${(e as Error).message}`, true);
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="home-quick" data-testid="home-quick">
+      <h3>
+        <Gamepad2 size={15} /> Start from a game, ready to play
+      </h3>
+      <div className="home-quick-row">
+        {GENRES.map((g) => (
+          <button key={g.id} className="btn" disabled={busy} data-tip={g.description} onClick={() => void start(g.id)} data-testid={`quick-${g.id}`}>
+            {SHORT[g.id]}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** How to have an AI assistant build with you. It explains; it does not call any AI itself. */
+function MakeWithAi() {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    void navigator.clipboard?.writeText(AI_PROMPT).then(
+      () => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1600);
+      },
+      () => store.log('warning', 'Could not copy. Select the text and copy it yourself.', true),
+    );
+  };
+  return (
+    <details className="home-ai" data-testid="home-ai">
+      <summary>
+        <Bot size={15} /> Make it with AI (optional)
+      </summary>
+      <p>
+        An AI assistant that can drive a web browser (for example Claude Code or Codex) can build with you. It uses the same commands as the editor, so
+        everything it makes shows up here and you can change it by hand, undo it, or keep going yourself.
+      </p>
+      <p>Give it a prompt like this one, with your own idea in the brackets:</p>
+      <pre className="home-ai-prompt" data-testid="home-ai-prompt">
+        {AI_PROMPT}
+      </pre>
+      <div className="home-ai-actions">
+        <button className="btn" onClick={copy} data-testid="home-ai-copy">
+          <Copy size={14} /> {copied ? 'Copied' : 'Copy the prompt'}
+        </button>
+        <a className="btn" href={AI_GUIDE} target="_blank" rel="noreferrer">
+          Read the AI guide
+        </a>
+      </div>
+      <p className="muted">Nothing here sends your work anywhere. The assistant works in your own browser.</p>
+    </details>
+  );
 }
 
 export function HomeScreen() {
@@ -72,6 +146,7 @@ export function HomeScreen() {
             }}
           />
         </div>
+        <QuickStart />
         <ol className="home-steps">
           <li>
             <b>Draw</b> rooms, corridors and stairs on the grid.
@@ -83,6 +158,7 @@ export function HomeScreen() {
             <b>Save</b> in this browser, and download a backup file any time.
           </li>
         </ol>
+        <MakeWithAi />
       </div>
 
       <section className="home-projects">

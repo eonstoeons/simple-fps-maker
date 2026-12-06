@@ -17,6 +17,7 @@ import {
   DEFAULT_FLOOR_HEIGHT,
   HEIGHT_STEPS_PER_WALL,
   MAX_HEIGHT,
+  MAX_STEP_UP,
   MIN_HEIGHT,
   OPEN,
   PLAYER_HEIGHT,
@@ -348,6 +349,12 @@ export interface StairsOptions {
    * The drag then only sets the direction; there are as many stairs as needed.
    */
   targetHeight?: number;
+  /**
+   * Fit the stairs to an area at another height where the drag ends (the
+   * editor's Stairs tool): they go up or down exactly to it and stop where it
+   * starts, so the top meets it. With nothing to meet they are built as dragged.
+   */
+  meet?: boolean;
 }
 
 export interface StairsPlan {
@@ -357,13 +364,43 @@ export interface StairsPlan {
   endHeight: number;
   axis: 'x' | 'y';
   sign: 1 | -1;
+  /** With `meet`: the stairs reach the area at another height where they end. */
+  meets: boolean;
+  /**
+   * With `meet`: the drag is too short to reach that area even with the
+   * steepest stairs a player can climb. It takes this many stairs, and no
+   * cells are planned. 0 otherwise.
+   */
+  needs: number;
+}
+
+/**
+ * The area at another height a stairs drag ends at, if any: its height and
+ * how many cells of the drag the stairs get. A drag that ends inside such an
+ * area stops where the area starts; one that ends right before it uses all
+ * of its cells. Cells are looked at along the line the stairs run on.
+ */
+function stairsMeet(floor: Floor, a: CellPos, axis: 'x' | 'y', sign: 1 | -1, length: number, startHeight: number): { height: number; length: number } | null {
+  const at = (i: number) => (axis === 'x' ? cellAt(floor, a.x + i * sign, a.y) : cellAt(floor, a.x, a.y + i * sign));
+  // Solid ground to walk onto: not a window sill or an opening to the floor below.
+  const ground = (c: Cell | null): c is Cell => !!c && c.kind === 'floor' && !c.window && c.floor !== OPEN;
+  const end = at(length - 1);
+  if (length > 1 && ground(end) && end.floorHeight !== startHeight) {
+    let first = length - 1;
+    for (let prev = at(first - 1); first > 1 && ground(prev) && prev.floorHeight === end.floorHeight; prev = at(first - 1)) first--;
+    return { height: end.floorHeight, length: first };
+  }
+  const next = at(length);
+  if (ground(next) && next.floorHeight !== startHeight) return { height: next.floorHeight, length };
+  return null;
 }
 
 /**
  * Work out a straight staircase from a towards b. It runs along whichever
  * axis the drag is longer on, one stair per cell. It starts from the floor
  * height of the cell just before a (or a itself), so stairs continue from
- * the room they are drawn out of.
+ * the room they are drawn out of. With `meet`, stairs that end at an area at
+ * another height are worked out to reach it (see StairsOptions.meet).
  */
 export function planStairs(floor: Floor, a: CellPos, b: CellPos, o: StairsOptions): StairsPlan {
   const dx = b.x - a.x;
@@ -379,15 +416,9 @@ export function planStairs(floor: Floor, a: CellPos, b: CellPos, o: StairsOption
   const ref = isOpen(behind) && !behind!.door ? behind : isOpen(self) ? self : null;
   const startHeight = ref ? ref.floorHeight : DEFAULT_FLOOR_HEIGHT;
   const baseCeiling = ref ? ref.ceilingHeight : startHeight + HEIGHT_STEPS_PER_WALL;
-  const target = o.targetHeight;
-  const stepH = target !== undefined ? (target < startHeight ? -rise : rise) : o.direction === 'down' ? -rise : rise;
-  const steps = target !== undefined ? Math.max(1, Math.ceil(Math.abs(target - startHeight) / rise)) : Math.abs(delta) + 1;
-
   const first = -Math.floor((width - 1) / 2);
-  const cells: StairsPlan['cells'] = [];
-  for (let i = 0; i < steps; i++) {
-    let fh = clampHeight(startHeight + (i + 1) * stepH);
-    if (target !== undefined && (stepH > 0 ? fh > target : fh < target)) fh = clampHeight(target);
+  /** The cells of stair i (one per lane of the width). */
+  const stair = (cells: StairsPlan['cells'], i: number, fh: number) => {
     for (let k = 0; k < width; k++) {
       const x = axis === 'x' ? a.x + i * sign : a.x + first + k;
       const y = axis === 'x' ? a.y + first + k : a.y + i * sign;
@@ -397,9 +428,45 @@ export function planStairs(floor: Floor, a: CellPos, b: CellPos, o: StairsOption
       const ch = clampHeight(Math.max(keepCeil, baseCeiling, fh + HEIGHT_STEPS_PER_WALL));
       cells.push({ x, y, floorHeight: fh, ceilingHeight: ch, stepIndex: i });
     }
+  };
+
+  const meet = o.meet && o.targetHeight === undefined ? stairsMeet(floor, a, axis, sign, Math.abs(delta) + 1, startHeight) : null;
+  if (meet) {
+    const target = clampHeight(meet.height);
+    const diff = target - startHeight;
+    const dir = Math.sign(diff);
+    const need = Math.ceil(Math.abs(diff) / rise);
+    const steepest = Math.ceil(Math.abs(diff) / MAX_STEP_UP);
+    const plan = { startHeight, endHeight: target, axis, sign, meets: true, needs: 0 };
+    if (meet.length < steepest) return { ...plan, cells: [], steps: steepest, meets: false, needs: steepest };
+    const cells: StairsPlan['cells'] = [];
+    // Room for stairs of the chosen height: level floor first, then the stairs, ending at the area.
+    // Too little room: steeper stairs spread evenly (never more than a player can climb).
+    const flat = meet.length >= need ? meet.length - need : 0;
+    for (let i = 0; i < meet.length; i++) {
+      const fh =
+        meet.length >= need
+          ? i < flat
+            ? startHeight
+            : startHeight + dir * Math.min(Math.abs(diff), (i - flat + 1) * rise)
+          : startHeight + Math.round((diff * (i + 1)) / meet.length);
+      stair(cells, i, clampHeight(fh));
+    }
+    return { ...plan, cells, steps: meet.length - flat };
+  }
+
+  const target = o.targetHeight;
+  const stepH = target !== undefined ? (target < startHeight ? -rise : rise) : o.direction === 'down' ? -rise : rise;
+  const steps = target !== undefined ? Math.max(1, Math.ceil(Math.abs(target - startHeight) / rise)) : Math.abs(delta) + 1;
+
+  const cells: StairsPlan['cells'] = [];
+  for (let i = 0; i < steps; i++) {
+    let fh = clampHeight(startHeight + (i + 1) * stepH);
+    if (target !== undefined && (stepH > 0 ? fh > target : fh < target)) fh = clampHeight(target);
+    stair(cells, i, fh);
   }
   const endHeight = target !== undefined ? clampHeight(target) : clampHeight(startHeight + steps * stepH);
-  return { cells, steps, startHeight, endHeight, axis, sign };
+  return { cells, steps, startHeight, endHeight, axis, sign, meets: false, needs: 0 };
 }
 
 /** Build real stairs: each stair is a cell with its own floor height. */
@@ -636,16 +703,36 @@ export function fillArea(floor: Floor, pos: CellPos, layer: FillLayer, texture: 
 }
 
 /**
- * The walls of a room. From a floor cell: every wall touching the connected
- * open area (not crossing doors). From a wall cell: the connected run of
- * walls with the same texture.
+ * The open area of the room around pos: the connected floor, not crossing
+ * doors or windows. A door or window cell is just itself. Dropping a texture
+ * on a room paints this area's floor or ceiling, or the walls round it.
+ */
+export function roomArea(floor: Floor, pos: CellPos): number[] {
+  const c = cellAt(floor, pos.x, pos.y);
+  if (!c || c.kind !== 'floor') return [];
+  if (c.door || c.window) return [cellIndex(floor, pos.x, pos.y)];
+  return floodRegion(floor, pos, (n) => n.kind === 'floor' && !n.door && !n.window);
+}
+
+/** Repaint the floor or ceiling of the room around pos (the area roomArea finds) with one texture. */
+export function paintRoom(floor: Floor, pos: CellPos, layer: 'floor' | 'ceiling', texture: string): Floor {
+  const area = roomArea(floor, pos);
+  if (!area.length) return floor;
+  const paint: Paint = layer === 'floor' ? { mode: 'floor', texture, ceiling: texture } : { mode: 'ceiling', texture };
+  return paintCells(floor, indicesToPositions(floor, area), paint);
+}
+
+/**
+ * The walls of a room. From a floor cell: every wall touching the room's
+ * open area (roomArea). From a wall cell: the connected run of walls with
+ * the same texture.
  */
 export function roomWalls(floor: Floor, pos: CellPos): number[] {
   const c = cellAt(floor, pos.x, pos.y);
   if (!c) return [];
   if (c.kind === 'wall') return floodRegion(floor, pos, (n) => n.kind === 'wall' && n.wall === c.wall);
-  if (c.kind !== 'floor' || c.door) return [];
-  const area = floodRegion(floor, pos, (n) => n.kind === 'floor' && !n.door);
+  if (c.kind !== 'floor' || c.door || c.window) return [];
+  const area = roomArea(floor, pos);
   const walls = new Set<number>();
   for (const i of area) {
     const x = i % floor.width;

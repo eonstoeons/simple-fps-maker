@@ -2,7 +2,7 @@
 
 This guide is for scripts and coding agents (such as Codex) that build maps for
 Simple FPS Maker. Everything goes through `window.sfm`, the app's automation API
-(version 11). It uses the same commands and undo history as the mouse. So a script
+(version 12). It uses the same commands and undo history as the mouse. So a script
 cannot make a map the editor can't, and the owner can undo, edit and play
 whatever it builds.
 
@@ -18,6 +18,20 @@ npm run map:example -- "My Map.sfm"    # runs tools/scripted-map.mjs
 
 Copy `tools/scripted-map.mjs` to start your own script. Keep it in `tools/` or
 `maps/`, never in `src/`.
+
+A shorter way: write only the building part as a module whose default export is
+`async (sfm) => { … }`, and let `tools/sfm.mjs` do the rest (open the app,
+import a map if you give one, run your code as ONE undo step, check, play-test,
+save):
+
+```sh
+npm run sfm -- run tools/examples/two-rooms.js --out "Two Rooms.sfm" --check --play
+npm run sfm -- run my-part.js --in "My Map.sfm" --out "My Map.sfm"   # add to a map
+npm run sfm -- help createRoom                                      # the reference
+```
+
+`sfm.help()` lists every call; `sfm.help('createRoom')` shows one in full. The
+same text is the Reference in [SFM_API.md](SFM_API.md#reference).
 
 ## How a script runs
 
@@ -75,7 +89,7 @@ Every call works on the map and floor being edited. "Cells" means a list of
 
 | Call | Does |
 | --- | --- |
-| `await newProject(name, template)` | New project. Templates: `'empty'`, `'starter-room'`, `'two-rooms'`, `'courtyard-house'` |
+| `await newProject(name, template)` | New project. `templates()` lists the templates: plain starts (`'empty'`, `'starter-room'`, …) and small ready-to-play games in a style |
 | `await openProject(id)`, `listProjects()`, `await save()` | Open, list and save projects in this browser |
 | `await backupFile()`, `await importBackup(base64)` | Save the project as a `.sfm` file, or open one |
 | `addMap(template, name)`, `switchMap(id)` | More maps in one project. They play in order |
@@ -83,12 +97,16 @@ Every call works on the map and floor being edited. "Cells" means a list of
 | `setEnvironment({ … })` | Sky, fog, rain, light and other map settings (see `getLevel().environment`) |
 | `getProject()`, `getLevel()`, `getCell(x, y)`, `things()` | Read copies (changing them does nothing) |
 | `textures()`, `thingTypes()`, `templates()` | What exists: texture ids, object types, templates |
-| `undo()`, `redo()` | The editor's undo history |
+| `undo()`, `redo()`, `history()` | The editor's undo history |
+| `batch(label, fn)`, `changes()` | Everything `fn` does is one undo step called `label` (undone if it throws); what the last batches changed |
+| `help()`, `help(name)`, `lastError()` | The reference; why the last call answered false or null |
 
 ### Building
 
 | Call | Does |
 | --- | --- |
+| `buildLevel({ rooms, links, things, start, exit, name, environment }, { replace })` | A whole map from a plan in one go (see the recipe below and `sfm.help('buildLevel')`). Answers `{ mapId, notes, problems }` |
+| `addRoomPreset(x, y, w, h, style, { wall, floor, ceiling, floorHeight, roomHeight })` | A furnished room in a style: `sfm.roomPresets()` lists them (office, lab, ward, morgue, storage, security, warehouse, bunker, armory, server, engine, cave, hall, cabin, cellblock, yard, corridor) |
 | `createRoom(x, y, w, h, { wall, floor, ceiling, floorHeight, roomHeight })` | A room with walls. `roomHeight` is floor to ceiling in steps |
 | `connect(from, to, { width, bend, wall, floor, ceiling })` | A corridor; it cuts through walls on the way |
 | `createStairs(from, to, { direction: 'up' \| 'down' \| 'next-floor', stepHeight: 1 \| 2, width })` | Stairs between two points |
@@ -253,7 +271,8 @@ documents, events and cutscenes are under `sfm.story` (`addSequence`,
 
 | Call | Does |
 | --- | --- |
-| `problems()` | The map checker: `{ severity, message, hint, at }` |
+| `problems()` | The map checker: `{ id, severity, message, hint, at, fix }` |
+| `fixProblem(id)` | What the Problems panel's "Fix it" does (a missing start or exit, a key for a locked door), as one undo step. Returns `{ problem, did }`, or null (`lastError()` says why) |
 | `await play.start()` | Play the current map. Resolves when the game is running |
 | `play.holdTime(true)` | Game time moves only with `simulate`, so a test is the same every run |
 | `play.simulate(controls, seconds)` | Run the game. Held: `forward`, `strafe`, `turn` (−1 to 1), `run`, `fire`, `aim`, `rise` (swim up 1 or down −1). Pressed once: `use`, `jump`, `reload`, `weapon` |
@@ -269,6 +288,35 @@ documents, events and cutscenes are under `sfm.story` (`addSequence`,
 | `play.stop()` | Back to the editor |
 
 ## Recipes
+
+### The quick way: a whole map from a plan
+
+```js
+const { notes, problems } = sfm.buildLevel({
+  rooms: [
+    { id: 'lobby', x: 2, y: 2, w: 10, h: 8, preset: 'office' },
+    { id: 'lab', x: 16, y: 2, w: 12, h: 10, preset: 'lab' },
+  ],
+  links: [{ from: 'lobby', to: 'lab', door: true, key: 'red' }],
+  things: [
+    { type: 'weapon_shotgun', room: 'lobby' },
+    { type: 'enemy_zombie', room: 'lab', count: 3 },
+  ],
+  start: 'lobby',
+  exit: 'lab',
+});
+// notes: what it could not do, in plain words. problems: the map checker. Both should be empty.
+```
+
+Rooms are rectangles with their walls (they may share a wall, not overlap). A link
+digs a corridor (straight when the rooms face each other, else with one bend) and
+can put a door where it meets `to`; a `key` locks that door and puts the key in
+`from`. Objects are spread over each room's free cells, out of the doorways, and
+enemies face the start. It is one undo step. Add `{ replace: true }` as a second
+argument to rebuild the open map instead of adding a new one. A fuller example is
+[tools/examples/build-level.js](../tools/examples/build-level.js).
+
+### Step by step
 
 One small, complete map, built step by step. It passes the map checker with no
 problems. Run it inside `page.evaluate(async () => { const sfm = window.sfm; … })`
@@ -323,10 +371,18 @@ sfm.placeTeleporter(3, 9, 13, 18, { angle: 180 });
 
 ## Good habits
 
+- Wrap each request in `sfm.batch('AI: what it is', () => { … })`. It becomes one
+  undo step, so the owner takes it all back with one Ctrl+Z, and if your code
+  throws half way, what it did is undone.
+- When a call answers `false` or `null`, read `sfm.lastError()`: it says why
+  (`{ code, message, hint }`). Wrong input (an unknown texture, object type or
+  option) throws instead, with the allowed values in the message.
 - Check `problems()` after each part of the map, not only at the end.
-- Like the editor's toolbar, the options you give (`floorHeight`, `roomHeight`,
-  `wall`, `floor`, `ceiling`, corridor `width`, stairs settings) stay set for the
-  calls after, until you give others. Give them each time when it matters.
+- Options never carry over: an option you leave out always gets the same default
+  (`wall_concrete`, `floor_concrete`, `ceil_panels`, `door_metal`, floor height 0,
+  room height 8, corridor and stairs width 1). Calls never use or change the
+  editor's brush or tool options, so the same call always builds the same thing.
+  Give the textures and heights you want on every call that needs them.
 - Copy a room before cutting corridors out of it, or the copy has holes into
   nothing.
 - Build big rooms with `roomHeight` 16 to 32 when you plan lifts or ledges.

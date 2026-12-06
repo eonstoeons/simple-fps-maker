@@ -322,7 +322,9 @@ from simple shapes) and `tools/art/sprites.py`:
 - **Sprites** (`builtin/sprites/`, `sprites.json`): pickups and effects. Each is on a
   64×64 canvas that stands 0.5 map units tall in the game (`SPRITE_UNITS`). `box` gives
   the visible part, which the editor uses for map icons. Sprites of kind `decoration`
-  (`BUILTIN_DECORATIONS`: barrels, crates, lamps…) are props one map unit across, placed
+  (`BUILTIN_DECORATIONS`: barrels, crates, lamps…) are props one map unit across (or the
+  `units` the manifest gives, such as 0.5 for the jerry cans), sorted into theme `packs`
+  with search `tags`, placed
   as `decoration` things with `props.art` set to their id; `decorationProps(art)` makes
   them solid when the manifest says so.
 - **Weapon pictures** (`builtin/weapons/`, `weapons.json`): each weapon's frames,
@@ -426,9 +428,31 @@ map; the game never changes the project.
   noise made in code.
 - **`textures.ts`** loads the built-in textures and sprites (embedded in the single
   file), the weapon pictures, and the test sprite made in code.
-- **`weapons.ts`** is the table of the six weapons: fire rate, magazine, reload time,
-  pellets, spread, range, damage, rockets, minigun spin-up, firing animation, and how
-  much the muzzle flash lights the room.
+- **`weapons.ts`** is the table of the 28 weapons: fire rate, magazine, reload time,
+  pellets, spread, range, damage, projectiles (rockets, grenades, plasma, arrows and
+  bolts), minigun spin-up, firing animation, and how much the muzzle flash lights the
+  room. Bows and crossbows carry `archery` settings (draw time, power of a quick shot,
+  speed, drop, wander, head-shot and critical damage, piercing, recovery), which the
+  creator's game settings override.
+- **Projectiles in `game.ts`** share one list (`rockets`, each with a `kind`): rockets
+  explode, grenades fall, bounce and go off after two seconds, plasma flies straight,
+  arrows and bolts fall a little, can go through enemies (`pierce`), hit harder on the
+  head (the top fifth of the body), and may leave an arrow or bolt pickup where they land.
+- **Bows** (`tickWeapon`): holding fire draws (`drawing`, `drawn` 0 to 1); letting go
+  fires with that power. Their magazine is one arrow and the "reload" is nocking the next.
+- **Aiming down the sights** (`tickAim`, `src/project/aiming.ts`): off unless the creator
+  chooses hold or toggle. `aimT` (0 to 1) raises the weapon; it zooms the renderer's field
+  of view, slows looking and walking, and narrows the spread. A scope hides the weapon and
+  the player screen draws the scope; Shift holds the breath to stop the sway.
+- **Controllers** (`src/player/gamepad.ts`): the Gamepad API, read once a frame through
+  `game.onFrame`. It writes the controls only while the controller holds them, so the
+  keyboard, mouse and touch keep working; unplugging lets go of what it held.
+- **Glowing lamps:** sprites with `glow` in `sprites.json` (colour, reach, strength) light
+  the world near them, as do rockets, plasma and fireballs. The 16 nearest to the camera
+  go to the world shader each frame. They are not blocked by walls.
+- **The flashlight** (`src/project/flashlight.ts`, `tickTorch`): a cone light in the world
+  shader from the player's eye, with an optional battery, battery pickups and recharge
+  stations.
 - **`sound.ts`** makes every game sound from tones and filtered noise (WebAudio), sharing
   the rain sound's audio context. No sound files.
 - **Weapons and pickups in `game.ts`:**

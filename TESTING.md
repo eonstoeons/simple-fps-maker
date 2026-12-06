@@ -10,7 +10,10 @@ npm run test:all    # everything above, in order
 
 Browser tests run one at a time (`workers: 1`) in headless Chrome. Each test starts with an
 empty browser profile, so saved projects from one test never leak into another.
-Playwright starts `vite preview` on port 5191 itself.
+Playwright starts `vite preview` on port 5191 itself, or uses one already running there.
+If another copy of the project (another checkout or worktree) is serving port 5191, the
+tests would quietly test that copy: set `SFM_PORT` (for example `SFM_PORT=5197`) to use a
+port of your own.
 
 To look at the app rather than test it: `node tools/shots.mjs` takes a screenshot tour
 of the built single file into `test-results/shots/`, including a two-floor map and the
@@ -238,6 +241,43 @@ local addresses are used); the guest has a different game, gets the host's copy 
 the host's map; the host sees the guest move, the guest's shots hurt the host, and the
 guest leaving is noticed. Screenshots go to `test-results/play-shots/mp-*.png`.
 
+### `features09.spec.ts` (0.9: weapons, bows, crossbows, aiming, controllers, flashlight)
+
+- **New guns:** the fire axe, magnum, double-barrel, SMG and sniper rifle hurt a target;
+  plasma flies and hurts; a grenade straight at an enemy goes off on it; a lobbed grenade
+  drops, bounces off the floor and goes off by itself after two seconds.
+- **Bows:** holding fire draws (no shot yet), letting go shoots an arrow that flies; a quick
+  shot does less than a full draw (35); the next arrow is nocked by itself; an arrow shot
+  level drops; with no arrows nothing shoots, it says "Out of arrows" and takes out another
+  weapon. A bow set to fixed damage does full damage on a quick shot; a bow with no draw
+  shoots when fire is pressed.
+- **Crossbows:** one bolt, then a reload that takes a spare bolt; the heavy crossbow's bolt
+  goes through one target into the next; the repeating crossbow shoots eight, then reloads;
+  a bolt into a wall drops there and walking over it gives it back; a wall stops bolts; a
+  head hit does about three times the body damage.
+- **Aiming:** off by default (holding aim does nothing); "Hold to aim" raises the pistol,
+  zooms 1.3×, slows walking, and lowers again on release; the sniper rifle zooms 4× through
+  a scope that hides the weapon; the rifle shows a red dot.
+- **Controller** (a pretend one: Chrome in tests has none): nothing until it is connected;
+  then the hints change, the left stick walks, the right stick turns, RT fires, D-pad up
+  turns the flashlight on, and unplugging it while walking stops the player.
+- **Flashlight and stations:** F turns it on; ten seconds of battery leave a fifth after
+  eight; a battery adds half; a recharge station fills it and stops by itself; a health
+  station heals from the 100 it holds; a flat battery turns the light off.
+- **New enemies:** the Stalker fires energy bolts and the others reach and hurt the player;
+  a Bloater's burst hurts a zombie next to it.
+- **Library:** the weapons tab shows 28 cards in three groups; a theme pack (Military)
+  shows fewer walls and All shows them again; searching "scifi" finds sci-fi textures;
+  painting with a texture puts it in "Recently used".
+- **Settings:** arrow and bolt settings, aiming and the flashlight switch are kept after
+  saving and reloading.
+- **Light:** in a nearly dark room a brazier makes the view clearly brighter than a crate.
+- **Save and export:** a project with a repeating crossbow, bolts, a medkit, a recharge
+  station, a Hellhound and a work light is saved, opened again, exported as a web page and
+  played there: the repeater shoots bolts and F turns on the flashlight.
+
+Screenshots go to `test-results/play-shots/n-*.png`.
+
 ### `manual.spec.ts` (only for the manual)
 
 Skipped in normal runs. `npm run manual:shots` (after `npm run build`) builds the demo
@@ -253,7 +293,11 @@ project *Relay Station* and takes every picture in `docs/manual/images/`.
   nothing checks what they sound like). Recording is tested with Chrome's fake
   microphone only.
 - Fights are tested in small arenas with one enemy at a time and a few in a row; nobody
-  has played a big map full of enemies for balance yet.
+  has played a big map full of enemies for balance yet. The same goes for the bows and
+  crossbows: their numbers are set by hand, not tuned by play.
+- A real game controller: the controller tests use a pretend one in the browser. Nobody
+  has played with a real Xbox or PlayStation controller yet.
+- What the new weapon, bow and enemy sounds sound like (they are made in code).
 - AI editing (a later phase).
 - Opening the exported Windows, Mac and Linux games in a real window, and on a real Mac
   or Linux PC (the launchers are run with `--extract-only` and `--print-command`).

@@ -5,6 +5,9 @@
  * health stations, the four new enemies, and the library's theme packs.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { collectErrors, openTab } from './helpers';
 
 const SHOTS = process.env.SFM_SHOTS ?? 'test-results/play-shots';
@@ -217,7 +220,9 @@ test('crossbows: fire and reload; the repeater shoots eight first; bolts pierce,
     sfm.setGameSettings({
       weapons: {
         crossbow: { archery: { crit: 0, recover: 100 } },
-        heavyxbow: { archery: { crit: 0 } },
+        // Only the standard crossbow's bolts can be picked up again here, so the pickup check counts one.
+        heavyxbow: { archery: { crit: 0, recover: 0 } },
+        repeater: { archery: { recover: 0 } },
         handxbow: { magazine: 30, reload: 0.2, shotsPerSecond: 5, archery: { crit: 0, headshot: 3, drop: 0, spread: 0 } },
       },
     });
@@ -587,4 +592,109 @@ test('game settings: arrow and bolt settings, aiming and the flashlight are kept
   await expect(page.getByTestId('editor')).toBeVisible();
   expect(await check()).toEqual({ draw: 2, pierce: 3, mode: 'hold', zoom: 6, light: false });
   expect(errors).toEqual([]);
+});
+
+test('a glowing lamp lights a dark room; an ordinary prop does not', async ({ page }) => {
+  const errors = collectErrors(page);
+  const lookAt = async (art: string) => {
+    await arena(page, `Lamp ${art}`);
+    await page.evaluate((art) => {
+      const sfm = window.sfm;
+      sfm.selectRoom(10, 8);
+      sfm.setLight(5); // nearly dark
+      sfm.placeThing(10, 8, 'decoration', { props: { art } });
+    }, art);
+    await play(page);
+    await page.evaluate(() => {
+      window.sfm.play.teleport(7.5, 8.5);
+      window.sfm.play.face(0);
+    });
+    await page.evaluate(() => window.sfm.play.simulate({}, 0.1));
+    const b = (await page.evaluate(() => window.sfm.play.sample())).brightness;
+    await page.screenshot({ path: `${SHOTS}/n-lamp-${art}.png` });
+    await page.evaluate(() => window.sfm.play.stop());
+    return b;
+  };
+  const crate = await lookAt('deco_crate');
+  const brazier = await lookAt('deco_brazier');
+  expect(brazier).toBeGreaterThan(crate * 1.3);
+  expect(errors).toEqual([]);
+});
+
+test('a project with the new things saves, opens again and plays; an exported game has them too', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ctx = await browser.newContext({ acceptDownloads: true });
+  const page = await ctx.newPage();
+  const errors = collectErrors(page);
+  await page.goto(pathToFileURL(resolve('release/Simple FPS Maker.html')).href);
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Quiver', 'empty');
+    sfm.createRoom(4, 4, 20, 10, { roomHeight: 32 });
+    sfm.placePlayerStart(6, 8, 0);
+    sfm.placeThing(8, 8, 'weapon_repeater');
+    sfm.placeThing(8, 10, 'ammo_bolts');
+    sfm.placeThing(9, 6, 'pickup_medkit');
+    sfm.placeThing(5, 5, 'charger', { angle: 270 });
+    sfm.placeThing(15, 8, 'enemy_hound');
+    sfm.placeThing(12, 11, 'decoration', { props: { art: 'deco_work_light' } });
+    sfm.placeThing(20, 8, 'exit');
+    sfm.setGameSettings({ aim: { mode: 'toggle' }, flashlight: { battery: true }, weapons: { repeater: { magazine: 6 } } });
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  expect(await page.evaluate(() => window.sfm.save())).toBe(true);
+  await page.reload();
+  await expect(page.getByTestId('editor')).toBeVisible();
+  const kept = await page.evaluate(() => ({
+    things: window.sfm
+      .things()
+      .map((t) => t.type)
+      .sort(),
+    aim: window.sfm.gameSettings().aim.mode,
+    mag: window.sfm.gameSettings().weapons.repeater.magazine,
+  }));
+  expect(kept).toEqual({
+    things: ['ammo_bolts', 'charger', 'decoration', 'enemy_hound', 'exit', 'pickup_medkit', 'player_start', 'weapon_repeater'],
+    aim: 'toggle',
+    mag: 6,
+  });
+
+  // Export the web page and play it on its own.
+  await page.getByTestId('export-button').click();
+  await page.getByTestId('export-platform-html').click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-go').click()]);
+  mkdirSync(resolve('test-results/exports'), { recursive: true });
+  const file = resolve('test-results/exports', 'Quiver.html');
+  await download.saveAs(file);
+  const game = await ctx.newPage();
+  const gameErrors = collectErrors(game);
+  await game.goto(pathToFileURL(file).href);
+  await game.getByTestId('title-new').click();
+  await expect.poll(() => game.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  let s = await game.evaluate(() => {
+    const p = window.sfm.play;
+    p.holdTime(true);
+    p.teleport(8.5, 8.5);
+    return p.simulate({}, 0.1);
+  });
+  expect(s.enemies.map((e) => e.type)).toEqual(['hound']);
+  expect(s.stations.map((x) => x.kind)).toEqual(['charger']);
+  expect(s.torch).toMatchObject({ on: false, battery: 1 });
+  s = await game.evaluate(() => {
+    window.sfm.play.slot(10);
+    return window.sfm.play.simulate({}, 0.8);
+  });
+  expect(s.weapon).toBe('repeater');
+  expect(s.ammo).toBe(6);
+  s = await game.evaluate(() => {
+    window.sfm.play.face(90);
+    return window.sfm.play.fire(0.05);
+  });
+  expect(s.shotsFlying.map((f) => f.kind)).toEqual(['quarrel']);
+  await game.keyboard.press('KeyF');
+  expect((await game.evaluate(() => window.sfm.play.state()!)).torch!.on).toBe(true);
+  expect(gameErrors).toEqual([]);
+  expect(errors).toEqual([]);
+  await ctx.close();
 });

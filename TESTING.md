@@ -26,9 +26,10 @@ somewhere else.
 | --- | --- |
 | `space.test.ts` | the space model: boxes on separate floors, overlapping boxes merging (stairs into the next floor), openings, sky capped by floors and walls above, roof spans, pits, solid empty columns |
 | `ops.test.ts` | rooms (walls, overlaps, minimum size, headroom), corridors (cut through walls, L-shapes, heights), stairs (step heights, direction, width), doors made from walls, painting, fill, repainting a room's walls, room selection, raising floors, player start, resizing; edits never change the original map |
-| `validate.test.ts` | the step and headroom rule, reachability (stairs yes, high ledges no, dropping down one way), missing start and floor, start in a wall, missing textures, low ceilings, badly placed doors, open edges; every template is problem-free; two-storey cases (upstairs unreachable without stairs, stairs join the floors, a hole with nothing below); a 64-floor tower walkable from bottom to top |
+| `validate.test.ts` | the step and headroom rule, reachability (stairs yes, high ledges no, dropping down one way), missing start and floor, start in a wall, missing textures, low ceilings, badly placed doors, open edges; every template is problem-free; two-storey cases (upstairs unreachable without stairs, stairs join the floors, a hole with nothing below); a 64-floor tower walkable from bottom to top; keys, switches and exits (no exit, a locked door with no key before it, a key behind its own door, a switch-only door with no reachable switch, a switch behind the door it opens, switches away from walls or linked to nothing, an exit switch counts as an exit, an object left out of every difficulty) |
 | `normalize.test.ts` | repair of damaged data with a readable list of fixes; a map is added if none survive; files that are not projects are refused; version 1 projects open as single-floor maps; packed floors are under a tenth of the plain size; floors sorted and the size limit enforced |
-| `package.test.ts` | `.sfm` ZIP round trip with assets, bare JSON import, damaged and missing files |
+| `package.test.ts` | `.sfm` ZIP round trip with assets, pixel art carried under its current file version, bare JSON import, damaged and missing files |
+| `rules.test.ts` | game settings: damaged settings repaired, defaults not shared between projects, enemy numbers scaled by difficulty and by a placed enemy's own numbers, objects left out by difficulty the same way every time (a smaller share keeps a subset of a bigger one), four named difficulties; switches only on walls and facing the room, switch-only doors, linking and unlinking doors |
 | `storage.test.ts` | IndexedDB (via fake-indexeddb): save and load, save keeps a backup, the recovery copy stays apart from the saved project, duplicate with files, rename, delete, missing and damaged projects |
 | `things.test.ts` | the weapons and pickups list; placing objects (middle of the cell, never in walls, empty space or openings, one per cell, removed by painting a wall); saving and loading objects and the "Players can jump" setting (unknown object kinds are dropped, older saves allow jumping); the Problems warnings for an object in a wall or out of reach |
 | `runtime/player.test.ts` | jumping: the height of a full jump, bumping the ceiling in a normal room, no second jump in mid-air, the view following the jump |
@@ -90,6 +91,37 @@ the game through `window.sfm`.
 4. Phone (844×390 with touch): holding Fire keeps firing and stops on release; Reload,
    Jump and Switch buttons; tapping a weapon number.
 
+### `gameplay.spec.ts` (enemies, ammunition, keys, switches, exit, difficulty, pixel art)
+
+Game time is held and moved forward by the test, so fights play out the same on any
+computer.
+
+1. Each of the four enemies (four tests): it notices the player, walks over and hurts
+   them (the soldier and demon from a distance, the demon's fireball flies), takes hits,
+   and dies with its death pictures; the kill is counted. Screenshots of each.
+2. Enemies seen from the front, side and back show the right picture; an enemy set to
+   ambush waits until it sees the player.
+3. An enemy finds its way to the player through a door and around walls.
+4. Ammunition: the pistol uses bullets; out of bullets it switches to the knife; an
+   ammo box refills; the assault rifle and minigun share bullets.
+5. A locked door says it needs the red key and stays shut; after taking the key it opens;
+   the exit ends the map with the "map complete" screen and its numbers; play again.
+6. Switches made with the mouse (Pick doors on the map, click doors, Done): a switch opens
+   and closes its doors; a door set to "opens only with a switch" refuses E; a button
+   opens for a while; an exit switch ends the map.
+7. Two maps: finishing the first goes to the second, keeping health and weapons; keys
+   are not carried over.
+8. Every difficulty: the creator renames Hard to "Tough" and changes its numbers in
+   Game settings; each of Easy, Medium, Tough and Insane is played and checked for
+   starting health and ammunition, enemy health, enemy damage and which objects appear;
+   changing the difficulty in the pause menu restarts the map with the new one.
+9. A placed enemy with its own health and speed, and an object ticked off for some
+   difficulties, set with the mouse in the properties panel.
+10. Pixel art maker: draw a 16-pixel texture with pencil, fill and mirror, undo, download
+    it as PNG, paint a wall with it; import a picture as a 32-pixel sprite with 8 colours,
+    save it, place it as a solid decoration that blocks the player; reload the page and
+    find both again; the game draws the texture's colours.
+
 ### `mobile.spec.ts` (editing on a phone, 390×844 with touch)
 
 1. The compact layout: nothing wider than the screen, the map fitted to it, Play visible;
@@ -108,7 +140,8 @@ the page receives real touch pointer events, as on a phone.
 - Real phones and tablets (only Chrome's phone emulation so far), and pen input.
 - Very large maps (256 × 256 on many floors) for speed; tests use up to 48 × 48 maps and
   a 64-floor 16 × 16 tower.
-- Sound (the rain and weapon sounds play without errors, but nothing checks what they
-  sound like).
-- Imports, enemies and the rest of gameplay, story tools, AI editing, campaigns and
-  exports (later phases).
+- Sound (the rain, weapon and enemy sounds play without errors, but nothing checks what
+  they sound like).
+- Fights are tested in small arenas with one enemy at a time and a few in a row; nobody
+  has played a big map full of enemies for balance yet.
+- Sound imports, story tools, AI editing, campaigns and exports (later phases).

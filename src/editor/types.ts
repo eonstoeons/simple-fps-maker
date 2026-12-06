@@ -40,6 +40,8 @@ export interface Brush {
   size: number;
   /** What the Place Object tool puts down. */
   thing: Exclude<ThingType, 'player_start'>;
+  /** The pixel-art sprite a decoration shows (when thing is 'decoration'). */
+  art?: string;
 }
 
 export interface ToolOptions {
@@ -115,6 +117,18 @@ export interface Toast {
 }
 
 export type DialogState =
+  | { kind: 'game-settings'; tab?: 'difficulty' | 'weapons' | 'enemies' | 'player' }
+  | {
+      kind: 'pixel-art';
+      /** Edit this picture of the project's; absent for a new one. */
+      assetId?: string;
+      art: 'texture' | 'sprite';
+      size?: 16 | 32 | 64;
+      /** Start from this picture (an imported image already turned into pixel art). */
+      source?: HTMLCanvasElement;
+      name?: string;
+      category?: 'wall' | 'floor' | 'ceiling';
+    }
   | { kind: 'new-project' }
   | { kind: 'new-map' }
   | { kind: 'settings' }

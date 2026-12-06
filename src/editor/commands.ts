@@ -4,7 +4,7 @@
  * these, so every path makes the same undoable change.
  */
 import { OPEN, SKY, type CellPos, type KeyColor, type Rect, type ThingType } from '../project/types';
-import { thingInfo } from '../project/things';
+import { isEnemy, isWallThing, thingInfo } from '../project/things';
 import {
   cellAt,
   createCorridor,
@@ -19,6 +19,9 @@ import {
   removeDoor,
   removeThings,
   roomRegion,
+  setThingProps,
+  toggleLink,
+  wallSides,
   setHeights,
   shiftCeilings,
   shiftFloors,
@@ -27,7 +30,7 @@ import {
   type FillLayer,
 } from '../project/ops';
 import { getTexture } from '../assets/builtin';
-import { setMapPlayerStart } from '../project/maps';
+import { findPlayerStart, setMapPlayerStart } from '../project/maps';
 import { store } from './store';
 
 const s = () => store.getState();
@@ -106,16 +109,58 @@ export const commands = {
     if (!floor) return false;
     return store.editLevel('Place player start', (l) => setMapPlayerStart(l, floor.id, pos, angle));
   },
-  /** Put a weapon or pickup on an open floor cell (one per cell; it replaces what is there). */
-  placeThing(pos: CellPos, type: Exclude<ThingType, 'player_start'> = s().brush.thing): boolean {
+  /**
+   * Put an object on an open floor cell (one per cell; it replaces what is
+   * there). Enemies start out facing the player start; switches and buttons
+   * go on the wall beside the cell (`toward` picks which one).
+   */
+  placeThing(
+    pos: CellPos,
+    type: Exclude<ThingType, 'player_start'> = s().brush.thing,
+    opts: { toward?: number; props?: Record<string, string | number | boolean> } = {},
+  ): boolean {
     const floor = store.floor;
+    const level = store.level;
     const cell = floor && cellAt(floor, pos.x, pos.y);
-    if (!cell) return false;
+    if (!cell || !floor || !level) return false;
     if (cell.kind !== 'floor' || cell.floor === OPEN) {
       store.log('info', 'Objects go on open floor: click inside a room.', true);
       return false;
     }
-    return store.editFloor(`Place ${thingInfo(type).name.toLowerCase()}`, (l) => placeThing(l, type, pos));
+    if (type === 'decoration' && !opts.props?.art) {
+      store.log('info', 'Pick one of your sprites in the Decorations tab first.', true);
+      return false;
+    }
+    let angle = opts.toward ?? 0;
+    if (isWallThing(type) && !wallSides(floor, pos).length) {
+      store.log('info', `A ${thingInfo(type).name.toLowerCase()} goes on a wall: click a floor cell right next to one.`, true);
+      return false;
+    }
+    if (isEnemy(type) && opts.toward === undefined) {
+      const start = findPlayerStart(level);
+      if (start) {
+        const a = (Math.atan2(start.thing.y - (pos.y + 0.5), start.thing.x - (pos.x + 0.5)) * 180) / Math.PI;
+        angle = Math.round(a / 45) * 45;
+      }
+    }
+    return store.editFloor(`Place ${thingInfo(type).name.toLowerCase()}`, (l) => placeThing(l, type, pos, angle, undefined, opts.props));
+  },
+  /** Change an object's settings (difficulty, enemy numbers, switch options). undefined clears one. */
+  setThingProps(id: string, patch: Record<string, string | number | boolean | undefined>, label = 'Change object'): boolean {
+    return store.editFloor(label, (l) => setThingProps(l, id, patch));
+  },
+  /** Link a door cell to a switch or button, or unlink it. */
+  toggleLink(id: string, pos: CellPos): boolean {
+    const floor = store.floor;
+    const t = floor?.things.find((x) => x.id === id);
+    const cell = floor && cellAt(floor, pos.x, pos.y);
+    if (!t || !cell) return false;
+    const linked = t.links?.some((l) => l.x === pos.x && l.y === pos.y);
+    if (!linked && !cell.door) {
+      store.log('info', 'Only doors can be linked. Click a door cell (or make one with the Door tool).', true);
+      return false;
+    }
+    return store.editFloor(linked ? 'Unlink door' : 'Link door', (l) => toggleLink(l, id, pos));
   },
   fill(pos: CellPos, layer: FillLayer = s().options.fillLayer): boolean {
     const { brush } = s();
@@ -208,7 +253,7 @@ export const commands = {
     const v = Math.max(0, Math.min(100, Math.round(light)));
     return store.editFloor('Change light', (l) => updateCells(l, selection.cells, (c) => (c.light === v ? c : { ...c, light: v })));
   },
-  setSelectionDoor(door: { key: KeyColor | null; texture: string } | null): boolean {
+  setSelectionDoor(door: { key: KeyColor | null; texture: string; remote?: boolean } | null): boolean {
     const { selection } = s();
     const level = store.floor;
     if (!level) return false;
@@ -219,13 +264,23 @@ export const commands = {
       let out = l;
       for (const p of indicesToPositions(l, selection.cells)) {
         const c = cellAt(out, p.x, p.y)!;
-        out = c.door ? updateCells(out, [p.y * out.width + p.x], (cc) => ({ ...cc, door: { ...door } })) : placeDoor(out, p, door);
+        // remote left out keeps each door's own "opens only with a switch" setting.
+        const remote = door.remote ?? c.door?.remote ?? false;
+        const next = remote ? { key: door.key, texture: door.texture, remote: true } : { key: door.key, texture: door.texture };
+        out = c.door ? updateCells(out, [p.y * out.width + p.x], (cc) => ({ ...cc, door: next })) : placeDoor(out, p, next);
       }
       return out;
     });
   },
   setThingAngle(id: string, angle: number): boolean {
-    const t = store.floor?.things.find((x) => x.id === id);
+    const floor = store.floor;
+    const t = floor?.things.find((x) => x.id === id);
+    if (t && floor && isWallThing(t.type)) {
+      // Switches only turn to face a wall beside them.
+      const sides = wallSides(floor, { x: Math.floor(t.x), y: Math.floor(t.y) });
+      if (!sides.includes(((Math.round(angle / 90) * 90) % 360 + 360) % 360)) return false;
+      angle = Math.round(angle / 90) * 90;
+    }
     return store.editFloor(`Turn ${t ? thingInfo(t.type).name.toLowerCase() : 'object'}`, (l) => updateThing(l, id, { angle }));
   },
   deleteThing(id: string): boolean {

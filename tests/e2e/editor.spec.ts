@@ -36,7 +36,8 @@ test('build a level with the mouse, save it, and find it again after a reload', 
   expect((await cell(page, 30, 14))!.kind).toBe('floor');
   expect((await cell(page, 25, 13))!.kind).toBe('wall');
   expect(await problemIds(page)).not.toContain('unreachable');
-  await expect(page.getByTestId('no-problems')).toBeVisible();
+  // Only the note that there is no exit yet.
+  expect(await problemIds(page)).toEqual(['no-exit']);
 
   // Stairs going up inside the first room.
   await page.keyboard.press('s');
@@ -241,7 +242,8 @@ test('the automation API example in ARCHITECTURE.md works as written', async ({ 
     sfm.placePlayerStart(7, 8, 0);
     return { problems: sfm.problems(), brick: sfm.getCell(20, 4)!.wall, raised: sfm.getCell(25, 8)!.floorHeight };
   });
-  expect(result.problems).toEqual([]);
+  // Only the note that the map has no exit yet.
+  expect(result.problems.map((p) => p.id)).toEqual(['no-exit']);
   expect(result.brick).toBe('wall_brick');
   expect(result.raised).toBe(2);
   // Each call was one undo step, just like using the mouse.

@@ -54,9 +54,9 @@ test('places weapons and pickups on the map from the library', async ({ page }) 
   things = await page.evaluate(() => window.sfm.things());
   expect(things.filter((t) => t.type !== 'player_start')).toHaveLength(1);
 
-  // Objects tab: health pack and armor; drag the health pack onto the room.
+  // Objects tab: health, armor, 3 ammo boxes, 3 keys, switch, button and exit; drag the health pack onto the room.
   await openTab(page, 'objects');
-  await expect(page.getByTestId('thing-grid-objects').locator('.thing-card')).toHaveCount(2);
+  await expect(page.getByTestId('thing-grid-objects').locator('.thing-card')).toHaveCount(11);
   const box = (await page.getByTestId('map-canvas').boundingBox())!;
   const at = await cellPoint(page, 24, 21);
   await page.getByTestId('thing-pickup_health').dragTo(page.getByTestId('map-canvas'), {
@@ -75,7 +75,7 @@ test('places weapons and pickups on the map from the library', async ({ page }) 
     [27, 21, 'weapon_minigun'],
     [28, 26, 'weapon_rocket'],
   ] as const)
-    expect(await page.evaluate(([x, y, type]) => window.sfm.placeThing(x, y, type), [x, y, type] as const)).toBe(true);
+    expect(await page.evaluate(([x, y, type]) => window.sfm.placeThing(x, y, type), [x, y, type] as const)).not.toBeNull();
   things = await page.evaluate(() => window.sfm.things());
   expect(things.map((t) => t.type).sort()).toEqual(
     ['player_start', 'pickup_armor', 'pickup_health', 'weapon_knife', 'weapon_minigun', 'weapon_pistol', 'weapon_rifle', 'weapon_rocket', 'weapon_shotgun'].sort(),

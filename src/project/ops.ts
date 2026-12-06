@@ -11,6 +11,7 @@
  */
 import { DEFAULT_LIGHT, DEFAULT_TEXTURES, EMPTY_CELL } from './defaults';
 import { makeId } from './ids';
+import { isWallThing } from './things';
 import {
   DEFAULT_CEILING_HEIGHT,
   DEFAULT_FLOOR_HEIGHT,
@@ -61,7 +62,7 @@ export function cellsEqual(a: Cell, b: Cell): boolean {
     a.ceilingHeight === b.ceilingHeight &&
     a.light === b.light &&
     (a.door === b.door ||
-      (!!a.door && !!b.door && a.door.key === b.door.key && a.door.texture === b.door.texture))
+      (!!a.door && !!b.door && a.door.key === b.door.key && a.door.texture === b.door.texture && !!a.door.remote === !!b.door.remote))
   );
 }
 
@@ -412,6 +413,7 @@ export function createStairs(floor: Floor, a: CellPos, b: CellPos, o: StairsOpti
 export interface DoorOptions {
   texture: string;
   key: KeyColor | null;
+  remote?: boolean;
 }
 
 /**
@@ -452,7 +454,7 @@ export function placeDoor(grid: Floor, pos: CellPos, o: DoorOptions): Floor {
     ceiling,
     floorHeight,
     ceilingHeight,
-    door: { texture: o.texture, key: o.key },
+    door: o.remote ? { texture: o.texture, key: o.key, remote: true } : { texture: o.texture, key: o.key },
   });
   return w.result();
 }
@@ -664,14 +666,81 @@ export function setPlayerStart(floor: Floor, pos: CellPos, angle?: number): Floo
  * object per cell: placing on a cell that already has one replaces it.
  * Returns the floor unchanged when the cell is not open floor.
  */
-export function placeThing(floor: Floor, type: Exclude<ThingType, 'player_start'>, pos: CellPos, angle = 0, id = makeId('thg')): Floor {
+/**
+ * Put an object in the middle of an open floor cell (one per cell: it
+ * replaces what is there). Switches and buttons need a wall beside the cell
+ * and face it: `angle` says which wall is preferred.
+ */
+export function placeThing(
+  floor: Floor,
+  type: Exclude<ThingType, 'player_start'>,
+  pos: CellPos,
+  angle = 0,
+  id = makeId('thg'),
+  props: Thing['props'] = {},
+): Floor {
   const cell = cellAt(floor, pos.x, pos.y);
   if (!cell || cell.kind !== 'floor' || cell.floor === OPEN) return floor;
+  if (isWallThing(type)) {
+    const sides = wallSides(floor, pos);
+    if (!sides.length) return floor;
+    angle = sides.includes(normAngle(angle)) ? normAngle(angle) : sides[0];
+  }
   const here = (t: Thing) => t.type !== 'player_start' && Math.floor(t.x) === pos.x && Math.floor(t.y) === pos.y;
   const old = floor.things.find(here);
-  if (old && old.type === type) return floor;
-  const thing: Thing = { id: old?.id ?? id, type, x: pos.x + 0.5, y: pos.y + 0.5, angle: normAngle(angle), props: {} };
+  if (old && old.type === type && JSON.stringify(old.props) === JSON.stringify(props)) return floor;
+  const thing: Thing = { id: old?.id ?? id, type, x: pos.x + 0.5, y: pos.y + 0.5, angle: normAngle(angle), props: { ...props } };
   return { ...floor, things: [...floor.things.filter((t) => !here(t)), thing] };
+}
+
+/** Which sides of a cell have a wall (or the edge of the map), as facing angles: 270 north, 0 east, 90 south, 180 west. */
+export function wallSides(floor: Floor, pos: CellPos): number[] {
+  const out: number[] = [];
+  for (const [a, dx, dy] of [
+    [270, 0, -1],
+    [0, 1, 0],
+    [90, 0, 1],
+    [180, -1, 0],
+  ] as const) {
+    const n = cellAt(floor, pos.x + dx, pos.y + dy);
+    if (!n || n.kind !== 'floor') out.push(a);
+  }
+  return out;
+}
+
+/** Add a door cell to a switch's links, or take it off if it is there. */
+export function toggleLink(floor: Floor, id: string, pos: CellPos): Floor {
+  return updateThingWith(floor, id, (t) => {
+    const links = t.links ?? [];
+    const has = links.some((l) => l.x === pos.x && l.y === pos.y);
+    const next = has ? links.filter((l) => l.x !== pos.x || l.y !== pos.y) : [...links, { x: pos.x, y: pos.y }];
+    const out: Thing = { ...t, links: next };
+    if (!next.length) delete out.links;
+    return out;
+  });
+}
+
+/** Change some of an object's settings; undefined removes one. */
+export function setThingProps(floor: Floor, id: string, patch: Record<string, string | number | boolean | undefined>): Floor {
+  return updateThingWith(floor, id, (t) => {
+    const props = { ...t.props };
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === undefined) delete props[k];
+      else props[k] = v;
+    }
+    return JSON.stringify(props) === JSON.stringify(t.props) ? t : { ...t, props };
+  });
+}
+
+function updateThingWith(floor: Floor, id: string, fn: (t: Thing) => Thing): Floor {
+  let changed = false;
+  const things = floor.things.map((t) => {
+    if (t.id !== id) return t;
+    const next = fn(t);
+    if (next !== t) changed = true;
+    return next;
+  });
+  return changed ? { ...floor, things } : floor;
 }
 
 export function normAngle(a: number): number {

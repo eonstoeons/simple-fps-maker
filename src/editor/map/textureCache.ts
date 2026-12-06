@@ -81,7 +81,39 @@ export class TextureCache {
   }
 
   avg(id: string): string {
-    return getTexture(id)?.avg ?? '#c0208a';
+    return getTexture(id)?.avg ?? this.customAvg.get(id) ?? '#c0208a';
+  }
+
+  private customAvg = new Map<string, string>();
+  private custom = new Set<string>();
+
+  /** The open project's own pictures (pixel art), by asset id. null: not loaded yet. */
+  setCustom(id: string, img: HTMLCanvasElement | null, avg: string): void {
+    const had = this.images.get(id);
+    this.custom.add(id);
+    if (img) {
+      this.images.set(id, img);
+      this.pending.delete(id);
+      this.customAvg.set(id, avg);
+    } else {
+      this.images.delete(id);
+      this.pending.add(id);
+    }
+    if (had !== (img ?? undefined)) for (const fn of this.listeners) fn();
+  }
+
+  /** Forget the project's pictures that are not in `keep`. */
+  retainCustom(keep: Set<string>): void {
+    let changed = false;
+    for (const id of this.custom)
+      if (!keep.has(id)) {
+        this.custom.delete(id);
+        this.images.delete(id);
+        this.pending.delete(id);
+        this.customAvg.delete(id);
+        changed = true;
+      }
+    if (changed) for (const fn of this.listeners) fn();
   }
 
   get loading(): boolean {

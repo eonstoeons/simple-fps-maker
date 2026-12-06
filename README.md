@@ -5,8 +5,9 @@ You draw rooms, corridors, stairs and doors on a grid, stack up to 64 floors, pa
 floors and ceilings, and press Play to walk around what you built. It works on a computer
 and on a phone.
 
-**Status: Alpha, first prototype of the 12-phase plan** (editor, floors, playtesting,
-rain, phone layout, six weapons, health and armor pickups, jumping). See [PROGRESS.md](PROGRESS.md) for what works today and what comes next.
+**Status: Alpha prototype, version 0.4.0** (editor, 64 floors, playtesting, rain, phone
+layout, six weapons, four enemies, ammunition, keys and locked doors, switches, level exit,
+four difficulty levels, a pixel art maker). See [PROGRESS.md](PROGRESS.md) for what works today and what comes next.
 
 The full product brief (version 3) is kept word for word in [docs/MASTER_SPEC.md](docs/MASTER_SPEC.md).
 Earlier versions are in `docs/spec-history/`.
@@ -38,7 +39,12 @@ screen opens them again.
 | Play | **Play** (F5). Esc pauses: rain on/off, visual style, back to the editor |
 | Add a door | Door tool (D), click a piece of wall to turn it into a doorway, or click a narrow passage |
 | Set where the player starts | Start tool (P), click, or drag to aim |
-| Put down weapons, health packs, armor | Library: **Weapons** or **Objects** tab. Click a card, then click open floor, or drag the card onto a room. Place Object tool (O) |
+| Put down enemies, weapons, ammo, health, armor, keys, the exit | Library: **Enemies**, **Weapons** or **Objects** tab. Click a card, then click open floor, or drag the card onto a room. Place Object tool (O) |
+| Make a switch open a door | Put a **Switch** or **Button** (Objects tab) beside a wall. Select it, press **Pick doors on the map**, click the doors, then **Done**. Tick "Opens only with a switch" on a door so it cannot be opened by hand |
+| Lock a door with a key | Select the door's cell, choose **Needs key**, and put that key somewhere the player reaches first. The Problems check warns if they cannot |
+| Change difficulty, weapons, enemies | Press Esc so nothing is selected, then **Difficulty, weapons and enemies…** at the bottom of the properties panel |
+| One enemy different from the rest | Select it: its own health, damage, speed, aggression, sight, ambush, and which difficulties it appears on |
+| Draw your own textures and decorations | **Asset Library** tab (or "Draw one" under the textures, "Draw a sprite" in **Decorations**). Import a picture to turn it into pixel art; download any picture as PNG |
 | Paint | Pick a texture in the left panel, then paint with Wall (B), Floor (F) or Ceiling (C) |
 | Repaint a whole room's walls | Drag a wall texture from the left panel onto the room |
 | Change heights, light, doors | Select tool (V), click or double-click a room, edit on the right |
@@ -59,8 +65,10 @@ All keyboard shortcuts are listed under the gear icon (Settings → Keyboard sho
 | Jump | Space or V | V |
 
 Both layouts: W A S D or the arrow keys to walk, the mouse to look (click the game first),
-Shift to run, E to open doors, R to reload, 1 to 6, T or the mouse wheel to change
-weapons, Esc to pause. Choose the layout in the pause menu (Keyboard controls); it is
+Shift to run, E to open doors and work switches, R to reload, 1 to 6, T or the mouse wheel
+to change weapons, Esc to pause (the pause menu also changes the difficulty). Walking onto
+the exit finishes the map; Enter or **Next map** goes on to the next map in the Maps list,
+keeping health, weapons and ammunition. Choose the layout in the pause menu (Keyboard controls); it is
 remembered. A creator can turn jumping off for the whole game (Properties → Game →
 Players can jump).
 
@@ -85,7 +93,7 @@ npm test             # unit tests (Vitest)
 npm run test:e2e     # browser tests (Playwright + Chrome) against the built app
 npm run test:all     # all of the above in order
 npm run art          # regenerate the built-in textures (tools/art/textures.py)
-npm run art:models   # render the weapons, hands and pickups with Blender, then make the sprites
+npm run art:models   # render the weapons, hands, pickups and enemies with Blender, then make the sprites
 npm run art:sprites  # only remake the sprites from the last renders (tools/art/sprites.py)
 node tools/shots.mjs # screenshot tour of the built app into test-results/shots
 ```

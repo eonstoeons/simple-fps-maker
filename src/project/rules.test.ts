@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { createLevel } from './defaults';
+import { createRoom, placeDoor, placeThing, setThingProps, toggleLink, updateCells, wallSides } from './ops';
+import { DEFAULT_ENEMIES, DIFFICULTIES, appearsOn, defaultRules, enemyStats, keptByCount, normalizeRules } from './rules';
+import type { GameSettings, Thing } from './types';
+
+const settings = (): GameSettings => ({ title: 't', startLevelId: 'x', allowJump: true, ...defaultRules() });
+const thing = (id: string, props: Thing['props'] = {}): Thing => ({ id, type: 'enemy_zombie', x: 1.5, y: 1.5, angle: 0, props });
+const tex = { wall: 'wall_concrete', floor: 'floor_concrete', ceiling: 'ceil_panels' };
+
+describe('game rules', () => {
+  it('repairs damaged or missing settings', () => {
+    const r = normalizeRules({
+      difficulty: { default: 'nightmare', levels: { hard: { enemyHealth: 99999, name: '  Brutal  ', startHealth: -5 } } },
+      weapons: { pistol: { damage: 'lots', magazine: 0, start: false } },
+      enemies: { zombie: { speed: 50, health: 12.7 } },
+      player: { startAmmo: { shells: 12, rockets: -3 } },
+    });
+    expect(r.difficulty.default).toBe('medium');
+    expect(r.difficulty.levels.hard.enemyHealth).toBe(500);
+    expect(r.difficulty.levels.hard.name).toBe('Brutal');
+    expect(r.difficulty.levels.hard.startHealth).toBe(1);
+    expect(r.difficulty.levels.easy).toEqual(defaultRules().difficulty.levels.easy);
+    expect(r.weapons.pistol.damage).toBe(14);
+    expect(r.weapons.pistol.magazine).toBe(1);
+    expect(r.weapons.pistol.start).toBe(false);
+    expect(r.weapons.knife.magazine).toBe(0);
+    expect(r.enemies.zombie.speed).toBe(12);
+    expect(r.enemies.zombie.health).toBe(13);
+    expect(r.player.startAmmo).toEqual({ bullets: 50, shells: 12, rockets: 0 });
+    expect(normalizeRules({})).toEqual(defaultRules());
+  });
+
+  it('does not share the default objects between projects', () => {
+    const a = defaultRules();
+    a.enemies.zombie.health = 1;
+    expect(defaultRules().enemies.zombie.health).toBe(DEFAULT_ENEMIES.zombie.health);
+  });
+
+  it('scales enemies by difficulty and by their own numbers', () => {
+    const s = settings();
+    expect(enemyStats(s, 'zombie', null, 'medium')).toEqual(DEFAULT_ENEMIES.zombie);
+    const insane = enemyStats(s, 'zombie', null, 'insane');
+    expect(insane.health).toBe(Math.round(DEFAULT_ENEMIES.zombie.health * 1.5));
+    expect(insane.damage).toBeCloseTo(DEFAULT_ENEMIES.zombie.damage * 2);
+    expect(insane.aggression).toBeLessThanOrEqual(100);
+    const own = enemyStats(s, 'zombie', thing('z', { health: 200, speed: 99 }), 'easy');
+    expect(own.health).toBe(160);
+    expect(own.speed).toBeCloseTo(12 * 0.9);
+  });
+
+  it('leaves things out by difficulty, the same way every time', () => {
+    expect(appearsOn(thing('a'), 'hard')).toBe(true);
+    expect(appearsOn(thing('a', { hard: false }), 'hard')).toBe(false);
+    const many = Array.from({ length: 400 }, (_, i) => thing(`thg_${i}`));
+    const kept = many.filter((t) => keptByCount(t, 75)).length;
+    expect(kept).toBeGreaterThan(260);
+    expect(kept).toBeLessThan(340);
+    expect(many.filter((t) => keptByCount(t, 75)).map((t) => t.id)).toEqual(many.filter((t) => keptByCount(t, 75)).map((t) => t.id));
+    // A smaller share keeps a subset of a bigger one.
+    for (const t of many) if (keptByCount(t, 50)) expect(keptByCount(t, 75)).toBe(true);
+    expect(many.every((t) => keptByCount(t, 100))).toBe(true);
+    expect(many.some((t) => keptByCount(t, 0))).toBe(false);
+  });
+
+  it('has four named difficulties with descriptions', () => {
+    const s = settings();
+    for (const d of DIFFICULTIES) {
+      expect(s.difficulty.levels[d].name.length).toBeGreaterThan(0);
+      expect(s.difficulty.levels[d].description.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('switches and links', () => {
+  const room = () => createRoom(createLevel('t', 10, 10).floors[0], { x: 0, y: 0, w: 6, h: 6 }, tex);
+
+  it('only hangs switches on walls, facing the room', () => {
+    let f = room();
+    expect(wallSides(f, { x: 1, y: 1 }).sort()).toEqual([180, 270]);
+    expect(wallSides(f, { x: 3, y: 3 })).toEqual([]);
+    expect(placeThing(f, 'switch', { x: 3, y: 3 })).toBe(f);
+    f = placeThing(f, 'switch', { x: 1, y: 3 }, 0, 'sw');
+    expect(f.things.find((t) => t.id === 'sw')?.angle).toBe(180);
+  });
+
+  it('can make a door open only with a switch', () => {
+    const f = placeDoor(room(), { x: 5, y: 3 }, { texture: 'door_metal', key: null });
+    const g = updateCells(f, [3 * 10 + 5], (c) => ({ ...c, door: { ...c.door!, remote: true } }));
+    expect(g).not.toBe(f);
+    expect(g.cells[3 * 10 + 5].door?.remote).toBe(true);
+  });
+
+  it('links and unlinks doors, and changes props', () => {
+    let f = placeThing(room(), 'button', { x: 4, y: 1 }, 270, 'b');
+    f = toggleLink(f, 'b', { x: 5, y: 3 });
+    f = toggleLink(f, 'b', { x: 2, y: 0 });
+    expect(f.things.find((t) => t.id === 'b')?.links).toEqual([
+      { x: 5, y: 3 },
+      { x: 2, y: 0 },
+    ]);
+    f = toggleLink(f, 'b', { x: 5, y: 3 });
+    expect(f.things.find((t) => t.id === 'b')?.links).toEqual([{ x: 2, y: 0 }]);
+    f = toggleLink(f, 'b', { x: 2, y: 0 });
+    expect(f.things.find((t) => t.id === 'b')?.links).toBeUndefined();
+    f = setThingProps(f, 'b', { exit: true });
+    expect(f.things.find((t) => t.id === 'b')?.props).toEqual({ exit: true });
+    f = setThingProps(f, 'b', { exit: undefined });
+    expect(f.things.find((t) => t.id === 'b')?.props).toEqual({});
+  });
+});

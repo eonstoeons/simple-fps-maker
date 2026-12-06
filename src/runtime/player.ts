@@ -19,6 +19,15 @@ export const JUMP_HEIGHT = 3.2;
 const JUMP_SPEED = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT);
 const EPS = 1e-4;
 
+/** What the Mover needs of anything that walks. */
+export interface Moving {
+  x: number;
+  y: number;
+  z: number;
+  vz: number;
+  onGround: boolean;
+}
+
 export interface PlayerState {
   x: number;
   y: number;
@@ -46,19 +55,32 @@ export interface Probe {
   ceil: number;
 }
 
+/** Something round that others cannot walk through: the player, a living enemy, a solid decoration. */
+export interface Body {
+  x: number;
+  y: number;
+  /** Feet height, in height steps. */
+  z: number;
+  /** Radius in map units. */
+  r: number;
+  /** Height in height steps. */
+  h: number;
+  solid: boolean;
+}
+
 export class Mover {
   constructor(
     private space: Space,
     private blockers: () => readonly Blocker[],
+    private bodies: () => readonly Body[] = () => [],
   ) {}
 
   /**
    * Can the player stand with feet at height z centred on (x, y)? Returns the
    * floor and ceiling they would have there, or null when blocked.
    */
-  probe(x: number, y: number, z: number): Probe | null {
+  probe(x: number, y: number, z: number, r = PLAYER_RADIUS): Probe | null {
     const s = this.space;
-    const r = PLAYER_RADIUS;
     const x0 = Math.floor(x - r);
     const x1 = Math.floor(x + r - EPS);
     const y0 = Math.floor(y - r);
@@ -93,32 +115,53 @@ export class Mover {
     return { floor, ceil };
   }
 
-  /** Move by (dx, dy) map units, sliding along walls; then apply gravity for dt seconds. */
-  move(p: PlayerState, dx: number, dy: number, dt: number): void {
+  /**
+   * Move by (dx, dy) map units, sliding along walls; then apply gravity for dt
+   * seconds. `self` is the mover's own body (it does not bump into itself);
+   * its radius is used instead of the player's.
+   */
+  move(p: Moving, dx: number, dy: number, dt: number, self: Body | null = null): boolean {
+    const r = self?.r ?? PLAYER_RADIUS;
     const dist = Math.hypot(dx, dy);
     const steps = Math.max(1, Math.ceil(dist / 0.1));
     const sx = dx / steps;
     const sy = dy / steps;
+    let moved = false;
     for (let i = 0; i < steps; i++) {
-      if (sx) this.tryAxis(p, p.x + sx, p.y);
-      if (sy) this.tryAxis(p, p.x, p.y + sy);
+      if (sx && this.tryAxis(p, p.x + sx, p.y, r, self)) moved = true;
+      if (sy && this.tryAxis(p, p.x, p.y + sy, r, self)) moved = true;
     }
-    this.fall(p, dt);
+    this.fall(p, dt, r);
+    return moved;
   }
 
-  private tryAxis(p: PlayerState, nx: number, ny: number): void {
-    const pr = this.probe(nx, ny, p.z);
-    if (!pr) return;
+  /** Would a body of radius r at (x, y, z) push into another body it is not already inside? */
+  bumps(x: number, y: number, z: number, r: number, self: Body | null, fromX: number, fromY: number): boolean {
+    for (const b of this.bodies()) {
+      if (b === self || !b.solid) continue;
+      if (b.z >= z + PLAYER_HEIGHT || b.z + b.h <= z) continue;
+      const min = r + b.r;
+      const d = Math.hypot(x - b.x, y - b.y);
+      if (d < min && d < Math.hypot(fromX - b.x, fromY - b.y) - 1e-6) return true;
+    }
+    return false;
+  }
+
+  private tryAxis(p: Moving, nx: number, ny: number, r: number, self: Body | null): boolean {
+    const pr = this.probe(nx, ny, p.z, r);
+    if (!pr) return false;
+    if (this.bumps(nx, ny, Math.max(p.z, pr.floor), r, self, p.x, p.y)) return false;
     p.x = nx;
     p.y = ny;
     if (pr.floor > p.z) {
       p.z = pr.floor; // step up
       p.vz = Math.max(0, p.vz);
     }
+    return true;
   }
 
-  private fall(p: PlayerState, dt: number): void {
-    const pr = this.probe(p.x, p.y, p.z);
+  private fall(p: Moving, dt: number, r = PLAYER_RADIUS): void {
+    const pr = this.probe(p.x, p.y, p.z, r);
     if (!pr) {
       // Squeezed (a door closing on us, or a stale position): stay put.
       p.vz = 0;

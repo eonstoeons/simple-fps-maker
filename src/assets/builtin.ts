@@ -58,8 +58,20 @@ export function getTexture(id: string): TextureInfo | undefined {
   return byId.get(id);
 }
 
+/** Ids of the open project's own textures (pixel art), which count as existing too. */
+const projectTextures = new Set<string>();
+
+/** Tell the asset index which textures the open project has made. Returns true if the list changed. */
+export function setProjectTextures(ids: Iterable<string>): boolean {
+  const next = new Set(ids);
+  if (next.size === projectTextures.size && [...next].every((id) => projectTextures.has(id))) return false;
+  projectTextures.clear();
+  for (const id of next) projectTextures.add(id);
+  return true;
+}
+
 export function textureExists(id: string): boolean {
-  return byId.has(id);
+  return byId.has(id) || projectTextures.has(id);
 }
 
 /** Textures offered for each painting job, best matches first. */
@@ -84,10 +96,12 @@ export function texturesFor(use: 'wall' | 'floor' | 'ceiling' | 'door' | 'step')
 // tools/art/sprites.py (pixel-art finishing and painted effects).
 
 
+export type SpriteKind = 'pickup' | 'effect' | 'wall' | 'enemy' | 'floor';
+
 export interface SpriteInfo {
   id: string;
   name: string;
-  kind: 'pickup' | 'effect';
+  kind: SpriteKind;
   url: string;
   /** The visible part of the 64 × 64 picture: x, y, width, height. */
   box: [number, number, number, number];
@@ -101,7 +115,7 @@ const spriteUrls = import.meta.glob('./builtin/sprites/*.png', {
 
 /** 64 × 64 world sprites: pickups and effects. */
 export const BUILTIN_SPRITES: readonly SpriteInfo[] = Object.entries(
-  spriteManifest.sprites as Record<string, { name: string; kind: 'pickup' | 'effect'; box?: number[] }>,
+  spriteManifest.sprites as Record<string, { name: string; kind: SpriteKind; box?: number[] }>,
 ).map(([id, s]) => ({
   id,
   name: s.name,
@@ -126,6 +140,17 @@ export interface WeaponFrame {
   w: number;
   h: number;
   muzzle: [number, number];
+}
+
+const enemyUrls = import.meta.glob('./builtin/enemies/*.png', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+}) as Record<string, string>;
+
+/** URL of an enemy's sprite sheet (see src/runtime/enemies.ts for the layout). */
+export function enemySheetUrl(file: string): string {
+  return enemyUrls[`./builtin/enemies/${file}`] ?? '';
 }
 
 const weaponUrls = import.meta.glob('./builtin/weapons/*.png', {

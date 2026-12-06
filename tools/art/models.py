@@ -579,6 +579,64 @@ def build_armor(root):
     box(root, (0.16, 0.09, 0.03), (0, 0.0, 0.5), m=STRAP(), bev=0.012, name='collar')
 
 
+def build_ammo_bullets(root):
+    """An olive steel ammo can with a carry handle, and a few loose rounds in front."""
+    can = mat('ammo_can', (0.12, 0.15, 0.06), 0.35, 0.55)
+    box(root, (0.27, 0.12, 0.17), (0, 0, 0.085), m=can, bev=0.01, name='can')
+    box(root, (0.275, 0.125, 0.025), (0, 0, 0.165), m=mat('ammo_lid', (0.1, 0.12, 0.05), 0.4, 0.5), bev=0.006, name='lid')
+    box(root, (0.2, 0.004, 0.03), (0, -0.062, 0.1), m=YELLOW(), bev=0.001, name='stencil')
+    box(root, (0.09, 0.02, 0.012), (0, 0, 0.2), m=GUNMETAL(), bev=0.004, name='handle')
+    for x in (-0.04, 0.04):
+        box(root, (0.012, 0.02, 0.03), (x, 0, 0.185), m=GUNMETAL(), bev=0.003, name=f'handle_post{x}')
+    copper = mat('copper', (0.55, 0.25, 0.1), 1.0, 0.35)
+    for i, y in enumerate((-0.085, -0.105, -0.125)):
+        x = -0.03 + i * 0.012
+        cyl(root, 0.009, 0.05, (x, y, 0.009), m=BRASS(), seg=10, name=f'round{i}', axis='X')
+        cyl(root, 0.009, 0.016, (x + 0.033, y, 0.009), m=copper, r2=0.002, seg=10, name=f'tip{i}', axis='X')
+
+
+def build_ammo_shells(root):
+    """A red card box of shotgun shells, lid open, the shells standing in rows."""
+    card = mat('shell_box', (0.42, 0.06, 0.04), 0.0, 0.7)
+    box(root, (0.22, 0.13, 0.09), (0, 0, 0.045), m=card, bev=0.004, name='box')
+    box(root, (0.22, 0.012, 0.12), (0, 0.072, 0.15), rot=(-18, 0, 0), m=card, bev=0.003, name='lid')
+    box(root, (0.14, 0.004, 0.035), (0, -0.066, 0.05), m=WHITE_CASE(), bev=0.001, name='label')
+    hull = mat('shell_hull', (0.55, 0.05, 0.04), 0.0, 0.35)
+    for row in range(2):
+        for col in range(5):
+            x = -0.08 + col * 0.04
+            y = -0.03 + row * 0.045
+            cyl(root, 0.016, 0.06, (x, y, 0.105), m=hull, seg=12, name=f'hull{row}{col}', axis='Z')
+            cyl(root, 0.0165, 0.018, (x, y, 0.082), m=BRASS(), seg=12, name=f'base{row}{col}', axis='Z')
+
+
+def build_ammo_rockets(root):
+    """Two rockets resting on wooden blocks."""
+    for x in (-0.07, 0.07):
+        cyl(root, 0.038, 0.32, (x, 0, 0.075), m=OLIVE(), seg=18, name=f'body{x}', axis='Y')
+        cyl(root, 0.038, 0.1, (x, -0.2, 0.075), m=RED(), r2=0.004, seg=18, name=f'warhead{x}', axis='Y')
+        for k in range(4):
+            box(root, (0.004, 0.06, 0.05), (x, 0.17, 0.075), rot=(0, k * 45, 0), m=GUNMETAL(), bev=0.001, name=f'fin{x}{k}')
+    for y in (-0.08, 0.1):
+        box(root, (0.26, 0.05, 0.035), (0, y, 0.018), m=WOOD(), bev=0.004, name=f'block{y}')
+
+
+KEY_COLORS = {'red': (0.8, 0.04, 0.03), 'blue': (0.04, 0.2, 0.9), 'yellow': (0.95, 0.72, 0.03)}
+
+
+def build_keycard(root, color):
+    """A security keycard standing on its edge, leaning back a little: coloured band, chip, hole."""
+    c = KEY_COLORS[color]
+    band = mat(f'key_{color}', c, 0.0, 0.35, emit=c, strength=0.35)
+    body = mat('key_body', (0.82, 0.82, 0.78), 0.0, 0.4)
+    card = empty('card', root, (0, 0, 0.0), (-12, 0, 0))
+    box(card, (0.17, 0.008, 0.11), (0, 0, 0.055), m=body, bev=0.006, name='card')
+    box(card, (0.172, 0.01, 0.05), (0, 0, 0.085), m=band, bev=0.004, name='band')
+    box(card, (0.035, 0.011, 0.028), (-0.045, 0, 0.035), m=BRASS(), bev=0.002, name='chip')
+    box(card, (0.07, 0.011, 0.008), (0.035, 0, 0.03), m=STRAP(), bev=0.001, name='stripe')
+    cyl(card, 0.009, 0.014, (0.065, 0, 0.098), m=STRAP(), seg=12, name='hole', axis='Y')
+
+
 PICKUPS = {
     'pickup_knife': ('knife', (0, 0, 0.012), (0, 90, 30), 0.9),
     'pickup_pistol': ('pistol', (0, 0, 0.015), (0, 90, 30), 0.9),
@@ -588,6 +646,23 @@ PICKUPS = {
     'pickup_rocket': ('rocket', (0, 0, 0.06), (0, 0, 35), 1.0),
     'pickup_health': ('health', (0, 0, 0), (0, 0, -25), 1.0),
     'pickup_armor': ('armor', (0, 0, 0), (0, 0, -20), 1.0),
+    'ammo_bullets': ('ammo_bullets', (0, 0, 0), (0, 0, -18), 1.0),
+    'ammo_shells': ('ammo_shells', (0, 0, 0), (0, 0, -15), 1.0),
+    'ammo_rockets': ('ammo_rockets', (0, 0, 0), (0, 0, 70), 1.0),
+    'key_red': ('key_red', (0, 0, 0), (0, 0, -8), 1.0),
+    'key_blue': ('key_blue', (0, 0, 0), (0, 0, -8), 1.0),
+    'key_yellow': ('key_yellow', (0, 0, 0), (0, 0, -8), 1.0),
+}
+
+PICKUP_BUILDERS = {
+    'health': build_health,
+    'armor': build_armor,
+    'ammo_bullets': build_ammo_bullets,
+    'ammo_shells': build_ammo_shells,
+    'ammo_rockets': build_ammo_rockets,
+    'key_red': lambda root: build_keycard(root, 'red'),
+    'key_blue': lambda root: build_keycard(root, 'blue'),
+    'key_yellow': lambda root: build_keycard(root, 'yellow'),
 }
 
 
@@ -611,10 +686,8 @@ def render_pickup(pid, meta):
     lights_pickup()
     kind, loc, rot, _ = PICKUPS[pid]
     root = empty('item', None, loc, rot)
-    if kind == 'health':
-        build_health(root)
-    elif kind == 'armor':
-        build_armor(root)
+    if kind in PICKUP_BUILDERS:
+        PICKUP_BUILDERS[kind](root)
     else:
         BUILDERS[kind](root)
     bpy.context.view_layer.update()
@@ -652,25 +725,101 @@ def render_pickup(pid, meta):
     meta[pid] = {'width_m': max(hi.x - lo.x, hi.y - lo.y), 'height_m': hi.z - lo.z}
 
 
+# --------------------------------------------------------------------- wall items
+# Switches and buttons hang on walls, so they are drawn flat-on, at a fixed scale
+# (1 m in Blender = 1 map unit in the game): the off and on pictures line up.
+
+
+def wall_plate(root):
+    plate = mat('switch_plate', (0.32, 0.33, 0.34), 0.7, 0.35)
+    box(root, (0.22, 0.03, 0.3), (0, 0, 0), m=plate, bev=0.012, name='plate')
+    for x in (-0.085, 0.085):
+        for z in (-0.12, 0.12):
+            cyl(root, 0.009, 0.008, (x, -0.017, z), m=GUNMETAL(), seg=10, name=f'screw{x}{z}', axis='Y')
+    box(root, (0.16, 0.004, 0.012), (0, -0.016, -0.1), m=YELLOW(), bev=0.001, name='hazard')
+
+
+def lamp(root, on, loc):
+    color = (0.1, 1.0, 0.25) if on else (1.0, 0.08, 0.04)
+    ball(root, 0.018, loc, m=mat(f'lamp_{on}', color, 0.0, 0.3, emit=color, strength=6.0 if on else 3.0), name='lamp')
+
+
+def build_switch(root, on):
+    wall_plate(root)
+    box(root, (0.045, 0.02, 0.16), (0, -0.02, 0.0), m=STRAP(), bev=0.004, name='slot')
+    lever = empty('lever', root, (0, -0.025, 0.0), (145 if on else 35, 0, 0))
+    cyl(lever, 0.011, 0.12, (0, 0, 0.06), m=STEEL(), seg=12, name='stem', axis='Z')
+    ball(lever, 0.026, (0, 0, 0.125), m=RED(), name='knob')
+    lamp(root, on, (0.075, -0.02, 0.11))
+
+
+def build_button(root, on):
+    wall_plate(root)
+    cyl(root, 0.06, 0.02, (0, -0.02, 0.01), m=STRAP(), seg=24, name='ring', axis='Y')
+    face = (0.1, 0.9, 0.2) if on else (0.75, 0.06, 0.04)
+    m = mat(f'button_{on}', face, 0.0, 0.3, emit=face, strength=2.5 if on else 0.4)
+    cyl(root, 0.045, 0.02, (0, -0.03 if on else -0.042, 0.01), m=m, seg=24, name='cap', axis='Y')
+
+
+WALL_ITEMS = {
+    'wall_switch_off': lambda root: build_switch(root, False),
+    'wall_switch_on': lambda root: build_switch(root, True),
+    'wall_button_off': lambda root: build_button(root, False),
+    'wall_button_on': lambda root: build_button(root, True),
+}
+WALL_PX = 256
+WALL_SCALE = 0.5  # metres across the picture: 0.5 m = 0.5 map units = the 64-pixel canvas
+
+
+def render_wall_item(wid, meta):
+    clear_scene()
+    lights_pickup()
+    root = empty('item', None, (0, 0, 0), (0, 0, 0))
+    WALL_ITEMS[wid](root)
+    cam = bpy.data.cameras.new('wall')
+    cam.type = 'ORTHO'
+    cam.ortho_scale = WALL_SCALE
+    ob = bpy.data.objects.new('wall', cam)
+    COLL.objects.link(ob)
+    ob.location = (0, -2.0, 0)
+    ob.rotation_euler = Euler((R(90), 0, 0), 'XYZ')
+    scene.camera = ob
+    scene.render.resolution_x = WALL_PX
+    scene.render.resolution_y = WALL_PX
+    render(os.path.join(OUT, f'{wid}.png'))
+    meta[wid] = {'scale_m': WALL_SCALE}
+
+
 # --------------------------------------------------------------------- main
 
-meta = {'view': {}, 'pickups': {}}
-for name in BUILDERS:
-    if ONLY and f'view_{name}' not in ONLY and name not in ONLY:
-        continue
-    render_view(name, meta['view'])
-scene.cycles.samples = 64
-for pid in PICKUPS:
-    if ONLY and pid not in ONLY:
-        continue
-    render_pickup(pid, meta['pickups'])
-meta_path = os.path.join(OUT, 'renders.json')
-old = {}
-if os.path.exists(meta_path):
-    with open(meta_path) as f:
-        old = json.load(f)
-for k in ('view', 'pickups'):
-    old.setdefault(k, {}).update(meta[k])
-with open(meta_path, 'w') as f:
-    json.dump(old, f, indent=1)
-print('MODELS DONE', OUT)
+
+def main():
+    meta = {'view': {}, 'pickups': {}, 'wall': {}}
+    for name in BUILDERS:
+        if ONLY and f'view_{name}' not in ONLY and name not in ONLY:
+            continue
+        render_view(name, meta['view'])
+    scene.cycles.samples = 64
+    for pid in PICKUPS:
+        if ONLY and pid not in ONLY:
+            continue
+        render_pickup(pid, meta['pickups'])
+    for wid in WALL_ITEMS:
+        if ONLY and wid not in ONLY:
+            continue
+        render_wall_item(wid, meta['wall'])
+    meta_path = os.path.join(OUT, 'renders.json')
+    old = {}
+    if os.path.exists(meta_path):
+        with open(meta_path) as f:
+            old = json.load(f)
+    for k in ('view', 'pickups', 'wall'):
+        old.setdefault(k, {}).update(meta[k])
+    with open(meta_path, 'w') as f:
+        json.dump(old, f, indent=1)
+    print('MODELS DONE', OUT)
+
+
+# enemies.py imports this file for its shape helpers; it sets SFM_ART_LIB so nothing renders here.
+if os.environ.get('SFM_ART_LIB') != '1':
+    main()

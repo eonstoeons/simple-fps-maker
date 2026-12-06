@@ -3,17 +3,45 @@
  * with the health and ammo display, a pause menu and, on touch screens,
  * on-screen controls.
  */
-import { ArrowUpFromLine, CloudRain, Crosshair, Hand, Keyboard, Pause, Play, Plus, RefreshCw, RotateCcw, Shield, Undo2, Repeat } from 'lucide-react';
+import {
+  ArrowRight,
+  ArrowUpFromLine,
+  CloudRain,
+  Crosshair,
+  Flag,
+  Gauge,
+  Hand,
+  KeyRound,
+  Keyboard,
+  Pause,
+  Play,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Shield,
+  Undo2,
+  Repeat,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Game, type GameState, type Hud } from '../../runtime/game';
+import { Game, type GameState, type Hud, type LevelStats, type PlayerCarry } from '../../runtime/game';
 import { PRESETS, type Preset } from '../../runtime/renderer';
+import { DIFFICULTIES } from '../../project/rules';
 import { WEAPON_IDS } from '../../project/things';
-import type { GameSettings, Level } from '../../project/types';
+import type { Difficulty, Level } from '../../project/types';
 import { WEAPONS } from '../../runtime/weapons';
-import { store, useEditor } from '../store';
+import { levelProblems } from '../problems';
+import { store, useEditor, type PlayState } from '../store';
 
 let activeGame: Game | null = null;
 /** The running game, for the automation API and tests. */
+/** Switch the running playtest to another difficulty (for the automation API). */
+let difficultyHook: ((d: Difficulty) => void) | null = null;
+export function requestDifficulty(d: Difficulty): boolean {
+  if (!difficultyHook) return false;
+  difficultyHook(d);
+  return true;
+}
+
 export function getActiveGame(): Game | null {
   return activeGame;
 }
@@ -52,7 +80,18 @@ function touchDefault(): boolean {
 export function PlayView() {
   const play = useEditor((s) => s.play);
   if (!play) return null;
-  return <PlaySession level={play.level} settings={play.settings} />;
+  return <PlaySession play={play} />;
+}
+
+function formatTime(seconds: number): string {
+  const s = Math.round(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** Why a map cannot be played yet (its first error), or null. */
+function notReady(level: Level): string | null {
+  const err = levelProblems(level).find((p) => p.severity === 'error');
+  return err ? err.message : null;
 }
 
 const KEYS: Record<string, 'forward' | 'back' | 'left' | 'right' | 'turnLeft' | 'turnRight'> = {
@@ -75,12 +114,24 @@ const EMPTY_HUD: Hud = {
   weaponName: 'Pistol',
   ammo: 12,
   magazine: 12,
+  reserve: 0,
   reloading: false,
   owned: ['knife', 'pistol'],
+  keys: [],
   dead: false,
 };
 
-function PlaySession({ level, settings }: { level: Level; settings: GameSettings }) {
+const KEY_COLORS_CSS = { red: '#e0473c', blue: '#3f7fe8', yellow: '#e8c43c' } as const;
+
+function PlaySession({ play }: { play: PlayState }) {
+  const { settings } = play;
+  // The map being played, what the player brought into it, and a counter that restarts the game.
+  const [run, setRun] = useState<{ level: Level; carry: PlayerCarry | null; n: number }>({ level: play.level, carry: null, n: 0 });
+  const [difficulty, setDifficultyState] = useState<Difficulty>(settings.difficulty.default);
+  const [done, setDone] = useState<LevelStats | null>(null);
+  const level = run.level;
+  const levelIndex = play.levels.findIndex((l) => l.id === level.id);
+  const next = levelIndex >= 0 ? (play.levels[levelIndex + 1] ?? null) : null;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gameRef = useRef<Game | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -105,9 +156,40 @@ function PlaySession({ level, settings }: { level: Level; settings: GameSettings
   const restart = () => {
     gameRef.current?.restart();
     setMessage(null);
+    setDone(null);
     pause(false);
   };
   const leave = () => store.stopPlay();
+  const nextProblem = next ? notReady(next) : null;
+  const goNext = () => {
+    const g = gameRef.current;
+    if (!next || !g || nextProblem) return;
+    setDone(null);
+    setRun({ level: next, carry: g.carryOut(), n: run.n + 1 });
+  };
+  const fromStart = () => {
+    const first = play.levels.find((l) => l.id === settings.startLevelId) ?? play.levels[0];
+    setDone(null);
+    setRun({ level: first, carry: null, n: run.n + 1 });
+  };
+  const setDifficulty = (d: Difficulty) => {
+    if (d === difficulty) return;
+    setDifficultyState(d);
+    setDone(null);
+    setPaused(false);
+  };
+  useEffect(() => {
+    difficultyHook = (d) => {
+      setDifficultyState(d);
+      setDone(null);
+      setPaused(false);
+    };
+    return () => {
+      difficultyHook = null;
+    };
+  }, []);
+  const doneRef = useRef({ goNext, restart });
+  doneRef.current = { goNext: next && !nextProblem ? goNext : restart, restart };
 
   // Create the game.
   useEffect(() => {
@@ -123,19 +205,34 @@ function PlaySession({ level, settings }: { level: Level; settings: GameSettings
     const ro = new ResizeObserver(fit);
     ro.observe(canvas);
     let timer: ReturnType<typeof setTimeout> | undefined;
-    Game.create(canvas, level, { preset: savedPreset(), rain: null, allowJump: settings.allowJump })
+    setStatus('loading');
+    setMessage(null);
+    Game.create(canvas, level, {
+      preset: savedPreset(),
+      rain: null,
+      allowJump: settings.allowJump,
+      settings,
+      difficulty,
+      carry: run.carry,
+      images: play.images,
+    })
       .then((g) => {
         if (cancelled) return g.stop();
         game = g;
         gameRef.current = g;
         activeGame = g;
         g.onHud = setHud;
+        g.onFinish = (stats) => {
+          setDone(stats);
+          if (document.pointerLockElement) document.exitPointerLock();
+        };
         g.onMessage = (text) => {
           setMessage(text);
           clearTimeout(timer);
           timer = setTimeout(() => setMessage(null), 2600);
         };
         g.onFlash = (kind) => setFlash((f) => ({ kind, n: (f?.n ?? 0) + 1 }));
+        g.refreshHud();
         g.enableAudio();
         g.start();
         setStatus('ready');
@@ -153,7 +250,8 @@ function PlaySession({ level, settings }: { level: Level; settings: GameSettings
       gameRef.current = null;
       if (document.pointerLockElement) document.exitPointerLock();
     };
-  }, [level, settings.allowJump]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [run, difficulty]);
 
   // Keyboard and mouse.
   useEffect(() => {
@@ -172,6 +270,13 @@ function PlaySession({ level, settings }: { level: Level; settings: GameSettings
     const down = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
       const g = gameRef.current;
+      if (g?.finished) {
+        if (e.code === 'Enter') {
+          e.preventDefault();
+          doneRef.current.goNext();
+        }
+        return;
+      }
       if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'KeyP') {
         e.preventDefault();
         if (g?.dead && e.code === 'Enter') restart();
@@ -256,7 +361,8 @@ function PlaySession({ level, settings }: { level: Level; settings: GameSettings
         apply();
       }
       // Leaving mouse-look with Esc pauses the game, like most PC games.
-      if (!document.pointerLockElement && gameRef.current && !gameRef.current.paused && !gameRef.current.dead && !touch) pause(true);
+      const g = gameRef.current;
+      if (!document.pointerLockElement && g && !g.paused && !g.dead && !g.finished && !touch) pause(true);
     };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
@@ -279,7 +385,7 @@ function PlaySession({ level, settings }: { level: Level; settings: GameSettings
   }, [touch, scheme]);
 
   const lockMouse = () => {
-    if (touch || paused) return;
+    if (touch || paused || done) return;
     setHint(false);
     const c = canvasRef.current;
     if (c && document.pointerLockElement !== c) void Promise.resolve(c.requestPointerLock()).catch(() => {});
@@ -307,7 +413,8 @@ function PlaySession({ level, settings }: { level: Level; settings: GameSettings
 
   return (
     <div className={`play-view${touch ? ' touch' : ''}`} data-testid="play-view">
-      <canvas ref={canvasRef} className="play-canvas" data-testid="play-canvas" onClick={lockMouse} />
+      {/* A fresh canvas for every game: a stopped game gives its graphics memory back, which ends its canvas's drawing context. */}
+      <canvas key={`${run.n}-${difficulty}`} ref={canvasRef} className="play-canvas" data-testid="play-canvas" onClick={lockMouse} />
       {flash && <div key={flash.n} className={`play-flash ${flash.kind}`} aria-hidden />}
       {status === 'loading' && <div className="play-center">Building the level…</div>}
       {status === 'error' && (
@@ -323,6 +430,9 @@ function PlaySession({ level, settings }: { level: Level; settings: GameSettings
           <div className="play-hud-top">
             <span className="play-map">{level.name}</span>
             {level.floors.length > 1 && <span className="play-floor" data-testid="play-floor">{hud.floorName}</span>}
+            <span className="play-difficulty" data-testid="play-difficulty">
+              {settings.difficulty.levels[difficulty].name}
+            </span>
           </div>
           {!hud.dead && <div className="play-crosshair" aria-hidden />}
           <div className="play-status" data-testid="play-status">
@@ -334,6 +444,13 @@ function PlaySession({ level, settings }: { level: Level; settings: GameSettings
               <Shield size={18} strokeWidth={2.5} />
               <span data-testid="play-armor">{hud.armor}</span>
             </div>
+            {hud.keys.length > 0 && (
+              <div className="play-keys" data-testid="play-keys">
+                {hud.keys.map((k) => (
+                  <KeyRound key={k} size={18} strokeWidth={2.6} color={KEY_COLORS_CSS[k]} aria-label={`${k} key`} data-testid={`play-key-${k}`} />
+                ))}
+              </div>
+            )}
           </div>
           <div className="play-weapon-box">
             <div className="play-slots">
@@ -367,7 +484,10 @@ function PlaySession({ level, settings }: { level: Level; settings: GameSettings
               ) : (
                 <>
                   <span className={hud.ammo === 0 ? 'empty' : ''}>{hud.ammo}</span>
-                  <span className="dim"> / ∞</span>
+                  <span className={`dim${hud.reserve === 0 ? ' empty' : ''}`} data-testid="play-reserve">
+                    {' '}
+                    / {hud.reserve}
+                  </span>
                 </>
               )}
             </div>
@@ -377,16 +497,69 @@ function PlaySession({ level, settings }: { level: Level; settings: GameSettings
               {touch ? <Hand size={14} /> : <kbd>E</kbd>} {hud.prompt}
             </div>
           )}
-          {message && !hud.dead && <div className="play-message">{message}</div>}
-          {hint && !paused && !touch && <ControlsHint scheme={scheme} allowJump={allowJump} />}
+          {message && !hud.dead && !done && <div className="play-message" data-testid="play-message">{message}</div>}
+          {hint && !paused && !touch && !done && <ControlsHint scheme={scheme} allowJump={allowJump} />}
           <button className="play-pause-btn" aria-label="Pause" data-testid="play-pause" onClick={() => pause(true)}>
             <Pause size={18} />
           </button>
-          {touch && !paused && !hud.dead && <TouchControls game={gameRef} allowJump={allowJump} />}
-          {hud.dead && !paused && (
+          {touch && !paused && !hud.dead && !done && <TouchControls game={gameRef} allowJump={allowJump} />}
+          {done && (
+            <div className="play-menu-wrap">
+              <div className="play-menu play-done" role="dialog" aria-label="Map complete" data-testid="play-done">
+                <Flag size={26} className="play-done-flag" />
+                <h2>{next ? 'Map complete' : 'You finished the game!'}</h2>
+                <p className="play-done-map">{level.name}</p>
+                <dl className="play-stats">
+                  <div>
+                    <dt>Enemies</dt>
+                    <dd data-testid="play-done-kills">
+                      {done.kills} / {done.enemies}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Items</dt>
+                    <dd data-testid="play-done-items">
+                      {done.items} / {done.itemsTotal}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Time</dt>
+                    <dd data-testid="play-done-time">{formatTime(done.time)}</dd>
+                  </div>
+                </dl>
+                {next && (
+                  <button className="btn btn-primary" data-testid="play-next" disabled={!!nextProblem} onClick={goNext}>
+                    <ArrowRight size={15} /> Next map: {next.name}
+                  </button>
+                )}
+                {next && nextProblem && (
+                  <p className="play-option-note" data-testid="play-next-problem">
+                    "{next.name}" is not ready to play yet: {nextProblem}
+                  </p>
+                )}
+                {!next && (
+                  <button className="btn btn-primary" data-testid="play-from-start" onClick={fromStart}>
+                    <RotateCcw size={15} /> Play from the start
+                  </button>
+                )}
+                <button className="btn" data-testid="play-again" onClick={restart}>
+                  <RotateCcw size={15} /> Play this map again
+                </button>
+                <button className="btn" data-testid="play-done-exit" onClick={leave}>
+                  <Undo2 size={15} /> Back to the editor
+                </button>
+                {!touch && next && !nextProblem && (
+                  <p className="play-option-note">
+                    or press <kbd>Enter</kbd> for the next map
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+          {hud.dead && !paused && !done && (
             <div className="play-dead" data-testid="play-dead">
               <h2>You died</h2>
-              <button className="btn primary" data-testid="play-dead-restart" onClick={restart}>
+              <button className="btn btn-primary" data-testid="play-dead-restart" onClick={restart}>
                 <RotateCcw size={15} /> Restart
               </button>
               {!touch && (
@@ -400,13 +573,36 @@ function PlaySession({ level, settings }: { level: Level; settings: GameSettings
             <div className="play-menu-wrap">
               <div className="play-menu" role="dialog" aria-label="Paused" data-testid="play-menu">
                 <h2>Paused</h2>
-                <button className="btn primary" data-testid="play-resume" onClick={() => pause(false)}>
+                <button className="btn btn-primary" data-testid="play-resume" onClick={() => pause(false)}>
                   <Play size={15} /> Resume
                 </button>
                 <button className="btn" data-testid="play-restart" onClick={restart}>
                   <RotateCcw size={15} /> Restart
                 </button>
                 <div className="play-options">
+                  <div className="play-option column">
+                    <span className="play-option-title">
+                      <Gauge size={15} /> Difficulty
+                    </span>
+                    <div className="play-presets">
+                      {DIFFICULTIES.map((d) => (
+                        <button
+                          key={d}
+                          className={`play-preset${difficulty === d ? ' on' : ''}`}
+                          aria-pressed={difficulty === d}
+                          data-testid={`play-difficulty-${d}`}
+                          onClick={() => setDifficulty(d)}
+                        >
+                          {settings.difficulty.levels[d].name}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="play-option-note" data-testid="play-difficulty-note">
+                      {settings.difficulty.levels[difficulty].description} Changing it starts the map again.
+                      {!settings.difficulty.playerChooses &&
+                        ` Players of your game always get ${settings.difficulty.levels[settings.difficulty.default].name}; you can still test the others here.`}
+                    </p>
+                  </div>
                   <label className="play-option">
                     <CloudRain size={15} />
                     <span>Rain</span>
@@ -438,7 +634,7 @@ function PlaySession({ level, settings }: { level: Level; settings: GameSettings
                     </div>
                     <p className="play-option-note" data-testid="play-controls-note">
                       {allowJump ? SCHEMES.find((s) => s.id === scheme)!.note : scheme === 'alternative' ? 'Space or left click to shoot. Jumping is off for this game.' : 'Left click to shoot. Jumping is off for this game.'}{' '}
-                      E opens doors, R reloads, 1–6 or T or the mouse wheel change weapons.
+                      E opens doors and works switches, R reloads, 1–6 or T or the mouse wheel change weapons.
                     </p>
                   </div>
                   <div className="play-option column">
@@ -491,7 +687,7 @@ function ControlsHint({ scheme, allowJump }: { scheme: ControlScheme; allowJump:
           · <kbd>{alt ? 'V' : 'Space'}</kbd> jump
         </>
       )}{' '}
-      · <kbd>R</kbd> reload · <kbd>1</kbd>–<kbd>6</kbd> weapons · <kbd>E</kbd> doors · <kbd>Esc</kbd> pause
+      · <kbd>R</kbd> reload · <kbd>1</kbd>–<kbd>6</kbd> weapons · <kbd>E</kbd> doors and switches · <kbd>Esc</kbd> pause
     </div>
   );
 }
@@ -606,7 +802,7 @@ function TouchControls({ game, allowJump }: { game: React.RefObject<Game | null>
           <ArrowUpFromLine size={24} />
         </button>
       )}
-      <button className="touch-btn use" aria-label="Use: open doors" data-testid="touch-use" onPointerDown={tap((g) => g.use())}>
+      <button className="touch-btn use" aria-label="Use: doors and switches" data-testid="touch-use" onPointerDown={tap((g) => g.use())}>
         <Hand size={22} />
       </button>
       <button className="touch-btn reload" aria-label="Reload" data-testid="touch-reload" onPointerDown={tap((g) => g.reload())}>

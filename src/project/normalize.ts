@@ -10,6 +10,7 @@ import { DEFAULT_LIGHT, DEFAULT_TEXTURES, EMPTY_CELL, createLevel, defaultEnviro
 import { makeId } from './ids';
 import { maxFloorsFor } from './maps';
 import { clampHeight, normAngle } from './ops';
+import { normalizeRules } from './rules';
 import { isThingType } from './things';
 import {
   FLOOR_SPACING,
@@ -62,7 +63,7 @@ const ASSET_KINDS: readonly AssetKind[] = ['texture', 'sky', 'sprite', 'sound', 
  * cells but only a few hundred different ones, so this keeps memory small.
  */
 export function cellKey(c: Cell): string {
-  return `${c.kind}|${c.wall}|${c.floor}|${c.ceiling}|${c.floorHeight}|${c.ceilingHeight}|${c.light}|${c.door ? `${c.door.key}|${c.door.texture}` : ''}`;
+  return `${c.kind}|${c.wall}|${c.floor}|${c.ceiling}|${c.floorHeight}|${c.ceilingHeight}|${c.light}|${c.door ? `${c.door.key}|${c.door.texture}|${c.door.remote ? 1 : 0}` : ''}`;
 }
 
 class CellInterner {
@@ -95,6 +96,7 @@ function normCell(raw: unknown, note: (msg: string) => void): Cell {
   if (isObj(raw.door) && kind === 'floor') {
     const key = KEY_COLORS.includes(raw.door.key as KeyColor) ? (raw.door.key as KeyColor) : null;
     door = { key, texture: str(raw.door.texture, DEFAULT_TEXTURES.door) };
+    if (raw.door.remote === true) door.remote = true;
   }
   return {
     kind,
@@ -136,7 +138,22 @@ function normThing(raw: unknown, level: { width: number; height: number }, usedI
   if (isObj(raw.props))
     for (const [k, v] of Object.entries(raw.props))
       if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') props[k] = v;
-  return { id, type: raw.type, x, y, angle: normAngle(num(raw.angle, 0)), props };
+  const thing: Thing = { id, type: raw.type, x, y, angle: normAngle(num(raw.angle, 0)), props };
+  if (Array.isArray(raw.links)) {
+    const links: Thing['links'] = [];
+    const seen = new Set<string>();
+    for (const l of raw.links) {
+      if (!isObj(l)) continue;
+      const lx = Math.round(num(l.x, -1));
+      const ly = Math.round(num(l.y, -1));
+      if (lx < 0 || ly < 0 || lx >= level.width || ly >= level.height || seen.has(`${lx},${ly}`)) continue;
+      seen.add(`${lx},${ly}`);
+      links.push({ x: lx, y: ly });
+      if (links.length >= 64) break;
+    }
+    if (links.length) thing.links = links;
+  }
+  return thing;
 }
 
 /** Cells as stored: a plain array (version 1 and old saves) or packed as a palette plus runs. */
@@ -270,6 +287,9 @@ function normAsset(raw: unknown, usedIds: Set<string>): AssetMeta | null {
   };
   if (typeof raw.width === 'number') meta.width = raw.width;
   if (typeof raw.height === 'number') meta.height = raw.height;
+  if (typeof raw.file === 'string' && raw.file) meta.file = raw.file;
+  if (raw.category === 'wall' || raw.category === 'floor' || raw.category === 'ceiling') meta.category = raw.category;
+  if (raw.pixelArt === true) meta.pixelArt = true;
   return meta;
 }
 
@@ -322,7 +342,12 @@ export function normalizeProject(raw: unknown): NormalizeResult {
     name,
     createdAt: num(raw.createdAt, now),
     updatedAt: num(raw.updatedAt, now),
-    settings: { title: str(settingsRaw.title, name), startLevelId, allowJump: settingsRaw.allowJump !== false },
+    settings: {
+      title: str(settingsRaw.title, name),
+      startLevelId,
+      allowJump: settingsRaw.allowJump !== false,
+      ...normalizeRules(settingsRaw),
+    },
     levels,
     assets,
   };

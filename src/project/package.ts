@@ -3,7 +3,7 @@
  *
  *   manifest.json        what made the package and when
  *   project.json         the Project (levels, settings, asset metadata)
- *   assets/<assetId>     every imported file, byte for byte
+ *   assets/<fileKey>     every imported or drawn file, byte for byte
  *
  * Built-in textures are referenced by id and ship with the app, so they are
  * not copied into packages.
@@ -14,7 +14,7 @@ import { ZipError, createZip, readZip, type ZipEntry } from './zip';
 
 export const PACKAGE_EXTENSION = '.sfm';
 export const PACKAGE_KIND = 'simple-fps-maker/package';
-export const APP_VERSION = '0.3.0-alpha.prototype';
+export const APP_VERSION = '0.4.0-alpha.prototype';
 
 export interface PackageManifest {
   kind: typeof PACKAGE_KIND;
@@ -24,7 +24,7 @@ export interface PackageManifest {
 }
 
 export interface ImportedPackage extends NormalizeResult {
-  /** Imported asset files keyed by asset id. */
+  /** Imported asset files keyed by their stored file key (AssetMeta.file, or the asset id). */
   files: Map<string, Uint8Array>;
 }
 
@@ -41,8 +41,9 @@ export async function buildPackage(project: Project, files: Map<string, Uint8Arr
     { name: 'project.json', data: enc.encode(serializeProject(project)) },
   ];
   for (const a of project.assets) {
-    const data = files.get(a.id);
-    if (data) entries.push({ name: `assets/${a.id}`, data });
+    const key = a.file ?? a.id;
+    const data = files.get(key);
+    if (data) entries.push({ name: `assets/${key}`, data });
   }
   return createZip(entries);
 }
@@ -85,9 +86,10 @@ export async function readPackage(bytes: Uint8Array): Promise<ImportedPackage> {
   const files = new Map<string, Uint8Array>();
   const keep = [];
   for (const a of result.project.assets) {
-    const data = zip.get(`${prefix}assets/${a.id}`);
+    const key = a.file ?? a.id;
+    const data = zip.get(`${prefix}assets/${key}`);
     if (data) {
-      files.set(a.id, data);
+      files.set(key, data);
       keep.push(a);
     } else result.repairs.push(`The imported file "${a.name}" was missing from the package and has been removed.`);
   }

@@ -7,14 +7,14 @@
  */
 import { BUILTIN_TEXTURES } from '../assets/builtin';
 import { commands } from '../editor/commands';
-import { getActiveGame, type GameState } from '../editor/components/PlayView';
+import { getActiveGame, requestDifficulty, type GameState } from '../editor/components/PlayView';
 import type { Actions, Controls } from '../runtime/game';
 import type { Preset } from '../runtime/renderer';
 import { store } from '../editor/store';
 import { levelProblems } from '../editor/problems';
 import { TEMPLATES, type TemplateId } from '../project/templates';
-import { paintCells, cellIndex } from '../project/ops';
-import type { CellPos, Environment, Floor, Level, Project, ThingType } from '../project/types';
+import { paintCells, cellIndex, updateCells } from '../project/ops';
+import type { AmmoType, CellPos, Difficulty, Environment, Floor, GameSettings, Level, Project, ThingType } from '../project/types';
 import { PLACEABLE, type WeaponId } from '../project/things';
 import type { ToolId } from '../editor/types';
 
@@ -32,8 +32,11 @@ function needFloor(): Floor {
 }
 
 export const automation = {
-  /** 3: weapons and pickups (placeThing), jumping, shooting. 2: maps have floors. */
-  version: 3,
+  /**
+   * 4: enemies, keys, switches and exits; game settings and difficulty; pixel art.
+   * 3: weapons and pickups (placeThing), jumping, shooting. 2: maps have floors.
+   */
+  version: 4,
 
   // --- reading
   /** A copy of the open project (changes to it do nothing). */
@@ -142,17 +145,66 @@ export const automation = {
     if (opts?.step) store.setBrush({ step: opts.step });
     return commands.stairs(from, to);
   },
-  placeDoor(x: number, y: number, opts?: { texture?: string; key?: 'red' | 'blue' | 'yellow' | null }): boolean {
+  /** A door; remote: true makes it open only with a linked switch or button. */
+  placeDoor(x: number, y: number, opts?: { texture?: string; key?: 'red' | 'blue' | 'yellow' | null; remote?: boolean }): boolean {
     if (opts?.texture) store.setBrush({ door: opts.texture });
     if (opts?.key !== undefined) store.setOptions({ doorKey: opts.key ?? 'none' });
-    return commands.door({ x, y });
+    const ok = commands.door({ x, y });
+    if (!ok || !opts?.remote) return ok;
+    return store.editFloor('Door opens only with a switch', (l) =>
+      updateCells(l, [cellIndex(l, x, y)], (c) => (c.door ? { ...c, door: { ...c.door, remote: true } } : c)),
+    );
   },
   placePlayerStart(x: number, y: number, angle?: number): boolean {
     return commands.playerStart({ x, y }, angle);
   },
-  /** Put a weapon or pickup on an open floor cell of the floor being edited, e.g. placeThing(4, 3, 'weapon_shotgun'). */
-  placeThing(x: number, y: number, type: Exclude<ThingType, 'player_start'>): boolean {
-    return commands.placeThing({ x, y }, type);
+  /**
+   * Put an object on an open floor cell of the floor being edited, e.g. placeThing(4, 3, 'weapon_shotgun').
+   * Returns its id, or null if it cannot go there. Switches and buttons need a wall beside the cell;
+   * angle picks which wall (0 east, 90 south, 180 west, 270 north). Decorations need props.art.
+   */
+  placeThing(x: number, y: number, type: Exclude<ThingType, 'player_start'>, opts?: { angle?: number; props?: Record<string, string | number | boolean> }): string | null {
+    if (!commands.placeThing({ x, y }, type, { props: opts?.props })) return null;
+    const t = needFloor().things.find((th) => th.type === type && Math.floor(th.x) === x && Math.floor(th.y) === y);
+    if (!t) return null;
+    if (opts?.angle !== undefined) commands.setThingAngle(t.id, opts.angle);
+    return t.id;
+  },
+  /** Change an object's settings, e.g. setThingProps(id, { health: 200, ambush: true, hard: false }). undefined removes one. */
+  setThingProps(id: string, patch: Record<string, string | number | boolean | undefined>): boolean {
+    return commands.setThingProps(id, patch);
+  },
+  /** Link (or unlink, if already linked) the door at x, y to a switch or button. */
+  linkDoor(switchId: string, x: number, y: number): boolean {
+    return commands.toggleLink(switchId, { x, y });
+  },
+  /** The project's game settings: difficulty levels, weapons, enemies, starting ammo. */
+  gameSettings(): GameSettings {
+    return clone(needProject().settings);
+  },
+  /** Change game settings, e.g. setGameSettings({ enemies: { zombie: { health: 10 } } }). Missing parts stay as they are. */
+  setGameSettings(patch: DeepPartial<Pick<GameSettings, 'difficulty' | 'weapons' | 'enemies' | 'player'>>): void {
+    store.updateGameSettings('Change game settings', (s) => merge(s, patch));
+  },
+  /** The project's own pictures (pixel art). */
+  art() {
+    return needProject().assets.filter((a) => a.kind === 'texture' || a.kind === 'sprite').map((a) => clone(a));
+  },
+  /** Make a picture for the project from rows of colours ('#rrggbb', or '' for see-through), as a texture or sprite. Returns its id. */
+  async addArt(name: string, kind: 'texture' | 'sprite', rows: string[][], category?: 'wall' | 'floor' | 'ceiling'): Promise<string | null> {
+    const n = rows.length;
+    const c = document.createElement('canvas');
+    c.width = n;
+    c.height = n;
+    const g = c.getContext('2d')!;
+    rows.forEach((row, y) =>
+      row.forEach((col, x) => {
+        if (!col) return;
+        g.fillStyle = col;
+        g.fillRect(x, y, 1, 1);
+      }),
+    );
+    return store.saveArt({ name, kind, category, canvas: c });
   },
   /** Objects on the floor being edited. */
   things(): { id: string; type: ThingType; x: number; y: number; angle: number }[] {
@@ -303,8 +355,64 @@ export const automation = {
       g.simulate({}, 0);
       return g.state();
     },
+    /** Restart the playtest on another difficulty. Resolves once the new game is running. */
+    async setDifficulty(d: Difficulty, timeoutMs = 10_000): Promise<boolean> {
+      const old = getActiveGame();
+      if (!requestDifficulty(d)) return false;
+      const until = Date.now() + timeoutMs;
+      while (Date.now() < until) {
+        const g = getActiveGame();
+        if (g && g !== old && g.frames > 0) return true;
+        await new Promise((r) => setTimeout(r, 30));
+      }
+      return false;
+    },
+    setReserve(ammo: AmmoType, n: number): GameState {
+      const g = needGame();
+      g.setReserve(ammo, n);
+      g.simulate({}, 0);
+      return g.state();
+    },
+    /** Every enemy notices the player at once. */
+    wakeAll(): GameState {
+      const g = needGame();
+      g.wakeAll();
+      g.simulate({}, 0);
+      return g.state();
+    },
+    moveEnemy(id: string, x: number, y: number, floor = 0): GameState {
+      const g = needGame();
+      g.moveEnemy(id, x, y, floor);
+      g.simulate({}, 0);
+      return g.state();
+    },
+    /** Press E once (doors, switches, buttons) and let `seconds` pass. */
+    use(seconds = 0.05): GameState {
+      const g = needGame();
+      g.simulate({ use: true }, seconds);
+      return g.state();
+    },
+    /** Steps an enemy at x, y, z would walk to reach the player (-1: no way there). */
+    navDistance(x: number, y: number, z = 0): number {
+      return needGame().navDistance(x, y, z);
+    },
   },
 };
+
+type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] };
+
+function merge<T>(base: T, patch: unknown): T {
+  if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) return (patch === undefined ? base : patch) as T;
+  const out: Record<string, unknown> = { ...(base as Record<string, unknown>) };
+  for (const [k, v] of Object.entries(patch)) out[k] = merge(out[k], v);
+  return out as T;
+}
+
+function needProject(): Project {
+  const p = store.getState().project;
+  if (!p) throw new Error('No project is open.');
+  return p;
+}
 
 function needGame() {
   const g = getActiveGame();

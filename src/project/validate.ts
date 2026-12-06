@@ -5,10 +5,11 @@
  * as the game.
  */
 import { allPlayerStarts } from './maps';
-import { thingInfo } from './things';
-import { cellAt, doorAxis, inBounds } from './ops';
+import { isWallThing, thingInfo } from './things';
+import { DIFFICULTIES } from './rules';
+import { cellAt, doorAxis, inBounds, wallSides } from './ops';
 import { SPAN_PIT, buildSpace, cellSpan, reachableSpans, spanAt, type Space } from './space';
-import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT, SKY, type Cell, type CellPos, type Floor, type Level } from './types';
+import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT, SKY, type Cell, type CellPos, type Floor, type KeyColor, type Level } from './types';
 
 export type Severity = 'error' | 'warning' | 'info';
 
@@ -106,6 +107,68 @@ export function reachableFromStart(level: Level, space = buildSpace(level)): Uin
     }
     return out;
   });
+}
+
+export interface Progress {
+  /** Spans the player can get to (1), opening doors only as the game allows. */
+  reach: Uint8Array;
+  /** Keys the player can pick up. */
+  keys: Set<KeyColor>;
+  /** Doors ("floorIndex:x:y") a reachable switch or button opens. */
+  opened: Set<string>;
+}
+
+/**
+ * Where the player can really get to: a locked door opens only once they
+ * can reach its key, and a switch-only door only once they can reach a
+ * switch linked to it. Repeats until nothing new opens up.
+ */
+export function progressReach(level: Level, space: Space, start: number): Progress {
+  const doors: { span: number; key: KeyColor | null; remote: boolean; id: string }[] = [];
+  const keys: { span: number; color: KeyColor }[] = [];
+  const switches: { span: number; f: number; links: CellPos[] }[] = [];
+  level.floors.forEach((floor, f) => {
+    floor.cells.forEach((c, i) => {
+      if (c.kind !== 'floor' || !c.door || (!c.door.key && !c.door.remote)) return;
+      const p = posOf(floor, i);
+      const span = cellSpan(space, f, p.x, p.y);
+      if (span >= 0) doors.push({ span, key: c.door.key, remote: !!c.door.remote, id: `${f}:${p.x}:${p.y}` });
+    });
+    for (const t of floor.things) {
+      const span = cellSpan(space, f, Math.floor(t.x), Math.floor(t.y));
+      if (span < 0) continue;
+      const key = thingInfo(t.type).key;
+      if (key) keys.push({ span, color: key });
+      if (isWallThing(t.type) && t.links?.length) switches.push({ span, f, links: t.links });
+    }
+  });
+  const have = new Set<KeyColor>();
+  const opened = new Set<string>();
+  for (;;) {
+    const blocked = new Uint8Array(space.spanCount);
+    for (const d of doors) {
+      // A switch opens its doors whatever key they need; by hand a door needs its key and must not be switch-only.
+      const ok = opened.has(d.id) || (!d.remote && (!d.key || have.has(d.key)));
+      if (!ok && d.span !== start) blocked[d.span] = 1;
+    }
+    const reach = reachableSpans(space, start, blocked);
+    let changed = false;
+    for (const k of keys)
+      if (reach[k.span] && !have.has(k.color)) {
+        have.add(k.color);
+        changed = true;
+      }
+    for (const s of switches)
+      if (reach[s.span])
+        for (const l of s.links) {
+          const id = `${s.f}:${l.x}:${l.y}`;
+          if (!opened.has(id)) {
+            opened.add(id);
+            changed = true;
+          }
+        }
+    if (!changed) return { reach, keys: have, opened };
+  }
 }
 
 const SEVERITY_ORDER: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
@@ -238,6 +301,137 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
       }
     }
   });
+
+  // Gameplay: locked doors, switches, the exit, objects left out of every difficulty.
+  const progress = startOk ? progressReach(level, space, startSpan(level, space)) : null;
+  let exits = 0;
+  let exitReached = false;
+  const switchedDoors = new Set<string>();
+  level.floors.forEach((floor, f) => {
+    for (const t of floor.things) if (isWallThing(t.type)) for (const l of t.links ?? []) switchedDoors.add(`${f}:${l.x}:${l.y}`);
+  });
+  level.floors.forEach((floor, f) => {
+    for (const t of floor.things) {
+      const p = { x: Math.floor(t.x), y: Math.floor(t.y) };
+      const i = p.y * floor.width + p.x;
+      const name = thingInfo(t.type).name.toLowerCase();
+      const span = cellSpan(space, f, p.x, p.y);
+      if (t.type !== 'player_start' && DIFFICULTIES.every((d) => t.props[d] === false)) {
+        add({
+          id: `thing-no-difficulty:${t.id}`,
+          floorId: floor.id,
+          severity: 'warning',
+          message: `A ${name}${on(floor)} is switched off on every difficulty, so it never appears.`,
+          hint: 'Select it and tick at least one difficulty under "Appears on".',
+          at: p,
+          cells: [i],
+        });
+      }
+      const exitSwitch = isWallThing(t.type) && t.props.exit === true;
+      if (t.type === 'exit' || exitSwitch) {
+        exits++;
+        if (!progress || (span >= 0 && progress.reach[span])) exitReached = true;
+      }
+      if (!isWallThing(t.type)) continue;
+      if (!wallSides(floor, p).length) {
+        add({
+          id: `switch-no-wall:${t.id}`,
+          floorId: floor.id,
+          severity: 'warning',
+          message: `A ${name}${on(floor)} is not beside a wall.`,
+          hint: 'Switches and buttons hang on a wall. Move it next to one with the Select tool.',
+          at: p,
+          cells: [i],
+        });
+      }
+      const links = t.links ?? [];
+      if (!links.length && !exitSwitch) {
+        add({
+          id: `switch-unlinked:${t.id}`,
+          floorId: floor.id,
+          severity: 'info',
+          message: `A ${name}${on(floor)} does not do anything yet.`,
+          hint: 'Select it and press "Pick doors on the map", or make it end the map.',
+          at: p,
+          cells: [i],
+        });
+      }
+      const bad = links.filter((l) => !cellAt(floor, l.x, l.y)?.door);
+      if (bad.length) {
+        add({
+          id: `switch-bad-link:${t.id}`,
+          floorId: floor.id,
+          severity: 'warning',
+          message: `A ${name}${on(floor)} is linked to ${bad.length === 1 ? 'a place that has' : `${bad.length} places that have`} no door any more.`,
+          hint: 'Select it and unlink the missing doors, or put doors back there.',
+          at: bad[0],
+          cells: bad.map((l) => l.y * floor.width + l.x),
+        });
+      }
+    }
+    floor.cells.forEach((c, i) => {
+      if (c.kind !== 'floor' || !c.door) return;
+      const p = posOf(floor, i);
+      const id = `${f}:${p.x}:${p.y}`;
+      if (c.door.remote && !switchedDoors.has(id)) {
+        add({
+          id: `remote-unlinked:${floor.id}:${i}`,
+          floorId: floor.id,
+          severity: 'warning',
+          message: `A door${on(floor)} opens only with a switch, but no switch or button is linked to it.`,
+          hint: 'Place a switch or button (Objects), select it and pick this door. Or untick "Opens only with a switch".',
+          at: p,
+          cells: [i],
+        });
+        return;
+      }
+      if (!progress) return;
+      const span = cellSpan(space, f, p.x, p.y);
+      // Only doors the player can walk up to: the others are already reported as unreachable areas.
+      const near = span >= 0 && N4.some(([dx, dy]) => {
+        const n = cellSpan(space, f, p.x + dx, p.y + dy);
+        return n >= 0 && progress.reach[n];
+      });
+      if (!near || progress.opened.has(id)) return;
+      if (c.door.remote) {
+        add({
+          id: `remote-no-switch:${floor.id}:${i}`,
+          floorId: floor.id,
+          severity: 'warning',
+          message: `A switch-only door${on(floor)} can never be opened: the player cannot get to its switch.`,
+          hint: 'Move the switch or button somewhere the player can reach before this door.',
+          at: p,
+          cells: [i],
+        });
+      } else if (c.door.key && !progress.keys.has(c.door.key)) {
+        const k = c.door.key;
+        add({
+          id: `locked-no-key:${floor.id}:${i}`,
+          floorId: floor.id,
+          severity: 'warning',
+          message: `A ${k}-key door${on(floor)} can never be opened: the player cannot get to a ${k} key first.`,
+          hint: `Place a ${k[0].toUpperCase() + k.slice(1)} Key (Objects tab) somewhere the player reaches before this door.`,
+          at: p,
+          cells: [i],
+        });
+      }
+    });
+  });
+  if (openCount && !exits) {
+    add({
+      id: 'no-exit',
+      severity: 'info',
+      message: 'This map has no exit.',
+      hint: 'Place a Level Exit (Objects tab), or make a switch end the map, so players can finish it and go on to the next map.',
+    });
+  } else if (exits && progress && !exitReached) {
+    add({
+      id: 'exit-unreachable',
+      severity: 'warning',
+      message: 'The player cannot get to any exit of this map.',
+      hint: 'Check that keys come before their doors and that switch-only doors have a switch the player can reach.',
+    });
+  }
 
   // Per-cell checks, floor by floor.
   const missing = new Map<string, { floor: Floor; cells: number[]; total: number }>();

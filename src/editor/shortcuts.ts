@@ -89,7 +89,8 @@ export function installShortcuts(): () => void {
         e.preventDefault();
         return;
       case 'Escape':
-        store.clearSelection();
+        if (store.getState().linking) store.setLinking(null);
+        else store.clearSelection();
         return;
       case 'PageUp':
         e.preventDefault();

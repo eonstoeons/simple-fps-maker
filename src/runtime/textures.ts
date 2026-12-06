@@ -1,13 +1,17 @@
-/** Loads the pictures the game needs: built-in textures, sprites and weapon pictures. */
-import { BUILTIN_SPRITES, BUILTIN_TEXTURES, WEAPON_FRAMES } from '../assets/builtin';
+/** Loads the pictures the game needs: built-in textures, sprites, enemies and weapon pictures. */
+import { BUILTIN_SPRITES, BUILTIN_TEXTURES, WEAPON_FRAMES, enemySheetUrl } from '../assets/builtin';
+import type { EnemyId } from '../project/types';
+import { ENEMY_SHEETS } from './enemies';
 import { TEX_SIZE } from './renderer';
 
 export interface GameImage {
   id: string;
   source: TexImageSource;
+  /** Part of the source to use (x, y, width, height); the whole picture when absent. */
+  rect?: [number, number, number, number];
 }
 
-function loadImage(url: string): Promise<HTMLImageElement | null> {
+export function loadImage(url: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     if (!url) return resolve(null);
     const img = new Image();
@@ -46,6 +50,22 @@ export async function loadGameImages(): Promise<GameImage[]> {
   const out: GameImage[] = [];
   for (const { id, img } of loaded) if (img) out.push({ id, source: img });
   out.push({ id: 'spr_lamp', source: lampSprite() });
+  return out;
+}
+
+/** Every frame of the given enemies, keyed "enemy/soldier/walk0_r1". Only enemies on the map are loaded. */
+export async function loadEnemyImages(ids: Iterable<EnemyId>): Promise<GameImage[]> {
+  const out: GameImage[] = [];
+  await Promise.all(
+    [...new Set(ids)].map(async (id) => {
+      const sheet = ENEMY_SHEETS[id];
+      const img = await loadImage(enemySheetUrl(sheet.file));
+      if (!img) return;
+      sheet.frames.forEach((name, i) =>
+        out.push({ id: `enemy/${id}/${name}`, source: img, rect: [(i % sheet.cols) * TEX_SIZE, Math.floor(i / sheet.cols) * TEX_SIZE, TEX_SIZE, TEX_SIZE] }),
+      );
+    }),
+  );
   return out;
 }
 

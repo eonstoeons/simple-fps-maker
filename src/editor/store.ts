@@ -40,7 +40,12 @@ import {
   createProjectFromTemplate,
   type TemplateId,
 } from '../project/templates';
-import type { Floor, GameSettings, Level, Project } from '../project/types';
+import type { AssetMeta, Floor, GameSettings, Level, Project } from '../project/types';
+import { setProjectTextures } from '../assets/builtin';
+import { averageColor, cloneCanvas, decodeImage, encodePng } from './art';
+import { textureCache } from './map/textureCache';
+import { resetProblems } from './problems';
+import type { GameImage } from '../runtime/textures';
 import type { Problem } from '../project/validate';
 import { makeId } from '../project/ids';
 import type {
@@ -59,6 +64,14 @@ import type {
   ToolOptions,
   View,
 } from './types';
+
+/** A playtest: a copy of the map, the game settings, every map (for "Next map") and the creator's own pictures. */
+export interface PlayState {
+  level: Level;
+  settings: GameSettings;
+  levels: Level[];
+  images: GameImage[];
+}
 
 export interface EditorState {
   ready: boolean;
@@ -90,7 +103,9 @@ export interface EditorState {
   /** Cells flashed on the map after clicking a problem. */
   highlight: number[] | null;
   /** A playtest is running on this map (a copy taken when Play was pressed). */
-  play: { level: Level; settings: GameSettings } | null;
+  play: PlayState | null;
+  /** Id of the switch or button whose doors are being picked on the map (clicks link and unlink doors). */
+  linking: string | null;
   /**
    * Small screen (phone, or a small window): side panels slide over the map
    * instead of taking room from it, and start closed.
@@ -147,6 +162,9 @@ export class EditorStore {
   /** Set by the UI: the map canvas size, used to fit the view. */
   canvasSize = { w: 900, h: 600 };
 
+  /** Decoded pictures of the project's own art, by stored file key. */
+  readonly art = new Map<string, HTMLCanvasElement>();
+
   constructor() {
     // Decide the small-screen layout before the first draw, so the map is
     // fitted to the space it really gets.
@@ -190,6 +208,7 @@ export class EditorStore {
       settings: readLocal(LS_SETTINGS, DEFAULT_SETTINGS),
       focusPropsTick: 0,
       highlight: null,
+      linking: null,
       play: null,
       compact,
     };
@@ -207,7 +226,10 @@ export class EditorStore {
   private set(patch: Partial<EditorState>): void {
     const prev = this.state;
     this.state = { ...prev, ...patch };
-    if (patch.project !== undefined && patch.project !== prev.project) this.onProjectChanged(prev);
+    if (patch.project !== undefined && patch.project !== prev.project) {
+      if (patch.project?.assets !== prev.project?.assets || patch.project?.id !== prev.project?.id) this.syncArt();
+      this.onProjectChanged(prev);
+    }
     // Panel choices made on a small screen are not kept for the big layout.
     if ((patch.layers || patch.panels) && !this.state.compact) writeLocal(LS_LAYOUT, { layers: this.state.layers, panels: this.state.panels });
     for (const fn of this.listeners) fn();
@@ -332,7 +354,125 @@ export class EditorStore {
       dialog: null,
     });
     localStorage.setItem(LS_LAST, project.id);
+    void this.loadArt(project);
     // The map view is fitted by MapCanvas once it knows its real size.
+  }
+
+  // ------------------------------------------------------------ the project's own pictures
+
+  /** Read and decode the project's pixel art from browser storage. */
+  private async loadArt(project: Project): Promise<void> {
+    const wanted = project.assets.filter((a) => (a.kind === 'texture' || a.kind === 'sprite') && !this.art.has(a.file ?? a.id));
+    if (!wanted.length || !this.db) return;
+    let files: Map<string, Uint8Array>;
+    try {
+      files = await this.db.getFiles(project.id);
+    } catch {
+      return;
+    }
+    for (const a of wanted) {
+      const key = a.file ?? a.id;
+      const bytes = files.get(key);
+      const img = bytes ? await decodeImage(bytes, a.mime) : null;
+      if (img) this.art.set(key, img);
+    }
+    if (this.state.project?.id === project.id) this.syncArt();
+  }
+
+  /** Point the map's texture cache and the map checks at the current versions of the project's pictures. */
+  private syncArt(): void {
+    const p = this.state.project;
+    const cache = textureCache();
+    const ids = new Set<string>();
+    const missing: AssetMeta[] = [];
+    for (const a of p?.assets ?? []) {
+      if (a.kind !== 'texture' && a.kind !== 'sprite') continue;
+      ids.add(a.id);
+      const img = this.art.get(a.file ?? a.id) ?? null;
+      if (!img) missing.push(a);
+      cache.setCustom(a.id, img, img ? averageColor(img) : '#808080');
+    }
+    cache.retainCustom(ids);
+    if (setProjectTextures((p?.assets ?? []).filter((a) => a.kind === 'texture').map((a) => a.id))) resetProblems();
+    if (p && missing.length) void this.loadArt(p);
+  }
+
+  /** The current picture of one of the project's own assets. */
+  artImage(id: string): HTMLCanvasElement | null {
+    const a = this.state.project?.assets.find((x) => x.id === id);
+    return a ? (this.art.get(a.file ?? a.id) ?? null) : null;
+  }
+
+  /**
+   * Save a picture from the pixel art maker: a new texture or sprite, or a new
+   * version of one (`id`). The file is stored at once; the project change is
+   * one undoable step. Returns the asset id.
+   */
+  async saveArt(o: { id?: string; name: string; kind: 'texture' | 'sprite'; category?: 'wall' | 'floor' | 'ceiling'; canvas: HTMLCanvasElement }): Promise<string | null> {
+    const p = this.state.project;
+    if (!p) return null;
+    const db = this.requireDb();
+    const id = o.id ?? makeId(o.kind === 'texture' ? 'tex' : 'spr');
+    const bytes = await encodePng(o.canvas);
+    const file = `${id}.${Date.now().toString(36)}`;
+    await db.putFiles(p.id, new Map([[file, bytes]]));
+    this.art.set(file, cloneCanvas(o.canvas));
+    const meta: AssetMeta = {
+      id,
+      name: o.name.trim() || (o.kind === 'texture' ? 'My texture' : 'My sprite'),
+      kind: o.kind,
+      mime: 'image/png',
+      size: bytes.length,
+      width: o.canvas.width,
+      height: o.canvas.height,
+      file,
+      pixelArt: true,
+    };
+    if (o.kind === 'texture') meta.category = o.category ?? 'wall';
+    const exists = p.assets.some((a) => a.id === id);
+    this.edit(exists ? `Edit "${meta.name}"` : `Add "${meta.name}"`, (proj) => ({
+      ...proj,
+      assets: exists ? proj.assets.map((a) => (a.id === id ? meta : a)) : [...proj.assets, meta],
+    }));
+    this.log('success', `${exists ? 'Saved' : 'Added'} ${o.kind} "${meta.name}".`, true);
+    return id;
+  }
+
+  /** How many cells (textures) or decorations (sprites) use one of the project's pictures, on every map. */
+  artUsage(id: string): number {
+    let n = 0;
+    for (const l of this.state.project?.levels ?? [])
+      for (const f of l.floors) {
+        for (const c of f.cells) if (c.wall === id || c.floor === id || c.ceiling === id || c.door?.texture === id) n++;
+        for (const t of f.things) if (t.props.art === id) n++;
+      }
+    return n;
+  }
+
+  /** Remove one of the project's pictures (undoable). Places that used it show the "missing" pattern until repainted. */
+  deleteArt(id: string): void {
+    const a = this.state.project?.assets.find((x) => x.id === id);
+    if (!a) return;
+    const run = () => this.edit(`Delete "${a.name}"`, (p) => ({ ...p, assets: p.assets.filter((x) => x.id !== id) }));
+    const used = this.artUsage(id);
+    if (!used && !this.state.settings.confirmDeletes) return void run();
+    this.openDialog({
+      kind: 'confirm',
+      title: `Delete "${a.name}"?`,
+      message: used
+        ? `It is used in ${used} place${used === 1 ? '' : 's'} on your maps. Those will show a magenta "missing" pattern until you paint or pick something else. Undo (Ctrl+Z) brings it back.`
+        : 'Undo (Ctrl+Z) brings it back.',
+      confirmLabel: 'Delete',
+      danger: true,
+      onConfirm: run,
+    });
+  }
+
+  /** Rename one of the project's pictures. */
+  renameArt(id: string, name: string): void {
+    const clean = name.trim();
+    if (!clean) return;
+    this.edit('Rename picture', (p) => ({ ...p, assets: p.assets.map((a) => (a.id === id ? { ...a, name: clean } : a)) }));
   }
 
   /** Open a saved project, offering to recover unsaved changes if any were left behind. */
@@ -1052,9 +1192,29 @@ export class EditorStore {
       return false;
     }
     void this.flushAutosave();
-    this.set({ play: { level, settings: this.state.project!.settings } });
+    const project = this.state.project!;
+    this.set({ play: { level, settings: project.settings, levels: project.levels, images: this.artImages() } });
     this.log('info', `Playtest of "${level.name}" started.`);
     return true;
+  }
+
+  /** Start (an id) or stop (null) picking the doors a switch or button works. */
+  setLinking(id: string | null): void {
+    if (id) this.setTool('select');
+    this.set({ linking: id });
+  }
+
+  /** The project's own pictures (pixel art), ready for the game. */
+  artImages(): GameImage[] {
+    const p = this.state.project;
+    if (!p) return [];
+    const out: GameImage[] = [];
+    for (const a of p.assets) {
+      if (a.kind !== 'texture' && a.kind !== 'sprite') continue;
+      const img = this.art.get(a.file ?? a.id);
+      if (img) out.push({ id: a.id, source: img });
+    }
+    return out;
   }
 
   stopPlay(): void {
@@ -1087,6 +1247,14 @@ export class EditorStore {
   }
 
   /** The creator's "Players can jump" setting (for the whole game). */
+  /** Change the game settings (difficulty, weapons, enemies, starting ammo) as one undoable step. */
+  updateGameSettings(label: string, fn: (s: GameSettings) => GameSettings): void {
+    this.edit(label, (p) => {
+      const settings = fn(p.settings);
+      return settings === p.settings ? p : { ...p, settings };
+    });
+  }
+
   setAllowJump(allowJump: boolean): void {
     this.edit(allowJump ? 'Allow jumping' : 'Turn jumping off', (p) =>
       p.settings.allowJump === allowJump ? p : { ...p, settings: { ...p.settings, allowJump } },

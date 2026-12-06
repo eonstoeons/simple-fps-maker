@@ -5,7 +5,7 @@
  * shows through faintly where nothing is built, and through openings.
  */
 import { doorAxis } from '../../project/ops';
-import { thingInfo } from '../../project/things';
+import { angleDir, thingInfo } from '../../project/things';
 import { getSprite } from '../../assets/builtin';
 import { OPEN, SKY, type Cell, type CellPos, type Floor, type Level, type Rect, type Thing } from '../../project/types';
 import type { Hover } from '../hover';
@@ -46,6 +46,8 @@ export interface DrawParams {
   ghost: Ghost | null;
   /** Hide the hover outline (e.g. while panning). */
   hideHover?: boolean;
+  /** A switch or button whose door links are being edited: door cells are marked to click. */
+  linking?: string | null;
 }
 
 export const COLORS = {
@@ -273,7 +275,8 @@ export function drawMap(ctx: CanvasRenderingContext2D, p: DrawParams): void {
   if (p.highlight?.length) drawCellSet(ctx, p, p.highlight, 'rgba(255,92,64,0.28)', '#ff5c40');
   if (p.selection.cells.length) drawCellSet(ctx, p, p.selection.cells, COLORS.accentFill, COLORS.accent);
 
-  // 7. Things.
+  // 7. Things, and the lines from switches to the doors they work.
+  drawLinks(ctx, p);
   for (const t of level.things) drawThing(ctx, p, t, p.selection.things.includes(t.id));
 
   // 8. Tool preview and hover.
@@ -451,12 +454,117 @@ function drawCellSet(ctx: CanvasRenderingContext2D, p: DrawParams, cells: number
   ctx.stroke();
 }
 
+const ENEMY_RING = '#e5483b';
+const LINK = '#5fd3ff';
+
+/** Where a switch or button is drawn: against the wall it hangs on. */
+function wallSpot(p: DrawParams, t: Thing): { x: number; y: number } {
+  const z = p.view.zoom;
+  const { dx, dy } = angleDir(t.angle);
+  return { x: p.view.x + (Math.floor(t.x) + 0.5 + dx * 0.3) * z, y: p.view.y + (Math.floor(t.y) + 0.5 + dy * 0.3) * z };
+}
+
+function drawLinks(ctx: CanvasRenderingContext2D, p: DrawParams): void {
+  const z = p.view.zoom;
+  const level = p.level;
+  if (p.linking) {
+    // Show every door that can be clicked.
+    ctx.strokeStyle = LINK;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 4]);
+    level.cells.forEach((c, i) => {
+      if (!c.door) return;
+      const x = i % level.width;
+      const y = (i - x) / level.width;
+      ctx.strokeRect(p.view.x + x * z + 2, p.view.y + y * z + 2, z - 4, z - 4);
+    });
+    ctx.setLineDash([]);
+  }
+  for (const t of level.things) {
+    if (!t.links?.length) continue;
+    const strong = p.selection.things.includes(t.id) || p.linking === t.id;
+    const from = wallSpot(p, t);
+    ctx.strokeStyle = strong ? LINK : 'rgba(95,211,255,0.38)';
+    ctx.lineWidth = strong ? 2.5 : 1.5;
+    ctx.setLineDash(strong ? [] : [6, 5]);
+    ctx.beginPath();
+    for (const l of t.links) {
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(p.view.x + (l.x + 0.5) * z, p.view.y + (l.y + 0.5) * z);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (strong)
+      for (const l of t.links) {
+        ctx.strokeStyle = LINK;
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(p.view.x + l.x * z + 1.5, p.view.y + l.y * z + 1.5, z - 3, z - 3);
+      }
+  }
+}
+
+/** Draws only the visible part of a 64 × 64 picture, as large as `size`, centred on (cx, cy). */
+function drawPicture(ctx: CanvasRenderingContext2D, img: CanvasImageSource, box: [number, number, number, number], cx: number, cy: number, size: number): void {
+  const [bx, by, bw, bh] = box;
+  const k = size / Math.max(bw, bh);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, bx, by, bw, bh, cx - (bw * k) / 2, cy - (bh * k) / 2, bw * k, bh * k);
+}
+
 function drawThing(ctx: CanvasRenderingContext2D, p: DrawParams, t: Thing, selected: boolean): void {
   const z = p.view.zoom;
-  const cx = p.view.x + t.x * z;
-  const cy = p.view.y + t.y * z;
+  let cx = p.view.x + t.x * z;
+  let cy = p.view.y + t.y * z;
   const r = Math.max(4, z * 0.34);
-  if (t.type !== 'player_start') {
+  const info = thingInfo(t.type);
+  if (info.wall) {
+    // A small plate against its wall.
+    const spot = wallSpot(p, t);
+    cx = spot.x;
+    cy = spot.y;
+    const sprite = getSprite(info.sprite);
+    const img = sprite ? p.textures.get(sprite.id) : null;
+    if (img && sprite) drawPicture(ctx, img, sprite.box, cx, cy, Math.max(9, z * 0.62));
+    if (t.props.exit === true) drawBadge(ctx, cx + z * 0.2, cy - z * 0.2, Math.max(5, z * 0.16), '#4fe07a');
+  } else if (t.type === 'exit') {
+    const sprite = getSprite(info.sprite);
+    const img = sprite ? p.textures.get(sprite.id) : null;
+    if (img && sprite) drawPicture(ctx, img, sprite.box, cx, cy, Math.max(10, z * 0.95));
+  } else if (t.type === 'decoration') {
+    const art = typeof t.props.art === 'string' ? t.props.art : '';
+    const img = art ? p.textures.get(art) : null;
+    const size = Math.max(10, z * 0.92);
+    if (img) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, cx - size / 2, cy - size / 2, size, size);
+    } else {
+      ctx.strokeStyle = COLORS.accent;
+      ctx.strokeRect(cx - size / 3, cy - size / 3, (size * 2) / 3, (size * 2) / 3);
+    }
+  } else if (info.enemy) {
+    // A red ring marks enemies, with a notch showing which way they face.
+    const a = (t.angle * Math.PI) / 180;
+    const ring = Math.max(5, z * 0.42);
+    ctx.fillStyle = 'rgba(120,10,10,0.35)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, ring, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = ENEMY_RING;
+    ctx.lineWidth = Math.max(1.5, z / 22);
+    if (t.props.ambush === true) ctx.setLineDash([3, 3]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = ENEMY_RING;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * (ring + Math.max(3, z * 0.14)), cy + Math.sin(a) * (ring + Math.max(3, z * 0.14)));
+    ctx.lineTo(cx + Math.cos(a + 0.45) * ring, cy + Math.sin(a + 0.45) * ring);
+    ctx.lineTo(cx + Math.cos(a - 0.45) * ring, cy + Math.sin(a - 0.45) * ring);
+    ctx.closePath();
+    ctx.fill();
+    const sprite = getSprite(info.sprite);
+    const img = sprite ? p.textures.get(sprite.id) : null;
+    if (img && sprite) drawPicture(ctx, img, sprite.box, cx, cy, Math.max(10, z * 0.8));
+  } else if (t.type !== 'player_start') {
     // The object's own picture, standing on a small shadow, sized to the cell.
     const sprite = getSprite(thingInfo(t.type).sprite);
     const img = sprite ? p.textures.get(sprite.id) : null;
@@ -467,10 +575,7 @@ function drawThing(ctx: CanvasRenderingContext2D, p: DrawParams, t: Thing, selec
     ctx.fill();
     if (img && sprite) {
       // Only the visible part of the picture, as large as fits in the cell.
-      const [bx, by, bw, bh] = sprite.box;
-      const k = size / Math.max(bw, bh);
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(img, bx, by, bw, bh, cx - (bw * k) / 2, cy - (bh * k) / 2, bw * k, bh * k);
+      drawPicture(ctx, img, sprite.box, cx, cy, size);
     } else {
       ctx.fillStyle = COLORS.accent;
       ctx.fillRect(cx - r / 2, cy - r / 2, r, r);
@@ -507,6 +612,17 @@ function drawThing(ctx: CanvasRenderingContext2D, p: DrawParams, t: Thing, selec
     ctx.stroke();
     ctx.setLineDash([]);
   }
+}
+
+/** A small coloured dot with a dark edge (e.g. "this switch ends the map"). */
+function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string): void {
+  ctx.fillStyle = color;
+  ctx.strokeStyle = '#0b0d10';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
 }
 
 function drawGhost(ctx: CanvasRenderingContext2D, p: DrawParams, g: Ghost): void {

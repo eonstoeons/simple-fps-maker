@@ -22,8 +22,8 @@ was built before v3 arrived. That work carries over into the phases below.
 | 1 | Foundation: projects, saving, undo, data model, 64-floor architecture, responsive shell | Done (Phase 1 of the first plan, plus floors and the phone layout) |
 | 2 | Rendering and vertical engine | Prototype done: walls, floors, ceilings, textures, movement, collision, doors, sprites, light, floors, stairs, the weapon in hand, muzzle-flash light |
 | 3 | Desktop and mobile editor | Desktop done. Phone layout and touch drawing done; needs testing on real devices |
-| 4 | Assets and importing | Not started (storage and backup files already carry imported files) |
-| 5 | Gameplay | Started: six weapons, health and armor pickups, jumping, death and restart. Enemies, ammo, keys, switches, exit and difficulty to do |
+| 4 | Assets and importing | Started: a simple pixel art maker (16, 32, 64 px textures and sprites), importing any picture as pixel art, PNG export. Sound import, sprite sheets and texture adjustments to do |
+| 5 | Gameplay | Done for review: six weapons, four enemies with AI, ammunition, health, armor, keys and locked doors, switches and buttons, level exit and next map, four difficulty levels, game settings without code |
 | 6 | Storytelling and events | Not started |
 | 7 | AI point-and-click editing | Not started (the safe edit operations it needs exist: `window.sfm`) |
 | 8 | Episodes and campaigns | Not started (data plan in ARCHITECTURE.md) |
@@ -64,15 +64,33 @@ Bigger built-in library (all original). Importing images (PNG, JPEG, WebP, GIF),
 (WAV, MP3, OGG) and sprite sheets, with size and format checks. Texture adjustments
 (tint, brightness, scale). Assets are stored inside the project and its backup file.
 
+Built early (0.4.0, the owner asked for it): a simple **pixel art maker**. It makes 16, 32
+or 64 pixel textures and sprites with pencil, eraser, fill, colour picker, line,
+rectangle, mirror drawing, flips and undo. It can import any picture and turn it into pixel
+art (size and number of colours), and it downloads PNG files at real size or 8 times bigger.
+Textures paint walls, floors and ceilings; sprites become decorations. The full "sprite
+drawing and animation studio" in spec section 27 stays on the future roadmap.
+
 ## Phase 5: Gameplay
 
 Six weapons, four enemy types with simple AI, health, armor, ammunition, pickups, keys and
 locked doors, switches, interactions, an exit, the game HUD, and difficulty settings.
 Every difficulty level is tested.
 
-Built so far (at the owner's request, ahead of the other Phase 5 work): the six weapons
-with original art and sounds, health packs and armor placed from the library, damage
-with armor, death and restart, jumping (with a creator switch), and two keyboard layouts.
+Built (0.3.0): the six weapons with original art and sounds, health packs and armor,
+damage with armor, death and restart, jumping (with a creator switch), two keyboard layouts.
+
+Built (0.4.0): soldier, zombie, fire demon and skitter (our own monster) with original art,
+animations, sounds and AI; ammunition (bullets, shells, rockets) shared by weapons; keys and
+locked doors; switches and buttons linked to doors on the map; doors that open only with a
+switch; the level exit and the "map complete" screen leading to the next map; Easy, Medium,
+Hard and Insane with every multiplier the spec lists; Game settings for difficulty,
+weapons, enemies and starting ammo; per-enemy numbers, ambush, and "appears on"
+difficulty boxes for every object. Every difficulty is tested.
+
+Not yet: explosive barrels and other interactive props (Phase 6 events may cover them),
+and a difficulty choice on the start screen of an exported game (Phase 10: the setting
+is stored now).
 
 ## Phase 6: Storytelling and events
 

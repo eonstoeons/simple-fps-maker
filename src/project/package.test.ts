@@ -47,6 +47,20 @@ describe('project packages', () => {
     expect(back.repairs).toEqual([]);
   });
 
+  it('carries pixel art under its current file version', async () => {
+    const p = createProjectFromTemplate('Art', 'starter-room');
+    p.assets.push({ id: 'tex_a', name: 'Moss', kind: 'texture', mime: 'image/png', size: 2, width: 16, height: 16, file: 'tex_a.v2', category: 'floor', pixelArt: true });
+    // An older version of the picture is still stored, but only the current one goes in the package.
+    const files = new Map([
+      ['tex_a.v1', new Uint8Array([1, 1])],
+      ['tex_a.v2', new Uint8Array([2, 2])],
+    ]);
+    const back = await readPackage(await buildPackage(p, files));
+    expect(back.project.assets[0]).toEqual(p.assets[0]);
+    expect([...back.files.keys()]).toEqual(['tex_a.v2']);
+    expect(back.files.get('tex_a.v2')).toEqual(new Uint8Array([2, 2]));
+  });
+
   it('drops asset entries whose file is missing, and says so', async () => {
     const p = createProjectFromTemplate('Missing', 'starter-room');
     p.assets.push({ id: 'img_2', name: 'Lost Sprite', kind: 'sprite', mime: 'image/png', size: 3 });

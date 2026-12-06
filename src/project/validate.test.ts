@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createLevel } from './defaults';
 import { addFloor, editFloor, setMapPlayerStart } from './maps';
-import { createCorridor, createRoom, createStairs, paintCells, placeDoor, updateCells } from './ops';
+import { createCorridor, createRoom, createStairs, paintCells, placeDoor, placeThing, setThingProps, toggleLink, updateCells } from './ops';
 import { buildTemplateLevel } from './templates';
 import { MAX_FLOORS, OPEN, type Floor, type Level } from './types';
 import { canStep, reachableFromStart, validateLevel } from './validate';
@@ -82,7 +82,7 @@ describe('validateLevel', () => {
       paintCells(f, [{ x: 3, y: 3 }], { mode: 'floor', texture: 'floor_concrete', ceiling: 'ceil_panels' }),
     );
     l = start(l, 0, 3, 3);
-    expect(ids(l)).toEqual(['open-to-void']);
+    expect(ids(l)).toEqual(['no-exit', 'open-to-void']);
     expect(reachableFromStart(l)![0][3 * 8 + 3]).toBe(1);
   });
 });
@@ -146,5 +146,92 @@ describe('several floors', () => {
     expect(problems.filter((p) => p.severity !== 'info')).toEqual([]);
     const reach = reachableFromStart(l)!;
     expect(reach[MAX_FLOORS - 1][7 * 16 + 10]).toBe(1);
+  });
+});
+
+describe('keys, switches and exits', () => {
+  /** Two rooms joined by a corridor with a door at (10, 4); the start is in the left room. */
+  const twoRooms = (door: { key?: 'red' | null; remote?: boolean } = {}) => {
+    let l = on(createLevel('t', 24, 10), 0, (f) => {
+      f = createRoom(f, { x: 0, y: 0, w: 8, h: 8 }, tex);
+      f = createRoom(f, { x: 13, y: 0, w: 8, h: 8 }, tex);
+      f = createCorridor(f, { x: 7, y: 4 }, { x: 13, y: 4 }, { width: 1, bend: 'horizontal-first', ...tex });
+      return placeDoor(f, { x: 10, y: 4 }, { texture: 'door_metal', key: door.key ?? null, remote: door.remote });
+    });
+    l = start(l, 0, 2, 2);
+    return on(l, 0, (f) => placeThing(f, 'exit', { x: 17, y: 4 }));
+  };
+
+  it('is happy with a plain door and a reachable exit', () => {
+    const found = ids(twoRooms());
+    expect(found).not.toContain('no-exit');
+    expect(found).not.toContain('exit-unreachable');
+  });
+
+  it('notes a map without an exit', () => {
+    let l = twoRooms();
+    l = on(l, 0, (f) => ({ ...f, things: f.things.filter((t) => t.type !== 'exit') }));
+    expect(ids(l)).toContain('no-exit');
+  });
+
+  it('warns when a locked door has no key before it', () => {
+    const l = twoRooms({ key: 'red' });
+    expect(ids(l)).toContain('locked-no-key');
+    expect(ids(l)).toContain('exit-unreachable');
+  });
+
+  it('is happy once the key is on the near side, but not behind its own door', () => {
+    const near = on(twoRooms({ key: 'red' }), 0, (f) => placeThing(f, 'key_red', { x: 3, y: 5 }));
+    expect(ids(near)).not.toContain('locked-no-key');
+    expect(ids(near)).not.toContain('exit-unreachable');
+    const behind = on(twoRooms({ key: 'red' }), 0, (f) => placeThing(f, 'key_red', { x: 16, y: 2 }));
+    expect(ids(behind)).toContain('locked-no-key');
+  });
+
+  it('needs a reachable switch for a switch-only door', () => {
+    const l = twoRooms({ remote: true });
+    expect(ids(l)).toContain('remote-unlinked');
+    let w = on(l, 0, (f) => placeThing(f, 'switch', { x: 1, y: 3 }, 180, 'sw'));
+    expect(ids(w)).toContain('remote-unlinked');
+    w = on(w, 0, (f) => toggleLink(f, 'sw', { x: 10, y: 4 }));
+    const found = ids(w);
+    expect(found).not.toContain('remote-unlinked');
+    expect(found).not.toContain('remote-no-switch');
+    expect(found).not.toContain('exit-unreachable');
+  });
+
+  it('reports a switch that is behind the door it opens', () => {
+    let l = twoRooms({ remote: true });
+    l = on(l, 0, (f) => toggleLink(placeThing(f, 'switch', { x: 19, y: 3 }, 0, 'sw'), 'sw', { x: 10, y: 4 }));
+    expect(ids(l)).toContain('remote-no-switch');
+  });
+
+  it('flags switches away from walls, with nothing linked, or linked to a lost door', () => {
+    let l = twoRooms();
+    // Placed by script in the middle of the room (the editor would refuse).
+    l = on(l, 0, (f) => ({ ...f, things: [...f.things, { id: 'mid', type: 'button', x: 3.5, y: 3.5, angle: 0, props: {} }] }));
+    l = on(l, 0, (f) => toggleLink(f, 'mid', { x: 10, y: 4 }));
+    l = on(l, 0, (f) => updateCells(f, [4 * 24 + 10], (c) => ({ ...c, door: null })));
+    l = on(l, 0, (f) => placeThing(f, 'switch', { x: 1, y: 5 }, 180, 'idle'));
+    const found = ids(l);
+    expect(found).toContain('switch-no-wall');
+    expect(found).toContain('switch-bad-link');
+    expect(found).toContain('switch-unlinked');
+  });
+
+  it('counts an exit switch as an exit', () => {
+    let l = on(twoRooms(), 0, (f) => ({ ...f, things: f.things.filter((t) => t.type !== 'exit') }));
+    l = on(l, 0, (f) => setThingProps(placeThing(f, 'switch', { x: 1, y: 3 }, 180, 'sw'), 'sw', { exit: true }));
+    const found = ids(l);
+    expect(found).not.toContain('no-exit');
+    expect(found).not.toContain('switch-unlinked');
+  });
+
+  it('warns about an object left out of every difficulty', () => {
+    let l = on(twoRooms(), 0, (f) => placeThing(f, 'enemy_zombie', { x: 4, y: 4 }, 0, 'z'));
+    l = on(l, 0, (f) => setThingProps(f, 'z', { easy: false, medium: false, hard: false, insane: false }));
+    expect(ids(l)).toContain('thing-no-difficulty');
+    l = on(l, 0, (f) => setThingProps(f, 'z', { hard: undefined }));
+    expect(ids(l)).not.toContain('thing-no-difficulty');
   });
 });

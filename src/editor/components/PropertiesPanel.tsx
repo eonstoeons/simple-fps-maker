@@ -1,9 +1,9 @@
 /** Right panel: settings for whatever is selected, or for the map when nothing is. */
-import { ChevronRight, Flag, Trash2 } from 'lucide-react';
+import { ChevronRight, Flag, Settings2, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { KEY_COLORS, OPEN, PLAYER_HEIGHT, type Cell, type Floor, type KeyColor, type Level, type Thing } from '../../project/types';
+import { KEY_COLORS, OPEN, PLAYER_HEIGHT, type Cell, type Floor, type KeyColor, type Level } from '../../project/types';
 import { thingInfo } from '../../project/things';
-import { SpriteThumb } from './SpriteThumb';
+import { ThingBody } from './ThingProps';
 import { elevationRange, findPlayerStart } from '../../project/maps';
 import { commands } from '../commands';
 import { store, useEditor } from '../store';
@@ -53,7 +53,7 @@ export function PropertiesPanel() {
   let body;
   if (thing) {
     title = thingInfo(thing.type).name;
-    body = thing.type === 'player_start' ? <ThingProps thing={thing} /> : <PickupProps thing={thing} />;
+    body = <ThingBody thing={thing} />;
   } else if (cells.length) {
     title = cells.length === 1 ? 'Cell' : `${cells.length} Cells`;
     body = <CellProps cells={cells} level={level} />;
@@ -177,13 +177,27 @@ function CellProps({ cells, level }: { cells: Cell[]; level: Floor }) {
                   onChange={(texture) => commands.setSelectionDoor({ texture, key: common(doors, (c) => c.door!.key) ?? null })}
                 />
               </Field>
-              <Field label="Needs key" stacked hint="A locked door stays shut in the game. Keys to pick up arrive with gameplay in Phase 5.">
+              <Field label="Needs key" stacked hint="A locked door opens only for a player carrying that key. Place the key somewhere the player can reach first.">
                 <Segmented<KeyColor | 'none'>
                   value={common(doors, (c) => c.door!.key ?? 'none')}
                   options={[{ value: 'none', label: 'None' }, ...KEY_COLORS.map((k) => ({ value: k, label: <span className={`key-dot ${k}`}>{k[0].toUpperCase() + k.slice(1)}</span> }))]}
                   onChange={(k) =>
                     commands.setSelectionDoor({ texture: common(doors, (c) => c.door!.texture) ?? store.getState().brush.door, key: k === 'none' ? null : k })
                   }
+                />
+              </Field>
+              <Field plain label="Opens only with a switch" hint="The player cannot open it by hand. Link it to a switch or button: select the switch and press Pick doors on the map.">
+                <Toggle
+                  checked={common(doors, (c) => !!c.door!.remote) === true}
+                  onChange={(remote) =>
+                    commands.setSelectionDoor({
+                      texture: common(doors, (c) => c.door!.texture) ?? store.getState().brush.door,
+                      key: common(doors, (c) => c.door!.key) ?? null,
+                      remote,
+                    })
+                  }
+                  label={common(doors, (c) => !!c.door!.remote) === null ? 'Mixed' : common(doors, (c) => !!c.door!.remote) ? 'Yes' : 'No'}
+                  testId="prop-door-remote"
                 />
               </Field>
             </>
@@ -194,97 +208,6 @@ function CellProps({ cells, level }: { cells: Cell[]; level: Floor }) {
       <section className="prop-section">
         <button className="btn btn-block danger-outline" onClick={() => commands.eraseSelection()}>
           <Trash2 size={14} /> Erase selection
-        </button>
-      </section>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------- things
-
-const DIRS = [
-  { a: 270, label: 'N' },
-  { a: 315, label: 'NE' },
-  { a: 0, label: 'E' },
-  { a: 45, label: 'SE' },
-  { a: 90, label: 'S' },
-  { a: 135, label: 'SW' },
-  { a: 180, label: 'W' },
-  { a: 225, label: 'NW' },
-];
-
-function ThingProps({ thing }: { thing: Thing }) {
-  return (
-    <div className="prop-sections">
-      <section className="prop-section">
-        <p className="prop-summary">Where the player begins the map. There is one per map.</p>
-        <Field label="Position">
-          <span className="prop-readout">
-            {thing.x.toFixed(1)}, {thing.y.toFixed(1)}
-          </span>
-        </Field>
-        <Field label="Facing" hint="Which way the player looks when the map starts.">
-          <div className="compass" data-testid="compass">
-            {DIRS.map((d) => (
-              <button
-                key={d.a}
-                className={`compass-btn${thing.angle === d.a ? ' on' : ''}`}
-                style={{ transform: `rotate(${d.a}deg) translate(30px) rotate(${-d.a}deg)` }}
-                onClick={() => commands.setThingAngle(thing.id, d.a)}
-              >
-                {d.label}
-              </button>
-            ))}
-            <span className="compass-needle" style={{ transform: `rotate(${thing.angle}deg)` }} />
-          </div>
-        </Field>
-      </section>
-      <section className="prop-section">
-        <button
-          className="btn btn-block danger-outline"
-          onClick={() => {
-            store.editFloor('Delete player start', (l) => ({ ...l, things: l.things.filter((t) => t.id !== thing.id) }));
-            store.clearSelection();
-          }}
-        >
-          <Trash2 size={14} /> Delete player start
-        </button>
-      </section>
-    </div>
-  );
-}
-
-/** A weapon or pickup lying on the floor. */
-function PickupProps({ thing }: { thing: Thing }) {
-  const info = thingInfo(thing.type);
-  return (
-    <div className="prop-sections">
-      <section className="prop-section">
-        <div className="pickup-head">
-          <span className="thing-card-pic">
-            <SpriteThumb id={info.sprite} size={64} />
-          </span>
-          <p className="prop-summary">{info.hint} The player picks it up by walking over it.</p>
-        </div>
-        <Field label="Position" hint="Drag it with the Select tool to move it.">
-          <span className="prop-readout" data-testid="prop-thing-pos">
-            {thing.x.toFixed(1)}, {thing.y.toFixed(1)}
-          </span>
-        </Field>
-        {info.weapon && (
-          <p className="panel-note">Damage, fire rate and ammunition for each weapon become editable in Phase 5.</p>
-        )}
-      </section>
-      <section className="prop-section">
-        <button
-          className="btn btn-block danger-outline"
-          data-testid="prop-thing-delete"
-          onClick={() => {
-            commands.deleteThing(thing.id);
-            store.clearSelection();
-          }}
-        >
-          <Trash2 size={14} /> Delete {info.name.toLowerCase()}
         </button>
       </section>
     </div>
@@ -423,6 +346,9 @@ function LevelProps({ level, floor }: { level: Level; floor: Floor }) {
             testId="prop-allow-jump"
           />
         </Field>
+        <button className="btn btn-block" data-testid="open-game-settings" onClick={() => store.openDialog({ kind: 'game-settings' })}>
+          <Settings2 size={14} /> Difficulty, weapons and enemies…
+        </button>
       </section>
     </div>
   );

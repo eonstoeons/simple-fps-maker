@@ -4,14 +4,16 @@ Turns the Blender renders from tools/art/models.py into the game's pixel-art
 sprites, and paints the effect sprites (bullet puffs, explosion, rocket) in code.
 Everything here is original and made by this project. See ASSET_LICENSES.md.
 
-Run from the project root, after models.py:
-  python tools/art/sprites.py [renderDir]
+Run from the project root, after models.py and enemies.py:
+  python tools/art/sprites.py [renderDir] [enemyRenderDir]
 
 Writes:
   src/assets/builtin/weapons/<weapon>_<frame>.png   first-person frames, cropped
   src/assets/builtin/weapons/weapons.json            frame offsets and muzzle points
   src/assets/builtin/sprites/<id>.png                64 x 64 world sprites
   src/assets/builtin/sprites/sprites.json            names and world sizes
+  src/assets/builtin/enemies/<enemy>.png             each enemy's frames in one sheet
+  src/assets/builtin/enemies/enemies.json            frame names, sheet layout, sizes
   tools/art/out/sprites_sheet.png                    review sheet
 """
 import json
@@ -24,10 +26,12 @@ from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[2]
 RENDERS = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'tools' / 'art' / 'out' / 'renders'
+ENEMY_RENDERS = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / 'tools' / 'art' / 'out' / 'enemies'
+ENEMY_DIR = ROOT / 'src' / 'assets' / 'builtin' / 'enemies'
 WEAPON_DIR = ROOT / 'src' / 'assets' / 'builtin' / 'weapons'
 SPRITE_DIR = ROOT / 'src' / 'assets' / 'builtin' / 'sprites'
 OUT_DIR = ROOT / 'tools' / 'art' / 'out'
-for d in (WEAPON_DIR, SPRITE_DIR, OUT_DIR):
+for d in (WEAPON_DIR, SPRITE_DIR, OUT_DIR, ENEMY_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
 BASE_W, BASE_H = 640, 400  # first-person frames are stored at this screen size
@@ -114,6 +118,12 @@ PICKUPS = {
     'pickup_rocket': ('Rocket launcher', 0.48),
     'pickup_health': ('Health pack', 0.34),
     'pickup_armor': ('Armor', 0.3),
+    'ammo_bullets': ('Bullets', 0.3),
+    'ammo_shells': ('Shells', 0.26),
+    'ammo_rockets': ('Rockets', 0.42),
+    'key_red': ('Red key', 0.2),
+    'key_blue': ('Blue key', 0.2),
+    'key_yellow': ('Yellow key', 0.2),
 }
 sprites = {'canvas': CANVAS, 'unitsPerCanvas': CANVAS / PX_PER_UNIT, 'sprites': {}}
 for pid, (label, width_units) in PICKUPS.items():
@@ -134,6 +144,76 @@ for pid, (label, width_units) in PICKUPS.items():
     # box: the visible part of the picture (x, y, w, h), used for map icons.
     sprites['sprites'][pid] = {'name': label, 'kind': 'pickup', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]]}
     sheet_items.append(canvas.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.NEAREST))
+
+# --------------------------------------------------------------------- wall items
+# Rendered flat-on at 1 m = 1 map unit across a 0.5-unit picture: shrink straight to 64 x 64.
+
+WALL = {
+    'wall_switch_off': 'Switch (off)',
+    'wall_switch_on': 'Switch (on)',
+    'wall_button_off': 'Button',
+    'wall_button_on': 'Button (pressed)',
+}
+for wid, label in WALL.items():
+    src = Image.open(RENDERS / f'{wid}.png').convert('RGBA')
+    mid = src.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.LANCZOS)
+    small = mid.resize((CANVAS, CANVAS), Image.Resampling.BOX)
+    small = outline(quantize(harden(small, 100), 32))
+    small.save(SPRITE_DIR / f'{wid}.png', optimize=True)
+    b = bbox(small)
+    sprites['sprites'][wid] = {'name': label, 'kind': 'wall', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]]}
+    sheet_items.append(small.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.NEAREST))
+
+# --------------------------------------------------------------------- enemies
+# Every frame of one enemy shares one palette, so colours do not flicker as it moves.
+
+enemy_meta = json.loads((ENEMY_RENDERS / 'enemies.json').read_text())
+ENEMY_NAMES = {'soldier': 'Soldier', 'zombie': 'Zombie', 'demon': 'Fire demon', 'skitter': 'Skitter'}
+COLS = 8
+DEATH_ELEV = {'death2': 20, 'death3': 38, 'death4': 38}  # the same as in enemies.py
+enemies_out = {'canvas': CANVAS, 'enemies': {}}
+for eid, info in enemy_meta.items():
+    names = info['frames']
+    smalls = []
+    for name in names:
+        src = Image.open(ENEMY_RENDERS / f'enemy_{eid}_{name}.png').convert('RGBA')
+        smalls.append(harden(src.resize((CANVAS, CANVAS), Image.Resampling.BOX), 100))
+    # One palette from all frames together.
+    strip = Image.new('RGBA', (CANVAS * len(smalls), CANVAS))
+    for k, im in enumerate(smalls):
+        strip.paste(im, (k * CANVAS, 0))
+    vis = np.array(strip)[:, :, 3] > 0
+    pal_src = Image.fromarray(np.array(strip)[:, :, :3][vis].reshape(1, -1, 3).astype(np.uint8), 'RGB')
+    palette = pal_src.quantize(colors=48, method=Image.Quantize.MEDIANCUT)
+    rows = math.ceil(len(names) / COLS)
+    atlas = Image.new('RGBA', (COLS * CANVAS, rows * CANVAS), (0, 0, 0, 0))
+    for k, im in enumerate(smalls):
+        a = im.getchannel('A')
+        q = im.convert('RGB').quantize(palette=palette, dither=Image.Dither.NONE).convert('RGBA')
+        q.putalpha(a)
+        arr = np.array(q)
+        arr[arr[:, :, 3] == 0, :3] = 0
+        frame = outline(Image.fromarray(arr), (10, 8, 8, 255))
+        atlas.paste(frame, ((k % COLS) * CANVAS, (k // COLS) * CANVAS))
+        if name_is_icon := (names[k] == 'idle_r0'):
+            frame.save(SPRITE_DIR / f'enemy_{eid}.png', optimize=True)
+            b = bbox(frame)
+            sprites['sprites'][f'enemy_{eid}'] = {'name': ENEMY_NAMES[eid], 'kind': 'enemy', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]]}
+    atlas.save(ENEMY_DIR / f'{eid}.png', optimize=True)
+    enemies_out['enemies'][eid] = {
+        'name': ENEMY_NAMES[eid],
+        'file': f'{eid}.png',
+        'cols': COLS,
+        # The 64 x 64 picture covers `size` map units; the figure stands `height` units tall.
+        'size': info['size'],
+        'height': info['height'],
+        'frames': names,
+        # Pixels from the bottom of each picture to the ground (enemies.py leaves more room
+        # under the death frames, which are seen from higher up).
+        'ground': [round(1.5 + 7 * math.sin(math.radians(DEATH_ELEV[n])), 2) if n in DEATH_ELEV else 1.5 for n in names],
+    }
+    sheet_items.append(atlas.resize((atlas.width * 2, atlas.height * 2), Image.Resampling.NEAREST))
+(ENEMY_DIR / 'enemies.json').write_text(json.dumps(enemies_out, indent=1) + '\n')
 
 # --------------------------------------------------------------------- effects
 # Painted in code with a fixed random seed, so every run gives the same pixels.
@@ -237,6 +317,71 @@ img.save(SPRITE_DIR / 'fx_rocket.png', optimize=True)
 sprites['sprites']['fx_rocket'] = {'name': 'Rocket', 'kind': 'effect'}
 sheet_items.append(img.resize((S * 4, S * 4), Image.Resampling.NEAREST))
 
+# Fireball: a hot core in a ragged orange flame, two flickering frames.
+for i in range(2):
+    S = CANVAS
+    dist, edge = blob_mask(S, 13 + i * 2, S / 2, S / 2, 0.3, 11 + i * 2.3)
+    n = noise(S, 6, 300 + i)
+    heat = (1 - dist / edge) * 1.4 + (n - 0.5) * 0.7
+    alpha = (1 - dist / edge + (n - 0.5) * 0.45) > 0.05
+    rgb = ramp(heat, [(0.0, (150, 30, 10)), (0.3, (230, 90, 20)), (0.6, (255, 170, 50)), (0.85, (255, 235, 150)), (1.0, (255, 255, 235))])
+    img = paint(rgb, alpha)
+    img.save(SPRITE_DIR / f'fx_fireball{i}.png', optimize=True)
+    sprites['sprites'][f'fx_fireball{i}'] = {'name': f'Fireball {i + 1}', 'kind': 'effect'}
+    sheet_items.append(img.resize((S * 4, S * 4), Image.Resampling.NEAREST))
+
+# Blood (red) and ichor (the Skitter's, yellow-green): a splash that spreads and thins.
+for kind, stops in (
+    ('blood', [(0.0, (60, 4, 4)), (0.5, (130, 12, 10)), (1.0, (190, 30, 22))]),
+    ('ichor', [(0.0, (50, 56, 8)), (0.5, (110, 125, 20)), (1.0, (170, 185, 50))]),
+):
+    for i in range(3):
+        S = CANVAS
+        dist, edge = blob_mask(S, 8 + i * 5, S / 2, S / 2 + i * 2, 0.35, 21 + i * 1.3)
+        n = noise(S, 8, 500 + i + (0 if kind == 'blood' else 50))
+        density = 1 - dist / edge + (n - 0.5) * 0.9
+        alpha = density > (0.1 + i * 0.16)
+        # Droplets flung outwards.
+        for k in range(7):
+            a = rng.random() * math.tau
+            r = 6 + i * 6 + rng.random() * 8
+            x, y = int(S / 2 + math.cos(a) * r), int(S / 2 + i * 2 + math.sin(a) * r)
+            if 0 <= x < S - 1 and 0 <= y < S - 1:
+                alpha[y:y + 2, x:x + 2] = True
+        rgb = ramp(density + 0.2, stops)
+        img = paint(rgb, alpha)
+        img.save(SPRITE_DIR / f'fx_{kind}{i}.png', optimize=True)
+        sprites['sprites'][f'fx_{kind}{i}'] = {'name': f'{kind.title()} {i + 1}', 'kind': 'effect'}
+        sheet_items.append(img.resize((S * 4, S * 4), Image.Resampling.NEAREST))
+
+# Level exit pad, seen from above (it lies on the floor): a dark plate with a
+# glowing green ring and four arrows pointing in.
+S = CANVAS
+yy, xx = np.mgrid[0:S, 0:S].astype(float) + 0.5
+d = np.hypot(xx - S / 2, yy - S / 2)
+n = noise(S, 8, 77)
+alpha = d < 30.5
+plate = 52 + (n - 0.5) * 22
+rgb = np.stack([plate * 0.9, plate, plate * 0.95], -1)
+ring = (d > 22) & (d < 27)
+glow = np.clip(1 - np.abs(d - 24.5) / 3.5, 0, 1)
+rgb[ring] = np.stack([60 + 90 * glow, 200 + 55 * glow, 90 + 60 * glow], -1)[ring]
+edge = (d >= 29) & (d < 30.5)
+rgb[edge] = (30, 32, 30)
+for k in range(4):
+    a = k * math.pi / 2
+    ca, sa = math.cos(a), math.sin(a)
+    # Chevron pointing to the centre: points where |across| <= 6 - along.
+    along = (xx - S / 2) * ca + (yy - S / 2) * sa - 10
+    across = -(xx - S / 2) * sa + (yy - S / 2) * ca
+    chev = (along >= 0) & (along <= 8) & (np.abs(np.abs(across) - (along * 0.9)) < 1.8)
+    rgb[chev & alpha] = (150, 255, 170)
+rgb[d < 3] = (200, 255, 210)
+img = paint(rgb, alpha)
+img.save(SPRITE_DIR / 'floor_exit.png', optimize=True)
+sprites['sprites']['floor_exit'] = {'name': 'Level exit', 'kind': 'floor', 'box': [1, 1, 62, 62]}
+sheet_items.append(img.resize((S * 4, S * 4), Image.Resampling.NEAREST))
+
 (SPRITE_DIR / 'sprites.json').write_text(json.dumps(sprites, indent=1) + '\n')
 
 # --------------------------------------------------------------------- review sheet
@@ -252,4 +397,4 @@ for k, im in enumerate(sheet_items):
     y = (k // cols) * cell + (cell - im.height) // 2
     sheet.paste(im, (x, y), im)
 sheet.save(OUT_DIR / 'sprites_sheet.png')
-print('SPRITES DONE', len(weapons['weapons']), 'weapons,', len(sprites['sprites']), 'sprites')
+print('SPRITES DONE', len(weapons['weapons']), 'weapons,', len(sprites['sprites']), 'sprites,', len(enemies_out['enemies']), 'enemies')

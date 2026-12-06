@@ -12,7 +12,12 @@ interface Entry {
   cells: Map<string, Uint8Array>;
 }
 
-const cache = new WeakMap<Level, Entry>();
+let cache = new WeakMap<Level, Entry>();
+
+/** Forget every cached result (the project's own textures changed). */
+export function resetProblems(): void {
+  cache = new WeakMap();
+}
 
 function compute(level: Level): Entry {
   let hit = cache.get(level);

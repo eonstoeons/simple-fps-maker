@@ -1,8 +1,10 @@
-// Renders the weapon, hand and pickup models (tools/art/models.py) with Blender,
-// then turns them into the game's sprites (tools/art/sprites.py).
+// Renders the weapon, hand and pickup models (tools/art/models.py) and the
+// enemies (tools/art/enemies.py) with Blender, then turns them into the game's
+// sprites and enemy sheets (tools/art/sprites.py).
 // Blender is found at BLENDER, or the usual Windows install folder.
-// Usage: npm run art:models            (everything, takes a few minutes)
-//        npm run art:models -- pistol  (only the listed models)
+// Usage: npm run art:models               (everything, takes several minutes)
+//        npm run art:models -- pistol     (only the listed weapon or pickup models)
+//        npm run art:models -- enemies    (only the enemies)
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,5 +29,8 @@ const run = (cmd, args) => {
   const r = spawnSync(cmd, args, { stdio: 'inherit' });
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
-run(blender, ['--background', '--factory-startup', '--python', 'tools/art/models.py', '--', 'tools/art/out/renders', ...(only ? [only] : [])]);
-run('python', ['tools/art/sprites.py']);
+if (only !== 'enemies')
+  run(blender, ['--background', '--factory-startup', '--python', 'tools/art/models.py', '--', 'tools/art/out/renders', ...(only ? [only] : [])]);
+if (!only || only === 'enemies')
+  run(blender, ['--background', '--factory-startup', '--python', 'tools/art/enemies.py', '--', 'tools/art/out/enemies']);
+run('python', ['tools/art/sprites.py', 'tools/art/out/renders', 'tools/art/out/enemies']);

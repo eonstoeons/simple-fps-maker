@@ -57,6 +57,26 @@ the project owner and can be used in exported games without restriction.
 | `weapons/<weapon>_idle.png`, `_fire1`, `_fire2` (`_fire3` for the shotgun), `weapons.json` | first-person pictures: Knife, Pistol, Shotgun, Assault rifle, Minigun, Rocket launcher |
 | `sprites/pickup_*.png` | the six weapons, the health pack and armor lying on the floor |
 | `sprites/fx_puff0-3.png`, `fx_boom0-5.png`, `fx_rocket.png` | bullet puffs, explosion, rocket in flight |
+| `sprites/ammo_*.png`, `key_*.png` | bullets, shells and rockets boxes; the red, blue and yellow keys |
+| `sprites/wall_switch_on/off.png`, `wall_button_on/off.png` | the wall switch and the button |
+| `sprites/floor_exit.png` | the level exit pad |
+| `sprites/fx_fireball0-1.png`, `fx_blood0-2.png`, `fx_ichor0-2.png` | the demon's fireball, blood and the skitter's ichor (drawn from seeded noise) |
+| `sprites/enemy_*.png` | the library pictures of the four enemies |
+
+## Enemies (src/assets/builtin/enemies/)
+
+The soldier, the zombie, the fire demon and the skitter (the project's own monster: a
+pale body on four long legs) are **original**. `tools/art/enemies.py` builds each one in
+code from simple shapes (boxes, cylinders, spheres, tapered limbs), poses them with our
+own walk, attack, pain and death keyframes, and renders them with Blender from five angles
+(front, three-quarter, side, three-quarter back, back). The other three angles are
+mirrored in the game. `tools/art/sprites.py` turns the renders into one sheet per enemy
+(`<enemy>.png`) with a shared 48-colour palette and a dark outline, and writes
+`enemies.json` (frame positions, size, where the feet are).
+
+The same rules as the weapons apply: no downloaded models, libraries, reference images or
+AI generation; the designs are generic (no character from another game). Their sounds are
+made in code in `src/runtime/sound.ts`.
 
 The editor's logo and the custom tool icons (`src/editor/components/icons.tsx`) are
 original SVG drawn for this project.
@@ -95,6 +115,13 @@ Playwright (Apache-2.0), fake-indexeddb (Apache-2.0), @vitejs/plugin-react (MIT)
 All original to this project. Nothing was taken from RAYOFDOOM, Doom, Wolfenstein or any
 other game. The RAYOFDOOM hospital file in Downloads was only looked at to find out what
 it is; nothing from it is used.
+
+## Pictures made by users (pixel art maker)
+
+Textures and sprites that users draw in the pixel art maker, or import and turn into pixel
+art, are stored inside their project and its `.sfm` backup file. They belong to the user.
+A picture imported from elsewhere needs the user's right to use it, especially in games
+they share. Nothing a user makes is added to the built-in library.
 
 ## Imported assets (Phase 4)
 

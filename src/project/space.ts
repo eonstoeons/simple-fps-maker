@@ -341,7 +341,7 @@ const N4 = [
 ] as const;
 
 /** Every span the player can walk to from span `start` (1 = reachable). Doors count as open. */
-export function reachableSpans(space: Space, start: number): Uint8Array {
+export function reachableSpans(space: Space, start: number, blocked?: Uint8Array): Uint8Array {
   const seen = new Uint8Array(space.spanCount);
   if (start < 0) return seen;
   const stack = [start];
@@ -356,7 +356,7 @@ export function reachableSpans(space: Space, start: number): Uint8Array {
       if (nc < 0) continue;
       const t0 = space.first[nc];
       for (let t = t0; t < t0 + space.count[nc]; t++) {
-        if (seen[t] || !canStepSpans(space, s, t)) continue;
+        if (seen[t] || (blocked && blocked[t]) || !canStepSpans(space, s, t)) continue;
         seen[t] = 1;
         stack.push(t);
       }

@@ -82,6 +82,146 @@
     58
    ]
   },
+  "ammo_bullets": {
+   "name": "Bullets",
+   "kind": "pickup",
+   "box": [
+    12,
+    32,
+    40,
+    32
+   ]
+  },
+  "ammo_shells": {
+   "name": "Shells",
+   "kind": "pickup",
+   "box": [
+    14,
+    29,
+    35,
+    35
+   ]
+  },
+  "ammo_rockets": {
+   "name": "Rockets",
+   "kind": "pickup",
+   "box": [
+    4,
+    43,
+    56,
+    21
+   ]
+  },
+  "key_red": {
+   "name": "Red key",
+   "kind": "pickup",
+   "box": [
+    18,
+    45,
+    28,
+    19
+   ]
+  },
+  "key_blue": {
+   "name": "Blue key",
+   "kind": "pickup",
+   "box": [
+    18,
+    45,
+    28,
+    19
+   ]
+  },
+  "key_yellow": {
+   "name": "Yellow key",
+   "kind": "pickup",
+   "box": [
+    18,
+    45,
+    28,
+    19
+   ]
+  },
+  "wall_switch_off": {
+   "name": "Switch (off)",
+   "kind": "wall",
+   "box": [
+    17,
+    12,
+    30,
+    40
+   ]
+  },
+  "wall_switch_on": {
+   "name": "Switch (on)",
+   "kind": "wall",
+   "box": [
+    17,
+    12,
+    30,
+    40
+   ]
+  },
+  "wall_button_off": {
+   "name": "Button",
+   "kind": "wall",
+   "box": [
+    17,
+    12,
+    30,
+    40
+   ]
+  },
+  "wall_button_on": {
+   "name": "Button (pressed)",
+   "kind": "wall",
+   "box": [
+    17,
+    12,
+    30,
+    40
+   ]
+  },
+  "enemy_soldier": {
+   "name": "Soldier",
+   "kind": "enemy",
+   "box": [
+    21,
+    11,
+    21,
+    53
+   ]
+  },
+  "enemy_zombie": {
+   "name": "Zombie",
+   "kind": "enemy",
+   "box": [
+    23,
+    12,
+    18,
+    52
+   ]
+  },
+  "enemy_demon": {
+   "name": "Fire demon",
+   "kind": "enemy",
+   "box": [
+    22,
+    13,
+    20,
+    51
+   ]
+  },
+  "enemy_skitter": {
+   "name": "Skitter",
+   "kind": "enemy",
+   "box": [
+    10,
+    38,
+    44,
+    26
+   ]
+  },
   "fx_puff0": {
    "name": "Bullet puff 1",
    "kind": "effect"
@@ -125,6 +265,48 @@
   "fx_rocket": {
    "name": "Rocket",
    "kind": "effect"
+  },
+  "fx_fireball0": {
+   "name": "Fireball 1",
+   "kind": "effect"
+  },
+  "fx_fireball1": {
+   "name": "Fireball 2",
+   "kind": "effect"
+  },
+  "fx_blood0": {
+   "name": "Blood 1",
+   "kind": "effect"
+  },
+  "fx_blood1": {
+   "name": "Blood 2",
+   "kind": "effect"
+  },
+  "fx_blood2": {
+   "name": "Blood 3",
+   "kind": "effect"
+  },
+  "fx_ichor0": {
+   "name": "Ichor 1",
+   "kind": "effect"
+  },
+  "fx_ichor1": {
+   "name": "Ichor 2",
+   "kind": "effect"
+  },
+  "fx_ichor2": {
+   "name": "Ichor 3",
+   "kind": "effect"
+  },
+  "floor_exit": {
+   "name": "Level exit",
+   "kind": "floor",
+   "box": [
+    1,
+    1,
+    62,
+    62
+   ]
   }
  }
 }

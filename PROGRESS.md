@@ -2,6 +2,149 @@
 
 Status of each phase against [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Newest first.
 
+## Enemies, keys, switches, exit, difficulty and a pixel art maker. Built, waiting for the owner's review
+
+Date: 2026-12-06. Version `0.4.0-alpha.prototype`.
+Try it: `Downloads\Simple FPS Maker.html` in Chrome or Edge, on a computer or a phone.
+
+The owner asked for all of the remaining Phase 5 gameplay ("continue, all") and, during
+the round, for a pixel art maker that can import and export pictures. Both are in.
+
+### What works
+
+**Four enemies, all made for this project**
+
+| Enemy | How it fights | Health | Damage |
+| --- | --- | --- | --- |
+| Soldier | fires short bursts from a distance; misses more when far away | 30 | 7 a bullet |
+| Zombie | slow, walks up and hits hard | 60 | 15 |
+| Fire demon | throws fireballs you can see coming and step away from | 100 | 18 |
+| Skitter (our own monster) | very fast, leaps at you from close by | 25 | 7 |
+
+- Each one has walk, attack, pain and death pictures from eight directions, and its own
+  sounds (alert, attack, pain, death, an idle growl). Bodies stay where they fall.
+- They stand still until they see you, or hear a shot nearby. They follow you through
+  doors, up and down stairs and around walls. They wait at locked doors.
+- **Ambush:** an enemy set to ambush ignores gunfire and wakes only when it sees you.
+- Shooting them shows blood (green ichor for the skitter).
+
+**Ammunition**
+- Three kinds: bullets (pistol, assault rifle, minigun), shells (shotgun) and rockets.
+  Weapons that use the same kind share it.
+- Ammo boxes on the map refill it. A weapon found on the floor comes with some.
+- The HUD shows the magazine and what you carry (for example `12 / 50`).
+- With nothing left, the game switches to a weapon that still has ammunition, or the knife.
+
+**Keys and locked doors**
+- Red, blue and yellow keys (Objects tab). Select a door and choose which key it needs.
+- A locked door tells you which key it needs. Keys you hold show at the bottom left.
+
+**Switches and buttons**
+- Put one beside a wall (Objects tab); it hangs on the wall.
+- To link it: select it, press **Pick doors on the map**, click the doors it should
+  work, then **Done**. Lines on the map show which doors each switch works.
+- A switch opens its doors, and closes them when used again. A button opens them for
+  six seconds.
+- A door can be set to **Opens only with a switch**: then the player cannot open it by hand.
+- A switch can also be set to **end the map**.
+
+**The level exit**
+- Place the **Level Exit** (Objects tab) and walk onto it, or use an exit switch.
+- The "map complete" screen shows enemies killed, items found and time. **Next map**
+  (or Enter) goes on to the next map in the Maps list. Health, armor, weapons and
+  ammunition carry over; keys do not. After the last map it says you finished the game.
+
+**Difficulty: Easy, Medium, Hard, Insane**
+- Press Esc in the editor so nothing is selected, then **Difficulty, weapons and
+  enemies…** at the bottom of the properties panel. This opens **Game settings**.
+- For each difficulty you can change its name and description, and these numbers (in
+  percent): enemy health, damage, speed, aggression and sight; how many of the enemies
+  and pickups appear; damage to the player; starting health and ammunition; health and
+  ammunition from pickups.
+- You also choose the default difficulty, and whether players can choose it (in the pause
+  menu, which then starts the map again on the new difficulty).
+- Out of the box: Easy has weaker, slower enemies, three quarters of them, and more
+  supplies. Hard and Insane have tougher, faster enemies and fewer supplies.
+- Any single object can be ticked off for some difficulties (its **Appears on** boxes).
+
+**Weapons, enemies and starting ammo without code**
+- Game settings also has tables for each weapon (damage, shots per second, magazine,
+  reload time, range, whether the player starts with it) and each enemy (health, damage,
+  speed, aggression, sight distance), and the bullets, shells and rockets at the start.
+- A placed enemy can have its own numbers that differ from the rest (select it).
+- Every change can be undone.
+
+**Pixel art maker** (the owner's request)
+- Open it from the **Asset Library** tab, **Draw one** under the wall, floor and ceiling
+  textures, or **Draw a sprite** in the new **Decorations** tab.
+- Sizes 16, 32 or 64 pixels. Tools: pencil, eraser, fill, colour picker, line,
+  rectangle, mirror drawing, flip, undo and redo, and a 32-colour palette plus any colour.
+- **Import a picture** (PNG, JPEG, WebP, GIF) and it is turned into pixel art. You choose
+  the number of colours (8, 16, 32 or all) and whether to crop it square or keep the
+  whole picture. You can still draw on it afterwards.
+- **Export:** download any picture as a PNG at real size, or 8 times bigger.
+- **Textures** paint walls, floors and ceilings like the built-in ones. **Sprites**
+  become decorations: place them on the map, change their size, and make them solid so
+  the player cannot walk through.
+- Your pictures are saved in the project and in its backup file. The library shows how
+  many times each one is used; you can rename, edit, download or delete them.
+- This is a simple maker. Spec section 27 lists a full "sprite drawing and animation
+  studio" as future work; that is not this.
+
+**The Problems check knows the new rules**
+- It warns about a locked door whose key cannot be reached first, a key behind its own
+  door, a switch-only door with no switch that can be reached, a switch behind the door
+  it opens, switches not on a wall or linked to nothing, and objects ticked off on every
+  difficulty.
+- A map without an exit gets a note (not a warning).
+
+**All art and sound is original**
+- The enemies are 3D models built by our script `tools/art/enemies.py` from simple shapes
+  and posed with our own animations, rendered with Blender, then turned into pixel art by
+  `tools/art/sprites.py`. Ammo boxes, keys, switches, the exit pad, the fireball and blood
+  were made the same way or drawn from code. The enemy sounds are made in code.
+- No downloaded models, asset libraries, reference images or AI generation. Nothing comes
+  from RAYOFDOOM or any other game. See ASSET_LICENSES.md.
+
+### Tested
+
+- 91 unit tests. New ones: the game settings (repairs, scaling by difficulty, which
+  objects each difficulty leaves out), switches and links, the new Problems warnings, and
+  pixel art inside backup files.
+- 34 browser tests, 13 of them new (`gameplay.spec.ts`):
+  - each of the four enemies fights and dies; they face the right way from every side;
+    ambush; finding the way through doors
+  - ammunition running out, ammo boxes, shared ammo
+  - key and locked door; exit and the "map complete" screen; next map
+  - switches linked with the mouse, a button, an exit switch, a switch-only door
+  - **every difficulty played**: a renamed and changed "Hard" set in Game settings, and
+    each of the four checked for health, ammunition, enemy health, damage to the player
+    and which objects appear; changing difficulty from the pause menu
+  - an enemy with its own numbers; objects only on some difficulties
+  - pixel art: draw, export, paint a wall, import a picture as a sprite, place it as a
+    solid decoration, reload the page and find everything again
+- I looked at screenshots of every enemy (coming, shooting, dying, from each side), the
+  Game settings window, the pause menu, the switch and locked-door messages, the "map
+  complete" screen and the pixel art maker.
+
+### Questions for the owner
+
+- **Wall height on one-floor maps (from last round, still open).** Walls are 10 steps
+  high. If a room's ceiling is set higher than 10, the sky shows between the top of the
+  walls and the ceiling. I left it as it is. It could be changed so walls always reach the
+  tallest ceiling: say if you want that.
+
+### Not done yet / limits
+
+- Importing sounds, sprite sheets and texture adjustments (the rest of Phase 4).
+- Explosive barrels and other interactive props (Phase 6 events may cover them).
+- The difficulty choice at the start of an exported game comes with exports (Phase 10).
+  For now players choose it in the pause menu.
+- Nobody has listened to the sounds yet; the tests only check they play without errors.
+- Fights were tested in small rooms. Nobody has played a big map full of enemies for
+  balance yet, so the default numbers may need changing after you try them.
+- Tested in Chrome's phone mode, not on a real phone.
+
 ## Weapons, pickups, jumping and two keyboard layouts. Built, waiting for the owner's review
 
 Date: 2026-12-05. Version `0.3.0-alpha.prototype`.

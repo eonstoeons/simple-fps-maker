@@ -1,0 +1,415 @@
+/**
+ * The Properties panel for a selected object: the player start, weapons and
+ * pickups, enemies, switches and buttons, the level exit and decorations.
+ */
+import { Link2, Settings2, Trash2, Unlink, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { DIFFICULTIES, LIMITS } from '../../project/rules';
+import { isEnemy, isWallThing, thingInfo } from '../../project/things';
+import type { EnemySettings, Thing } from '../../project/types';
+import { wallSides } from '../../project/ops';
+import { commands } from '../commands';
+import { store, useEditor } from '../store';
+import { Field, Segmented, Stepper, Toggle } from './controls';
+import { ArtThumb } from './ArtThumb';
+import { SpriteThumb } from './SpriteThumb';
+
+const DIRS = [
+  { a: 270, label: 'N' },
+  { a: 315, label: 'NE' },
+  { a: 0, label: 'E' },
+  { a: 45, label: 'SE' },
+  { a: 90, label: 'S' },
+  { a: 135, label: 'SW' },
+  { a: 180, label: 'W' },
+  { a: 225, label: 'NW' },
+];
+
+export function ThingBody({ thing }: { thing: Thing }) {
+  if (thing.type === 'player_start') return <StartProps thing={thing} />;
+  if (isEnemy(thing.type)) return <EnemyProps thing={thing} />;
+  if (isWallThing(thing.type)) return <SwitchProps thing={thing} />;
+  if (thing.type === 'exit') return <ExitProps thing={thing} />;
+  if (thing.type === 'decoration') return <DecorationProps thing={thing} />;
+  return <PickupProps thing={thing} />;
+}
+
+function Compass({ thing, hint }: { thing: Thing; hint: string }) {
+  return (
+    <Field label="Facing" hint={hint}>
+      <div className="compass" data-testid="compass">
+        {DIRS.map((d) => (
+          <button
+            key={d.a}
+            className={`compass-btn${thing.angle === d.a ? ' on' : ''}`}
+            style={{ transform: `rotate(${d.a}deg) translate(30px) rotate(${-d.a}deg)` }}
+            data-testid={`compass-${d.label}`}
+            onClick={() => commands.setThingAngle(thing.id, d.a)}
+          >
+            {d.label}
+          </button>
+        ))}
+        <span className="compass-needle" style={{ transform: `rotate(${thing.angle}deg)` }} />
+      </div>
+    </Field>
+  );
+}
+
+function Position({ thing }: { thing: Thing }) {
+  return (
+    <Field label="Position" hint="Drag it with the Select tool to move it.">
+      <span className="prop-readout" data-testid="prop-thing-pos">
+        {thing.x.toFixed(1)}, {thing.y.toFixed(1)}
+      </span>
+    </Field>
+  );
+}
+
+function DeleteButton({ thing }: { thing: Thing }) {
+  return (
+    <section className="prop-section">
+      <button
+        className="btn btn-block danger-outline"
+        data-testid="prop-thing-delete"
+        onClick={() => {
+          commands.deleteThing(thing.id);
+          store.clearSelection();
+        }}
+      >
+        <Trash2 size={14} /> Delete {thingInfo(thing.type).name.toLowerCase()}
+      </button>
+    </section>
+  );
+}
+
+/** Tick boxes for the difficulties an object appears on. */
+function AppearsOn({ thing }: { thing: Thing }) {
+  const levels = useEditor((s) => s.project?.settings.difficulty.levels);
+  if (!levels) return null;
+  const on = DIFFICULTIES.filter((d) => thing.props[d] !== false);
+  return (
+    <Field label="Appears on" stacked hint="Untick a difficulty to leave this object out of the game on it. The Game settings can also thin out enemies and supplies by difficulty.">
+      <div className="chip-row" data-testid="prop-appears">
+        {DIFFICULTIES.map((d) => {
+          const checked = thing.props[d] !== false;
+          return (
+            <label key={d} className={`chip${checked ? ' on' : ''}`}>
+              <input
+                type="checkbox"
+                checked={checked}
+                data-testid={`prop-appears-${d}`}
+                onChange={(e) => commands.setThingProps(thing.id, { [d]: e.target.checked ? undefined : false }, `${e.target.checked ? 'Show' : 'Hide'} on ${levels[d].name}`)}
+              />
+              {levels[d].name}
+            </label>
+          );
+        })}
+      </div>
+      {on.length === 0 && <p className="panel-note warn">It appears on no difficulty at all, so it never shows up.</p>}
+    </Field>
+  );
+}
+
+function StartProps({ thing }: { thing: Thing }) {
+  return (
+    <div className="prop-sections">
+      <section className="prop-section">
+        <p className="prop-summary">Where the player begins the map. There is one per map.</p>
+        <Position thing={thing} />
+        <Compass thing={thing} hint="Which way the player looks when the map starts." />
+      </section>
+      <section className="prop-section">
+        <button
+          className="btn btn-block danger-outline"
+          onClick={() => {
+            store.editFloor('Delete player start', (l) => ({ ...l, things: l.things.filter((t) => t.id !== thing.id) }));
+            store.clearSelection();
+          }}
+        >
+          <Trash2 size={14} /> Delete player start
+        </button>
+      </section>
+    </div>
+  );
+}
+
+/** A weapon, pickup, ammunition or key lying on the floor. */
+function PickupProps({ thing }: { thing: Thing }) {
+  const info = thingInfo(thing.type);
+  return (
+    <div className="prop-sections">
+      <section className="prop-section">
+        <div className="pickup-head">
+          <span className="thing-card-pic">
+            <SpriteThumb id={info.sprite} size={64} />
+          </span>
+          <p className="prop-summary">{info.hint} The player picks it up by walking over it.</p>
+        </div>
+        <Position thing={thing} />
+        {info.weapon && (
+          <p className="panel-note">
+            Damage, fire rate, magazine and range are in{' '}
+            <button className="link-btn" onClick={() => store.openDialog({ kind: 'game-settings', tab: 'weapons' })}>
+              Game settings → Weapons
+            </button>
+            .
+          </p>
+        )}
+        {info.key && <p className="panel-note">Doors that need the {info.key} key open once the player has it. Set a door's key in its cell properties.</p>}
+      </section>
+      {!info.key && (
+        <section className="prop-section">
+          <AppearsOn thing={thing} />
+        </section>
+      )}
+      <DeleteButton thing={thing} />
+    </div>
+  );
+}
+
+/** One of an enemy's numbers: empty means it uses the Game settings number. */
+function OverrideNumber({
+  thing,
+  field,
+  label,
+  hint,
+  base,
+  step,
+  suffix,
+}: {
+  thing: Thing;
+  field: keyof EnemySettings;
+  label: string;
+  hint: string;
+  base: number;
+  step: number;
+  suffix?: string;
+}) {
+  const own = typeof thing.props[field] === 'number' ? (thing.props[field] as number) : null;
+  const [text, setText] = useState(own === null ? '' : String(own));
+  useEffect(() => setText(own === null ? '' : String(own)), [own]);
+  const [lo, hi] = LIMITS.enemy[field];
+  const commit = () => {
+    if (text.trim() === '') {
+      if (own !== null) commands.setThingProps(thing.id, { [field]: undefined }, `Reset ${label.toLowerCase()}`);
+      return;
+    }
+    const v = Number(text);
+    if (!Number.isFinite(v)) return setText(own === null ? '' : String(own));
+    const c = Math.max(lo, Math.min(hi, Math.round(v / step) * step));
+    setText(String(c));
+    if (c !== own) commands.setThingProps(thing.id, { [field]: c }, `Change ${label.toLowerCase()}`);
+  };
+  return (
+    <Field label={label} hint={hint}>
+      <div className={`override${own === null ? '' : ' set'}`}>
+        <input
+          inputMode="decimal"
+          value={text}
+          placeholder={`${base}${suffix ? ` ${suffix}` : ''}`}
+          data-testid={`prop-enemy-${field}`}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+        />
+        {own !== null && (
+          <button className="icon-btn" aria-label={`Use the game setting (${base})`} data-tip={`Back to the game setting (${base})`} onClick={() => commands.setThingProps(thing.id, { [field]: undefined }, `Reset ${label.toLowerCase()}`)}>
+            <X size={13} />
+          </button>
+        )}
+      </div>
+    </Field>
+  );
+}
+
+function EnemyProps({ thing }: { thing: Thing }) {
+  const info = thingInfo(thing.type);
+  const base = useEditor((s) => s.project?.settings.enemies[info.enemy!]);
+  if (!base) return null;
+  return (
+    <div className="prop-sections">
+      <section className="prop-section">
+        <div className="pickup-head">
+          <span className="thing-card-pic">
+            <SpriteThumb id={info.sprite} size={64} />
+          </span>
+          <p className="prop-summary">{info.hint}</p>
+        </div>
+        <Position thing={thing} />
+        <Compass thing={thing} hint="Which way it looks while it waits. It notices the player in front of it, and anyone shooting nearby." />
+        <Field plain label="Ambush" hint="Waits silently until it sees the player: gunfire does not wake it.">
+          <Toggle
+            checked={thing.props.ambush === true}
+            onChange={(on) => commands.setThingProps(thing.id, { ambush: on ? true : undefined }, on ? 'Set ambush' : 'Clear ambush')}
+            label={thing.props.ambush === true ? 'On' : 'Off'}
+            testId="prop-enemy-ambush"
+          />
+        </Field>
+      </section>
+      <section className="prop-section">
+        <h3>This {info.name.toLowerCase()}</h3>
+        <p className="panel-note">Empty boxes use the numbers in Game settings → Enemies. Difficulty then makes them stronger or weaker.</p>
+        <OverrideNumber thing={thing} field="health" label="Health" hint="How much damage it takes to kill." base={base.health} step={1} />
+        <OverrideNumber thing={thing} field="damage" label="Damage" hint="Damage per hit (per bullet for the soldier, per fireball for the demon)." base={base.damage} step={1} />
+        <OverrideNumber thing={thing} field="speed" label="Speed" hint="Map cells per second. The player walks at 3.4 and runs at 5.6." base={base.speed} step={0.1} />
+        <OverrideNumber thing={thing} field="aggression" label="Aggression" hint="0 to 100: how quickly it reacts and how often it attacks." base={base.aggression} step={1} />
+        <OverrideNumber thing={thing} field="sight" label="Sight" hint="How far it can see the player, in map cells." base={base.sight} step={1} />
+        <button className="mini-btn" onClick={() => store.openDialog({ kind: 'game-settings', tab: 'enemies' })}>
+          <Settings2 size={13} /> Game settings for all enemies
+        </button>
+      </section>
+      <section className="prop-section">
+        <AppearsOn thing={thing} />
+      </section>
+      <DeleteButton thing={thing} />
+    </div>
+  );
+}
+
+const SIDE_LABEL: Record<number, string> = { 270: 'North', 0: 'East', 90: 'South', 180: 'West' };
+
+function SwitchProps({ thing }: { thing: Thing }) {
+  const info = thingInfo(thing.type);
+  const floor = useEditor(() => store.floor);
+  const linking = useEditor((s) => s.linking);
+  const sides = floor ? wallSides(floor, { x: Math.floor(thing.x), y: Math.floor(thing.y) }) : [];
+  const links = thing.links ?? [];
+  const isButton = thing.type === 'button';
+  return (
+    <div className="prop-sections">
+      <section className="prop-section">
+        <div className="pickup-head">
+          <span className="thing-card-pic">
+            <SpriteThumb id={info.sprite} size={64} />
+          </span>
+          <p className="prop-summary">
+            {isButton
+              ? 'The player presses it with E (or the hand button on a phone). Its doors open for a few seconds, then close again.'
+              : 'The player flips it with E. Its doors open and stay open; flipping it back closes them.'}
+          </p>
+        </div>
+        <Position thing={thing} />
+        <Field label="On the wall" hint="Which wall of its cell it hangs on.">
+          {sides.length ? (
+            <Segmented
+              value={thing.angle}
+              testId="prop-switch-wall"
+              options={[270, 0, 90, 180].filter((a) => sides.includes(a)).map((a) => ({ value: a, label: SIDE_LABEL[a] }))}
+              onChange={(a) => commands.setThingAngle(thing.id, a)}
+            />
+          ) : (
+            <span className="panel-note warn">No wall next to it. Move it beside a wall.</span>
+          )}
+        </Field>
+      </section>
+      <section className="prop-section">
+        <h3>What it does</h3>
+        <Field label="Doors" hint="The doors this works. They must be on this floor.">
+          <span className="prop-readout" data-testid="prop-switch-links">
+            {links.length} linked
+          </span>
+        </Field>
+        <button
+          className={`btn btn-block${linking === thing.id ? ' btn-primary' : ''}`}
+          data-testid="prop-switch-pick"
+          onClick={() => store.setLinking(linking === thing.id ? null : thing.id)}
+        >
+          <Link2 size={14} /> {linking === thing.id ? 'Done picking doors' : 'Pick doors on the map'}
+        </button>
+        {links.length > 0 && (
+          <ul className="link-list">
+            {links.map((l) => (
+              <li key={`${l.x},${l.y}`}>
+                <button className="link-btn" onClick={() => store.centerOn(l.x, l.y)}>
+                  Door at {l.x}, {l.y}
+                </button>
+                <button className="icon-btn" aria-label="Unlink" data-tip="Unlink this door" onClick={() => commands.toggleLink(thing.id, l)}>
+                  <Unlink size={13} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Field plain label="Ends the map" hint="Using it finishes the map, like walking onto a level exit.">
+          <Toggle
+            checked={thing.props.exit === true}
+            onChange={(on) => commands.setThingProps(thing.id, { exit: on ? true : undefined }, on ? 'Make it an exit switch' : 'Not an exit switch')}
+            label={thing.props.exit === true ? 'Yes' : 'No'}
+            testId="prop-switch-exit"
+          />
+        </Field>
+        <p className="panel-note">Tip: tick "Opens only with a switch" on a door (select its cell) so the player cannot open it by hand.</p>
+      </section>
+      <DeleteButton thing={thing} />
+    </div>
+  );
+}
+
+function ExitProps({ thing }: { thing: Thing }) {
+  return (
+    <div className="prop-sections">
+      <section className="prop-section">
+        <div className="pickup-head">
+          <span className="thing-card-pic">
+            <SpriteThumb id="floor_exit" size={64} />
+          </span>
+          <p className="prop-summary">
+            Walking onto it finishes the map and shows the score. The next map in the Maps list comes next; after the last map the game is complete.
+          </p>
+        </div>
+        <Position thing={thing} />
+      </section>
+      <DeleteButton thing={thing} />
+    </div>
+  );
+}
+
+function DecorationProps({ thing }: { thing: Thing }) {
+  const assets = useEditor((s) => s.project?.assets);
+  const sprites = (assets ?? []).filter((a) => a.kind === 'sprite');
+  const art = typeof thing.props.art === 'string' ? thing.props.art : '';
+  const size = typeof thing.props.size === 'number' ? thing.props.size : 1;
+  return (
+    <div className="prop-sections">
+      <section className="prop-section">
+        <div className="pickup-head">
+          <span className="thing-card-pic">
+            <ArtThumb id={art} size={64} />
+          </span>
+          <p className="prop-summary">One of your own pixel-art sprites, standing on the floor and always facing the player.</p>
+        </div>
+        <Position thing={thing} />
+        <Field label="Picture" stacked>
+          <select
+            className="select"
+            value={art}
+            data-testid="prop-deco-art"
+            onChange={(e) => commands.setThingProps(thing.id, { art: e.target.value }, 'Change decoration')}
+          >
+            {!sprites.some((a) => a.id === art) && <option value={art}>(missing picture)</option>}
+            {sprites.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Size" hint="How wide and tall it stands, in map cells (a wall is 1 tall).">
+          <Stepper value={size} min={0.25} max={3} step={0.25} onChange={(v) => commands.setThingProps(thing.id, { size: v === 1 ? undefined : v }, 'Resize decoration')} testId="prop-deco-size" />
+        </Field>
+        <Field plain label="Solid" hint="Players and enemies bump into it instead of walking through.">
+          <Toggle
+            checked={thing.props.solid === true}
+            onChange={(on) => commands.setThingProps(thing.id, { solid: on ? true : undefined }, on ? 'Make solid' : 'Make walk-through')}
+            label={thing.props.solid === true ? 'Yes' : 'No'}
+            testId="prop-deco-solid"
+          />
+        </Field>
+      </section>
+      <section className="prop-section">
+        <AppearsOn thing={thing} />
+      </section>
+      <DeleteButton thing={thing} />
+    </div>
+  );
+}

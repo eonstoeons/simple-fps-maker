@@ -9,6 +9,8 @@ import { drawThumbnail } from '../map/render';
 import { store, useEditor } from '../store';
 import { TOOLS } from '../tools';
 import { Segmented, Stepper, Toggle } from './controls';
+import { GameSettingsDialog } from './GameSettingsDialog';
+import { PixelArtDialog } from './PixelArtDialog';
 
 export function Modal({
   title,
@@ -63,6 +65,10 @@ export function DialogHost() {
   const d = useEditor((s) => s.dialog);
   if (!d) return null;
   switch (d.kind) {
+    case 'game-settings':
+      return <GameSettingsDialog tab={d.tab} />;
+    case 'pixel-art':
+      return <PixelArtDialog key={d.assetId ?? 'new'} assetId={d.assetId} art={d.art} size={d.size} source={d.source} name={d.name} category={d.category} />;
     case 'new-project':
       return <NewProjectDialog />;
     case 'new-map':
@@ -424,7 +430,13 @@ function SettingsDialog() {
           </p>
           <Toggle checked={settings.reopenLast} onChange={(reopenLast) => store.updateSettings({ reopenLast })} label="Open the last project when Simple FPS Maker starts" />
           <Toggle checked={settings.confirmDeletes} onChange={(confirmDeletes) => store.updateSettings({ confirmDeletes })} label="Ask before deleting maps and projects" />
-          <p className="muted">The visual style, rain and touch controls are in the game's pause menu (press Esc while playing). More game settings, such as mouse sensitivity, arrive with gameplay in Phase 5.</p>
+          <p className="muted">
+            The visual style, rain, difficulty and touch controls are in the game's pause menu (press Esc while playing). Difficulty levels, weapon and enemy numbers are in{' '}
+            <button className="link-btn" onClick={() => store.openDialog({ kind: 'game-settings' })}>
+              Game settings
+            </button>
+            .
+          </p>
         </div>
       ) : (
         <div className="shortcut-cols">

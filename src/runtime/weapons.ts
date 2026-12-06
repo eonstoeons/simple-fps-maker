@@ -1,8 +1,8 @@
 /**
- * The six weapons and how each one behaves. The numbers are the same for
- * every project in this version; Phase 5 lets creators change them in a form.
- * Ammunition is only the magazine for now: spare ammunition is unlimited until
- * ammo pickups arrive in Phase 5.
+ * The six weapons and how each one behaves. Damage, fire rate, magazine,
+ * reload time and range come from the project's Game settings (weaponDefs in
+ * game.ts applies them over these); the rest (spread, pellets, rockets) is fixed.
+ * Spare ammunition is shared by type (bullets, shells, rockets): see rules.ts.
  */
 import type { WeaponId } from '../project/things';
 
@@ -22,7 +22,7 @@ export interface WeaponDef {
   spread: number;
   /** How far a shot reaches, in map units. */
   range: number;
-  /** Damage per pellet (used by enemies in Phase 5). */
+  /** Damage per pellet. */
   damage: number;
   /** Rockets fly instead of hitting at once. */
   projectile?: { speed: number; radius: number };

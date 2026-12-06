@@ -139,8 +139,8 @@ function ProjectInfo() {
       <dd>{floors}</dd>
       <dt>Built cells</dt>
       <dd>{cells.toLocaleString()}</dd>
-      <dt>Imported files</dt>
-      <dd>{project.assets.length} (importing arrives in Phase 4)</dd>
+      <dt>Your pictures</dt>
+      <dd>{project.assets.filter((a) => a.kind === 'texture' || a.kind === 'sprite').length}</dd>
       <dt>Created</dt>
       <dd>{new Date(project.createdAt).toLocaleString()}</dd>
       <dt>Last saved</dt>

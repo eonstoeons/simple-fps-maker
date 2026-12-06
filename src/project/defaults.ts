@@ -1,4 +1,5 @@
 import { makeId } from './ids';
+import { defaultRules } from './rules';
 import {
   DEFAULT_CEILING_HEIGHT,
   DEFAULT_FLOOR_HEIGHT,
@@ -90,7 +91,7 @@ export function createProject(name: string, firstLevel?: Level): Project {
     name,
     createdAt: now,
     updatedAt: now,
-    settings: { title: name, startLevelId: level.id, allowJump: true },
+    settings: { title: name, startLevelId: level.id, allowJump: true, ...defaultRules() },
     levels: [level],
     assets: [],
   };

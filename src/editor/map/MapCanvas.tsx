@@ -24,7 +24,7 @@ import {
   type Paint,
 } from '../../project/ops';
 import { OPEN, type CellPos, type Floor, type ThingType } from '../../project/types';
-import { thingInfo } from '../../project/things';
+import { isWallThing, thingInfo } from '../../project/things';
 import { setMapPlayerStart } from '../../project/maps';
 import { commands, corridorOptions, roomOptions, stairsOptions } from '../commands';
 import { hoverStore } from '../hover';
@@ -123,6 +123,7 @@ export function MapCanvas() {
         selection: s.selection,
         hover: hoverStore.get(),
         problemCells: pv.level ? null : problemCells(map, level.id),
+        linking: s.linking,
         highlight: s.highlight,
         ghost: dropGhost.current ?? pv.ghost ?? hoverGhost(),
         hideHover: drag.current?.kind === 'pan',
@@ -329,6 +330,11 @@ export function MapCanvas() {
     canvas.setPointerCapture(e.pointerId);
     const { mx, my, cell } = toMap(e);
     const s = store.getState();
+    if (s.linking) {
+      // Picking doors for a switch: a click links or unlinks the door there.
+      commands.toggleLink(s.linking, cell);
+      return;
+    }
     const paint = paintFor(s.tool);
     if (paint) {
       store.beginStroke(PAINT_LABEL[s.tool]);
@@ -376,9 +382,18 @@ export function MapCanvas() {
         store.strokeLevel((l) => setMapPlayerStart(l, store.floor!.id, cell));
         drag.current = { kind: 'start', at: cell };
         return;
-      case 'thing':
-        commands.placeThing(cell);
+      case 'thing': {
+        const type = s.brush.thing;
+        // A switch goes on the wall nearest the click.
+        const fx = mx - cell.x - 0.5;
+        const fy = my - cell.y - 0.5;
+        const toward = Math.abs(fx) > Math.abs(fy) ? (fx > 0 ? 0 : 180) : fy > 0 ? 90 : 270;
+        commands.placeThing(cell, type, {
+          toward: isWallThing(type) ? toward : undefined,
+          props: type === 'decoration' && s.brush.art ? { art: s.brush.art } : undefined,
+        });
         return;
+      }
       case 'pick':
         commands.pick(cell);
         return;
@@ -539,7 +554,11 @@ export function MapCanvas() {
     dropGhost.current = null;
     if (!t) return;
     e.preventDefault();
-    if (t.use === 'thing') commands.placeThing(t.cell, t.id as Exclude<ThingType, 'player_start'>);
+    if (t.use === 'thing') {
+      // The dropped object also becomes the one the Place Object tool puts down.
+      store.setBrush({ thing: t.id as Exclude<ThingType, 'player_start'> });
+      commands.placeThing(t.cell, t.id as Exclude<ThingType, 'player_start'>);
+    }
     else commands.dropTexture(t.cell, t.use as 'wall' | 'floor' | 'ceiling', t.id);
   };
 
@@ -563,6 +582,26 @@ export function MapCanvas() {
         onDrop={onDrop}
       />
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
+      <LinkBanner />
+    </div>
+  );
+}
+
+/** Shown while picking the doors a switch or button works. */
+function LinkBanner() {
+  const linking = useEditor((s) => s.linking);
+  const thing = useEditor((s) => (s.linking ? store.floor?.things.find((t) => t.id === s.linking) : null));
+  if (!linking || !thing) return null;
+  const name = thingInfo(thing.type).name.toLowerCase();
+  const n = thing.links?.length ?? 0;
+  return (
+    <div className="map-banner" data-testid="link-banner">
+      <span>
+        Click doors to link them to this {name}. Click a linked door again to unlink it. <b>{n}</b> linked.
+      </span>
+      <button className="btn btn-primary" data-testid="link-done" onClick={() => store.setLinking(null)}>
+        Done
+      </button>
     </div>
   );
 }

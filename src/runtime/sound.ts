@@ -3,9 +3,37 @@
  * files): filtered noise for shots and blasts, short tones for pickups. Every
  * sound here is original to this project.
  */
-import type { WeaponId } from '../project/things';
+import type { EnemyId, WeaponId } from '../project/types';
 
-export type SoundId = WeaponId | 'explosion' | 'pickup' | 'health' | 'armor' | 'reload' | 'empty' | 'switch' | 'hurt' | 'spin';
+export type EnemySound = `${EnemyId}_${'sight' | 'attack' | 'pain' | 'death' | 'idle'}`;
+export type SoundId =
+  | WeaponId
+  | EnemySound
+  | 'explosion'
+  | 'pickup'
+  | 'health'
+  | 'armor'
+  | 'ammo'
+  | 'key'
+  | 'reload'
+  | 'empty'
+  | 'switch'
+  | 'hurt'
+  | 'spin'
+  | 'lever'
+  | 'button'
+  | 'locked'
+  | 'fireball_hit'
+  | 'exit'
+  | 'death';
+
+/** Where a sound comes from: quieter further away, and to the left or right. */
+export interface SoundPlace {
+  /** 0 … 1. */
+  vol: number;
+  /** −1 (left) … 1 (right). */
+  pan: number;
+}
 
 export class Sounds {
   private noise: AudioBuffer;
@@ -19,6 +47,13 @@ export class Sounds {
     this.out = ctx.createGain();
     this.out.gain.value = 0.5;
     this.out.connect(ctx.destination);
+  }
+
+  /** Where the next sounds go (set by play()). */
+  private dest: AudioNode | null = null;
+
+  private get target(): AudioNode {
+    return this.dest ?? this.out;
   }
 
   /** A burst of filtered noise. */
@@ -38,7 +73,7 @@ export class Sounds {
     const g = ctx.createGain();
     g.gain.setValueAtTime(vol, at);
     g.gain.exponentialRampToValueAtTime(0.001, at + len);
-    src.connect(f).connect(g).connect(this.out);
+    src.connect(f).connect(g).connect(this.target);
     src.start(at, Math.random() * 0.5);
     src.stop(at + len + 0.02);
   }
@@ -53,12 +88,67 @@ export class Sounds {
     const g = ctx.createGain();
     g.gain.setValueAtTime(vol, at);
     g.gain.exponentialRampToValueAtTime(0.001, at + len);
-    o.connect(g).connect(this.out);
+    o.connect(g).connect(this.target);
     o.start(at);
     o.stop(at + len + 0.02);
   }
 
-  play(id: SoundId, delay = 0): void {
+  /**
+   * A creature's voice: a buzzing tone through a mouth-like filter, with a
+   * wobble. `rough` mixes in breath noise.
+   */
+  private voice(
+    at: number,
+    { len, from, to, vol, formant, wobble = 7, depth = 0.06, rough = 0.3, type = 'sawtooth' }:
+      { len: number; from: number; to: number; vol: number; formant: number; wobble?: number; depth?: number; rough?: number; type?: OscillatorType },
+  ): void {
+    const { ctx } = this;
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(from, at);
+    o.frequency.exponentialRampToValueAtTime(to, at + len);
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = wobble;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = from * depth;
+    lfo.connect(lfoGain).connect(o.frequency);
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = formant;
+    f.Q.value = 2.5;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(vol, at + Math.min(0.05, len * 0.2));
+    g.gain.setValueAtTime(vol, at + len * 0.6);
+    g.gain.exponentialRampToValueAtTime(0.001, at + len);
+    o.connect(f).connect(g).connect(this.target);
+    o.start(at);
+    lfo.start(at);
+    o.stop(at + len + 0.02);
+    lfo.stop(at + len + 0.02);
+    if (rough > 0) this.burst(at, { len, type: 'bandpass', freq: formant * 1.4, to: formant * 0.8, q: 1.5, vol: vol * rough });
+  }
+
+  /** Play a sound; `place` makes it come from somewhere in the world. */
+  play(id: SoundId, delay = 0, place?: SoundPlace): void {
+    if (!place) {
+      this.dest = null;
+      this.make(id, delay);
+      return;
+    }
+    const g = this.ctx.createGain();
+    g.gain.value = place.vol;
+    const pan = this.ctx.createStereoPanner();
+    pan.pan.value = Math.max(-1, Math.min(1, place.pan));
+    g.connect(pan).connect(this.out);
+    this.dest = g;
+    this.make(id, delay);
+    this.dest = null;
+    // Let the nodes go once the longest sound is over.
+    setTimeout(() => g.disconnect(), 3000);
+  }
+
+  private make(id: SoundId, delay: number): void {
     const t = this.ctx.currentTime + delay;
     switch (id) {
       case 'knife':
@@ -116,6 +206,111 @@ export class Sounds {
         break;
       case 'hurt':
         this.tone(t, { len: 0.22, type: 'sawtooth', from: 210, to: 80, vol: 0.3 });
+        break;
+      case 'death':
+        this.voice(t, { len: 0.9, from: 220, to: 70, vol: 0.5, formant: 700, wobble: 5, rough: 0.4 });
+        break;
+      case 'ammo':
+        this.burst(t, { len: 0.05, type: 'highpass', freq: 2600, vol: 0.4 });
+        this.burst(t + 0.07, { len: 0.06, type: 'highpass', freq: 1800, vol: 0.4 });
+        break;
+      case 'key':
+        this.tone(t, { len: 0.1, type: 'triangle', from: 784, to: 784, vol: 0.3 });
+        this.tone(t + 0.09, { len: 0.1, type: 'triangle', from: 988, to: 988, vol: 0.3 });
+        this.tone(t + 0.18, { len: 0.25, type: 'triangle', from: 1319, to: 1319, vol: 0.3 });
+        break;
+      case 'lever':
+        this.burst(t, { len: 0.06, type: 'bandpass', freq: 900, q: 3, vol: 0.6 });
+        this.burst(t + 0.05, { len: 0.12, type: 'lowpass', freq: 500, vol: 0.5 });
+        break;
+      case 'button':
+        this.burst(t, { len: 0.04, type: 'bandpass', freq: 2200, q: 4, vol: 0.5 });
+        this.tone(t + 0.02, { len: 0.12, type: 'square', from: 880, to: 880, vol: 0.08 });
+        break;
+      case 'locked':
+        this.tone(t, { len: 0.18, type: 'square', from: 140, to: 120, vol: 0.18 });
+        this.tone(t + 0.2, { len: 0.18, type: 'square', from: 140, to: 120, vol: 0.18 });
+        break;
+      case 'fireball_hit':
+        this.burst(t, { len: 0.6, type: 'lowpass', freq: 1800, to: 200, q: 0.5, vol: 0.8 });
+        this.tone(t, { len: 0.3, type: 'sine', from: 120, to: 40, vol: 0.5 });
+        break;
+      case 'exit':
+        [523, 659, 784, 1047].forEach((f, i) => this.tone(t + i * 0.12, { len: 0.3, type: 'triangle', from: f, to: f, vol: 0.28 }));
+        break;
+      // Soldier: a gas-masked voice and a radio crackle; a quick rifle burst.
+      case 'soldier_sight':
+        this.burst(t, { len: 0.08, type: 'highpass', freq: 3000, vol: 0.25 });
+        this.voice(t + 0.06, { len: 0.18, from: 190, to: 150, vol: 0.45, formant: 1100, wobble: 20, depth: 0.05, type: 'square' });
+        this.voice(t + 0.28, { len: 0.22, from: 170, to: 120, vol: 0.45, formant: 900, wobble: 20, depth: 0.05, type: 'square' });
+        break;
+      case 'soldier_attack':
+        this.burst(t, { len: 0.1, type: 'bandpass', freq: 2000, to: 800, vol: 0.75 });
+        this.tone(t, { len: 0.07, type: 'sine', from: 160, to: 60, vol: 0.45 });
+        break;
+      case 'soldier_pain':
+        this.voice(t, { len: 0.2, from: 230, to: 150, vol: 0.5, formant: 900, type: 'square', rough: 0.2 });
+        break;
+      case 'soldier_death':
+        this.voice(t, { len: 0.7, from: 240, to: 80, vol: 0.5, formant: 800, type: 'square', wobble: 9 });
+        this.burst(t + 0.5, { len: 0.25, type: 'lowpass', freq: 600, vol: 0.4 }); // falls
+        break;
+      case 'soldier_idle':
+        this.burst(t, { len: 0.25, type: 'bandpass', freq: 2500, q: 3, vol: 0.12 }); // radio hiss
+        break;
+      // Zombie: wet moans and groans.
+      case 'zombie_sight':
+        this.voice(t, { len: 1.0, from: 120, to: 95, vol: 0.55, formant: 550, wobble: 4, depth: 0.08, rough: 0.5 });
+        break;
+      case 'zombie_attack':
+        this.voice(t, { len: 0.35, from: 150, to: 100, vol: 0.5, formant: 650, rough: 0.6 });
+        this.burst(t + 0.1, { len: 0.12, type: 'bandpass', freq: 1200, to: 500, vol: 0.5 }); // swipe
+        break;
+      case 'zombie_pain':
+        this.voice(t, { len: 0.3, from: 140, to: 110, vol: 0.5, formant: 500, wobble: 12, rough: 0.6 });
+        break;
+      case 'zombie_death':
+        this.voice(t, { len: 1.2, from: 130, to: 55, vol: 0.55, formant: 450, wobble: 3, depth: 0.1, rough: 0.6 });
+        break;
+      case 'zombie_idle':
+        this.voice(t, { len: 0.9, from: 100, to: 88, vol: 0.35, formant: 480, wobble: 3, depth: 0.07, rough: 0.5 });
+        break;
+      // Fire demon: a deep roar; the fireball whooshes away.
+      case 'demon_sight':
+        this.voice(t, { len: 0.9, from: 85, to: 60, vol: 0.7, formant: 380, wobble: 14, depth: 0.12, rough: 0.8 });
+        this.tone(t, { len: 0.8, type: 'sine', from: 55, to: 40, vol: 0.4 });
+        break;
+      case 'demon_attack':
+        this.burst(t, { len: 0.5, type: 'bandpass', freq: 400, to: 1400, q: 1.2, vol: 0.7 });
+        this.voice(t, { len: 0.3, from: 90, to: 70, vol: 0.4, formant: 400, rough: 0.6 });
+        break;
+      case 'demon_pain':
+        this.voice(t, { len: 0.35, from: 110, to: 80, vol: 0.6, formant: 420, wobble: 16, rough: 0.7 });
+        break;
+      case 'demon_death':
+        this.voice(t, { len: 1.4, from: 100, to: 35, vol: 0.7, formant: 360, wobble: 6, depth: 0.15, rough: 0.9 });
+        this.burst(t, { len: 1.2, type: 'lowpass', freq: 900, to: 150, vol: 0.5 });
+        break;
+      case 'demon_idle':
+        this.voice(t, { len: 0.7, from: 70, to: 62, vol: 0.35, formant: 320, wobble: 9, rough: 0.7 });
+        break;
+      // Skitter: clicking and hissing.
+      case 'skitter_sight':
+        for (let i = 0; i < 6; i++) this.burst(t + i * 0.045, { len: 0.025, type: 'bandpass', freq: 3500 + i * 150, q: 6, vol: 0.45 });
+        this.burst(t + 0.3, { len: 0.3, type: 'highpass', freq: 3500, vol: 0.35 });
+        break;
+      case 'skitter_attack':
+        this.burst(t, { len: 0.35, type: 'highpass', freq: 2800, to: 5000, vol: 0.5 });
+        break;
+      case 'skitter_pain':
+        this.voice(t, { len: 0.18, from: 900, to: 1300, vol: 0.35, formant: 2400, wobble: 30, type: 'square', rough: 0.4 });
+        break;
+      case 'skitter_death':
+        this.voice(t, { len: 0.6, from: 1400, to: 300, vol: 0.4, formant: 2000, wobble: 25, type: 'square', rough: 0.5 });
+        for (let i = 0; i < 4; i++) this.burst(t + 0.3 + i * 0.07, { len: 0.03, type: 'bandpass', freq: 3000, q: 5, vol: 0.3 });
+        break;
+      case 'skitter_idle':
+        for (let i = 0; i < 4; i++) this.burst(t + i * 0.06, { len: 0.02, type: 'bandpass', freq: 4000, q: 8, vol: 0.25 });
         break;
     }
   }

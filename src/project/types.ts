@@ -69,6 +69,8 @@ export interface Door {
   key: KeyColor | null;
   /** Texture of the door panel. */
   texture: string;
+  /** Opens only from a switch or button linked to it, never by hand. */
+  remote?: boolean;
 }
 
 export interface Cell {
@@ -89,6 +91,10 @@ export interface Cell {
   door: Door | null;
 }
 
+export type WeaponId = 'knife' | 'pistol' | 'shotgun' | 'rifle' | 'minigun' | 'rocket';
+export type EnemyId = 'soldier' | 'zombie' | 'demon' | 'skitter';
+export type AmmoType = 'bullets' | 'shells' | 'rockets';
+
 export type ThingType =
   | 'player_start'
   | 'weapon_knife'
@@ -98,17 +104,41 @@ export type ThingType =
   | 'weapon_minigun'
   | 'weapon_rocket'
   | 'pickup_health'
-  | 'pickup_armor';
+  | 'pickup_armor'
+  | 'ammo_bullets'
+  | 'ammo_shells'
+  | 'ammo_rockets'
+  | 'key_red'
+  | 'key_blue'
+  | 'key_yellow'
+  | 'enemy_soldier'
+  | 'enemy_zombie'
+  | 'enemy_demon'
+  | 'enemy_skitter'
+  | 'switch'
+  | 'button'
+  | 'exit'
+  | 'decoration';
 
+/**
+ * Things are placed objects. Common `props`:
+ * - easy, medium, hard, insane (boolean): appears on that difficulty (absent = yes)
+ * - enemies: health, damage, speed, aggression, sight (numbers; absent = the game's
+ *   setting for that enemy) and ambush (waits until it sees the player)
+ * - switch, button: exit (true = ends the map instead of working doors)
+ * - decoration: art (id of a pixel-art sprite), size (map units), solid
+ */
 export interface Thing {
   id: string;
   type: ThingType;
   /** Position in map units; the centre of cell (3, 4) is (3.5, 4.5). */
   x: number;
   y: number;
-  /** Facing in degrees: 0 = east, 90 = south, 180 = west, 270 = north. */
+  /** Facing in degrees: 0 = east, 90 = south, 180 = west, 270 = north. On a switch, the wall it is on. */
   angle: number;
   props: Record<string, string | number | boolean>;
+  /** Switches and buttons: the door cells they work, on the same floor. */
+  links?: CellPos[];
 }
 
 /** Atmosphere settings, used by the game runtime. */
@@ -171,6 +201,81 @@ export interface AssetMeta {
   size: number;
   width?: number;
   height?: number;
+  /** Key of the stored file (defaults to the id). Editing a picture stores a new file, so undo can go back. */
+  file?: string;
+  /** Textures: which library list it appears in. Any texture can be painted anywhere. */
+  category?: 'wall' | 'floor' | 'ceiling';
+  /** Made in the pixel art maker (rather than imported as it is). */
+  pixelArt?: boolean;
+}
+
+export type Difficulty = 'easy' | 'medium' | 'hard' | 'insane';
+
+/**
+ * How one difficulty level changes the game. Percentages are of the normal
+ * value (100 = unchanged).
+ */
+export interface DifficultyRules {
+  name: string;
+  description: string;
+  enemyHealth: number;
+  enemyDamage: number;
+  enemySpeed: number;
+  enemyAggression: number;
+  enemySight: number;
+  /** Share of the enemies placed on a map that appear. */
+  enemyCount: number;
+  /** Damage the player takes, from everything. */
+  playerDamage: number;
+  /** Health at the start of the game (not a percentage). */
+  startHealth: number;
+  startAmmo: number;
+  /** What each health pack and ammo pickup gives. */
+  healthPickups: number;
+  ammoPickups: number;
+  /** Share of the health, armor and ammo pickups placed on a map that appear. */
+  pickupCount: number;
+}
+
+export interface DifficultySettings {
+  /** The difficulty the game starts on. */
+  default: Difficulty;
+  /** Players choose at the start; when off, every player gets `default`. */
+  playerChooses: boolean;
+  levels: Record<Difficulty, DifficultyRules>;
+}
+
+/** A weapon's numbers, set by the creator. */
+export interface WeaponSettings {
+  /** Damage per bullet, pellet or rocket. */
+  damage: number;
+  shotsPerSecond: number;
+  /** Rounds per magazine (ignored for the knife). */
+  magazine: number;
+  /** Seconds to reload. */
+  reload: number;
+  /** How far a shot reaches, in map cells. */
+  range: number;
+  /** The player has it from the start of the game. */
+  start: boolean;
+}
+
+/** An enemy's normal numbers, set by the creator. Placed enemies can override them. */
+export interface EnemySettings {
+  health: number;
+  /** Damage per hit (per bullet for the soldier). */
+  damage: number;
+  /** Map cells per second. */
+  speed: number;
+  /** 0–100: how quickly and how often it attacks. */
+  aggression: number;
+  /** How far it can see the player, in map cells. */
+  sight: number;
+}
+
+export interface PlayerSettings {
+  /** Spare ammunition at the start, before difficulty. */
+  startAmmo: Record<AmmoType, number>;
 }
 
 export interface GameSettings {
@@ -180,6 +285,10 @@ export interface GameSettings {
   startLevelId: string;
   /** Players can jump (Space or V). The map checker still assumes walking only. */
   allowJump: boolean;
+  difficulty: DifficultySettings;
+  weapons: Record<WeaponId, WeaponSettings>;
+  enemies: Record<EnemyId, EnemySettings>;
+  player: PlayerSettings;
 }
 
 export interface Project {

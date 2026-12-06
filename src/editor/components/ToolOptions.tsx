@@ -6,7 +6,8 @@ import { toolInfo } from '../tools';
 import { Segmented, Stepper } from './controls';
 import { TexturePicker } from './TexturePicker';
 import { commands } from '../commands';
-import { PLACEABLE } from '../../project/things';
+import { PLACEABLE, thingInfo } from '../../project/things';
+import { ArtThumb } from './ArtThumb';
 import { SpriteThumb } from './SpriteThumb';
 
 function Opt({ label, children }: { label: string; children: ReactNode }) {
@@ -179,10 +180,18 @@ export function ToolOptionsBar() {
       );
       break;
     case 'thing':
-      opts = (
+      opts =
+        brush.thing === 'decoration' ? (
+          <Opt label="Decoration">
+            <span className="thing-pick on deco-thumb" data-tip="Pick another in the Decorations tab">
+              <ArtThumb id={brush.art ?? ''} size={24} />
+            </span>
+          </Opt>
+        ) : (
         <Opt label="Object">
           <div className="thing-picks" role="radiogroup" aria-label="Object to place">
-            {PLACEABLE.map((t) => (
+            {/* Only the group the chosen object is in (enemies, weapons or objects), so the bar stays short. */}
+            {PLACEABLE.filter((t) => t.tab === thingInfo(brush.thing).tab).map((t) => (
               <button
                 key={t.type}
                 role="radio"

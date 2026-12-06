@@ -338,17 +338,22 @@ export class Renderer {
   }
 
   /** Upload all textures as one texture array. Layer 0 is the "missing" checkerboard. */
-  setTextures(images: { id: string; source: TexImageSource }[]): void {
+  setTextures(all: { id: string; source: TexImageSource; rect?: [number, number, number, number] }[]): void {
     const gl = this.gl;
     if (this.texArray) gl.deleteTexture(this.texArray);
     const tex = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+    // Every graphics card holds at least 256 pictures in one array; most hold thousands.
+    const max = Math.max(256, gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) as number);
+    const images = all.slice(0, max - 1);
     const count = images.length + 1;
     gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 7, gl.RGBA8, TEX_SIZE, TEX_SIZE, count);
     const scratch = document.createElement('canvas');
     scratch.width = TEX_SIZE;
     scratch.height = TEX_SIZE;
     const g = scratch.getContext('2d', { willReadFrequently: true })!;
+    // Small pixel-art pictures are enlarged with hard edges, not blurred.
+    g.imageSmoothingEnabled = false;
     const put = (layer: number, draw: () => void) => {
       g.clearRect(0, 0, TEX_SIZE, TEX_SIZE);
       draw();
@@ -363,7 +368,11 @@ export class Renderer {
     });
     this.layers.clear();
     images.forEach((img, i) => {
-      put(i + 1, () => g.drawImage(img.source as CanvasImageSource, 0, 0, TEX_SIZE, TEX_SIZE));
+      put(i + 1, () =>
+        img.rect
+          ? g.drawImage(img.source as CanvasImageSource, img.rect[0], img.rect[1], img.rect[2], img.rect[3], 0, 0, TEX_SIZE, TEX_SIZE)
+          : g.drawImage(img.source as CanvasImageSource, 0, 0, TEX_SIZE, TEX_SIZE),
+      );
       this.layers.set(img.id, i + 1);
     });
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY);

@@ -61,8 +61,9 @@ screen, `editor/components/PlayView.tsx`, is the editor's wrapper around the run
 
 ## The data model (`src/project/types.ts`)
 
-A **Project** holds `levels` (maps), `assets` (metadata for imported files), and
-`settings` (game title, start map, `allowJump`). It never holds UI state.
+A **Project** holds `levels` (maps), `assets` (metadata for the user's own pictures), and
+`settings`: game title, start map, `allowJump`, and the game rules (`difficulty`,
+`weapons`, `enemies`, `player`; see "Game rules" below). It never holds UI state.
 
 A **Level** (a map) has a name, a size (`width × height`, shared by all its floors),
 an `environment` (sky, fog, ambient light, **rain on/off**, music) and `floors`.
@@ -82,7 +83,7 @@ A **Cell** is:
 | `floor`, `ceiling` | Textures. `ceiling: 'sky'` means open to the sky. `floor: 'open'` means a hole down to the floor below |
 | `floorHeight`, `ceilingHeight` | Whole numbers in **height steps**, measured from the floor's elevation. 8 steps = one standard wall, as tall as a cell is wide |
 | `light` | 0 to 100 |
-| `door` | `null`, or `{ texture, key }`. A door is a block that rises into the ceiling when opened |
+| `door` | `null`, or `{ texture, key, remote? }`. A door is a block that rises into the ceiling when opened. `key` is `red`, `blue`, `yellow` or `null`; `remote: true` means only a switch or button opens it |
 
 Rules the editor, validator and runtime all share:
 
@@ -101,11 +102,34 @@ The types are listed in `src/project/things.ts` (name, library tab, sprite, hint
 - `player_start`
 - `weapon_knife`, `weapon_pistol`, `weapon_shotgun`, `weapon_rifle`, `weapon_minigun`,
   `weapon_rocket`
-- `pickup_health`, `pickup_armor`
+- `enemy_soldier`, `enemy_zombie`, `enemy_demon`, `enemy_skitter`
+- `pickup_health`, `pickup_armor`, `ammo_bullets`, `ammo_shells`, `ammo_rockets`
+- `key_red`, `key_blue`, `key_yellow`
+- `switch`, `button` (wall things: they hang on the wall the `angle` points at), `exit`
+- `decoration` (a user's own sprite: `props.art`, `props.size`, `props.solid`)
 
 `placeThing` (ops.ts) puts one in the middle of an open floor cell, at most one object
-per cell. Loading drops types it does not know. Enemies and decorations (Phases 4–5) will
-be Things too.
+per cell. Switches and buttons need a wall beside the cell (`wallSides`) and face away
+from it. Loading drops types it does not know.
+
+Props used by the game: on every thing `easy`, `medium`, `hard`, `insane` (`false` leaves
+it out on that difficulty); on enemies `health`, `damage`, `speed`, `aggression`, `sight`
+(its own numbers, before difficulty) and `ambush`; on switches `exit`. A switch's
+`links` lists the door cells it works (`toggleLink`).
+
+### Game rules (`src/project/rules.ts`)
+
+`settings.difficulty` has a `default` and four `levels` (easy, medium, hard, insane),
+each with a name, a description and the multipliers the spec lists: enemy health,
+damage, speed, aggression, how many enemies and pickups appear, damage to the player,
+starting health, starting ammunition, ammo from pickups, health from packs, and
+`playerChooses`. `weapons` holds damage, fire rate, magazine, reload, range and "start
+with it" for each weapon; `enemies` holds health, damage, speed, aggression and sight for
+each enemy; `player.startAmmo` the bullets, shells and rockets at the start.
+`normalizeRules` repairs anything out of range (`LIMITS`). `enemyStats` combines the
+game's numbers, a placed enemy's own numbers and the difficulty. `keptByCount` decides
+which things a smaller enemy or pickup share leaves out, from a hash of the thing's id,
+so the same ones go every time and a smaller share is a subset of a bigger one.
 
 IDs are random and stable (`makeId('lvl')`, `makeId('flr')`, etc.), so references
 survive renaming and reordering.
@@ -165,6 +189,13 @@ start inside a wall or under a low ceiling, more than one start, areas on any fl
 cannot be reached from the start (the 3D flood fill over the space model), doors without
 a wall on both sides, ceilings too low to walk under (unless floors overlap there to give
 enough room), openings with nothing below, missing textures, open edges onto the void.
+
+Gameplay checks use `progressReach`: it repeats the flood fill, treating locked doors as
+walls until their key is reached and switch-only doors as walls until a switch linked to
+them is reached, until nothing more opens. From that it reports a missing exit (info), a
+locked door whose key cannot be reached first, a switch-only door no reachable switch
+opens, a switch behind its own door, switches away from a wall or linked to nothing or to
+a cell that is no longer a door, and objects ticked off on every difficulty.
 The editor caches results per map object (`editor/problems.ts`); **Show** switches to
 the right floor.
 
@@ -217,7 +248,9 @@ It refuses files from a newer format version instead of guessing.
 ## Project packages (`.sfm`)
 
 `Backup` and `Import project` use a ZIP file (`project/zip.ts`, `project/package.ts`)
-containing `manifest.json`, `project.json`, and `assets/<assetId>` for every imported file.
+containing `manifest.json`, `project.json`, and `assets/<file>` for every user picture.
+`AssetMeta.file` is a versioned key (`<assetId>.<time>`), so editing a picture stores a
+new file and only the current one goes into the package.
 Built-in textures are referenced by ID and not copied. The ZIP code has no dependencies
 (CRC-32 + the browser's built-in deflate). Import also accepts a bare `project.json`.
 
@@ -236,8 +269,24 @@ from simple shapes) and `tools/art/sprites.py`:
 - **Weapon pictures** (`builtin/weapons/`, `weapons.json`): each weapon's frames,
   positioned on a 640×400 screen (`VIEW_BASE`), with the muzzle point of each frame.
 
-`getSprite(id)` and `WEAPON_FRAMES` read them. `textureExists(id)` is what validation uses. A missing texture draws as a
+- **Enemy sheets** (`builtin/enemies/`, `enemies.json`): one sheet per enemy from
+  `tools/art/enemies.py`, with walk, attack, pain and death frames from five angles (the
+  other three are mirrored), the frame size and where the feet are.
+
+`getSprite(id)` and `WEAPON_FRAMES` read them. `textureExists(id)` is what validation uses
+(`setProjectTextures` adds the project's own textures to it). A missing texture draws as a
 magenta checkerboard, never as a crash.
+
+### The user's own pictures (`src/editor/art.ts`, `PixelArtDialog.tsx`)
+
+The pixel art maker draws on a 16, 32 or 64 pixel canvas. `pixelate` turns an imported
+picture into pixel art: it shrinks the picture in halves, makes each pixel fully clear or
+fully solid, and reduces the colours with a median-cut palette (8, 16, 32 or all).
+`store.saveArt` stores the PNG in IndexedDB (`files` store, key `<projectId>/<file>`) and
+adds an `AssetMeta` with `pixelArt: true`, `kind` texture or sprite, and a `category` for
+textures. `store.art` keeps a decoded canvas of each, which the map, the texture pickers
+(`textureCache.setCustom`) and the game (`runtime/textures.ts`) use. Textures paint like
+built-in ones (`texture: <assetId>`); sprites are placed as `decoration` things.
 
 ## Map drawing (`src/editor/map/render.ts`)
 
@@ -303,13 +352,38 @@ map; the game never changes the project.
 - **Jumping (`player.ts`):** `Mover.jump` needs the player on the ground and headroom
   above. It rises `JUMP_HEIGHT` (3.2 steps) under gravity. The game ignores it when the
   creator turned `allowJump` off.
+- **Enemies (`enemies.ts`, `nav.ts`):** each enemy is a small state machine: idle, chase,
+  attack, pain, dead. Idle enemies wake when they see the player (within their sight
+  distance and in front of them, or anywhere close) or hear a shot nearby; ambush
+  enemies only by sight. `nav.ts` grows a distance map from the player's span with the
+  same walking rules as the player; enemies step to the neighbouring cell closest to the
+  player, open ordinary doors on the way, and wait at locked or switch-only doors. The
+  soldier fires bursts (hit chance falls with distance), the zombie and skitter attack up
+  close (the skitter leaps), the demon throws fireballs that fly and can be dodged.
+  The sprite shown depends on the angle between the
+  enemy's facing and the camera (eight directions from five drawn angles).
+- **Ammunition:** each weapon uses bullets, shells or rockets (`WEAPON_AMMO`), with a
+  carried reserve up to `AMMO_MAX`. Reloading fills the magazine from the reserve; when a
+  weapon has nothing left the player switches to the best weapon that has ammunition, or
+  the knife.
+- **Keys, switches and the exit:** keys are held for the current map. A locked door says
+  which key it needs; switch-only doors say so. Switches toggle their doors; a button opens
+  its doors for six seconds and springs back after one. Walking onto an `exit`, or using an exit switch,
+  ends the map. The game reports kills, items and time.
+- **Difficulty:** the game starts on the chosen difficulty and applies `enemyStats`,
+  `keptByCount`, `appearsOn`, damage to the player, starting health and ammunition, and
+  pickup amounts. Changing it in the pause menu starts the map again.
+- **Next map:** `PlayView` plays the project's maps in list order. Health, armor, weapons
+  and ammunition carry over; keys do not. Each game gets a fresh canvas, because stopping
+  a game releases its WebGL context.
 
 The playtest screen (`editor/components/PlayView.tsx`) adds the following:
 
-- **The HUD:** floor name, health, armor, the weapon and its ammunition, weapon numbers
-  you can tap, pickup and hurt flashes, and the death screen.
-- **The pause menu:** resume, restart, rain, touch controls, keyboard layout, visual
-  style, back to the editor.
+- **The HUD:** map and floor name, difficulty, health, armor, keys held, the weapon,
+  its magazine and reserve, weapon numbers you can tap, pickup and hurt flashes, the
+  death screen and the "map complete" screen (kills, items, time; next map, play again).
+- **The pause menu:** resume, restart, difficulty (when the creator lets players choose),
+  rain, touch controls, keyboard layout, visual style, back to the editor.
 - **Two keyboard layouts**, stored in localStorage `sfm.play.controls`: standard (Space
   jumps) and alternative (Space shoots, V jumps).
 - **Touch controls:** the left half of the screen is a floating stick and the right half
@@ -329,8 +403,15 @@ and undo history as the mouse, so anything a script does can be undone by the us
 - Build: `createRoom(x, y, w, h, opts)`, `connect(from, to, opts)`,
   `createStairs(from, to, opts)`, `placeDoor(x, y, opts)`, `placePlayerStart(x, y, angle)`,
   `paint(cells, what, texture)`, `fill(x, y, layer, texture)`
-- Objects: `placeThing(x, y, type)` (e.g. `'weapon_shotgun'`, `'pickup_health'`),
-  `things()`, `removeThing(id)`, `thingTypes()`, `setAllowJump(on)`
+- Objects: `placeThing(x, y, type, { angle, props })` (e.g. `'weapon_shotgun'`,
+  `'enemy_zombie'`, `'switch'`; returns the new id or `null`), `things()`,
+  `removeThing(id)`, `thingTypes()`, `setThingProps(id, patch)`,
+  `linkDoor(switchId, x, y)` (toggles), `setAllowJump(on)`. `placeDoor` takes `key` and
+  `remote`.
+- Game rules: `gameSettings()`, `setGameSettings(patch)` (only the parts given change;
+  one undo step)
+- Pictures: `art()` lists the project's own pictures; `addArt(name, kind, rows,
+  category)` makes one from rows of colour strings
 - Edit selection: `select(cells)`, `selectRoom(x, y)`, `setHeights({…})`, `setLight(n)`, `setTexture(slot, id)`
 - `undo()`, `redo()`, `setTool(id)`
 - The game: `play.start()`, `play.stop()`, `play.state()` (position, floor, doors,
@@ -343,6 +424,11 @@ and undo history as the mouse, so anything a script does can be undone by the us
   `play.restart()`. `play.holdTime()` stops game time from running by itself, so a test
   moves it only with `simulate`. `play.state()` adds health, armor, weapon, ammo,
   shots, the last hit, puffs, explosions, rockets and pickups.
+- Gameplay (version 4): `play.setDifficulty(d)` (starts the map again on it),
+  `play.setReserve(ammo, n)`, `play.wakeAll()`, `play.moveEnemy(id, x, y, floor)`,
+  `play.use(seconds)` (E), `play.navDistance(x, y, floor)`. `play.state()` adds the
+  difficulty, keys, reserve ammunition, enemies (mode, health, position, frame),
+  fireballs, kills and whether the map is done.
 
 Example (browser console):
 
@@ -352,7 +438,7 @@ sfm.createRoom(4, 4, 10, 8);
 sfm.createRoom(20, 4, 10, 8, { floorHeight: 2, wall: 'wall_brick' });
 sfm.connect({ x: 12, y: 8 }, { x: 22, y: 8 });
 sfm.placePlayerStart(7, 8, 0);
-sfm.problems();   // → []
+sfm.problems().map((p) => p.id);   // → ['no-exit'] (a note: the map has no exit yet)
 ```
 
 ## Builds

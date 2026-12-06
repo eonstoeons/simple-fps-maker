@@ -80,7 +80,7 @@ screen opens them again.
 | Story slides, events, cutscenes | **Story** tab, below the objects: story sequences (slides with pictures, text, music, narration or the device's voice), documents, this map's opening and ending, events (when… do this…) and cutscenes |
 | Episodes and campaigns | **Episodes & campaigns** tab: put maps in order as episodes, and episodes in order as a campaign with a title screen, difficulty choice and score screens |
 | Phone controls | Game settings → **Phone controls**: when they show, and **Arrange the controls…** |
-| Export the game | **Export** in the top bar: web page, Windows, macOS, Linux or Android (an Android Studio project). It checks the game first |
+| Export the game | **Export** in the top bar: web page, Windows, macOS, Linux or Android (a signed .apk to install, or an Android Studio project). It checks the game first |
 | Bring in maps or story from another project | **Bring in maps from another project…** (Maps tab), from a backup or any exported game |
 | Paint | Pick a texture in the left panel, then paint with Wall (B), Floor (F) or Ceiling (C) |
 | Repaint a whole room's walls | Drag a wall texture from the left panel onto the room |

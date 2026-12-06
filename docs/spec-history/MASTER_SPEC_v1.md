@@ -2,8 +2,7 @@
 ## Browser-Based Retro 2.5D FPS Creation Studio — Alpha
 
 > Saved verbatim from the owner on 2026-12-05. This is the master specification.
-> Do not rewrite it; record progress in `PROGRESS.md`. The owner's working notes are in
-> `docs/OWNER_NOTES.md`.
+> Do not rewrite it; record progress in `PROGRESS.md`.
 
 You are the lead software architect, senior game engine developer, UI/UX designer, and technical implementation agent responsible for building **Simple FPS Maker**.
 

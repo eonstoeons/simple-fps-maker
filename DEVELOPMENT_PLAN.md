@@ -8,7 +8,7 @@ one will be built here. It changes only when the plan changes. Day-to-day status
 The first plan (spec v1, seven phases) is kept in `docs/spec-history/`. Its Phase 1
 was built before v3 arrived. That work carries over into the phases below.
 
-**Working rules from the owner** (docs/OWNER_NOTES.md):
+**Working rules from the owner**:
 - One round at a time. The owner reviews the working app, and the next round starts only
   when they say so.
 - Top priority: **the map editor and the game work together beautifully**. What you
@@ -140,8 +140,7 @@ APK. Campaign exports and export checks. See EXPORT_GUIDE.md.
 
 An abandoned hospital built in this editor with this project's own art: several
 floors, stairs, textures, weapons, enemies, story items, narration, events,
-difficulty, and an episode. (The RAYOFDOOM hospital file in Downloads is not used: it is
-another program's project with that program's art.)
+difficulty, and an episode, all with this project's own art.
 
 ## Phase 12: Final Alpha checks
 

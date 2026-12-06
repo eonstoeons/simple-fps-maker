@@ -17,7 +17,8 @@
  * - A floor painted with the Opening texture (OPEN) joins the span below it:
  *   a hole in the floor, for stairwells, atriums and drops.
  * - A wall cell on floor f is solid through floor f's whole height band, and
- *   cuts off any box from another floor that reaches into that band.
+ *   cuts off any box from another floor that reaches into that band. Where a
+ *   room beside it has a higher ceiling than that, the wall goes up to it.
  * - A ceiling painted Sky is open upwards, until something built on a higher
  *   floor caps it; then the underside of that floor or wall is the ceiling.
  * - Above the highest built part of a column there is outdoor air (a "roof"
@@ -135,6 +136,23 @@ class Grow {
   }
 }
 
+/** The highest ceiling (sky ceilings included) of the open cells next to column i on one floor, or -Infinity. */
+function tallestBeside(floor: Floor, i: number): number {
+  const { width, height, cells } = floor;
+  const x = i % width;
+  const y = (i - x) / width;
+  let top = -Infinity;
+  const look = (n: number) => {
+    const c = cells[n];
+    if (c.kind === 'floor' && c.ceilingHeight > top) top = c.ceilingHeight;
+  };
+  if (x > 0) look(i - 1);
+  if (x < width - 1) look(i + 1);
+  if (y > 0) look(i - width);
+  if (y < height - 1) look(i + width);
+  return top;
+}
+
 export function buildSpace(level: Level): Space {
   const { width, height, floors } = level;
   const nf = floors.length;
@@ -162,6 +180,8 @@ export function buildSpace(level: Level): Space {
       roofF = f;
       if (c.kind !== 'floor') {
         walls.push(f);
+        // A wall is at least as tall as the tallest room beside it, so a high ceiling never leaves a gap of sky above the walls.
+        roof = Math.max(roof, e + tallestBeside(floors[f], i));
         continue;
       }
       const box = pool[boxes.length];

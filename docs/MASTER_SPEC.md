@@ -5,7 +5,7 @@
 > **This is the current master specification.** It arrived together with version 2
 > (`docs/spec-history/MASTER_SPEC_v2.md`); where they differ, this version wins.
 > Version 1 is in `docs/spec-history/MASTER_SPEC_v1.md`. Do not rewrite this file;
-> record progress in `PROGRESS.md`. The owner's working notes are in `docs/OWNER_NOTES.md`.
+> record progress in `PROGRESS.md`.
 
 # PROJECT MISSION
 

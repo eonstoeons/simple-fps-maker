@@ -90,4 +90,23 @@ describe('space model', () => {
     expect(s.bottom[spanAt(s, 1, 1, 14)]).toBe(10);
     expect(spanAt(s, 3, 3, 0)).toBe(-1);
   });
+
+  it('makes a wall as tall as the tallest ceiling beside it, so no sky shows above the walls', () => {
+    const at = (x: number, y: number) => y * 8 + x;
+    const set = (l: Level, i: number, c: Cell) => editFloor(l, l.floors[0].id, (fl) => updateCells(fl, [i], () => c));
+    const roofOf = (l: Level, x: number, y: number) => {
+      const s = buildSpace(l);
+      const c = at(x, y);
+      return s.bottom[s.first[c] + s.count[c] - 1];
+    };
+    // A tall room (ceiling 16; the floor's own band is only 10 high) with a wall on its east side.
+    let l = createLevel('t', 8, 8);
+    l = set(l, at(2, 2), floorCell(0, 16));
+    l = set(l, at(3, 2), wallCell);
+    expect(roofOf(l, 3, 2)).toBe(16);
+    // A wall with only an ordinary room beside it keeps its normal height.
+    l = set(l, at(5, 5), floorCell(0, 8));
+    l = set(l, at(5, 6), wallCell);
+    expect(roofOf(l, 5, 6)).toBe(10);
+  });
 });

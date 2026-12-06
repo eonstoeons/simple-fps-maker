@@ -12,7 +12,6 @@ sounds, music, sprite sheets and adjusted textures). See [PROGRESS.md](PROGRESS.
 
 The full product brief (version 3) is kept word for word in [docs/MASTER_SPEC.md](docs/MASTER_SPEC.md).
 Earlier versions are in `docs/spec-history/`.
-The owner's working rules are in [docs/OWNER_NOTES.md](docs/OWNER_NOTES.md).
 
 ## Download
 

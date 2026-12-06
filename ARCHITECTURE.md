@@ -29,9 +29,7 @@ sharp pixels (the visual styles).
 
 ### Reuse from the workspace
 
-The owner's other game projects in this workspace (VILE BULLET, NIGHT SHIFT, EONFOLD and
-others) were deliberately kept out of this codebase, as the owner asked (docs/OWNER_NOTES.md,
-note 1). No code or art was copied from them or from any commercial game. Two working
+No code or art was copied from any other project or from any commercial game. Two working
 *methods* were carried over: shipping as one HTML file, and testing the real app in
 headless Chrome.
 

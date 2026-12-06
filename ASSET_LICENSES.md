@@ -188,8 +188,7 @@ Playwright (Apache-2.0), fake-indexeddb (Apache-2.0), @vitejs/plugin-react (MIT)
 | "Opening" swatch (a hole in the floor) | CSS in the editor |
 
 All original to this project. Nothing was taken from RAYOFDOOM, Doom, Wolfenstein or any
-other game. The RAYOFDOOM hospital file in Downloads was only looked at to find out what
-it is; nothing from it is used.
+other game.
 
 ## Pictures made by users (pixel art maker)
 

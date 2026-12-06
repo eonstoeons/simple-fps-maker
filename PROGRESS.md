@@ -110,9 +110,6 @@ libraries, reference pictures or AI generation, and nothing from RAYOFDOOM or an
 - **Wall height on one-floor maps (still open).** Walls are 10 steps high. If a room's
   ceiling is set higher than 10, the sky shows between the top of the walls and the
   ceiling. Say if walls should always reach the tallest ceiling.
-- **The repository is public**, so everything in it can be read, including
-  `docs/OWNER_NOTES.md` (your working notes, which mention your other projects by name).
-  Say if you would like that file taken out of the public copy.
 
 ### Not done yet / limits
 
@@ -515,10 +512,9 @@ That is what this round built, plus the owner's own request: **rain on and off**
   48×48 maps); very large maps (hundreds of cells across on many floors) will need to be
   split into chunks later.
 - The game's sky is drawn in code (gradient, clouds, stars). Sky textures come with imports.
-- The owner's "abandoned hospital demo" is a RAYOFDOOM project
-  (`Downloads\Abandoned_Hospital.rod`) using RAYOFDOOM's own art. It was not touched or
-  used (see docs/OWNER_NOTES.md). The Phase 11 demonstration level will be built in this
-  editor with this project's own art.
+- The "abandoned hospital demo" the spec mentions was another program's project with that
+  program's art, so it was not used. The Phase 11 demonstration level will be built in
+  this editor with this project's own art.
 - Tested in Google Chrome only (desktop and emulated phone).
 
 ## Phase 1: Application foundation (numbering of the first plan). Built

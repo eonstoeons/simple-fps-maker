@@ -6,3 +6,6 @@ playwright-report/
 tools/art/out/
 *.log
 __pycache__/
+
+# Private working notes, kept on this PC only
+docs/OWNER_NOTES.md

@@ -266,8 +266,11 @@ test('export a backup file and import it back as a copy', async ({ page }, info)
   await page.getByTestId('import-input').setInputFiles(file);
   await expect(page.getByTestId('import-conflict-dialog')).toBeVisible();
   await page.getByTestId('import-copy').click();
+  // The copy opens straight away; the home screen lists both.
+  await expect(page.getByTestId('editor')).toBeVisible();
+  expect(await page.evaluate(() => window.sfm.getProject()!.name)).toBe('Backup Me (imported)');
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
   await expect(page.getByTestId('project-card')).toHaveCount(2);
-  await expect(page.getByTestId('project-grid')).toContainText('Backup Me (imported)');
   await page.getByRole('button', { name: 'Open Backup Me (imported)' }).click();
   await expect(page.getByTestId('editor')).toBeVisible();
   expect((await cell(page, 28, 21))!.door).not.toBeNull();

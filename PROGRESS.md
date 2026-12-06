@@ -19,9 +19,12 @@ every kind of player character, and lava and hazard floors that really hurt.
   get hurt too"). `setHazard(null)` on a lava floor makes it harmless.
 - **Hands** (Game settings → Hands): 25 skins (9 human tones, 5 machine finishes, 11
   creatures), own colour with a skin/metal/glossy finish, 8 gloves, 10 sleeves, size,
-  across/down position, sway, left-handed. `sfm.setHands`. *The weapon pictures are being
-  re-rendered so the skin pixels can take the colour; until then the hands keep their
-  built-in look.*
+  across/down position, sway, left-handed. `sfm.setHands`. All 28 weapons (174 pictures)
+  were re-rendered from the Blender models with realistic hands (fingers, nails,
+  knuckles, a sleeve cuff), each weapon held its own way, and the hand pixels take the
+  chosen colour in the game and in exports. 30 new reload pictures: pistol, shotgun,
+  rifle, SMG, rocket launcher, magnum, double barrel, grenade launcher (3 each), minigun,
+  sniper, plasma (2 each).
 - **Asset catalog:** `npm run catalog` writes docs/ASSET_CATALOG.md from
   docs/catalog/catalog.json: 3,119 entries with honest statuses (352 in the game, the rest
   planned, 23 blocked and why).
@@ -58,8 +61,9 @@ run. New: genres, build-level, ux-shell, ux-map, ux-library, api-errors, hands.
 
 ### Not done yet, or limits
 
-- The re-rendered hand pictures (skin colours on the weapons) and the music generator
-  are still being made.
+- The music generator is still being made.
+- Weak hand pictures: the two minigun reload frames look much alike; crossbow reload
+  fists are blocky at game size; the grenade launcher reload is subtle.
 - Hands are one look for all weapons; grips are part of each weapon's picture, so
   one- or two-handed holds and hiding one hand can't be switched.
 - Textures, Floors and Ceilings tabs were not merged (it would break saved layouts).

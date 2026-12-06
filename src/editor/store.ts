@@ -1194,8 +1194,11 @@ export class EditorStore {
     }
   }
 
-  /** Import a package file. Never overwrites an existing project without asking. */
-  async importPackage(file: Blob, fileName = 'file'): Promise<void> {
+  /**
+   * Import a package file. Never overwrites an existing project without asking. With `open`
+   * (an import from the home screen), the imported project opens straight away.
+   */
+  async importPackage(file: Blob, fileName = 'file', opts: { open?: boolean } = {}): Promise<void> {
     const db = this.requireDb();
     let pkg;
     try {
@@ -1212,6 +1215,7 @@ export class EditorStore {
       await db.save(project, this.thumbnailer?.(project));
       await this.refreshProjects();
       this.log('success', `Imported "${project.name}".`, true);
+      if (opts.open && !this.state.project) await this.openProject(project.id);
       if (pkg.repairs.length)
         this.openDialog({
           kind: 'notice',

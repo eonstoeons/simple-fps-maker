@@ -567,10 +567,23 @@ const api = {
       mapId = current;
       store.edit(
         'Build map',
-        (p) => ({ ...p, levels: p.levels.map((l) => (l.id === current ? { ...level, id: current, name: plan.name ?? old.name } : l)) }),
+        (p) => ({
+          ...p,
+          levels: p.levels.map((l) =>
+            l.id === current
+              ? {
+                  ...level,
+                  id: current,
+                  name: plan.name ?? old.name,
+                  // The ground floor keeps its id, so what changed reads as a changed floor, not a new one.
+                  floors: level.floors.map((f, i) => (i === 0 && old.floors[0] ? { ...f, id: old.floors[0].id, name: old.floors[0].name } : f)),
+                }
+              : l,
+          ),
+        }),
         current,
       );
-      // The floors are new: show the one with the start.
+      // The floors may be new: show the one with the start.
       store.reopenLevel(current);
     } else {
       store.edit('Build map', (p) => ({ ...p, levels: [...p.levels, level] }), level.id);

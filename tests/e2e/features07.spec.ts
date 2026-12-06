@@ -275,7 +275,8 @@ test('the Warlord shows a boss bar and fires rockets; any enemy can be made a bo
   await arena(page, 'Boss');
   const ids = await page.evaluate(() => {
     const sfm = window.sfm;
-    const boss = sfm.placeThing(20, 8, 'enemy_boss', { angle: 180 })!;
+    // Facing away, so it cannot spot the player in the moment before the test holds time.
+    const boss = sfm.placeThing(20, 8, 'enemy_boss', { angle: 0 })!;
     const demon = sfm.placeThing(20, 11, 'enemy_demon', { angle: 180 })!;
     sfm.setThingProps(demon, { boss: true, name: 'Big Red', hidden: true });
     return { boss, demon };

@@ -153,6 +153,10 @@ test('export a game for every system, play the web page on its own, and open the
     await page.getByTestId('import-input').setInputFiles(f);
     await page.getByTestId('import-copy').click();
     await expect(page.getByTestId('import-conflict-dialog')).toBeHidden();
+    // It opens; back to the list for the next one.
+    await expect(page.getByTestId('editor')).toBeVisible();
+    await page.locator('[data-tip="Open another project"]').click();
+    await expect(page.getByTestId('home')).toBeVisible();
   }
   // The last import may still be saving.
   await expect

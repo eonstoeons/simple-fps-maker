@@ -258,6 +258,24 @@ export const commands = {
     const level = store.level;
     if (!floor || !level) return false;
     const cell = cellAt(floor, pos.x, pos.y);
+    if (opts.hand && isWallThing(type) && cell?.kind === 'wall') {
+      // A switch, sign or computer clicked onto the wall itself: it goes on the floor in front of that
+      // wall (on the side clicked, when both sides are open), facing it.
+      const dirs = [
+        [270, 0, -1],
+        [0, 1, 0],
+        [90, 0, 1],
+        [180, -1, 0],
+      ] as const;
+      const first = Math.max(
+        0,
+        dirs.findIndex(([a]) => a === opts.toward),
+      );
+      for (const [a, dx, dy] of [...dirs.slice(first), ...dirs.slice(0, first)]) {
+        const n = { x: pos.x + dx, y: pos.y + dy };
+        if (!placeRefusal(cellAt(floor, n.x, n.y))) return commands.placeThing(n, type, { ...opts, toward: (a + 180) % 360 });
+      }
+    }
     const refusal = placeRefusal(cell);
     if (refusal) {
       tell(opts, refusal);

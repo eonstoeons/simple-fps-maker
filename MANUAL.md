@@ -46,7 +46,7 @@ Simple FPS Maker is one file: **Simple FPS Maker.html**. Double-click it and it 
 - **New project** makes a project from a template.
 - **Start from a game, ready to play:** one click on Horror, Classic, Military, Sci-fi, Fantasy or Survival makes a small finished game in that style (see [A new project](#a-new-project)). Press **Play** to try it, then change anything.
 - **Make it with AI (optional)** explains how an AI assistant that can drive a web browser (Claude Code, Codex and the like) can build with you through the same commands as the editor, with a prompt to copy. The app itself never calls an AI and never sends your work anywhere. Each change an assistant makes is listed in the **Activity** panel in plain words ("AI: two rooms: 140 cells and 1 object on Map 1"), with a **Show** button, and one **Ctrl+Z** undoes all of it.
-- **Import project** opens a backup file (`.sfm`), or any game exported from Simple FPS Maker (`.html`, `.exe`, `.sh`, the Mac or Android `.zip`) as a project you can edit.
+- **Import project** opens a backup file (`.sfm`), or any game exported from Simple FPS Maker (`.html`, `.exe`, `.sh`, the Mac or Android `.zip`) as a project you can edit. It opens straight away.
 - Each project card can be opened, backed up or deleted.
 
 ### A new project
@@ -148,7 +148,7 @@ With nothing selected, the right panel sets the map's **sky** (Sunny, Cloudy, Du
 
 ![The Textures tab](docs/manual/images/textures.jpg)
 
-- **Textures, Floors, Ceilings:** click a texture to paint with it, or drag it onto a room to repaint all its walls, its floor or its ceiling. Right-click to make it a favourite, put it in a collection, or make an adjusted copy (colour, brightness, size).
+- **Textures, Floors, Ceilings:** click a texture to paint with it, or drag it onto a room to repaint all its walls, its floor or its ceiling. Right-click to make it a favourite, put it in a collection, or make an adjusted copy (colour, brightness, size). Rest the pointer on any picture in the library for a big preview (a texture shows four times, so you see how it repeats).
 - **Theme packs:** the buttons under the search box show only one kind of place: Classic, Industrial, Military, Sci-fi, Horror, Urban, Nature and so on. **All** shows everything again. The same buttons are on the Decorations tab.
 - **Search** finds things by name or by kind: "metal", "hospital", "scifi", "wood". Type several words in any order and it shows what matches **all** of them ("dark metal door", "red brick"). Plurals and common other words work too ("crates", "keycard", "castle", "monster"). If nothing has every word, it shows the closest matches and says so. The Enemies, Weapons, Objects, Power-ups and Story tabs have a search box as well; weapons can be found by kind ("melee", "bow") or by their ammo.
 - **Recently used:** the last textures and decorations you picked sit in a row at the top, so you can go back to them in one click.
@@ -201,7 +201,7 @@ Dropping a floor or ceiling texture on the map paints just the room under the po
   - *Guns and close combat:* Knife, Fire axe, Pistol, Magnum revolver, Shotgun, Double-barrel shotgun, Assault rifle, Submachine gun, Minigun, Rocket launcher, Grenade launcher (grenades bounce and go off after two seconds, or at once when they hit an enemy), Sniper rifle and Plasma rifle.
   - *Bows:* Shortbow, Longbow, Recurve, Compound, Hunting, Fantasy and Improvised bow.
   - *Crossbows:* Crossbow, Heavy, Repeating, Compact, Medieval, Hunting, Fantasy and Improvised crossbow. See [Bows and crossbows](#bows-and-crossbows).
-- **Objects:** health (vial 10, health pack 25, medkit 50), armour (helmet +25, armour 100), ammunition for every weapon (bullets, shells, rockets, heavy rounds, grenades, energy cells, arrows, bolts), a flashlight **battery**, keys, switches and buttons, the **exit**, **exploding barrels**, **teleporters** and **teleport destinations**, and two wall stations: a **recharge station** (fills the flashlight battery while the player stands at it) and a **health station** (heals the player; it holds 100 health in all). Switches, buttons and stations go beside a wall; select a switch and pick the doors and lifts it works.
+- **Objects:** health (vial 10, health pack 25, medkit 50), armour (helmet +25, armour 100), ammunition for every weapon (bullets, shells, rockets, heavy rounds, grenades, energy cells, arrows, bolts), a flashlight **battery**, keys, switches and buttons, the **exit**, **exploding barrels**, **teleporters** and **teleport destinations**, and two wall stations: a **recharge station** (fills the flashlight battery while the player stands at it) and a **health station** (heals the player; it holds 100 health in all). Switches, buttons and stations go beside a wall (click the wall itself and they go on the floor in front of it, facing it); select a switch and pick the doors and lifts it works.
 - **Decorations:** 56 props in theme packs. Lamps, emergency lights, work lights, light pillars, candelabras, braziers, reactor cores and searchlights **light up what is round them** in their own colour.
 - **Power-ups:** their own tab. See the next chapter.
 
@@ -649,7 +649,7 @@ Good to know:
 
 - **The game won't start:** look at Problems. A map needs a player start, and the start must have room to stand.
 - **"An area cannot be reached":** connect it with a corridor, a door or stairs. Windows don't count as connections, on purpose.
-- **A wall sign or wall computer won't place:** they go on open floor right beside a wall; the arrow in Properties shows which wall.
+- **A wall sign or wall computer won't place:** they go on open floor right beside a wall, or click the wall itself; the arrow in Properties shows which wall.
 - **A hidden enemy never appears:** make an event with **Show a hidden object** and pick it.
 - **A lift won't go up:** it needs room at the top: its ceiling must be at least 6 above its top height. Problems says so.
 - **A teleporter does nothing:** select it and choose a destination under **Sends to**.

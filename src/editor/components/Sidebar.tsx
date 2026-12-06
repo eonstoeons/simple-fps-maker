@@ -409,6 +409,8 @@ function TextureGrid({
             className={`tex-card${current === t.id ? ' on' : ''}${favs.has(t.id) ? ' fav' : ''}`}
             data-testid={slot === 'door' && !getTexture(t.id) ? `door-tex-${t.id}` : `tex-${t.id}`}
             data-tip={dragUse ? `${t.name}: click to paint, or drag onto the map` : t.name}
+            data-tip-pic={special(t.id) ? undefined : `tex:${t.id}`}
+            data-tip-side="right"
             draggable={!!dragUse}
             onDragStart={(e) => {
               if (!dragUse) return;
@@ -515,6 +517,8 @@ function ThingGrid({
       className={`thing-card${current === t.type && tool === 'thing' ? ' on' : ''}`}
       data-testid={`thing-${t.type}`}
       data-tip={`${t.name}: click, then click the map. Or drag it onto the map.`}
+      data-tip-pic={t.sprite ? `sprite:${t.sprite}` : undefined}
+      data-tip-side="right"
       draggable
       onDragStart={(e) => {
         e.dataTransfer.setData(TEXTURE_DRAG_TYPE, JSON.stringify({ use: 'thing', id: t.type }));
@@ -676,6 +680,8 @@ function DecorationsPanel() {
               className={`tex-card${on(d.id) ? ' on' : ''}${favs.has(d.id) ? ' fav' : ''}`}
               data-testid={`deco-${d.id}`}
               data-tip={`${d.name}${d.solid ? '' : ' (players walk through it)'}: click, then click the map`}
+              data-tip-pic={`sprite:${d.id}`}
+              data-tip-side="right"
               onClick={() => pick(d.id)}
               onContextMenu={(e) => {
                 e.preventDefault();
@@ -709,6 +715,8 @@ function DecorationsPanel() {
             className={`tex-card${tool === 'thing' && brush.thing === 'decoration' && brush.art === a.id ? ' on' : ''}`}
             data-testid={`deco-${a.id}`}
             data-tip={`${a.name}: click, then click the map`}
+            data-tip-pic={`art:${a.id}`}
+            data-tip-side="right"
             onClick={() => {
               store.setBrush({ thing: 'decoration', art: a.id });
               store.setTool('thing');

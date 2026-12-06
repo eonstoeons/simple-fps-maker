@@ -38,11 +38,23 @@ import { getActiveGame } from '../../player/active';
 import { store, useEditor, type PickResult } from '../store';
 import { Field, Segmented, Toggle } from './controls';
 import { Modal } from './Dialogs';
-import { CommitNumber, CommitText, DocumentPick, PickButton, PicturePick, PlainSelect, SequencePick, SoundPick, thingLabel } from './storyControls';
+import {
+  CommitNumber,
+  CommitText,
+  DialoguePick,
+  DocumentPick,
+  PickButton,
+  PicturePick,
+  PlainSelect,
+  SequencePick,
+  SoundPick,
+  thingLabel,
+} from './storyControls';
+import { flagName } from '../../project/dialogue';
 
 const close = () => store.closeDialog();
 
-function move<T>(list: T[], i: number, d: number): T[] {
+export function move<T>(list: T[], i: number, d: number): T[] {
   const j = i + d;
   if (j < 0 || j >= list.length) return list;
   const out = [...list];
@@ -50,7 +62,7 @@ function move<T>(list: T[], i: number, d: number): T[] {
   return out;
 }
 
-function ListButtons({
+export function ListButtons({
   i,
   n,
   onMove,
@@ -86,7 +98,7 @@ function ListButtons({
 }
 
 /** Show a player screen (a document or a story sequence) over the editor to try it. */
-function usePreview() {
+export function usePreview() {
   const [node, setNode] = useState<React.ReactNode>(null);
   const show = (render: (done: () => void) => React.ReactNode) => setNode(render(() => setNode(null)));
   const el = node ? createPortal(<div className="story-preview play-view">{node}</div>, document.body) : null;
@@ -384,7 +396,7 @@ export function SequenceDialog({ id }: { id: string }) {
 
 // ---------------------------------------------------------------- events
 
-function useThingName() {
+export function useThingName() {
   const level = useEditor((s) => s.project?.levels.find((l) => l.id === s.levelId));
   return (id: string | undefined): string => {
     if (!id) return 'Any';
@@ -402,7 +414,7 @@ function floorName(floorId: string): string {
 }
 
 /** The fields of one action (also cutscene steps that are actions). */
-function ActionFields({
+export function ActionFields({
   a,
   onChange,
   testPrefix,
@@ -513,6 +525,35 @@ function ActionFields({
       );
     case 'give':
       return <PlainSelect value={a.item} options={GIVE_ITEMS} testId={`${testPrefix}-give`} onChange={(v) => onChange({ ...a, item: v }, 'Choose item')} />;
+    case 'dialogue':
+      return (
+        <DialoguePick
+          value={a.id || null}
+          testId={`${testPrefix}-dialogue`}
+          none="Choose…"
+          onChange={(v) => onChange({ ...a, id: v ?? '' }, 'Choose dialogue')}
+        />
+      );
+    case 'flag':
+      return (
+        <span className="pick-row">
+          <Segmented<string>
+            value={a.on ? 'on' : 'off'}
+            options={[
+              { value: 'on', label: 'Turn on' },
+              { value: 'off', label: 'Turn off' },
+            ]}
+            onChange={(v) => onChange({ ...a, on: v === 'on' }, 'Change flag')}
+          />
+          <CommitText
+            value={a.flag}
+            maxLength={40}
+            placeholder="flag_name"
+            testId={`${testPrefix}-flag`}
+            onCommit={(v) => onChange({ ...a, flag: flagName(v) }, 'Change flag')}
+          />
+        </span>
+      );
     case 'end':
       return <span className="panel-note">The map ends as if the player reached the exit.</span>;
     default:
@@ -611,6 +652,18 @@ export function EventDialog({ id }: { id: string }) {
               testId="event-pick-door"
               onPick={(p) => setTrigger('Pick door', { door: { floor: p.floorId, x: p.x, y: p.y } })}
             />
+          </div>
+        )}
+        {need === 'flag' && (
+          <div className="pick-row">
+            <CommitText
+              value={t.flag ?? ''}
+              maxLength={40}
+              placeholder="flag_name"
+              testId="event-flag"
+              onCommit={(v) => setTrigger('Change flag', { flag: flagName(v) })}
+            />
+            <span className="panel-note tiny">Dialogue lines, choices and other events turn flags on.</span>
           </div>
         )}
         {need === 'seconds' && (

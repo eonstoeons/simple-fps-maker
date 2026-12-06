@@ -2596,6 +2596,17 @@
   "fx_splinter2": {
    "name": "Wood splinters 3",
    "kind": "effect"
+  },
+  "npc_person": {
+   "name": "Person",
+   "kind": "object",
+   "box": [
+    21,
+    11,
+    21,
+    53
+   ],
+   "units": 1
   }
  }
 }

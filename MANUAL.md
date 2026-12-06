@@ -28,6 +28,7 @@ All the pictures were taken from the app itself, with a small demo project calle
 18. [Keyboard shortcuts](#18-keyboard-shortcuts)
 19. [Tips and troubleshooting](#19-tips-and-troubleshooting)
 20. [Multiplayer (Advanced mode)](#20-multiplayer-advanced-mode)
+21. [Dialogue and narration](#21-dialogue-and-narration)
 
 ---
 
@@ -442,11 +443,13 @@ Events make things happen while the game is played: **when** something happens, 
 - a door opens;
 - an enemy is killed, or every enemy is dead;
 - the player picks something up, reads a document or takes an artifact;
-- a number of seconds have passed.
+- a number of seconds have passed;
+- the player reaches the exit (the map ends after the event's dialogue);
+- a flag is turned on (see [Dialogue and narration](#21-dialogue-and-narration)).
 
 **…do this** (as many as you like, in order):
 
-- show a message; show a story sequence; show a document; play a cutscene;
+- show a message; show a story sequence; show a document; play a cutscene; start a dialogue; turn a flag on or off;
 - open or close a door;
 - show a hidden object or enemy (it appears with a flash), or hide one;
 - play a sound; change the music; change how dark the map is;
@@ -700,3 +703,67 @@ In the game, hold **Tab** for the scores; **M** opens the map. After dying, pres
 - In co-op, cutscenes are skipped and the map's events run on the host's computer. Notes, computers and artifacts open for the player who uses them.
 - Everyone needs a game made with Simple FPS Maker 0.8 or newer.
 
+---
+
+## 21. Dialogue and narration
+
+Characters can talk: a box at the bottom of the screen with their name, an optional portrait, and the words typing out. They can be read aloud, and the player can answer. Make them in the **Story** tab under **Dialogues (all maps)** and **Speakers (all maps)**.
+
+![Dialogues in the Story tab](docs/manual/images/story-dialogues.jpg)
+
+### Speakers
+
+A speaker is someone who talks. **New speaker** opens their window:
+
+- **Name** and **Name colour**;
+- **Looks:** a **Dialogue box** with a **Portrait** (one of your own pictures), or a **Radio or intercom** with no face (a green screen with a signal meter);
+- **Voice:** read their lines aloud with the device's voice, and pick the **Device voice**, **Pitch** and **Speed**. **Gritty radio sound** adds radio static and clicks. **Hear the voice** tries it.
+
+**Add an intercom voice** makes a ready-made radio speaker in one click.
+
+![The speaker window](docs/manual/images/speaker-editor.jpg)
+
+> Voices come from the device, so they sound different on each computer or phone, and some devices have none. Then players still see the words. Browsers don't let the game change the device voice's sound, so the radio sound adds static and clicks around it; a line with its own recording gets a real radio filter.
+
+### Dialogues
+
+**New dialogue** opens its window. Each **line** has a speaker (or **Narrator**, with no name) and the words they say. Below a line:
+
+- **Choice** adds an answer for the player (up to 6). Pick where each one **goes to**: another line, or the end.
+- **then** says what comes after a line without choices: the next line, the end, or any line.
+- **Spoken** reads the line aloud (turn it off for a line that is only text).
+- **More…** has the rest: a **Recording** to play instead of the device voice, **Only said if** (a condition), **Sets flags**, and **Also does** (any event action: open a door, play a sound…).
+
+Drag a line by its handle, or use the arrows, to move it. **Play it** plays the dialogue right there, as players will see it.
+
+![The dialogue window](docs/manual/images/dialogue-editor.jpg)
+
+**While it plays:** **The game waits** (players read at their own pace and press Space, Enter, E or click to go on) or **Over the action** (lines go on by themselves while the game carries on; it still waits for answers). **Players can skip it** lets Esc skip the rest.
+
+### Flags and conditions
+
+A **flag** is a named switch for the whole game, such as `door_open` or `met_vance`. Lines and choices turn flags on or off; events can too (**Turn a flag on or off**). Flags carry on to the next map and are kept in quick saves.
+
+Lines and choices can depend on a condition. A line whose condition isn't met is passed over, and a choice whose condition isn't met isn't shown:
+
+- a flag is on, or a flag is off;
+- the player has a key;
+- an enemy is dead (pick it on the map).
+
+An event can start when a flag turns on: for example, answering "Open it" turns on `door_open`, and an event **When a flag is turned on** opens the door.
+
+### Starting a dialogue
+
+- From an **event**: **Start a dialogue** (walking into an area, picking something up, killing an enemy, the start or end of the map…);
+- from a **cutscene**: a **Start a dialogue** step. The cutscene waits for it;
+- from a **Person to talk to** (Story objects): the player presses E (or taps Use) next to them. Pick what they **Say**, their **Name** and their **Looks** (the built-in person in one of 8 colours, or one of your own sprites). They turn to face the player.
+
+![The intercom in the game](docs/manual/images/game-dialogue.jpg)
+
+![A person to talk to](docs/manual/images/game-person.jpg)
+
+### For players
+
+In the game, press 1 to 6 or click to answer, or move with W and S (or the arrow keys) and press Space. The pause menu has **Subtitles** (on at first), **Text size** and **Text speed**. With subtitles off, a spoken line shows who is talking, not the words.
+
+Scripts and AI helpers can write whole scenes: see [docs/SFM_API.md](docs/SFM_API.md).

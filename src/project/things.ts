@@ -417,6 +417,14 @@ export const THINGS: readonly ThingInfo[] = [
   },
   { type: 'computer', name: 'Computer console', tab: 'story', sprite: 'terminal_console', hint: 'A standing computer. Using it shows one of your documents.' },
   {
+    type: 'npc',
+    name: 'Person to talk to',
+    tab: 'story',
+    sprite: 'npc_person',
+    facing: true,
+    hint: 'Someone standing in the map. The player talks to them with the use key (E): pick the dialogue they say.',
+  },
+  {
     type: 'artifact',
     name: 'Artifact',
     tab: 'story',

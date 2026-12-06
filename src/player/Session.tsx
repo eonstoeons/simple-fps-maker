@@ -38,13 +38,15 @@ import { Game, type Hud, type LevelStats, type PlayerCarry, type QuickSave } fro
 import type { MatchSetup, MatchStatus } from '../runtime/match';
 import { KillFeed, MatchOver, MatchStrip, RespawnNote, Scoreboard } from './MatchHud';
 import type { CutsceneView } from '../runtime/storyRunner';
+import type { DialogueView } from '../runtime/talk';
 import { WEAPONS } from '../runtime/weapons';
 import { setActiveGame, getActiveGame } from './active';
 import { ArtifactView } from './ArtifactView';
 import { Automap } from './Automap';
 import type { GameBundle } from './bundle';
+import { DialogueBox } from './DialogueBox';
 import { DocumentReader } from './DocumentReader';
-import { BobOption, KeyboardOptions, PadOptions, PresetOptions, SoundOptions, TouchOptions } from './Options';
+import { BobOption, KeyboardOptions, PadOptions, PresetOptions, SoundOptions, TextOptions, TouchOptions } from './Options';
 import { Gamepads } from './gamepad';
 import { coarsePointer, prefs, setPrefs, usePrefs, type ControlScheme } from './prefs';
 import { SequencePlayer } from './SequencePlayer';
@@ -193,6 +195,9 @@ export function Session(props: SessionProps) {
   /** Story screens and documents that wait for the current one to close. */
   const queue = useRef<Overlay[]>([]);
   const [cutscene, setCutscene] = useState<CutsceneView | null>(null);
+  /** The dialogue line on screen. */
+  const [talk, setTalk] = useState<DialogueView | null>(null);
+  const talkHolds = !!talk?.holds;
   const [journalOpen, setJournalOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   /** A game controller, once one is connected (its name). */
@@ -209,7 +214,7 @@ export function Session(props: SessionProps) {
 
   const held = overlay !== null && overlay.kind !== 'layout';
   const heldRef = useRef(held);
-  heldRef.current = held || cutscene !== null;
+  heldRef.current = held || cutscene !== null || talkHolds;
   // The game waits while a story screen, document or artifact is open.
   useEffect(() => {
     const g = gameRef.current;
@@ -395,6 +400,19 @@ export function Session(props: SessionProps) {
         g.onInspect = (thing, info) => show({ kind: 'artifact', thing, info });
         g.onStory = (id) => {
           if (story.sequences.some((q) => q.id === id)) show({ kind: 'sequence', id });
+        };
+        let talkHeld = false;
+        g.onDialogue = (v) => {
+          setTalk(v);
+          if (v?.holds) {
+            // The player may click a choice: let go of the mouse (not taken for Esc, a pause).
+            heldRef.current = true;
+            talkHeld = true;
+            if (document.pointerLockElement) document.exitPointerLock();
+          } else if (talkHeld) {
+            talkHeld = false;
+            relockRef.current();
+          }
         };
         g.onCutscene = (v) => {
           setCutscene(v);
@@ -643,7 +661,7 @@ export function Session(props: SessionProps) {
   }, [touch, scheme, props.journal.length]);
 
   const lockMouse = () => {
-    if (touch || paused || done || held || cutscene) return;
+    if (touch || paused || done || held || cutscene || talkHolds) return;
     setHint(false);
     const c = canvasRef.current;
     if (c && document.pointerLockElement !== c) void Promise.resolve(c.requestPointerLock()).catch(() => {});
@@ -655,6 +673,9 @@ export function Session(props: SessionProps) {
     if (c && !pausedRef.current && !gameRef.current?.finished && document.pointerLockElement !== c)
       void Promise.resolve(c.requestPointerLock()).catch(() => {});
   };
+
+  const relockRef = useRef(relock);
+  relockRef.current = relock;
 
   const setRain = (on: boolean) => {
     setRainState(on);
@@ -1010,6 +1031,7 @@ export function Session(props: SessionProps) {
                     <span className="play-switch" aria-hidden />
                   </label>
                   <SoundOptions hasMusic={hasMusic} />
+                  <TextOptions />
                   <BobOption />
                   <TouchOptions touch={touch} onTouch={setTouch} canChange={canChangeTouch} onLayout={() => setOverlayNow({ kind: 'layout' })} />
                   <KeyboardOptions allowJump={allowJump} />
@@ -1083,6 +1105,16 @@ export function Session(props: SessionProps) {
             </button>
           )}
         </div>
+      )}
+      {talk && status === 'ready' && !done && (
+        <DialogueBox
+          view={talk}
+          bundle={bundle}
+          active={!paused && !held}
+          onNext={() => gameRef.current?.talk.next()}
+          onChoose={(i) => gameRef.current?.talk.choose(i)}
+          onSkip={() => gameRef.current?.talk.skip()}
+        />
       )}
       {overlay && (overlay.kind === 'intro' || overlay.kind === 'outro' || overlay.kind === 'sequence') && seqOf(overlay.id) && (
         <SequencePlayer

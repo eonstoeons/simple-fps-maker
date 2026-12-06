@@ -9,11 +9,14 @@
  * - Cutscenes (per map): a short list of steps (move the camera, wait, fade,
  *   text, open doors, show objects…) that plays in the game itself.
  * - Events (per map): "when this happens, do these things".
+ * - Speakers and dialogues (dialogue.ts): lines said in a box during play,
+ *   with choices, conditions and flags.
  *
  * Signs and artifacts are placed objects; their settings live in the object's
  * props (see SIGN_* and ARTIFACT_* below). Everything is plain JSON.
  */
 import type { SoundId } from './media';
+import { flagName, normalizeDialogues, type Dialogue, type Speaker } from './dialogue';
 import { makeId } from './ids';
 import type { KeyColor } from './types';
 
@@ -125,7 +128,7 @@ export interface Area {
   h: number;
 }
 
-export type TriggerKind = 'start' | 'enter' | 'use' | 'door' | 'kill' | 'all_killed' | 'pickup' | 'read' | 'artifact' | 'time';
+export type TriggerKind = 'start' | 'enter' | 'use' | 'door' | 'kill' | 'all_killed' | 'pickup' | 'read' | 'artifact' | 'time' | 'finish' | 'flag';
 
 export interface Trigger {
   kind: TriggerKind;
@@ -137,6 +140,8 @@ export interface Trigger {
   door?: { floor: string; x: number; y: number };
   /** time: seconds after the map starts. */
   seconds?: number;
+  /** flag: the flag that was turned on. */
+  flag?: string;
 }
 
 /** What the "give" action can hand the player. */
@@ -186,6 +191,10 @@ export type EventAction =
   /** The darkest the map gets, 0 to 100 (its Darkness setting). */
   | { do: 'light'; level: number }
   | { do: 'give'; item: GiveItem }
+  /** Start a dialogue (in a cutscene, the cutscene waits for it). */
+  | { do: 'dialogue'; id: string }
+  /** Turn a flag on or off (dialogues and events can check flags). */
+  | { do: 'flag'; flag: string; on: boolean }
   | { do: 'end' };
 
 export type ActionKind = EventAction['do'];
@@ -229,10 +238,12 @@ export interface LevelStory {
   cutscenes: Cutscene[];
 }
 
-/** The project's story library: sequences and documents can be used on any map. */
+/** The project's story library: sequences, documents, speakers and dialogues can be used on any map. */
 export interface Story {
   sequences: StorySequence[];
   documents: StoryDocument[];
+  speakers: Speaker[];
+  dialogues: Dialogue[];
 }
 
 // ---------------------------------------------------------------- signs and artifacts (object props)
@@ -357,7 +368,7 @@ export function artifactInfo(props: Record<string, string | number | boolean>): 
 // ---------------------------------------------------------------- defaults
 
 export function emptyStory(): Story {
-  return { sequences: [], documents: [] };
+  return { sequences: [], documents: [], speakers: [], dialogues: [] };
 }
 
 export function emptyLevelStory(): LevelStory {
@@ -408,7 +419,7 @@ export function newCutscene(name: string): Cutscene {
 
 // ---------------------------------------------------------------- descriptions for the editor
 
-export const TRIGGERS: readonly { id: TriggerKind; name: string; needs?: 'area' | 'thing' | 'door' | 'seconds' }[] = [
+export const TRIGGERS: readonly { id: TriggerKind; name: string; needs?: 'area' | 'thing' | 'door' | 'seconds' | 'flag' }[] = [
   { id: 'start', name: 'The map starts' },
   { id: 'enter', name: 'The player walks into an area', needs: 'area' },
   { id: 'use', name: 'The player uses an object (switch, button, computer…)', needs: 'thing' },
@@ -419,10 +430,13 @@ export const TRIGGERS: readonly { id: TriggerKind; name: string; needs?: 'area' 
   { id: 'read', name: 'A document or computer is read', needs: 'thing' },
   { id: 'artifact', name: 'An artifact is collected', needs: 'thing' },
   { id: 'time', name: 'Some seconds after the map starts', needs: 'seconds' },
+  { id: 'finish', name: 'The player reaches the exit (before the map ends)' },
+  { id: 'flag', name: 'A flag is turned on (by a dialogue or an event)', needs: 'flag' },
 ];
 
 export const ACTIONS: readonly { id: ActionKind; name: string }[] = [
   { id: 'message', name: 'Show a message' },
+  { id: 'dialogue', name: 'Start a dialogue' },
   { id: 'sequence', name: 'Play a story sequence' },
   { id: 'cutscene', name: 'Play a cutscene' },
   { id: 'document', name: 'Show a document' },
@@ -433,6 +447,7 @@ export const ACTIONS: readonly { id: ActionKind; name: string }[] = [
   { id: 'music', name: 'Change the music' },
   { id: 'light', name: 'Change the darkness' },
   { id: 'give', name: 'Give the player an item' },
+  { id: 'flag', name: 'Turn a flag on or off' },
   { id: 'end', name: 'Finish the map' },
 ];
 
@@ -477,6 +492,10 @@ export function blankStep(kind: StepKind): CutsceneStep {
       return { do: 'light', level: 10 };
     case 'give':
       return { do: 'give', item: 'health' };
+    case 'dialogue':
+      return { do: 'dialogue', id: '' };
+    case 'flag':
+      return { do: 'flag', flag: '', on: true };
     case 'end':
       return { do: 'end' };
   }
@@ -566,7 +585,8 @@ export function normalizeStory(raw: unknown, asset: AssetCheck): Story {
   const used = new Set<string>();
   const sequences = (Array.isArray(r.sequences) ? r.sequences : []).map((s) => normSequence(s, used, asset)).filter((s): s is StorySequence => !!s);
   const documents = (Array.isArray(r.documents) ? r.documents : []).map((d) => normDocument(d, used, asset)).filter((d): d is StoryDocument => !!d);
-  return { sequences, documents };
+  const { speakers, dialogues } = normalizeDialogues(r.speakers, r.dialogues, used, asset, (a) => normStep(a, false, asset) as EventAction | null);
+  return { sequences, documents, speakers, dialogues };
 }
 
 const TRIGGER_KINDS = TRIGGERS.map((t) => t.id);
@@ -593,6 +613,7 @@ function normTrigger(raw: unknown): Trigger {
   if (kind === 'door' && isObj(r.door) && typeof r.door.floor === 'string')
     t.door = { floor: r.door.floor, x: Math.round(num(r.door.x, 0, 255, 0)), y: Math.round(num(r.door.y, 0, 255, 0)) };
   if (kind === 'time') t.seconds = num(r.seconds, 0, 3600, 5);
+  if (kind === 'flag') t.flag = flagName(text(r.flag, 80));
   return t;
 }
 
@@ -643,6 +664,10 @@ export function normStep(raw: unknown, allowSteps: boolean, asset: AssetCheck): 
       return { do: 'light', level: Math.round(num(raw.level, 0, 100, 10)) };
     case 'give':
       return { do: 'give', item: GIVE_ITEMS.some((g) => g.id === raw.item) ? (raw.item as GiveItem) : 'health' };
+    case 'dialogue':
+      return { do: 'dialogue', id: text(raw.id, 80) };
+    case 'flag':
+      return { do: 'flag', flag: flagName(text(raw.flag, 80)), on: raw.on !== false };
     case 'end':
       return { do: 'end' };
   }
@@ -686,11 +711,33 @@ export function dropMissingStoryRefs(ls: LevelStory, story: Story): void {
   const seqs = new Set(story.sequences.map((s) => s.id));
   const docs = new Set(story.documents.map((d) => d.id));
   const cuts = new Set(ls.cutscenes.map((c) => c.id));
+  const talks = new Set(story.dialogues.map((d) => d.id));
   if (ls.intro && !seqs.has(ls.intro)) ls.intro = null;
   if (ls.outro && !seqs.has(ls.outro)) ls.outro = null;
-  const keep = (a: CutsceneStep) => (a.do === 'sequence' ? seqs.has(a.id) : a.do === 'document' ? docs.has(a.id) : a.do === 'cutscene' ? cuts.has(a.id) : true);
+  const keep = (a: CutsceneStep) =>
+    a.do === 'sequence'
+      ? seqs.has(a.id)
+      : a.do === 'document'
+        ? docs.has(a.id)
+        : a.do === 'cutscene'
+          ? cuts.has(a.id)
+          : a.do === 'dialogue'
+            ? talks.has(a.id)
+            : true;
   for (const e of ls.events) e.actions = e.actions.filter(keep);
   for (const c of ls.cutscenes) c.steps = c.steps.filter(keep);
+}
+
+/** References in dialogue lines (sequences, documents, other dialogues) that point at nothing: cleared. Cutscenes cannot be started from a line. */
+export function dropMissingDialogueRefs(story: Story): void {
+  const seqs = new Set(story.sequences.map((s) => s.id));
+  const docs = new Set(story.documents.map((d) => d.id));
+  const talks = new Set(story.dialogues.map((d) => d.id));
+  for (const d of story.dialogues)
+    for (const l of d.lines)
+      l.actions = l.actions.filter((a) =>
+        a.do === 'sequence' ? seqs.has(a.id) : a.do === 'document' ? docs.has(a.id) : a.do === 'dialogue' ? talks.has(a.id) : a.do !== 'cutscene',
+      );
 }
 
 /** A sound id an action refers to, if it is one of the game's own: "game:pistol" → "pistol". */

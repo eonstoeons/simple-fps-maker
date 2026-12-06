@@ -26,6 +26,10 @@ export interface StoryHost {
   eyeAt(floor: number, x: number, y: number): number;
   /** Start an enemy walking somewhere (cutscene "walk"). */
   walk(thing: string, x: number, y: number): void;
+  /** Is a dialogue being said (a cutscene's dialogue step waits for it)? */
+  talking(): boolean;
+  /** Stop the dialogues (a cutscene was skipped). */
+  stopTalk(): void;
 }
 
 export interface Cam {
@@ -118,11 +122,16 @@ export class StoryRunner {
   }
 
   /** Something happened in the game. */
-  notify(kind: Exclude<TriggerKind, 'start' | 'enter' | 'all_killed' | 'time'>, ref: { thing?: string; door?: { floor: string; x: number; y: number } }): void {
+  notify(
+    kind: Exclude<TriggerKind, 'start' | 'enter' | 'all_killed' | 'time'>,
+    ref: { thing?: string; door?: { floor: string; x: number; y: number }; flag?: string },
+  ): void {
     for (const e of this.events) {
       const t = e.trigger;
       if (t.kind !== kind) continue;
-      if (kind === 'door') {
+      if (kind === 'flag') {
+        if (!t.flag || t.flag !== ref.flag) continue;
+      } else if (kind === 'door') {
         if (!t.door || !ref.door || t.door.floor !== ref.door.floor || t.door.x !== ref.door.x || t.door.y !== ref.door.y) continue;
       } else if (t.thing && t.thing !== ref.thing) continue;
       this.fire(e);
@@ -243,6 +252,13 @@ export class StoryRunner {
         r.caption = s.text;
         return;
       }
+      if (s.do === 'dialogue') {
+        // The cutscene waits until the dialogue is over.
+        this.host.act(s);
+        if (this.host.talking()) return;
+        r.i++;
+        continue;
+      }
       if (s.do === 'walk') this.host.walk(s.thing, s.x, s.y);
       else if (s.do === 'cutscene') this.queue.push(s);
       else this.host.act(s as EventAction);
@@ -273,6 +289,7 @@ export class StoryRunner {
       r.fade = lerp(r.fadeFrom, s.out ? 1 : 0, Math.min(1, r.t / s.seconds));
       done = r.t >= s.seconds;
     } else if (s.do === 'wait') done = r.t >= s.seconds;
+    else if (s.do === 'dialogue') done = !this.host.talking();
     else if (s.do === 'text') {
       done = r.t >= s.seconds;
       if (done) r.caption = null;
@@ -287,9 +304,10 @@ export class StoryRunner {
   skip(): void {
     const r = this.running;
     if (!r || !r.scene.skippable) return;
+    if (r.scene.steps[r.i]?.do === 'dialogue') this.host.stopTalk();
     for (let i = r.i; i < r.scene.steps.length; i++) {
       const s = r.scene.steps[i];
-      if (s.do === 'camera' || s.do === 'wait' || s.do === 'fade' || s.do === 'text') continue;
+      if (s.do === 'camera' || s.do === 'wait' || s.do === 'fade' || s.do === 'text' || s.do === 'dialogue') continue;
       if (s.do === 'walk') this.host.walk(s.thing, s.x, s.y);
       else if (s.do === 'cutscene') continue;
       else this.host.act(s as EventAction);

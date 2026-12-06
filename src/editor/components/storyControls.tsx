@@ -206,6 +206,22 @@ export function DocumentPick({
   return <Select value={value} options={docs.map((d) => ({ id: d.id, name: d.name }))} onChange={onChange} testId={testId} none={none} />;
 }
 
+/** One of the project's dialogues. */
+export function DialoguePick({
+  value,
+  onChange,
+  testId,
+  none = 'None',
+}: {
+  value: string | null;
+  onChange: (v: string | null) => void;
+  testId?: string;
+  none?: string;
+}) {
+  const list = useEditor((s) => s.project?.story.dialogues);
+  return <Select value={value} options={(list ?? []).map((d) => ({ id: d.id, name: d.name }))} onChange={onChange} testId={testId} none={none} />;
+}
+
 export function PlainSelect<T extends string>({
   value,
   options,

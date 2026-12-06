@@ -26,7 +26,7 @@ describe('story data', () => {
     const p = project();
     const seq = { ...newSequence('Opening'), slides: [newSlide({ title: 'Hello', text: 'World' })] };
     const doc = { ...newDocument('Diary', 'diary'), title: 'Day 1' };
-    p.story = { sequences: [seq], documents: [doc] };
+    p.story = { sequences: [seq], documents: [doc], speakers: [], dialogues: [] };
     const cut = { ...newCutscene('Look'), steps: [{ do: 'wait' as const, seconds: 2 }] };
     const ev = {
       ...newEvent('Start', 'start'),
@@ -198,6 +198,8 @@ describe('story runner', () => {
       camera: () => cam,
       eyeAt: () => 5,
       walk: () => {},
+      talking: () => false,
+      stopTalk: () => {},
     };
   }
 
@@ -241,5 +243,45 @@ describe('story runner', () => {
     r.skip();
     expect(r.cutscene).toBeNull();
     expect(acted).toEqual([{ do: 'message', text: 'after' }]);
+  });
+
+  it('waits for a dialogue in a cutscene, and runs flag and finish events', () => {
+    const acted: EventAction[] = [];
+    let talking = false;
+    let stopped = 0;
+    const h = { ...host({ x: 1, y: 1 }, acted), talking: () => talking, stopTalk: () => stopped++ };
+    h.act = (a) => {
+      acted.push(a);
+      if (a.do === 'dialogue') talking = true;
+    };
+    const cut = {
+      ...newCutscene('c'),
+      steps: [
+        { do: 'dialogue' as const, id: 'dlg_1' },
+        { do: 'message' as const, text: 'after' },
+      ],
+    };
+    const events = [
+      { ...newEvent('f', 'flag'), trigger: { kind: 'flag' as const, flag: 'door_open' }, actions: [{ do: 'message' as const, text: 'flag' }] },
+      { ...newEvent('x', 'finish'), actions: [{ do: 'message' as const, text: 'finish' }] },
+    ];
+    const r = new StoryRunner(h, events, [cut]);
+    r.start();
+    r.playById(cut.id);
+    r.tickCutscene(5);
+    expect(r.cutscene).not.toBeNull(); // still talking
+    talking = false;
+    r.tickCutscene(0.1);
+    r.tickCutscene(0.1);
+    expect(r.cutscene).toBeNull();
+    r.notify('flag', { flag: 'other' });
+    r.notify('flag', { flag: 'door_open' });
+    r.notify('finish', {});
+    expect(acted.map((a) => (a.do === 'message' ? a.text : a.do))).toEqual(['dialogue', 'after', 'flag', 'finish']);
+    // Skipping a cutscene stops its dialogue.
+    r.playById(cut.id);
+    expect(talking).toBe(true);
+    r.skip();
+    expect(stopped).toBe(1);
   });
 });

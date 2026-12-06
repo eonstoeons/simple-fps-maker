@@ -5589,13 +5589,38 @@ body.sfm-player {
 }
 
 /* The flashlight (0.9): its state and battery next to health and armor, and its phone button. */
-.play-stat.torch { gap: 6px; color: #9aa3ad; }
-.play-stat.torch.on { color: #ffe9a8; }
-.play-stat.torch.low .play-battery > span { background: #e0533f; }
-.play-battery { display: inline-block; width: 46px; height: 8px; border-radius: 3px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
-.play-battery > span { display: block; height: 100%; background: #ffd36a; transition: width 0.25s linear; }
-.play-battery.charging > span { background: #6ad2ff; }
-.touch-btn.light.on { background: rgba(255, 220, 120, 0.42); color: #fff6d0; box-shadow: 0 0 14px rgba(255, 220, 120, 0.55); }
+.play-stat.torch {
+  gap: 6px;
+  color: #9aa3ad;
+}
+.play-stat.torch.on {
+  color: #ffe9a8;
+}
+.play-stat.torch.low .play-battery > span {
+  background: #e0533f;
+}
+.play-battery {
+  display: inline-block;
+  width: 46px;
+  height: 8px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+}
+.play-battery > span {
+  display: block;
+  height: 100%;
+  background: #ffd36a;
+  transition: width 0.25s linear;
+}
+.play-battery.charging > span {
+  background: #6ad2ff;
+}
+.touch-btn.light.on {
+  background: rgba(255, 220, 120, 0.42);
+  color: #fff6d0;
+  box-shadow: 0 0 14px rgba(255, 220, 120, 0.55);
+}
 
 /* Weapons tab: groups, and the arrow and bolt settings of bows and crossbows. */
 .gs-table tr.gs-group th {
@@ -5897,8 +5922,7 @@ body.sfm-player {
   border-radius: 6px;
   background:
     radial-gradient(ellipse at 50% 40%, rgba(242, 163, 58, 0.06), transparent 70%),
-    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.015) 0 6px, transparent 6px 12px),
-    var(--bg-0);
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.015) 0 6px, transparent 6px 12px), var(--bg-0);
   border: 1px solid var(--line);
 }
 .st-canvas.tool-select {
@@ -6252,4 +6276,350 @@ body.sfm-player {
   .st-kinds {
     grid-template-columns: 1fr;
   }
+}
+
+/* ================================================================ player: dialogue */
+.dlg {
+  --dlg-ink: #f2ecdf;
+  --dlg-size: 18px;
+  position: absolute;
+  left: 50%;
+  bottom: 96px;
+  z-index: 5;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: min(880px, calc(100% - 28px));
+  padding: 14px 16px 12px;
+  border: 2px solid #5a5247;
+  border-radius: 3px;
+  outline: 1px solid rgba(0, 0, 0, 0.75);
+  outline-offset: -5px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), transparent 38%), rgba(12, 11, 10, 0.88);
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 1px rgba(255, 220, 160, 0.06);
+  color: var(--dlg-ink);
+  animation: dlg-in 0.16s ease-out;
+}
+.in-cutscene .dlg {
+  bottom: calc(11vh + 14px);
+}
+.dlg.holds {
+  cursor: pointer;
+}
+.dlg.over {
+  pointer-events: none;
+  background: rgba(10, 9, 8, 0.72);
+}
+.dlg.size-small {
+  --dlg-size: 15px;
+}
+.dlg.size-large {
+  --dlg-size: 23px;
+}
+@keyframes dlg-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+.dlg-portrait {
+  flex: none;
+  width: 88px;
+  height: 88px;
+  object-fit: contain;
+  border: 2px solid #3d372f;
+  background: radial-gradient(circle at 50% 35%, #3a342b, #161411);
+}
+.dlg-portrait.pixel {
+  image-rendering: pixelated;
+}
+.dlg-body {
+  flex: 1;
+  min-width: 0;
+}
+.dlg-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  font: 800 calc(var(--dlg-size) * 0.95) / 1.1 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 0 #000;
+}
+.dlg-speaking {
+  opacity: 0.75;
+  animation: dlg-pulse 0.9s ease-in-out infinite;
+}
+@keyframes dlg-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+.dlg-text {
+  margin: 0;
+  min-height: calc(var(--dlg-size) * 1.5);
+  font: 500 var(--dlg-size) / 1.5 var(--ui);
+  white-space: pre-wrap;
+  text-shadow: 0 1px 2px #000;
+}
+.dlg-text.hidden {
+  opacity: 0.5;
+}
+.dlg-caret {
+  display: inline-block;
+  width: 0.5em;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.12em;
+  background: currentColor;
+  opacity: 0.7;
+  animation: dlg-pulse 0.6s steps(2) infinite;
+}
+.dlg-choices {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.dlg-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.04);
+  font: 600 calc(var(--dlg-size) * 0.92) / 1.35 var(--ui);
+  text-align: left;
+  color: var(--dlg-ink);
+  cursor: pointer;
+}
+.dlg-choice kbd {
+  flex: none;
+  min-width: 1.6em;
+  padding: 1px 4px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 2px;
+  font: 700 0.8em var(--mono);
+  text-align: center;
+}
+.dlg-choice.on {
+  border-color: var(--accent);
+  background: rgba(242, 163, 58, 0.16);
+  color: #fff;
+}
+.dlg-choice.on kbd {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.dlg-controls {
+  display: flex;
+  flex-direction: column;
+  align-self: flex-end;
+  gap: 6px;
+}
+.dlg-controls .story-btn {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+/* An intercom or radio: green phosphor, scan lines, a signal meter, no face. */
+.dlg.radio {
+  --dlg-ink: #b9ffc8;
+  border-color: #2f5a3a;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.28) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 30% 0%, rgba(90, 255, 140, 0.1), transparent 60%), rgba(4, 12, 7, 0.9);
+  font-family: var(--mono);
+}
+.dlg.radio .dlg-text {
+  font-family: var(--mono);
+  font-size: calc(var(--dlg-size) * 0.92);
+  text-shadow: 0 0 6px rgba(120, 255, 160, 0.45);
+}
+.dlg.radio .dlg-name {
+  color: #e8ffe8 !important;
+  text-shadow: 0 0 8px rgba(120, 255, 160, 0.5);
+}
+.dlg-channel {
+  padding: 1px 6px;
+  border: 1px solid #3f8a53;
+  border-radius: 2px;
+  font: 700 0.62em var(--mono);
+  letter-spacing: 0.14em;
+  color: #7dff9a;
+}
+.dlg-radio {
+  display: grid;
+  flex: none;
+  place-items: center;
+  gap: 6px;
+  width: 54px;
+  padding-top: 4px;
+  color: #7dff9a;
+}
+.dlg-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 18px;
+}
+.dlg-bars i {
+  transform-origin: bottom;
+  width: 5px;
+  background: #7dff9a;
+  animation: dlg-bar 0.7s ease-in-out infinite alternate;
+}
+.dlg-bars i:nth-child(1) {
+  height: 30%;
+}
+.dlg-bars i:nth-child(2) {
+  height: 60%;
+  animation-delay: 0.15s;
+}
+.dlg-bars i:nth-child(3) {
+  height: 85%;
+  animation-delay: 0.3s;
+}
+.dlg-bars i:nth-child(4) {
+  height: 50%;
+  animation-delay: 0.45s;
+}
+@keyframes dlg-bar {
+  to {
+    transform: scaleY(0.35);
+  }
+}
+.touch .dlg {
+  bottom: 150px;
+}
+
+/* ================================================================ editor: dialogues */
+.dlg-preview {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 30%, #2a2722, #0b0a09 70%);
+}
+.dlg-preview::before {
+  content: 'Preview: flags start off. Click outside the box or press Esc to close.';
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 600 13px var(--ui);
+  color: var(--text-3, #8a8478);
+}
+.color-input {
+  width: 52px;
+  height: 32px;
+  padding: 2px;
+  border: 1px solid var(--line-2);
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+.swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.swatch {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.6);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.swatch.on {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 1px;
+}
+.dlg-line.dragging {
+  opacity: 0.45;
+}
+.dlg-line .story-card-head {
+  justify-content: flex-start;
+}
+.dlg-line .story-card-head > :last-child {
+  margin-left: auto;
+}
+.dlg-grip {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 26px;
+  color: var(--text-3, #8a8478);
+  cursor: grab;
+}
+.dlg-grip:active {
+  cursor: grabbing;
+}
+.dlg-speaker-pick {
+  max-width: 220px;
+  font-family: var(--ui);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.dlg-choice-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto minmax(140px, 220px) auto;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 6px 8px;
+  border-left: 2px solid var(--accent-2);
+  background: rgba(255, 255, 255, 0.03);
+}
+.dlg-choice-num {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 3px;
+  background: var(--accent-2);
+  font: 700 12px var(--mono);
+  color: var(--accent-ink);
+}
+.dlg-choice-more {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 2 / -1;
+  align-items: center;
+  gap: 6px 10px;
+}
+.dlg-choice-more .field-label {
+  font-size: 12px;
+  color: var(--text-3, #8a8478);
+}
+.dlg-goes {
+  font-size: 12px;
+  color: var(--text-3, #8a8478);
+  white-space: nowrap;
+}
+.dlg-more {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+  border: 1px dashed var(--line-2);
+  border-radius: 4px;
+}
+.dlg-actions {
+  display: grid;
+  gap: 6px;
+}
+.flag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.flag-chip .text-input {
+  width: 140px;
+  flex: none;
 }

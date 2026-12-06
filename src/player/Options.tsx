@@ -1,9 +1,9 @@
 /** The player's options, shared by the pause menu and the title screen. */
-import { Footprints, Gamepad2, Hand, Keyboard, Mic, Music, Volume2 } from 'lucide-react';
+import { Captions, Footprints, Gamepad2, Hand, Keyboard, Mic, Music, Volume2 } from 'lucide-react';
 import { useState } from 'react';
 import { savePadSettings, type Gamepads, type PadSettings } from './gamepad';
 import { PRESETS } from '../runtime/renderer';
-import { SCHEMES, setPrefs, usePrefs, type ControlScheme } from './prefs';
+import { SCHEMES, setPrefs, usePrefs, type ControlScheme, type TextSize, type TextSpeed } from './prefs';
 
 function Volume({
   icon,
@@ -43,10 +43,10 @@ export function SoundOptions({ hasMusic }: { hasMusic: boolean }) {
       )}
       <Volume icon={<Music size={15} />} label="Music volume" value={p.volMusic} testId="play-vol-music" onChange={(v) => setPrefs({ volMusic: v })} />
       <Volume icon={<Volume2 size={15} />} label="Sound effects" value={p.volSfx} testId="play-vol-sfx" onChange={(v) => setPrefs({ volSfx: v })} />
-      <Volume icon={<Mic size={15} />} label="Narration volume" value={p.volVoice} testId="play-vol-voice" onChange={(v) => setPrefs({ volVoice: v })} />
+      <Volume icon={<Mic size={15} />} label="Voice volume" value={p.volVoice} testId="play-vol-voice" onChange={(v) => setPrefs({ volVoice: v })} />
       <label className="play-option">
         <Mic size={15} />
-        <span>Narration</span>
+        <span>Voices and narration</span>
         <input type="checkbox" checked={p.narration} data-testid="play-narration" onChange={(e) => setPrefs({ narration: e.target.checked })} />
         <span className="play-switch" aria-hidden />
       </label>
@@ -169,6 +169,64 @@ export function PadOptions({ pads, name }: { pads: Gamepads; name: string }) {
 }
 
 /** The view bobbing while walking (some players feel sick with it). */
+/** Subtitles, and the size and speed of dialogue text. */
+export function TextOptions() {
+  const p = usePrefs();
+  const sizes: { id: TextSize; name: string }[] = [
+    { id: 'small', name: 'Small' },
+    { id: 'medium', name: 'Medium' },
+    { id: 'large', name: 'Large' },
+  ];
+  const speeds: { id: TextSpeed; name: string }[] = [
+    { id: 'slow', name: 'Slow' },
+    { id: 'normal', name: 'Normal' },
+    { id: 'fast', name: 'Fast' },
+    { id: 'instant', name: 'At once' },
+  ];
+  return (
+    <>
+      <label className="play-option">
+        <Captions size={15} />
+        <span>Subtitles</span>
+        <input type="checkbox" checked={p.subtitles} data-testid="play-subtitles" onChange={(e) => setPrefs({ subtitles: e.target.checked })} />
+        <span className="play-switch" aria-hidden />
+      </label>
+      <div className="play-option column">
+        <span>Text size</span>
+        <div className="play-presets">
+          {sizes.map((x) => (
+            <button
+              key={x.id}
+              className={`play-preset${p.textSize === x.id ? ' on' : ''}`}
+              aria-pressed={p.textSize === x.id}
+              data-testid={`play-text-size-${x.id}`}
+              onClick={() => setPrefs({ textSize: x.id })}
+            >
+              {x.name}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="play-option column">
+        <span>Text speed</span>
+        <div className="play-presets">
+          {speeds.map((x) => (
+            <button
+              key={x.id}
+              className={`play-preset${p.textSpeed === x.id ? ' on' : ''}`}
+              aria-pressed={p.textSpeed === x.id}
+              data-testid={`play-text-speed-${x.id}`}
+              onClick={() => setPrefs({ textSpeed: x.id })}
+            >
+              {x.name}
+            </button>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
 export function BobOption() {
   const p = usePrefs();
   return (

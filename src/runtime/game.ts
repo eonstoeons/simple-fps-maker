@@ -64,6 +64,7 @@ import { MeshBuilder, UNIT, buildMapMesh } from './mesh';
 import { FAR, Nav } from './nav';
 import { EYE_HEIGHT, Mover, PLAYER_RADIUS, type Blocker, type Body, type PlayerState } from './player';
 import { fighterColor, fighterFrame, fighterGround, FIGHTER_SHEET, loadFighterImages, makeFighter, type Fighter } from './fighters';
+import { Talk, type DialogueView } from './talk';
 import { makeBot, thinkBot, type BotHost, type BotItem, type BotState } from './bots';
 import { Match, type MatchHost, type MatchSetup, type MatchStatus } from './match';
 import { appearsInMode, type MatchMode, type PlayMode } from '../project/multiplayer';
@@ -279,7 +280,7 @@ interface Post {
 /** Something on the floor the player can use: a document, an artifact or a computer. */
 interface Usable {
   id: string;
-  type: 'document' | 'artifact' | 'computer';
+  type: 'document' | 'artifact' | 'computer' | 'npc';
   x: number;
   y: number;
   z: number;
@@ -290,6 +291,8 @@ interface Usable {
   artifact: ArtifactInfo | null;
   gone: boolean;
   body?: Body;
+  /** A person to talk to: who, what they say, and how they look. */
+  npc?: { name: string; dialogue: string | null; color: number; own: string | null; yaw: number };
 }
 
 interface Pickup {
@@ -450,6 +453,8 @@ export interface PlayerCarry {
   weapon: WeaponId;
   /** Carries this many times more ammunition (a backpack). */
   backpack?: number;
+  /** Flags turned on by dialogues and events (they last for the whole game). */
+  flags?: string[];
 }
 
 /** A quick save (F5): everything that changes while playing one map. Kept in memory; F9 goes back to it. */
@@ -484,6 +489,7 @@ export interface QuickSave {
   usables: string[];
   read: string[];
   collected: string[];
+  flags?: string[];
   story: ReturnType<StoryRunner['save']>;
 }
 
@@ -550,6 +556,12 @@ export interface GameOptions {
   match?: MatchSetup;
 }
 
+/** The clothes colour of a person to talk to (an index into the multiplayer colours). */
+function npcColor(t: Thing): number {
+  const c = typeof t.props.color === 'number' ? Math.round(t.props.color) : 7;
+  return Math.max(0, Math.min(7, c));
+}
+
 export interface GameState {
   x: number;
   y: number;
@@ -587,7 +599,19 @@ export interface GameState {
   fireballs: number;
   pickups: { type: ThingType; x: number; y: number; taken: boolean }[];
   /** `frame`: the built-in picture (e.g. "walk2_r0"), or the creator's own one ("spr_x#3") when Looks gives it one; `flip`: drawn mirrored. */
-  enemies: { id: string; type: EnemyId; x: number; y: number; z: number; health: number; mode: string; awake: boolean; sees: boolean; frame: string; flip: boolean }[];
+  enemies: {
+    id: string;
+    type: EnemyId;
+    x: number;
+    y: number;
+    z: number;
+    health: number;
+    mode: string;
+    awake: boolean;
+    sees: boolean;
+    frame: string;
+    flip: boolean;
+  }[];
   switches: { type: 'switch' | 'button'; x: number; y: number; on: boolean }[];
   keys: KeyColor[];
   difficulty: Difficulty;
@@ -631,6 +655,9 @@ export interface GameState {
     read: string[];
     collected: string[];
     cutscene: string | null;
+    /** The dialogue line on screen, and the flags that are on. */
+    dialogue: DialogueView | null;
+    flags: string[];
     hidden: string[];
     darkness: number;
     walls: number;
@@ -818,6 +845,16 @@ export class Game {
   onInspect: (thingId: string, info: ArtifactInfo) => void = () => {};
   /** An event wants a story sequence shown. */
   onStory: (id: string) => void = () => {};
+  /** A dialogue line appeared, changed or the dialogue ended (null). */
+  onDialogue: (view: DialogueView | null) => void = () => {};
+  /** Dialogues being said and waiting. */
+  readonly talk: Talk;
+  /** Flags that are on (set by dialogues and events; carried to the next map). */
+  readonly flags = new Set<string>();
+  private startFlags: string[] = [];
+  /** The exit was reached and "finish" events ran; waiting for their dialogue to end. */
+  private finishNotified = false;
+  private finishWaiting = false;
   /** A cutscene started, changed (fade, caption) or ended (null). */
   onCutscene: (view: CutsceneView | null) => void = () => {};
   private wallItems: WallItem[] = [];
@@ -929,7 +966,7 @@ export class Game {
     );
     this.nav = new Nav(this.space);
     this.brain = new EnemyBrain(this.enemyHost());
-    this.story = options.story ?? { sequences: [], documents: [] };
+    this.story = options.story ?? { sequences: [], documents: [], speakers: [], dialogues: [] };
     this.keep = options.keep ?? null;
     if (options.volumes) this.volumes = { ...options.volumes };
     // Map events run on one computer only: alone, or the host of a co-op game.
@@ -937,6 +974,19 @@ export class Game {
     this.guest = m?.role === 'guest';
     const storyOn = !m || (m.mode === 'coop' && m.role === 'host');
     this.storyRunner = new StoryRunner(this.storyHost(), storyOn ? (level.story?.events ?? []) : [], storyOn ? (level.story?.cutscenes ?? []) : []);
+    this.talk = new Talk(
+      () => this.story,
+      {
+        flag: (f) => this.flags.has(f),
+        hasKey: (k) => this.keys.has(k),
+        killed: (id) => this.enemies.some((e) => e.id === id && e.mode === 'dead'),
+        setFlag: (f, on) => this.setFlag(f, on),
+        act: (a) => this.act(a),
+      },
+      (v) => this.onDialogue(v),
+    );
+    this.startFlags = [...(options.carry?.flags ?? [])];
+    for (const f of this.startFlags) this.flags.add(f);
     this.rain = options.rain ?? level.environment.rain;
     this.audioFiles = options.audio ?? new Map();
     this.sheets = options.sheets ?? {};
@@ -995,11 +1045,13 @@ export class Game {
     const signs: Thing[] = [];
     for (const f of level.floors) for (const t of f.things) if (t.type === 'sign' || t.type === 'sign_post') signs.push(t);
     const colors = setup ? setup.roster.map((r) => (r.team === 0 ? 1 : r.team === 1 ? 0 : r.color)) : [];
+    // People to talk to wear one of the same colours.
+    for (const f of level.floors) for (const t of f.things) if (t.type === 'npc' && !(typeof t.props.art === 'string' && t.props.art)) colors.push(npcColor(t));
     const [images, enemies, weapons, fighters] = await Promise.all([
       loadGameImages(used),
       loadEnemyImages(enemyIds),
       loadWeaponImages(),
-      setup ? loadFighterImages(colors) : Promise.resolve([]),
+      colors.length ? loadFighterImages(colors) : Promise.resolve([]),
     ]);
     const own = options.images ?? [];
     // Signs: each different look is drawn once and cut into 64 × 64 tiles.
@@ -1266,6 +1318,29 @@ export class Game {
       });
     } else if (t.type === 'sign_post') {
       this.posts.push({ id: t.id, x: t.x, y: t.y, z, light, prefix: this.signPrefix.get(t.id) ?? '', size: SIGN_SIZES[signStyle(t.props).size] * 1.3 });
+    } else if (t.type === 'npc') {
+      const own = typeof t.props.art === 'string' && t.props.art ? t.props.art : null;
+      this.usables.push({
+        id: t.id,
+        type: 'npc',
+        x: t.x,
+        y: t.y,
+        z,
+        light,
+        sprite: own ?? 'npc_person',
+        size: own ? decorationSize(own) : FIGHTER_SHEET.size,
+        doc: null,
+        artifact: null,
+        gone: false,
+        body: { x: t.x, y: t.y, z, r: 0.3, h: 1 / UNIT, solid: true },
+        npc: {
+          name: typeof t.props.name === 'string' && t.props.name.trim() ? t.props.name.trim().slice(0, 40) : 'Someone',
+          dialogue: typeof t.props.dialogue === 'string' && t.props.dialogue ? t.props.dialogue : null,
+          color: npcColor(t),
+          own,
+          yaw: (t.angle * Math.PI) / 180,
+        },
+      });
     } else if (t.type === 'document' || t.type === 'artifact' || t.type === 'computer') {
       const artifact = t.type === 'artifact' ? artifactInfo(t.props) : null;
       const docId = typeof t.props.doc === 'string' && t.props.doc ? t.props.doc : null;
@@ -1420,6 +1495,7 @@ export class Game {
       reserve: { ...this.reserve },
       weapon: this.switchTo ?? this.weapon,
       ...(this.backpack > 1 ? { backpack: this.backpack } : {}),
+      ...(this.flags.size ? { flags: [...this.flags] } : {}),
     };
   }
 
@@ -1470,6 +1546,11 @@ export class Game {
     this.rainCount = 0;
     this.readThings.clear();
     this.collected.clear();
+    this.talk.stopAll();
+    this.flags.clear();
+    for (const f of this.startFlags) this.flags.add(f);
+    this.finishNotified = false;
+    this.finishWaiting = false;
     this.walkers.clear();
     this.ambient = null;
     this.storyStarted = false;
@@ -1698,6 +1779,19 @@ export class Game {
 
   private tick(dt: number): void {
     if (this.finished) return;
+    // A dialogue that pauses the game (or waits for a choice) holds everything.
+    if (this.talk.holds) {
+      this.look.x = 0;
+      this.look.y = 0;
+      this.useQueued = false;
+      this.jumpQueued = false;
+      return;
+    }
+    if (this.finishWaiting && !this.talk.active) {
+      this.finishWaiting = false;
+      this.finish();
+      return;
+    }
     this.time += dt;
     if (!this.storyStarted) {
       this.storyStarted = true;
@@ -1903,7 +1997,24 @@ export class Game {
       walk: (thing, x, y) => {
         if (game.enemies.some((e) => e.id === thing)) game.walkers.set(thing, { x, y });
       },
+      talking: () => game.talk.active,
+      stopTalk: () => game.talk.stopAll(),
     };
+  }
+
+  /** Turn a flag on or off; turning one on runs the events waiting for it. */
+  setFlag(name: string, on: boolean): void {
+    if (!name) return;
+    const had = this.flags.has(name);
+    if (on) this.flags.add(name);
+    else this.flags.delete(name);
+    if (on && !had) this.storyRunner.notify('flag', { flag: name });
+  }
+
+  /** Start a dialogue by id (events, people, scripts). False if there is no such dialogue, or in a match. */
+  startDialogue(id: string): boolean {
+    if (this.match && this.match.mode !== 'coop') return false;
+    return this.talk.start(id);
   }
 
   /** Do one event or cutscene action. */
@@ -1956,6 +2067,12 @@ export class Game {
         return;
       case 'give':
         this.give(a.item);
+        return;
+      case 'dialogue':
+        if (a.id) this.startDialogue(a.id);
+        return;
+      case 'flag':
+        this.setFlag(a.flag, a.on);
         return;
       case 'end':
         this.finish();
@@ -2460,6 +2577,13 @@ export class Game {
   /** Use a document, artifact, computer, recharge station or health station. */
   private useThing(u: Usable | WallItem): void {
     this.storyRunner.notify('use', { thing: u.id });
+    if ('npc' in u && u.npc) {
+      const n = u.npc;
+      // They turn to face the player while they talk.
+      n.yaw = Math.atan2(this.player.y - u.y, this.player.x - u.x);
+      if (!n.dialogue || !this.startDialogue(n.dialogue)) this.onMessage(`${n.name} has nothing to say.`);
+      return;
+    }
     if ('kind' in u && (u.kind === 'charger' || u.kind === 'medic')) {
       this.useStation(u);
       return;
@@ -2632,7 +2756,16 @@ export class Game {
 
   /** The map is done: stop the game and report the score. */
   finish(): void {
-    if (this.finished) return;
+    if (this.finished || this.finishWaiting) return;
+    // Events for reaching the exit run first; a dialogue they start is said before the map ends.
+    if (!this.finishNotified) {
+      this.finishNotified = true;
+      this.storyRunner.notify('finish', {});
+      if (this.talk.active) {
+        this.finishWaiting = true;
+        return;
+      }
+    }
     this.finished = true;
     this.controls.fire = false;
     if (this.net?.role === 'host' && this.mode === 'coop') this.net.event({ k: 'finish' });
@@ -2666,6 +2799,7 @@ export class Game {
         const doc = u.doc ? this.story.documents.find((d) => d.id === u.doc) : undefined;
         if ('kind' in u && u.kind === 'charger') prompt = 'Charge the flashlight';
         else if ('kind' in u && u.kind === 'medic') prompt = (u.charge ?? 0) > 0 ? `Heal (${Math.round(u.charge ?? 0)} left)` : 'Health station (empty)';
+        else if ('npc' in u && u.npc) prompt = `Talk to ${u.npc.name}`;
         else if ('artifact' in u && u.artifact) prompt = `Look at: ${u.artifact.name}`;
         else if (this.isComputer(u)) prompt = doc ? `Use the computer: ${doc.title || doc.name}` : 'Use the computer';
         else prompt = doc ? `Read: ${doc.title || doc.name}` : 'Read';
@@ -3806,7 +3940,8 @@ export class Game {
     for (const w of this.wallItems) this.wallItem(w);
     for (const s of this.posts) this.tiledBillboard(s.x, s.y, s.z * UNIT, s.size, s.prefix, s.light);
     for (const u of this.usables)
-      if (!u.gone)
+      if (u.npc) this.drawNpc(u);
+      else if (!u.gone)
         this.billboard(
           u.x,
           u.y,
@@ -4095,7 +4230,14 @@ export class Game {
   }
 
   /** Like ownFrame, for an enemy seen from one side (see pickViewAnimation). */
-  private ownViewFrame(assetId: string, names: readonly string[], view: number, otherSide: boolean, t: number, once = false): { tex: string | null; flip: boolean } {
+  private ownViewFrame(
+    assetId: string,
+    names: readonly string[],
+    view: number,
+    otherSide: boolean,
+    t: number,
+    once = false,
+  ): { tex: string | null; flip: boolean } {
     const sheet = this.sheets[assetId];
     if (!sheet) return { tex: this.ownImages.has(assetId) ? assetId : null, flip: false };
     const pick = pickViewAnimation(sheet, names, view, otherSide);
@@ -5476,6 +5618,24 @@ export class Game {
   }
 
   /** Draw the other players and bots. */
+  /** A person to talk to: the built-in person seen from the player's side, or the creator's sprite. */
+  private drawNpc(u: Usable): void {
+    const n = u.npc!;
+    const light = Math.max(u.light, 0.35);
+    if (n.own) {
+      this.billboard(u.x, u.y, u.z * UNIT, u.size, this.ownFrame(n.own, IDLE, this.time) ?? n.own, light);
+      return;
+    }
+    const p = this.player;
+    const toViewer = Math.atan2(p.y - u.y, p.x - u.x);
+    const rel = Math.atan2(Math.sin(n.yaw - toViewer), Math.cos(n.yaw - toViewer));
+    const k = Math.min(4, Math.round(Math.abs(rel) / (Math.PI / 4)));
+    const frame = `idle_r${k}`;
+    const sheet = FIGHTER_SHEET;
+    const y0 = u.z * UNIT - (sheet.size * fighterGround(frame)) / TEX_SIZE;
+    this.billboard(u.x, u.y, y0, sheet.size, `fighter/${n.color}/${frame}`, light, rel > 0 && k > 0 && k < 4);
+  }
+
   private drawFighters(): void {
     const p = this.player;
     for (const f of this.fighters) {
@@ -5492,7 +5652,7 @@ export class Game {
 
   /** Can the game be saved now? Not while dead, after the exit, or during a cutscene. */
   canSave(): boolean {
-    return !this.dead && !this.finished && this.storyRunner.cutscene === null;
+    return !this.dead && !this.finished && this.storyRunner.cutscene === null && !this.talk.active;
   }
 
   /** Everything that changes while playing this map, to come back to later (F5 / F9). Null when it cannot be saved now. */
@@ -5530,6 +5690,7 @@ export class Game {
       usables: this.usables.filter((u) => u.gone).map((u) => u.id),
       read: [...this.readThings],
       collected: [...this.collected],
+      flags: [...this.flags],
       story: this.storyRunner.save(),
     };
   }
@@ -5599,6 +5760,8 @@ export class Game {
     for (const u of this.usables) u.gone = gone.has(u.id);
     for (const id of save.read) this.readThings.add(id);
     for (const id of save.collected) this.collected.add(id);
+    this.flags.clear();
+    for (const f of save.flags ?? this.startFlags) this.flags.add(f);
     this.storyRunner.load(save.story);
     this.storyStarted = true;
     this.updateBlockers();
@@ -5720,6 +5883,8 @@ export class Game {
         read: [...this.readThings],
         collected: [...this.collected],
         cutscene: this.storyRunner.cutscene?.name ?? null,
+        dialogue: this.talk.view(),
+        flags: [...this.flags].sort(),
         hidden: [...this.hiddenThings.keys()],
         darkness: this.ambient ?? this.level.environment.ambientLight,
         walls: this.wallItems.length,

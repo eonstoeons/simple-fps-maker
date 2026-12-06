@@ -1,8 +1,10 @@
 /**
  * Properties of story objects: wall signs and signs on posts, documents,
- * wall computers and consoles, and artifacts.
+ * wall computers and consoles, artifacts, and people to talk to.
  */
-import { FilePlus2, Pencil } from 'lucide-react';
+import { FilePlus2, MessageSquarePlus, Pencil } from 'lucide-react';
+import { newDialogue, newLine } from '../../project/dialogue';
+import { PLAYER_COLORS, PLAYER_COLOR_NAMES } from '../../project/multiplayer';
 import { ARTIFACT_ARTS, SIGN_FONTS, SIGN_ICONS, SIGN_TEMPLATES, artifactInfo, docKindInfo, newDocument, signStyle, type SignSize } from '../../project/story';
 import { thingInfo } from '../../project/things';
 import type { Thing } from '../../project/types';
@@ -10,7 +12,7 @@ import { commands } from '../commands';
 import { store, useEditor } from '../store';
 import { Field, Segmented, Toggle } from './controls';
 import { SpriteThumb } from './SpriteThumb';
-import { CommitText, DocumentPick, PicturePick, SequencePick, SignPreview, SoundPick } from './storyControls';
+import { CommitText, DialoguePick, DocumentPick, PicturePick, SequencePick, SignPreview, SoundPick } from './storyControls';
 import { AppearsOn, AppearsInModes, Compass, DeleteButton, HiddenToggle, Position } from './ThingProps';
 
 type Patch = Record<string, string | number | boolean | undefined>;
@@ -24,10 +26,12 @@ export function StoryThingProps({ thing }: { thing: Thing }) {
         <p className="prop-summary">{info.hint}</p>
         <Position thing={thing} />
         {info.wall && <Compass thing={thing} hint="Which wall it hangs on (only walls beside it can be picked)." />}
+        {thing.type === 'npc' && <Compass thing={thing} hint="Which way they face until the player talks to them." />}
       </section>
       {(thing.type === 'sign' || thing.type === 'sign_post') && <SignProps thing={thing} />}
       {(thing.type === 'document' || thing.type === 'terminal' || thing.type === 'computer') && <DocProps thing={thing} />}
       {thing.type === 'artifact' && <ArtifactProps thing={thing} />}
+      {thing.type === 'npc' && <NpcProps thing={thing} />}
       <section className="prop-section">
         <AppearsOn thing={thing} />
         <AppearsInModes thing={thing} />
@@ -170,6 +174,80 @@ function DocProps({ thing }: { thing: Thing }) {
         </button>
       </div>
       {!doc && <p className="panel-note warn">Choose a document or write a new one, or the player finds it empty.</p>}
+    </section>
+  );
+}
+
+function NpcProps({ thing }: { thing: Thing }) {
+  const dialogues = useEditor((s) => s.project?.story.dialogues ?? []);
+  const assets = useEditor((s) => s.project?.assets ?? []);
+  const ownSprites = assets.filter((x) => x.kind === 'sprite');
+  const id = typeof thing.props.dialogue === 'string' ? thing.props.dialogue : null;
+  const dlg = dialogues.find((d) => d.id === id) ?? null;
+  const name = typeof thing.props.name === 'string' ? thing.props.name : '';
+  const art = typeof thing.props.art === 'string' ? thing.props.art : '';
+  const color = typeof thing.props.color === 'number' ? thing.props.color : 7;
+  const create = () => {
+    const d = newDialogue(`${name || 'Someone'} talks`, { lines: [newLine({ text: 'Hello there.' })] });
+    store.editStory('New dialogue', (s) => ({ ...s, dialogues: [...s.dialogues, d] }));
+    set(thing, { dialogue: d.id }, 'Choose dialogue');
+    store.openDialog({ kind: 'story-dialogue', id: d.id });
+  };
+  return (
+    <section className="prop-section">
+      <Field label="Name" stacked hint="Shown as “Talk to …” when the player is close.">
+        <CommitText
+          value={name}
+          maxLength={40}
+          placeholder="Someone"
+          testId="prop-npc-name"
+          onCommit={(v) => set(thing, { name: v.trim() || undefined }, 'Rename person')}
+        />
+      </Field>
+      <Field label="Says" stacked hint="The dialogue that plays when the player presses E (or taps Use) next to them.">
+        <DialoguePick value={id} testId="prop-npc-dialogue" none="Nothing yet" onChange={(v) => set(thing, { dialogue: v ?? undefined }, 'Choose dialogue')} />
+      </Field>
+      <div className="btn-row">
+        {dlg && (
+          <button className="btn btn-small" data-testid="prop-npc-edit" onClick={() => store.openDialog({ kind: 'story-dialogue', id: dlg.id })}>
+            <Pencil size={13} /> Edit what they say
+          </button>
+        )}
+        <button className="btn btn-small" data-testid="prop-npc-new" onClick={create}>
+          <MessageSquarePlus size={13} /> Write a new dialogue
+        </button>
+      </div>
+      <Field label="Looks" stacked>
+        <select
+          className="select"
+          value={art}
+          data-testid="prop-npc-art"
+          onChange={(e) => set(thing, { art: e.target.value || undefined }, 'Change how they look')}
+        >
+          <option value="">The built-in person</option>
+          {ownSprites.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name} (yours)
+            </option>
+          ))}
+        </select>
+      </Field>
+      {!art && (
+        <Field label="Clothes" stacked>
+          <span className="swatch-row" data-testid="prop-npc-color">
+            {PLAYER_COLORS.map((c, i) => (
+              <button
+                key={c}
+                className={`swatch${color === i ? ' on' : ''}`}
+                style={{ background: c }}
+                aria-label={PLAYER_COLOR_NAMES[i]}
+                aria-pressed={color === i}
+                onClick={() => set(thing, { color: i }, 'Change clothes')}
+              />
+            ))}
+          </span>
+        </Field>
+      )}
     </section>
   );
 }

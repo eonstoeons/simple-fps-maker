@@ -94,6 +94,30 @@ on `project`, `runtime` and a few picture helpers. (The playtest screen,
   sight and shots pass the opening. `ops.placeWindow` needs open floor on two opposite
   sides; the checks skip window cells.
 
+### Dialogue and narration (0.10)
+
+- `project/dialogue.ts`: speakers and dialogues (`project.story.speakers`,
+  `project.story.dialogues`). A dialogue is lines (speaker, text, recording, condition,
+  flags to set, actions, choices, where it goes next); a choice has a condition, flags to
+  set and the line it goes to. `DialogueRun` plays one against a small `DialogueWorld`
+  (flags, keys, dead enemies, do an action), so it is unit-tested without the game.
+  `normalizeDialogues` repairs damaged data (missing speakers become the narrator, jumps
+  to missing lines become "the next line").
+- `runtime/talk.ts`: the game's `Talk`, the dialogue on screen and the ones queued
+  behind it. `Game.tick` stops while a dialogue holds the game (one that pauses, or a line
+  with choices). Flags live on the game (`Game.flags`), carry to the next map
+  (`PlayerCarry.flags`) and are in quick saves; `setFlag` fires `flag` events. A `finish`
+  event runs when the player reaches the exit, and the map ends after its dialogue.
+  Events start dialogues with `{ do: 'dialogue', id }`; cutscene steps wait for them.
+  A person to talk to is the `npc` object (`props.dialogue`, `name`, `color`, `art`).
+- `player/DialogueBox.tsx`: the box (typewriter, portrait or intercom look, choices,
+  keys) and `player/voice.ts` (the device voice per speaker, recordings, the radio
+  sound: a band filter and distortion for recordings, static and clicks for speech,
+  which browsers cannot filter). Subtitles, text size and speed are player settings
+  (`prefs.ts`).
+- `editor/components/DialogueDialogs.tsx`: the speaker and dialogue windows, with a
+  preview that runs a `Talk` over a fake world.
+
 ### Exported games (0.6.0)
 
 An exported game is the app's own page with the project package inside it (see
@@ -630,6 +654,10 @@ and undo history as the mouse, so anything a script does can be undone by the us
 - Version 8 (0.10): `addSheet(name, png, sheet)` adds a sprite sheet from a PNG data URL
   and its description; `setLook(look, assetId | null)` sets or clears a look. The studio
   has its own API, `window.studio` ([docs/STUDIO_API.md](docs/STUDIO_API.md)).
+- Version 9 (0.10): dialogue: `addSpeaker`, `addDialogue`, `addLine`, `setLine`,
+  `addChoice`, `triggerDialogue`, `speakers()`, `dialogues()`; `play.dialogue()`,
+  `play.talk(id)`, `play.dialogueNext()`, `play.choose(i)`, `play.said()`,
+  `play.voices()` ([docs/SFM_API.md](docs/SFM_API.md)).
 
 Example (browser console):
 

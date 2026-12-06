@@ -98,12 +98,17 @@ export interface Toast {
 }
 
 export type DialogState =
-  | { kind: 'game-settings'; tab?: 'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'sounds' | 'looks' | 'touch' | 'multiplayer' | 'flashlight' | 'aiming' }
+  | {
+      kind: 'game-settings';
+      tab?: 'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'sounds' | 'looks' | 'touch' | 'multiplayer' | 'flashlight' | 'aiming';
+    }
   /** Story editors: a document, a story sequence (slides), and the current map's events and cutscenes. */
   | { kind: 'story-doc'; id: string }
   | { kind: 'story-seq'; id: string }
   | { kind: 'story-event'; id: string }
   | { kind: 'story-cutscene'; id: string }
+  | { kind: 'story-dialogue'; id: string }
+  | { kind: 'story-speaker'; id: string }
   | { kind: 'episode'; id: string }
   | { kind: 'campaign'; id: string }
   | { kind: 'export' }

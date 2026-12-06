@@ -18,6 +18,13 @@ export const SCHEMES: { id: ControlScheme; name: string; note: string }[] = [
   { id: 'alternative', name: 'Alternative', note: 'Space or left click to shoot, V to jump.' },
 ];
 
+/** How big dialogue text and subtitles are. */
+export type TextSize = 'small' | 'medium' | 'large';
+/** How fast dialogue text types out. */
+export type TextSpeed = 'slow' | 'normal' | 'fast' | 'instant';
+/** Letters a second for each text speed (Infinity: all at once). */
+export const TEXT_SPEEDS: Record<TextSpeed, number> = { slow: 22, normal: 45, fast: 90, instant: Infinity };
+
 export interface PlayerPrefs {
   preset: Preset;
   scheme: ControlScheme;
@@ -35,6 +42,10 @@ export interface PlayerPrefs {
   layout: TouchLayout | null;
   /** The view bobs while walking. */
   bob: boolean;
+  /** Show the words of spoken lines (on by default). */
+  subtitles: boolean;
+  textSize: TextSize;
+  textSpeed: TextSpeed;
 }
 
 const LS = {
@@ -46,6 +57,7 @@ const LS = {
   narration: 'sfm.play.narration',
   layout: 'sfm.play.layout',
   bob: 'sfm.play.bob',
+  text: 'sfm.play.text',
 };
 
 function get(key: string): string | null {
@@ -83,6 +95,12 @@ function read(): PlayerPrefs {
   } catch {
     layout = null;
   }
+  let text: Record<string, unknown> = {};
+  try {
+    text = JSON.parse(get(LS.text) ?? '{}') ?? {};
+  } catch {
+    text = {};
+  }
   return {
     preset: p === 'dos' || p === 'enhanced' || p === 'hires' ? p : 'enhanced',
     scheme: get(LS.scheme) === 'alternative' ? 'alternative' : 'standard',
@@ -94,6 +112,9 @@ function read(): PlayerPrefs {
     narration: get(LS.narration) !== 'off',
     layout,
     bob: get(LS.bob) !== 'off',
+    subtitles: text.subtitles !== false,
+    textSize: text.size === 'small' || text.size === 'large' ? text.size : 'medium',
+    textSpeed: text.speed === 'slow' || text.speed === 'fast' || text.speed === 'instant' ? text.speed : 'normal',
   };
 }
 
@@ -115,6 +136,8 @@ export function setPrefs(patch: Partial<PlayerPrefs>): void {
   if ('narration' in patch) put(LS.narration, current.narration ? 'on' : 'off');
   if ('layout' in patch) put(LS.layout, current.layout ? JSON.stringify(current.layout) : null);
   if ('bob' in patch) put(LS.bob, current.bob ? 'on' : 'off');
+  if ('subtitles' in patch || 'textSize' in patch || 'textSpeed' in patch)
+    put(LS.text, JSON.stringify({ subtitles: current.subtitles, size: current.textSize, speed: current.textSpeed }));
   for (const l of listeners) l();
 }
 

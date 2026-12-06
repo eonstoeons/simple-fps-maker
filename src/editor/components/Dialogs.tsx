@@ -16,6 +16,7 @@ import { GameSettingsDialog } from './GameSettingsDialog';
 import { PixelArtDialog } from './PixelArtDialog';
 import { StudioDialog } from './StudioDialog';
 import { CutsceneDialog, DocumentDialog, EventDialog, SequenceDialog } from './StoryDialogs';
+import { DialogueDialog, SpeakerDialog } from './DialogueDialogs';
 import { CampaignDialog, EpisodeDialog } from './CampaignDialogs';
 import { ExportDialog } from './ExportDialog';
 import { ImportPartsDialog } from './ImportPartsDialog';
@@ -41,7 +42,8 @@ export function Modal({
     const first = el?.querySelector<HTMLElement>('input, [data-autofocus]');
     (first ?? el)?.focus();
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && onClose) {
+      // A preview over the window (a story, a document, a dialogue) closes itself first.
+      if (e.key === 'Escape' && onClose && !document.querySelector('.story-preview')) {
         e.stopPropagation();
         onClose();
       }
@@ -89,6 +91,10 @@ export function DialogHost() {
       return <EventDialog key={d.id} id={d.id} />;
     case 'story-cutscene':
       return <CutsceneDialog key={d.id} id={d.id} />;
+    case 'story-dialogue':
+      return <DialogueDialog key={d.id} id={d.id} />;
+    case 'story-speaker':
+      return <SpeakerDialog key={d.id} id={d.id} />;
     case 'episode':
       return <EpisodeDialog key={d.id} id={d.id} />;
     case 'campaign':

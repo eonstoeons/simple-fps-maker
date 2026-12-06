@@ -243,6 +243,7 @@ export type ThingType =
   | 'sign_post'
   | 'document'
   | 'artifact'
+  | 'npc'
   | 'terminal'
   | 'computer'
   | 'start_dm'
@@ -264,6 +265,8 @@ export type ThingType =
  * - sign, sign_post: template, text, fg, bg, border, font, icon, size, image (see story.ts signStyle)
  * - document, terminal, computer: doc (a story document id); document: art (its sprite)
  * - artifact: name, text, detail, art, image, collect, key, sequence, sound (see story.ts artifactInfo)
+ * - npc (a person to talk to): name, dialogue (a dialogue id), art ('' = the built-in person, or an
+ *   own sprite id), color (0–7: the person's clothes, as the multiplayer colours)
  */
 export interface Thing {
   id: string;

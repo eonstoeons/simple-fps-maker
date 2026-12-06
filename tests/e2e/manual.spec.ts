@@ -625,3 +625,70 @@ test('manual pictures: the Animation studio', async ({ page }) => {
   });
   await shot(page, 'studio-game');
 });
+
+test('manual pictures: dialogue and narration', async ({ page }) => {
+  test.setTimeout(120_000);
+  // The device voice ends at once, so lines show the same way every time.
+  await page.addInitScript(() => {
+    if (typeof speechSynthesis === 'undefined') return;
+    speechSynthesis.speak = (u: SpeechSynthesisUtterance) => setTimeout(() => u.onend?.(new Event('end') as SpeechSynthesisEvent), 50);
+    speechSynthesis.cancel = () => {};
+  });
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  const ids = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Relay Station', 'empty');
+    sfm.createRoom(2, 2, 20, 10);
+    sfm.placePlayerStart(4, 7, 0);
+    const control = sfm.addSpeaker('Control', { style: 'radio', radio: true, pitch: 0.8, color: '#7dff9a' });
+    const vance = sfm.addSpeaker('Dr. Vance', { color: '#ffb35a' });
+    const d = sfm.addDialogue('Intercom: the sealed door');
+    sfm.addLine(d, 'This is Control. Can you hear me?', { speaker: control });
+    const ask = sfm.addLine(d, 'The east door is sealed. Want me to open it?', { speaker: control });
+    const yes = sfm.addLine(d, 'Opening it now. Stay sharp.', { speaker: control, set: { door_open: true }, next: 'end' });
+    const no = sfm.addLine(d, 'Suit yourself. I will be here.', { speaker: control });
+    sfm.addChoice(d, ask, 'Open it', { goto: yes });
+    sfm.addChoice(d, ask, 'Leave it shut', { goto: no });
+    sfm.triggerDialogue(d, { enter: { x: 9, y: 3, w: 2, h: 8 } });
+    const talk = sfm.addDialogue('Vance talks', { pause: false });
+    sfm.addLine(talk, 'Keep moving. They are in the vents.', { speaker: vance });
+    sfm.placeThing(14, 7, 'npc', { angle: 180, props: { name: 'Dr. Vance', dialogue: talk, color: 6 } });
+    return { d, control };
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  await openTab(page, 'story');
+  await shot(page, 'story-dialogues', page.getByTestId('story-dialogues'));
+  await page.getByTestId(`story-dialogues-open-${ids.d}`).click();
+  await expect(page.getByTestId('story-dialogue-dialog')).toBeVisible();
+  await page.getByTestId('dlg-line-1-more').click();
+  await shot(page, 'dialogue-editor', page.getByTestId('story-dialogue-dialog'));
+  await page.getByTestId('story-dialogue-done').click();
+  await page.getByTestId(`story-speakers-open-${ids.control}`).click();
+  await expect(page.getByTestId('story-speaker-dialog')).toBeVisible();
+  await shot(page, 'speaker-editor', page.getByTestId('story-speaker-dialog'));
+  await page.getByTestId('story-speaker-done').click();
+
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.holdTime(true);
+    p.teleport(9.5, 7.5);
+    p.face(0);
+    p.simulate({}, 0.1);
+    p.dialogueNext();
+  });
+  await expect(page.getByTestId('dialogue-choice-1')).toBeVisible();
+  await shot(page, 'game-dialogue');
+  await page.evaluate(() => {
+    window.sfm.play.choose(0);
+    window.sfm.play.dialogueNext();
+    const p = window.sfm.play;
+    p.teleport(13.2, 7.5);
+    p.face(0);
+    p.simulate({}, 0.05);
+    p.use();
+  });
+  await expect(page.getByTestId('dialogue-text')).toHaveAttribute('data-full', 'yes');
+  await shot(page, 'game-person');
+});

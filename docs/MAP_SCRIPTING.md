@@ -2,7 +2,7 @@
 
 This guide is for scripts and coding agents (such as Codex) that build maps for
 Simple FPS Maker. Everything goes through `window.sfm`, the app's automation API
-(version 8). It uses the same commands and undo history as the mouse. So a script
+(version 9). It uses the same commands and undo history as the mouse. So a script
 cannot make a map the editor can't, and the owner can undo, edit and play
 whatever it builds.
 
@@ -234,6 +234,14 @@ Looks: `enemy_<id>` for enemies, `hand_<weapon>` for weapons in hand, and
 object types such as `weapon_shotgun` for things lying on the floor
 (`studio.looks()` lists them all with the animations each uses).
 
+### Dialogue and story (version 9)
+
+Speakers, dialogues with choices and branches, flags, and people to talk to:
+`addSpeaker`, `addDialogue`, `addLine`, `addChoice`, `triggerDialogue`. See
+[SFM_API.md](SFM_API.md) for every option and a whole scene. Story sequences,
+documents, events and cutscenes are under `sfm.story` (`addSequence`,
+`addDocument`, `addEvent`, `addCutscene`, `setMapStory`).
+
 ### Checking and play-testing
 
 | Call | Does |
@@ -250,6 +258,7 @@ object types such as `weapon_shotgun` for things lying on the floor
 | `play.automap()`, `play.quickSave()`, `play.quickLoad()` | The Tab map, F5 and F9 |
 | `play.wakeAll()`, `play.give(weapon)`, `play.setCondition(health)` | Test helpers |
 | `play.match()`, `play.respawn()` (version 6) | A multiplayer game: the mode, scores, clock or wave, and every player and bot (`fighters`); come back after dying |
+| `play.dialogue()`, `play.dialogueNext()`, `play.choose(i)`, `play.talk(id)`, `play.said()`, `play.voices()` (version 9) | The line on screen; go on; answer; start one; what was said; what was read aloud |
 | `play.stop()` | Back to the editor |
 
 ## Recipes

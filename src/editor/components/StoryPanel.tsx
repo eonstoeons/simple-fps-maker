@@ -1,8 +1,10 @@
 /**
  * Story tab, under the story objects: this map's introduction, ending,
- * events and cutscenes, and the project's story sequences and documents.
+ * events and cutscenes, and the project's dialogues, speakers, story
+ * sequences and documents.
  */
-import { BookOpen, Clapperboard, Copy, Film, Plus, Trash2, Zap } from 'lucide-react';
+import { BookOpen, Clapperboard, Copy, Film, MessagesSquare, Plus, Radio, Trash2, UserRound, Zap } from 'lucide-react';
+import { newDialogue, newLine, newSpeaker } from '../../project/dialogue';
 import type { ReactNode } from 'react';
 import { makeId } from '../../project/ids';
 import { TRIGGERS, newCutscene, newDocument, newEvent, newSequence } from '../../project/story';
@@ -178,6 +180,121 @@ export function StoryPanel() {
           }))
         }
       />
+
+      <StoryList
+        title="Dialogues (all maps)"
+        icon={<MessagesSquare size={14} />}
+        testId="story-dialogues"
+        empty="Conversations: lines with speakers and voices, and choices for the player. Start one from an event, a cutscene, or a Person to talk to."
+        items={story.dialogues.map((d) => ({
+          id: d.id,
+          name: d.name,
+          note: `${d.lines.length} line${d.lines.length === 1 ? '' : 's'}${d.lines.some((l) => l.choices.length) ? ' · choices' : ''}${d.pause ? '' : ' · over the action'}`,
+        }))}
+        newLabel="New dialogue"
+        onOpen={(id) => store.openDialog({ kind: 'story-dialogue', id })}
+        onNew={() => {
+          const d = newDialogue(
+            uniqueName(
+              'Dialogue',
+              story.dialogues.map((x) => x.name),
+            ),
+            { lines: [newLine({ speaker: story.speakers[0]?.id ?? null })] },
+          );
+          if (store.editStory('New dialogue', (s) => ({ ...s, dialogues: [...s.dialogues, d] }))) store.openDialog({ kind: 'story-dialogue', id: d.id });
+        }}
+        onCopy={(id) => {
+          const src = story.dialogues.find((d) => d.id === id);
+          if (!src) return;
+          // New line ids, with the jumps between lines kept.
+          const ids = new Map(src.lines.map((l) => [l.id, makeId('lin')]));
+          const to = (x: string | null) => (x && ids.has(x) ? ids.get(x)! : x);
+          store.editStory('Copy dialogue', (s) => ({
+            ...s,
+            dialogues: [
+              ...s.dialogues,
+              {
+                ...structuredClone(src),
+                id: makeId('dlg'),
+                name: uniqueName(
+                  src.name,
+                  s.dialogues.map((d) => d.name),
+                ),
+                lines: src.lines.map((l) => ({
+                  ...structuredClone(l),
+                  id: ids.get(l.id)!,
+                  next: to(l.next) ?? 'next',
+                  choices: l.choices.map((c) => ({ ...c, id: makeId('chc'), goto: to(c.goto) })),
+                })),
+              },
+            ],
+          }));
+        }}
+        onDelete={(id) => store.editStory('Delete dialogue', (s) => ({ ...s, dialogues: s.dialogues.filter((d) => d.id !== id) }))}
+      />
+
+      <StoryList
+        title="Speakers (all maps)"
+        icon={<UserRound size={14} />}
+        testId="story-speakers"
+        empty="Who talks in dialogues: a name, a portrait or an intercom look, and a voice."
+        items={story.speakers.map((sp) => ({
+          id: sp.id,
+          name: sp.name,
+          note: `${sp.style === 'radio' ? 'Intercom or radio' : 'Dialogue box'}${sp.speak ? ' · spoken' : ' · text only'}`,
+        }))}
+        newLabel="New speaker"
+        onOpen={(id) => store.openDialog({ kind: 'story-speaker', id })}
+        onNew={() => {
+          const sp = newSpeaker(
+            uniqueName(
+              'Speaker',
+              story.speakers.map((x) => x.name),
+            ),
+          );
+          if (store.editStory('New speaker', (s) => ({ ...s, speakers: [...s.speakers, sp] }))) store.openDialog({ kind: 'story-speaker', id: sp.id });
+        }}
+        onCopy={(id) => {
+          const src = story.speakers.find((x) => x.id === id);
+          if (src)
+            store.editStory('Copy speaker', (s) => ({
+              ...s,
+              speakers: [
+                ...s.speakers,
+                {
+                  ...structuredClone(src),
+                  id: makeId('spk'),
+                  name: uniqueName(
+                    src.name,
+                    s.speakers.map((x) => x.name),
+                  ),
+                },
+              ],
+            }));
+        }}
+        onDelete={(id) =>
+          // Their lines are said by the narrator from now on.
+          store.editStory('Delete speaker', (s) => ({
+            ...s,
+            speakers: s.speakers.filter((x) => x.id !== id),
+            dialogues: s.dialogues.map((d) => ({ ...d, lines: d.lines.map((l) => (l.speaker === id ? { ...l, speaker: null } : l)) })),
+          }))
+        }
+      />
+      {!story.speakers.length && (
+        <div className="btn-row">
+          <button
+            className="btn btn-small"
+            data-testid="story-speakers-intercom"
+            onClick={() => {
+              const sp = newSpeaker('Intercom', { style: 'radio', color: '#7dff9a' });
+              if (store.editStory('New speaker', (s) => ({ ...s, speakers: [...s.speakers, sp] }))) store.openDialog({ kind: 'story-speaker', id: sp.id });
+            }}
+          >
+            <Radio size={13} /> Add an intercom voice
+          </button>
+        </div>
+      )}
 
       <StoryList
         title="Story sequences (all maps)"

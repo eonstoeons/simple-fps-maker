@@ -26,6 +26,20 @@ import {
   type StorySequence,
 } from '../project/story';
 import { placeWindow, type WindowSize } from '../project/ops';
+import {
+  flagName,
+  newChoice,
+  newDialogue,
+  newLine,
+  newSpeaker,
+  normCondition,
+  type Condition,
+  type Dialogue,
+  type DialogueLine,
+  type FlagSet,
+  type Speaker,
+} from '../project/dialogue';
+import { voiceLog } from '../player/voice';
 import type { Actions, Controls, QuickSave } from '../runtime/game';
 import type { Preset } from '../runtime/renderer';
 import { store } from '../editor/store';
@@ -65,7 +79,7 @@ export const automation = {
    * 4: enemies, keys, switches and exits; game settings and difficulty; pixel art.
    * 3: weapons and pickups (placeThing), jumping, shooting. 2: maps have floors.
    */
-  version: 8,
+  version: 9,
 
   // --- reading
   /** A copy of the open project (changes to it do nothing). */
@@ -368,7 +382,8 @@ export const automation = {
    */
   setLook(look: LookId, assetId: string | null): void {
     if (!LOOKS.some((l) => l.id === look)) throw new Error(`"${look}" is not something a sprite can be the look of. See studio.looks().`);
-    if (assetId && !needProject().assets.some((a) => a.id === assetId && a.kind === 'sprite')) throw new Error(`There is no sprite "${assetId}" in this project.`);
+    if (assetId && !needProject().assets.some((a) => a.id === assetId && a.kind === 'sprite'))
+      throw new Error(`There is no sprite "${assetId}" in this project.`);
     store.setLook(look, assetId);
   },
   /** Make a picture for the project from rows of colours ('#rrggbb', or '' for see-through), as a texture or sprite. Returns its id. */
@@ -454,6 +469,147 @@ export const automation = {
     store.editFloor('Cut window', () => next);
     return true;
   },
+  // ------------------------------------------------------------ dialogue (version 9)
+
+  /**
+   * Someone who speaks in dialogues. `style`: 'box' (a dialogue box with their `portrait`, an own
+   * picture id) or 'radio' (an intercom or radio voice, no face). Voice: `speak` (read aloud with
+   * the device voice), `voice` (a device voice name), `pitch` 0–2, `rate` 0.5–2, `radio` (gritty
+   * radio sound). Returns their id.
+   */
+  addSpeaker(name: string, opts: Partial<Omit<Speaker, 'id' | 'name'>> = {}): string {
+    if (!name.trim()) throw new Error('A speaker needs a name, e.g. sfm.addSpeaker("Control", { style: "radio" }).');
+    const sp = newSpeaker(name.trim().slice(0, 60), opts);
+    store.editStory('New speaker', (s) => ({ ...s, speakers: [...s.speakers, sp] }));
+    return sp.id;
+  },
+  /** A new, empty dialogue (add lines with addLine). `pause`: freeze the game while it plays (default true). Returns its id. */
+  addDialogue(name: string, opts: { pause?: boolean; skippable?: boolean } = {}): string {
+    const d = newDialogue(name.trim().slice(0, 80) || 'Dialogue', { pause: opts.pause !== false, skippable: opts.skippable !== false });
+    store.editStory('New dialogue', (s) => ({ ...s, dialogues: [...s.dialogues, d] }));
+    return d.id;
+  },
+  /**
+   * Add a line to a dialogue; returns its id. `speaker`: a speaker id or name (absent or null: a
+   * narrator). `audio`: an own sound id said instead of the device voice. `voiced` false: text
+   * only. `when`: a condition ({ if: 'flag', flag } | { if: 'no_flag', flag } | { if: 'key', key }
+   * | { if: 'killed', thing }). `set`: flags to turn on or off ({ met_guard: true }). `actions`:
+   * event actions to do when it appears. `next`: 'next' (default), 'end' or a line id. `after`:
+   * put it after this line id instead of at the end.
+   */
+  addLine(
+    dialogueId: string,
+    text: string,
+    opts: {
+      speaker?: string | null;
+      audio?: string | null;
+      voiced?: boolean;
+      when?: Condition | null;
+      set?: FlagSet[] | Record<string, boolean>;
+      actions?: DialogueLine['actions'];
+      next?: 'next' | 'end' | string;
+      after?: string;
+    } = {},
+  ): string {
+    const d = needDialogue(dialogueId);
+    const speaker = opts.speaker == null ? null : findSpeaker(opts.speaker);
+    if (opts.next && opts.next !== 'next' && opts.next !== 'end' && !d.lines.some((l) => l.id === opts.next))
+      throw new Error(
+        `"${opts.next}" is not a line of "${d.name}". Use 'next', 'end' or the id addLine returned (add the line it goes to first, or set it later with setLine).`,
+      );
+    const line = newLine({
+      speaker,
+      text: String(text).slice(0, 2000),
+      audio: opts.audio ?? null,
+      voiced: opts.voiced !== false,
+      when: conditionOf(opts.when),
+      set: flagSets(opts.set),
+      actions: opts.actions ?? [],
+      next: opts.next ?? 'next',
+    });
+    const at = opts.after ? d.lines.findIndex((l) => l.id === opts.after) : -1;
+    if (opts.after && at < 0) throw new Error(`"${opts.after}" is not a line of "${d.name}".`);
+    editDialogue(d.id, 'New line', (x) => ({ ...x, lines: at < 0 ? [...x.lines, line] : [...x.lines.slice(0, at + 1), line, ...x.lines.slice(at + 1)] }));
+    return line.id;
+  },
+  /** Change a line: any of the addLine options, and `text`. */
+  setLine(
+    dialogueId: string,
+    lineId: string,
+    patch: {
+      text?: string;
+      speaker?: string | null;
+      audio?: string | null;
+      voiced?: boolean;
+      when?: Condition | null;
+      set?: FlagSet[] | Record<string, boolean>;
+      next?: string;
+    },
+  ): void {
+    const d = needDialogue(dialogueId);
+    const line = d.lines.find((l) => l.id === lineId);
+    if (!line) throw new Error(`"${lineId}" is not a line of "${d.name}".`);
+    if (patch.next && patch.next !== 'next' && patch.next !== 'end' && !d.lines.some((l) => l.id === patch.next))
+      throw new Error(`"${patch.next}" is not a line of "${d.name}". Use 'next', 'end' or a line id.`);
+    const next: DialogueLine = {
+      ...line,
+      ...(patch.text !== undefined ? { text: String(patch.text).slice(0, 2000) } : {}),
+      ...(patch.speaker !== undefined ? { speaker: patch.speaker === null ? null : findSpeaker(patch.speaker) } : {}),
+      ...(patch.audio !== undefined ? { audio: patch.audio } : {}),
+      ...(patch.voiced !== undefined ? { voiced: patch.voiced } : {}),
+      ...(patch.when !== undefined ? { when: conditionOf(patch.when) } : {}),
+      ...(patch.set !== undefined ? { set: flagSets(patch.set) } : {}),
+      ...(patch.next !== undefined ? { next: patch.next } : {}),
+    };
+    editDialogue(d.id, 'Change line', (x) => ({ ...x, lines: x.lines.map((l) => (l.id === lineId ? next : l)) }));
+  },
+  /**
+   * A choice the player can pick after a line; returns its id. `goto`: the line it leads to
+   * (absent or null: the dialogue ends). `when` and `set` as in addLine.
+   */
+  addChoice(
+    dialogueId: string,
+    lineId: string,
+    text: string,
+    opts: { goto?: string | null; when?: Condition | null; set?: FlagSet[] | Record<string, boolean> } = {},
+  ): string {
+    const d = needDialogue(dialogueId);
+    const line = d.lines.find((l) => l.id === lineId);
+    if (!line) throw new Error(`"${lineId}" is not a line of "${d.name}". Use the id addLine returned.`);
+    if (line.choices.length >= 6) throw new Error('A line can have at most 6 choices.');
+    if (opts.goto && !d.lines.some((l) => l.id === opts.goto))
+      throw new Error(`"${opts.goto}" is not a line of "${d.name}". Add the line it leads to first, then the choice.`);
+    const c = newChoice(String(text).slice(0, 200), { goto: opts.goto ?? null, when: conditionOf(opts.when), set: flagSets(opts.set) });
+    editDialogue(d.id, 'New choice', (x) => ({ ...x, lines: x.lines.map((l) => (l.id === lineId ? { ...l, choices: [...l.choices, c] } : l)) }));
+    return c.id;
+  },
+  /**
+   * Start a dialogue when something happens on the current map (this makes an event; returns its
+   * id). `on`: 'start' | 'finish' (at the exit, before the map ends) | 'all_killed' | { enter: { x,
+   * y, w, h } } | { use: thingId } | { pickup: thingId } | { kill: thingId } | { read: thingId } |
+   * { artifact: thingId } | { door: { x, y } } | { time: seconds } | { flag: name }. `once`
+   * (default true): only the first time.
+   */
+  triggerDialogue(dialogueId: string, on: TriggerSpec, opts: { once?: boolean; name?: string } = {}): string {
+    const d = needDialogue(dialogueId);
+    const trigger = triggerOf(on);
+    const e = {
+      ...newEvent(opts.name ?? `Say: ${d.name}`, trigger.kind),
+      trigger,
+      actions: [{ do: 'dialogue' as const, id: d.id }],
+      once: opts.once !== false,
+    };
+    store.editLevelStory('New event', (s) => ({ ...s, events: [...s.events, e] }));
+    return e.id;
+  },
+  /** Every dialogue: its lines and their choices. */
+  dialogues(): Dialogue[] {
+    return structuredClone(store.getState().project?.story.dialogues ?? []);
+  },
+  speakers(): Speaker[] {
+    return structuredClone(store.getState().project?.story.speakers ?? []);
+  },
+
   /** Story, episodes and campaigns: add them in code. Each returns the new id. */
   story: {
     addSequence(name: string, slides: Partial<Slide>[] = [{}], patch: Partial<StorySequence> = {}): string {
@@ -539,6 +695,30 @@ export const automation = {
     },
     state(): GameState | null {
       return getActiveGame()?.state() ?? null;
+    },
+    /** The dialogue line on screen (null: none), with its speaker and choices. */
+    dialogue() {
+      return getActiveGame()?.talk.view() ?? null;
+    },
+    /** Start a dialogue now. */
+    talk(dialogueId: string): boolean {
+      return needGame().startDialogue(dialogueId);
+    },
+    /** Go on to the next line (as Space does). */
+    dialogueNext(): void {
+      needGame().talk.next();
+    },
+    /** Pick choice i (from 0) of the line on screen. */
+    choose(i: number): boolean {
+      return needGame().talk.choose(i);
+    },
+    /** What was read aloud or played as voices so far: text, voice, pitch, speed, radio. */
+    voices() {
+      return voiceLog.slice();
+    },
+    /** The lines said in this map, in order. */
+    said() {
+      return needGame().talk.log.slice();
     },
     /** A multiplayer game: the mode, the match (scores, clock, wave) and everyone in it. Null when no game is running. */
     match() {
@@ -722,6 +902,80 @@ function needProject(): Project {
   const p = store.getState().project;
   if (!p) throw new Error('No project is open.');
   return p;
+}
+
+type TriggerSpec =
+  | 'start'
+  | 'finish'
+  | 'all_killed'
+  | { enter: { x: number; y: number; w: number; h: number } }
+  | { use: string }
+  | { pickup: string }
+  | { kill: string }
+  | { read: string }
+  | { artifact: string }
+  | { door: { x: number; y: number } }
+  | { time: number }
+  | { flag: string };
+
+function triggerOf(on: TriggerSpec): GameEvent['trigger'] {
+  const floor = store.getState().floorId ?? store.getState().project?.levels.find((l) => l.id === store.getState().levelId)?.floors[0]?.id ?? '';
+  if (on === 'start' || on === 'finish' || on === 'all_killed') return { kind: on };
+  if (typeof on !== 'object' || on === null) throw new Error("A trigger is 'start', 'finish', 'all_killed' or an object such as { enter: { x, y, w, h } }.");
+  if ('enter' in on)
+    return {
+      kind: 'enter',
+      area: { floor, x: Math.floor(on.enter.x), y: Math.floor(on.enter.y), w: Math.max(1, Math.round(on.enter.w)), h: Math.max(1, Math.round(on.enter.h)) },
+    };
+  if ('use' in on) return { kind: 'use', thing: on.use };
+  if ('pickup' in on) return { kind: 'pickup', thing: on.pickup };
+  if ('kill' in on) return { kind: 'kill', thing: on.kill };
+  if ('read' in on) return { kind: 'read', thing: on.read };
+  if ('artifact' in on) return { kind: 'artifact', thing: on.artifact };
+  if ('door' in on) return { kind: 'door', door: { floor, x: Math.floor(on.door.x), y: Math.floor(on.door.y) } };
+  if ('time' in on) return { kind: 'time', seconds: Math.max(0, on.time) };
+  if ('flag' in on) {
+    const f = flagName(on.flag);
+    if (!f) throw new Error('A flag trigger needs a flag name, e.g. { flag: "door_opened" }.');
+    return { kind: 'flag', flag: f };
+  }
+  throw new Error(
+    `Unknown trigger ${JSON.stringify(on)}. Use 'start', 'finish', 'all_killed', { enter }, { use }, { pickup }, { kill }, { read }, { artifact }, { door }, { time } or { flag }.`,
+  );
+}
+
+function needDialogue(id: string): Dialogue {
+  const d = store.getState().project?.story.dialogues.find((x) => x.id === id || x.name === id);
+  if (!d) throw new Error(`There is no dialogue "${id}". Make one with sfm.addDialogue(name) and use the id it returns.`);
+  return d;
+}
+
+function editDialogue(id: string, label: string, fn: (d: Dialogue) => Dialogue): void {
+  store.editStory(label, (s) => ({ ...s, dialogues: s.dialogues.map((d) => (d.id === id ? fn(d) : d)) }));
+}
+
+/** A speaker by id or by name. */
+function findSpeaker(idOrName: string): string {
+  const list = store.getState().project?.story.speakers ?? [];
+  const sp = list.find((s) => s.id === idOrName) ?? list.find((s) => s.name.toLowerCase() === idOrName.toLowerCase());
+  if (!sp) throw new Error(`There is no speaker "${idOrName}". Add one with sfm.addSpeaker(name) first (or pass null for a narrator).`);
+  return sp.id;
+}
+
+function conditionOf(c: Condition | null | undefined): Condition | null {
+  if (c == null) return null;
+  const ok = normCondition(c);
+  if (!ok)
+    throw new Error(
+      `${JSON.stringify(c)} is not a condition. Use { if: 'flag', flag }, { if: 'no_flag', flag }, { if: 'key', key: 'red' } or { if: 'killed', thing }.`,
+    );
+  return ok;
+}
+
+function flagSets(v: FlagSet[] | Record<string, boolean> | undefined): FlagSet[] {
+  if (!v) return [];
+  const list = Array.isArray(v) ? v : Object.entries(v).map(([flag, on]) => ({ flag, on }));
+  return list.map((x) => ({ flag: flagName(x.flag), on: x.on !== false })).filter((x) => x.flag);
 }
 
 function needGame() {

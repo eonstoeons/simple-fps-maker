@@ -422,6 +422,16 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
             at: p,
             cells: [i],
           });
+      } else if (t.type === 'npc' && !(typeof t.props.dialogue === 'string' && t.props.dialogue)) {
+        add({
+          id: `npc-silent:${t.id}`,
+          floorId: floor.id,
+          severity: 'warning',
+          message: `A person${on(floor)} has nothing to say yet.`,
+          hint: 'Select them and pick a dialogue under "Says". Make dialogues in the Story tab.',
+          at: p,
+          cells: [i],
+        });
       } else if (t.type === 'teleport_dest' && !level.floors.some((fl) => fl.things.some((q) => q.type === 'teleporter' && q.props.to === t.id))) {
         add({
           id: `teleport-dest-unused:${t.id}`,

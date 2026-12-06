@@ -87,6 +87,7 @@ screen opens them again.
 | Favourites, collections, search, copying | Right-click a texture or prop to make it a favourite (shown first) or put it in a named collection; both are kept for every project. Each tab has a search box and a **Show** choice. **Copy from another project…** in the Asset Library |
 | Signs, notes, computers, artifacts | **Story** tab: place a wall sign, a sign on a post, a document, a wall computer, a console or an artifact. Select it to set its words or choose which document it shows |
 | Story slides, events, cutscenes | **Story** tab, below the objects: story sequences (slides with pictures, text, music, narration or the device's voice), documents, this map's opening and ending, events (when… do this…) and cutscenes |
+| Dialogue and narration | **Story** tab → **Dialogues** and **Speakers**: lines that type out with a name, a portrait or an intercom look, read aloud (device voice with pitch and speed, a gritty radio sound, or your own recording), choices for the player, branches, conditions and flags. Start them from events, cutscenes, or a **Person to talk to** (E). Subtitles, text size and speed in the pause menu |
 | Episodes and campaigns | **Episodes & campaigns** tab: put maps in order as episodes, and episodes in order as a campaign with a title screen, difficulty choice and score screens |
 | Phone controls | Game settings → **Phone controls**: when they show, and **Arrange the controls…** |
 | Export the game | **Export** in the top bar: web page, Windows, macOS, Linux or Android (a signed .apk to install, or an Android Studio project). It checks the game first |
@@ -163,6 +164,7 @@ Start with [ARCHITECTURE.md](ARCHITECTURE.md) for how the code fits together, th
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Modules, data model, floors and the space model, the game, storage, automation API, plans for Android and online play |
 | [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) | The phases, their status and what each one delivers |
 | [docs/MAP_SCRIPTING.md](docs/MAP_SCRIPTING.md) | Building maps with a script or a coding agent (`window.sfm`) |
+| [docs/SFM_API.md](docs/SFM_API.md) | The `window.sfm` reference: dialogue scenes by script (`addSpeaker`, `addDialogue`, `addLine`, `addChoice`, `triggerDialogue`) |
 | [docs/STUDIO_API.md](docs/STUDIO_API.md) | Drawing animated sprites with a script (`window.studio`) |
 | [docs/SPRITE_SHEETS.md](docs/SPRITE_SHEETS.md) | The exact sprite sheet format: the picture and its description |
 | [AGENTS.md](AGENTS.md) | Short rules for coding agents working in this repository |

@@ -16,7 +16,7 @@ import { normalizeRules } from './rules';
 import { normalizeMapModes } from './multiplayer';
 import { normalizeCampaigns, normalizeEpisodes } from './campaign';
 import { normalizeExportSettings } from './exporting';
-import { dropMissingStoryRefs, normalizeLevelStory, normalizeStory, type AssetCheck } from './story';
+import { dropMissingDialogueRefs, dropMissingStoryRefs, normalizeLevelStory, normalizeStory, type AssetCheck } from './story';
 import { normalizeTouchSettings } from './touch';
 import { isThingType } from './things';
 import {
@@ -386,6 +386,16 @@ export function normalizeProject(raw: unknown): NormalizeResult {
   }
   const story = normalizeStory(raw.story, asset);
   for (const l of levels) dropMissingStoryRefs(l.story, story);
+  dropMissingDialogueRefs(story);
+  // People to talk to: a dialogue and an own picture that still exist.
+  const talkIds = new Set(story.dialogues.map((d) => d.id));
+  for (const l of levels)
+    for (const f of l.floors)
+      for (const t of f.things) {
+        if (t.type !== 'npc') continue;
+        if (typeof t.props.dialogue === 'string' && !talkIds.has(t.props.dialogue)) delete t.props.dialogue;
+        if (typeof t.props.art === 'string' && t.props.art && kindOf.get(t.props.art) !== 'sprite') delete t.props.art;
+      }
   const seqIds = new Set(story.sequences.map((q) => q.id));
   const refs = {
     picture: (v: unknown) => asset(v, 'picture'),

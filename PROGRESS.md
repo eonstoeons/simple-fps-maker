@@ -2,6 +2,65 @@
 
 Status of each phase against [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Newest first.
 
+## Dialogue and narration (0.10, second part). Built, waiting for the owner's review
+
+Date: 2026-12-06. On `main` after 0.9.0, inside the app (the source is here).
+
+The owner asked for dialogue boxes in play and cutscenes (typewriter text, speaker name,
+portrait, a retro look, a radio or intercom look), subtitles on by default with sizes, a
+voice per line (device voice with voice, pitch and speed per character and a radio
+option, or a recording, or none), dialogue trees (lines, choices, branches, conditions,
+flags), people to talk to with the use key, triggers (events, cutscene steps, pickups,
+areas, map start and end), pausing or playing over the action, an editor in the Story
+tab, saving in projects and exports, `window.sfm` commands, and a real browser test.
+
+### What works
+
+- Built on what was there: story events start dialogues (a new action), cutscenes have a
+  dialogue step that waits, the device voice code is the one slides already used, and
+  the player's Voices switch and volume apply.
+- **Story tab:** Dialogues and Speakers lists (all maps). The speaker window (name,
+  colour, dialogue box with portrait or radio/intercom, device voice, pitch, speed,
+  gritty radio sound, Hear the voice). The dialogue window: lines with a speaker or the
+  narrator, choices with where they go, then-next, spoken or not, and under More… a
+  recording, a condition, flags and actions. Drag or arrows to reorder; **Play it**
+  previews in place. Everything is undoable.
+- **Conditions:** a flag on or off, has a key, an enemy is dead. **Flags** carry to the
+  next map and into quick saves; restarting a map puts them back as they were when it
+  started. New event trigger: **a flag is turned on**; new action: **turn a flag on or
+  off**; new trigger: **the player reaches the exit** (the map ends after its dialogue).
+- **Person to talk to** (Story objects): a built-in person in 8 colours or an own
+  sprite; E talks; they turn to the player; the map checker warns when they have nothing
+  to say.
+- **In the game:** the box types out (speed: slow, normal, fast, at once); Space, Enter,
+  E or a click shows it all, then goes on; 1–6 or W/S + Space answer; Esc skips if
+  allowed. Dialogues that pause hold the game; others play over the action and go on
+  by themselves. **Subtitles** (on), **text size** and **text speed** are in the pause
+  menu and remembered.
+- **Scripting:** `addSpeaker`, `addDialogue`, `addLine`, `setLine`, `addChoice`,
+  `triggerDialogue`, `play.dialogue/talk/dialogueNext/choose/said/voices` (API version
+  9), in [docs/SFM_API.md](docs/SFM_API.md). Manual section 21.
+
+### Tested
+
+- Unit tests: lines, branches, conditions, flags, loops that never end, saving and
+  loading, repairing broken data, the game's queue of dialogues.
+- Browser (`tests/e2e/dialogue.spec.ts`): a scene written by script (an intercom voice,
+  two lines, one choice, two branches) started by walking into an area; the text, the
+  voice's pitch, speed and radio setting, subtitles off and text size, both branches and
+  their flags, a flag starting another event; a person talked to with E, over the
+  action, with a line skipped by its condition; the editor (speaker, lines, a choice,
+  reorder, preview, undo).
+
+### Known limits
+
+- Browsers don't let a page filter the device voice. The radio sound for it is static
+  and squelch clicks around the voice; recordings get a real radio filter.
+- Device voices differ between computers and phones, and some Android web views have
+  none. Then the words still show (also with subtitles off).
+- The built-in person is the multiplayer fighter figure in a colour; own sprites can
+  replace it.
+
 ## Animation studio: animated sprites drawn inside the app (0.10, first part). Built, waiting for the owner's review
 
 Date: 2026-12-06. On `main` after 0.9.0; the version number changes when 0.10 is released.

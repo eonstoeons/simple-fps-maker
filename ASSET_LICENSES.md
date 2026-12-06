@@ -178,6 +178,30 @@ under the MIT License and can be used in exported games.
 | `sprites/barrel.png` | the exploding barrel (0.7) |
 | `sprites/floor_teleport.png` | the teleporter pad (0.7, drawn as pixel art in code by `sprites.py`) |
 
+## Bows, crossbows, arrows and bolts (src/assets/builtin/weapons/, src/assets/builtin/sprites/)
+
+All **original**, made the same way as the weapons above by our own scripts:
+`tools/art/bows.py` builds the seven bows, eight crossbows, their arrows and bolts, the
+quiver and the bolt bundle in code from simple shapes (swept limbs bent by a curvature we
+compute, so a drawn bow keeps its string length; boxes, cylinders and extruded outlines),
+with plain colour materials, holds them in the gloved hands of `tools/art/models.py`, and
+renders them with Blender (`npm run art:models -- bows`, `-- crossbows`, `-- arrows`).
+`tools/art/bow_sprites.py` turns the renders into pixel art like `sprites.py`, draws the
+wood-splinter impact from seeded noise and lines, and adds the entries to `weapons.json` and
+`sprites.json`. No downloaded models, asset libraries, reference images, photos or AI image
+or 3D generation were used; the designs are generic (no real product, no weapon from another
+game). MIT License, like the rest.
+
+| Files | What |
+| --- | --- |
+| `weapons/<bow>_idle.png`, `_draw1`, `_draw2`, `_fire1`, `_aim` | first-person bows: Shortbow, Longbow, Recurve bow, Compound bow, Hunting bow, Fantasy bow, Improvised bow (`shortbow`, `longbow`, `recurve`, `compound`, `huntbow`, `fantasybow`, `crudebow`) |
+| `weapons/<crossbow>_idle.png`, `_fire1`, `_reload1`, `_reload2`, `_aim`, `_aimfire` | first-person crossbows: Crossbow, Heavy crossbow, Repeating crossbow, Compact crossbow, Medieval crossbow, Hunting crossbow, Fantasy crossbow, Improvised crossbow (`crossbow`, `heavyxbow`, `repeater`, `handxbow`, `medievalxbow`, `huntxbow`, `fantasyxbow`, `crudexbow`) |
+| `sprites/pickup_<bow or crossbow>.png` | the fifteen bows and crossbows lying on the floor |
+| `sprites/ammo_arrows.png`, `ammo_bolts.png` | a quiver of arrows, a bundle of crossbow bolts |
+| `sprites/fx_arrow.png`, `fx_quarrel.png` | an arrow and a crossbow bolt in flight |
+| `sprites/fx_arrow_stuck.png`, `fx_quarrel_stuck.png` | an arrow and a bolt stuck in the ground |
+| `sprites/fx_splinter0-2.png` | wood splinters and dust (drawn in code) |
+
 ## Enemies (src/assets/builtin/enemies/)
 
 The soldier, the zombie, the fire demon, the skitter (the project's own monster: a

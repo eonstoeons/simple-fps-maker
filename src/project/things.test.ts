@@ -12,10 +12,10 @@ const tex = { wall: 'wall_concrete', floor: 'floor_concrete', ceiling: 'ceil_pan
 const on = (l: Level, fn: (f: Floor) => Floor) => editFloor(l, l.floors[0].id, fn);
 
 describe('things catalogue', () => {
-  it('has the six weapons in slot order, four enemies, and the pickups, keys, switches and exit', () => {
+  it('has the six weapons in slot order, five enemies, the pickups, keys, switches, exit and specials, and twelve power-ups', () => {
     expect(WEAPON_IDS).toEqual(['knife', 'pistol', 'shotgun', 'rifle', 'minigun', 'rocket']);
     expect(PLACEABLE.filter((t) => t.tab === 'weapons').map((t) => t.weapon)).toEqual(WEAPON_IDS);
-    expect(PLACEABLE.filter((t) => t.tab === 'enemies').map((t) => t.enemy)).toEqual(['soldier', 'zombie', 'demon', 'skitter']);
+    expect(PLACEABLE.filter((t) => t.tab === 'enemies').map((t) => t.enemy)).toEqual(['soldier', 'zombie', 'demon', 'skitter', 'boss']);
     expect(PLACEABLE.filter((t) => t.tab === 'objects').map((t) => t.type)).toEqual([
       'pickup_health',
       'pickup_armor',
@@ -28,7 +28,11 @@ describe('things catalogue', () => {
       'switch',
       'button',
       'exit',
+      'barrel',
+      'teleporter',
+      'teleport_dest',
     ]);
+    expect(PLACEABLE.filter((t) => t.tab === 'powerups')).toHaveLength(12);
     for (const t of THINGS) expect(isThingType(t.type)).toBe(true);
     expect(isThingType('enemy_from_the_future')).toBe(false);
     expect(thingInfo('weapon_rocket').sprite).toBe('pickup_rocket');

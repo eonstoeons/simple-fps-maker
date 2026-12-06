@@ -142,6 +142,126 @@
     19
    ]
   },
+  "power_invuln": {
+   "name": "Invulnerability",
+   "kind": "pickup",
+   "box": [
+    14,
+    24,
+    35,
+    40
+   ]
+  },
+  "power_berserk": {
+   "name": "Berserk",
+   "kind": "pickup",
+   "box": [
+    12,
+    34,
+    40,
+    30
+   ]
+  },
+  "power_damage": {
+   "name": "Damage boost",
+   "kind": "pickup",
+   "box": [
+    18,
+    15,
+    28,
+    49
+   ]
+  },
+  "power_speed": {
+   "name": "Speed boots",
+   "kind": "pickup",
+   "box": [
+    13,
+    26,
+    38,
+    38
+   ]
+  },
+  "power_suit": {
+   "name": "Hazard suit",
+   "kind": "pickup",
+   "box": [
+    14,
+    21,
+    35,
+    43
+   ]
+  },
+  "power_invis": {
+   "name": "Shadow cloak",
+   "kind": "pickup",
+   "box": [
+    14,
+    25,
+    35,
+    39
+   ]
+  },
+  "power_goggles": {
+   "name": "Light goggles",
+   "kind": "pickup",
+   "box": [
+    15,
+    45,
+    33,
+    19
+   ]
+  },
+  "power_map": {
+   "name": "Computer map",
+   "kind": "pickup",
+   "box": [
+    15,
+    39,
+    33,
+    25
+   ]
+  },
+  "power_mega": {
+   "name": "Mega health",
+   "kind": "pickup",
+   "box": [
+    13,
+    21,
+    38,
+    43
+   ]
+  },
+  "power_backpack": {
+   "name": "Backpack",
+   "kind": "pickup",
+   "box": [
+    13,
+    17,
+    38,
+    47
+   ]
+  },
+  "power_health_bonus": {
+   "name": "Health bonus",
+   "kind": "pickup",
+   "box": [
+    22,
+    37,
+    19,
+    27
+   ]
+  },
+  "power_armor_bonus": {
+   "name": "Armor bonus",
+   "kind": "pickup",
+   "box": [
+    20,
+    45,
+    24,
+    19
+   ]
+  },
   "wall_switch_off": {
    "name": "Switch (off)",
    "kind": "wall",
@@ -222,6 +342,16 @@
     26
    ]
   },
+  "enemy_boss": {
+   "name": "Warlord",
+   "kind": "enemy",
+   "box": [
+    16,
+    11,
+    32,
+    53
+   ]
+  },
   "fx_puff0": {
    "name": "Bullet puff 1",
    "kind": "effect"
@@ -300,6 +430,16 @@
   },
   "floor_exit": {
    "name": "Level exit",
+   "kind": "floor",
+   "box": [
+    1,
+    1,
+    62,
+    62
+   ]
+  },
+  "floor_teleport": {
+   "name": "Teleporter",
    "kind": "floor",
    "box": [
     1,
@@ -535,6 +675,18 @@
    ],
    "units": 1,
    "solid": false
+  },
+  "barrel": {
+   "name": "Exploding barrel",
+   "kind": "object",
+   "box": [
+    22,
+    33,
+    20,
+    31
+   ],
+   "units": 1,
+   "solid": true
   },
   "doc_paper": {
    "name": "Handwritten note",

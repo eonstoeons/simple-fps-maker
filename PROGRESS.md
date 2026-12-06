@@ -2,6 +2,91 @@
 
 Status of each phase against [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Newest first.
 
+## Classic features, power-ups, and map building by script (0.7.0). Built, waiting for the owner's review
+
+Date: 2026-12-06. Version `0.7.0-alpha.prototype`.
+
+The owner asked for: an Android APK export (not only the Android Studio zip); GitHub kept
+up to date; lifts, secret areas counted on the score screen, an in-game map (Tab), floors
+that hurt, exploding barrels, teleporters, and copy and paste; power-ups with adjustable
+settings; the earlier suggestions (flickering lights, quick save and load, a boss); no
+AI tool. The demo level, the final checks and online play with a share code come later.
+The owner then plans to have Codex build a map with the app.
+
+### What works
+
+- **Lifts.** Select floor cells → Special → **Lift**: the height it goes to, how long it
+  waits, its speed, and whether it goes when stepped on. Otherwise the player presses E on
+  it, or a linked switch or button works it (a switch holds it at the top while on).
+  Joined lift cells move together. They carry the player, enemies, pickups and barrels,
+  and turn back instead of squeezing anyone. The map checker counts a lift as a way up.
+- **Secret areas.** Special → **Secret area**. "You found a secret!", and the score
+  screen and the end-of-game totals count them.
+- **In-game map.** Tab (or M), the pause menu, or the map button on phones. It shows the
+  places the player has seen, doors in their key colours, lifts, teleporters, the exit
+  and the player. The **computer map** power-up shows everything.
+- **Floors that hurt.** Special → **Floor hurts**: slime, acid or lava, with three new
+  textures (the floor flows slowly). Damage per second is in Game settings.
+- **Exploding barrels.** Shots, rockets, fireballs and blasts set them off; they set each
+  other off one after another and hurt everyone nearby.
+- **Teleporters.** A pad and a destination (any floor). The player arrives facing the
+  destination's way; whoever stands there is crushed. The map checker counts them as a
+  way across and warns when one goes nowhere.
+- **Copy and paste.** Ctrl+C / Ctrl+X, then Ctrl+V: the copy follows the mouse until a
+  click puts it down (Esc cancels). Objects come with it; switches and teleporters keep
+  their links. Also on the right-click menu. Works across floors and maps.
+- **Twelve power-ups** in their own library tab: invulnerability, berserk, damage boost,
+  speed boots, hazard suit, shadow cloak, light goggles, computer map, mega health,
+  backpack, health and armor bonuses. **Game settings → Power-ups** sets how long each
+  lasts and how strong it is (0 seconds = the whole map), plus hazard damage and barrel
+  strength. Timers and a colour tint show in the game.
+- **Light effects.** Special → **Light effect**: flicker, pulse, strobe or fire.
+- **Quick save and load.** F5 / F9, the pause menu, and "Load your save" after dying.
+- **A boss.** The **Warlord** (new art, drawn at twice the size) fires rocket volleys.
+  Any enemy can be made a boss with its own name. A boss bar shows while it fights.
+- **Map building by script.** `window.sfm` version 5 covers all of the above, and can
+  save and open `.sfm` backup files. [docs/MAP_SCRIPTING.md](docs/MAP_SCRIPTING.md) is a
+  guide for Codex and other coding agents, [AGENTS.md](AGENTS.md) their short rules, and
+  `npm run map:example` a worked example. It builds a map, checks it, plays it and saves
+  it.
+- Fixed along the way: a level shot flew over barrels (they are lower than the
+  player's eyes; they now get the same aim help as enemies). On phones, the pause
+  button was hidden under the ammo panel when the phone is held upright. The controls
+  hint covered the armor counter on smaller screens.
+- The plan: Phase 7 (AI tool) replaced by these features; Phase 13, online play with a
+  share code, added for later (DEVELOPMENT_PLAN.md, ARCHITECTURE.md).
+- The manual has a new chapter, "Lifts, secrets, teleporters and power-ups", and all
+  its pictures were taken again.
+
+### Tested
+
+- 157 unit tests (11 new in `project/features07.test.ts`).
+- 57 browser tests (9 new in `features07.spec.ts`), all passing: a lift ride and a
+  switch-called lift, secrets and lava and the hazard suit, a barrel chain, a teleporter
+  across a gap, power-ups with changed settings, the boss bar and rockets, the automap
+  and F5/F9, copy and paste and the Special settings, saving and opening a backup by
+  script.
+- The phone layout checked in pictures, held upright and sideways: pause, map, ammo,
+  timers and boss bar don't overlap.
+
+### Not done yet / limits
+
+- **The APK export is not built.** Making an APK needs the Android build tools once.
+  Installing them on this PC was not done without the owner's go-ahead. See the
+  question below.
+- Quick saves are for the map being played and are lost when the game is closed.
+- Lifts move floors only (no moving ceilings or crushers). Teleporters work on the same
+  map only.
+- Online play, the demo level and the final checks are for later rounds.
+
+### Questions for the owner
+
+1. **Android APK:** may I install Java (JDK 17) and the Android SDK on this PC (about 500 MB,
+   and accepting Google's SDK licence)? Or would you rather
+   let GitHub's build machines make the small APK base once, which needs nothing on your
+   PC? Either way, after that the Export window makes an APK by itself.
+2. The GitHub history question from last round is still open.
+
 ## Scroll bars and a Grab tool for the map (0.6.1). Built, waiting for the owner's review
 
 Date: 2026-12-06. Version `0.6.1-alpha.prototype`.

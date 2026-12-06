@@ -1,6 +1,7 @@
 """
 Original enemies for Simple FPS Maker: an armed soldier, a hospital zombie, a
-fireball-throwing demon and the Skitter, a creature made for this project.
+fireball-throwing demon, the Skitter and the Warlord (a boss), creatures made
+for this project.
 
 Each one is built in code from simple shapes (boxes, cylinders, spheres) on a
 skeleton of joints, posed for every animation frame, and rendered with Blender.
@@ -443,7 +444,85 @@ def skitter_frames():
     return frames
 
 
-# --------------------------------------------------------------------- the four
+# --------------------------------------------------------------------- warlord (boss)
+# Our own boss: a hulking armoured brute with a cannon for a right arm, small
+# horned head, glowing vents. Fires volleys of rockets; stamps up close.
+
+def build_boss(rig):
+    plate = mat('boss_plate', (0.17, 0.16, 0.15), 0.75, 0.38)
+    plate_dark = mat('boss_plate_dark', (0.055, 0.05, 0.05), 0.6, 0.5)
+    skin = mat('boss_skin', (0.34, 0.13, 0.08), 0.0, 0.6)
+    muscle = mat('boss_muscle', (0.24, 0.08, 0.05), 0.0, 0.62)
+    bone = mat('boss_horn', (0.62, 0.56, 0.45), 0.0, 0.45)
+    eye = mat('boss_eye', (1.0, 0.3, 0.05), 0.0, 0.2, emit=(1.0, 0.25, 0.05), strength=8.0)
+    vent = mat('boss_vent', (1.0, 0.4, 0.05), 0.0, 0.4, emit=(1.0, 0.45, 0.08), strength=5.0)
+    m = {'legs': plate_dark, 'torso': skin, 'skin': skin, 'arm': muscle, 'forearm': plate, 'hand': plate_dark, 'shin': plate, 'feet': plate_dark}
+    hips, spine, head = humanoid(rig, m, chest=(0.62, 0.34, 0.42), arm_r=0.1, leg_r=0.15)
+    # Armour: breastplate with a glowing grille, belly plates, a heavy belt.
+    box(spine, (0.68, 0.4, 0.3), (0, -0.02, 0.4), m=plate, bev=0.05, name='breastplate')
+    for k in range(3):
+        box(spine, (0.26, 0.014, 0.022), (0, -0.226, 0.34 + k * 0.045), m=vent, bev=0.004, name=f'grille{k}')
+    for k, z in enumerate((0.1, 0.2)):
+        box(spine, (0.5 - k * 0.04, 0.32, 0.08), (0, -0.01, z), m=plate_dark, bev=0.03, name=f'belly_plate{k}')
+    box(hips, (0.46, 0.3, 0.12), (0, 0, 0.03), m=plate_dark, bev=0.03, name='belt')
+    box(hips, (0.14, 0.04, 0.09), (0, -0.16, 0.03), m=bone, bev=0.02, name='buckle')
+    # Exhaust stacks on the back, glowing at the top.
+    for x in (-0.15, 0.15):
+        cyl(spine, 0.055, 0.34, (x, 0.22, 0.5), m=plate_dark, seg=14, axis='Z', name=f'stack{x}')
+        cyl(spine, 0.045, 0.02, (x, 0.22, 0.675), m=vent, seg=14, axis='Z', name=f'stack_glow{x}')
+    # Huge shoulder pads with spikes.
+    for side, sx in (('R', -1), ('L', 1)):
+        sh = rig.joints['sh' + side]
+        ball(sh, 0.19, (sx * 0.03, 0, 0.03), scale=(1.1, 1.0, 0.75), m=plate, name='pad' + side)
+        for k in range(3):
+            cyl(sh, 0.035, 0.14, (sx * (0.02 + k * 0.06), 0.0, 0.17), rot=(0, sx * -20, 0), m=bone, r2=0.003, seg=10, axis='Z', name=f'spike{side}{k}')
+    # A small head sunk between the shoulders: horns, glowing eyes, a steel jaw.
+    ball(head, 0.13, (0, 0, 0.09), scale=(1.0, 1.0, 1.0), m=skin, name='skull')
+    box(head, (0.22, 0.1, 0.05), (0, -0.08, 0.13), m=plate_dark, bev=0.02, name='brow')
+    for x in (-0.05, 0.05):
+        ball(head, 0.022, (x, -0.12, 0.1), m=eye, name=f'eye{x}')
+    box(head, (0.18, 0.12, 0.08), (0, -0.07, 0.0), m=plate, bev=0.025, name='jaw')
+    for sx in (-1, 1):
+        h1 = empty('horn', head, (sx * 0.1, 0.0, 0.15), (-25, sx * -70, 0))
+        cyl(h1, 0.055, 0.2, (0, 0, 0.1), m=bone, r2=0.035, seg=10, name='horn_a', axis='Z')
+        h2 = empty('horn2', h1, (0, 0, 0.2), (40, sx * 40, 0))
+        cyl(h2, 0.035, 0.18, (0, 0, 0.09), m=bone, r2=0.004, seg=10, name='horn_b', axis='Z')
+    # The cannon arm: a thick barrel along the right forearm, with glowing bands and a muzzle.
+    el = rig.joints['elR']
+    cyl(el, 0.12, 0.5, (0, 0, -0.26), m=plate, seg=18, axis='Z', name='cannon')
+    for k in range(3):
+        cyl(el, 0.126, 0.025, (0, 0, -0.1 - k * 0.12), m=vent if k == 1 else plate_dark, seg=18, axis='Z', name=f'cannon_band{k}')
+    cyl(el, 0.09, 0.08, (0, 0, -0.53), m=plate_dark, seg=18, axis='Z', name='muzzle')
+    cyl(el, 0.06, 0.01, (0, 0, -0.575), m=mat('boss_bore', (0.01, 0.01, 0.01), 0, 0.9), seg=18, axis='Z', name='bore')
+    rig.parts['flash'] = M.flash_star(el, (0, 0, -0.6), 0.3, rot=(-90, 0, 0))
+    # The left hand: three heavy claws.
+    hand = rig.joints['handL']
+    for k, x in enumerate((-0.03, 0.0, 0.03)):
+        cyl(hand, 0.016, 0.1, (x, -0.03, -0.12), rot=(25, 0, 0), m=bone, r2=0.003, seg=8, name=f'claw{k}', axis='Z')
+
+
+def boss_frames():
+    stance = {'hipR': (-4, 0, -8), 'hipL': (-4, 0, 8), 'knR': (10, 0, 0), 'knL': (10, 0, 0), 'shR': (-25, 0, -12), 'elR': (-35, 0, 0),
+              'shL': (5, 0, 16), 'elL': (-25, 0, 0), 'spine': (-6, 0, 0)}
+    frames = {'idle': stance}
+    for k, w in enumerate(walk(swing=20, knee=36, arm=14, lean=6)):
+        frames[f'walk{k}'] = merge(stance, w, {'shR': (-25 + (6 if k == 0 else -6 if k == 2 else 0), 0, -12), 'elR': (-35, 0, 0)})
+    aim = {'shR': (-82, 0, -4), 'elR': (-6, 0, 0), 'spine': (-4, 12, 0), 'head': (-6, 0, 0)}
+    frames['attack0'] = merge(stance, aim)
+    frames['attack1'] = merge(stance, aim, {'shR': (-72, 0, -4), 'spine': (4, 12, 0), 'show': ('flash',)})
+    frames['attack2'] = merge(stance, {'hipL': (-65, 0, 6), 'knL': (75, 0, 0), 'spine': (-12, 0, 0), 'shL': (-35, 0, 30), 'shR': (-10, 0, -30)})
+    frames['attack3'] = merge(stance, {'hipL': (-12, 0, 6), 'knL': (18, 0, 0), 'knR': (25, 0, 0), 'hipR': (-15, 0, -8), 'spine': (12, 0, 0),
+                                       'shL': (20, 0, 40), 'shR': (5, 0, -40), '@root': (0, 0, -0.05)})
+    frames['pain'] = merge(stance, {'spine': (14, 0, 0), 'head': (25, 0, 0), 'shL': (20, 0, 45), 'shR': (10, 0, -40)})
+    roar = {'head': (-35, 0, 0), 'shR': (-140, 0, -20), 'shL': (-150, 0, 20)}
+    deaths = death_humanoid(side=1)
+    deaths[0] = merge(deaths[0], roar)
+    for k, p in enumerate(deaths):
+        frames[f'death{k}'] = p
+    return frames
+
+
+# --------------------------------------------------------------------- the five
 
 ENEMIES = {
     # id: builder, frames, standing height in map units, canvas size in map units, pool colour
@@ -451,7 +530,10 @@ ENEMIES = {
     'zombie': (build_zombie, zombie_frames, 0.78, 1.0, (0.12, 0.02, 0.01)),
     'demon': (build_demon, demon_frames, 0.98, 1.25, (0.14, 0.01, 0.01)),
     'skitter': (build_skitter, skitter_frames, 0.36, 1.0, (0.16, 0.17, 0.03)),
+    'boss': (build_boss, boss_frames, 1.62, 2.0, (0.16, 0.01, 0.01)),
 }
+# Enemies drawn from bigger pictures (tiles x tiles game textures per frame), so a big one stays sharp.
+TILES = {'boss': 2}
 
 
 def lights():
@@ -517,8 +599,8 @@ def render_enemy(eid):
     pts = [(o.matrix_world @ Vector(c)).z for o in meshes(rig) for c in o.bound_box]
     ortho = size_units * (max(pts) - min(pts)) / height_units
     cams = {}
-    M.scene.render.resolution_x = PX
-    M.scene.render.resolution_y = PX
+    M.scene.render.resolution_x = PX * TILES.get(eid, 1)
+    M.scene.render.resolution_y = PX * TILES.get(eid, 1)
     names = []
     only_frames = os.environ.get('SFM_ENEMY_FRAMES')  # for quick test renders
     for fname, pose in frames.items():
@@ -549,7 +631,7 @@ def render_enemy(eid):
             name = f'{fname}_r{k}' if turning else fname
             M.render(os.path.join(OUT, f'enemy_{eid}_{name}.png'))
             names.append(name)
-    return {'height': height_units, 'size': size_units, 'frames': names}
+    return {'height': height_units, 'size': size_units, 'frames': names, 'tiles': TILES.get(eid, 1)}
 
 
 def main():

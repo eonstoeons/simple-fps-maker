@@ -119,9 +119,21 @@ for every update.
 Google Play the creator makes an upload key once and keeps it safe; the same key is needed
 for every update.
 
-**Building it on this PC instead:** possible once a JDK 17 and the Android SDK are
-installed (not done; it needs the owner's permission, about 500 MB, and accepting
-Google's SDK licence). The export would then be able to make the APK directly.
+**A ready-to-install APK (planned, not built yet).** The owner asked on 2026-12-06 for
+the Export window to make an `.apk` directly. The plan needs no tools on the creator's
+computer:
+
+1. A small "shell" APK (the same full-screen WebView, loading `assets/game.html`) is
+   built once and shipped inside Simple FPS Maker.
+2. Exporting copies the shell, puts in the game page, the name, the icon, the app id and
+   the version, and signs it in the browser with the creator's own key (made once in
+   the browser and saved as a file to keep).
+3. The result installs on a phone directly (after allowing "install unknown apps").
+
+Step 1 needs a JDK 17 and the Android SDK one time, either installed on this PC (about
+500 MB, and accepting Google's SDK licence) or on GitHub's build machines, which have
+them already. That choice is waiting for the owner. Until then, use the Android Studio
+project above.
 
 ## Importing games back
 

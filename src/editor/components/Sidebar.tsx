@@ -17,6 +17,7 @@ import {
   SlidersHorizontal,
   Star,
   Swords,
+  Zap,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { BUILTIN_DECORATIONS, BUILTIN_TEXTURES, OPEN_TEXTURE, SKY_TEXTURE, getTexture } from '../../assets/builtin';
@@ -54,6 +55,7 @@ const TABS: TabInfo[] = [
   { id: 'enemies', label: 'Enemies', icon: <Skull size={18} /> },
   { id: 'weapons', label: 'Weapons', icon: <Swords size={18} /> },
   { id: 'objects', label: 'Objects', icon: <Box size={18} /> },
+  { id: 'powerups', label: 'Power-ups', icon: <Zap size={18} /> },
   { id: 'decorations', label: 'Decorations', icon: <Flower size={18} /> },
   { id: 'story', label: 'Story', icon: <BookOpen size={18} /> },
   { id: 'campaigns', label: 'Episodes & campaigns', icon: <Layers size={18} /> },
@@ -121,8 +123,22 @@ export function Sidebar() {
             {tab === 'objects' && (
               <ThingGrid
                 tab="objects"
-                intro="Click an object, then click the map to place it, or drag it onto a room. Switches and buttons go beside a wall; select one to link it to doors."
+                intro="Click an object, then click the map to place it, or drag it onto a room. Switches and buttons go beside a wall; select one to link it to doors and lifts. A teleporter needs a teleport destination."
               />
+            )}
+            {tab === 'powerups' && (
+              <ThingGrid
+                tab="powerups"
+                intro="Click a power-up, then click open floor to place it, or drag it onto a room. The player picks it up by walking over it."
+              >
+                <p className="panel-note">
+                  How long each lasts and how strong it is are in{' '}
+                  <button className="link-btn" data-testid="powerups-settings" onClick={() => store.openDialog({ kind: 'game-settings', tab: 'powerups' })}>
+                    Game settings → Power-ups
+                  </button>
+                  .
+                </p>
+              </ThingGrid>
             )}
             {tab === 'decorations' && <DecorationsPanel />}
             {tab === 'story' && (
@@ -377,7 +393,7 @@ function TextureGrid({
 
 // ---------------------------------------------------------------- weapons and objects
 
-function ThingGrid({ tab, intro, children }: { tab: 'weapons' | 'objects' | 'enemies' | 'story'; intro: string; children?: ReactNode }) {
+function ThingGrid({ tab, intro, children }: { tab: 'weapons' | 'objects' | 'powerups' | 'enemies' | 'story'; intro: string; children?: ReactNode }) {
   const current = useEditor((s) => s.brush.thing);
   const tool = useEditor((s) => s.tool);
   return (

@@ -3,6 +3,8 @@
  * actions. Drawing happens on requestAnimationFrame whenever the store,
  * the hover cell or a texture changes.
  */
+import { clipboard } from '../clipboard';
+import { pasteArea } from '../../project/clip';
 import { decorationProps } from '../../assets/builtin';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -113,8 +115,12 @@ export function MapCanvas() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const pv = preview.current;
       const map = store.level!;
+      // A paste waiting for a click: show the copy where it would land.
+      const hov = hoverStore.get();
+      const clip = clipboard.pasting && hov ? clipboard.get() : null;
+      const pasted = clip && hov ? pasteArea(level, clip, hov).floor : null;
       drawMap(ctx, {
-        level: pv.level ?? level,
+        level: pv.level ?? pasted ?? level,
         below: map.floors[map.floors.indexOf(level) - 1] ?? null,
         rain: map.environment.rain,
         view: store.view,
@@ -127,7 +133,10 @@ export function MapCanvas() {
         problemCells: pv.level ? null : problemCells(map, level.id),
         linking: s.linking,
         highlight: s.highlight,
-        ghost: dropGhost.current ?? pv.ghost ?? hoverGhost(),
+        ghost:
+          dropGhost.current ??
+          pv.ghost ??
+          (clip && hov ? { outline: { x: hov.x, y: hov.y, w: clip.w, h: clip.h }, label: 'Click to paste · Esc cancels', labelAt: hov } : hoverGhost()),
         hideHover: drag.current?.kind === 'pan' || s.tool === 'hand',
       });
     };
@@ -141,7 +150,7 @@ export function MapCanvas() {
     });
     ro.observe(wrap);
     store.canvasSize = { w: wrap.clientWidth, h: wrap.clientHeight };
-    const offs = [store.subscribe(request), hoverStore.subscribe(request), textures.onChange(request)];
+    const offs = [store.subscribe(request), hoverStore.subscribe(request), textures.onChange(request), clipboard.subscribe(request)];
     request();
     return () => {
       ro.disconnect();
@@ -330,6 +339,10 @@ export function MapCanvas() {
     if (e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
     const { mx, my, cell } = toMap(e);
+    if (clipboard.pasting) {
+      commands.pasteAt(cell);
+      return;
+    }
     if (s.linking) {
       // Picking doors for a switch: a click links or unlinks the door there.
       commands.toggleLink(s.linking, cell);
@@ -710,6 +723,13 @@ function contextItems(level: Floor, cell: CellPos, mx: number, my: number): Menu
     if (!inSel) store.setSelection({ cells: [idx] });
   };
   const what = inSel ? `${s.selection.cells.length} selected cells` : 'this cell';
+  if (inSel || s.selection.things.length)
+    items.push(
+      { label: 'Copy', shortcut: 'Ctrl+C', action: () => commands.copySelection() },
+      { label: 'Cut', shortcut: 'Ctrl+X', action: () => commands.cutSelection() },
+    );
+  if (clipboard.get()) items.push({ label: 'Paste here', shortcut: 'Ctrl+V', action: () => commands.pasteAt(cell) });
+  if (inSel || s.selection.things.length || clipboard.get()) items.push({ separator: true });
   if (c.kind === 'floor' && !inSel) items.push({ label: 'Select this room', shortcut: 'Dbl-click', action: () => commands.selectRoom(cell) });
   items.push(
     { label: `Make wall (${what})`, action: () => (target(), commands.paintSelection('wall')) },

@@ -281,3 +281,119 @@ test.describe('on a phone', () => {
     await shot(page, 'phone-game');
   });
 });
+
+test('manual pictures: lifts, secrets, teleporters and power-ups', async ({ page }) => {
+  test.setTimeout(120_000);
+  mkdirSync(DIR, { recursive: true });
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.evaluate(() => localStorage.setItem('sfm.play.touch', 'off'));
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Pump House', 'empty');
+    const cellsIn = (x0: number, y0: number, x1: number, y1: number) => {
+      const r: { x: number; y: number }[] = [];
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) r.push({ x, y });
+      return r;
+    };
+    sfm.createRoom(2, 2, 16, 12, { roomHeight: 24, wall: 'wall_bunker', floor: 'floor_metal' }); // inside x 3..16, y 3..12
+    sfm.placePlayerStart(4, 7, 0);
+    sfm.select(cellsIn(13, 3, 16, 12));
+    sfm.setHeights({ floorHeight: 16 });
+    sfm.setLift(cellsIn(11, 6, 12, 7), { to: 16, wait: 4 });
+    const sw = sfm.placeThing(5, 3, 'switch', { angle: 270 })!;
+    sfm.linkSwitch(sw, 11, 6);
+    sfm.setHazard(cellsIn(6, 9, 10, 12), 'lava');
+    sfm.setLightEffect(cellsIn(6, 9, 10, 12), 'fire');
+    sfm.setLightEffect(cellsIn(3, 3, 5, 5), 'flicker');
+    sfm.setSecret(cellsIn(15, 11, 16, 12));
+    sfm.placeThing(16, 12, 'power_mega');
+    sfm.placeThing(7, 4, 'barrel');
+    sfm.placeThing(8, 4, 'barrel');
+    sfm.placeThing(4, 11, 'power_suit');
+    sfm.placeThing(9, 7, 'power_speed');
+    sfm.placeTeleporter(3, 12, 15, 4, { angle: 180 });
+    sfm.createRoom(21, 2, 14, 12, { floorHeight: 16, roomHeight: 16, wall: 'wall_rust', floor: 'floor_metal' });
+    sfm.connect({ x: 16, y: 8 }, { x: 22, y: 8 }, { width: 2 });
+    sfm.placeThing(31, 8, 'enemy_boss', { angle: 180 });
+    sfm.placeThing(33, 4, 'exit');
+    sfm.setView({ zoom: 26, x: 40, y: 40 });
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
+
+  // The Special settings of a lift cell.
+  await page.keyboard.press('v');
+  await page.evaluate(() =>
+    window.sfm.select([
+      { x: 11, y: 6 },
+      { x: 12, y: 6 },
+      { x: 11, y: 7 },
+      { x: 12, y: 7 },
+    ]),
+  );
+  await page.getByTestId('prop-special').scrollIntoViewIfNeeded();
+  await shot(page, 'special');
+  // A teleporter's properties.
+  await page.keyboard.press('Escape');
+  const pad = await cellPoint(page, 3, 12);
+  await page.mouse.click(pad.x, pad.y);
+  await expect(page.getByTestId('prop-teleport-to')).toBeVisible();
+  await shot(page, 'teleporter');
+  await page.keyboard.press('Escape');
+  // Copy and paste: the copy follows the mouse.
+  await page.evaluate(() => {
+    const cells: { x: number; y: number }[] = [];
+    for (let y = 3; y <= 5; y++) for (let x = 3; x <= 9; x++) cells.push({ x, y });
+    window.sfm.select(cells);
+  });
+  await page.keyboard.press('Control+c');
+  await page.keyboard.press('Control+v');
+  await page.evaluate(() => window.sfm.setView({ zoom: 17, x: 30, y: 40 }));
+  const to = await cellPoint(page, 23, 4);
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await shot(page, 'paste');
+  await page.keyboard.press('Escape');
+  // Power-ups in the library, and their settings.
+  await openTab(page, 'powerups');
+  await shot(page, 'powerups-tab');
+  await page.getByTestId('powerups-settings').click();
+  await expect(page.getByTestId('gs-powerups')).toBeVisible();
+  await shot(page, 'powerup-settings');
+  await page.keyboard.press('Escape');
+
+  // In the game.
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await page.evaluate(() => window.sfm.play.holdTime(true));
+  const at = (x: number, y: number, a: number, pitch = 0) =>
+    page.evaluate(([x, y, a, p]) => (window.sfm.play.teleport(x, y), window.sfm.play.face(a, p), window.sfm.play.simulate({}, 0.4)), [x, y, a, pitch] as const);
+  // The lift on its way up, seen from across the room.
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.teleport(11.5, 6.5);
+    p.face(0);
+    p.use(0.05);
+    p.teleport(6.5, 8.5);
+  });
+  await at(6.5, 8.5, -15, 0.05);
+  expect(await page.evaluate(() => window.sfm.play.state()!.lifts[0].pos)).toBeGreaterThan(4);
+  await shot(page, 'game-lift');
+  await at(4.5, 9.5, 0, -0.25);
+  await shot(page, 'game-lava');
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('automap')).toBeVisible();
+  await shot(page, 'game-automap');
+  await page.keyboard.press('Tab');
+  await at(9.5, 7.5, 0);
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.teleport(4.5, 11.5);
+    p.simulate({}, 0.1);
+    p.teleport(24.5, 8.5, 0);
+    p.face(0);
+    p.wakeAll();
+    p.setCondition(100, 50);
+    p.simulate({}, 0.6);
+  });
+  await shot(page, 'game-boss');
+});

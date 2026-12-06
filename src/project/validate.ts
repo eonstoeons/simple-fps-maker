@@ -90,14 +90,43 @@ function startSpan(level: Level, space: Space): number {
   return cellSpan(space, f, Math.floor(start.thing.x), Math.floor(start.thing.y));
 }
 
+/** Teleporters with a destination on this map: the span of the pad and of where it sends the player. */
+export function teleportLinks(level: Level, space: Space): { from: number; to: number }[] {
+  const dests = new Map<string, number>();
+  level.floors.forEach((floor, f) => {
+    for (const t of floor.things) if (t.type === 'teleport_dest') dests.set(t.id, cellSpan(space, f, Math.floor(t.x), Math.floor(t.y)));
+  });
+  const out: { from: number; to: number }[] = [];
+  level.floors.forEach((floor, f) => {
+    for (const t of floor.things) {
+      if (t.type !== 'teleporter' || typeof t.props.to !== 'string') continue;
+      const to = dests.get(t.props.to);
+      const from = cellSpan(space, f, Math.floor(t.x), Math.floor(t.y));
+      if (to !== undefined && to >= 0 && from >= 0) out.push({ from, to });
+    }
+  });
+  return out;
+}
+
+/** Walk from `start`, also through teleporters the player can reach. */
+function reachWithTeleports(space: Space, start: number, tele: readonly { from: number; to: number }[], blocked?: Uint8Array): Uint8Array {
+  const starts = [start];
+  for (;;) {
+    const reach = reachableSpans(space, starts, blocked);
+    const more = tele.filter((t) => reach[t.from] && !reach[t.to]);
+    if (!more.length) return reach;
+    for (const t of more) starts.push(t.to);
+  }
+}
+
 /**
  * For each floor, which of its cells the player can walk to from the player
- * start (1 = reachable), or null without a valid start.
+ * start (1 = reachable, teleporters included), or null without a valid start.
  */
 export function reachableFromStart(level: Level, space = buildSpace(level)): Uint8Array[] | null {
   const s = startSpan(level, space);
   if (s < 0) return null;
-  const reach = reachableSpans(space, s);
+  const reach = reachWithTeleports(space, s, teleportLinks(level, space));
   return level.floors.map((floor, f) => {
     const out = new Uint8Array(floor.cells.length);
     for (let i = 0; i < floor.cells.length; i++) {
@@ -146,6 +175,7 @@ export function progressReach(level: Level, space: Space, start: number): Progre
   });
   const have = new Set<KeyColor>();
   const opened = new Set<string>();
+  const tele = teleportLinks(level, space);
   for (;;) {
     const blocked = new Uint8Array(space.spanCount);
     for (const d of doors) {
@@ -153,7 +183,7 @@ export function progressReach(level: Level, space: Space, start: number): Progre
       const ok = opened.has(d.id) || (!d.remote && (!d.key || have.has(d.key)));
       if (!ok && d.span !== start) blocked[d.span] = 1;
     }
-    const reach = reachableSpans(space, start, blocked);
+    const reach = reachWithTeleports(space, start, tele, blocked);
     let changed = false;
     for (const k of keys)
       if (reach[k.span] && !have.has(k.color)) {
@@ -354,24 +384,71 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
           floorId: floor.id,
           severity: 'info',
           message: `A ${name}${on(floor)} does not do anything yet.`,
-          hint: 'Select it and press "Pick doors on the map", or make it end the map.',
+          hint: 'Select it and press "Pick doors and lifts on the map", or make it end the map.',
           at: p,
           cells: [i],
         });
       }
-      const bad = links.filter((l) => !cellAt(floor, l.x, l.y)?.door);
+      const bad = links.filter((l) => {
+        const c = cellAt(floor, l.x, l.y);
+        return !c?.door && !c?.lift;
+      });
       if (bad.length) {
         add({
           id: `switch-bad-link:${t.id}`,
           floorId: floor.id,
           severity: 'warning',
-          message: `A ${name}${on(floor)} is linked to ${bad.length === 1 ? 'a place that has' : `${bad.length} places that have`} no door any more.`,
-          hint: 'Select it and unlink the missing doors, or put doors back there.',
+          message: `A ${name}${on(floor)} is linked to ${bad.length === 1 ? 'a place that has' : `${bad.length} places that have`} no door or lift any more.`,
+          hint: 'Select it and unlink the missing ones, or put doors or lifts back there.',
           at: bad[0],
           cells: bad.map((l) => l.y * floor.width + l.x),
         });
       }
     }
+    // Teleporters need somewhere to go; destinations need a teleporter.
+    for (const t of floor.things) {
+      const p = { x: Math.floor(t.x), y: Math.floor(t.y) };
+      const i = p.y * floor.width + p.x;
+      if (t.type === 'teleporter') {
+        const to = typeof t.props.to === 'string' ? t.props.to : '';
+        const found = to && level.floors.some((fl) => fl.things.some((q) => q.id === to && q.type === 'teleport_dest'));
+        if (!found)
+          add({
+            id: `teleport-nowhere:${t.id}`,
+            floorId: floor.id,
+            severity: 'warning',
+            message: `A teleporter${on(floor)} does not go anywhere${to ? ': its destination was deleted' : ' yet'}.`,
+            hint: 'Place a Teleport destination (Objects), then select the teleporter and choose it under "Sends to".',
+            at: p,
+            cells: [i],
+          });
+      } else if (t.type === 'teleport_dest' && !level.floors.some((fl) => fl.things.some((q) => q.type === 'teleporter' && q.props.to === t.id))) {
+        add({
+          id: `teleport-dest-unused:${t.id}`,
+          floorId: floor.id,
+          severity: 'info',
+          message: `A teleport destination${on(floor)} has no teleporter leading to it.`,
+          hint: 'Select a teleporter and choose this destination under "Sends to", or delete it.',
+          at: p,
+          cells: [i],
+        });
+      }
+    }
+    // Lifts need room for the player at the top of their trip.
+    floor.cells.forEach((c, i) => {
+      if (c.kind !== 'floor' || !c.lift) return;
+      const top = Math.max(c.floorHeight, c.lift.to);
+      if (c.ceilingHeight - top >= PLAYER_HEIGHT) return;
+      add({
+        id: `lift-no-room:${floor.id}:${i}`,
+        floorId: floor.id,
+        severity: 'warning',
+        message: `A lift${on(floor)} goes up to ${top}, but its ceiling is at ${c.ceilingHeight}: the player does not fit at the top.`,
+        hint: `Raise its ceiling to at least ${top + PLAYER_HEIGHT}, or make "Goes to height" lower.`,
+        at: posOf(floor, i),
+        cells: [i],
+      });
+    });
     floor.cells.forEach((c, i) => {
       if (c.kind !== 'floor' || !c.door) return;
       const p = posOf(floor, i);

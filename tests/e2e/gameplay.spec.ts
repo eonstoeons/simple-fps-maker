@@ -57,10 +57,13 @@ const dist = (s: S, e: { x: number; y: number }) => Math.hypot(e.x - s.x, e.y - 
 
 /** Step onto a cell and let one game tick pass, so pickups and exits notice. */
 const go = (page: Page, x: number, y: number) =>
-  page.evaluate(([x, y]) => {
-    window.sfm.play.teleport(x, y);
-    return window.sfm.play.simulate({}, 0.05);
-  }, [x, y] as const);
+  page.evaluate(
+    ([x, y]) => {
+      window.sfm.play.teleport(x, y);
+      return window.sfm.play.simulate({}, 0.05);
+    },
+    [x, y] as const,
+  );
 
 /** The same "which placed things are left out" rule as the game (rules.ts keptByCount). */
 function kept(id: string, percent: number): boolean {
@@ -151,10 +154,13 @@ test('enemies look the right way from every side and wait in ambush', async ({ p
     [14.5, 11.8, 270],
     [22.3, 8.5, 180],
   ] as const) {
-    s = await page.evaluate(([x, y, f]) => {
-      window.sfm.play.teleport(x, y);
-      return window.sfm.play.face(f);
-    }, [x, y, face] as const);
+    s = await page.evaluate(
+      ([x, y, f]) => {
+        window.sfm.play.teleport(x, y);
+        return window.sfm.play.face(f);
+      },
+      [x, y, face] as const,
+    );
     frames.push(s.enemies.slice(0, 4).map((e) => e.frame));
     await page.screenshot({ path: `${SHOTS}/g-lineup-${face}.png` });
   }
@@ -491,7 +497,7 @@ test('a placed enemy can have its own numbers, and appear only on some difficult
   const errors = collectErrors(page);
   await arena(page, 'Own numbers');
   await openTab(page, 'enemies');
-  await expect(page.getByTestId('thing-grid-enemies').locator('.thing-card')).toHaveCount(4);
+  await expect(page.getByTestId('thing-grid-enemies').locator('.thing-card')).toHaveCount(5);
   await page.getByTestId('thing-enemy_demon').click();
   await clickCell(page, 15, 8);
   const demon = await page.evaluate(() => window.sfm.things().find((t) => t.type === 'enemy_demon')!);
@@ -623,7 +629,14 @@ test('pixel art maker: draw a texture, import a picture as a sprite, use both, e
   // The last project opens again by itself.
   await expect(page.getByTestId('editor')).toBeVisible();
   expect(await page.evaluate(() => window.sfm.getProject()!.name)).toBe('Pixel Art');
-  expect(await page.evaluate(() => window.sfm.art().map((a) => a.name).sort())).toEqual(['Moss Stripe', 'sun']);
+  expect(
+    await page.evaluate(() =>
+      window.sfm
+        .art()
+        .map((a) => a.name)
+        .sort(),
+    ),
+  ).toEqual(['Moss Stripe', 'sun']);
   expect(await page.evaluate(() => window.sfm.problems().map((p) => p.id.split(':')[0]))).not.toContain('missing-texture');
   // Edit it again: the maker opens with the saved pixels.
   await openTab(page, 'library');

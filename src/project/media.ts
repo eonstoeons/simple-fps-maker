@@ -28,7 +28,12 @@ export type SoundId =
   | 'locked'
   | 'fireball_hit'
   | 'exit'
-  | 'death';
+  | 'death'
+  | 'powerup'
+  | 'teleport'
+  | 'secret'
+  | 'lift'
+  | 'splash';
 
 export interface GameSoundInfo {
   id: SoundId;
@@ -36,7 +41,7 @@ export interface GameSoundInfo {
   group: string;
 }
 
-const ENEMY_NAMES: Record<EnemyId, string> = { soldier: 'Soldier', zombie: 'Zombie', demon: 'Fire demon', skitter: 'Skitter' };
+const ENEMY_NAMES: Record<EnemyId, string> = { soldier: 'Soldier', zombie: 'Zombie', demon: 'Fire demon', skitter: 'Skitter', boss: 'Warlord' };
 const ENEMY_SOUND_NAMES = { sight: 'sees you', attack: 'attacks', pain: 'is hurt', death: 'dies', idle: 'growls (now and then)' } as const;
 
 /** Every sound the game makes, in the order the Game settings list shows them. */
@@ -59,12 +64,17 @@ export const GAME_SOUNDS: readonly GameSoundInfo[] = [
   { id: 'armor', name: 'Armor picked up', group: 'Player' },
   { id: 'ammo', name: 'Ammo picked up', group: 'Player' },
   { id: 'key', name: 'Key picked up', group: 'Player' },
+  { id: 'powerup', name: 'Power-up picked up', group: 'Player' },
+  { id: 'splash', name: 'Hurt by the floor (slime, acid, lava)', group: 'Player' },
   { id: 'lever', name: 'Switch used', group: 'World' },
   { id: 'button', name: 'Button pressed', group: 'World' },
   { id: 'locked', name: 'Locked door', group: 'World' },
   { id: 'exit', name: 'Map finished', group: 'World' },
   { id: 'fireball_hit', name: 'Fireball bursts', group: 'World' },
-  ...(['soldier', 'zombie', 'demon', 'skitter'] as const).flatMap((e) =>
+  { id: 'teleport', name: 'Teleporter', group: 'World' },
+  { id: 'secret', name: 'Secret found', group: 'World' },
+  { id: 'lift', name: 'Lift moves', group: 'World' },
+  ...(['soldier', 'zombie', 'demon', 'skitter', 'boss'] as const).flatMap((e) =>
     (['sight', 'attack', 'pain', 'death', 'idle'] as const).map((k) => ({
       id: `${e}_${k}` as SoundId,
       name: `${ENEMY_NAMES[e]} ${ENEMY_SOUND_NAMES[k]}`,
@@ -118,7 +128,7 @@ const WEAPON_NAMES: Record<WeaponId, string> = {
 };
 
 export const LOOKS: readonly LookInfo[] = [
-  ...(['soldier', 'zombie', 'demon', 'skitter'] as const).map((e) => ({
+  ...(['soldier', 'zombie', 'demon', 'skitter', 'boss'] as const).map((e) => ({
     id: `enemy_${e}` as LookId,
     name: ENEMY_NAMES[e],
     group: 'Enemies' as const,
@@ -146,6 +156,19 @@ export const LOOKS: readonly LookInfo[] = [
       ['key_red', 'Red key'],
       ['key_blue', 'Blue key'],
       ['key_yellow', 'Yellow key'],
+      ['barrel', 'Exploding barrel'],
+      ['power_invuln', 'Invulnerability'],
+      ['power_berserk', 'Berserk'],
+      ['power_damage', 'Damage boost'],
+      ['power_speed', 'Speed boots'],
+      ['power_suit', 'Hazard suit'],
+      ['power_invis', 'Shadow cloak'],
+      ['power_goggles', 'Light goggles'],
+      ['power_map', 'Computer map'],
+      ['power_mega', 'Mega health'],
+      ['power_backpack', 'Backpack'],
+      ['power_health_bonus', 'Health bonus'],
+      ['power_armor_bonus', 'Armor bonus'],
     ] as const
   ).map(([id, name]) => ({ id: id as LookId, name, group: 'Objects' as const, animations: ['idle'] })),
 ];

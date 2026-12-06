@@ -26,20 +26,14 @@
  * - Everything that is not in a span is solid. A column with nothing built on
  *   any floor is solid all the way up.
  *
+ * - A lift cell's box starts at the lower end of its travel; `liftTop` gives
+ *   the upper end, and the game raises the floor between the two.
+ *
  * Each floor owns a height band, from its elevation up to the next floor's
  * elevation (the top floor's band is FLOOR_SPACING high). The band decides
  * which floor's cell paints a wall face at a given height.
  */
-import {
-  FLOOR_SPACING,
-  MAX_STEP_UP,
-  OPEN,
-  PLAYER_HEIGHT,
-  SKY,
-  type Cell,
-  type Floor,
-  type Level,
-} from './types';
+import { FLOOR_SPACING, MAX_STEP_UP, OPEN, PLAYER_HEIGHT, SKY, type Cell, type Floor, type Level } from './types';
 
 /** Span flag: nothing above, the sky shows. */
 export const SPAN_SKY = 1;
@@ -70,6 +64,8 @@ export interface Space {
   /** Floor index whose cell gives the ceiling, or NO_FLOOR when the sky shows. */
   readonly ceilOf: Uint8Array;
   readonly flags: Uint8Array;
+  /** Spans whose floor is a lift: the top of its travel (its bottom is the lowest point). NaN for other spans. */
+  readonly liftTop: Float64Array;
   /** Lowest and highest finite heights in the map, for the renderer. */
   readonly minHeight: number;
   readonly maxHeight: number;
@@ -185,7 +181,7 @@ export function buildSpace(level: Level): Space {
         continue;
       }
       const box = pool[boxes.length];
-      box.b = e + c.floorHeight;
+      box.b = e + (c.lift ? Math.min(c.floorHeight, c.lift.to) : c.floorHeight);
       box.sky = c.ceiling === SKY;
       box.t = box.sky ? Infinity : e + c.ceilingHeight;
       if (!box.sky) roof = Math.max(roof, box.t);
@@ -278,6 +274,22 @@ export function buildSpace(level: Level): Space {
   if (!Number.isFinite(minH)) minH = 0;
   if (!Number.isFinite(maxH)) maxH = 0;
   const n = out.n;
+  // Lifts: the span their floor belongs to rises up to the top of their travel.
+  const liftTop = new Float64Array(n).fill(NaN);
+  for (let f = 0; f < nf; f++) {
+    const fl = floors[f];
+    for (let i = 0; i < cols; i++) {
+      const c = fl.cells[i];
+      if (c.kind !== 'floor' || !c.lift) continue;
+      const low = fl.elevation + Math.min(c.floorHeight, c.lift.to);
+      for (let k = first[i]; k < first[i] + count[i]; k++)
+        if (Math.abs(out.bottom[k] - low) < 1e-6) {
+          liftTop[k] = fl.elevation + Math.max(c.floorHeight, c.lift.to);
+          maxH = Math.max(maxH, liftTop[k]);
+          break;
+        }
+    }
+  }
   return {
     level,
     width,
@@ -285,6 +297,7 @@ export function buildSpace(level: Level): Space {
     first,
     count,
     spanCount: n,
+    liftTop,
     bottom: out.bottom.subarray(0, n),
     top: out.top.subarray(0, n),
     column: out.column.subarray(0, n),
@@ -339,6 +352,8 @@ export function standHeight(space: Space, f: number, x: number, y: number): numb
   const cell = floor.cells[c];
   const z = floor.elevation + (cell.kind === 'floor' ? cell.floorHeight : 0);
   const s = spanAt(space, cx, cy, z);
+  // On a lift: where it rests.
+  if (s >= 0 && cell.kind === 'floor' && cell.lift && !Number.isNaN(space.liftTop[s])) return z;
   return s >= 0 ? space.bottom[s] : z;
 }
 
@@ -348,9 +363,19 @@ export function standHeight(space: Space, f: number, x: number, y: number): numb
  * PLAYER_HEIGHT of room through the gap.
  */
 export function canStepSpans(space: Space, s: number, t: number): boolean {
-  if (space.bottom[t] - space.bottom[s] > MAX_STEP_UP) return false;
-  const gap = Math.min(space.top[s], space.top[t]) - Math.max(space.bottom[s], space.bottom[t]);
-  return gap >= PLAYER_HEIGHT;
+  if (stepBetween(space, space.bottom[s], space.bottom[t], s, t)) return true;
+  // A lift's floor can also be at the top of its travel.
+  const ls = space.liftTop[s];
+  const lt = space.liftTop[t];
+  if (Number.isNaN(ls) && Number.isNaN(lt)) return false;
+  if (!Number.isNaN(ls) && stepBetween(space, ls, space.bottom[t], s, t)) return true;
+  if (!Number.isNaN(lt) && stepBetween(space, space.bottom[s], lt, s, t)) return true;
+  return !Number.isNaN(ls) && !Number.isNaN(lt) && stepBetween(space, ls, lt, s, t);
+}
+
+function stepBetween(space: Space, from: number, to: number, s: number, t: number): boolean {
+  if (to - from > MAX_STEP_UP) return false;
+  return Math.min(space.top[s], space.top[t]) - Math.max(from, to) >= PLAYER_HEIGHT;
 }
 
 const N4 = [
@@ -361,11 +386,12 @@ const N4 = [
 ] as const;
 
 /** Every span the player can walk to from span `start` (1 = reachable). Doors count as open. */
-export function reachableSpans(space: Space, start: number, blocked?: Uint8Array): Uint8Array {
+export function reachableSpans(space: Space, start: number | readonly number[], blocked?: Uint8Array): Uint8Array {
   const seen = new Uint8Array(space.spanCount);
-  if (start < 0) return seen;
-  const stack = [start];
-  seen[start] = 1;
+  const starts = (typeof start === 'number' ? [start] : start).filter((s) => s >= 0);
+  if (!starts.length) return seen;
+  const stack = [...starts];
+  for (const s of starts) seen[s] = 1;
   while (stack.length) {
     const s = stack.pop()!;
     const c = space.column[s];

@@ -105,7 +105,10 @@ kbd {
   background: var(--bg-3);
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.12s, border-color 0.12s, transform 0.06s;
+  transition:
+    background 0.12s,
+    border-color 0.12s,
+    transform 0.06s;
 }
 .btn:hover:not(:disabled) {
   background: var(--bg-4);
@@ -298,7 +301,9 @@ kbd {
   background: #3c434d;
   border: 1px solid #4d5560;
   cursor: grab;
-  transition: background 0.12s, border-color 0.12s;
+  transition:
+    background 0.12s,
+    border-color 0.12s;
 }
 .map-scroll-x .ms-thumb {
   top: 3px;
@@ -642,15 +647,14 @@ kbd {
   flex-shrink: 0;
 }
 .tex-sky {
-  background: radial-gradient(1px 1px at 20% 30%, #cfd9f1 50%, transparent 51%),
-    radial-gradient(1px 1px at 70% 20%, #cfd9f1 50%, transparent 51%),
-    radial-gradient(1px 1px at 45% 70%, #8fa2c6 50%, transparent 51%),
-    radial-gradient(1px 1px at 85% 80%, #cfd9f1 50%, transparent 51%),
+  background:
+    radial-gradient(1px 1px at 20% 30%, #cfd9f1 50%, transparent 51%), radial-gradient(1px 1px at 70% 20%, #cfd9f1 50%, transparent 51%),
+    radial-gradient(1px 1px at 45% 70%, #8fa2c6 50%, transparent 51%), radial-gradient(1px 1px at 85% 80%, #cfd9f1 50%, transparent 51%),
     linear-gradient(160deg, #1a2740, #34476a);
 }
 .tex-open {
-  background: linear-gradient(45deg, transparent 46%, rgba(120, 180, 255, 0.6) 47% 53%, transparent 54%),
-    radial-gradient(circle at 50% 50%, #0a0c10 40%, #1c2129 100%);
+  background:
+    linear-gradient(45deg, transparent 46%, rgba(120, 180, 255, 0.6) 47% 53%, transparent 54%), radial-gradient(circle at 50% 50%, #0a0c10 40%, #1c2129 100%);
   box-shadow: inset 0 0 0 1px rgba(120, 180, 255, 0.35);
 }
 .tex-missing {
@@ -1092,7 +1096,9 @@ kbd {
   height: 13px;
   border-radius: 50%;
   background: var(--text-2);
-  transition: transform 0.15s, background 0.15s;
+  transition:
+    transform 0.15s,
+    background 0.15s;
 }
 .toggle input:checked + .toggle-track {
   background: var(--accent);
@@ -1792,9 +1798,11 @@ kbd {
   overflow-y: auto;
   display: grid;
   grid-template-columns: minmax(360px, 440px) 1fr;
-  background: radial-gradient(1200px 600px at 0% 0%, rgba(242, 163, 58, 0.09), transparent 60%),
+  background:
+    radial-gradient(1200px 600px at 0% 0%, rgba(242, 163, 58, 0.09), transparent 60%),
     linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px) 0 0 / 28px 28px,
-    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px) 0 0 / 28px 28px, var(--bg-0);
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px) 0 0 / 28px 28px,
+    var(--bg-0);
 }
 .home-hero {
   padding: 56px 44px;
@@ -1900,7 +1908,9 @@ kbd {
   border: 1px solid var(--line);
   background: var(--bg-1);
   overflow: hidden;
-  transition: border-color 0.12s, transform 0.12s;
+  transition:
+    border-color 0.12s,
+    transform 0.12s;
 }
 .project-card:hover {
   border-color: #4a515b;
@@ -1950,7 +1960,6 @@ kbd {
   gap: 2px;
   padding: 4px 8px 8px;
 }
-
 
 /* ------------------------------------------------------------ floor navigator (lift panel) */
 .floor-bar {
@@ -2162,6 +2171,12 @@ kbd {
   bottom: 22px;
   color: var(--text-2);
   font-weight: 500;
+  /* Between the health and ammo boxes: wraps on narrower screens instead of covering them. */
+  max-width: calc(100% - 480px);
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 4px;
+  white-space: normal;
 }
 .play-prompt kbd,
 .play-hint kbd {
@@ -2535,7 +2550,8 @@ kbd {
 }
 .play-view.touch .play-weapon-box {
   bottom: auto;
-  top: 64px;
+  /* Below the pause and map buttons (8% down by default), on short and tall screens. */
+  top: max(64px, calc(8% + 36px));
   right: 14px;
 }
 .play-view.touch .play-ammo {
@@ -2981,7 +2997,9 @@ kbd {
   border-radius: 6px;
   background: rgba(10, 22, 30, 0.94);
   border: 1px solid rgba(95, 211, 255, 0.55);
-  box-shadow: var(--shadow), 0 0 0 3px rgba(95, 211, 255, 0.08);
+  box-shadow:
+    var(--shadow),
+    0 0 0 3px rgba(95, 211, 255, 0.08);
   font-size: 13px;
   line-height: 1.35;
   color: #cfefff;
@@ -3235,7 +3253,9 @@ kbd {
 .pa-canvas {
   display: block;
   border-radius: 3px;
-  box-shadow: 0 0 0 1px var(--line-2), 0 12px 30px rgba(0, 0, 0, 0.5);
+  box-shadow:
+    0 0 0 1px var(--line-2),
+    0 12px 30px rgba(0, 0, 0, 0.5);
   image-rendering: pixelated;
   cursor: crosshair;
   touch-action: none;
@@ -3632,8 +3652,7 @@ kbd {
   overflow: auto;
   padding: 10px;
   border-radius: var(--radius);
-  background:
-    repeating-conic-gradient(#1a1d22 0% 25%, #121417 0% 50%) 0 0 / 16px 16px;
+  background: repeating-conic-gradient(#1a1d22 0% 25%, #121417 0% 50%) 0 0 / 16px 16px;
 }
 .sheet-grid {
   image-rendering: pixelated;
@@ -3714,8 +3733,7 @@ kbd {
   height: 128px;
   border-radius: 4px;
   image-rendering: pixelated;
-  background:
-    repeating-conic-gradient(#1a1d22 0% 25%, #121417 0% 50%) 0 0 / 16px 16px;
+  background: repeating-conic-gradient(#1a1d22 0% 25%, #121417 0% 50%) 0 0 / 16px 16px;
 }
 .sheet-problems {
   margin: 12px 0 0;
@@ -4359,7 +4377,10 @@ textarea.text-input {
   background: #ece3cf;
   color: #2a241b;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
-  font: 500 16px/1.6 Georgia, 'Times New Roman', serif;
+  font:
+    500 16px/1.6 Georgia,
+    'Times New Roman',
+    serif;
   user-select: text;
   animation: doc-in 0.25s ease-out;
 }
@@ -4389,7 +4410,9 @@ textarea.text-input {
 }
 .doc-title {
   margin: 0;
-  font: 700 26px/1.15 Georgia, serif;
+  font:
+    700 26px/1.15 Georgia,
+    serif;
 }
 .doc-meta {
   display: flex;
@@ -4455,7 +4478,9 @@ textarea.text-input {
   letter-spacing: 0.06em;
 }
 .doc-medical {
-  background: linear-gradient(#fff 0 0) padding-box, #fff;
+  background:
+    linear-gradient(#fff 0 0) padding-box,
+    #fff;
   background-image: repeating-linear-gradient(transparent 0 27px, #cfe0ee 27px 28px);
   border-top: 10px solid #4b8cc2;
   font-family: var(--ui);
@@ -4501,7 +4526,9 @@ textarea.text-input {
   color: #6dff9a;
   font: 500 15px/1.55 var(--mono);
   text-shadow: 0 0 6px rgba(80, 255, 140, 0.45);
-  box-shadow: 0 0 0 10px #15181b, 0 24px 60px rgba(0, 0, 0, 0.75);
+  box-shadow:
+    0 0 0 10px #15181b,
+    0 24px 60px rgba(0, 0, 0, 0.75);
 }
 .doc-screen::after {
   content: '';
@@ -4532,7 +4559,9 @@ textarea.text-input {
   border: 1px solid rgba(242, 163, 58, 0.45);
   border-radius: 8px;
   background: radial-gradient(ellipse at 50% 18%, #2b2416, var(--bg-1) 70%);
-  box-shadow: 0 0 60px rgba(242, 163, 58, 0.15), var(--shadow);
+  box-shadow:
+    0 0 60px rgba(242, 163, 58, 0.15),
+    var(--shadow);
   text-align: center;
 }
 .artifact-pic {
@@ -4743,7 +4772,9 @@ textarea.text-input {
   flex: 1;
   overflow: hidden;
   touch-action: none;
-  background: linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px) 0 0 / 40px 40px, linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px) 0 0 / 40px 40px,
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px) 0 0 / 40px 40px,
     radial-gradient(ellipse at center, #1d2126, #08090b);
 }
 .tle-help {
@@ -4857,7 +4888,8 @@ textarea.text-input {
   animation: story-drift 30s ease-out both;
 }
 .shell-backdrop.plain {
-  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 4px), radial-gradient(ellipse at 50% 110%, #3a2209, #050505 62%);
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 4px), radial-gradient(ellipse at 50% 110%, #3a2209, #050505 62%);
 }
 .play-view.shell::after {
   content: '';
@@ -4894,7 +4926,9 @@ textarea.text-input {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #f6efe2;
-  text-shadow: 0 4px 0 #000, 0 0 40px rgba(242, 163, 58, 0.35);
+  text-shadow:
+    0 4px 0 #000,
+    0 0 40px rgba(242, 163, 58, 0.35);
 }
 .title-desc,
 .card-desc {
@@ -4978,4 +5012,185 @@ body.sfm-player {
 /* With on-screen controls, their own (movable) pause button is the one shown. */
 .play-view.touch .play-pause-btn {
   display: none;
+}
+
+/* ---------------------------------------------------------------- power-ups, boss bar, automap (0.7) */
+.play-tint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.play-boss {
+  position: absolute;
+  left: 50%;
+  top: 46px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: min(420px, calc(100vw - 140px));
+  pointer-events: none;
+}
+.play-boss-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 700 15px var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ffd2c4;
+  text-shadow: 0 2px 0 #000;
+}
+.play-boss-bar {
+  position: relative;
+  width: 100%;
+  height: 10px;
+  border-radius: 2px;
+  background: rgba(20, 4, 4, 0.8);
+  border: 1px solid rgba(255, 92, 72, 0.6);
+  box-shadow: 0 0 12px rgba(255, 60, 30, 0.25);
+  overflow: hidden;
+}
+.play-boss-bar > span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, #ff7a5c, #c8261a);
+  transition: width 0.2s ease-out;
+}
+.play-powers {
+  position: absolute;
+  right: 14px;
+  top: 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-end;
+  pointer-events: none;
+}
+.play-power {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 10px;
+  border-radius: 3px;
+  background: rgba(8, 9, 11, 0.72);
+  border: 1px solid var(--line-2);
+  font: 600 13px var(--ui);
+  color: var(--text-2);
+}
+.play-power b {
+  min-width: 2ch;
+  text-align: right;
+  font: 700 15px var(--mono);
+  color: var(--accent-2);
+}
+.play-power.ending b {
+  color: var(--danger);
+  animation: play-power-blink 0.5s steps(2) infinite;
+}
+@keyframes play-power-blink {
+  50% {
+    opacity: 0.3;
+  }
+}
+/* A tall phone: messages go below the ammo panel. */
+@media (orientation: portrait) {
+  .play-view.touch .play-message {
+    top: max(22%, calc(8% + 150px));
+  }
+}
+/* On a phone the top right holds pause, map and ammo: timers go under health, the boss bar near the bottom. */
+.play-view.touch .play-powers {
+  top: 84px;
+  right: auto;
+  left: 14px;
+  align-items: flex-start;
+}
+.play-view.touch .play-boss {
+  top: auto;
+  bottom: 96px;
+}
+.play-menu-row {
+  display: flex;
+  gap: 6px;
+}
+.play-menu-row .btn {
+  flex: 1;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+.automap {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 6, 8, 0.82);
+  z-index: 2;
+}
+.automap-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.automap-title {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+  font: 700 15px var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.automap-key {
+  margin-left: 10px;
+  font: 500 12px var(--ui);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-3, #8a8f98);
+}
+.gs-powers {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 10px;
+}
+.gs-power {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) minmax(220px, auto);
+  gap: 10px;
+  align-items: center;
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.gs-power-pic {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 4px;
+  background: var(--bg-2);
+}
+.gs-power-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.gs-power-text b {
+  font-size: 13.5px;
+  color: var(--text);
+}
+.gs-power-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.gs-sub {
+  margin: 16px 0 4px;
+  font: 700 12px var(--ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
 }

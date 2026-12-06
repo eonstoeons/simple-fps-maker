@@ -69,6 +69,8 @@ export interface Body {
 }
 
 export class Mover {
+  /** Where each lift's floor is now, by span (NaN for spans without a lift). Set by the game. */
+  liftNow: Float64Array | null = null;
   constructor(
     private space: Space,
     private blockers: () => readonly Blocker[],
@@ -93,21 +95,26 @@ export class Mover {
         const c = columnIndex(s, cx, cy);
         if (c < 0) return null;
         let best = -1;
+        let bestB = 0;
         const end = s.first[c] + s.count[c];
+        const lifts = this.liftNow;
         for (let k = s.first[c]; k < end; k++) {
-          const b = s.bottom[k];
+          let b = s.bottom[k];
+          // A lift's floor is wherever the lift is now.
+          if (lifts && lifts[k] > b) b = lifts[k];
           if (b > z + MAX_STEP_UP + EPS) break;
           if (s.top[k] - Math.max(b, z) < PLAYER_HEIGHT - EPS) continue;
           best = k;
+          bestB = b;
         }
         if (best < 0) return null;
         let top = s.top[best];
         for (const bl of blockers)
-          if (bl.column === c && bl.top > s.bottom[best] && bl.bottom < top) {
-            if (bl.bottom <= Math.max(s.bottom[best], z) + EPS) return null;
+          if (bl.column === c && bl.top > bestB && bl.bottom < top) {
+            if (bl.bottom <= Math.max(bestB, z) + EPS) return null;
             top = Math.min(top, bl.bottom);
           }
-        floor = Math.max(floor, s.bottom[best]);
+        floor = Math.max(floor, bestB);
         ceil = Math.min(ceil, top);
       }
     if (floor - z > MAX_STEP_UP + EPS) return null;

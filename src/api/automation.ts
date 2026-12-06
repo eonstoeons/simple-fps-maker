@@ -23,13 +23,16 @@ import {
   type StorySequence,
 } from '../project/story';
 import { placeWindow, type WindowSize } from '../project/ops';
-import type { Actions, Controls } from '../runtime/game';
+import type { Actions, Controls, QuickSave } from '../runtime/game';
 import type { Preset } from '../runtime/renderer';
 import { store } from '../editor/store';
 import { levelProblems } from '../editor/problems';
 import { TEMPLATES, type TemplateId } from '../project/templates';
 import { paintCells, cellIndex, updateCells } from '../project/ops';
-import type { AmmoType, CellPos, Difficulty, Environment, Floor, GameSettings, Level, Project, ThingType } from '../project/types';
+import type { AmmoType, CellPos, Difficulty, Environment, Floor, GameSettings, HazardKind, Level, Lift, LightFx, Project, ThingType } from '../project/types';
+import { copyArea, pasteArea } from '../project/clip';
+import { HAZARDS, POWERS } from '../project/powers';
+import { clipboard } from '../editor/clipboard';
 import { PLACEABLE, type WeaponId } from '../project/things';
 import type { ToolId } from '../editor/types';
 
@@ -48,10 +51,12 @@ function needFloor(): Floor {
 
 export const automation = {
   /**
+   * 5: lifts, secret areas, floors that hurt, light effects, exploding barrels, teleporters,
+   *    power-ups (and their settings), the Warlord boss, copy and paste, quick save, the automap.
    * 4: enemies, keys, switches and exits; game settings and difficulty; pixel art.
    * 3: weapons and pickups (placeThing), jumping, shooting. 2: maps have floors.
    */
-  version: 4,
+  version: 5,
 
   // --- reading
   /** A copy of the open project (changes to it do nothing). */
@@ -131,6 +136,35 @@ export const automation = {
   save(): Promise<boolean> {
     return store.save();
   },
+  /**
+   * The open project as a backup file (.sfm, the same as Backup in the editor), for a script to save to disk:
+   * `fs.writeFileSync(name, Buffer.from(base64, 'base64'))`. The owner opens it with Open → Import.
+   */
+  async backupFile(): Promise<{ name: string; base64: string; bytes: number }> {
+    const { name, bytes } = await store.packageBytes();
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return { name, base64: btoa(bin), bytes: bytes.length };
+  },
+  /**
+   * Add a project from a backup file (.sfm, or an exported game .html) given as base64, and open it.
+   * If this browser already has that project, the import is added as a copy. Returns its id, or null.
+   */
+  async importBackup(base64: string): Promise<string | null> {
+    const bin = atob(base64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const before = new Set(store.getState().projects.map((p) => p.id));
+    await store.importPackage(new Blob([bytes]), 'backup.sfm');
+    const d = store.getState().dialog;
+    if (d?.kind === 'import-conflict') d.onCopy();
+    const newOne = () => store.getState().projects.find((p) => !before.has(p.id));
+    for (let i = 0; i < 100 && !newOne(); i++) await new Promise((r) => setTimeout(r, 30));
+    const added = newOne();
+    if (!added) return null;
+    await store.openProject(added.id);
+    return added.id;
+  },
   addMap(template: TemplateId = 'empty', name?: string): string {
     store.addLevel(template, name);
     return store.getState().levelId!;
@@ -204,16 +238,94 @@ export const automation = {
   setThingProps(id: string, patch: Record<string, string | number | boolean | undefined>): boolean {
     return commands.setThingProps(id, patch);
   },
-  /** Link (or unlink, if already linked) the door at x, y to a switch or button. */
+  /** Link (or unlink, if already linked) the door at x, y to a switch or button. Lift cells can be linked too. */
   linkDoor(switchId: string, x: number, y: number): boolean {
     return commands.toggleLink(switchId, { x, y });
+  },
+  /** Link (or unlink) a door or lift cell to a switch or button: the same as linkDoor. */
+  linkSwitch(switchId: string, x: number, y: number): boolean {
+    return commands.toggleLink(switchId, { x, y });
+  },
+
+  // --- special cells (version 5). Each works on the given floor cells of the floor being edited.
+  /**
+   * Make cells a lift (null: stop being one). `to` is the other end of its trip in height steps,
+   * like floorHeight (default: one wall, 8 steps, above where it rests). `wait` seconds at the top (3),
+   * `speed` steps per second (16), `touch`: goes when stepped on (otherwise E, or a linked switch).
+   * Joined lift cells with the same settings move together.
+   */
+  setLift(cells: CellPos[], lift: Partial<Lift> | null = {}): boolean {
+    automation.select(cells);
+    return commands.setSelectionLift(lift);
+  },
+  /** Mark cells as a secret area (counted on the score screen when the player steps in). */
+  setSecret(cells: CellPos[], on = true): boolean {
+    automation.select(cells);
+    return commands.setSelectionSecret(on);
+  },
+  /** Make floors hurt: 'slime', 'acid' or 'lava' (null: stop). `texture` also paints the matching floor. */
+  setHazard(cells: CellPos[], kind: HazardKind | null, texture = true): boolean {
+    automation.select(cells);
+    return commands.setSelectionHazard(kind, texture);
+  },
+  /** A light effect: 'flicker', 'pulse', 'strobe' or 'fire' (null: steady light). */
+  setLightEffect(cells: CellPos[], fx: LightFx | null): boolean {
+    automation.select(cells);
+    return commands.setSelectionLightFx(fx);
+  },
+  /**
+   * A teleporter pad at x, y and its destination at destX, destY (on `destFloor`, default the same floor),
+   * where the player arrives facing `angle` (0 east, 90 south, 180 west, 270 north).
+   * Returns both ids, or null if either cannot go there.
+   */
+  placeTeleporter(
+    x: number,
+    y: number,
+    destX: number,
+    destY: number,
+    opts?: { destFloor?: string | number; angle?: number },
+  ): { teleporter: string; destination: string } | null {
+    const here = needFloor().id;
+    if (opts?.destFloor !== undefined && !automation.switchFloor(opts.destFloor)) return null;
+    const destination = automation.placeThing(destX, destY, 'teleport_dest', { angle: opts?.angle ?? 0 });
+    if (needFloor().id !== here) store.switchFloor(here);
+    if (!destination) return null;
+    const teleporter = automation.placeThing(x, y, 'teleporter', { props: { to: destination } });
+    if (!teleporter) return null;
+    return { teleporter, destination };
+  },
+  /** Copy part of the floor being edited (a rectangle, or a list of cells) with the objects in it. Returns its size, or null. */
+  copyArea(area: { x: number; y: number; w: number; h: number } | CellPos[]): { w: number; h: number } | null {
+    const l = needFloor();
+    const cells: CellPos[] = Array.isArray(area) ? area : [];
+    if (!Array.isArray(area)) for (let y = area.y; y < area.y + area.h; y++) for (let x = area.x; x < area.x + area.w; x++) cells.push({ x, y });
+    const idx = cells.filter((c) => c.x >= 0 && c.y >= 0 && c.x < l.width && c.y < l.height).map((c) => cellIndex(l, c.x, c.y));
+    const clip = copyArea(l, idx);
+    clipboard.set(clip);
+    return clip ? { w: clip.w, h: clip.h } : null;
+  },
+  /** Paste what copyArea copied with its top-left corner at x, y (on the floor being edited, which may be another floor or map). */
+  pasteArea(x: number, y: number): boolean {
+    const clip = clipboard.get();
+    if (!clip) return false;
+    return store.editFloor('Paste', (l) => pasteArea(l, clip, { x, y }).floor);
+  },
+  /** Every power-up: its object type, what it does, and the settings it has (change them with setGameSettings({ powerups: … })). */
+  powerUps() {
+    const s = needProject().settings.powerups;
+    return POWERS.map((p) => ({ id: p.id, type: p.thing, name: p.name, hint: p.hint, fields: p.fields.map((f) => ({ ...f })), settings: { ...s[p.id] } }));
+  },
+  /** Floors that hurt, with their matching texture and damage per second. */
+  hazards() {
+    const s = needProject().settings.hazards;
+    return HAZARDS.map((h) => ({ ...h, damage: s[h.id] }));
   },
   /** The project's game settings: difficulty levels, weapons, enemies, starting ammo. */
   gameSettings(): GameSettings {
     return clone(needProject().settings);
   },
   /** Change game settings, e.g. setGameSettings({ enemies: { zombie: { health: 10 } } }). Missing parts stay as they are. */
-  setGameSettings(patch: DeepPartial<Pick<GameSettings, 'difficulty' | 'weapons' | 'enemies' | 'player'>>): void {
+  setGameSettings(patch: DeepPartial<Pick<GameSettings, 'difficulty' | 'weapons' | 'enemies' | 'player' | 'powerups' | 'hazards' | 'barrels'>>): void {
     store.updateGameSettings('Change game settings', (s) => merge(s, patch));
   },
   /** The project's own pictures (pixel art). */
@@ -500,6 +612,25 @@ export const automation = {
       g.simulate({ use: true }, seconds);
       return g.state();
     },
+    /** Quick save (like F5 in the game). False when it cannot save now (dead, finished, in a cutscene). */
+    quickSave(): boolean {
+      const g = needGame();
+      const snap = g.snapshot();
+      if (!snap) return false;
+      quickSaved = snap;
+      return true;
+    },
+    /** Go back to the last quick save (like F9). Returns the state, or null without one. */
+    quickLoad(): GameState | null {
+      const g = needGame();
+      if (!quickSaved || !g.restore(quickSaved)) return null;
+      return g.state();
+    },
+    /** What the automap (Tab) shows: the player's floor, seen cells, doors, lifts, exits, teleporters. */
+    automap() {
+      const v = needGame().automap();
+      return { ...v, seen: Array.from(v.seen) };
+    },
     /** Steps an enemy at x, y, z would walk to reach the player (-1: no way there). */
     navDistance(x: number, y: number, z = 0): number {
       return needGame().navDistance(x, y, z);
@@ -508,6 +639,8 @@ export const automation = {
 };
 
 type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] };
+
+let quickSaved: QuickSave | null = null;
 
 function merge<T>(base: T, patch: unknown): T {
   if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) return (patch === undefined ? base : patch) as T;

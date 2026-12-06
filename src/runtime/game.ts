@@ -26,6 +26,8 @@ import {
 } from '../project/rules';
 import { SPAN_ROOF, SPAN_SKY, bandAt, buildSpace, columnIndex, spanAt, standHeight, type Space } from '../project/space';
 import { WEAPON_IDS, angleDir, isEnemy, isItem, thingInfo, type WeaponId } from '../project/things';
+import { POWERS, powerInfo, powerOfThing } from '../project/powers';
+import { callLift, collectLifts, liftAt, stepLifts, type LiftState } from './lifts';
 import {
   MAX_STEP_UP,
   PLAYER_HEIGHT,
@@ -34,12 +36,14 @@ import {
   type DifficultyRules,
   type EnemyId,
   type GameSettings,
+  type HazardKind,
   type KeyColor,
   type Level,
+  type PowerId,
   type Thing,
   type ThingType,
 } from '../project/types';
-import { ENEMY_SHEETS, EnemyBrain, HEARING, enemyFrame, enemyMiddle, makeEnemy, rayHitsEnemy, type Enemy, type EnemyHost } from './enemies';
+import { ENEMY_SHEETS, EnemyBrain, HEARING, enemyFrame, enemyMiddle, makeEnemy, rayHitsBody, rayHitsEnemy, type Enemy, type EnemyHost } from './enemies';
 import { MeshBuilder, UNIT, buildMapMesh } from './mesh';
 import { FAR, Nav } from './nav';
 import { EYE_HEIGHT, Mover, PLAYER_RADIUS, RUN_SPEED, WALK_SPEED, type Blocker, type Body, type PlayerState } from './player';
@@ -72,6 +76,16 @@ const DOOR_SPEED = 1.6; // fraction of the door per second
 const DOOR_WAIT = 4; // seconds a door stays open
 const BUTTON_WAIT = 6; // seconds a door opened by a button stays open
 const MAX_HEALTH = 100;
+/** How close (map units) the player must step to a teleporter to use it. */
+const TELEPORT_REACH = 0.4;
+/** A barrel: its radius and height (height steps). */
+const BARREL_R = 0.22;
+const BARREL_H = 3.8;
+/** Rockets and fireballs a little above a barrel still hit it (shots get AIM_HELP, like enemies): a barrel is lower than the player's eyes. */
+const BARREL_REACH = BARREL_H + 1.2;
+/** Seconds between hurts on a floor that hurts. */
+const HAZARD_EVERY = 1;
+const TELE_TIME = 0.5;
 const ARMOR_VEST = 100;
 /** How close (map units) the player must come to collect a pickup. */
 const PICKUP_REACH = 0.55;
@@ -129,6 +143,12 @@ export interface Hud {
   owned: WeaponId[];
   keys: KeyColor[];
   dead: boolean;
+  /** Power-ups working now: seconds left (null: until the end of the map). */
+  powers: { id: PowerId; name: string; left: number | null }[];
+  /** The screen tint of the strongest power-up working now (a CSS colour). */
+  tint: string | null;
+  /** A boss fighting the player: its name and how much health it has left (0 to 1). */
+  boss: { name: string; health: number } | null;
 }
 
 interface DoorState {
@@ -223,11 +243,45 @@ interface Pickup {
   /** Dropped by an enemy: gives this much, and does not count towards the items score. */
   amount?: number;
   dropped?: boolean;
+  /** Lying on a lift: it rides along. */
+  lift?: LiftState;
+}
+
+interface Barrel {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  light: number;
+  health: number;
+  gone: boolean;
+  /** Seconds until it goes off (caught in another blast); -1 when not lit. */
+  fuse: number;
+  body: Body;
+  lift?: LiftState;
+}
+
+interface Teleporter {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  light: number;
+  /** Where it sends the player: a teleport destination's id. */
+  to: string | null;
+}
+
+interface TeleportDest {
+  id: string;
+  x: number;
+  y: number;
+  floor: number;
+  angle: number;
 }
 
 /** A bullet puff, an explosion, a splash of blood or a fireball bursting, in world units (y up). */
 interface Effect {
-  kind: 'puff' | 'boom' | 'blood' | 'ichor' | 'fire';
+  kind: 'puff' | 'boom' | 'blood' | 'ichor' | 'fire' | 'tele';
   x: number;
   y: number;
   z: number;
@@ -257,6 +311,8 @@ interface Fireball {
   vz: number;
   age: number;
   damage: number;
+  /** A boss rocket: it bursts with a blast. */
+  rocket?: boolean;
 }
 
 interface SwitchState {
@@ -274,6 +330,8 @@ interface SwitchState {
   /** Seconds a pressed button stays pushed in. */
   pressed: number;
   doors: DoorState[];
+  /** Lifts it calls (a switch that is on keeps them at the far end). */
+  lifts: LiftState[];
   exit: boolean;
   light: number;
 }
@@ -307,6 +365,61 @@ export interface PlayerCarry {
   mags: Record<WeaponId, number>;
   reserve: Record<AmmoType, number>;
   weapon: WeaponId;
+  /** Carries this many times more ammunition (a backpack). */
+  backpack?: number;
+}
+
+/** A quick save (F5): everything that changes while playing one map. Kept in memory; F9 goes back to it. */
+export interface QuickSave {
+  level: string;
+  time: number;
+  playTime: number;
+  player: PlayerState;
+  health: number;
+  armor: number;
+  owned: WeaponId[];
+  mags: Record<WeaponId, number>;
+  reserve: Record<AmmoType, number>;
+  weapon: WeaponId;
+  keys: KeyColor[];
+  backpack: number;
+  /** Seconds left (-1: until the end of the map). */
+  powers: [PowerId, number][];
+  kills: number;
+  itemsTaken: number;
+  secrets: number[];
+  seen: Uint8Array[];
+  mapRevealed: boolean;
+  ambient: number | null;
+  hidden: string[];
+  enemies: Omit<Enemy, 'def' | 'stats' | 'body' | 'attack' | 'leap'>[];
+  pickups: (Omit<Pickup, 'lift'> & { lift: number })[];
+  doors: { open: number; target: 0 | 1; wait: number; held: boolean }[];
+  switches: { id: string; on: boolean }[];
+  lifts: { pos: number; target: number; wait: number; held: boolean }[];
+  barrels: { id: string; gone: boolean; health: number }[];
+  usables: string[];
+  read: string[];
+  collected: string[];
+  story: ReturnType<StoryRunner['save']>;
+}
+
+/** What the automap (Tab) draws for the floor the player is on. */
+export interface AutomapView {
+  floor: number;
+  x: number;
+  y: number;
+  yaw: number;
+  /** 1 for each cell of this floor the player has seen. */
+  seen: Uint8Array;
+  /** The computer map: show everything. */
+  revealed: boolean;
+  /** axis 'x': people pass through it east-west, so it is drawn north-south. */
+  doors: { x: number; y: number; open: number; key: KeyColor | null; axis: 'x' | 'y' | null }[];
+  exits: { x: number; y: number }[];
+  teleporters: { x: number; y: number }[];
+  /** Lift cells (any lift on this floor). */
+  lifts: { x: number; y: number }[];
 }
 
 /** The end-of-map score. */
@@ -315,6 +428,8 @@ export interface LevelStats {
   enemies: number;
   items: number;
   itemsTotal: number;
+  secrets: number;
+  secretsTotal: number;
   /** Seconds played. */
   time: number;
 }
@@ -403,6 +518,14 @@ export interface GameState {
   };
   /** The weapon picture drawn last frame, e.g. "pistol/fire1" (null when none). */
   viewFrame: string | null;
+  lifts: { floor: number; x: number; y: number; pos: number; low: number; high: number; moving: boolean }[];
+  barrels: { id: string; x: number; y: number; gone: boolean; health: number }[];
+  teleporters: { id: string; x: number; y: number; to: string | null }[];
+  powers: { id: PowerId; left: number | null }[];
+  secrets: { found: number; total: number };
+  hazard: HazardKind | null;
+  maxAmmo: Record<AmmoType, number>;
+  mapRevealed: boolean;
   /** Story: events that have happened, documents read and artifacts taken (object ids), the cutscene playing, hidden objects. */
   story: {
     fired: string[];
@@ -576,6 +699,30 @@ export class Game {
   assist = { autoFire: false, aim: false };
   private assistFire = false;
   private hudKey = '';
+  // Lifts, secrets, floors that hurt, barrels, teleporters, power-ups, the automap.
+  private lifts: LiftState[] = [];
+  /** Where each lift's floor is now, by span (NaN elsewhere); the Mover reads it. */
+  private liftNow: Float64Array;
+  /** Secret areas: group number of each secret cell (key floor * 2^20 + cell). */
+  private secretOf = new Map<number, number>();
+  private secretCount = 0;
+  private secretsFound = new Set<number>();
+  private hazardTimer = 0;
+  private hazardNow: HazardKind | null = null;
+  private barrels: Barrel[] = [];
+  private teleporters: Teleporter[] = [];
+  private dests = new Map<string, TeleportDest>();
+  /** False just after a teleport, until the player steps off the pad they arrived on. */
+  private teleArmed = true;
+  /** Bosses (enemy id → name shown on the health bar). */
+  private bosses = new Map<string, string>();
+  /** Power-ups working now: seconds left (Infinity: until the end of the map). */
+  private powers = new Map<PowerId, number>();
+  private backpack = 1;
+  mapRevealed = false;
+  /** Cells the player has seen, per floor (for the automap). */
+  readonly seen: Uint8Array[];
+  private seenTimer = 0;
 
   private constructor(
     readonly canvas: HTMLCanvasElement,
@@ -613,6 +760,11 @@ export class Game {
     buildMapMesh(this.space, renderer.layerOf, mesh, (id) => scales[id] ?? 1);
     renderer.setStaticMesh(mesh);
     this.collectDoors();
+    this.lifts = collectLifts(level, this.space);
+    this.liftNow = new Float64Array(this.space.spanCount).fill(NaN);
+    this.mover.liftNow = this.liftNow;
+    this.collectSecrets();
+    this.seen = level.floors.map((f) => new Uint8Array(f.width * f.height));
     this.player = { x: 0, y: 0, z: 0, vz: 0, yaw: 0, pitch: 0, onGround: true, eyeZ: 0 };
     this.restart();
   }
@@ -698,6 +850,55 @@ export class Game {
     this.updateBlockers();
   }
 
+  /** Secret areas: joined secret cells on one floor count as one secret. */
+  private collectSecrets(): void {
+    this.level.floors.forEach((floor, f) => {
+      floor.cells.forEach((c, i) => {
+        if (!c.secret || c.kind !== 'floor' || this.secretOf.has(f * 1048576 + i)) return;
+        const group = this.secretCount++;
+        const stack = [i];
+        this.secretOf.set(f * 1048576 + i, group);
+        while (stack.length) {
+          const k = stack.pop()!;
+          const x = k % floor.width;
+          const y = (k - x) / floor.width;
+          for (const [dx, dy] of [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+          ]) {
+            const nx = x + dx;
+            const ny = y + dy;
+            if (nx < 0 || ny < 0 || nx >= floor.width || ny >= floor.height) continue;
+            const j = ny * floor.width + nx;
+            const key = f * 1048576 + j;
+            if (this.secretOf.has(key) || !floor.cells[j].secret || floor.cells[j].kind !== 'floor') continue;
+            this.secretOf.set(key, group);
+            stack.push(j);
+          }
+        }
+      });
+    });
+  }
+
+  /** Tell the Mover (and shots) where every lift's floor is now. */
+  private syncLifts(): void {
+    for (const l of this.lifts) for (const c of l.cells) this.liftNow[c.span] = l.pos;
+  }
+
+  /** The floor (index) and cell the player stands in, from the span under their feet. */
+  private cellUnder(x: number, y: number, z: number): { f: number; i: number; cell: Level['floors'][number]['cells'][number] } | null {
+    const s = spanAt(this.space, Math.floor(x), Math.floor(y), z + 0.01);
+    if (s < 0) return null;
+    const f = this.space.floorOf[s];
+    const floor = this.level.floors[f];
+    if (!floor) return null;
+    const i = Math.floor(y) * floor.width + Math.floor(x);
+    const cell = floor.cells[i];
+    return cell ? { f, i, cell } : null;
+  }
+
   /** 1 where (x, y) at height z (steps) is open to the sky or on a rooftop, so the sky lights it; else 0. */
   private outdoorAt(x: number, y: number, z: number): number {
     const s = spanAt(this.space, Math.floor(x), Math.floor(y), z);
@@ -720,6 +921,10 @@ export class Game {
     this.wallItems = [];
     this.posts = [];
     this.usables = [];
+    this.bosses.clear();
+    this.barrels = [];
+    this.teleporters = [];
+    this.dests.clear();
     this.hiddenThings.clear();
     const d = this.difficulty;
     this.level.floors.forEach((floor, f) => {
@@ -741,6 +946,7 @@ export class Game {
       ...this.enemies.map((e) => e.body),
       ...this.decorations.flatMap((s) => (s.body ? [s.body] : [])),
       ...this.usables.flatMap((u) => (u.body && !u.gone ? [u.body] : [])),
+      ...this.barrels.flatMap((b) => (b.gone ? [] : [b.body])),
     ];
   }
 
@@ -753,10 +959,34 @@ export class Game {
       if (!shown && !keptByCount(t, this.rules.enemyCount)) return;
       const stats = enemyStats(this.settings, info.enemy, t, this.difficulty);
       this.enemies.push(makeEnemy(t.id, info.enemy, stats, t.x, t.y, z, t.angle, t.props.ambush === true));
+      // A boss shows a health bar while it fights: the Warlord always, any other enemy when marked as a boss.
+      if (info.enemy === 'boss' || t.props.boss === true) {
+        const name = typeof t.props.name === 'string' && t.props.name.trim() ? t.props.name.trim() : info.name.replace(/ \(boss\)$/, '');
+        this.bosses.set(t.id, name);
+      }
     } else if (t.type === 'switch' || t.type === 'button') {
       this.switches.push(this.makeSwitch(t, f, z, light));
     } else if (t.type === 'exit') {
       this.exits.push({ x: t.x, y: t.y, z, light });
+    } else if (t.type === 'barrel') {
+      const health = this.settings.barrels.health;
+      const lift = liftAt(this.lifts, f, Math.floor(t.x), Math.floor(t.y)) ?? undefined;
+      this.barrels.push({
+        id: t.id,
+        x: t.x,
+        y: t.y,
+        z,
+        light,
+        health,
+        gone: false,
+        fuse: -1,
+        body: { x: t.x, y: t.y, z, r: BARREL_R, h: BARREL_H, solid: true },
+        lift,
+      });
+    } else if (t.type === 'teleporter') {
+      this.teleporters.push({ id: t.id, x: t.x, y: t.y, z, light, to: typeof t.props.to === 'string' && t.props.to ? t.props.to : null });
+    } else if (t.type === 'teleport_dest') {
+      this.dests.set(t.id, { id: t.id, x: t.x, y: t.y, floor: f, angle: t.angle });
     } else if (t.type === 'decoration') {
       const art = typeof t.props.art === 'string' ? t.props.art : '';
       if (!art) return;
@@ -816,7 +1046,8 @@ export class Game {
     } else if (isItem(t.type)) {
       const resource = t.type.startsWith('pickup_') || t.type.startsWith('ammo_');
       if (!shown && resource && !keptByCount(t, this.rules.pickupCount)) return;
-      this.pickups.push({ id: t.id, type: t.type, x: t.x, y: t.y, z, sprite: info.sprite, light, taken: false });
+      const lift = liftAt(this.lifts, f, Math.floor(t.x), Math.floor(t.y)) ?? undefined;
+      this.pickups.push({ id: t.id, type: t.type, x: t.x, y: t.y, z, sprite: info.sprite, light, taken: false, lift });
     }
   }
 
@@ -856,6 +1087,8 @@ export class Game {
     this.wallItems = this.wallItems.filter((w) => w.id !== id);
     this.posts = this.posts.filter((w) => w.id !== id);
     this.usables = this.usables.filter((u) => u.id !== id);
+    this.barrels = this.barrels.filter((b) => b.id !== id);
+    this.teleporters = this.teleporters.filter((b) => b.id !== id);
     this.hiddenThings.set(id, found);
     this.updateBodies();
   }
@@ -865,9 +1098,12 @@ export class Game {
     const x = Math.floor(t.x);
     const y = Math.floor(t.y);
     const doors: DoorState[] = [];
+    const lifts: LiftState[] = [];
     for (const l of t.links ?? []) {
       const door = this.doors.find((q) => q.floor === f && q.x === l.x && q.y === l.y);
       if (door) doors.push(door);
+      const lift = liftAt(this.lifts, f, l.x, l.y);
+      if (lift && !lifts.includes(lift)) lifts.push(lift);
     }
     return {
       id: t.id,
@@ -881,6 +1117,7 @@ export class Game {
       on: false,
       pressed: 0,
       doors,
+      lifts,
       exit: t.props.exit === true,
       light,
     };
@@ -903,6 +1140,7 @@ export class Game {
         weapon: this.keep.weapons ? c.weapon : fresh.weapon,
         mags: this.keep.ammo ? c.mags : fresh.mags,
         reserve: this.keep.ammo ? c.reserve : fresh.reserve,
+        ...(this.keep.ammo && c.backpack ? { backpack: c.backpack } : {}),
       };
     }
     if (this.carry) return structuredClone(this.carry);
@@ -930,7 +1168,13 @@ export class Game {
       mags: { ...this.mags },
       reserve: { ...this.reserve },
       weapon: this.switchTo ?? this.weapon,
+      ...(this.backpack > 1 ? { backpack: this.backpack } : {}),
     };
+  }
+
+  /** The most spare ammunition of one kind the player can carry now. */
+  maxAmmo(a: AmmoType): number {
+    return Math.round(AMMO_MAX[a] * this.backpack);
   }
 
   /** Back to the start of the map: player at the start, every door closed, every enemy and pickup back. */
@@ -953,6 +1197,23 @@ export class Game {
       d.held = false;
     }
     this.updateBlockers();
+    for (const l of this.lifts) {
+      l.pos = l.rest;
+      l.target = l.rest;
+      l.wait = 0;
+      l.held = false;
+    }
+    this.syncLifts();
+    p.z = standHeight(this.space, f, p.x, p.y);
+    p.eyeZ = p.z + EYE_HEIGHT;
+    this.secretsFound.clear();
+    this.hazardTimer = 0;
+    this.hazardNow = null;
+    this.teleArmed = true;
+    this.powers.clear();
+    this.mapRevealed = false;
+    for (const s of this.seen) s.fill(0);
+    this.seenTimer = 0;
     this.rand = seeded(1);
     this.rainCount = 0;
     this.readThings.clear();
@@ -966,6 +1227,7 @@ export class Game {
     this.rockets = [];
     this.fireballs = [];
     const kit = this.startKit();
+    this.backpack = kit.backpack ?? 1;
     this.health = kit.health;
     this.armor = kit.armor;
     this.dead = false;
@@ -1189,7 +1451,7 @@ export class Game {
       if (this.allowJump && !this.dead && !scene) this.mover.jump(p);
     }
     // Move.
-    const speed = this.dead || scene ? 0 : (c.run ? RUN_SPEED : WALK_SPEED) * dt;
+    const speed = this.dead || scene ? 0 : (c.run ? RUN_SPEED : WALK_SPEED) * dt * this.speedFactor();
     let fx = c.forward;
     let sx = c.strafe;
     const len = Math.hypot(fx, sx);
@@ -1259,6 +1521,11 @@ export class Game {
       }
     }
     if (moved) this.updateBlockers();
+    this.tickLifts(dt);
+    this.tickBarrels(dt);
+    if (!scene) this.tickPowers(dt);
+    if (!this.dead && !scene) this.checkFloor(dt);
+    this.markSeen(dt);
     if (!this.dead && !scene) this.checkExit();
     if (!this.dead && !scene && !this.finished) this.storyRunner.tick(dt);
     this.stepRain(dt);
@@ -1406,7 +1673,322 @@ export class Game {
   }
 
   private effectTime(kind: Effect['kind']): number {
-    return kind === 'puff' ? PUFF_TIME : kind === 'boom' ? BOOM_TIME : kind === 'fire' ? FIRE_TIME : BLOOD_TIME;
+    return kind === 'puff' ? PUFF_TIME : kind === 'boom' ? BOOM_TIME : kind === 'fire' ? FIRE_TIME : kind === 'tele' ? TELE_TIME : BLOOD_TIME;
+  }
+
+  // ------------------------------------------------------------ lifts, secrets, floors that hurt, teleporters
+
+  /** Move the lifts, and everything standing on them. */
+  private tickLifts(dt: number): void {
+    if (!this.lifts.length) return;
+    const before = this.lifts.map((l) => l.pos);
+    const changed = stepLifts(this.lifts, dt, (l, next) => this.liftSqueezes(l, next));
+    for (const l of changed) if (l.pos !== l.target) this.playAt('lift', l.cells[0].x + 0.5, l.cells[0].y + 0.5);
+    let any = false;
+    this.lifts.forEach((l, i) => {
+      const old = before[i];
+      if (old === l.pos) return;
+      any = true;
+      const rides = (x: number, y: number, z: number) => Math.abs(z - old) < 0.4 && this.onLift(l, x, y);
+      const p = this.player;
+      if (rides(p.x, p.y, p.z) && (p.onGround || l.pos > p.z)) {
+        p.eyeZ += l.pos - p.z;
+        p.z = l.pos;
+        p.vz = Math.min(p.vz, 0);
+        p.onGround = true;
+      }
+      for (const e of this.enemies)
+        if (rides(e.x, e.y, e.z)) {
+          e.z = l.pos;
+          e.body.z = l.pos;
+        }
+      for (const pk of this.pickups) if (pk.lift === l) pk.z = l.pos;
+      for (const b of this.barrels)
+        if (b.lift === l) {
+          b.z = l.pos;
+          b.body.z = l.pos;
+        }
+    });
+    if (any) {
+      this.syncLifts();
+      this.syncPlayerBody();
+    }
+  }
+
+  private onLift(l: LiftState, x: number, y: number): boolean {
+    const cx = Math.floor(x);
+    const cy = Math.floor(y);
+    return l.cells.some((c) => c.x === cx && c.y === cy);
+  }
+
+  /** Would raising the lift to `next` squeeze someone against the ceiling? */
+  private liftSqueezes(l: LiftState, next: number): boolean {
+    const top = (x: number, y: number) => {
+      const cx = Math.floor(x);
+      const cy = Math.floor(y);
+      const c = l.cells.find((q) => q.x === cx && q.y === cy);
+      return c ? this.space.top[c.span] : Infinity;
+    };
+    const p = this.player;
+    if (!this.dead && p.z <= next + 0.4 && p.z >= l.pos - 0.4 && next + PLAYER_HEIGHT > top(p.x, p.y)) return true;
+    for (const e of this.enemies)
+      if (e.mode !== 'dead' && e.z <= next + 0.4 && e.z >= l.pos - 0.4 && next + Math.min(e.def.height, PLAYER_HEIGHT) > top(e.x, e.y)) return true;
+    return false;
+  }
+
+  /** The lift the player stands on, or the one just in front of them. */
+  private liftNear(): LiftState | null {
+    if (!this.lifts.length) return null;
+    const p = this.player;
+    const f = bandAt(this.level, p.z + 1);
+    const under = liftAt(this.lifts, f, Math.floor(p.x), Math.floor(p.y));
+    if (under) return under;
+    for (const d of [0.6, 1.0, 1.4]) {
+      const x = p.x + Math.cos(p.yaw) * d;
+      const y = p.y + Math.sin(p.yaw) * d;
+      const l = liftAt(this.lifts, f, Math.floor(x), Math.floor(y));
+      if (l) return l;
+    }
+    return null;
+  }
+
+  private useLift(): boolean {
+    const l = this.liftNear();
+    if (!l) return false;
+    if (callLift(l)) this.playAt('lift', l.cells[0].x + 0.5, l.cells[0].y + 0.5);
+    return true;
+  }
+
+  /** Where the player stands: secrets, floors that hurt, teleporters, lifts that go when stepped on. */
+  private checkFloor(dt: number): void {
+    const p = this.player;
+    const under = this.cellUnder(p.x, p.y, p.z);
+    if (under) {
+      const g = this.secretOf.get(under.f * 1048576 + under.i);
+      if (g !== undefined && !this.secretsFound.has(g)) {
+        this.secretsFound.add(g);
+        this.onMessage('You found a secret!');
+        this.play('secret');
+      }
+    }
+    // A floor that hurts: only when standing on it (not jumping over it).
+    const cell = under?.cell;
+    const hz =
+      under && cell && cell.kind === 'floor' && cell.hazard && p.onGround && !liftAt(this.lifts, under.f, Math.floor(p.x), Math.floor(p.y))
+        ? cell.hazard
+        : null;
+    if (hz) {
+      if (this.hazardNow !== hz) {
+        this.hazardNow = hz;
+        this.hazardTimer = HAZARD_EVERY * 0.5;
+        this.play('splash');
+      }
+      this.hazardTimer -= dt;
+      if (this.hazardTimer <= 0) {
+        this.hazardTimer += HAZARD_EVERY;
+        if (!this.powers.has('suit')) this.damage(this.settings.hazards[hz]);
+      }
+    } else this.hazardNow = null;
+    // Teleporters: step on the pad. After arriving, step off before one works again.
+    let pad: Teleporter | null = null;
+    for (const t of this.teleporters) if (Math.hypot(t.x - p.x, t.y - p.y) < TELEPORT_REACH && Math.abs(t.z - p.z) <= 1.5) pad = t;
+    if (!pad) this.teleArmed = true;
+    else if (this.teleArmed) {
+      const dest = pad.to ? this.dests.get(pad.to) : undefined;
+      this.teleArmed = false;
+      if (dest) this.teleportTo(dest);
+      else this.onMessage('This teleporter does not go anywhere yet.');
+    }
+    // A lift that goes when someone steps on it.
+    if (under && p.onGround) {
+      const l = liftAt(this.lifts, under.f, Math.floor(p.x), Math.floor(p.y));
+      if (l && l.touch && l.pos === l.rest && l.target === l.rest && callLift(l)) this.playAt('lift', p.x, p.y);
+    }
+  }
+
+  private teleportTo(dest: TeleportDest): void {
+    const p = this.player;
+    this.effects.push({ kind: 'tele', x: p.x, y: p.y, z: p.z * UNIT, age: 0 });
+    this.teleport(dest.x, dest.y, dest.floor);
+    p.yaw = (dest.angle * Math.PI) / 180;
+    p.pitch = 0;
+    p.onGround = true;
+    // Anything standing where the player arrives is crushed (a "telefrag").
+    for (const e of this.enemies)
+      if (e.mode !== 'dead' && Math.hypot(e.x - p.x, e.y - p.y) < e.def.radius + PLAYER_RADIUS && Math.abs(e.z - p.z) < PLAYER_HEIGHT)
+        this.hurtEnemy(e, 100000);
+    this.effects.push({ kind: 'tele', x: p.x, y: p.y, z: p.z * UNIT, age: 0 });
+    this.play('teleport');
+    this.flash = Math.max(this.flash, 0.8);
+    this.teleArmed = false;
+  }
+
+  /** Remember the cells the player can see, for the automap: cheap rays across the player's floor. */
+  private markSeen(dt: number): void {
+    this.seenTimer -= dt;
+    if (this.seenTimer > 0) return;
+    this.seenTimer = 0.2;
+    const p = this.player;
+    const f = bandAt(this.level, p.z + 1);
+    const floor = this.level.floors[f];
+    const seen = this.seen[f];
+    if (!floor || !seen) return;
+    const RAYS = 96;
+    for (let r = 0; r < RAYS; r++) {
+      const a = (r / RAYS) * Math.PI * 2;
+      const dx = Math.cos(a) * 0.35;
+      const dy = Math.sin(a) * 0.35;
+      let x = p.x;
+      let y = p.y;
+      for (let k = 0; k < 70; k++) {
+        const cx = Math.floor(x);
+        const cy = Math.floor(y);
+        if (cx < 0 || cy < 0 || cx >= floor.width || cy >= floor.height) break;
+        const i = cy * floor.width + cx;
+        seen[i] = 1;
+        const c = floor.cells[i];
+        if (c.kind !== 'floor') break;
+        if (c.door) {
+          const d = this.doors.find((q) => q.floor === f && q.x === cx && q.y === cy);
+          if (d && d.open < 0.5) break;
+        }
+        x += dx;
+        y += dy;
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ barrels
+
+  private tickBarrels(dt: number): void {
+    for (const b of this.barrels) {
+      if (b.gone || b.fuse < 0) continue;
+      b.fuse -= dt;
+      if (b.fuse < 0) this.blowBarrel(b);
+    }
+  }
+
+  /** Hurt a barrel. `chain`: caught in another blast, so it goes off a moment later. */
+  private hurtBarrel(b: Barrel, amount: number, chain = false): void {
+    if (b.gone || b.fuse >= 0 || amount <= 0) return;
+    b.health -= amount;
+    if (b.health <= 0) b.fuse = chain ? 0.12 + this.rand() * 0.15 : 0.05;
+  }
+
+  private blowBarrel(b: Barrel): void {
+    b.gone = true;
+    this.updateBodies();
+    const s = this.settings.barrels;
+    this.blast(b.x, b.y, b.z + BARREL_H * 0.5, s.damage, s.radius, { enemies: true, self: s.damage });
+  }
+
+  // ------------------------------------------------------------ power-ups
+
+  private tickPowers(dt: number): void {
+    for (const [id, left] of this.powers) {
+      if (left === Infinity) continue;
+      const next = left - dt;
+      if (next > 0) {
+        this.powers.set(id, next);
+        continue;
+      }
+      this.powers.delete(id);
+      this.onMessage(`${powerInfo(id).name} has worn off.`);
+    }
+  }
+
+  private speedFactor(): number {
+    return this.powers.has('speed') ? this.settings.powerups.speed.amount : 1;
+  }
+
+  /** How many times harder the player's weapon hits now (damage boost, and berserk for the knife). */
+  private damageBoost(w: WeaponId): number {
+    let k = 1;
+    if (this.powers.has('damage')) k *= this.settings.powerups.damage.amount;
+    if (w === 'knife' && this.powers.has('berserk')) k *= this.settings.powerups.berserk.amount;
+    return k;
+  }
+
+  /** Pick up a power-up. False when it would do nothing (it stays for later). */
+  private takePower(id: PowerId): boolean {
+    const s = this.settings.powerups[id];
+    const info = powerInfo(id);
+    const ammoScale = this.rules.ammoPickups / 100;
+    switch (id) {
+      case 'mega':
+      case 'health_bonus': {
+        if (id === 'mega' && this.health >= s.max) return false;
+        const before = this.health;
+        this.health = Math.max(this.health, Math.min(s.max, this.health + s.amount));
+        this.onMessage(`${info.name}: +${this.health - before} health.`);
+        break;
+      }
+      case 'armor_bonus': {
+        const before = this.armor;
+        this.armor = Math.max(this.armor, Math.min(s.max, this.armor + s.amount));
+        this.onMessage(`${info.name}: +${this.armor - before} armor.`);
+        break;
+      }
+      case 'backpack':
+        this.backpack = Math.max(this.backpack, s.amount);
+        for (const a of AMMO_TYPES) this.reserve[a] = Math.min(this.maxAmmo(a), this.reserve[a] + Math.max(1, Math.round(AMMO_PICKUP[a] * ammoScale)));
+        this.onMessage(`Backpack: you can carry ${s.amount}× more ammunition.`);
+        break;
+      case 'map':
+        this.mapRevealed = true;
+        this.onMessage('Computer map: the whole map shows on the automap (Tab).');
+        break;
+      case 'berserk':
+        this.health = Math.max(this.health, s.max);
+        this.powers.set(id, s.seconds > 0 ? s.seconds : Infinity);
+        if (this.owned.has('knife')) this.selectWeapon('knife');
+        this.onMessage(`Berserk! The knife hits ${s.amount}× harder${s.seconds > 0 ? ` for ${s.seconds} seconds` : ''}.`);
+        break;
+      default:
+        this.powers.set(id, Math.max(1, s.seconds));
+        this.onMessage(`${info.name} for ${s.seconds} seconds!`);
+    }
+    this.play('powerup');
+    return true;
+  }
+
+  /** Power-ups working now, for the HUD: seconds left (null: until the end of the map). */
+  private powerList(): Hud['powers'] {
+    const out: Hud['powers'] = [];
+    for (const info of POWERS) {
+      const left = this.powers.get(info.id);
+      if (left === undefined) continue;
+      out.push({ id: info.id, name: info.short ?? info.name, left: left === Infinity ? null : Math.ceil(left) });
+    }
+    return out;
+  }
+
+  /** The screen tint: the first power-up (in POWERS order) that has one. It blinks in its last 3 seconds. */
+  private powerTint(): string | null {
+    for (const info of POWERS) {
+      const left = this.powers.get(info.id);
+      if (left === undefined || !info.tint) continue;
+      if (left < 3 && Math.floor(left * 4) % 2 === 0) return null;
+      return info.tint;
+    }
+    return null;
+  }
+
+  /** The nearest boss that is awake and alive, for the health bar. */
+  private bossBar(): Hud['boss'] {
+    const p = this.player;
+    let best: Enemy | null = null;
+    let bestD = Infinity;
+    for (const e of this.enemies) {
+      if (e.mode === 'dead' || !e.awake || !this.bosses.has(e.id)) continue;
+      const d = Math.hypot(e.x - p.x, e.y - p.y);
+      if (d < bestD) {
+        best = e;
+        bestD = d;
+      }
+    }
+    if (!best) return null;
+    return { name: this.bosses.get(best.id)!, health: Math.round(Math.max(0, Math.min(1, best.health / Math.max(1, best.stats.health))) * 100) / 100 };
   }
 
   /** Keep the enemies' distance map up to date with where the player is. */
@@ -1456,7 +2038,8 @@ export class Game {
       columnAt: (x, y) => columnIndex(game.space, Math.floor(x), Math.floor(y)),
       hurtPlayer: (amount) => game.damage(amount),
       bullet: (e, hit) => game.enemyBullet(e, hit),
-      throwFireball: (e) => game.throwFireball(e),
+      throwFireball: (e, spread, rocket) => game.throwFireball(e, spread, rocket),
+      missChance: () => (game.powers.has('invis') ? game.settings.powerups.invis.amount / 100 : 0),
       sound: (id, x, y) => game.playAt(id as SoundId, x, y),
     };
   }
@@ -1602,7 +2185,10 @@ export class Game {
       this.useSwitch(sw.sw);
       return;
     }
-    if (!door) return;
+    if (!door) {
+      this.useLift();
+      return;
+    }
     const d = door.door;
     if (d.remote) {
       this.play('locked');
@@ -1628,6 +2214,7 @@ export class Game {
         d.target = 1;
         d.wait = Math.max(d.wait, BUTTON_WAIT);
       }
+      for (const l of s.lifts) callLift(l);
     } else {
       s.on = !s.on;
       this.play('lever');
@@ -1640,12 +2227,19 @@ export class Game {
           else d.held = true;
         }
       }
+      for (const l of s.lifts) {
+        l.held = s.on || this.switches.some((o) => o.on && o.lifts.includes(l));
+        if (s.on) callLift(l);
+        else if (!l.held) l.wait = 0;
+      }
     }
+    if (s.lifts.length) this.playAt('lift', s.lifts[0].cells[0].x + 0.5, s.lifts[0].cells[0].y + 0.5);
     if (s.exit) {
       this.finish();
       return;
     }
-    if (!s.doors.length) this.onMessage(s.type === 'button' ? 'Click. Nothing seems to happen.' : 'The switch clicks. Nothing seems to happen.');
+    if (!s.doors.length && !s.lifts.length)
+      this.onMessage(s.type === 'button' ? 'Click. Nothing seems to happen.' : 'The switch clicks. Nothing seems to happen.');
   }
 
   private checkExit(): void {
@@ -1673,6 +2267,8 @@ export class Game {
       enemies: this.enemies.length,
       items: this.itemsTaken,
       itemsTotal: this.pickups.filter((pk) => !pk.dropped).length,
+      secrets: this.secretsFound.size,
+      secretsTotal: this.secretCount,
       time: Math.round(this.playTime * 10) / 10,
     };
   }
@@ -1702,6 +2298,9 @@ export class Game {
             : d.key
               ? `Open the door (${d.key} key)`
               : 'Open the door';
+      } else if (!door) {
+        const l = this.liftNear();
+        if (l && l.pos === l.rest && l.target === l.rest) prompt = 'Use the lift';
       }
     }
     const def = this.defs[this.weapon];
@@ -1720,6 +2319,9 @@ export class Game {
       owned: WEAPON_IDS.filter((w) => this.owned.has(w)),
       keys: (['red', 'blue', 'yellow'] as KeyColor[]).filter((k) => this.keys.has(k)),
       dead: this.dead,
+      powers: this.powerList(),
+      tint: this.powerTint(),
+      boss: this.bossBar(),
     };
     const key = JSON.stringify(hud);
     if (key !== this.hudKey) {
@@ -1869,11 +2471,29 @@ export class Game {
           target = e;
         }
       }
+      // A barrel nearer than the enemy (or the wall) takes the shot.
+      let barrel: Barrel | null = null;
+      for (const b of this.barrels) {
+        if (b.gone) continue;
+        const t = rayHitsBody(b.x, b.y, b.z, BARREL_R, BARREL_H, eye, d, at, def.id === 'knife' ? 4 : AIM_HELP);
+        if (t !== null && t < at) {
+          at = t;
+          barrel = b;
+        }
+      }
+      const amount = Math.round(def.damage * (0.85 + this.rand() * 0.3) * this.damageBoost(def.id));
+      if (barrel) {
+        const hit = { x: eye.x + d.x * at, y: eye.y + d.y * at, z: eye.z + d.z * at, dist: at, sky: false };
+        this.lastHit = hit;
+        this.addPuff(hit, d);
+        this.hurtBarrel(barrel, amount);
+        continue;
+      }
       if (target) {
         const hit = { x: eye.x + d.x * at, y: eye.y + d.y * at, z: Math.max(target.z + 0.5, Math.min(target.z + target.def.height - 0.5, eye.z + d.z * at)) };
         this.lastHit = { ...hit, dist: at, sky: false, enemy: target.id };
         this.effects.push({ kind: target.def.blood, x: hit.x - d.x * 0.1, y: hit.y - d.y * 0.1, z: hit.z * UNIT, age: 0 });
-        this.hurtEnemy(target, Math.round(def.damage * (0.85 + this.rand() * 0.3)));
+        this.hurtEnemy(target, amount);
         continue;
       }
       if (!wall) continue;
@@ -1928,6 +2548,8 @@ export class Game {
     for (let k = s.first[c]; k < end; k++) {
       if (z < s.bottom[k]) return 'solid';
       if (z < s.top[k]) {
+        // A lift is solid below where its floor is now.
+        if (z < this.liftNow[k]) return 'solid';
         for (const bl of this.blockers) if (bl.column === c && z >= bl.bottom && z < bl.top) return 'solid';
         return 'open';
       }
@@ -1973,9 +2595,9 @@ export class Game {
         const ny = r.y + (r.vy * dt) / steps;
         const nz = r.z + (r.vz * dt) / steps;
         const what = this.pointAt(nx, ny, nz);
-        const struck = this.enemies.find(
-          (e) => e.mode !== 'dead' && Math.hypot(nx - e.x, ny - e.y) < e.def.radius + 0.1 && nz >= e.z && nz <= e.z + e.def.height,
-        );
+        const struck =
+          this.enemies.find((e) => e.mode !== 'dead' && Math.hypot(nx - e.x, ny - e.y) < e.def.radius + 0.1 && nz >= e.z && nz <= e.z + e.def.height) ??
+          this.barrels.find((b) => !b.gone && Math.hypot(nx - b.x, ny - b.y) < BARREL_R + 0.1 && nz >= b.z && nz <= b.z + BARREL_REACH);
         if (what === 'open' && !struck) {
           r.x = nx;
           r.y = ny;
@@ -1996,26 +2618,42 @@ export class Game {
   }
 
   private explode(x: number, y: number, z: number, def: WeaponDef): void {
+    // Your own rockets hurt you at half strength (and are not made stronger by a damage boost).
+    this.blast(x, y, z, Math.round(def.damage * this.damageBoost(def.id)), def.projectile!.radius, { enemies: true, self: def.damage * 0.5 });
+  }
+
+  /**
+   * An explosion at (x, y, z): hurts what is near (not through walls), less
+   * further out, sets off barrels, and throws the player upwards.
+   * `self`: the most it can hurt the player. `enemies`: whether it hurts enemies.
+   */
+  private blast(x: number, y: number, z: number, damage: number, r: number, opts: { enemies: boolean; self: number }): void {
     this.effects.push({ kind: 'boom', x, y, z: z * UNIT, age: 0 });
     this.lastHit = { x, y, z, dist: 0, sky: false };
     this.play('explosion');
     this.noise = true;
     const p = this.player;
-    const r = def.projectile!.radius;
-    // Enemies caught in the blast (not through walls).
-    for (const e of this.enemies) {
-      if (e.mode === 'dead') continue;
-      const d = Math.max(0, Math.hypot(e.x - x, e.y - y, (enemyMiddle(e) - z) * UNIT) - e.def.radius);
-      if (d >= r || !this.lineClear(x, y, z, e.x, e.y, enemyMiddle(e))) continue;
-      this.hurtEnemy(e, Math.round(def.damage * (1 - d / r)));
+    if (opts.enemies)
+      for (const e of this.enemies) {
+        if (e.mode === 'dead') continue;
+        const d = Math.max(0, Math.hypot(e.x - x, e.y - y, (enemyMiddle(e) - z) * UNIT) - e.def.radius);
+        if (d >= r || !this.lineClear(x, y, z, e.x, e.y, enemyMiddle(e))) continue;
+        this.hurtEnemy(e, Math.round(damage * (1 - d / r)));
+      }
+    for (const b of this.barrels) {
+      if (b.gone) continue;
+      const mid = b.z + BARREL_H / 2;
+      const d = Math.max(0, Math.hypot(b.x - x, b.y - y, (mid - z) * UNIT) - BARREL_R);
+      if (d >= r || !this.lineClear(x, y, z, b.x, b.y, mid)) continue;
+      this.hurtBarrel(b, Math.round(damage * (1 - d / r)), true);
     }
     // Distance to the middle of the player's body, in map units.
-    const d = Math.hypot(p.x - x, p.y - y, (p.z + PLAYER_HEIGHT / 2 - z) * UNIT);
+    const mid = p.z + PLAYER_HEIGHT / 2;
+    const d = Math.hypot(p.x - x, p.y - y, (mid - z) * UNIT);
     this.flash = Math.max(this.flash, 1.4 * Math.max(0, 1 - d / 8));
-    if (d < r) {
+    if (d < r && (d < 0.6 || this.lineClear(x, y, z, p.x, p.y, mid))) {
       const k = 1 - d / r;
-      // Your own rockets hurt you at half strength, and throw you upwards.
-      this.damage(Math.round(def.damage * 0.5 * k));
+      this.damage(Math.round(opts.self * k));
       if (!this.dead) {
         p.vz = Math.max(p.vz, 46 * k);
         p.onGround = false;
@@ -2037,24 +2675,26 @@ export class Game {
     if (wall && !wall.sky) this.addPuff(wall, d);
   }
 
-  private throwFireball(e: Enemy): void {
+  private throwFireball(e: Enemy, spread = 0, rocket = false): void {
     const p = this.player;
     const from = { x: e.x, y: e.y, z: e.z + e.def.height * 0.7 };
     const to = { x: p.x, y: p.y, z: p.z + PLAYER_HEIGHT * 0.55 };
     const flat = Math.max(0.01, Math.hypot(to.x - from.x, to.y - from.y));
-    const yaw = Math.atan2(to.y - from.y, to.x - from.x);
+    const yaw = Math.atan2(to.y - from.y, to.x - from.x) + spread;
     const pitch = Math.atan2((to.z - from.z) * UNIT, flat);
     const d = this.aim(yaw, pitch);
     // Start just in front of the demon's hand.
     const start = { x: from.x + d.x * (e.def.radius + 0.15), y: from.y + d.y * (e.def.radius + 0.15), z: from.z + d.z * (e.def.radius + 0.15) };
     if (this.pointAt(start.x, start.y, start.z) !== 'open') return;
+    const speed = rocket ? FIREBALL_SPEED * 1.35 : FIREBALL_SPEED;
     this.fireballs.push({
       ...start,
-      vx: d.x * FIREBALL_SPEED,
-      vy: d.y * FIREBALL_SPEED,
-      vz: d.z * FIREBALL_SPEED,
+      vx: d.x * speed,
+      vy: d.y * speed,
+      vz: d.z * speed,
       age: 0,
       damage: Math.round(e.stats.damage * (0.8 + this.rand() * 0.4)),
+      ...(rocket ? { rocket: true } : {}),
     });
   }
 
@@ -2071,10 +2711,17 @@ export class Game {
         const ny = f.y + (f.vy * dt) / steps;
         const nz = f.z + (f.vz * dt) / steps;
         const hitsPlayer = !this.dead && Math.hypot(nx - p.x, ny - p.y) < PLAYER_RADIUS + 0.14 && nz >= p.z - 0.5 && nz <= p.z + PLAYER_HEIGHT + 0.5;
+        const barrel = this.barrels.find((b) => !b.gone && Math.hypot(nx - b.x, ny - b.y) < BARREL_R + 0.1 && nz >= b.z && nz <= b.z + BARREL_REACH);
         const what = this.pointAt(nx, ny, nz);
-        if (hitsPlayer || what !== 'open') {
+        if (hitsPlayer || barrel || what !== 'open') {
           gone = true;
+          if (f.rocket) {
+            // A boss rocket bursts: it hurts the player and sets off barrels nearby, but not other enemies.
+            if (what !== 'sky') this.blast(f.x, f.y, f.z, f.damage, 1.6, { enemies: false, self: f.damage });
+            continue;
+          }
           if (hitsPlayer) this.damage(f.damage);
+          if (barrel) this.hurtBarrel(barrel, f.damage);
           if (what !== 'sky') {
             this.effects.push({ kind: 'fire', x: f.x, y: f.y, z: f.z * UNIT, age: 0 });
             this.playAt('fireball_hit', f.x, f.y);
@@ -2093,6 +2740,7 @@ export class Game {
   /** Hurt the player. Armor soaks up a third of the damage while it lasts. */
   damage(amount: number): void {
     if (this.dead || amount <= 0 || this.finished) return;
+    if (this.powers.has('invuln')) return;
     const scaled = Math.max(1, Math.round((amount * this.rules.playerDamage) / 100));
     if (this.rules.playerDamage <= 0) return;
     const soaked = Math.min(this.armor, Math.round(scaled / 3));
@@ -2124,10 +2772,10 @@ export class Game {
         const a = WEAPON_AMMO[w];
         const isNew = !this.owned.has(w);
         const extra = a ? Math.max(1, Math.round(WEAPON_PICKUP_AMMO[w] * ammoScale)) : 0;
-        if (!isNew && (!a || this.reserve[a] >= AMMO_MAX[a])) continue; // nothing to gain: leave it
+        if (!isNew && (!a || this.reserve[a] >= this.maxAmmo(a))) continue; // nothing to gain: leave it
         this.owned.add(w);
         if (isNew) this.mags[w] = this.defs[w].magazine;
-        if (a) this.reserve[a] = Math.min(AMMO_MAX[a], this.reserve[a] + extra);
+        if (a) this.reserve[a] = Math.min(this.maxAmmo(a), this.reserve[a] + extra);
         if (isNew) this.selectWeapon(w);
         this.onMessage(
           isNew
@@ -2137,8 +2785,8 @@ export class Game {
         this.play('pickup');
       } else if (info.ammo) {
         const a = info.ammo;
-        if (this.reserve[a] >= AMMO_MAX[a]) continue;
-        const gain = Math.min(AMMO_MAX[a] - this.reserve[a], pk.amount ?? Math.max(1, Math.round(AMMO_PICKUP[a] * ammoScale)));
+        if (this.reserve[a] >= this.maxAmmo(a)) continue;
+        const gain = Math.min(this.maxAmmo(a) - this.reserve[a], pk.amount ?? Math.max(1, Math.round(AMMO_PICKUP[a] * ammoScale)));
         this.reserve[a] += gain;
         this.onMessage(`+${gain} ${AMMO_NAMES[a].toLowerCase()}.`);
         this.play('ammo');
@@ -2157,6 +2805,8 @@ export class Game {
         this.armor = ARMOR_VEST;
         this.onMessage('Armor: 100.');
         this.play('armor');
+      } else if (powerOfThing(pk.type)) {
+        if (!this.takePower(powerOfThing(pk.type)!.id)) continue;
       } else continue;
       pk.taken = true;
       if (!pk.dropped) this.itemsTaken++;
@@ -2430,7 +3080,10 @@ export class Game {
       for (const [sx, sy] of sides) this.doorFace(d, sx, sy, b, t, layer, light);
       dyn.flat(d.x, d.y, b, layer, light * 0.7);
     }
+    for (const l of this.lifts) this.drawLift(l);
     for (const x of this.exits) this.exitPad(x);
+    for (const t of this.teleporters) this.teleportPad(t);
+    for (const b of this.barrels) if (!b.gone) this.billboard(b.x, b.y, b.z * UNIT, 1, this.lookOf('barrel') ?? 'barrel', Math.max(b.light, 0.35));
     for (const s of this.switches) this.switchPlate(s);
     for (const w of this.wallItems) this.wallItem(w);
     for (const s of this.posts) this.tiledBillboard(s.x, s.y, s.z * UNIT, s.size, s.prefix, s.light);
@@ -2462,13 +3115,19 @@ export class Game {
       } else if (e.kind === 'fire') {
         const f = Math.min(5, Math.floor((e.age / FIRE_TIME) * 6));
         this.billboard(e.x, e.y, e.z - 0.35, 0.7, `fx_boom${f}`, 2.2);
+      } else if (e.kind === 'tele') {
+        // A burst of bright sparks rising from the pad.
+        const f = Math.min(3, Math.floor((e.age / TELE_TIME) * 4));
+        this.billboard(e.x, e.y, e.z + e.age * 0.6, 0.9, `fx_puff${f}`, 2.6);
       } else {
         const f = Math.min(2, Math.floor((e.age / BLOOD_TIME) * 3));
         this.billboard(e.x, e.y, e.z - 0.18, 0.36, `fx_${e.kind}${f}`, 1);
       }
     }
     for (const r of this.rockets) this.billboard(r.x, r.y, r.z * UNIT - 0.12, 0.24, 'fx_rocket', 2.2);
-    for (const f of this.fireballs) this.billboard(f.x, f.y, f.z * UNIT - 0.2, 0.4, `fx_fireball${Math.floor(this.time * 12) % 2}`, 2.4);
+    for (const f of this.fireballs)
+      if (f.rocket) this.billboard(f.x, f.y, f.z * UNIT - 0.18, 0.36, 'fx_rocket', 2.4);
+      else this.billboard(f.x, f.y, f.z * UNIT - 0.2, 0.4, `fx_fireball${Math.floor(this.time * 12) % 2}`, 2.4);
     const rainCount = this.rain ? this.buildRainVerts() : 0;
     const overlay = this.weaponOverlay();
     const scene = this.storyRunner.cutscene;
@@ -2526,9 +3185,11 @@ export class Game {
     const sheet = ENEMY_SHEETS[e.def.id];
     const i = sheet.frames.indexOf(frame);
     const ground = i >= 0 ? sheet.ground[i] : 1.5;
-    const flashLit = e.mode === 'attack' && frame === 'attack1' && e.def.id === 'soldier' ? 0.5 : 0;
+    const flashLit = e.mode === 'attack' && frame === 'attack1' && (e.def.id === 'soldier' || e.def.id === 'boss') ? 0.5 : 0;
     const light = Math.min(1.6, this.lightAt(e.x, e.y, e.z) + flashLit);
-    this.billboard(e.x, e.y, e.z * UNIT - (sheet.size * ground) / TEX_SIZE, sheet.size, `enemy/${e.def.id}/${frame}`, light, flip);
+    const y0 = e.z * UNIT - (sheet.size * ground) / TEX_SIZE;
+    if ((sheet.tiles ?? 1) > 1) this.tiledBillboard(e.x, e.y, y0, sheet.size, `enemy/${e.def.id}/${frame}`, light, flip, 0);
+    else this.billboard(e.x, e.y, y0, sheet.size, `enemy/${e.def.id}/${frame}`, light, flip);
   }
 
   /** A flat picture standing at (x, y) with its bottom at height y0 (world units), always facing the camera. */
@@ -2579,11 +3240,13 @@ export class Game {
   /** The map's atmosphere, with the darkness an event may have changed. */
   private environment(): Level['environment'] {
     const env = this.level.environment;
-    if (this.ambient === null) return env;
+    // Light goggles: everything is lit, even in the dark.
+    const ambient = this.powers.has('goggles') ? 135 : this.ambient;
+    if (ambient === null) return env;
     const c = this.envCache;
-    if (c && c.from === env && c.ambient === this.ambient) return c.env;
-    const next = { ...env, ambientLight: this.ambient };
-    this.envCache = { from: env, ambient: this.ambient, env: next };
+    if (c && c.from === env && c.ambient === ambient) return c.env;
+    const next = { ...env, ambientLight: ambient };
+    this.envCache = { from: env, ambient, env: next };
     return next;
   }
 
@@ -2632,30 +3295,81 @@ export class Game {
   }
 
   /** A picture made of 2 × 2 tiles standing on the floor and facing the camera (signs on posts). */
-  private tiledBillboard(x: number, y: number, y0: number, size: number, prefix: string, light: number): void {
+  private tiledBillboard(x: number, y: number, y0: number, size: number, prefix: string, light: number, flip = false, minLight = 0.35): void {
     const outdoor = this.outdoorAt(x, y, y0 / UNIT + 1);
     const yaw = this.player.yaw;
     const rx = -Math.sin(yaw);
     const rz = Math.cos(yaw);
     const half = size / 2;
+    const u0 = flip ? 1 : 0;
+    const u1 = flip ? 0 : 1;
     for (let row = 0; row < 2; row++)
       for (let col = 0; col < 2; col++) {
         const l = -half + col * half;
         const r = l + half;
         const top = y0 + size - row * half;
         const bottom = top - half;
+        // Mirrored: the left half of the screen shows the right-hand tile, flipped.
+        const tile = flip ? 1 - col : col;
         this.dynamic.quad(
           [
-            [x + rx * l, top, y + rz * l, 0, 0],
-            [x + rx * r, top, y + rz * r, 1, 0],
-            [x + rx * r, bottom, y + rz * r, 1, 1],
-            [x + rx * l, bottom, y + rz * l, 0, 1],
+            [x + rx * l, top, y + rz * l, u0, 0],
+            [x + rx * r, top, y + rz * r, u1, 0],
+            [x + rx * r, bottom, y + rz * r, u1, 1],
+            [x + rx * l, bottom, y + rz * l, u0, 1],
           ],
-          this.renderer.layerOf(`${prefix}#${col},${row}`),
-          Math.max(0.35, light),
+          this.renderer.layerOf(`${prefix}#${tile},${row}`),
+          Math.max(minLight, light),
           outdoor,
         );
       }
+  }
+
+  /** A lift: its floor where it is now, and its sides down to where it rests lowest. */
+  private drawLift(l: LiftState): void {
+    const top = l.pos * UNIT;
+    const floor = this.level.floors[l.floor];
+    const layer = this.renderer.layerOf(l.floorTexture);
+    const side = this.renderer.layerOf(l.wallTexture);
+    for (const c of l.cells) {
+      const outdoor = this.outdoorAt(c.x + 0.5, c.y + 0.5, l.pos + 1);
+      this.dynamic.flat(c.x, c.y, top, layer, l.light, outdoor);
+      if (l.pos <= l.low) continue;
+      // Sides towards cells that are not part of this lift (seen from those cells).
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const nx = c.x + dx;
+        const ny = c.y + dy;
+        if (l.cells.some((q) => q.x === nx && q.y === ny)) continue;
+        if (nx < 0 || ny < 0 || nx >= floor.width || ny >= floor.height) continue;
+        this.dynamic.face(nx, ny, -dx, -dy, l.low * UNIT, top, side, l.light * (dx !== 0 ? 0.84 : 1), outdoor);
+      }
+    }
+  }
+
+  /** A teleporter: a swirling pad on the floor. */
+  private teleportPad(t: Teleporter): void {
+    const h = t.z * UNIT + 0.014;
+    const r = 0.48;
+    const glow = 1.3 + Math.sin(this.time * 5 + t.x) * 0.3;
+    // It slowly turns.
+    const a = this.time * 1.4;
+    const ca = Math.cos(a) * r;
+    const sa = Math.sin(a) * r;
+    this.dynamic.quad(
+      [
+        [t.x - ca + sa, h, t.y - sa - ca, 0, 0],
+        [t.x + ca + sa, h, t.y + sa - ca, 1, 0],
+        [t.x + ca - sa, h, t.y + sa + ca, 1, 1],
+        [t.x - ca - sa, h, t.y - sa + ca, 0, 1],
+      ],
+      this.renderer.layerOf(this.lookOf('teleporter') ?? 'floor_teleport'),
+      Math.max(t.light, glow),
+    );
   }
 
   /** The level exit: a glowing pad on the floor. */
@@ -2751,7 +3465,7 @@ export class Game {
       const l = skyLook(this.level.environment.sky, this.rain).light;
       cellLight *= l[0] * 0.3 + l[1] * 0.55 + l[2] * 0.15;
     }
-    const ambient = (this.level.environment.ambientLight / 100) * 0.75;
+    const ambient = (this.environment().ambientLight / 100) * 0.75;
     return Math.min(1.7, Math.max(ambient, cellLight) + this.flash * 0.6);
   }
 
@@ -2777,6 +3491,148 @@ export class Game {
       layer,
       light * (sx !== 0 ? 0.84 : 1),
     );
+  }
+
+  // ------------------------------------------------------------ quick save
+
+  /** Can the game be saved now? Not while dead, after the exit, or during a cutscene. */
+  canSave(): boolean {
+    return !this.dead && !this.finished && this.storyRunner.cutscene === null;
+  }
+
+  /** Everything that changes while playing this map, to come back to later (F5 / F9). Null when it cannot be saved now. */
+  snapshot(): QuickSave | null {
+    if (!this.canSave()) return null;
+    const p = this.player;
+    const enemyFields = ({ def: _d, stats: _s, body: _b, attack: _a, leap: _l, ...rest }: Enemy) => rest;
+    return {
+      level: this.level.id,
+      time: this.time,
+      playTime: this.playTime,
+      player: { x: p.x, y: p.y, z: p.z, vz: p.vz, yaw: p.yaw, pitch: p.pitch, onGround: p.onGround, eyeZ: p.eyeZ },
+      health: this.health,
+      armor: this.armor,
+      owned: [...this.owned],
+      mags: { ...this.mags },
+      reserve: { ...this.reserve },
+      weapon: this.switchTo ?? this.weapon,
+      keys: [...this.keys],
+      backpack: this.backpack,
+      powers: [...this.powers].map(([id, left]) => [id, left === Infinity ? -1 : left] as [PowerId, number]),
+      kills: this.kills,
+      itemsTaken: this.itemsTaken,
+      secrets: [...this.secretsFound],
+      seen: this.seen.map((s) => s.slice()),
+      mapRevealed: this.mapRevealed,
+      ambient: this.ambient,
+      hidden: [...this.hiddenThings.keys()],
+      enemies: this.enemies.map((e) => ({ ...enemyFields(e), mode: e.mode === 'attack' ? 'chase' : e.mode })),
+      pickups: this.pickups.map((pk) => ({ ...pk, lift: pk.lift?.index ?? -1 })),
+      doors: this.doors.map((d) => ({ open: d.open, target: d.target, wait: d.wait, held: d.held })),
+      switches: this.switches.map((s) => ({ id: s.id, on: s.on })),
+      lifts: this.lifts.map((l) => ({ pos: l.pos, target: l.target, wait: l.wait, held: l.held })),
+      barrels: this.barrels.map((b) => ({ id: b.id, gone: b.gone, health: b.health })),
+      usables: this.usables.filter((u) => u.gone).map((u) => u.id),
+      read: [...this.readThings],
+      collected: [...this.collected],
+      story: this.storyRunner.save(),
+    };
+  }
+
+  /** Go back to a quick save of this map. False if it belongs to another map. */
+  restore(save: QuickSave): boolean {
+    if (save.level !== this.level.id) return false;
+    this.restart();
+    // Objects shown or hidden by events since the start.
+    const wanted = new Set(save.hidden);
+    for (const [id, h] of [...this.hiddenThings])
+      if (!wanted.has(id)) {
+        this.hiddenThings.delete(id);
+        this.spawn(h.thing, h.floor, true);
+      }
+    for (const id of save.hidden) this.hideThing(id);
+    const p = this.player;
+    Object.assign(p, save.player);
+    this.time = save.time;
+    this.playTime = save.playTime;
+    this.health = save.health;
+    this.armor = save.armor;
+    this.owned = new Set(save.owned);
+    this.mags = { ...save.mags };
+    this.reserve = { ...save.reserve };
+    this.weapon = save.weapon;
+    this.keys = new Set(save.keys);
+    this.backpack = save.backpack;
+    this.powers = new Map(save.powers.map(([id, left]) => [id, left < 0 ? Infinity : left]));
+    this.kills = save.kills;
+    this.itemsTaken = save.itemsTaken;
+    this.secretsFound = new Set(save.secrets);
+    save.seen.forEach((s, i) => this.seen[i]?.set(s));
+    this.mapRevealed = save.mapRevealed;
+    this.ambient = save.ambient;
+    for (const s of save.enemies) {
+      const e = this.enemies.find((q) => q.id === s.id);
+      if (!e) continue;
+      Object.assign(e, s);
+      e.attack = null;
+      e.leap = null;
+      e.body.x = e.x;
+      e.body.y = e.y;
+      e.body.z = e.z;
+      e.body.solid = e.mode !== 'dead';
+    }
+    this.pickups = save.pickups.map((pk) => ({ ...pk, lift: pk.lift >= 0 ? this.lifts[pk.lift] : undefined }));
+    save.doors.forEach((d, i) => this.doors[i] && Object.assign(this.doors[i], d));
+    for (const s of save.switches) {
+      const sw = this.switches.find((q) => q.id === s.id);
+      if (sw) sw.on = s.on;
+    }
+    save.lifts.forEach((l, i) => this.lifts[i] && Object.assign(this.lifts[i], l));
+    for (const s of save.barrels) {
+      const b = this.barrels.find((q) => q.id === s.id);
+      if (!b) continue;
+      b.gone = s.gone;
+      b.health = s.health;
+    }
+    // Things riding lifts follow them.
+    for (const b of this.barrels)
+      if (b.lift) {
+        b.z = b.lift.pos;
+        b.body.z = b.z;
+      }
+    const gone = new Set(save.usables);
+    for (const u of this.usables) u.gone = gone.has(u.id);
+    for (const id of save.read) this.readThings.add(id);
+    for (const id of save.collected) this.collected.add(id);
+    this.storyRunner.load(save.story);
+    this.storyStarted = true;
+    this.updateBlockers();
+    this.syncLifts();
+    this.updateBodies();
+    this.syncPlayerBody();
+    this.nav.source = -2;
+    this.navTimer = 0;
+    this.refreshHud();
+    return true;
+  }
+
+  /** What the automap shows now. */
+  automap(): AutomapView {
+    const p = this.player;
+    const f = bandAt(this.level, p.z + 1);
+    const on = (z: number) => bandAt(this.level, z + 1) === f;
+    return {
+      floor: f,
+      x: p.x,
+      y: p.y,
+      yaw: p.yaw,
+      seen: this.seen[f],
+      revealed: this.mapRevealed,
+      doors: this.doors.filter((d) => d.floor === f).map((d) => ({ x: d.x, y: d.y, open: d.open, key: d.key, axis: d.axis })),
+      exits: this.exits.filter((x) => on(x.z)).map((x) => ({ x: x.x, y: x.y })),
+      teleporters: this.teleporters.filter((t) => on(t.z)).map((t) => ({ x: t.x, y: t.y })),
+      lifts: this.lifts.filter((l) => l.floor === f).flatMap((l) => l.cells.map((c) => ({ x: c.x, y: c.y }))),
+    };
   }
 
   // ------------------------------------------------------------ reading
@@ -2847,6 +3703,14 @@ export class Game {
         musicOn: this.musicOn,
       },
       viewFrame: this.viewFrame,
+      lifts: this.lifts.map((l) => ({ floor: l.floor, x: l.cells[0].x, y: l.cells[0].y, pos: l.pos, low: l.low, high: l.high, moving: l.pos !== l.target })),
+      barrels: this.barrels.map((b) => ({ id: b.id, x: b.x, y: b.y, gone: b.gone, health: b.health })),
+      teleporters: this.teleporters.map((t) => ({ id: t.id, x: t.x, y: t.y, to: t.to })),
+      powers: [...this.powers].map(([id, left]) => ({ id, left: left === Infinity ? null : Math.round(left * 10) / 10 })),
+      secrets: { found: this.secretsFound.size, total: this.secretCount },
+      hazard: this.hazardNow,
+      maxAmmo: Object.fromEntries(AMMO_TYPES.map((a) => [a, this.maxAmmo(a)])) as Record<AmmoType, number>,
+      mapRevealed: this.mapRevealed,
       story: {
         fired: [...this.storyRunner.fired],
         read: [...this.readThings],

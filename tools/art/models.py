@@ -1917,6 +1917,205 @@ def build_artifact_device(root):
     point_light('device_glow', root, (0, -0.08, 0.12), 0.25, (0.5, 1.0, 0.3), radius=0.03)
 
 
+# --------------------------------------------------------------------- power-ups
+# Twelve pickups that change the player for a while (or give a lot at once).
+# Each has its own shape and colour so it reads at 64 x 64: three glowing orbs
+# in different colours, and real objects for the rest.
+
+
+def orb(root, color, core, ring=None, base=True, name='orb'):
+    """A glowing orb floating over a small dark plinth, with an optional ring round it."""
+    glass = mat(f'{name}_glass', color, 0.0, 0.08, emit=color, strength=1.4)
+    glow = mat(f'{name}_core', core, 0.0, 0.2, emit=core, strength=5.0)
+    if base:
+        plinth = mat('orb_plinth', (0.06, 0.06, 0.07), 0.6, 0.4)
+        cyl(root, 0.07, 0.03, (0, 0, 0.015), m=plinth, r2=0.055, seg=24, axis='Z', name=f'{name}_plinth')
+    ball(root, 0.095, (0, 0, 0.14), m=glass, name=f'{name}_shell')
+    ball(root, 0.045, (0, -0.02, 0.15), m=glow, name=f'{name}_inner')
+    if ring:
+        rm = mat(f'{name}_ring', ring, 0.8, 0.25, emit=ring, strength=1.2)
+        tube(root, 0.125, 0.125, 0.012, 0.012, (0, 0, 0.14), (70, 0, 20), m=rm, seg=40, name=f'{name}_ring')
+    point_light(f'{name}_light', root, (0, -0.15, 0.16), 0.4, core, radius=0.04)
+
+
+def build_power_invuln(root):
+    orb(root, (0.2, 0.9, 0.25), (0.85, 1.0, 0.8), ring=(0.9, 0.95, 0.9), name='invuln')
+
+
+def build_power_mega(root):
+    orb(root, (0.1, 0.35, 1.0), (0.75, 0.9, 1.0), ring=(0.95, 0.8, 0.2), name='mega')
+
+
+def build_power_invis(root):
+    """A dark smoky orb with violet wisps."""
+    orb(root, (0.08, 0.03, 0.14), (0.55, 0.2, 0.95), name='invis')
+    wisp = mat('invis_wisp', (0.5, 0.25, 0.9), 0.0, 0.3, emit=(0.55, 0.25, 1.0), strength=2.5)
+    for k in range(3):
+        a = R(k * 120 + 15)
+        tube(root, 0.11 + k * 0.012, 0.11 + k * 0.012, 0.005, 0.006, (0, 0, 0.12 + k * 0.035), (25 - k * 20, 15 * k, k * 60), m=wisp, seg=36, name=f'wisp{k}')
+
+
+def build_power_damage(root):
+    """A violet crystal, sharp at both ends, floating over a steel cradle."""
+    crystal = mat('dmg_crystal', (0.5, 0.1, 0.9), 0.0, 0.05, emit=(0.6, 0.15, 1.0), strength=2.2)
+    edge = mat('dmg_edge', (0.9, 0.7, 1.0), 0.0, 0.1, emit=(0.95, 0.8, 1.0), strength=4.0)
+    steel = mat('dmg_cradle', (0.18, 0.18, 0.2), 0.8, 0.35)
+    cyl(root, 0.075, 0.025, (0, 0, 0.0125), m=steel, r2=0.06, seg=6, axis='Z', name='cradle')
+    for k in range(3):
+        a = R(k * 120)
+        rod(root, (math.cos(a) * 0.05, math.sin(a) * 0.05, 0.02), (math.cos(a) * 0.035, math.sin(a) * 0.035, 0.07), 0.008, m=steel, name=f'prong{k}')
+    cyl(root, 0.06, 0.1, (0, 0, 0.18), m=crystal, r2=0.0, seg=6, axis='Z', name='top')
+    cyl(root, 0.06, 0.07, (0, 0, 0.095), (180, 0, 0), m=crystal, r2=0.0, seg=6, axis='Z', name='bottom')
+    cyl(root, 0.062, 0.012, (0, 0, 0.131), m=edge, seg=6, axis='Z', name='girdle')
+    point_light('dmg_light', root, (0, -0.15, 0.15), 0.35, (0.7, 0.3, 1.0), radius=0.04)
+
+
+def build_power_berserk(root):
+    """A red medical case with a black clenched-fist badge (shapes only)."""
+    red = mat('berserk_red', (0.55, 0.02, 0.02), 0.1, 0.4)
+    dark = mat('berserk_dark', (0.03, 0.03, 0.03), 0.2, 0.5)
+    white = mat('berserk_white', (0.85, 0.83, 0.8), 0.0, 0.5)
+    box(root, (0.3, 0.16, 0.2), (0, 0, 0.1), m=red, bev=0.02, name='case')
+    box(root, (0.305, 0.165, 0.014), (0, 0, 0.14), m=dark, bev=0.004, name='seam')
+    box(root, (0.12, 0.004, 0.12), (0, -0.081, 0.085), m=white, bev=0.01, name='badge')
+    # A fist: four knuckle blocks over a palm, and a thumb.
+    for k in range(4):
+        box(root, (0.022, 0.006, 0.026), (-0.033 + k * 0.022, -0.085, 0.112), m=dark, bev=0.005, name=f'knuckle{k}')
+    box(root, (0.088, 0.006, 0.05), (0, -0.085, 0.073), m=dark, bev=0.008, name='palm')
+    box(root, (0.04, 0.007, 0.018), (0.012, -0.087, 0.09), (0, 0, 0), m=dark, bev=0.004, name='thumb')
+    box(root, (0.12, 0.03, 0.025), (0, 0, 0.215), m=dark, bev=0.01, name='handle')
+
+
+def build_power_speed(root):
+    """A pair of running boots with glowing blue stripes."""
+    leather = mat('boot_leather', (0.1, 0.1, 0.12), 0.0, 0.55)
+    sole = mat('boot_sole', (0.03, 0.03, 0.03), 0.0, 0.7)
+    glow = mat('boot_glow', (0.1, 0.6, 1.0), 0.0, 0.2, emit=(0.2, 0.7, 1.0), strength=3.5)
+    for k, x in enumerate((-0.055, 0.055)):
+        b = empty(f'boot{k}', root, (x, 0.01 * k, 0), (0, 0, -8 + k * 16))
+        box(b, (0.08, 0.2, 0.03), (0, -0.02, 0.015), m=sole, bev=0.01, name=f'sole{k}')
+        box(b, (0.075, 0.17, 0.05), (0, -0.025, 0.055), m=leather, bev=0.02, name=f'foot{k}')
+        box(b, (0.075, 0.08, 0.13), (0, 0.035, 0.12), m=leather, bev=0.02, name=f'shaft{k}')
+        for j in range(3):
+            box(b, (0.078, 0.012, 0.01), (0, -0.04 + j * 0.035, 0.07 + j * 0.035), (-30, 0, 0), m=glow, bev=0.002, name=f'stripe{k}{j}')
+        box(b, (0.08, 0.085, 0.015), (0, 0.035, 0.19), m=glow, bev=0.004, name=f'cuff{k}')
+
+
+def build_power_suit(root):
+    """A yellow hazard-suit helmet with a dark visor and a breathing filter."""
+    yellow = mat('suit_yellow', (0.75, 0.55, 0.03), 0.0, 0.45)
+    black = mat('suit_black', (0.03, 0.03, 0.03), 0.2, 0.5)
+    visor = mat('suit_visor', (0.05, 0.25, 0.2), 0.3, 0.05, emit=(0.1, 0.6, 0.35), strength=0.6)
+    ball(root, 0.11, (0, 0, 0.13), scale=(1.0, 1.0, 1.1), m=yellow, name='hood')
+    ball(root, 0.08, (0, -0.07, 0.15), scale=(1.0, 0.55, 0.72), m=visor, name='visor')
+    tube(root, 0.082, 0.082, 0.012, 0.014, (0, -0.085, 0.15), (90, 0, 0), m=black, seg=32, name='visor_rim')
+    cyl(root, 0.03, 0.04, (0, -0.105, 0.06), m=black, seg=16, axis='Y', name='filter')
+    cyl(root, 0.1, 0.04, (0, 0, 0.02), m=black, seg=24, axis='Z', name='collar')
+    box(root, (0.06, 0.004, 0.03), (0.0, -0.002, 0.24), m=black, bev=0.002, name='badge')
+
+
+def build_power_goggles(root):
+    """Night-vision goggles: two green lenses on a black body, a head strap behind."""
+    body = mat('goggle_body', (0.05, 0.05, 0.055), 0.3, 0.45)
+    lens = mat('goggle_lens', (0.1, 0.8, 0.2), 0.0, 0.05, emit=(0.2, 1.0, 0.3), strength=3.0)
+    strap = mat('goggle_strap', (0.12, 0.1, 0.07), 0.0, 0.8)
+    box(root, (0.2, 0.06, 0.06), (0, 0.02, 0.06), m=body, bev=0.02, name='bridge')
+    for x in (-0.06, 0.06):
+        cyl(root, 0.042, 0.08, (x, -0.03, 0.07), m=body, seg=20, axis='Y', name=f'tube{x}')
+        cyl(root, 0.034, 0.006, (x, -0.072, 0.07), m=lens, seg=20, axis='Y', name=f'lens{x}')
+    tube(root, 0.11, 0.11, 0.008, 0.025, (0, 0.06, 0.06), (0, 0, 0), m=strap, seg=32, name='strap')
+
+
+def build_power_map(root):
+    """A handheld map computer: a steel case with a glowing green screen showing a plan."""
+    steel = mat('map_case', (0.2, 0.22, 0.24), 0.6, 0.4)
+    screen = mat('map_screen', (0.02, 0.15, 0.06), 0.0, 0.2, emit=(0.05, 0.45, 0.15), strength=1.6)
+    lines = mat('map_lines', (0.5, 1.0, 0.55), 0.0, 0.3, emit=(0.5, 1.0, 0.55), strength=4.0)
+    dev = empty('device', root, (0, 0, 0.0), (-20, 0, 0))
+    box(dev, (0.22, 0.03, 0.16), (0, 0, 0.09), m=steel, bev=0.012, name='case')
+    box(dev, (0.17, 0.004, 0.11), (0, -0.016, 0.095), m=screen, bev=0.003, name='screen')
+    # A little floor plan: rooms and corridors drawn as glowing lines.
+    for (x, z, w, h) in ((-0.05, 0.12, 0.05, 0.004), (-0.05, 0.08, 0.05, 0.004), (-0.075, 0.1, 0.004, 0.04), (-0.025, 0.1, 0.004, 0.04),
+                         (0.0, 0.1, 0.05, 0.004), (0.045, 0.085, 0.004, 0.05), (0.045, 0.06, 0.06, 0.004), (0.02, 0.045, 0.004, 0.03)):
+        box(dev, (w, 0.002, h), (x, -0.019, z), m=lines, bev=0, name=f'line{x}{z}')
+    box(dev, (0.012, 0.003, 0.012), (0.05, -0.0195, 0.12), m=mat('map_dot', (1, 0.3, 0.2), 0, 0.3, emit=(1, 0.3, 0.2), strength=5), bev=0.002, name='you')
+    for k in range(3):
+        cyl(dev, 0.008, 0.006, (-0.06 + k * 0.03, -0.016, 0.025), m=lines, seg=10, axis='Y', name=f'key{k}')
+
+
+def build_power_backpack(root):
+    """A canvas backpack with a top flap, a front pocket and straps."""
+    canvas = mat('pack_canvas', (0.2, 0.17, 0.09), 0.0, 0.85)
+    dark = mat('pack_dark', (0.1, 0.08, 0.05), 0.0, 0.85)
+    buckle = mat('pack_buckle', (0.5, 0.45, 0.3), 0.8, 0.3)
+    box(root, (0.24, 0.13, 0.28), (0, 0, 0.14), m=canvas, bev=0.04, name='body')
+    box(root, (0.25, 0.14, 0.07), (0, -0.005, 0.27), m=dark, bev=0.03, name='flap')
+    box(root, (0.17, 0.05, 0.11), (0, -0.08, 0.1), m=canvas, bev=0.02, name='pocket')
+    box(root, (0.17, 0.054, 0.03), (0, -0.081, 0.15), m=dark, bev=0.01, name='pocket_flap')
+    for x in (-0.06, 0.06):
+        box(root, (0.025, 0.01, 0.16), (x, -0.07, 0.21), m=dark, bev=0.003, name=f'strap{x}')
+        box(root, (0.03, 0.012, 0.02), (x, -0.074, 0.15), m=buckle, bev=0.003, name=f'buckle{x}')
+    tube(root, 0.04, 0.04, 0.012, 0.03, (0, 0.06, 0.25), (0, 90, 0), m=dark, seg=16, name='loop')
+
+
+def build_power_health_bonus(root):
+    """A small glass bottle of glowing blue tonic with a cork."""
+    glass = mat('tonic_glass', (0.6, 0.8, 0.9), 0.0, 0.05)
+    tonic = mat('tonic', (0.1, 0.4, 1.0), 0.0, 0.1, emit=(0.15, 0.5, 1.0), strength=2.5)
+    cork = mat('tonic_cork', (0.4, 0.28, 0.15), 0.0, 0.8)
+    ball(root, 0.06, (0, 0, 0.06), scale=(1, 1, 0.95), m=tonic, name='belly')
+    cyl(root, 0.022, 0.06, (0, 0, 0.13), m=glass, seg=16, axis='Z', name='neck')
+    cyl(root, 0.025, 0.025, (0, 0, 0.17), m=cork, seg=16, axis='Z', name='cork')
+    tube(root, 0.062, 0.062, 0.004, 0.012, (0, 0, 0.07), m=glass, seg=32, name='band')
+
+
+def build_power_armor_bonus(root):
+    """A small green combat helmet."""
+    green = mat('helm_green', (0.1, 0.25, 0.1), 0.3, 0.45)
+    dark = mat('helm_dark', (0.03, 0.04, 0.03), 0.3, 0.5)
+    ball(root, 0.085, (0, 0, 0.03), scale=(1.0, 1.1, 0.85), m=green, name='dome')
+    cyl(root, 0.095, 0.012, (0, 0, 0.03), m=dark, seg=32, axis='Z', name='rim')
+    box(root, (0.1, 0.006, 0.02), (0, -0.085, 0.06), m=mat('helm_visor', (0.2, 0.9, 0.3), 0, 0.2, emit=(0.2, 1, 0.3), strength=2), bev=0.004, name='stripe')
+
+
+POWERUPS = {
+    # id: (builder, turn about the vertical axis in degrees, camera elevation in degrees)
+    'power_invuln': (build_power_invuln, 0, 12),
+    'power_berserk': (build_power_berserk, -18, 16),
+    'power_damage': (build_power_damage, 0, 12),
+    'power_speed': (build_power_speed, -25, 18),
+    'power_suit': (build_power_suit, -15, 10),
+    'power_invis': (build_power_invis, 0, 12),
+    'power_goggles': (build_power_goggles, -20, 22),
+    'power_map': (build_power_map, -10, 18),
+    'power_mega': (build_power_mega, 0, 12),
+    'power_backpack': (build_power_backpack, -25, 14),
+    'power_health_bonus': (build_power_health_bonus, 0, 12),
+    'power_armor_bonus': (build_power_armor_bonus, -20, 18),
+}
+
+
+def build_barrel(root):
+    """An explosive barrel: red steel, black hoops, a hazard diamond and a warning band."""
+    body = mat('xdrum_red', (0.45, 0.04, 0.02), 0.4, 0.45)
+    band = mat('xdrum_black', (0.03, 0.03, 0.03), 0.45, 0.45)
+    lid = mat('xdrum_lid', (0.32, 0.03, 0.02), 0.4, 0.5)
+    r, h = drum(root, body, band, lid, 'xdrum')
+    yellow = mat('xdrum_yellow', (0.85, 0.6, 0.03), 0.1, 0.5)
+    for k in range(10):                                  # a yellow and black warning band
+        a = R(-160 + k * 14)
+        e = empty(f'xband{k}', root, (math.cos(a) * (r + 0.003), math.sin(a) * (r + 0.003), 0.3), (0, 0, math.degrees(a) + 90))
+        box(e, (0.024, 0.004, 0.03), (0, 0, 0), (0, 30, 0), m=yellow if k % 2 == 0 else band, bev=0, name=f'xband{k}')
+    d = empty('diamond', root, (0, -(r + 0.004), 0.19), (0, 45, 0))
+    box(d, (0.08, 0.004, 0.08), m=yellow, bev=0.003, name='diamond')
+    box(d, (0.06, 0.005, 0.06), m=band, bev=0.002, name='diamond_in')
+    f = empty('flame', root, (0, -(r + 0.007), 0.185), (0, 0, 0))
+    ball(f, 0.016, (0, 0, 0), scale=(1, 0.3, 1.4), m=yellow, name='flame')
+
+
+OBJECTS = {'barrel': (build_barrel, 0, 12)}
+
+
 def screen_mats():
     screen = mat('crt_green', (0.02, 0.14, 0.05), 0.0, 0.15, emit=(0.06, 0.5, 0.16), strength=1.5)
     text = mat('crt_green_text', (0.5, 1.0, 0.55), 0.0, 0.3, emit=(0.45, 1.0, 0.5), strength=4.0)
@@ -2037,6 +2236,15 @@ def main():
         if ONLY and did not in ONLY and 'deco' not in ONLY and 'decor' not in ONLY:
             continue
         render_decor(did, meta['decor'])
+    for pid, (build, turn, elev) in POWERUPS.items():
+        # 'power' (or 'powerups') in the list renders every power-up.
+        if ONLY and pid not in ONLY and 'power' not in ONLY and 'powerups' not in ONLY:
+            continue
+        shoot_pickup(pid, meta['pickups'], build, (0, 0, 0), (0, 0, turn), elev)
+    for oid, spec in OBJECTS.items():
+        if ONLY and oid not in ONLY:
+            continue
+        render_decor(oid, meta['decor'], spec)
     for sid, (build, family, turn, elev) in STORY_ITEMS.items():
         if wanted(sid, family):
             shoot_pickup(sid, meta['pickups'], build, (0, 0, 0), (0, 0, turn), elev)

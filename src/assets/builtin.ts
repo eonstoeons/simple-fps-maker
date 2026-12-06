@@ -97,7 +97,7 @@ export function texturesFor(use: 'wall' | 'floor' | 'ceiling' | 'door' | 'step')
 // Original art made by tools/art/models.py (Blender, shapes built in code) and
 // tools/art/sprites.py (pixel-art finishing and painted effects).
 
-export type SpriteKind = 'pickup' | 'effect' | 'wall' | 'enemy' | 'floor' | 'decoration' | 'document' | 'artifact' | 'terminal';
+export type SpriteKind = 'pickup' | 'effect' | 'wall' | 'enemy' | 'floor' | 'decoration' | 'document' | 'artifact' | 'terminal' | 'object';
 
 export interface SpriteInfo {
   id: string;

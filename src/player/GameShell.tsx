@@ -34,16 +34,20 @@ interface Totals {
   enemies: number;
   items: number;
   itemsTotal: number;
+  secrets: number;
+  secretsTotal: number;
   time: number;
   maps: number;
 }
 
-const ZERO: Totals = { kills: 0, enemies: 0, items: 0, itemsTotal: 0, time: 0, maps: 0 };
+const ZERO: Totals = { kills: 0, enemies: 0, items: 0, itemsTotal: 0, secrets: 0, secretsTotal: 0, time: 0, maps: 0 };
 const add = (t: Totals, s: LevelStats): Totals => ({
   kills: t.kills + s.kills,
   enemies: t.enemies + s.enemies,
   items: t.items + s.items,
   itemsTotal: t.itemsTotal + s.itemsTotal,
+  secrets: (t.secrets ?? 0) + (s.secrets ?? 0),
+  secretsTotal: (t.secretsTotal ?? 0) + (s.secretsTotal ?? 0),
   time: t.time + s.time,
   maps: t.maps + 1,
 });
@@ -593,6 +597,14 @@ function Stats({ totals }: { totals: Totals }) {
           {totals.items} / {totals.itemsTotal}
         </dd>
       </div>
+      {totals.secretsTotal > 0 && (
+        <div>
+          <dt>Secrets</dt>
+          <dd>
+            {totals.secrets} / {totals.secretsTotal}
+          </dd>
+        </div>
+      )}
       <div>
         <dt>Time</dt>
         <dd>{formatTime(totals.time)}</dd>

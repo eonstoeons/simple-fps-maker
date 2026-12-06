@@ -29,7 +29,7 @@ export interface AttackStep {
 }
 
 export interface AttackDef {
-  kind: 'burst' | 'melee' | 'fireball' | 'leap';
+  kind: 'burst' | 'melee' | 'fireball' | 'leap' | 'volley';
   steps: AttackStep[];
   /** Distances (map units, centre to centre) it uses this attack from. */
   minRange: number;
@@ -166,6 +166,46 @@ export const ENEMY_DEFS: Record<EnemyId, EnemyDef> = {
     keepAway: 0,
     blood: 'ichor',
   },
+  // The Warlord: a huge armoured brute with a cannon arm. It fires volleys of
+  // rockets that burst on impact, and stamps on anyone who gets too close.
+  boss: {
+    id: 'boss',
+    name: 'Warlord',
+    radius: 0.62,
+    height: 13,
+    stride: 0.75,
+    attacks: [
+      {
+        kind: 'melee',
+        steps: [
+          { frame: 'attack2', time: 0.32 },
+          { frame: 'attack1', time: 0.16, act: true },
+          { frame: 'attack2', time: 0.3 },
+        ],
+        minRange: 0,
+        maxRange: 0.62 + PLAYER_RADIUS + 0.55,
+        cooldown: 1,
+      },
+      {
+        kind: 'volley',
+        steps: [
+          { frame: 'attack0', time: 0.55 },
+          { frame: 'attack1', time: 0.14, act: true },
+          { frame: 'attack0', time: 0.3 },
+          { frame: 'attack1', time: 0.14, act: true },
+          { frame: 'attack0', time: 0.3 },
+          { frame: 'attack1', time: 0.14, act: true },
+          { frame: 'attack0', time: 0.45 },
+        ],
+        minRange: 2,
+        maxRange: 100,
+        cooldown: 2.6,
+      },
+    ],
+    painChance: 0.06,
+    keepAway: 5,
+    blood: 'blood',
+  },
 };
 
 /** The sprite sheet layout written by tools/art/sprites.py. */
@@ -175,8 +215,10 @@ export interface EnemySheet {
   /** The 64 × 64 picture covers this many map units. */
   size: number;
   frames: string[];
-  /** Pixels between the bottom of each picture and the ground it stands on. */
+  /** Pixels between the bottom of each picture and the ground it stands on (in 64-pixel units). */
   ground: number[];
+  /** A big enemy's frames are tiles x tiles game textures (2 for the boss: 128 x 128 pictures). */
+  tiles?: number;
 }
 export const ENEMY_SHEETS = (enemyManifest as unknown as { enemies: Record<EnemyId, EnemySheet> }).enemies;
 
@@ -244,7 +286,10 @@ export interface EnemyHost {
   hurtPlayer(amount: number): void;
   /** A soldier's bullet: hit or a miss puff near the player. */
   bullet(e: Enemy, hit: boolean): void;
-  throwFireball(e: Enemy): void;
+  /** `spread`: radians off straight at the player. `rocket`: a boss rocket that bursts. */
+  throwFireball(e: Enemy, spread?: number, rocket?: boolean): void;
+  /** How likely the enemy's attack is to miss on purpose (the player's shadow cloak), 0 to 1. */
+  missChance(): number;
   sound(id: string, x: number, y: number): void;
 }
 
@@ -482,20 +527,28 @@ export class EnemyBrain {
         const sees = h.lineClear(e.x, e.y, e.z + e.def.height * 0.75, p.x, p.y, p.z + PLAYER_HEIGHT * 0.6);
         // Harder to hit from far away.
         const chance = sees ? Math.max(0.2, Math.min(0.8, 0.85 - dist * 0.035)) : 0;
-        const hit = h.rand() < chance;
+        const hit = h.rand() < chance * (1 - h.missChance());
         h.bullet(e, hit);
         if (hit) h.hurtPlayer(Math.round(e.stats.damage * (0.6 + h.rand() * 0.4)));
         break;
       }
       case 'melee':
         h.sound(`${e.def.id}_attack`, e.x, e.y);
-        if (dist <= a.maxRange + 0.3 && Math.abs(p.z - e.z) <= MAX_STEP_UP + 1)
+        if (dist <= a.maxRange + 0.3 && Math.abs(p.z - e.z) <= MAX_STEP_UP + 1 && h.rand() >= h.missChance() * 0.6)
           h.hurtPlayer(Math.round(e.stats.damage * (0.8 + h.rand() * 0.4)));
         break;
       case 'fireball':
         h.sound(`${e.def.id}_attack`, e.x, e.y);
-        h.throwFireball(e);
+        h.throwFireball(e, h.rand() < h.missChance() ? (h.rand() < 0.5 ? -1 : 1) * (0.18 + h.rand() * 0.2) : 0);
         break;
+      case 'volley': {
+        h.sound(`${e.def.id}_attack`, e.x, e.y);
+        // Three rockets a volley: the middle one aimed, the others a little to each side.
+        const side = (e.step % 3) - 1;
+        const miss = h.rand() < h.missChance() ? (h.rand() < 0.5 ? -1 : 1) * 0.25 : 0;
+        h.throwFireball(e, side * 0.09 + miss, true);
+        break;
+      }
       case 'leap': {
         h.sound(`${e.def.id}_attack`, e.x, e.y);
         const speed = Math.max(5, e.stats.speed * 1.7);
@@ -596,9 +649,23 @@ export function rayHitsEnemy(
   aimHelp: number,
 ): number | null {
   if (e.mode === 'dead') return null;
-  const r = e.def.radius;
-  const ox = o.x - e.x;
-  const oy = o.y - e.y;
+  return rayHitsBody(e.x, e.y, e.z, e.def.radius, e.def.height, o, d, maxDist, aimHelp);
+}
+
+/** Where a straight shot meets an upright cylinder at (x, y), from z up h height steps, radius r; or null. */
+export function rayHitsBody(
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  h: number,
+  o: { x: number; y: number; z: number },
+  d: { x: number; y: number; z: number },
+  maxDist: number,
+  aimHelp: number,
+): number | null {
+  const ox = o.x - x;
+  const oy = o.y - y;
   const a = d.x * d.x + d.y * d.y;
   if (a < 1e-9) return null;
   const b = 2 * (ox * d.x + oy * d.y);
@@ -612,8 +679,8 @@ export function rayHitsEnemy(
   const t = Math.max(0, t1);
   if (t > maxDist) return null;
   // Between t and t2 the shot is inside the body's circle: is it at body height (with a little aim help)?
-  const lo = e.z - aimHelp;
-  const hi = e.z + e.def.height + aimHelp;
+  const lo = z - aimHelp;
+  const hi = z + h + aimHelp;
   const za = o.z + d.z * t;
   const zb = o.z + d.z * t2;
   if (Math.max(za, zb) < lo || Math.min(za, zb) > hi) return null;

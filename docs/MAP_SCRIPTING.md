@@ -1,0 +1,242 @@
+# Building maps with a script
+
+This guide is for scripts and coding agents (such as Codex) that build maps for
+Simple FPS Maker. Everything goes through `window.sfm`, the app's automation API
+(version 5). It uses the same commands and undo history as the mouse. So a script
+cannot make a map the editor can't, and the owner can undo, edit and play
+whatever it builds.
+
+The quickest start is the worked example. It builds a small map with a lift,
+lava, a secret, a teleporter, a key door, enemies and power-ups, then checks it,
+play-tests it and saves it:
+
+```sh
+npm install
+npm run build                          # makes release/Simple FPS Maker.html
+npm run map:example -- "My Map.sfm"    # runs tools/scripted-map.mjs
+```
+
+Copy `tools/scripted-map.mjs` to start your own script. Keep it in `tools/` or
+`maps/`, never in `src/`.
+
+## How a script runs
+
+- The app is one HTML file, `release/Simple FPS Maker.html` (also at the root of
+  the repository as `Simple FPS Maker.html`). Open it in Chrome or Chromium with
+  Playwright, wait for `window.sfm`, and call it inside `page.evaluate`.
+- The project lives in that browser's storage. To hand a map to the owner, save
+  a backup file: `await sfm.backupFile()` returns `{ name, base64, bytes }`. Write
+  the base64 to disk as a `.sfm` file. The owner opens it with
+  **Open → Import**.
+- To keep working on a map you were given, `await sfm.importBackup(base64)`
+  adds it to the browser and opens it.
+
+## Coordinates and sizes
+
+| What | Value |
+| --- | --- |
+| Cells | `x` to the right, `y` downwards, from 0. A map is 8 to 256 cells a side |
+| Object positions | The centre of cell (3, 4) is (3.5, 4.5). The API takes cell numbers |
+| Angles | 0 east, 90 south, 180 west, 270 north |
+| Heights | Height steps. **8 steps = one wall.** Rooms are 8 high unless you say otherwise |
+| The player | 6 steps tall. Climbs up to **2 steps** at a time and drops any distance |
+| Floors (storeys) | Up to 64, stacked. `addFloor('top')`, then `switchFloor(i)` to edit one |
+| Objects | **One object per cell.** Placing a second object in a cell replaces the first |
+
+`createRoom(x, y, w, h)` includes its own walls. The floor inside runs from
+`x + 1` to `x + w - 2` and from `y + 1` to `y + h - 2`.
+
+## Rules for a map that plays well
+
+The map checker (`sfm.problems()`) reports what is wrong. Fix every `error` and
+`warning`; an `info` is only a note. In short:
+
+1. Exactly one player start (`placePlayerStart`), on a floor cell.
+2. An exit (`placeThing(x, y, 'exit')`, or a switch with `{ exit: true }`) the
+   player can reach.
+3. Every floor area reachable. Ledges higher than 2 steps need stairs
+   (`createStairs`), a lift (`setLift`) or a teleporter.
+4. Keys before their doors: a red-key door needs a red key the player can reach
+   first.
+5. Switches and buttons hang on a wall. Place them in a cell next to a wall; the
+   `angle` picks which wall.
+6. A lift needs headroom at the top: ceiling ≥ its top height + 6.
+7. A teleporter needs a destination (`placeTeleporter` makes both).
+
+The checker understands lifts and teleporters when it works out what can be
+reached.
+
+## The API
+
+Every call works on the map and floor being edited. "Cells" means a list of
+`{ x, y }`.
+
+### Projects, maps and floors
+
+| Call | Does |
+| --- | --- |
+| `await newProject(name, template)` | New project. Templates: `'empty'`, `'starter-room'`, `'two-rooms'`, `'courtyard-house'` |
+| `await openProject(id)`, `listProjects()`, `await save()` | Open, list and save projects in this browser |
+| `await backupFile()`, `await importBackup(base64)` | Save the project as a `.sfm` file, or open one |
+| `addMap(template, name)`, `switchMap(id)` | More maps in one project. They play in order |
+| `addFloor('top' \| 'bottom')`, `switchFloor(idOrIndex)`, `floors()` | Floors of the current map |
+| `setEnvironment({ … })` | Sky, fog, rain, light and other map settings (see `getLevel().environment`) |
+| `getProject()`, `getLevel()`, `getCell(x, y)`, `things()` | Read copies (changing them does nothing) |
+| `textures()`, `thingTypes()`, `templates()` | What exists: texture ids, object types, templates |
+| `undo()`, `redo()` | The editor's undo history |
+
+### Building
+
+| Call | Does |
+| --- | --- |
+| `createRoom(x, y, w, h, { wall, floor, ceiling, floorHeight, roomHeight })` | A room with walls. `roomHeight` is floor to ceiling in steps |
+| `connect(from, to, { width, bend, wall, floor, ceiling })` | A corridor; it cuts through walls on the way |
+| `createStairs(from, to, { direction: 'up' \| 'down' \| 'next-floor', stepHeight: 1 \| 2, width })` | Stairs between two points |
+| `placeDoor(x, y, { key: 'red' \| 'blue' \| 'yellow' \| null, remote, texture })` | A door in a corridor or doorway. `remote: true` opens only with a switch |
+| `placeWindow(x, y, 'small' \| …)` | A window in a wall |
+| `paint(cells, 'wall' \| 'floor' \| 'ceiling' \| 'erase', texture)`, `fill(x, y, layer, texture)` | Paint or erase cells |
+| `select(cells)`, `selectRoom(x, y)` | Select cells, then: |
+| `setHeights({ floorHeight, ceilingHeight })`, `setLight(0…100)`, `setTexture(slot, id)` | Change the selected cells |
+
+### Special cells (version 5)
+
+| Call | Does |
+| --- | --- |
+| `setLift(cells, { to, wait, speed, touch })` | Cells become a lift. It rests at the cells' floor height and goes to `to` (steps). `wait` seconds at the far end (default 3), `speed` steps per second (16), `touch: true` goes when stepped on (otherwise E or a linked switch). Joined lift cells with the same settings move together. `null` stops it being a lift |
+| `setSecret(cells, on)` | A secret area, counted on the score screen when the player steps in |
+| `setHazard(cells, 'slime' \| 'acid' \| 'lava' \| null)` | Floors that hurt every second. Also paints the matching floor texture (pass `false` as a third argument to keep the texture) |
+| `setLightEffect(cells, 'flicker' \| 'pulse' \| 'strobe' \| 'fire' \| null)` | Light that changes. Neighbouring cells move together |
+| `copyArea({ x, y, w, h })` or `copyArea(cells)` | Copy cells and the objects in them |
+| `pasteArea(x, y)` | Paste the copy with its top-left corner at x, y. Works on another floor or map too. Links between copied switches and doors, and teleporters and their destinations, are kept |
+
+### Objects
+
+| Call | Does |
+| --- | --- |
+| `placeThing(x, y, type, { angle, props })` | Place an object. Returns its id, or `null` if it cannot go there |
+| `setThingProps(id, patch)`, `removeThing(id)` | Change or remove an object |
+| `linkSwitch(switchId, x, y)` | Link (or unlink) a door or lift cell to a switch or button |
+| `placeTeleporter(x, y, destX, destY, { angle, destFloor })` | A teleporter pad and where it sends the player (facing `angle`). Returns both ids |
+
+Object types (`thingTypes()` lists them all with names):
+
+- Weapons: `weapon_knife`, `weapon_pistol`, `weapon_shotgun`, `weapon_rifle`,
+  `weapon_minigun`, `weapon_rocket`
+- Enemies: `enemy_soldier`, `enemy_zombie`, `enemy_demon`, `enemy_skitter`,
+  `enemy_boss` (the Warlord: a boss bar, rocket volleys)
+- Pickups: `pickup_health`, `pickup_armor`, `ammo_bullets`, `ammo_shells`,
+  `ammo_rockets`, `key_red`, `key_blue`, `key_yellow`
+- Power-ups: `power_invuln`, `power_berserk`, `power_damage`, `power_speed`,
+  `power_suit` (hazard suit), `power_invis` (shadow cloak), `power_goggles`,
+  `power_map`, `power_mega`, `power_backpack`, `power_health_bonus`,
+  `power_armor_bonus`
+- Map objects: `switch`, `button` (both on a wall), `exit`, `barrel` (explodes),
+  `teleporter`, `teleport_dest`
+- Story: `sign`, `sign_post`, `document`, `terminal`, `computer`, `artifact`,
+  `decoration` (needs `props.art`)
+
+Useful `props`:
+
+| Object | Props |
+| --- | --- |
+| Any object | `easy`, `medium`, `hard`, `insane`: `false` leaves it out on that difficulty |
+| Enemies | `ambush: true` (waits until it sees or hears the player), `health`, `damage`, `speed`, `aggression`, `sight` (its own numbers), `boss: true` (any enemy gets a boss bar), `name` (the boss bar's name), `hidden: true` (appears only when an event shows it) |
+| Switch | `exit: true` ends the map |
+| Teleporter | `to`: the id of its `teleport_dest` |
+
+### Game settings
+
+`gameSettings()` reads them. `setGameSettings(patch)` changes only the parts
+given, as one undo step:
+
+```js
+sfm.setGameSettings({
+  powerups: { speed: { seconds: 20, amount: 1.6 }, invuln: { seconds: 15 } },
+  hazards: { lava: 25 },                          // damage per second
+  barrels: { health: 20, damage: 80, radius: 2.5 },
+  enemies: { zombie: { health: 40 } },
+});
+sfm.powerUps(); // every power-up: its object type, what its settings mean, and their values
+sfm.hazards();  // slime, acid and lava with their damage
+```
+
+A power-up's `seconds` of 0 means "until the end of the map".
+
+### Checking and play-testing
+
+| Call | Does |
+| --- | --- |
+| `problems()` | The map checker: `{ severity, message, hint, at }` |
+| `await play.start()` | Play the current map. Resolves when the game is running |
+| `play.holdTime(true)` | Game time moves only with `simulate`, so a test is the same every run |
+| `play.simulate(controls, seconds)` | Run the game. Held: `forward`, `strafe`, `turn` (−1 to 1), `run`, `fire`. Pressed once: `use`, `jump`, `reload`, `weapon` |
+| `play.teleport(x, y, floor)`, `play.face(angle, pitch)` | Move the player (map units: the centre of a cell is x.5, y.5; `floor` is the floor's number from 0) |
+| `play.use(seconds)`, `play.fire(seconds)` | Press E, or shoot |
+| `play.state()` | Position, health, enemies, doors, `lifts`, `barrels`, `teleporters`, `powers`, `secrets`, `hazard`, `finished` … |
+| `play.automap()`, `play.quickSave()`, `play.quickLoad()` | The Tab map, F5 and F9 |
+| `play.wakeAll()`, `play.give(weapon)`, `play.setCondition(health)` | Test helpers |
+| `play.stop()` | Back to the editor |
+
+## Recipes
+
+One small, complete map, built step by step. It passes the map checker with no
+problems. Run it inside `page.evaluate(async () => { const sfm = window.sfm; … })`
+after `await sfm.newProject('Recipes', 'empty')`.
+
+```js
+const cellsIn = (x0, y0, x1, y1) => {
+  const r = [];
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) r.push({ x, y });
+  return r;
+};
+
+// A hall with a ledge along its east side, and a lift up to it.
+sfm.createRoom(2, 2, 14, 10, { roomHeight: 24 }); // inside x 3..14, y 3..10
+sfm.placePlayerStart(4, 6, 0);
+sfm.select(cellsIn(12, 3, 14, 10));
+sfm.setHeights({ floorHeight: 16 });
+sfm.setLift(cellsIn(10, 5, 11, 6), { to: 16 });
+
+// A switch on the north wall at (4, 3) that calls the lift.
+const sw = sfm.placeThing(4, 3, 'switch', { angle: 270 });
+sfm.linkSwitch(sw, 10, 5);
+
+// A lava moat with firelight.
+sfm.setHazard(cellsIn(6, 8, 9, 10), 'lava');
+sfm.setLightEffect(cellsIn(6, 8, 9, 10), 'fire');
+
+// The same hall again further south: copy it, paste it, join them.
+sfm.copyArea({ x: 2, y: 2, w: 14, h: 10 });
+sfm.pasteArea(2, 14);
+sfm.connect({ x: 5, y: 10 }, { x: 5, y: 15 }, { width: 2 });
+
+// A secret room off the ledge, behind a door only that switch opens, with a power-up in it.
+sfm.createRoom(18, 2, 6, 6, { floorHeight: 16, roomHeight: 8 }); // inside x 19..22, y 3..6
+sfm.connect({ x: 14, y: 4 }, { x: 19, y: 4 }, { width: 1 });
+sfm.placeDoor(16, 4, { remote: true });
+sfm.linkSwitch(sw, 16, 4);
+sfm.setSecret(cellsIn(19, 3, 22, 6));
+sfm.placeThing(21, 5, 'power_invuln');
+
+// A boss fight at the far end, and the exit.
+const boss = sfm.placeThing(8, 21, 'enemy_boss', { angle: 270 });
+sfm.setThingProps(boss, { name: 'The Warden' });
+sfm.placeThing(4, 22, 'exit');
+
+// A teleporter from the start hall to the ledge of the second hall.
+sfm.placeTeleporter(3, 9, 13, 18, { angle: 180 });
+```
+
+## Good habits
+
+- Check `problems()` after each part of the map, not only at the end.
+- Like the editor's toolbar, the options you give (`floorHeight`, `roomHeight`,
+  `wall`, `floor`, `ceiling`, corridor `width`, stairs settings) stay set for the
+  calls after, until you give others. Give them each time when it matters.
+- Copy a room before cutting corridors out of it, or the copy has holes into
+  nothing.
+- Build big rooms with `roomHeight` 16 to 32 when you plan lifts or ledges.
+- Use the built-in textures (`textures()`); don't add pictures from other games
+  or asset sites. The project uses its own art only.
+- Play-test the route with `play`: start, key, door, lift, exit. Then save with
+  `backupFile()`.

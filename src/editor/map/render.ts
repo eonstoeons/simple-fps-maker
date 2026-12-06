@@ -227,7 +227,8 @@ export function drawMap(ctx: CanvasRenderingContext2D, p: DrawParams): void {
       const py = my + y * z;
       if (c.window) drawWindow(ctx, p, c, x, y, px, py, z);
       else if (c.door) drawDoor(ctx, p, c, x, y, px, py, z);
-      else if (!layers.ceilings && z >= 12) drawStairArrow(ctx, cellAt, c, x, y, px, py, z);
+      else if (!layers.ceilings && z >= 12 && !c.lift) drawStairArrow(ctx, cellAt, c, x, y, px, py, z);
+      if (c.lift || c.secret || c.hazard || c.lightFx) drawSpecial(ctx, c, px, py, z, layers.ceilings);
       if (layers.heights && z >= 16) {
         const text = layers.ceilings ? String(c.ceilingHeight) : String(c.floorHeight);
         ctx.fillStyle = 'rgba(0,0,0,0.65)';
@@ -284,6 +285,88 @@ export function drawMap(ctx: CanvasRenderingContext2D, p: DrawParams): void {
     ctx.strokeStyle = 'rgba(255,255,255,0.75)';
     ctx.lineWidth = 1;
     ctx.strokeRect(Math.round(mx + p.hover.x * z) + 0.5, Math.round(my + p.hover.y * z) + 0.5, Math.round(z) - 1, Math.round(z) - 1);
+  }
+}
+
+/**
+ * Marks for special cells: a lift (cyan box with an up-down arrow and where it goes),
+ * a secret (violet "?"), a floor that hurts (a warning triangle) and a light effect (a spark).
+ */
+function drawSpecial(ctx: CanvasRenderingContext2D, c: Cell, px: number, py: number, z: number, ceilings: boolean): void {
+  if (z < 8) return;
+  const s = z / 32;
+  if (c.lift && !ceilings) {
+    ctx.strokeStyle = 'rgba(90,215,235,0.95)';
+    ctx.lineWidth = Math.max(1, 1.6 * s);
+    ctx.strokeRect(px + z * 0.14, py + z * 0.14, z * 0.72, z * 0.72);
+    const cx = px + z / 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, py + z * 0.26);
+    ctx.lineTo(cx, py + z * 0.74);
+    for (const [ty, dy] of [
+      [0.26, 1],
+      [0.74, -1],
+    ] as const) {
+      ctx.moveTo(cx - z * 0.1, py + z * (ty + dy * 0.1));
+      ctx.lineTo(cx, py + z * ty);
+      ctx.lineTo(cx + z * 0.1, py + z * (ty + dy * 0.1));
+    }
+    ctx.stroke();
+    if (z >= 22) {
+      const text = `→${c.lift.to}`;
+      ctx.fillStyle = 'rgba(0,0,0,0.65)';
+      const tw = ctx.measureText(text).width;
+      ctx.fillRect(px + z - tw - 6, py + z - 15 * Math.min(1, s * 1.2) - 3, tw + 4, 15 * Math.min(1, s * 1.2) + 1);
+      ctx.fillStyle = '#9feaf7';
+      ctx.fillText(text, px + z - tw - 4, py + z - 15 * Math.min(1, s * 1.2) - 2);
+    }
+  }
+  if (c.secret) {
+    const r = Math.max(4, z * 0.16);
+    const cx = px + z - r - 2;
+    const cy = py + r + 2;
+    ctx.fillStyle = 'rgba(150,90,255,0.9)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    if (r >= 5) {
+      ctx.fillStyle = '#fff';
+      ctx.font = `700 ${Math.round(r * 1.5)}px "JetBrains Mono", monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('?', cx, cy + 0.5);
+      ctx.textAlign = 'start';
+      ctx.textBaseline = 'top';
+    }
+  }
+  if (c.hazard && !ceilings) {
+    const h = Math.max(5, z * 0.22);
+    const x0 = px + 3;
+    const y0 = py + z - 3;
+    ctx.fillStyle = c.hazard === 'lava' ? '#ff7a1a' : c.hazard === 'acid' ? '#c8ff2a' : '#6fd04a';
+    ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x0 + h * 1.15, y0);
+    ctx.lineTo(x0 + h * 0.575, y0 - h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  if (c.lightFx) {
+    const r = Math.max(3, z * 0.12);
+    const cx = px + r + 3;
+    const cy = py + r + 3;
+    ctx.strokeStyle = '#ffe27a';
+    ctx.lineWidth = Math.max(1, 1.4 * s);
+    ctx.beginPath();
+    for (let k = 0; k < 4; k++) {
+      const a = (k * Math.PI) / 4;
+      ctx.moveTo(cx - Math.cos(a) * r, cy - Math.sin(a) * r);
+      ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    }
+    ctx.stroke();
   }
 }
 
@@ -455,6 +538,7 @@ function drawCellSet(ctx: CanvasRenderingContext2D, p: DrawParams, cells: number
 }
 
 const ENEMY_RING = '#e5483b';
+const TELE = '#b078ff';
 const LINK = '#5fd3ff';
 
 /** Where a switch or button is drawn: against the wall it hangs on. */
@@ -473,11 +557,25 @@ function drawLinks(ctx: CanvasRenderingContext2D, p: DrawParams): void {
     ctx.lineWidth = 2;
     ctx.setLineDash([5, 4]);
     level.cells.forEach((c, i) => {
-      if (!c.door) return;
+      if (!c.door && !c.lift) return;
       const x = i % level.width;
       const y = (i - x) / level.width;
       ctx.strokeRect(p.view.x + x * z + 2, p.view.y + y * z + 2, z - 4, z - 4);
     });
+    ctx.setLineDash([]);
+  }
+  // Teleporters: a dashed violet line to their destination (when it is on this floor).
+  for (const t of level.things) {
+    if (t.type !== 'teleporter' || typeof t.props.to !== 'string') continue;
+    const d = level.things.find((q) => q.id === t.props.to);
+    if (!d) continue;
+    ctx.strokeStyle = p.selection.things.includes(t.id) || p.selection.things.includes(d.id) ? TELE : 'rgba(176,120,255,0.4)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.moveTo(p.view.x + t.x * z, p.view.y + t.y * z);
+    ctx.lineTo(p.view.x + d.x * z, p.view.y + d.y * z);
+    ctx.stroke();
     ctx.setLineDash([]);
   }
   for (const t of level.things) {
@@ -526,10 +624,28 @@ function drawThing(ctx: CanvasRenderingContext2D, p: DrawParams, t: Thing, selec
     const img = sprite ? p.textures.get(sprite.id) : null;
     if (img && sprite) drawPicture(ctx, img, sprite.box, cx, cy, Math.max(9, z * 0.62));
     if (t.props.exit === true) drawBadge(ctx, cx + z * 0.2, cy - z * 0.2, Math.max(5, z * 0.16), '#4fe07a');
-  } else if (t.type === 'exit') {
+  } else if (t.type === 'exit' || t.type === 'teleporter') {
     const sprite = getSprite(info.sprite);
     const img = sprite ? p.textures.get(sprite.id) : null;
     if (img && sprite) drawPicture(ctx, img, sprite.box, cx, cy, Math.max(10, z * 0.95));
+  } else if (t.type === 'teleport_dest') {
+    // A violet ring with a notch showing which way the player will face.
+    const a = (t.angle * Math.PI) / 180;
+    const ring = Math.max(5, z * 0.36);
+    ctx.strokeStyle = TELE;
+    ctx.lineWidth = Math.max(1.5, z / 20);
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, ring, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = TELE;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * (ring + Math.max(3, z * 0.16)), cy + Math.sin(a) * (ring + Math.max(3, z * 0.16)));
+    ctx.lineTo(cx + Math.cos(a + 0.5) * ring, cy + Math.sin(a + 0.5) * ring);
+    ctx.lineTo(cx + Math.cos(a - 0.5) * ring, cy + Math.sin(a - 0.5) * ring);
+    ctx.closePath();
+    ctx.fill();
   } else if (t.type === 'decoration') {
     const art = typeof t.props.art === 'string' ? t.props.art : '';
     const img = art ? p.textures.get(art) : null;

@@ -1183,6 +1183,13 @@ PAL.update({
     "snow":         ramp("5a6472 7a8696 9aa6b4 b4bfca c8d1d9 d6dde3", 8),
     "ice":          ramp("16303e 1f4656 2c5e70 3c7888 52929e 6eaab2 90c2c6 b4d8d8", 10),
     "scifi_floor":  ramp("161a1f 20262d 2c333c 3a424c 4a535e 5c6670", 8),
+    # floors that hurt
+    "lava_crust":   ramp("120a08 1e110c 2c1810 3a2014 4a2918", 6),
+    "lava":         ramp("5a1006 8c1e08 c0360a e05a10 f48a1c fcb83a ffe07a", 10),
+    "acid":         ramp("1a2a06 2c4608 46660c 66880e 8aaa16 b0c82a d4e45a ecf490", 10),
+    "acid_foam":    ramp("6a7a2a 8e9e3c b0c058 ccd87a e2ec9e", 6),
+    "slime":        ramp("0c1a0e 12281a 1a3a22 24502c 2e6634 3a7c3c 4a9246", 9),
+    "slime_scum":   ramp("2a3a18 3c5220 506a2a 668236 7c9a44", 6),
     # ceilings
     "ceil_white":   ramp("5e5d57 7e7c74 9c9a90 b4b1a6 c4c1b5 cfccc0", 8),
     "tbar":         ramp("4a4a48 6a6a66 8a8a84 a6a59e b8b7b0", 5),
@@ -3207,6 +3214,77 @@ def ceil_scifi():
 # Catalogue, output and review sheet
 # ---------------------------------------------------------------------------
 
+def floor_lava():
+    """Molten rock: dark cooling plates of crust floating on orange lava that glows hottest at the cracks."""
+    r = rng(7171)
+    c = Canvas("lava")
+    flow = fbm(3, 5, 71711) * 0.7 + fbm(8, 3, 71712) * 0.3
+    cid, d1, d2 = voronoi(6, 6, 71713, jitter=0.9, warp=8)
+    gap = d2 - d1
+    crust = gap > 2.0 + (fbm(6, 3, 71714) - 0.5) * 2.4
+    crust &= ((cid * 7) % 9) != 0                              # a few plates melted away
+    crust = keep_big(crust, 1)
+    near = dilate(dilate(crust)) & ~crust
+    c.shade = 0.32 + flow * 0.3
+    c.shade[near] = 0.86 + (white(71715)[near] - 0.5) * 0.2   # the glowing seams
+    dome = np.clip(gap / 9, 0, 1)
+    c.paint(crust, "lava_crust")
+    c.shade[crust] = (0.3 + dome * 0.45 + (fbm(10, 2, 71716) - 0.5) * 0.3)[crust]
+    c.shade += relief(np.where(crust, dome, 0), 2.0) * crust
+    hot = ~crust & ~near
+    streak = np.clip(1 - np.abs(np.sin(2 * np.pi * (YY + 10 * fbm(2, 3, 71718)) / 21)) * 3, 0, 1)
+    c.shade[hot] += (streak * 0.3)[hot]
+    for _ in range(10):                                        # bubbles
+        bx, by, br = r.uniform(0, S), r.uniform(0, S), r.uniform(0.8, 1.6)
+        d = np.hypot(wrapd(XX + 0.5, bx), wrapd(YY + 0.5, by))
+        ring = (d < br + 0.8) & (d >= br) & hot
+        c.shade[ring] = 0.95
+    return c.render(dither=0.55, grain=0.25, seed=71717)
+
+
+def floor_acid():
+    """A pool of bright yellow-green acid with swirls and fizzing foam."""
+    r = rng(7272)
+    c = Canvas("acid")
+    swirl = np.sin(2 * np.pi * (XX + 9 * fbm(2, 3, 72721)) / 32 + 6 * fbm(3, 4, 72722))
+    c.shade = 0.5 + swirl * 0.16 + (fbm(4, 4, 72723) - 0.5) * 0.4
+    c.shade += np.clip(1 - np.abs(swirl - 0.6) * 6, 0, 1) * 0.22
+    foam = (fbm(6, 4, 72724) + (white(72725) - 0.5) * 0.35) > 0.74
+    foam = keep_big(foam, 1)
+    c.paint(foam, "acid_foam")
+    c.shade[foam] = (0.55 + (white(72726) - 0.5) * 0.5)[foam]
+    for _ in range(26):                                        # fizzing bubbles
+        bx, by, br = r.uniform(0, S), r.uniform(0, S), r.uniform(0.6, 1.4)
+        d = np.hypot(wrapd(XX + 0.5, bx), wrapd(YY + 0.5, by))
+        c.shade[(d < br + 0.7) & (d >= br)] += 0.35
+        c.shade[d < br] -= 0.1
+    return c.render(dither=0.5, grain=0.2, seed=72727)
+
+
+def floor_slime():
+    """Thick green slime with a glossy skin, slow ripples, floating scum and bubbles."""
+    r = rng(7373)
+    c = Canvas("slime")
+    h = fbm(3, 5, 73731)
+    c.shade = 0.45 + (h - 0.5) * 0.3 + relief(h, 6.0)
+    for cx, cy, k in ((20, 44, 1.1), (50, 14, 0.9)):           # ripples round two spots
+        d = np.hypot(wrapd(XX + 0.5, cx), wrapd(YY + 0.5, cy))
+        c.shade += np.sin(d * k) * np.exp(-d / 12) * 0.16
+    gloss = np.clip(1 - np.abs(np.sin(2 * np.pi * (XX + YY + 12 * fbm(2, 3, 73735)) / 32)) * 4, 0, 1)
+    c.shade += gloss * 0.25
+    scum = keep_big(fbm(5, 4, 73732) > 0.7, 1)
+    c.paint(scum, "slime_scum")
+    c.shade[scum] = (0.4 + (fbm(12, 2, 73733) - 0.5) * 0.6)[scum]
+    for _ in range(12):
+        bx, by, br = r.uniform(0, S), r.uniform(0, S), r.uniform(1.2, 2.4)
+        d = np.hypot(wrapd(XX + 0.5, bx), wrapd(YY + 0.5, by))
+        inside = (d < br) & ~scum
+        c.shade[inside] = (0.55 + (1 - d / br) * 0.3)[inside]
+        c.shade[(d < br + 0.7) & (d >= br) & ~scum] -= 0.15
+        c.shade[(np.abs(wrapd(XX + 0.5, bx - br * 0.35)) < 0.6) & (np.abs(wrapd(YY + 0.5, by - br * 0.35)) < 0.6)] = 1.0
+    return c.render(dither=0.45, grain=0.2, seed=73734)
+
+
 TEXTURES = [
     ("wall_concrete", "Concrete Wall", "wall", wall_concrete),
     ("wall_brick", "Brick Wall", "wall", wall_brick),
@@ -3270,6 +3348,9 @@ TEXTURES = [
     ("floor_snow", "Snow", "floor", floor_snow),
     ("floor_ice", "Ice", "floor", floor_ice),
     ("floor_scifi", "Sci-Fi Floor", "floor", floor_scifi),
+    ("floor_lava", "Lava", "floor", floor_lava),
+    ("floor_acid", "Acid", "floor", floor_acid),
+    ("floor_slime", "Slime", "floor", floor_slime),
     ("ceil_tiles", "Ceiling Tiles", "ceiling", ceil_tiles),
     ("ceil_beams", "Wood Beams", "ceiling", ceil_beams),
     ("ceil_pipes", "Pipe Ceiling", "ceiling", ceil_pipes),

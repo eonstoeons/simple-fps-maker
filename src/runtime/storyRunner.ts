@@ -99,6 +99,19 @@ export class StoryRunner {
     this.count = 0;
   }
 
+  /** What a quick save keeps: the events that have happened, timers and areas. */
+  save(): { fired: string[]; inside: string[]; time: number; allKilled: boolean } {
+    return { fired: [...this.fired], inside: [...this.inside], time: this.time, allKilled: this.wasAllKilled };
+  }
+
+  load(s: { fired: string[]; inside: string[]; time: number; allKilled: boolean }): void {
+    this.reset();
+    for (const id of s.fired) this.fired.add(id);
+    for (const id of s.inside) this.inside.add(id);
+    this.time = s.time;
+    this.wasAllKilled = s.allKilled;
+  }
+
   /** The map has started (after its intro). */
   start(): void {
     for (const e of this.events) if (e.trigger.kind === 'start') this.fire(e);

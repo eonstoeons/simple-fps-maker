@@ -2,7 +2,20 @@
 import { SKIES, SKY_IDS, skyGradient } from '../../project/skies';
 import { ChevronRight, Flag, Pause, Play, Settings2, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { KEY_COLORS, OPEN, PLAYER_HEIGHT, type Cell, type Floor, type KeyColor, type Level } from '../../project/types';
+import {
+  HAZARD_KINDS,
+  KEY_COLORS,
+  LIGHT_FX,
+  OPEN,
+  PLAYER_HEIGHT,
+  type Cell,
+  type Floor,
+  type HazardKind,
+  type KeyColor,
+  type Level,
+  type LightFx,
+} from '../../project/types';
+import { HAZARDS, LIGHT_FX_NAMES } from '../../project/powers';
 import { thingInfo } from '../../project/things';
 import { ThingBody } from './ThingProps';
 import { elevationRange, findPlayerStart } from '../../project/maps';
@@ -67,7 +80,12 @@ export function PropertiesPanel() {
       <div className="panel-head">
         <h2>{title}</h2>
         {title !== 'Map' && (
-          <button className="mini-btn props-map" data-tip="Clear the selection and show this map's settings (Esc)" data-testid="props-map" onClick={() => store.clearSelection()}>
+          <button
+            className="mini-btn props-map"
+            data-tip="Clear the selection and show this map's settings (Esc)"
+            data-testid="props-map"
+            onClick={() => store.clearSelection()}
+          >
             Map settings
           </button>
         )}
@@ -123,15 +141,33 @@ function CellProps({ cells, level }: { cells: Cell[]; level: Floor }) {
         <section className="prop-section">
           <h3>Textures</h3>
           <Field label={floors.length && !walls ? 'Step & edge' : 'Wall texture'} hint="Walls use it all over. Raised floors and stairs use it on their sides.">
-            <TexturePicker use="wall" value={common(cells.filter((c) => c.kind !== 'empty'), (c) => c.wall)} onChange={(t) => commands.setSelectionTexture('wall', t)} testId="prop-wall-tex" />
+            <TexturePicker
+              use="wall"
+              value={common(
+                cells.filter((c) => c.kind !== 'empty'),
+                (c) => c.wall,
+              )}
+              onChange={(t) => commands.setSelectionTexture('wall', t)}
+              testId="prop-wall-tex"
+            />
           </Field>
           {floors.length > 0 && (
             <>
               <Field label="Floor texture">
-                <TexturePicker use="floor" value={common(floors, (c) => c.floor)} onChange={(t) => commands.setSelectionTexture('floor', t)} testId="prop-floor-tex" />
+                <TexturePicker
+                  use="floor"
+                  value={common(floors, (c) => c.floor)}
+                  onChange={(t) => commands.setSelectionTexture('floor', t)}
+                  testId="prop-floor-tex"
+                />
               </Field>
               <Field label="Ceiling texture">
-                <TexturePicker use="ceiling" value={common(floors, (c) => c.ceiling)} onChange={(t) => commands.setSelectionTexture('ceiling', t)} testId="prop-ceiling-tex" />
+                <TexturePicker
+                  use="ceiling"
+                  value={common(floors, (c) => c.ceiling)}
+                  onChange={(t) => commands.setSelectionTexture('ceiling', t)}
+                  testId="prop-ceiling-tex"
+                />
               </Field>
             </>
           )}
@@ -142,10 +178,22 @@ function CellProps({ cells, level }: { cells: Cell[]; level: Floor }) {
         <section className="prop-section">
           <h3>Height</h3>
           <Field label="Floor height" hint="In height steps. 8 steps make one standard wall. The player can climb 2 steps at a time.">
-            <Stepper value={common(floors, (c) => c.floorHeight)} min={-64} max={128} onChange={(v) => commands.setSelectionHeights({ floorHeight: v })} testId="prop-floor-height" />
+            <Stepper
+              value={common(floors, (c) => c.floorHeight)}
+              min={-64}
+              max={128}
+              onChange={(v) => commands.setSelectionHeights({ floorHeight: v })}
+              testId="prop-floor-height"
+            />
           </Field>
           <Field label="Ceiling height" hint={`The ceiling must be at least ${PLAYER_HEIGHT} steps above the floor so the player fits.`}>
-            <Stepper value={common(floors, (c) => c.ceilingHeight)} min={-58} max={128} onChange={(v) => commands.setSelectionHeights({ ceilingHeight: v })} testId="prop-ceiling-height" />
+            <Stepper
+              value={common(floors, (c) => c.ceilingHeight)}
+              min={-58}
+              max={128}
+              onChange={(v) => commands.setSelectionHeights({ ceilingHeight: v })}
+              testId="prop-ceiling-height"
+            />
           </Field>
           <Field label="Light" hint="How bright these cells are in the game. 100% is full brightness.">
             <Slider value={common(floors, (c) => c.light)} min={0} max={100} onChange={(v) => commands.setSelectionLight(v)} testId="prop-light" />
@@ -164,9 +212,7 @@ function CellProps({ cells, level }: { cells: Cell[]; level: Floor }) {
                 { value: 'no', label: 'No door' },
                 { value: 'yes', label: 'Door' },
               ]}
-              onChange={(v) =>
-                commands.setSelectionDoor(v === 'yes' ? { texture: store.getState().brush.door, key: null } : null)
-              }
+              onChange={(v) => commands.setSelectionDoor(v === 'yes' ? { texture: store.getState().brush.door, key: null } : null)}
             />
           </Field>
           {doors.length > 0 && (
@@ -178,16 +224,27 @@ function CellProps({ cells, level }: { cells: Cell[]; level: Floor }) {
                   onChange={(texture) => commands.setSelectionDoor({ texture, key: common(doors, (c) => c.door!.key) ?? null })}
                 />
               </Field>
-              <Field label="Needs key" stacked hint="A locked door opens only for a player carrying that key. Place the key somewhere the player can reach first.">
+              <Field
+                label="Needs key"
+                stacked
+                hint="A locked door opens only for a player carrying that key. Place the key somewhere the player can reach first."
+              >
                 <Segmented<KeyColor | 'none'>
                   value={common(doors, (c) => c.door!.key ?? 'none')}
-                  options={[{ value: 'none', label: 'None' }, ...KEY_COLORS.map((k) => ({ value: k, label: <span className={`key-dot ${k}`}>{k[0].toUpperCase() + k.slice(1)}</span> }))]}
+                  options={[
+                    { value: 'none', label: 'None' },
+                    ...KEY_COLORS.map((k) => ({ value: k, label: <span className={`key-dot ${k}`}>{k[0].toUpperCase() + k.slice(1)}</span> })),
+                  ]}
                   onChange={(k) =>
                     commands.setSelectionDoor({ texture: common(doors, (c) => c.door!.texture) ?? store.getState().brush.door, key: k === 'none' ? null : k })
                   }
                 />
               </Field>
-              <Field plain label="Opens only with a switch" hint="The player cannot open it by hand. Link it to a switch or button: select the switch and press Pick doors on the map.">
+              <Field
+                plain
+                label="Opens only with a switch"
+                hint="The player cannot open it by hand. Link it to a switch or button: select the switch and press Pick doors on the map."
+              >
                 <Toggle
                   checked={common(doors, (c) => !!c.door!.remote) === true}
                   onChange={(remote) =>
@@ -206,12 +263,114 @@ function CellProps({ cells, level }: { cells: Cell[]; level: Floor }) {
         </section>
       )}
 
+      {floors.length > 0 && <SpecialProps floors={floors} />}
+
       <section className="prop-section">
         <button className="btn btn-block danger-outline" onClick={() => commands.eraseSelection()}>
           <Trash2 size={14} /> Erase selection
         </button>
       </section>
     </div>
+  );
+}
+
+/** Lifts, secret areas, floors that hurt and light effects. */
+function SpecialProps({ floors }: { floors: Cell[] }) {
+  const liftable = floors.filter((c) => !c.door && !c.window);
+  const lifts = floors.filter((c) => c.lift);
+  const allLifts = liftable.length > 0 && lifts.length === liftable.length;
+  const secret = common(floors, (c) => !!c.secret);
+  const hazard = common(floors, (c) => c.hazard ?? 'none');
+  const fx = common(floors, (c) => c.lightFx ?? 'none');
+  const rest = common(lifts, (c) => c.floorHeight);
+  return (
+    <section className="prop-section" data-testid="prop-special">
+      <h3>Special</h3>
+      <Field
+        plain
+        label="Lift"
+        hint="A floor that moves up or down. Players use it with E while standing on it or facing it. A switch or button can call it too: select the switch, press Pick on the map and click the lift."
+      >
+        <Toggle
+          checked={allLifts}
+          onChange={(on) => commands.setSelectionLift(on ? {} : null)}
+          label={allLifts ? 'Yes' : lifts.length ? 'Some' : 'No'}
+          testId="prop-lift"
+        />
+      </Field>
+      {lifts.length > 0 && (
+        <>
+          <Field
+            label="Goes to height"
+            hint={`The other end of its trip, in height steps like Floor height. It rests at the floor height${rest !== null ? ` (${rest})` : ''}.`}
+          >
+            <Stepper value={common(lifts, (c) => c.lift!.to)} min={-64} max={128} onChange={(to) => commands.setSelectionLift({ to })} testId="prop-lift-to" />
+          </Field>
+          <Field label="Waits" hint="Seconds it stays at the other end before it comes back. A switch that is on keeps it there.">
+            <Stepper
+              value={common(lifts, (c) => c.lift!.wait)}
+              min={0}
+              max={60}
+              onChange={(wait) => commands.setSelectionLift({ wait })}
+              testId="prop-lift-wait"
+              suffix="s"
+            />
+          </Field>
+          <Field label="Speed" hint="Height steps per second. 16 is two walls a second.">
+            <Stepper
+              value={common(lifts, (c) => c.lift!.speed)}
+              min={1}
+              max={64}
+              onChange={(speed) => commands.setSelectionLift({ speed })}
+              testId="prop-lift-speed"
+            />
+          </Field>
+          <Field plain label="Goes when stepped on" hint="Off: the player presses E to send it.">
+            <Toggle
+              checked={common(lifts, (c) => !!c.lift!.touch) === true}
+              onChange={(touch) => commands.setSelectionLift({ touch })}
+              label={common(lifts, (c) => !!c.lift!.touch) ? 'Yes' : 'No'}
+              testId="prop-lift-touch"
+            />
+          </Field>
+        </>
+      )}
+      <Field plain label="Secret area" hint="Players find it by stepping in. Secrets are counted on the score screen. Joined secret cells count as one secret.">
+        <Toggle
+          checked={secret === true}
+          onChange={(on) => commands.setSelectionSecret(on)}
+          label={secret === null ? 'Mixed' : secret ? 'Yes' : 'No'}
+          testId="prop-secret"
+        />
+      </Field>
+      <Field
+        label="Floor hurts"
+        stacked
+        hint="Slime, acid and lava hurt whoever stands on them, every second. How much is set in Game settings, Power-ups. The hazard suit protects."
+      >
+        <Segmented<HazardKind | 'none'>
+          value={hazard}
+          testId="prop-hazard"
+          options={[
+            { value: 'none', label: 'No' },
+            ...HAZARD_KINDS.map((k) => ({ value: k, label: HAZARDS.find((h) => h.id === k)!.name, tip: HAZARDS.find((h) => h.id === k)!.hint })),
+          ]}
+          onChange={(k) => commands.setSelectionHazard(k === 'none' ? null : k)}
+        />
+      </Field>
+      <Field
+        label="Light effect"
+        stacked
+        hint="The light in these cells flickers, pulses, strobes or dances like firelight. Lights near each other move together."
+      >
+        <Segmented<LightFx | 'none'>
+          value={fx}
+          testId="prop-light-fx"
+          options={[{ value: 'none', label: 'Steady' }, ...LIGHT_FX.map((f) => ({ value: f, label: LIGHT_FX_NAMES[f] }))]}
+          onChange={(f) => commands.setSelectionLightFx(f === 'none' ? null : f)}
+        />
+      </Field>
+    </section>
   );
 }
 
@@ -302,19 +461,12 @@ function LevelProps({ level, floor }: { level: Level; floor: Floor }) {
         </Field>
       </section>
       <section className="prop-section" data-testid="floor-props">
-        <h3>
-          This floor{multi ? ` (${level.floors.indexOf(floor) + 1} of ${level.floors.length})` : ''}
-        </h3>
+        <h3>This floor{multi ? ` (${level.floors.indexOf(floor) + 1} of ${level.floors.length})` : ''}</h3>
         <Field label="Floor name">
           <TextInput value={floor.name} onCommit={(v) => store.renameFloor(floor.id, v)} testId="prop-floor-name" />
         </Field>
         <Field label="Height" hint="How high this whole floor sits, in height steps (8 steps = one wall). Everything on it moves too.">
-          <Stepper
-            value={floor.elevation}
-            min={range.min}
-            max={range.max}
-            onChange={(v) => store.setFloorElevation(floor.id, v)}
-          />
+          <Stepper value={floor.elevation} min={range.min} max={range.max} onChange={(v) => store.setFloorElevation(floor.id, v)} />
         </Field>
         <p className="prop-stats">
           {floors} floor cells · {walls} wall cells
@@ -324,7 +476,11 @@ function LevelProps({ level, floor }: { level: Level; floor: Floor }) {
       </section>
       <section className="prop-section" data-testid="atmosphere">
         <h3>Atmosphere</h3>
-        <Field plain label="Sky" hint="What players see where the ceiling is open to the sky, and how brightly it lights those places. The fog colour changes to suit it.">
+        <Field
+          plain
+          label="Sky"
+          hint="What players see where the ceiling is open to the sky, and how brightly it lights those places. The fog colour changes to suit it."
+        >
           <div className="sky-picks" role="radiogroup" aria-label="Sky" data-testid="prop-sky">
             {SKY_IDS.map((id) => (
               <button
@@ -386,7 +542,11 @@ function LevelProps({ level, floor }: { level: Level; floor: Floor }) {
         <Field label="Game title" hint="Shown on the title screen of the exported game.">
           <TextInput value={project.settings.title} onCommit={(v) => store.setGameTitle(v.trim())} testId="prop-game-title" />
         </Field>
-        <Field plain label="Players can jump" hint="Jumping uses Space or V. A full jump needs a ceiling at least 10 steps high; in lower rooms the player bumps their head. The map checker still only counts places the player can walk to.">
+        <Field
+          plain
+          label="Players can jump"
+          hint="Jumping uses Space or V. A full jump needs a ceiling at least 10 steps high; in lower rooms the player bumps their head. The map checker still only counts places the player can walk to."
+        >
           <Toggle
             checked={project.settings.allowJump}
             onChange={(on) => store.setAllowJump(on)}
@@ -406,7 +566,13 @@ function LevelProps({ level, floor }: { level: Level; floor: Floor }) {
 function MusicListen({ id }: { id: string }) {
   const playing = useEditor((s) => s.previewing === id);
   return (
-    <button className={`icon-btn${playing ? ' on' : ''}`} aria-label={playing ? 'Stop' : 'Listen'} data-tip={playing ? 'Stop' : 'Listen'} data-testid="prop-music-play" onClick={() => store.previewSound(id)}>
+    <button
+      className={`icon-btn${playing ? ' on' : ''}`}
+      aria-label={playing ? 'Stop' : 'Listen'}
+      data-tip={playing ? 'Stop' : 'Listen'}
+      data-testid="prop-music-play"
+      onClick={() => store.previewSound(id)}
+    >
       {playing ? <Pause size={14} /> : <Play size={14} />}
     </button>
   );

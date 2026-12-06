@@ -62,7 +62,12 @@ export function cellsEqual(a: Cell, b: Cell): boolean {
     a.ceilingHeight === b.ceilingHeight &&
     a.light === b.light &&
     (a.door === b.door || (!!a.door && !!b.door && a.door.key === b.door.key && a.door.texture === b.door.texture && !!a.door.remote === !!b.door.remote)) &&
-    !!a.window === !!b.window
+    !!a.window === !!b.window &&
+    (a.lift === b.lift ||
+      (!!a.lift && !!b.lift && a.lift.to === b.lift.to && a.lift.wait === b.lift.wait && a.lift.speed === b.lift.speed && !!a.lift.touch === !!b.lift.touch)) &&
+    !!a.secret === !!b.secret &&
+    a.hazard === b.hazard &&
+    a.lightFx === b.lightFx
   );
 }
 

@@ -337,6 +337,48 @@ export class Sounds {
       case 'skitter_idle':
         for (let i = 0; i < 4; i++) this.burst(t + i * 0.06, { len: 0.02, type: 'bandpass', freq: 4000, q: 8, vol: 0.25 });
         break;
+      // The Warlord: a huge, slow roar and the boom of its cannon.
+      case 'boss_sight':
+        this.voice(t, { len: 1.6, from: 70, to: 42, vol: 0.85, formant: 300, wobble: 8, depth: 0.14, rough: 0.9 });
+        this.tone(t, { len: 1.5, type: 'sine', from: 48, to: 30, vol: 0.6 });
+        break;
+      case 'boss_attack':
+        this.burst(t, { len: 0.7, type: 'lowpass', freq: 900, to: 140, q: 0.6, vol: 0.9 });
+        this.tone(t, { len: 0.35, type: 'sawtooth', from: 120, to: 45, vol: 0.35 });
+        break;
+      case 'boss_pain':
+        this.voice(t, { len: 0.4, from: 90, to: 65, vol: 0.7, formant: 340, wobble: 18, rough: 0.8 });
+        break;
+      case 'boss_death':
+        this.voice(t, { len: 2.4, from: 85, to: 25, vol: 0.9, formant: 300, wobble: 5, depth: 0.18, rough: 1 });
+        this.burst(t + 0.3, { len: 2, type: 'lowpass', freq: 700, to: 90, vol: 0.7 });
+        this.tone(t + 1.6, { len: 0.8, type: 'sine', from: 60, to: 24, vol: 0.9 }); // falls
+        break;
+      case 'boss_idle':
+        this.voice(t, { len: 1.1, from: 55, to: 48, vol: 0.4, formant: 260, wobble: 6, rough: 0.8 });
+        break;
+      // Power-ups, teleporters, secrets, lifts and floors that hurt.
+      case 'powerup':
+        [392, 523, 659, 784, 1047].forEach((f, i) => this.tone(t + i * 0.05, { len: 0.22, type: 'square', from: f, to: f * 1.01, vol: 0.09 }));
+        this.tone(t, { len: 0.5, type: 'triangle', from: 220, to: 880, vol: 0.18 });
+        break;
+      case 'teleport':
+        this.tone(t, { len: 0.6, type: 'sawtooth', from: 120, to: 1400, vol: 0.16 });
+        this.burst(t, { len: 0.7, type: 'bandpass', freq: 600, to: 4000, q: 3, vol: 0.4 });
+        this.tone(t + 0.25, { len: 0.5, type: 'sine', from: 1800, to: 300, vol: 0.2 });
+        break;
+      case 'secret':
+        [523, 784, 659, 1047].forEach((f, i) => this.tone(t + i * 0.1, { len: 0.35, type: 'triangle', from: f, to: f, vol: 0.25 }));
+        break;
+      case 'lift':
+        this.burst(t, { len: 0.12, type: 'bandpass', freq: 700, q: 4, vol: 0.5 });
+        this.tone(t + 0.05, { len: 0.9, type: 'sawtooth', from: 60, to: 64, vol: 0.12 });
+        this.burst(t + 0.05, { len: 0.9, type: 'lowpass', freq: 300, vol: 0.25 });
+        break;
+      case 'splash':
+        this.burst(t, { len: 0.25, type: 'bandpass', freq: 900, to: 300, q: 1.5, vol: 0.45 });
+        this.tone(t, { len: 0.2, type: 'sawtooth', from: 180, to: 90, vol: 0.2 });
+        break;
     }
   }
 }

@@ -125,6 +125,21 @@ PICKUPS = {
     'key_blue': ('Blue key', 0.2),
     'key_yellow': ('Yellow key', 0.2),
 }
+POWERUPS = {
+    # Power-ups: finished like the pickups. A missing render keeps the sprite already made.
+    'power_invuln': ('Invulnerability', 0.26),
+    'power_berserk': ('Berserk', 0.3),
+    'power_damage': ('Damage boost', 0.2),
+    'power_speed': ('Speed boots', 0.28),
+    'power_suit': ('Hazard suit', 0.26),
+    'power_invis': ('Shadow cloak', 0.26),
+    'power_goggles': ('Light goggles', 0.24),
+    'power_map': ('Computer map', 0.24),
+    'power_mega': ('Mega health', 0.28),
+    'power_backpack': ('Backpack', 0.28),
+    'power_health_bonus': ('Health bonus', 0.13),
+    'power_armor_bonus': ('Armor bonus', 0.17),
+}
 sprites = {'canvas': CANVAS, 'unitsPerCanvas': CANVAS / PX_PER_UNIT, 'sprites': {}}
 
 
@@ -148,6 +163,28 @@ for pid, (label, width_units) in PICKUPS.items():
     canvas.save(SPRITE_DIR / f'{pid}.png', optimize=True)
     b = bbox(canvas)
     # box: the visible part of the picture (x, y, w, h), used for map icons.
+    sprites['sprites'][pid] = {'name': label, 'kind': 'pickup', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]]}
+    sheet_items.append(canvas.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.NEAREST))
+
+def made_or_kept(sid, make):
+    """The finished sprite from its render, or the one already in the project if there is no render."""
+    src_path = RENDERS / f'{sid}.png'
+    out_path = SPRITE_DIR / f'{sid}.png'
+    if src_path.exists():
+        canvas = make(Image.open(src_path).convert('RGBA'))
+        canvas.save(out_path, optimize=True)
+        return canvas
+    if out_path.exists():
+        return Image.open(out_path).convert('RGBA')
+    print(f'skipped {sid}: no render and no sprite yet')
+    return None
+
+
+for pid, (label, width_units) in POWERUPS.items():
+    canvas = made_or_kept(pid, lambda src: pickup_sprite(src, width_units))
+    if canvas is None:
+        continue
+    b = bbox(canvas)
     sprites['sprites'][pid] = {'name': label, 'kind': 'pickup', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]]}
     sheet_items.append(canvas.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.NEAREST))
 
@@ -179,25 +216,28 @@ for wid, label in WALL.items():
 # Every frame of one enemy shares one palette, so colours do not flicker as it moves.
 
 enemy_meta = json.loads((ENEMY_RENDERS / 'enemies.json').read_text())
-ENEMY_NAMES = {'soldier': 'Soldier', 'zombie': 'Zombie', 'demon': 'Fire demon', 'skitter': 'Skitter'}
+ENEMY_NAMES = {'soldier': 'Soldier', 'zombie': 'Zombie', 'demon': 'Fire demon', 'skitter': 'Skitter', 'boss': 'Warlord'}
 COLS = 8
 DEATH_ELEV = {'death2': 20, 'death3': 38, 'death4': 38}  # the same as in enemies.py
 enemies_out = {'canvas': CANVAS, 'enemies': {}}
 for eid, info in enemy_meta.items():
     names = info['frames']
+    # A big enemy (tiles 2) gets 128 x 128 frames, drawn in the game as 2 x 2 textures.
+    tiles = info.get('tiles', 1)
+    cell = CANVAS * tiles
     smalls = []
     for name in names:
         src = Image.open(ENEMY_RENDERS / f'enemy_{eid}_{name}.png').convert('RGBA')
-        smalls.append(harden(src.resize((CANVAS, CANVAS), Image.Resampling.BOX), 100))
+        smalls.append(harden(src.resize((cell, cell), Image.Resampling.BOX), 100))
     # One palette from all frames together.
-    strip = Image.new('RGBA', (CANVAS * len(smalls), CANVAS))
+    strip = Image.new('RGBA', (cell * len(smalls), cell))
     for k, im in enumerate(smalls):
-        strip.paste(im, (k * CANVAS, 0))
+        strip.paste(im, (k * cell, 0))
     vis = np.array(strip)[:, :, 3] > 0
     pal_src = Image.fromarray(np.array(strip)[:, :, :3][vis].reshape(1, -1, 3).astype(np.uint8), 'RGB')
     palette = pal_src.quantize(colors=48, method=Image.Quantize.MEDIANCUT)
     rows = math.ceil(len(names) / COLS)
-    atlas = Image.new('RGBA', (COLS * CANVAS, rows * CANVAS), (0, 0, 0, 0))
+    atlas = Image.new('RGBA', (COLS * cell, rows * cell), (0, 0, 0, 0))
     for k, im in enumerate(smalls):
         a = im.getchannel('A')
         q = im.convert('RGB').quantize(palette=palette, dither=Image.Dither.NONE).convert('RGBA')
@@ -205,8 +245,10 @@ for eid, info in enemy_meta.items():
         arr = np.array(q)
         arr[arr[:, :, 3] == 0, :3] = 0
         frame = outline(Image.fromarray(arr), (10, 8, 8, 255))
-        atlas.paste(frame, ((k % COLS) * CANVAS, (k // COLS) * CANVAS))
+        atlas.paste(frame, ((k % COLS) * cell, (k // COLS) * cell))
         if name_is_icon := (names[k] == 'idle_r0'):
+            if tiles > 1:
+                frame = outline(quantize(harden(smalls[k].resize((CANVAS, CANVAS), Image.Resampling.BOX), 100), 40), (10, 8, 8, 255))
             frame.save(SPRITE_DIR / f'enemy_{eid}.png', optimize=True)
             b = bbox(frame)
             sprites['sprites'][f'enemy_{eid}'] = {'name': ENEMY_NAMES[eid], 'kind': 'enemy', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]]}
@@ -218,9 +260,10 @@ for eid, info in enemy_meta.items():
         # The 64 x 64 picture covers `size` map units; the figure stands `height` units tall.
         'size': info['size'],
         'height': info['height'],
+        'tiles': tiles,
         'frames': names,
         # Pixels from the bottom of each picture to the ground (enemies.py leaves more room
-        # under the death frames, which are seen from higher up).
+        # under the death frames, which are seen from higher up), counted in 64-pixel units.
         'ground': [round(1.5 + 7 * math.sin(math.radians(DEATH_ELEV[n])), 2) if n in DEATH_ELEV else 1.5 for n in names],
     }
     sheet_items.append(atlas.resize((atlas.width * 2, atlas.height * 2), Image.Resampling.NEAREST))
@@ -393,6 +436,31 @@ img.save(SPRITE_DIR / 'floor_exit.png', optimize=True)
 sprites['sprites']['floor_exit'] = {'name': 'Level exit', 'kind': 'floor', 'box': [1, 1, 62, 62]}
 sheet_items.append(img.resize((S * 4, S * 4), Image.Resampling.NEAREST))
 
+# Teleporter pad, seen from above: a dark steel ring round a swirling violet
+# field, with eight studs and a bright star in the middle.
+n = noise(S, 8, 91)
+alpha = d < 30.5
+ang = np.arctan2(yy - S / 2, xx - S / 2)
+swirl = 0.5 + 0.5 * np.sin(ang * 3 + d * 0.42)
+plate = 40 + (n - 0.5) * 18
+rgb = np.stack([plate * 0.95, plate * 0.95, plate * 1.05], -1)
+field = d < 24
+rgb[field] = np.stack([70 + 130 * swirl, 30 + 60 * swirl, 150 + 100 * swirl], -1)[field]
+ring = (d >= 24) & (d < 27.5)
+rgb[ring] = (150, 156, 170)
+rgb[(d >= 27.5) & (d < 30.5)] = (48, 50, 58)
+for k in range(8):
+    a = k * math.pi / 4
+    sx, sy = S / 2 + math.cos(a) * 25.75, S / 2 + math.sin(a) * 25.75
+    rgb[np.hypot(xx - sx, yy - sy) < 1.6] = (230, 220, 255)
+star = (np.abs(xx - S / 2) * np.abs(yy - S / 2) < 6) & (d < 9)
+rgb[star] = (240, 225, 255)
+rgb[d < 2.5] = (255, 255, 255)
+img = paint(rgb, alpha)
+img.save(SPRITE_DIR / 'floor_teleport.png', optimize=True)
+sprites['sprites']['floor_teleport'] = {'name': 'Teleporter', 'kind': 'floor', 'box': [1, 1, 62, 62]}
+sheet_items.append(img.resize((S * 4, S * 4), Image.Resampling.NEAREST))
+
 # --------------------------------------------------------------------- decorations
 # Floor-standing props, drawn as billboards. models.py renders each at a fixed scale:
 # the picture covers DECOR_UNITS x DECOR_UNITS map units, the object standing on its
@@ -442,20 +510,6 @@ def decor_sprite(did, src):
     return outline(canvas)
 
 
-def made_or_kept(sid, make):
-    """The finished sprite from its render, or the one already in the project if there is no render."""
-    src_path = RENDERS / f'{sid}.png'
-    out_path = SPRITE_DIR / f'{sid}.png'
-    if src_path.exists():
-        canvas = make(Image.open(src_path).convert('RGBA'))
-        canvas.save(out_path, optimize=True)
-        return canvas
-    if out_path.exists():
-        return Image.open(out_path).convert('RGBA')
-    print(f'skipped {sid}: no render and no sprite yet')
-    return None
-
-
 for did, (label, solid) in DECOR.items():
     canvas = made_or_kept(did, lambda src: decor_sprite(did, src))
     if canvas is None:
@@ -465,6 +519,13 @@ for did, (label, solid) in DECOR.items():
     sprites['sprites'][did] = {'name': label, 'kind': 'decoration', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]], 'units': DECOR_UNITS, 'solid': solid}
     sheet_items.append(canvas.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.NEAREST))
     decor_items.append((did, canvas))
+
+# The exploding barrel: rendered like the decorations, but it is an object of its own.
+canvas = made_or_kept('barrel', lambda src: decor_sprite('barrel', src))
+if canvas is not None:
+    b = bbox(canvas)
+    sprites['sprites']['barrel'] = {'name': 'Exploding barrel', 'kind': 'object', 'box': [b[0], b[1], b[2] - b[0], b[3] - b[1]], 'units': DECOR_UNITS, 'solid': True}
+    sheet_items.append(canvas.resize((CANVAS * 4, CANVAS * 4), Image.Resampling.NEAREST))
 
 # --------------------------------------------------------------------- story items
 # Documents and artifacts are finished like the pickups (at the pickups' scale), the wall

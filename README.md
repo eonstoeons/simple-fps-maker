@@ -5,13 +5,15 @@ You draw rooms, corridors, stairs and doors on a grid, stack up to 64 floors, pa
 floors and ceilings, and press Play to walk around what you built. It works on a computer
 and on a phone.
 
-**Status: Alpha prototype, version 0.6.1** (editor, 64 floors, playtesting, four skies,
-rain, phone layout, six weapons, four enemies, ammunition, keys and locked doors, switches,
-windows, level exit, four difficulty levels, a pixel art maker, 65 textures and 19 props, your own
+**Status: Alpha prototype, version 0.7.0** (editor, 64 floors, playtesting, four skies,
+rain, phone layout, six weapons, five enemies including a boss, ammunition, keys and locked doors, switches,
+windows, level exit, four difficulty levels, a pixel art maker, 68 textures and 19 props, your own
 sounds, music, sprite sheets and adjusted textures; story sequences, notes, computers,
 signs, artifacts, events and cutscenes; episodes and campaigns with a title screen; on-screen
 phone controls; exporting games for the web, Windows, macOS, Linux and Android, and importing
-them back). See [PROGRESS.md](PROGRESS.md) for what works today and what comes next.
+them back; new in 0.7: lifts, secret areas, an in-game map, floors that hurt, exploding barrels,
+teleporters, copy and paste, twelve power-ups with their own settings, flickering lights,
+quick save and load). See [PROGRESS.md](PROGRESS.md) for what works today and what comes next.
 
 **New here? Read the [user manual](MANUAL.md)**: every part of the app, with pictures.
 
@@ -57,7 +59,14 @@ screen opens them again.
 | Add a window | Window tool (W), choose Small or Large, click a piece of wall with open floor on both sides. Players and enemies see and shoot through it but cannot climb through. Click it again to fill it in |
 | Set where the player starts | Start tool (P), click, or drag to aim |
 | Put down enemies, weapons, ammo, health, armor, keys, the exit | Library: **Enemies**, **Weapons** or **Objects** tab. Click a card, then click open floor, or drag the card onto a room. Place Object tool (O) |
-| Make a switch open a door | Put a **Switch** or **Button** (Objects tab) beside a wall. Select it, press **Pick doors on the map**, click the doors, then **Done**. Tick "Opens only with a switch" on a door so it cannot be opened by hand |
+| Make a switch open a door | Put a **Switch** or **Button** (Objects tab) beside a wall. Select it, press **Pick doors and lifts on the map**, click the doors, then **Done**. Tick "Opens only with a switch" on a door so it cannot be opened by hand |
+| Make a lift | Select floor cells, then under **Special** on the right turn on **Lift** and set the height it goes to. It rises when the player presses E on it, steps on it, or uses a linked switch |
+| Secret areas, floors that hurt, flickering lights | Select cells, then **Special**: **Secret area**, **Floor hurts** (slime, acid, lava) and **Light effect** |
+| Teleporters | **Objects** tab: put down a **Teleporter** and a **Teleport destination**, select the teleporter and choose where it sends the player |
+| Exploding barrels | **Objects** tab: **Exploding barrel**. Shots, rockets and other blasts set it off |
+| Power-ups | **Power-ups** tab: invulnerability, berserk, speed boots, hazard suit, shadow cloak, computer map and more. How long each lasts and how strong it is: **Game settings → Power-ups** |
+| A boss | **Enemies** tab: the **Warlord**, or select any enemy and turn on **Boss** to give it a health bar and a name |
+| Copy part of a map | Select it (Select tool, V), **Ctrl+C** (or Ctrl+X to cut), then **Ctrl+V**: the copy follows the mouse; click to put it down, Esc to cancel. Paste on another floor or map too |
 | Lock a door with a key | Select the door's cell, choose **Needs key**, and put that key somewhere the player reaches first. The Problems check warns if they cannot |
 | Change difficulty, weapons, enemies | Press Esc so nothing is selected, then **Difficulty, weapons and enemies…** at the bottom of the properties panel |
 | One enemy different from the rest | Select it: its own health, damage, speed, aggression, sight, ambush, and which difficulties it appears on |
@@ -93,9 +102,9 @@ All keyboard shortcuts are listed under the gear icon (Settings → Keyboard sho
 | Jump | Space or V | V |
 
 Both layouts: W A S D or the arrow keys to walk, the mouse to look (click the game first),
-Shift to run, E to open doors and work switches, R to reload, 1 to 6, T or the mouse wheel
-to change weapons, J for the journal (everything read so far), Esc to pause (the pause menu
-also changes the difficulty). E also reads notes, uses computers and picks up artifacts.
+Shift to run, E to open doors, work switches and call lifts, R to reload, 1 to 6, T or the
+mouse wheel to change weapons, Tab (or M) for the map, F5 to save and F9 to load, J for the
+journal (everything read so far), Esc to pause (the pause menu also changes the difficulty). E also reads notes, uses computers and picks up artifacts.
 Walking onto the exit finishes the map; Enter or **Next map** goes on to the next map (in the
 Maps list, or the episode or campaign being played), keeping what the campaign says to keep. Choose the layout in the pause menu (Keyboard controls); it is
 remembered. A creator can turn jumping off for the whole game (Properties → Game →
@@ -129,19 +138,23 @@ npm run art:sprites  # only remake the sprites from the last renders (tools/art/
 node tools/shots.mjs # screenshot tour of the built app into test-results/shots
 npm run manual:shots # retake the manual's pictures (docs/manual/images) from the built app
 npm run manual:html  # make release/Simple FPS Maker - Manual.html (add -- --ship to copy it to Downloads)
+npm run map:example  # build a small map with a script, check it, play-test it, save it as a .sfm file
 ```
 
 Start with [ARCHITECTURE.md](ARCHITECTURE.md) for how the code fits together, then
-[TESTING.md](TESTING.md). Scripts and AI tools can drive the editor through `window.sfm`
-(see "Automation API" in ARCHITECTURE.md), so they don't have to click pixels.
+[TESTING.md](TESTING.md). Scripts and coding agents (such as Codex) can build maps through
+`window.sfm` without clicking pixels: see [docs/MAP_SCRIPTING.md](docs/MAP_SCRIPTING.md) and
+[AGENTS.md](AGENTS.md).
 
 ## Documents
 
 | File | What it covers |
 | --- | --- |
 | [MANUAL.md](MANUAL.md) | The user manual: how to use every part of the app, with pictures |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Modules, data model, floors and the space model, the game, storage, automation API, plans for campaigns, Android and AI editing |
-| [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) | The twelve phases, their status and what each one delivers |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Modules, data model, floors and the space model, the game, storage, automation API, plans for Android and online play |
+| [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) | The phases, their status and what each one delivers |
+| [docs/MAP_SCRIPTING.md](docs/MAP_SCRIPTING.md) | Building maps with a script or a coding agent (`window.sfm`) |
+| [AGENTS.md](AGENTS.md) | Short rules for coding agents working in this repository |
 | [PROGRESS.md](PROGRESS.md) | What is done, what was tested, what remains, known limits |
 | [TESTING.md](TESTING.md) | How to run the tests and what they cover |
 | [EXPORT_GUIDE.md](EXPORT_GUIDE.md) | How exported games are put together for each system, and what players see |

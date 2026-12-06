@@ -37,6 +37,7 @@ somewhere else.
 | `story.test.ts` | 0.6 rules: story sequences, documents, events and cutscenes saved and loaded, and repaired when damaged or pointing at deleted story; the play plan for every map, an episode and a campaign, moving through it episode by episode, and reading what to play; deleted maps and episodes dropped from episodes and campaigns; export checks (an empty episode stops the export, map errors are listed); Android app ids; phone control layouts repaired and kept on screen, the stick's dead zone and running; windows cut, refused where they cannot go, not counted as problems, and filled back in; the event runner (start, area, time, use; once or every time) and cutscenes (step by step, and the remaining actions run when skipped) |
 | `export/desktop/desktop.test.ts`, `zip-mode.test.ts` | the Windows, Mac and Linux files: what each contains, file permissions in the Mac zip, and getting the game back out of each (and out of an APK) |
 | `editor/map/scroll.test.ts` | the map's scroll bars: how far they reach past the map, always including where the view is, the handle's size and place, the smallest handle, a full bar when the whole map is in view |
+| `features07.test.ts` | 0.7: a lift joins the floor at both ends, so the map checker reaches the ledge; lifts move together, wait, come back and turn back when something is in the way; a lift with no headroom at the top is reported; lifts, secrets, floors that hurt and light effects survive saving, and bad ones are dropped; power-up, hazard and barrel settings kept in range; teleporters count as a way across, and ones going nowhere are reported; copy and paste (cells and objects, new ids, holes in the copy left alone, switch links inside moved and outside kept, a copied teleporter goes to the copied destination, the player start never copied) |
 | `editor/adjust.test.ts` | texture adjustments on pixels: nothing set changes nothing, brighter, darker, grey, tinted; turns, flips and shifts (four quarter turns are no turn); sprite sheet frame-size guesses and the checks that stop a sheet being saved |
 
 ## Browser tests (`tests/e2e/`)
@@ -188,6 +189,31 @@ the page receives real touch pointer events, as on a phone.
    through it hits him, the player cannot walk through or around; clicked again, it is wall.
 5. Phone controls settings: when they show, dragging a control in the layout editor,
    saved in the game settings.
+
+### `features07.spec.ts` (0.7: classic features)
+
+1. A lift: pressing E on it carries the player up to a ledge, they walk off at the top,
+   it waits and comes back; a linked switch calls it and keeps it up.
+2. Secrets and lava: the secret is counted (message and score screen), lava hurts, the
+   hazard suit stops it and shows its timer.
+3. Barrels: shot until one explodes, it sets off the next, and the blast hurts an enemy
+   but not the player standing far away.
+4. A teleporter between two rooms with no other way across: the map checker counts it,
+   the player arrives facing the right way, and an enemy standing there is crushed.
+5. Power-ups with numbers changed in Game settings: invulnerability, speed boots (faster
+   walking), mega health, backpack (more ammunition), computer map, damage boost,
+   goggles; timers on the HUD; speed boots wear off.
+6. The Warlord: the boss bar appears when it wakes, it fires rockets, and the bar
+   shortens when it is hurt.
+7. Tab opens and closes the automap; F5 saves, F9 loads (health and place restored);
+   the pause menu's Load and Map.
+8. Ctrl+C and Ctrl+V on the map: the copy follows the mouse and lands with its object;
+   the Special settings (lift, secret, lava, flicker) from the properties panel; the
+   Power-ups library tab and changing a number in Game settings.
+9. A script saves the project as a backup file (`backupFile`) and opens it again
+   (`importBackup`).
+
+Screenshots go to `test-results/play-shots/f-*.png`.
 
 ### `export.spec.ts` (Phase 10 and imports)
 

@@ -6,6 +6,7 @@
  * result; the Game settings dialog edits the stored values.
  */
 import { isLookId, isSoundId } from './media';
+import { BARREL_LIMITS, DEFAULT_BARRELS, DEFAULT_HAZARDS, DEFAULT_POWERS, HAZARD_LIMIT, POWERS } from './powers';
 import type {
   AmmoType,
   Difficulty,
@@ -15,7 +16,9 @@ import type {
   EnemySettings,
   GameRules,
   GameSettings,
+  HazardKind,
   PlayerSettings,
+  PowerSettings,
   Thing,
   WeaponId,
   WeaponSettings,
@@ -23,7 +26,7 @@ import type {
 
 export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'medium', 'hard', 'insane'];
 export const WEAPON_IDS: readonly WeaponId[] = ['knife', 'pistol', 'shotgun', 'rifle', 'minigun', 'rocket'];
-export const ENEMY_IDS: readonly EnemyId[] = ['soldier', 'zombie', 'demon', 'skitter'];
+export const ENEMY_IDS: readonly EnemyId[] = ['soldier', 'zombie', 'demon', 'skitter', 'boss'];
 export const AMMO_TYPES: readonly AmmoType[] = ['bullets', 'shells', 'rockets'];
 
 export const AMMO_NAMES: Record<AmmoType, string> = { bullets: 'Bullets', shells: 'Shells', rockets: 'Rockets' };
@@ -126,6 +129,7 @@ export const DEFAULT_ENEMIES: Record<EnemyId, EnemySettings> = {
   zombie: { health: 60, damage: 15, speed: 1.3, aggression: 70, sight: 12 },
   demon: { health: 100, damage: 18, speed: 1.8, aggression: 50, sight: 20 },
   skitter: { health: 25, damage: 7, speed: 4.2, aggression: 85, sight: 14 },
+  boss: { health: 1500, damage: 20, speed: 1.5, aggression: 60, sight: 40 },
 };
 
 export const DEFAULT_PLAYER: PlayerSettings = { startAmmo: { bullets: 50, shells: 0, rockets: 0 } };
@@ -168,6 +172,9 @@ export function defaultRules(): GameRules {
     player: DEFAULT_PLAYER,
     sounds: {},
     looks: {},
+    powerups: DEFAULT_POWERS,
+    hazards: DEFAULT_HAZARDS,
+    barrels: DEFAULT_BARRELS,
   });
 }
 
@@ -230,7 +237,22 @@ export function normalizeRules(raw: Record<string, unknown>): GameRules {
   if (isObj(raw.sounds)) for (const [k, v] of Object.entries(raw.sounds)) if (isSoundId(k) && typeof v === 'string' && v) sounds[k] = v;
   const looks: GameRules['looks'] = {};
   if (isObj(raw.looks)) for (const [k, v] of Object.entries(raw.looks)) if (isLookId(k) && typeof v === 'string' && v) looks[k] = v;
-  return { difficulty, weapons, enemies, player, sounds, looks };
+  // Power-ups: each field within the range the Game settings window allows.
+  const powerups = d.powerups;
+  const pwr = isObj(raw.powerups) ? raw.powerups : {};
+  for (const info of POWERS) {
+    const r: Record<string, unknown> = isObj(pwr[info.id]) ? (pwr[info.id] as Record<string, unknown>) : {};
+    const out: PowerSettings = { ...powerups[info.id] };
+    for (const f of info.fields) out[f.key] = clampNum(r[f.key], [f.min, f.max], out[f.key]);
+    powerups[info.id] = out;
+  }
+  const hazards = d.hazards;
+  const hr = isObj(raw.hazards) ? raw.hazards : {};
+  for (const k of Object.keys(hazards) as HazardKind[]) hazards[k] = clampNum(hr[k], HAZARD_LIMIT, hazards[k]);
+  const br = isObj(raw.barrels) ? raw.barrels : {};
+  const barrels = d.barrels;
+  for (const k of Object.keys(barrels) as (keyof typeof barrels)[]) barrels[k] = clampNum(br[k], BARREL_LIMITS[k], barrels[k]);
+  return { difficulty, weapons, enemies, player, sounds, looks, powerups, hazards, barrels };
 }
 
 /** Does a placed thing appear on this difficulty (its own tick boxes)? */

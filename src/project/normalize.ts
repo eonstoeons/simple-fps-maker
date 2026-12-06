@@ -20,7 +20,10 @@ import { normalizeTouchSettings } from './touch';
 import { isThingType } from './things';
 import {
   FLOOR_SPACING,
+  HAZARD_KINDS,
   KEY_COLORS,
+  LIFT_DEFAULTS,
+  LIGHT_FX,
   MAX_ELEVATION,
   MIN_ELEVATION,
   MAX_MAP_SIZE,
@@ -34,8 +37,10 @@ import {
   type CellKind,
   type Environment,
   type Floor,
+  type HazardKind,
   type KeyColor,
   type Level,
+  type LightFx,
   type Project,
   type Thing,
 } from './types';
@@ -69,7 +74,7 @@ const ASSET_KINDS: readonly AssetKind[] = ['texture', 'sky', 'sprite', 'sound', 
  * cells but only a few hundred different ones, so this keeps memory small.
  */
 export function cellKey(c: Cell): string {
-  return `${c.kind}|${c.wall}|${c.floor}|${c.ceiling}|${c.floorHeight}|${c.ceilingHeight}|${c.light}|${c.door ? `${c.door.key}|${c.door.texture}|${c.door.remote ? 1 : 0}` : ''}${c.window ? '|w' : ''}`;
+  return `${c.kind}|${c.wall}|${c.floor}|${c.ceiling}|${c.floorHeight}|${c.ceilingHeight}|${c.light}|${c.door ? `${c.door.key}|${c.door.texture}|${c.door.remote ? 1 : 0}` : ''}${c.window ? '|w' : ''}${c.lift ? `|l${c.lift.to},${c.lift.wait},${c.lift.speed},${c.lift.touch ? 1 : 0}` : ''}${c.secret ? '|s' : ''}${c.hazard ? `|h${c.hazard}` : ''}${c.lightFx ? `|f${c.lightFx}` : ''}`;
 }
 
 class CellInterner {
@@ -115,6 +120,16 @@ function normCell(raw: unknown, note: (msg: string) => void): Cell {
     door,
   };
   if (raw.window === true && kind === 'floor' && !door) cell.window = true;
+  if (kind === 'floor' && !door && !cell.window && isObj(raw.lift)) {
+    const to = clampHeight(Math.round(num(raw.lift.to, floorHeight)));
+    if (to !== floorHeight) {
+      cell.lift = { to, wait: clamp(num(raw.lift.wait, LIFT_DEFAULTS.wait), 0, 60), speed: clamp(num(raw.lift.speed, LIFT_DEFAULTS.speed), 1, 64) };
+      if (raw.lift.touch === true) cell.lift.touch = true;
+    }
+  }
+  if (raw.secret === true && kind === 'floor') cell.secret = true;
+  if (kind === 'floor' && HAZARD_KINDS.includes(raw.hazard as HazardKind)) cell.hazard = raw.hazard as HazardKind;
+  if (LIGHT_FX.includes(raw.lightFx as LightFx)) cell.lightFx = raw.lightFx as LightFx;
   return cell;
 }
 

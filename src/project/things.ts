@@ -4,13 +4,14 @@
  * decorations. The editor's library tabs, the map drawing, validation and the
  * game all read this one list.
  */
+import { POWERS } from './powers';
 import { ENEMY_IDS, WEAPON_IDS } from './rules';
 import type { AmmoType, EnemyId, KeyColor, ThingType, WeaponId } from './types';
 
 export type { EnemyId, WeaponId } from './types';
 export { ENEMY_IDS, WEAPON_IDS };
 
-export type LibraryTab = 'weapons' | 'objects' | 'enemies' | 'decorations' | 'story';
+export type LibraryTab = 'weapons' | 'objects' | 'powerups' | 'enemies' | 'decorations' | 'story';
 
 export interface ThingInfo {
   type: ThingType;
@@ -95,6 +96,15 @@ export const THINGS: readonly ThingInfo[] = [
     facing: true,
     hint: 'Fast and fragile. Leaps at the player.',
   },
+  {
+    type: 'enemy_boss',
+    name: 'Warlord (boss)',
+    tab: 'enemies',
+    sprite: 'enemy_boss',
+    enemy: 'boss',
+    facing: true,
+    hint: 'A huge boss. Fires volleys of rockets and stomps up close. Shows a health bar.',
+  },
   { type: 'pickup_health', name: 'Health pack', tab: 'objects', sprite: 'pickup_health', hint: 'Gives 25 health, up to 100.' },
   { type: 'pickup_armor', name: 'Armor', tab: 'objects', sprite: 'pickup_armor', hint: 'Sets armor to 100. Armor takes a third of the damage.' },
   {
@@ -127,6 +137,29 @@ export const THINGS: readonly ThingInfo[] = [
     hint: 'Goes on a wall. Press it to open its doors for a few seconds.',
   },
   { type: 'exit', name: 'Level exit', tab: 'objects', sprite: 'floor_exit', hint: 'Walking onto it finishes the map.' },
+  {
+    type: 'barrel',
+    name: 'Exploding barrel',
+    tab: 'objects',
+    sprite: 'barrel',
+    hint: 'Shoot it and it explodes, hurting everything nearby. Barrels set each other off.',
+  },
+  {
+    type: 'teleporter',
+    name: 'Teleporter',
+    tab: 'objects',
+    sprite: 'floor_teleport',
+    hint: 'Step on it to appear at its destination. Select it to choose where it goes.',
+  },
+  {
+    type: 'teleport_dest',
+    name: 'Teleport destination',
+    tab: 'objects',
+    sprite: 'floor_teleport',
+    facing: true,
+    hint: 'Where a teleporter sends the player, facing the way it points. Players do not see it.',
+  },
+  ...POWERS.map((p) => ({ type: p.thing, name: p.name, tab: 'powerups' as const, sprite: p.sprite, hint: p.hint })),
   { type: 'decoration', name: 'Decoration', tab: 'decorations', sprite: '', hint: 'One of your own pixel-art sprites, standing on the floor.' },
   { type: 'sign', name: 'Wall sign', tab: 'story', sprite: '', wall: true, hint: 'A sign on a wall: EXIT, WARNING, a floor number, or your own words.' },
   { type: 'sign_post', name: 'Sign on a post', tab: 'story', sprite: '', hint: 'A free-standing sign for big rooms and open ground.' },
@@ -176,9 +209,10 @@ export const isWallThing = (type: ThingType): boolean => !!byType.get(type)?.wal
 export const isSwitch = (type: ThingType): boolean => type === 'switch' || type === 'button';
 /** Story objects (signs, documents, computers, artifacts). */
 export const isStoryThing = (type: ThingType): boolean => byType.get(type)?.tab === 'story';
-/** Things that count as items for the end-of-map score (health, armor, ammo, weapons, keys). */
+/** Things that count as items for the end-of-map score (health, armor, ammo, weapons, keys, power-ups). */
 export const isItem = (type: ThingType): boolean =>
-  type.startsWith('weapon_') || type.startsWith('pickup_') || type.startsWith('ammo_') || type.startsWith('key_');
+  type.startsWith('weapon_') || type.startsWith('pickup_') || type.startsWith('ammo_') || type.startsWith('key_') || type.startsWith('power_');
+export const isPower = (type: ThingType): boolean => type.startsWith('power_');
 
 /** Direction (dx, dy) of a facing angle: 0 east, 90 south, 180 west, 270 north. */
 export function angleDir(angle: number): { dx: number; dy: number } {

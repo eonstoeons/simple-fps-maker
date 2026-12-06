@@ -1,6 +1,6 @@
 # Simple FPS Maker: User Manual
 
-Version 0.6.0. This manual covers everything in the app: building maps, filling them with enemies, items and story, putting maps together into episodes and campaigns, testing, and exporting the finished game for players.
+Version 0.7.0. This manual covers everything in the app: building maps, filling them with enemies, items and story, lifts, secrets and power-ups, putting maps together into episodes and campaigns, testing, and exporting the finished game for players.
 
 All the pictures were taken from the app itself, with a small demo project called *Relay Station*.
 
@@ -14,18 +14,19 @@ All the pictures were taken from the app itself, with a small demo project calle
 4. [Doors and windows](#4-doors-and-windows)
 5. [Textures, pictures and sounds](#5-textures-pictures-and-sounds)
 6. [Enemies, weapons and objects](#6-enemies-weapons-and-objects)
-7. [Game settings](#7-game-settings)
-8. [Playing and testing](#8-playing-and-testing)
-9. [Story: signs, notes, computers and artifacts](#9-story-signs-notes-computers-and-artifacts)
-10. [Story sequences (slides)](#10-story-sequences-slides)
-11. [Events](#11-events)
-12. [Cutscenes](#12-cutscenes)
-13. [Episodes and campaigns](#13-episodes-and-campaigns)
-14. [Phone controls](#14-phone-controls)
-15. [Exporting your game](#15-exporting-your-game)
-16. [Importing](#16-importing)
-17. [Keyboard shortcuts](#17-keyboard-shortcuts)
-18. [Tips and troubleshooting](#18-tips-and-troubleshooting)
+7. [Lifts, secrets, teleporters and power-ups](#7-lifts-secrets-teleporters-and-power-ups)
+8. [Game settings](#8-game-settings)
+9. [Playing and testing](#9-playing-and-testing)
+10. [Story: signs, notes, computers and artifacts](#10-story-signs-notes-computers-and-artifacts)
+11. [Story sequences (slides)](#11-story-sequences-slides)
+12. [Events](#12-events)
+13. [Cutscenes](#13-cutscenes)
+14. [Episodes and campaigns](#14-episodes-and-campaigns)
+15. [Phone controls](#15-phone-controls)
+16. [Exporting your game](#16-exporting-your-game)
+17. [Importing](#17-importing)
+18. [Keyboard shortcuts](#18-keyboard-shortcuts)
+19. [Tips and troubleshooting](#19-tips-and-troubleshooting)
 
 ---
 
@@ -153,19 +154,85 @@ Click an enemy, weapon or object in its tab, then click open floor to place it (
 
 ![The Objects tab](docs/manual/images/objects.jpg)
 
-- **Enemies:** Soldier, Zombie, Demon and Skitter. They face the player start when placed; turn them in the Properties panel.
+- **Enemies:** Soldier, Zombie, Demon, Skitter and the **Warlord**, a boss. They face the player start when placed; turn them in the Properties panel.
 - **Weapons:** Knife, Pistol, Shotgun, Assault rifle, Minigun and Rocket launcher.
-- **Objects:** health, armour, ammunition, keys, switches and buttons, and the **exit**. Switches and buttons go beside a wall; select one and pick the doors it works.
+- **Objects:** health, armour, ammunition, keys, switches and buttons, the **exit**, **exploding barrels**, **teleporters** and **teleport destinations**. Switches and buttons go beside a wall; select one and pick the doors and lifts it works.
+- **Power-ups:** their own tab. See the next chapter.
 
 Select something to change it in the **Properties** panel:
 
 ![Properties of a selected enemy](docs/manual/images/properties.jpg)
 
-An enemy can have its own health, damage and speed, wait in ambush, appear only on some difficulties, or start **hidden** (an event shows it later; see [Events](#11-events)).
+An enemy can have its own health, damage and speed, wait in ambush, appear only on some difficulties, or start **hidden** (an event shows it later; see [Events](#12-events)). Turn on **Boss** to give any enemy a health bar at the top of the screen, with a name you choose.
 
 ---
 
-## 7. Game settings
+## 7. Lifts, secrets, teleporters and power-ups
+
+### Special cells: lifts, secrets, floors that hurt, light
+
+Select floor cells (Select tool, **V**). The **Special** part of the Properties panel turns them into something more:
+
+![The Special settings of four lift cells](docs/manual/images/special.jpg)
+
+- **Lift:** the floor moves up and down. **Goes to height** is the other end of its trip (16 is two walls up). **Waits** is how long it stays there before coming back; **Speed** is how fast it moves. With **Goes when stepped on** it starts when the player walks onto it; otherwise the player presses **E** on it. A switch or button can work it too: select the switch, **Pick doors and lifts on the map**, and click the lift. Joined lift cells with the same settings move together. On the map a lift shows its target height, like **→16**.
+- **Secret area:** found when the player steps in. The score screen counts secrets found.
+- **Floor hurts:** slime, acid or lava. It hurts every second (how much is in Game settings → Power-ups) and gives the floor the matching texture. The **hazard suit** power-up protects.
+- **Light effect:** the light **flickers**, **pulses**, **strobes**, or moves like **fire**. Lights close to each other move together.
+
+![A lift on its way up](docs/manual/images/game-lift.jpg)
+
+![Lava lit by firelight](docs/manual/images/game-lava.jpg)
+
+The Problems panel warns if a lift has no room for the player at the top.
+
+### Teleporters
+
+Put a **Teleporter** pad and a **Teleport destination** on the map (Objects tab). Select the teleporter and choose the destination under **Sends to**. The destination can be on another floor. The player arrives facing the way the destination faces (turn it in Properties). On the map, a dashed line joins a teleporter to where it goes.
+
+![A teleporter's properties](docs/manual/images/teleporter.jpg)
+
+### Exploding barrels
+
+Shots, rockets, fireballs and other explosions set a barrel off. Its blast hurts everyone near it, the player included, and sets off barrels nearby. How strong they are is in Game settings → Power-ups.
+
+### Power-ups
+
+The **Power-ups** tab of the library has twelve:
+
+![The Power-ups tab](docs/manual/images/powerups-tab.jpg)
+
+| Power-up | What it does |
+| --- | --- |
+| Invulnerability | Nothing hurts the player for a while |
+| Berserk | Heals, and makes the knife hit far harder |
+| Damage boost | Every weapon does more damage for a while |
+| Speed boots | The player moves faster for a while |
+| Hazard suit | Slime, acid and lava do no harm for a while |
+| Shadow cloak | Enemies miss far more often |
+| Light goggles | Everything is bright, even in the dark |
+| Computer map | Shows the whole map on the in-game map |
+| Mega health | A lot of health, even above 100 |
+| Backpack | Carry more ammunition |
+| Health bonus, Armor bonus | A little extra, even above 100 |
+
+How long each one lasts and how strong it is are set for the whole game in **Game settings → Power-ups**. **0 seconds** means it lasts until the end of the map. **Reset** puts the usual numbers back.
+
+![Power-up settings](docs/manual/images/powerup-settings.jpg)
+
+While a power-up is working, its name and the seconds left show at the top right of the screen.
+
+![A boss and two power-ups](docs/manual/images/game-boss.jpg)
+
+### Copy and paste
+
+Select part of a map, press **Ctrl+C** (copy) or **Ctrl+X** (cut), then **Ctrl+V**. The copy follows the mouse: click where its top-left corner goes, or press **Esc** to cancel. Objects in the copied cells come too. You can paste on another floor or map. Right-click on the map also has **Copy**, **Cut** and **Paste here**.
+
+![Pasting: the copy follows the mouse](docs/manual/images/paste.jpg)
+
+---
+
+## 8. Game settings
 
 Open them from the right panel (with nothing selected) → **Difficulty, weapons and enemies…**
 
@@ -174,13 +241,14 @@ Open them from the right panel (with nothing selected) → **Difficulty, weapons
 - **Difficulty:** four levels (Easy, Medium, Hard, Insane), how much damage enemies do and take, ammunition, and whether players choose.
 - **Weapons:** damage, fire rate, magazines, and which weapons players start with.
 - **Enemies:** health, damage, speed and sight for each kind.
+- **Power-ups:** how long each power-up lasts and how strong it is; how much slime, acid and lava hurt; how strong barrels are.
 - **Player:** health, armour, speed, jumping.
 - **Sounds** and **Looks:** your own sounds and pictures for the game.
-- **Phone controls:** see [Phone controls](#14-phone-controls).
+- **Phone controls:** see [Phone controls](#15-phone-controls).
 
 ---
 
-## 8. Playing and testing
+## 9. Playing and testing
 
 Press **Play** (or F5) to play the map you are on. **Esc** pauses; the pause menu has the options and **Back to the editor**.
 
@@ -188,8 +256,12 @@ In-game controls (standard layout):
 
 - **Mouse:** look (click the game first). **Left click:** shoot.
 - **W A S D:** move. **Shift:** run. **Space:** jump.
-- **E:** open doors, press switches, read notes, use computers, pick up artifacts.
+- **E:** open doors, press switches, call lifts, read notes, use computers, pick up artifacts.
 - **R:** reload. **1 to 6:** weapons. **T:** next weapon. **J:** journal. **Esc:** pause.
+- **Tab** (or **M**): the map. It shows the places you have seen, doors, lifts, teleporters and the exit.
+- **F5:** quick save. **F9:** load it again (also from the pause menu, and after dying). The save is for the map you are on.
+
+![The in-game map](docs/manual/images/game-automap.jpg)
 
 ![The pause menu](docs/manual/images/pause-menu.jpg)
 
@@ -201,7 +273,7 @@ To play the whole game the way players will (title screen, story, every map in o
 
 ---
 
-## 9. Story: signs, notes, computers and artifacts
+## 10. Story: signs, notes, computers and artifacts
 
 The **Story** tab has six things to place on the map, and lists everything else to do with the story below them.
 
@@ -256,7 +328,7 @@ Select an artifact to set its name, a short line, a longer description, its pict
 
 ---
 
-## 10. Story sequences (slides)
+## 11. Story sequences (slides)
 
 A story sequence is a set of slides: an opening, a scene between maps, an ending, or something shown by an event. They are listed in the Story tab under **Story sequences (all maps)**.
 
@@ -286,7 +358,7 @@ Use a sequence as a map's introduction or ending (**This map: before and after**
 
 ---
 
-## 11. Events
+## 12. Events
 
 Events make things happen while the game is played: **when** something happens, **do** these things. They belong to the map; find them under **Events on this map** in the Story tab.
 
@@ -321,7 +393,7 @@ Buttons like **Drag an area on the map**, **Pick the door** and **Pick on the ma
 
 ---
 
-## 12. Cutscenes
+## 13. Cutscenes
 
 A cutscene plays inside the map: the player stops, black bars appear, the camera moves and things happen one after another. Start one from an event (**Play a cutscene**). Find them under **Cutscenes on this map**.
 
@@ -341,7 +413,7 @@ Players can skip a cutscene (unless you turn that off); skipping still does its 
 
 ---
 
-## 13. Episodes and campaigns
+## 14. Episodes and campaigns
 
 ![The Episodes & campaigns tab](docs/manual/images/campaigns-tab.jpg)
 
@@ -371,9 +443,9 @@ In exported games the progress is saved: the title screen offers **Continue** fr
 
 ---
 
-## 14. Phone controls
+## 15. Phone controls
 
-Exported games can be played on phones and tablets with on-screen controls: a stick to move, the right side to look, and buttons to shoot, jump, use, reload, change weapon and pause.
+Exported games can be played on phones and tablets with on-screen controls: a stick to move, the right side to look, and buttons to shoot, jump, use, reload, change weapon and pause. The map button sits beside the pause button, wherever you put it.
 
 **Game settings → Phone controls** decides:
 
@@ -393,7 +465,7 @@ Players can change all of this in the game's **Options** (title screen or pause 
 
 ---
 
-## 15. Exporting your game
+## 16. Exporting your game
 
 Press **Export** in the top bar.
 
@@ -426,7 +498,7 @@ Good to know:
 
 ---
 
-## 16. Importing
+## 17. Importing
 
 **Open a game or backup as a project:** on the home screen, **Import project**, and choose a `.sfm` backup or any exported game (`.html`, `.exe`, `.sh`, Mac `.zip`, Android `.zip`). If the project is already there, you choose between a copy and replacing it.
 
@@ -440,7 +512,7 @@ Good to know:
 
 ---
 
-## 17. Keyboard shortcuts
+## 18. Keyboard shortcuts
 
 **Editor**
 
@@ -450,8 +522,9 @@ Good to know:
 | Ctrl+S | Save |
 | Ctrl+Z / Ctrl+Y | Undo / redo |
 | Ctrl+A | Select the whole floor |
+| Ctrl+C / Ctrl+X / Ctrl+V | Copy / cut / paste part of the map |
 | Delete | Clear what is selected |
-| Esc | Clear the selection; cancel picking on the map |
+| Esc | Clear the selection; cancel picking on the map or pasting |
 | F5 | Play |
 | Space + drag, middle mouse drag, arrow keys | Move around the map (or use the scroll bars or the Grab tool) |
 | Mouse wheel | Zoom |
@@ -468,19 +541,23 @@ Good to know:
 | W A S D, mouse | Move, look |
 | Click | Shoot |
 | Space | Jump (or shoot, in the alternative layout; V jumps) |
-| E | Use: doors, switches, notes, computers, artifacts |
+| E | Use: doors, switches, lifts, notes, computers, artifacts |
+| Tab, M | The map |
+| F5 / F9 | Quick save / load |
 | R / T / 1-6 | Reload / next weapon / choose a weapon |
 | J | Journal |
 | Esc, P | Pause |
 
 ---
 
-## 18. Tips and troubleshooting
+## 19. Tips and troubleshooting
 
 - **The game won't start:** look at Problems. A map needs a player start, and the start must have room to stand.
 - **"An area cannot be reached":** connect it with a corridor, a door or stairs. Windows don't count as connections, on purpose.
 - **A wall sign or wall computer won't place:** they go on open floor right beside a wall; the arrow in Properties shows which wall.
 - **A hidden enemy never appears:** make an event with **Show a hidden object** and pick it.
+- **A lift won't go up:** it needs room at the top: its ceiling must be at least 6 above its top height. Problems says so.
+- **A teleporter does nothing:** select it and choose a destination under **Sends to**.
 - **The story text isn't read aloud:** the device has no voice for it, or the browser blocks speech; recordings always work.
 - **Exported game is big:** pictures and sounds make most of the size. Use the Asset Library to remove ones you don't use.
 - **Back up** before big changes: **Backup** in the top bar.

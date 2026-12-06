@@ -1,4 +1,5 @@
 /** Keyboard shortcuts for the editor. Ignored while typing in a text box. */
+import { clipboard } from './clipboard';
 import { commands } from './commands';
 import { keyState } from './keys';
 import { store } from './store';
@@ -60,6 +61,13 @@ export function installShortcuts(): () => void {
       if (l) store.setSelection({ cells: l.cells.map((_, i) => i) });
       return;
     }
+    if (ctrl && (key === 'c' || key === 'x' || key === 'v')) {
+      e.preventDefault();
+      if (key === 'c') commands.copySelection();
+      else if (key === 'x') commands.cutSelection();
+      else commands.startPaste();
+      return;
+    }
     if (ctrl || e.altKey) return;
 
     if (e.key === ' ') {
@@ -89,7 +97,8 @@ export function installShortcuts(): () => void {
         e.preventDefault();
         return;
       case 'Escape':
-        if (store.getState().picking) store.finishPick(null);
+        if (clipboard.pasting) clipboard.setPasting(false);
+        else if (store.getState().picking) store.finishPick(null);
         else if (store.getState().linking) store.setLinking(null);
         else store.clearSelection();
         return;

@@ -4,7 +4,8 @@ import type { FillLayer } from '../project/ops';
 export type ToolId =
   'select' | 'hand' | 'wall' | 'floor' | 'ceiling' | 'erase' | 'room' | 'corridor' | 'fill' | 'door' | 'window' | 'stairs' | 'start' | 'thing' | 'pick';
 
-export type SidebarTab = 'maps' | 'walls' | 'floors' | 'ceilings' | 'enemies' | 'weapons' | 'objects' | 'decorations' | 'story' | 'campaigns' | 'library';
+export type SidebarTab =
+  'maps' | 'walls' | 'floors' | 'ceilings' | 'enemies' | 'weapons' | 'objects' | 'powerups' | 'decorations' | 'story' | 'campaigns' | 'library';
 
 export type BottomTab = 'problems' | 'activity' | 'info' | 'debug';
 
@@ -97,7 +98,7 @@ export interface Toast {
 }
 
 export type DialogState =
-  | { kind: 'game-settings'; tab?: 'difficulty' | 'weapons' | 'enemies' | 'player' | 'sounds' | 'looks' | 'touch' }
+  | { kind: 'game-settings'; tab?: 'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'sounds' | 'looks' | 'touch' }
   /** Story editors: a document, a story sequence (slides), and the current map's events and cutscenes. */
   | { kind: 'story-doc'; id: string }
   | { kind: 'story-seq'; id: string }

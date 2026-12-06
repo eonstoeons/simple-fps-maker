@@ -1114,6 +1114,14 @@ export class EditorStore {
     });
   }
 
+  /** The open project as package bytes (.sfm), with its own pictures and sounds, unsaved changes included. */
+  async packageBytes(): Promise<{ name: string; bytes: Uint8Array }> {
+    const project = this.state.project;
+    if (!project) throw new Error('No project is open.');
+    const files = await this.requireDb().getFiles(project.id);
+    return { name: packageFileName(project.name), bytes: await buildPackage(project, files) };
+  }
+
   /** Download a project package (.sfm). Uses the open project when it matches, including unsaved changes. */
   async exportPackage(id?: string): Promise<void> {
     try {

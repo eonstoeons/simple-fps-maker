@@ -27,11 +27,12 @@ import { Segmented, Toggle } from './controls';
 import { SpriteThumb } from './SpriteThumb';
 import { LooksTab, SoundsTab } from './GameMediaTabs';
 import { TouchTab } from './TouchTab';
+import { PowerupsTab } from './PowerupsTab';
 
-type Tab = 'difficulty' | 'weapons' | 'enemies' | 'player' | 'sounds' | 'looks' | 'touch';
+type Tab = 'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'sounds' | 'looks' | 'touch';
 
 /** A number box that keeps its text while typing and saves on Enter or leaving it. */
-function NumBox({
+export function NumBox({
   value,
   min,
   max,
@@ -148,6 +149,7 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
           { value: 'difficulty', label: 'Difficulty' },
           { value: 'weapons', label: 'Weapons' },
           { value: 'enemies', label: 'Enemies' },
+          { value: 'powerups', label: 'Power-ups' },
           { value: 'player', label: 'Player' },
           { value: 'sounds', label: 'Sounds' },
           { value: 'looks', label: 'Looks' },
@@ -463,6 +465,7 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
           </button>
         </div>
       )}
+      {tab === 'powerups' && <PowerupsTab settings={settings} />}
       {tab === 'sounds' && <SoundsTab settings={settings} />}
       {tab === 'looks' && <LooksTab settings={settings} />}
       {tab === 'touch' && <TouchTab settings={settings} />}

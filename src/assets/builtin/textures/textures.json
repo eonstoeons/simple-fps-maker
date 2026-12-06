@@ -366,6 +366,24 @@
     "avg": "#323a42"
   },
   {
+    "id": "floor_lava",
+    "name": "Lava",
+    "category": "floor",
+    "avg": "#805a29"
+  },
+  {
+    "id": "floor_acid",
+    "name": "Acid",
+    "category": "floor",
+    "avg": "#859e2c"
+  },
+  {
+    "id": "floor_slime",
+    "name": "Slime",
+    "category": "floor",
+    "avg": "#2d4f2b"
+  },
+  {
     "id": "ceil_tiles",
     "name": "Ceiling Tiles",
     "category": "ceiling",

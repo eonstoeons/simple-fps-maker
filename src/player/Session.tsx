@@ -5,7 +5,26 @@
  * screens and cutscenes from events). The game shell (GameShell) decides
  * which map comes next.
  */
-import { ArrowRight, BookOpen, CloudRain, FastForward, Flag, Gauge, Hand, KeyRound, Pause, Play, Plus, RotateCcw, Shield, Undo2 } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  CloudRain,
+  FastForward,
+  Flag,
+  FolderOpen,
+  Gauge,
+  Hand,
+  KeyRound,
+  Map as MapIcon,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  Save,
+  Shield,
+  Skull,
+  Undo2,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { CarryRules } from '../project/campaign';
 import { DIFFICULTIES } from '../project/rules';
@@ -13,11 +32,12 @@ import type { ArtifactInfo } from '../project/story';
 import { WEAPON_IDS } from '../project/things';
 import { defaultTouchLayout, type TouchLayout } from '../project/touch';
 import type { Difficulty, Level } from '../project/types';
-import { Game, type Hud, type LevelStats, type PlayerCarry } from '../runtime/game';
+import { Game, type Hud, type LevelStats, type PlayerCarry, type QuickSave } from '../runtime/game';
 import type { CutsceneView } from '../runtime/storyRunner';
 import { WEAPONS } from '../runtime/weapons';
 import { setActiveGame, getActiveGame } from './active';
 import { ArtifactView } from './ArtifactView';
+import { Automap } from './Automap';
 import type { GameBundle } from './bundle';
 import { DocumentReader } from './DocumentReader';
 import { KeyboardOptions, PresetOptions, SoundOptions, TouchOptions } from './Options';
@@ -55,6 +75,9 @@ const EMPTY_HUD: Hud = {
   owned: ['knife', 'pistol'],
   keys: [],
   dead: false,
+  powers: [],
+  tint: null,
+  boss: null,
 };
 
 const KEY_COLORS_CSS = { red: '#e0473c', blue: '#3f7fe8', yellow: '#e8c43c' } as const;
@@ -135,6 +158,10 @@ export function Session(props: SessionProps) {
   const queue = useRef<Overlay[]>([]);
   const [cutscene, setCutscene] = useState<CutsceneView | null>(null);
   const [journalOpen, setJournalOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  /** The quick save (F5) of this map, kept while it is being played. */
+  const quick = useRef<QuickSave | null>(null);
+  const [hasQuick, setHasQuick] = useState(false);
   const allowJump = settings.allowJump;
   const finishedStats = useRef<LevelStats | null>(null);
   const layoutRef = useRef(layout);
@@ -155,6 +182,7 @@ export function Session(props: SessionProps) {
     setPaused(on);
     g?.setPaused(on);
     if (!on) setJournalOpen(false);
+    if (on) setMapOpen(false);
     if (on && document.pointerLockElement) document.exitPointerLock();
   };
   const restart = () => {
@@ -166,6 +194,36 @@ export function Session(props: SessionProps) {
     setOverlayNow(null);
     pause(false);
   };
+  const say = useRef<(text: string) => void>(() => {});
+  const quickSave = () => {
+    const g = gameRef.current;
+    if (!g) return;
+    const snap = g.snapshot();
+    if (!snap) {
+      say.current('You cannot save right now.');
+      return;
+    }
+    quick.current = snap;
+    setHasQuick(true);
+    say.current(touch ? 'Game saved.' : 'Game saved. F9 loads it.');
+  };
+  const quickLoad = () => {
+    const g = gameRef.current;
+    if (!g) return;
+    if (!quick.current) {
+      say.current(touch ? 'Nothing saved yet.' : 'Nothing saved yet: F5 saves the game.');
+      return;
+    }
+    if (!g.restore(quick.current)) return;
+    setDone(null);
+    finishedStats.current = null;
+    queue.current = [];
+    setOverlayNow(null);
+    pause(false);
+    say.current('Game loaded.');
+  };
+  const quickRef = useRef({ quickSave, quickLoad });
+  quickRef.current = { quickSave, quickLoad };
   const nextProblem = props.next?.problem ?? null;
   const goNext = () => {
     const g = gameRef.current;
@@ -216,6 +274,9 @@ export function Session(props: SessionProps) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     setStatus('loading');
     setMessage(null);
+    quick.current = null;
+    setHasQuick(false);
+    setMapOpen(false);
     const p = prefs();
     Game.create(canvas, level, {
       preset: p.preset,
@@ -254,6 +315,7 @@ export function Session(props: SessionProps) {
           clearTimeout(timer);
           timer = setTimeout(() => setMessage(null), 2600);
         };
+        say.current = g.onMessage;
         g.onFlash = (kind) => {
           setFlash((f) => ({ kind, n: (f?.n ?? 0) + 1 }));
           if (kind === 'hurt') vibrate(layoutRef.current, 40);
@@ -333,6 +395,16 @@ export function Session(props: SessionProps) {
           e.preventDefault();
           doneRef.current.goNext();
         }
+        if (e.code === 'F9') {
+          e.preventDefault();
+          quickRef.current.quickLoad();
+        }
+        return;
+      }
+      // Quick save and quick load (F5 would also reload the page: not while playing).
+      if (e.code === 'F5' || e.code === 'F9') {
+        e.preventDefault();
+        if (!e.repeat) (e.code === 'F5' ? quickRef.current.quickSave : quickRef.current.quickLoad)();
         return;
       }
       if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'KeyP') {
@@ -352,6 +424,11 @@ export function Session(props: SessionProps) {
       switch (e.code) {
         case 'KeyE':
           g.use();
+          return;
+        case 'Tab':
+        case 'KeyM':
+          e.preventDefault();
+          setMapOpen((o) => !o);
           return;
         case 'Space':
           if (scheme === 'alternative') {
@@ -483,6 +560,7 @@ export function Session(props: SessionProps) {
     <div className={`play-view${touch ? ' touch' : ''}${cutscene ? ' in-cutscene' : ''}`} data-testid="play-view">
       {/* A fresh canvas for every game: a stopped game gives its graphics memory back, which ends its canvas's drawing context. */}
       <canvas key={props.runKey} ref={canvasRef} className="play-canvas" data-testid="play-canvas" onClick={lockMouse} />
+      {status === 'ready' && hud.tint && !cutscene && <div className="play-tint" style={{ background: hud.tint }} data-testid="play-tint" aria-hidden />}
       {flash && <div key={flash.n} className={`play-flash ${flash.kind}`} aria-hidden />}
       {status === 'loading' && !overlay && <div className="play-center">Building the level…</div>}
       {status === 'error' && (
@@ -507,6 +585,26 @@ export function Session(props: SessionProps) {
             </span>
           </div>
           {!hud.dead && <div className="play-crosshair" aria-hidden />}
+          {hud.boss && !hud.dead && (
+            <div className="play-boss" data-testid="play-boss">
+              <span className="play-boss-name">
+                <Skull size={14} /> {hud.boss.name}
+              </span>
+              <span className="play-boss-bar">
+                <span style={{ width: `${hud.boss.health * 100}%` }} />
+              </span>
+            </div>
+          )}
+          {hud.powers.length > 0 && (
+            <div className="play-powers" data-testid="play-powers">
+              {hud.powers.map((p) => (
+                <div key={p.id} className={`play-power${p.left !== null && p.left <= 3 ? ' ending' : ''}`} data-testid={`play-power-${p.id}`}>
+                  <span>{p.name}</span>
+                  <b>{p.left === null ? '∞' : p.left}</b>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="play-status" data-testid="play-status">
             <div className={`play-stat health ${healthClass}`} data-tip="Health">
               <Plus size={20} strokeWidth={3.5} />
@@ -578,8 +676,17 @@ export function Session(props: SessionProps) {
           <button className="play-pause-btn" aria-label="Pause" data-testid="play-pause" onClick={() => pause(true)}>
             <Pause size={18} />
           </button>
+          {mapOpen && !paused && !done && !held && <Automap game={gameRef} level={level} onClose={() => setMapOpen(false)} />}
           {touch && !paused && !hud.dead && !done && !held && (
-            <TouchControls game={gameRef} layout={layout} allowJump={allowJump} owned={hud.owned} weapon={hud.weapon} onPause={() => pause(true)} />
+            <TouchControls
+              game={gameRef}
+              layout={layout}
+              allowJump={allowJump}
+              owned={hud.owned}
+              weapon={hud.weapon}
+              onPause={() => pause(true)}
+              onMap={() => setMapOpen((o) => !o)}
+            />
           )}
           {done && (
             <div className="play-menu-wrap">
@@ -600,6 +707,14 @@ export function Session(props: SessionProps) {
                       {done.items} / {done.itemsTotal}
                     </dd>
                   </div>
+                  {done.secretsTotal > 0 && (
+                    <div>
+                      <dt>Secrets</dt>
+                      <dd data-testid="play-done-secrets">
+                        {done.secrets} / {done.secretsTotal}
+                      </dd>
+                    </div>
+                  )}
                   <div>
                     <dt>Time</dt>
                     <dd data-testid="play-done-time">{formatTime(done.time)}</dd>
@@ -640,6 +755,11 @@ export function Session(props: SessionProps) {
               <button className="btn btn-primary" data-testid="play-dead-restart" onClick={restart}>
                 <RotateCcw size={15} /> Restart
               </button>
+              {hasQuick && (
+                <button className="btn" data-testid="play-dead-load" onClick={quickLoad}>
+                  <FolderOpen size={15} /> Load your save{touch ? '' : ' (F9)'}
+                </button>
+              )}
               {!touch && (
                 <p>
                   or press <kbd>Enter</kbd>
@@ -657,6 +777,24 @@ export function Session(props: SessionProps) {
                 <button className="btn" data-testid="play-restart" onClick={restart}>
                   <RotateCcw size={15} /> Restart
                 </button>
+                <div className="play-menu-row">
+                  <button className="btn" data-testid="play-quicksave" onClick={quickSave}>
+                    <Save size={15} /> Save{touch ? '' : ' (F5)'}
+                  </button>
+                  <button className="btn" data-testid="play-quickload" disabled={!hasQuick} onClick={quickLoad}>
+                    <FolderOpen size={15} /> Load{touch ? '' : ' (F9)'}
+                  </button>
+                  <button
+                    className="btn"
+                    data-testid="play-map"
+                    onClick={() => {
+                      pause(false);
+                      setMapOpen(true);
+                    }}
+                  >
+                    <MapIcon size={15} /> Map{touch ? '' : ' (Tab)'}
+                  </button>
+                </div>
                 {props.journal.length > 0 && (
                   <button className="btn" data-testid="play-journal" onClick={() => setJournalOpen(true)}>
                     <BookOpen size={15} /> Journal ({props.journal.length})
@@ -840,7 +978,8 @@ function ControlsHint({ scheme, allowJump }: { scheme: ControlScheme; allowJump:
           · <kbd>{alt ? 'V' : 'Space'}</kbd> jump
         </>
       )}{' '}
-      · <kbd>R</kbd> reload · <kbd>1</kbd>–<kbd>6</kbd> weapons · <kbd>E</kbd> doors, switches, reading · <kbd>Esc</kbd> pause
+      · <kbd>R</kbd> reload · <kbd>1</kbd>–<kbd>6</kbd> weapons · <kbd>E</kbd> use · <kbd>Tab</kbd> map · <kbd>F5</kbd>/<kbd>F9</kbd> save/load · <kbd>Esc</kbd>{' '}
+      pause
     </div>
   );
 }

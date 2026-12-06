@@ -3,7 +3,22 @@
  * keyboard shortcuts and the automation API (window.sfm) all go through
  * these, so every path makes the same undoable change.
  */
-import { OPEN, SKY, type CellPos, type KeyColor, type Rect, type ThingType } from '../project/types';
+import {
+  LIFT_DEFAULTS,
+  OPEN,
+  SKY,
+  type Cell,
+  type CellPos,
+  type HazardKind,
+  type KeyColor,
+  type Lift,
+  type LightFx,
+  type Rect,
+  type ThingType,
+} from '../project/types';
+import { HAZARDS } from '../project/powers';
+import { copyArea, pasteArea } from '../project/clip';
+import { clipboard } from './clipboard';
 import { isEnemy, isWallThing, thingInfo } from '../project/things';
 import {
   cellAt,
@@ -164,18 +179,23 @@ export const commands = {
   setThingProps(id: string, patch: Record<string, string | number | boolean | undefined>, label = 'Change object'): boolean {
     return store.editFloor(label, (l) => setThingProps(l, id, patch));
   },
-  /** Link a door cell to a switch or button, or unlink it. */
+  /** Link a door or lift cell to a switch or button, or unlink it. */
   toggleLink(id: string, pos: CellPos): boolean {
     const floor = store.floor;
     const t = floor?.things.find((x) => x.id === id);
     const cell = floor && cellAt(floor, pos.x, pos.y);
     if (!t || !cell) return false;
     const linked = t.links?.some((l) => l.x === pos.x && l.y === pos.y);
-    if (!linked && !cell.door) {
-      store.log('info', 'Only doors can be linked. Click a door cell (or make one with the Door tool).', true);
+    if (!linked && !cell.door && !cell.lift) {
+      store.log(
+        'info',
+        'Only doors and lifts can be linked. Click a door or lift cell (make one with the Door tool, or Special, Lift in the cell settings).',
+        true,
+      );
       return false;
     }
-    return store.editFloor(linked ? 'Unlink door' : 'Link door', (l) => toggleLink(l, id, pos));
+    const what = cell.lift ? 'lift' : 'door';
+    return store.editFloor(linked ? `Unlink ${what}` : `Link ${what}`, (l) => toggleLink(l, id, pos));
   },
   fill(pos: CellPos, layer: FillLayer = s().options.fillLayer): boolean {
     const { brush } = s();
@@ -219,6 +239,60 @@ export const commands = {
   },
 
   // --- selection edits
+  /** Copy the selected cells and objects (Ctrl+C). */
+  copySelection(): boolean {
+    const floor = store.floor;
+    const { selection } = s();
+    if (!floor) return false;
+    const clip = copyArea(floor, selection.cells, selection.things);
+    if (!clip) {
+      store.log('info', 'Select part of the map first (Select tool, V), then copy it.', true);
+      return false;
+    }
+    clipboard.set(clip);
+    const n = clip.cells.filter(Boolean).length;
+    store.log(
+      'success',
+      `Copied ${n} cell${n === 1 ? '' : 's'}${clip.things.length ? ` and ${clip.things.length} object${clip.things.length === 1 ? '' : 's'}` : ''}. Ctrl+V pastes.`,
+      true,
+    );
+    return true;
+  },
+  /** Copy the selection, then erase it (Ctrl+X). */
+  cutSelection(): boolean {
+    if (!commands.copySelection()) return false;
+    const { selection } = s();
+    const floor = store.floor!;
+    const W = floor.width;
+    // Objects standing in cut cells go too.
+    const inCells = floor.things.filter((t) => t.type !== 'player_start' && selection.cells.includes(Math.floor(t.y) * W + Math.floor(t.x))).map((t) => t.id);
+    store.setSelection({ cells: selection.cells, things: [...new Set([...selection.things, ...inCells])] });
+    return commands.eraseSelection();
+  },
+  /** Start a paste: the copied part follows the mouse until a click puts it down (Ctrl+V). */
+  startPaste(): boolean {
+    if (!clipboard.get()) {
+      store.log('info', 'Nothing copied yet: select part of the map and press Ctrl+C.', true);
+      return false;
+    }
+    clipboard.setPasting(true);
+    store.log('info', 'Click where the top-left corner of the copy goes. Esc cancels.', true);
+    return true;
+  },
+  /** Put the copied part down with its top-left corner at `pos`. */
+  pasteAt(pos: CellPos): boolean {
+    const clip = clipboard.get();
+    clipboard.setPasting(false);
+    if (!clip || !store.floor) return false;
+    let picked: { cells: number[]; things: string[] } = { cells: [], things: [] };
+    const ok = store.editFloor('Paste', (l) => {
+      const r = pasteArea(l, clip, pos);
+      picked = { cells: r.cells, things: r.things };
+      return r.floor;
+    });
+    if (ok) store.setSelection(picked);
+    return ok;
+  },
   eraseSelection(): boolean {
     const level = store.floor;
     const { selection } = s();
@@ -266,6 +340,76 @@ export const commands = {
     const { selection } = s();
     const v = Math.max(0, Math.min(100, Math.round(light)));
     return store.editFloor('Change light', (l) => updateCells(l, selection.cells, (c) => (c.light === v ? c : { ...c, light: v })));
+  },
+  /**
+   * Make the selected floor cells a lift (or change it), or stop them being one (null).
+   * A new lift rests where its floor is and goes up one wall (8 steps).
+   */
+  setSelectionLift(lift: Partial<Lift> | null): boolean {
+    const { selection } = s();
+    const can = (c: Cell) => c.kind === 'floor' && !c.door && !c.window;
+    if (lift === null)
+      return store.editFloor('Remove lift', (l) =>
+        updateCells(l, selection.cells, (c) => {
+          if (!c.lift) return c;
+          const { lift: _l, ...rest } = c;
+          return rest;
+        }),
+      );
+    return store.editFloor('Change lift', (l) =>
+      updateCells(l, selection.cells, (c) => {
+        if (!can(c)) return c;
+        const base: Lift = c.lift ?? { ...LIFT_DEFAULTS, to: c.floorHeight + 8 };
+        const next: Lift = { ...base, ...lift };
+        next.wait = Math.max(0, Math.min(60, next.wait));
+        next.speed = Math.max(1, Math.min(64, next.speed));
+        if (next.to === c.floorHeight) next.to = c.floorHeight + (lift.to !== undefined && lift.to < c.floorHeight ? -1 : 1);
+        if (!next.touch) delete next.touch;
+        return { ...c, lift: next };
+      }),
+    );
+  },
+  /** Mark the selected floor cells as a secret area (counted on the score screen), or not. */
+  setSelectionSecret(on: boolean): boolean {
+    const { selection } = s();
+    return store.editFloor(on ? 'Mark secret' : 'Unmark secret', (l) =>
+      updateCells(l, selection.cells, (c) => {
+        if (c.kind !== 'floor' || !!c.secret === on) return c;
+        if (on) return { ...c, secret: true };
+        const { secret: _s, ...rest } = c;
+        return rest;
+      }),
+    );
+  },
+  /** Make the selected floors hurt (slime, acid, lava), or stop them (null). `texture`: also give them the matching floor texture. */
+  setSelectionHazard(kind: HazardKind | null, texture = true): boolean {
+    const { selection } = s();
+    const tex = kind ? HAZARDS.find((h) => h.id === kind)?.texture : undefined;
+    return store.editFloor(kind ? 'Make floor hurt' : 'Floor stops hurting', (l) =>
+      updateCells(l, selection.cells, (c) => {
+        if (c.kind !== 'floor') return c;
+        if (!kind) {
+          if (!c.hazard) return c;
+          const { hazard: _h, ...rest } = c;
+          return rest;
+        }
+        const next = { ...c, hazard: kind };
+        if (texture && tex && c.floor !== OPEN) next.floor = tex;
+        return next;
+      }),
+    );
+  },
+  /** Give the selected floor cells a light effect (flicker, pulse, strobe, firelight), or none (null). */
+  setSelectionLightFx(fx: LightFx | null): boolean {
+    const { selection } = s();
+    return store.editFloor(fx ? 'Light effect' : 'No light effect', (l) =>
+      updateCells(l, selection.cells, (c) => {
+        if (c.kind !== 'floor' || (c.lightFx ?? null) === fx) return c;
+        if (fx) return { ...c, lightFx: fx };
+        const { lightFx: _f, ...rest } = c;
+        return rest;
+      }),
+    );
   },
   setSelectionDoor(door: { key: KeyColor | null; texture: string; remote?: boolean } | null): boolean {
     const { selection } = s();

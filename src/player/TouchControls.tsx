@@ -8,7 +8,7 @@
  * TouchLayoutEditor lets the creator (Game settings) or the player (options)
  * move the controls by dragging them and change the other settings.
  */
-import { ArrowUpFromLine, Crosshair, Hand, Pause, RefreshCw, Repeat, RotateCcw } from 'lucide-react';
+import { ArrowUpFromLine, Crosshair, Hand, Map as MapIcon, Pause, RefreshCw, Repeat, RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { WEAPON_IDS } from '../project/things';
 import { DEFAULT_TOUCH_POSITIONS, defaultTouchLayout, stickInput, touchPosition, type TouchButton, type TouchLayout } from '../project/touch';
@@ -36,6 +36,14 @@ function place(layout: TouchLayout, b: TouchButton): CSSProperties {
   return { left: `${p.x * 100}%`, top: `${p.y * 100}%`, width: s, height: s, marginLeft: -s / 2, marginTop: -s / 2 };
 }
 
+/** The map button: beside the pause button, on the side towards the middle of the screen. */
+function besidePause(layout: TouchLayout): CSSProperties {
+  const p = touchPosition(layout, 'pause');
+  const s = BASE.pause * layout.size;
+  const gap = (p.x > 0.5 ? -1 : 1) * s * 1.25;
+  return { left: `calc(${p.x * 100}% + ${gap}px)`, top: `${p.y * 100}%`, width: s, height: s, marginLeft: -s / 2, marginTop: -s / 2 };
+}
+
 const ICON: Record<Exclude<TouchButton, 'stick' | 'weapons'>, (size: number) => ReactNode> = {
   fire: (s) => <Crosshair size={s * 0.36} />,
   jump: (s) => <ArrowUpFromLine size={s * 0.38} />,
@@ -52,6 +60,7 @@ export function TouchControls({
   owned,
   weapon,
   onPause,
+  onMap,
 }: {
   game: React.RefObject<Game | null>;
   layout: TouchLayout;
@@ -59,6 +68,8 @@ export function TouchControls({
   owned: readonly WeaponId[];
   weapon: WeaponId;
   onPause: () => void;
+  /** Open or close the automap: its button sits next to the pause button, wherever that is. */
+  onMap?: () => void;
 }) {
   const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
   const [firing, setFiring] = useState(false);
@@ -192,6 +203,20 @@ export function TouchControls({
       >
         {ICON.pause(BASE.pause * layout.size)}
       </button>
+      {onMap && (
+        <button
+          className="touch-btn pause"
+          style={besidePause(layout)}
+          aria-label="Map"
+          data-testid="play-map-btn"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            onMap();
+          }}
+        >
+          <MapIcon size={BASE.pause * layout.size * 0.42} />
+        </button>
+      )}
       <WeaponRow layout={layout} owned={owned} weapon={weapon} onPick={(w) => game.current?.selectWeapon(w)} />
     </div>
   );

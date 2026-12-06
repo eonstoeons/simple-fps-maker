@@ -2,10 +2,11 @@
  * The Properties panel for a selected object: the player start, weapons and
  * pickups, enemies, switches and buttons, the level exit and decorations.
  */
-import { Link2, Settings2, Trash2, Unlink, X } from 'lucide-react';
+import { Crosshair, Link2, Settings2, Trash2, Unlink, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { DIFFICULTIES, LIMITS } from '../../project/rules';
 import { isEnemy, isStoryThing, isWallThing, thingInfo } from '../../project/things';
+import { powerOfThing } from '../../project/powers';
 import { StoryThingProps } from './StoryThingProps';
 import type { EnemySettings, Thing } from '../../project/types';
 import { wallSides } from '../../project/ops';
@@ -33,6 +34,9 @@ export function ThingBody({ thing }: { thing: Thing }) {
   if (isWallThing(thing.type)) return <SwitchProps thing={thing} />;
   if (thing.type === 'exit') return <ExitProps thing={thing} />;
   if (thing.type === 'decoration') return <DecorationProps thing={thing} />;
+  if (thing.type === 'teleporter') return <TeleporterProps thing={thing} />;
+  if (thing.type === 'teleport_dest') return <DestProps thing={thing} />;
+  if (thing.type === 'barrel') return <BarrelProps thing={thing} />;
   return <PickupProps thing={thing} />;
 }
 
@@ -179,6 +183,7 @@ function PickupProps({ thing }: { thing: Thing }) {
           </p>
         )}
         {info.key && <p className="panel-note">Doors that need the {info.key} key open once the player has it. Set a door's key in its cell properties.</p>}
+        {powerOfThing(thing.type) && <PowerNote thing={thing} />}
       </section>
       {!info.key && (
         <section className="prop-section">
@@ -266,6 +271,7 @@ function EnemyProps({ thing }: { thing: Thing }) {
         </div>
         <Position thing={thing} />
         <Compass thing={thing} hint="Which way it looks while it waits. It notices the player in front of it, and anyone shooting nearby." />
+        <BossFields thing={thing} />
         <Field plain label="Ambush" hint="Waits silently until it sees the player: gunfire does not wake it.">
           <Toggle
             checked={thing.props.ambush === true}
@@ -317,6 +323,213 @@ function EnemyProps({ thing }: { thing: Thing }) {
   );
 }
 
+/** A boss shows a health bar at the top of the screen while it fights. */
+function BossFields({ thing }: { thing: Thing }) {
+  const always = thing.type === 'enemy_boss';
+  const on = always || thing.props.boss === true;
+  const name = typeof thing.props.name === 'string' ? thing.props.name : '';
+  const [text, setText] = useState(name);
+  useEffect(() => setText(name), [name]);
+  const commit = () => {
+    const v = text.trim().slice(0, 40);
+    if (v !== name) commands.setThingProps(thing.id, { name: v || undefined }, v ? 'Name boss' : 'Clear boss name');
+  };
+  return (
+    <>
+      <Field plain label="Boss" hint="A boss shows a health bar with its name at the top of the screen while it fights. The Warlord is always a boss.">
+        <Toggle
+          checked={on}
+          onChange={(v) => !always && commands.setThingProps(thing.id, { boss: v ? true : undefined }, v ? 'Make it a boss' : 'Not a boss')}
+          label={always ? 'Always' : on ? 'Yes' : 'No'}
+          testId="prop-enemy-boss"
+        />
+      </Field>
+      {on && (
+        <Field label="Boss name" hint="Shown above its health bar. Empty: its usual name.">
+          <input
+            className="text-input"
+            value={text}
+            placeholder={thingInfo(thing.type).name.replace(/ \(boss\)$/, '')}
+            maxLength={40}
+            data-testid="prop-enemy-name"
+            onChange={(e) => setText(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+          />
+        </Field>
+      )}
+    </>
+  );
+}
+
+/** What a power-up does with this game's settings. */
+function PowerNote({ thing }: { thing: Thing }) {
+  const p = powerOfThing(thing.type)!;
+  const cur = useEditor((s) => s.project?.settings.powerups[p.id]);
+  if (!cur) return null;
+  const parts = p.fields.map(
+    (f) => `${f.label} ${f.key === 'seconds' && cur.seconds === 0 ? 'the whole map' : `${cur[f.key]}${f.unit === 's' ? ' s' : ` ${f.unit}`}`}`,
+  );
+  return (
+    <p className="panel-note" data-testid="prop-power-note">
+      {parts.length ? `${parts.join(' · ')}. ` : ''}
+      <button className="link-btn" onClick={() => store.openDialog({ kind: 'game-settings', tab: 'powerups' })}>
+        Change in Game settings → Power-ups
+      </button>
+    </p>
+  );
+}
+
+/** Every teleport destination on this map, with the floor it is on. */
+function useDestinations(): { id: string; label: string; floorId: string; x: number; y: number }[] {
+  const project = useEditor((s) => s.project);
+  const levelId = useEditor((s) => s.levelId);
+  const map = project?.levels.find((l) => l.id === levelId);
+  if (!map) return [];
+  const multi = map.floors.length > 1;
+  const out: { id: string; label: string; floorId: string; x: number; y: number }[] = [];
+  let n = 0;
+  for (const f of map.floors)
+    for (const t of f.things)
+      if (t.type === 'teleport_dest') {
+        n++;
+        const name = typeof t.props.name === 'string' && t.props.name ? t.props.name : `Destination ${n}`;
+        out.push({ id: t.id, label: `${name} (${Math.floor(t.x)}, ${Math.floor(t.y)}${multi ? `, ${f.name}` : ''})`, floorId: f.id, x: t.x, y: t.y });
+      }
+  return out;
+}
+
+function showOnMap(d: { floorId: string; x: number; y: number; id: string }) {
+  store.switchFloor(d.floorId);
+  store.setSelection({ things: [d.id] });
+  store.centerOn(Math.floor(d.x), Math.floor(d.y));
+}
+
+function TeleporterProps({ thing }: { thing: Thing }) {
+  const dests = useDestinations();
+  const to = typeof thing.props.to === 'string' ? thing.props.to : '';
+  const dest = dests.find((d) => d.id === to);
+  return (
+    <div className="prop-sections">
+      <section className="prop-section">
+        <div className="pickup-head">
+          <span className="thing-card-pic">
+            <SpriteThumb id="floor_teleport" size={64} />
+          </span>
+          <p className="prop-summary">Step on the pad to be sent to its destination. It works again once the player steps off.</p>
+        </div>
+        <Position thing={thing} />
+        <Field
+          label="Sends to"
+          stacked
+          hint="A Teleport destination on this map (any floor). Place one from the library, Objects. The player faces the way the destination faces."
+        >
+          {dests.length ? (
+            <select
+              className="select"
+              value={dest ? to : ''}
+              data-testid="prop-teleport-to"
+              onChange={(e) => commands.setThingProps(thing.id, { to: e.target.value || undefined }, 'Change teleporter destination')}
+            >
+              <option value="">Nowhere yet</option>
+              {dests.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="panel-note warn" data-testid="prop-teleport-none">
+              No destination on this map yet. Place a Teleport destination (library, Objects), then pick it here.
+            </span>
+          )}
+        </Field>
+        {dest && (
+          <button className="mini-btn" onClick={() => showOnMap(dest)}>
+            <Crosshair size={13} /> Show the destination
+          </button>
+        )}
+      </section>
+      <section className="prop-section">
+        <AppearsOn thing={thing} />
+        <HiddenToggle thing={thing} />
+      </section>
+      <DeleteButton thing={thing} />
+    </div>
+  );
+}
+
+function DestProps({ thing }: { thing: Thing }) {
+  const project = useEditor((s) => s.project);
+  const levelId = useEditor((s) => s.levelId);
+  const map = project?.levels.find((l) => l.id === levelId);
+  const from = map ? map.floors.flatMap((f) => f.things.filter((t) => t.type === 'teleporter' && t.props.to === thing.id).map((t) => ({ t, f }))) : [];
+  const name = typeof thing.props.name === 'string' ? thing.props.name : '';
+  const [text, setText] = useState(name);
+  useEffect(() => setText(name), [name]);
+  return (
+    <div className="prop-sections">
+      <section className="prop-section">
+        <p className="prop-summary">Where a teleporter sends the player. Players do not see it.</p>
+        <Position thing={thing} />
+        <Field label="Name" hint="So you can tell destinations apart in a teleporter's list.">
+          <input
+            className="text-input"
+            value={text}
+            maxLength={40}
+            data-testid="prop-dest-name"
+            onChange={(e) => setText(e.target.value)}
+            onBlur={() => text.trim() !== name && commands.setThingProps(thing.id, { name: text.trim() || undefined }, 'Name destination')}
+            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+          />
+        </Field>
+        <Compass thing={thing} hint="Which way the player faces on arrival." />
+        <Field label="Teleporters" hint="The teleporters that send players here.">
+          <span className="prop-readout" data-testid="prop-dest-from">
+            {from.length ? `${from.length} lead${from.length === 1 ? 's' : ''} here` : 'None yet: select a teleporter and pick this'}
+          </span>
+        </Field>
+        {from.map(({ t, f }) => (
+          <button key={t.id} className="mini-btn" onClick={() => showOnMap({ floorId: f.id, x: t.x, y: t.y, id: t.id })}>
+            <Crosshair size={13} /> Teleporter at {Math.floor(t.x)}, {Math.floor(t.y)}
+          </button>
+        ))}
+      </section>
+      <DeleteButton thing={thing} />
+    </div>
+  );
+}
+
+function BarrelProps({ thing }: { thing: Thing }) {
+  const b = useEditor((s) => s.project?.settings.barrels);
+  return (
+    <div className="prop-sections">
+      <section className="prop-section">
+        <div className="pickup-head">
+          <span className="thing-card-pic">
+            <SpriteThumb id="barrel" size={64} />
+          </span>
+          <p className="prop-summary">Shoot it and it explodes, hurting everyone nearby and setting off other barrels. Solid: nobody walks through it.</p>
+        </div>
+        <Position thing={thing} />
+        {b && (
+          <p className="panel-note">
+            Health {b.health} · blast {b.damage} damage, {b.radius} cells.{' '}
+            <button className="link-btn" onClick={() => store.openDialog({ kind: 'game-settings', tab: 'powerups' })}>
+              Change in Game settings → Power-ups
+            </button>
+          </p>
+        )}
+      </section>
+      <section className="prop-section">
+        <AppearsOn thing={thing} />
+        <HiddenToggle thing={thing} />
+      </section>
+      <DeleteButton thing={thing} />
+    </div>
+  );
+}
+
 const SIDE_LABEL: Record<number, string> = { 270: 'North', 0: 'East', 90: 'South', 180: 'West' };
 
 function SwitchProps({ thing }: { thing: Thing }) {
@@ -355,7 +568,10 @@ function SwitchProps({ thing }: { thing: Thing }) {
       </section>
       <section className="prop-section">
         <h3>What it does</h3>
-        <Field label="Doors" hint="The doors this works. They must be on this floor.">
+        <Field
+          label="Doors and lifts"
+          hint="The doors and lifts this works. They must be on this floor. A lift goes to its other end; a switch that is on keeps it there."
+        >
           <span className="prop-readout" data-testid="prop-switch-links">
             {links.length} linked
           </span>
@@ -365,16 +581,16 @@ function SwitchProps({ thing }: { thing: Thing }) {
           data-testid="prop-switch-pick"
           onClick={() => store.setLinking(linking === thing.id ? null : thing.id)}
         >
-          <Link2 size={14} /> {linking === thing.id ? 'Done picking doors' : 'Pick doors on the map'}
+          <Link2 size={14} /> {linking === thing.id ? 'Done picking' : 'Pick doors and lifts on the map'}
         </button>
         {links.length > 0 && (
           <ul className="link-list">
             {links.map((l) => (
               <li key={`${l.x},${l.y}`}>
                 <button className="link-btn" onClick={() => store.centerOn(l.x, l.y)}>
-                  Door at {l.x}, {l.y}
+                  {floor?.cells[l.y * floor.width + l.x]?.lift ? 'Lift' : 'Door'} at {l.x}, {l.y}
                 </button>
-                <button className="icon-btn" aria-label="Unlink" data-tip="Unlink this door" onClick={() => commands.toggleLink(thing.id, l)}>
+                <button className="icon-btn" aria-label="Unlink" data-tip="Unlink it" onClick={() => commands.toggleLink(thing.id, l)}>
                   <Unlink size={13} />
                 </button>
               </li>

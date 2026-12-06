@@ -82,9 +82,18 @@ export async function loadEnemyImages(ids: Iterable<EnemyId>): Promise<GameImage
       const sheet = ENEMY_SHEETS[id];
       const img = await loadImage(enemySheetUrl(sheet.file));
       if (!img) return;
-      sheet.frames.forEach((name, i) =>
-        out.push({ id: `enemy/${id}/${name}`, source: img, rect: [(i % sheet.cols) * TEX_SIZE, Math.floor(i / sheet.cols) * TEX_SIZE, TEX_SIZE, TEX_SIZE] }),
-      );
+      const n = sheet.tiles ?? 1;
+      const cell = TEX_SIZE * n;
+      sheet.frames.forEach((name, i) => {
+        const x0 = (i % sheet.cols) * cell;
+        const y0 = Math.floor(i / sheet.cols) * cell;
+        if (n === 1) out.push({ id: `enemy/${id}/${name}`, source: img, rect: [x0, y0, TEX_SIZE, TEX_SIZE] });
+        // A big enemy: each frame is cut into n x n textures, "enemy/boss/idle_r0#col,row".
+        else
+          for (let r = 0; r < n; r++)
+            for (let c = 0; c < n; c++)
+              out.push({ id: `enemy/${id}/${name}#${c},${r}`, source: img, rect: [x0 + c * TEX_SIZE, y0 + r * TEX_SIZE, TEX_SIZE, TEX_SIZE] });
+      });
     }),
   );
   return out;
@@ -94,7 +103,6 @@ export async function loadEnemyImages(ids: Iterable<EnemyId>): Promise<GameImage
 export async function loadWeaponImages(): Promise<GameImage[]> {
   const jobs: Promise<GameImage | null>[] = [];
   for (const [weapon, frames] of Object.entries(WEAPON_FRAMES))
-    for (const [frame, f] of Object.entries(frames))
-      jobs.push(loadImage(f.url).then((img) => (img ? { id: `${weapon}/${frame}`, source: img } : null)));
+    for (const [frame, f] of Object.entries(frames)) jobs.push(loadImage(f.url).then((img) => (img ? { id: `${weapon}/${frame}`, source: img } : null)));
   return (await Promise.all(jobs)).filter((x): x is GameImage => x !== null);
 }

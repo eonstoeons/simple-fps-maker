@@ -79,6 +79,33 @@ export interface Door {
   remote?: boolean;
 }
 
+/** Floors that hurt whoever stands on them. How much is set in Game settings. */
+export type HazardKind = 'slime' | 'acid' | 'lava';
+export const HAZARD_KINDS: readonly HazardKind[] = ['slime', 'acid', 'lava'];
+
+/** Lights that change by themselves. */
+export type LightFx = 'flicker' | 'pulse' | 'strobe' | 'fire';
+export const LIGHT_FX: readonly LightFx[] = ['flicker', 'pulse', 'strobe', 'fire'];
+
+/**
+ * A lift (or elevator): a floor that moves between its own floorHeight, where
+ * it rests, and `to`. Neighbouring lift cells with the same heights move as
+ * one platform. The player starts it with Use (standing on it or in front of
+ * it), by stepping on it when `touch` is on, or with a linked switch or button.
+ */
+export interface Lift {
+  /** The other end of its travel, in height steps (lower for a lift, higher for an elevator). */
+  to: number;
+  /** Seconds it waits there before it goes back. */
+  wait: number;
+  /** Height steps per second. */
+  speed: number;
+  /** Also starts when someone steps onto it. */
+  touch?: boolean;
+}
+
+export const LIFT_DEFAULTS: Lift = { to: 0, wait: 3, speed: 16 };
+
 export interface Cell {
   kind: CellKind;
   /**
@@ -101,10 +128,18 @@ export interface Cell {
    * seen and shot through but not walked through. Its wall texture is the frame.
    */
   window?: boolean;
+  /** A moving floor (floor cells only). */
+  lift?: Lift;
+  /** A secret area: finding it is counted on the score screen. Joined secret cells count as one. */
+  secret?: boolean;
+  /** The floor hurts (floor cells only). */
+  hazard?: HazardKind;
+  /** The cell's light flickers, pulses, strobes or burns like fire. */
+  lightFx?: LightFx;
 }
 
 export type WeaponId = 'knife' | 'pistol' | 'shotgun' | 'rifle' | 'minigun' | 'rocket';
-export type EnemyId = 'soldier' | 'zombie' | 'demon' | 'skitter';
+export type EnemyId = 'soldier' | 'zombie' | 'demon' | 'skitter' | 'boss';
 export type AmmoType = 'bullets' | 'shells' | 'rockets';
 
 export type ThingType =
@@ -127,6 +162,11 @@ export type ThingType =
   | 'enemy_zombie'
   | 'enemy_demon'
   | 'enemy_skitter'
+  | 'enemy_boss'
+  | 'barrel'
+  | 'teleporter'
+  | 'teleport_dest'
+  | `power_${PowerId}`
   | 'switch'
   | 'button'
   | 'exit'
@@ -144,6 +184,8 @@ export type ThingType =
  * - enemies: health, damage, speed, aggression, sight (numbers; absent = the game's
  *   setting for that enemy) and ambush (waits until it sees the player)
  * - switch, button: exit (true = ends the map instead of working doors)
+ * - enemies: boss (shows a health bar with its name), name (the bar's name)
+ * - teleporter: to (id of a teleport_dest thing on any floor of the map)
  * - decoration: art (id of a pixel-art sprite), size (map units), solid
  * - hidden (boolean): not there until an event shows it (enemies appear with a flash)
  * - sign, sign_post: template, text, fg, bg, border, font, icon, size, image (see story.ts signStyle)
@@ -159,8 +201,32 @@ export interface Thing {
   /** Facing in degrees: 0 = east, 90 = south, 180 = west, 270 = north. On a switch, the wall it is on. */
   angle: number;
   props: Record<string, string | number | boolean>;
-  /** Switches and buttons: the door cells they work, on the same floor. */
+  /** Switches and buttons: the door and lift cells they work, on the same floor. */
   links?: CellPos[];
+}
+
+/**
+ * Power-ups. Each one's numbers are set in Game settings (PowerSettings):
+ * what `seconds`, `amount` and `max` mean is listed in POWERS (powers.ts).
+ */
+export type PowerId = 'invuln' | 'berserk' | 'damage' | 'speed' | 'suit' | 'invis' | 'goggles' | 'map' | 'mega' | 'backpack' | 'health_bonus' | 'armor_bonus';
+
+export interface PowerSettings {
+  /** How long it lasts (0 = until the end of the map), where it lasts. */
+  seconds: number;
+  /** Its strength: a multiplier, a share, or how much it gives. */
+  amount: number;
+  /** The most it can take health or armor up to, where it gives them. */
+  max: number;
+}
+
+/** Exploding barrels. */
+export interface BarrelSettings {
+  health: number;
+  /** Damage at the centre of the blast. */
+  damage: number;
+  /** How far the blast reaches, in map cells. */
+  radius: number;
 }
 
 /** Atmosphere settings, used by the game runtime. */
@@ -325,6 +391,11 @@ export interface GameSettings {
   sounds: Partial<Record<SoundId, string>>;
   /** The creator's own pictures or sprite sheets for enemies, weapons and objects (sprite asset ids). */
   looks: Partial<Record<LookId, string>>;
+  /** Power-ups: how long each lasts and how strong it is. */
+  powerups: Record<PowerId, PowerSettings>;
+  /** Damage per second from each kind of floor that hurts. */
+  hazards: Record<HazardKind, number>;
+  barrels: BarrelSettings;
   /** On-screen controls for players on phones and tablets. */
   touch: TouchSettings;
   /** What the last export used (what to play, version, app id, icon…). */
@@ -332,7 +403,7 @@ export interface GameSettings {
 }
 
 /** The parts of the game settings edited in the Game settings window. */
-export type GameRules = Pick<GameSettings, 'difficulty' | 'weapons' | 'enemies' | 'player' | 'sounds' | 'looks'>;
+export type GameRules = Pick<GameSettings, 'difficulty' | 'weapons' | 'enemies' | 'player' | 'sounds' | 'looks' | 'powerups' | 'hazards' | 'barrels'>;
 
 export interface Project {
   format: typeof PROJECT_FORMAT;

@@ -5,7 +5,7 @@ from Doom, Wolfenstein, RAYOFDOOM or any other commercial game is used.
 
 ## Textures (src/assets/builtin/textures/)
 
-All 65 textures are **original**. They were made for this project by the script
+All 68 textures are **original**. They were made for this project by the script
 `tools/art/textures.py`, which draws them from code: noise, shapes and colour
 palettes, with no source images. Running `npm run art` regenerates them exactly (the
 script is seeded). Like everything in this repository, they are released under the MIT
@@ -75,6 +75,9 @@ posters, signs and graffiti have no writing and copy no real logo or artwork.
 | floor_snow | Snow |
 | floor_ice | Ice |
 | floor_scifi | Sci-Fi Floor |
+| floor_lava | Lava |
+| floor_acid | Acid |
+| floor_slime | Slime |
 | ceil_tiles | Ceiling Tiles |
 | ceil_beams | Wood Beams |
 | ceil_pipes | Pipe Ceiling |
@@ -107,12 +110,17 @@ under the MIT License and can be used in exported games.
 | `sprites/wall_switch_on/off.png`, `wall_button_on/off.png` | the wall switch and the button |
 | `sprites/floor_exit.png` | the level exit pad |
 | `sprites/fx_fireball0-1.png`, `fx_blood0-2.png`, `fx_ichor0-2.png` | the demon's fireball, blood and the skitter's ichor (drawn from seeded noise) |
-| `sprites/enemy_*.png` | the library pictures of the four enemies |
+| `sprites/enemy_*.png` | the library pictures of the five enemies |
+| `sprites/power_*.png` | the twelve power-ups (0.7): invulnerability orb, berserk kit, damage crystal, speed boots, hazard suit helmet, shadow cloak orb, light goggles, computer map, mega health orb, backpack, health and armor bonuses |
+| `sprites/barrel.png` | the exploding barrel (0.7) |
+| `sprites/floor_teleport.png` | the teleporter pad (0.7, drawn as pixel art in code by `sprites.py`) |
 
 ## Enemies (src/assets/builtin/enemies/)
 
-The soldier, the zombie, the fire demon and the skitter (the project's own monster: a
-pale body on four long legs) are **original**. `tools/art/enemies.py` builds each one in
+The soldier, the zombie, the fire demon, the skitter (the project's own monster: a
+pale body on four long legs) and the Warlord (0.7: a big horned, armoured brute with a cannon arm and
+glowing exhaust stacks, drawn at twice the size and cut into 2 × 2 tiles in the game) are
+**original**. `tools/art/enemies.py` builds each one in
 code from simple shapes (boxes, cylinders, spheres, tapered limbs), poses them with our
 own walk, attack, pain and death keyframes, and renders them with Blender from five angles
 (front, three-quarter, side, three-quarter back, back). The other three angles are

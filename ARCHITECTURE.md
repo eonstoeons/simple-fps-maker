@@ -17,7 +17,7 @@ game.
 
 Why grids and not free-form sectors: a grid is far easier for beginners to draw on
 ("paint rooms like pixels"), on a phone as well as with a mouse, easy to validate, and easy
-for scripts and AI tools to edit (`createRoom(x, y, w, h)`). Per-cell heights give most
+for scripts and coding agents to edit (`createRoom(x, y, w, h)`). Per-cell heights give most
 of what sectors offer for this kind of game, and stacked floors give what a single grid
 cannot: one room directly above another.
 
@@ -44,7 +44,7 @@ src/
   editor/      Editor: state store, commands, tools, shortcuts, map canvas, panels.
     map/       Map drawing (render.ts), the interactive canvas (MapCanvas.tsx), texture cache.
     components/ React panels, dialogs, controls.
-  api/         window.sfm automation API (scripts, tests, future AI tools).
+  api/         window.sfm automation API (scripts, tests, coding agents; see docs/MAP_SCRIPTING.md).
   app/         App shell: home screen vs editor, global handlers.
   runtime/     The game: mesh building, WebGL renderer, player movement, doors, rain,
                weapons, pickups, sounds, signs, the event and cutscene runner
@@ -123,6 +123,10 @@ A **Cell** is:
 | `floorHeight`, `ceilingHeight` | Whole numbers in **height steps**, measured from the floor's elevation. 8 steps = one standard wall, as tall as a cell is wide |
 | `light` | 0 to 100 |
 | `door` | `null`, or `{ texture, key, remote? }`. A door is a block that rises into the ceiling when opened. `key` is `red`, `blue`, `yellow` or `null`; `remote: true` means only a switch or button opens it |
+| `lift?` | `{ to, wait, speed, touch? }` (0.7): the cell's floor is a lift. It rests at `floorHeight` and travels to `to`; joined lift cells with the same settings move as one |
+| `secret?` | `true`: a secret area (joined secret cells count as one secret) |
+| `hazard?` | `slime`, `acid` or `lava`: the floor hurts every second (damage in the game rules) |
+| `lightFx?` | `flicker`, `pulse`, `strobe` or `fire`: the light changes over time, in the shader |
 
 Rules the editor, validator and runtime all share:
 
@@ -141,10 +145,14 @@ The types are listed in `src/project/things.ts` (name, library tab, sprite, hint
 - `player_start`
 - `weapon_knife`, `weapon_pistol`, `weapon_shotgun`, `weapon_rifle`, `weapon_minigun`,
   `weapon_rocket`
-- `enemy_soldier`, `enemy_zombie`, `enemy_demon`, `enemy_skitter`
+- `enemy_soldier`, `enemy_zombie`, `enemy_demon`, `enemy_skitter`, `enemy_boss` (the
+  Warlord: 128-pixel frames cut into 2×2 tiles, rocket volleys)
 - `pickup_health`, `pickup_armor`, `ammo_bullets`, `ammo_shells`, `ammo_rockets`
 - `key_red`, `key_blue`, `key_yellow`
 - `switch`, `button` (wall things: they hang on the wall the `angle` points at), `exit`
+- `barrel` (explodes), `teleporter` (`props.to`: the id of a `teleport_dest`),
+  `teleport_dest` (where the player arrives, facing its `angle`)
+- Twelve power-ups, `power_invuln` … `power_armor_bonus` (`POWERS` in powers.ts)
 - `decoration` (a user's own sprite: `props.art`, `props.size`, `props.solid`)
 
 `placeThing` (ops.ts) puts one in the middle of an open floor cell, at most one object
@@ -153,8 +161,9 @@ from it. Loading drops types it does not know.
 
 Props used by the game: on every thing `easy`, `medium`, `hard`, `insane` (`false` leaves
 it out on that difficulty); on enemies `health`, `damage`, `speed`, `aggression`, `sight`
-(its own numbers, before difficulty) and `ambush`; on switches `exit`. A switch's
-`links` lists the door cells it works (`toggleLink`).
+(its own numbers, before difficulty), `ambush`, `boss` (a boss bar) and `name`; on
+switches `exit`. A switch's `links` lists the door and lift cells it works
+(`toggleLink`).
 
 ### Game rules (`src/project/rules.ts`)
 
@@ -165,7 +174,10 @@ starting health, starting ammunition, ammo from pickups, health from packs, and
 `playerChooses`. `weapons` holds damage, fire rate, magazine, reload, range and "start
 with it" for each weapon; `enemies` holds health, damage, speed, aggression and sight for
 each enemy; `player.startAmmo` the bullets, shells and rockets at the start.
-`normalizeRules` repairs anything out of range (`LIMITS`). `enemyStats` combines the
+0.7 adds `powerups` (seconds, amount and max for each power-up, with what each means
+in `POWERS`), `hazards` (damage per second for slime, acid and lava) and `barrels`
+(health, blast damage, blast radius). `normalizeRules` repairs anything out of range
+(`LIMITS`, `POWERS[].fields`, `HAZARD_LIMIT`, `BARREL_LIMITS`). `enemyStats` combines the
 game's numbers, a placed enemy's own numbers and the difficulty. `keptByCount` decides
 which things a smaller enemy or pickup share leaves out, from a hash of the thing's id,
 so the same ones go every time and a smaller share is a subset of a bigger one.
@@ -447,6 +459,32 @@ map; the game never changes the project.
 - **Difficulty:** the game starts on the chosen difficulty and applies `enemyStats`,
   `keptByCount`, `appearsOn`, damage to the player, starting health and ammunition, and
   pickup amounts. Changing it in the pause menu starts the map again.
+- **Classic features (0.7):**
+  - *Lifts* (`lifts.ts`): `collectLifts` groups joined lift cells with the same settings.
+    The space model gives a lift span both heights (`liftTop`) so walking checks and the
+    map checker know it joins the floor at both ends. The mover stands on the lift's
+    current height (`Mover.liftNow`); a lift carries the player, enemies, pickups and
+    barrels, and turns back if going up would squeeze someone. Its top and sides are drawn
+    each frame, not baked into the mesh.
+  - *Secrets*: joined secret cells form one secret, found when the player steps in.
+  - *Floors that hurt*: damage every second from the game rules, unless the hazard suit
+    is on. The floor texture can scroll (`FX_FLOW`).
+  - *Light effects*: every vertex carries an `fx` code (kind + phase), and the world
+    shader (`fxLight`, `uTime`) changes the light. Phases come from 4×4 blocks of cells,
+    so a room's lights move together. A vertex is 9 floats.
+  - *Barrels*: solid, hit by shots (with the same aim help as enemies), rockets and
+    fireballs, and set each other off after a short fuse. `blast()` is shared with
+    rockets.
+  - *Teleporters*: the player arrives on the destination facing its angle, and must step
+    off before the pad works again. Whoever stands there is crushed.
+  - *Power-ups*: a map of timers (`Infinity` until the map ends), with the numbers from
+    the game rules. The HUD shows timers and a tint.
+  - *Automap* (`player/Automap.tsx`): cells the player has seen (96 rays every 0.2 s),
+    or all of them after the computer map. Doors, lifts, exits and teleporters are
+    marked.
+  - *Quick save* (F5, F9): `snapshot()` and `restore()` copy the whole game state in
+    memory (enemies, doors, lifts, pickups, story progress), for the current map only.
+  - *Bosses*: any enemy with `boss: true`, and the Warlord, show a health bar.
 - **Next map:** `PlayView` plays the project's maps in list order. Health, armor, weapons
   and ammunition carry over; keys do not. Each game gets a fresh canvas, because stopping
   a game releases its WebGL context.
@@ -465,7 +503,9 @@ The playtest screen (`editor/components/PlayView.tsx`) adds the following:
 
 ## Automation API (`window.sfm`, `src/api/automation.ts`)
 
-Stable, documented operations for scripts, tests and (Phase 7) the AI assistant.
+Stable, documented operations for scripts, tests and coding agents. The full guide
+for building maps with it is [docs/MAP_SCRIPTING.md](docs/MAP_SCRIPTING.md);
+`tools/scripted-map.mjs` is a worked example (`npm run map:example`).
 Coordinates are cells, on the current floor. Every call goes through the same commands
 and undo history as the mouse, so anything a script does can be undone by the user.
 
@@ -508,6 +548,14 @@ and undo history as the mouse, so anything a script does can be undone by the us
   playing, and the Music switch). An enemy with a Look reports its own frame
   (`<assetId>#<n>`) as `frame`. `art()` lists sprite sheets and adjusted textures with
   their `sheet`, `adjust` and `scale`.
+- Version 5 (0.7): `setLift(cells, lift)`, `setSecret(cells, on)`,
+  `setHazard(cells, kind)`, `setLightEffect(cells, fx)`, `placeTeleporter(x, y, destX,
+  destY, opts)`, `linkSwitch(id, x, y)` (doors and lifts), `copyArea(rect | cells)`,
+  `pasteArea(x, y)`, `powerUps()`, `hazards()`, `setGameSettings` with `powerups`,
+  `hazards` and `barrels`, `backupFile()` and `importBackup(base64)` (a `.sfm` file as
+  base64), `play.quickSave()`, `play.quickLoad()`, `play.automap()`. `play.state()` adds
+  `lifts`, `barrels`, `teleporters`, `powers`, `secrets`, `hazard`, `maxAmmo` and
+  `mapRevealed`.
 
 Example (browser console):
 
@@ -542,7 +590,7 @@ carried to the next map.
 
 There is one format and one editor. The phone layout is a different arrangement of the
 same panels and commands (`compact`), and every edit, whether from a mouse, a finger, a
-script or the AI, goes through the same operations and undo history. A `.sfm` backup made
+script or a coding agent, goes through the same operations and undo history. A `.sfm` backup made
 on a phone opens on a computer and the other way round. Projects are stored in the
 browser on each device; moving them is done with backup files (later, optionally, a
 folder the user picks).
@@ -555,16 +603,34 @@ assets), because building needs the Android SDK and a JDK, which aren't installe
 them, the same project could be built on this PC. Signing is unchanged: a key made once and
 kept by the owner. See EXPORT_GUIDE.md, section E.
 
-### AI editing that cannot break a project (Phase 7)
+The owner asked for a ready-to-install `.apk` as well (2026-12-06). The plan: build a
+small "shell" APK once (a full-screen WebView that loads `assets/game.html`) and ship
+it inside Simple FPS Maker. An export then copies the shell, puts the game page and an
+app name and icon in, and signs it in the browser (APK signature scheme v2, with a key
+made in the browser and kept by the creator). No tools are needed on the creator's
+computer. Building the shell itself needs a JDK and the Android SDK once; how to get
+them (on this PC, or on GitHub's build machines) is waiting for the owner's decision.
 
-The AI will never edit project JSON directly. It gets a description of what is selected
-(map, floor, cells, object), proposes a list of **structured operations** from the same
-set as `window.sfm` (create room, paint, place door…), and the editor:
+### Online play with a share code (later)
 
-1. runs them on a copy and shows the result as a preview, the same way tool previews work;
-2. runs the validator on the preview and shows any new problems;
-3. applies them as **one undo step** when the user accepts;
-4. asks before anything destructive (deleting maps or floors, erasing many cells).
+Planned by the owner for a later round, not built. Two players join with codes they
+copy and paste to each other (in a message, for example), with no game server and no
+account. Ideas so far:
 
-Operations are checked like user input (sizes, IDs, texture names), so a wrong answer
-from the AI can at worst produce a change the user rejects or undoes.
+- **Connection:** WebRTC data channels. The "lobby code" is the host's connection offer,
+  packed and shortened; the guest pastes it and sends back an answer code. That replaces
+  a signalling server. On the same Wi-Fi this needs nothing else. Across the internet,
+  each browser normally asks a public STUN server for its own address (a one-off lookup;
+  no game data goes through it). Some networks block direct connections, and those
+  would need a relay (TURN) server; that limit will be stated plainly in the game.
+- **Same map, different copies:** the host's map is the one played. Each side sends a
+  fingerprint of its map; if they differ (different versions of the same map), the host
+  sends its map in the connection, so a guest only needs the game, not the same version.
+- **What is sent:** player positions and actions from each side; the host runs the
+  enemies, doors and lifts and sends their state.
+
+### AI editing (dropped)
+
+The owner dropped the built-in AI tool on 2026-12-06. `window.sfm` stays: scripts and
+outside coding agents use it to build maps (docs/MAP_SCRIPTING.md).
+

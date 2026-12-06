@@ -30,16 +30,40 @@ layout(location=1) in vec2 aUV;
 layout(location=2) in float aLayer;
 layout(location=3) in float aLight;
 layout(location=4) in float aOutdoor;
+layout(location=5) in float aFx;
 uniform mat4 uViewProj;
+uniform float uTime;
 out vec2 vUV;
 flat out float vLayer;
 out float vLight;
 out float vOutdoor;
 out vec3 vWorld;
+float hash(float n) { return fract(sin(n) * 43758.5453); }
+// Light effects (mesh.ts lightFxCode): 1 flicker, 2 pulse, 3 strobe, 4 fire, 5 glow; +8 flowing liquid; phase = floor(fx / 16).
+float fxLight(float kind, float phase, float t) {
+  if (kind < 0.5) return 1.0;
+  if (kind < 1.5) {
+    float k = floor(t * 9.0 + phase * 13.0);
+    return hash(k + phase) < 0.22 ? 0.3 : (hash(k * 1.7) < 0.1 ? 0.65 : 1.0);
+  }
+  if (kind < 2.5) return 0.62 + 0.38 * sin(t * 2.6 + phase * 6.2832);
+  if (kind < 3.5) return fract(t * 1.3 + phase) < 0.16 ? 1.15 : 0.28;
+  if (kind < 4.5) {
+    float k = floor(t * 14.0 + phase * 7.0);
+    return 0.78 + 0.22 * hash(k) + 0.08 * sin(t * 5.0 + phase);
+  }
+  return 0.9 + 0.1 * sin(t * 1.8 + phase * 6.2832);
+}
 void main() {
   vUV = aUV;
   vLayer = aLayer;
-  vLight = aLight;
+  float fx = aFx;
+  float phase = floor(fx / 16.0);
+  float low = fx - phase * 16.0;
+  float flow = low >= 7.5 ? 1.0 : 0.0;
+  float kind = low - flow * 8.0;
+  vLight = aLight * fxLight(kind, phase / 64.0, uTime);
+  if (flow > 0.5) vUV += vec2(uTime * 0.045, uTime * 0.025);
   vOutdoor = aOutdoor;
   vWorld = aPos;
   gl_Position = uViewProj * vec4(aPos, 1.0);
@@ -228,7 +252,7 @@ in vec2 vUV;
 out vec4 outColor;
 void main() { outColor = texture(uImage, vUV * uScale); }`;
 
-const WORLD_UNIFORMS = ['uViewProj', 'uTex', 'uEye', 'uFogColor', 'uFogDensity', 'uAmbient', 'uTint', 'uDither', 'uFlash', 'uSkyLight'] as const;
+const WORLD_UNIFORMS = ['uViewProj', 'uTex', 'uEye', 'uFogColor', 'uFogDensity', 'uAmbient', 'uTint', 'uDither', 'uFlash', 'uSkyLight', 'uTime'] as const;
 const SKY_UNIFORMS = [
   'uInvViewProj',
   'uTime',
@@ -400,6 +424,8 @@ export class Renderer {
     gl.vertexAttribPointer(3, 1, gl.FLOAT, false, stride, 24);
     gl.enableVertexAttribArray(4);
     gl.vertexAttribPointer(4, 1, gl.FLOAT, false, stride, 28);
+    gl.enableVertexAttribArray(5);
+    gl.vertexAttribPointer(5, 1, gl.FLOAT, false, stride, 32);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
     gl.bindVertexArray(null);
     return { vao, vbo, ibo, count: 0 };
@@ -497,11 +523,7 @@ export class Renderer {
     if (!this.texArray) return;
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texArray);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texParameteri(
-      gl.TEXTURE_2D_ARRAY,
-      gl.TEXTURE_MIN_FILTER,
-      this.preset === 'dos' ? gl.NEAREST : gl.NEAREST_MIPMAP_LINEAR,
-    );
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, this.preset === 'dos' ? gl.NEAREST : gl.NEAREST_MIPMAP_LINEAR);
   }
 
   /** Size of the off-screen picture for the current preset and canvas size. */
@@ -556,6 +578,7 @@ export class Renderer {
     gl.uniform1f(u.uDither, this.preset === 'dos' ? 1 : 0);
     gl.uniform1f(u.uFlash, f.flash ?? 0);
     gl.uniform3fv(u.uSkyLight ?? null, skyLook(env.sky, !!f.rain).light);
+    if (u.uTime) gl.uniform1f(u.uTime, f.time);
   }
 
   render(f: FrameInput): void {

@@ -2,7 +2,8 @@
 
 The master specification is version 3 ([docs/MASTER_SPEC.md](docs/MASTER_SPEC.md)), sent
 by the owner on 2026-12-05. It has twelve phases (section 28). This file says how each
-one will be built here. It changes only when the plan changes. Day-to-day status goes in
+one will be built here. On 2026-12-06 the owner dropped the AI tool (Phase 7), asked for
+classic shooter features in its place, and added online play as a later phase (13). It changes only when the plan changes. Day-to-day status goes in
 [PROGRESS.md](PROGRESS.md).
 
 The first plan (spec v1, seven phases) is kept in `docs/spec-history/`. Its Phase 1
@@ -25,12 +26,13 @@ was built before v3 arrived. That work carries over into the phases below.
 | 4 | Assets and importing | Done in 0.5.0: pixel art maker, pictures as pixel art, sounds and recording, music, sprite sheets, looks, adjusted textures, favourites and collections, copying between projects |
 | 5 | Gameplay | Done for review: six weapons, four enemies with AI, ammunition, health, armor, keys and locked doors, switches and buttons, level exit and next map, four difficulty levels, game settings without code |
 | 6 | Storytelling and events | Done for review (0.6.0): signs, documents, computers, artifacts, story sequences with narration and the device's voice, events, cutscenes, map openings and endings, journal |
-| 7 | AI point-and-click editing | Not started (the safe edit operations it needs exist: `window.sfm`) |
+| 7 | Classic features (replaces AI editing, dropped by the owner) | Done for review (0.7.0): lifts, secret areas, the automap, floors that hurt, exploding barrels, teleporters, copy and paste, twelve power-ups with settings, light effects, quick save, a boss. `window.sfm` version 5 and a guide so coding agents can build maps |
 | 8 | Episodes and campaigns | Done for review (0.6.0): episodes, campaigns, title screen, difficulty choice, title cards, what is kept, score screens, Continue |
 | 9 | Touchscreen game controls | Done for review (0.6.0): layout editor for the creator and the player, size, see-through, sensitivity, dead zone, left-handed, aim help, auto-fire, vibration. Needs testing on real phones |
-| 10 | Exports: HTML, Windows, macOS, Linux, Android | Done for review (0.6.0): HTML, Windows .exe, Mac app zip, Linux .sh, Android Studio project; import of every one. A ready-made APK needs the Android tools on this PC (owner's decision) |
+| 10 | Exports: HTML, Windows, macOS, Linux, Android | Done for review (0.6.0): HTML, Windows .exe, Mac app zip, Linux .sh, Android Studio project; import of every one. **APK export: planned, waiting for the owner's decision** on getting the Android build tools once (see Phase 10) |
 | 11 | Demonstration level | Not started |
 | 12 | Final Alpha checks | Not started |
+| 13 | Online play with a share code | Later, after the demo level and final checks |
 
 ## Phase 1: Foundation
 
@@ -111,12 +113,24 @@ Signs, journals, documents, artifacts, computer terminals, picture story sequenc
 optional narration, simple cutscenes, and an event system ("when the player does X,
 then Y"), all set up with forms rather than code.
 
-## Phase 7: AI point-and-click editing
+## Phase 7: Classic features (in place of AI editing)
 
-Select something on the map, describe the change, see a preview, accept or reject.
-The AI only uses the same structured operations as the editor (`window.sfm`), so every
-change shows in Undo, and anything destructive asks first. The editor works fully
-without AI. See ARCHITECTURE.md, "AI editing".
+The owner dropped the built-in AI tool on 2026-12-06 and asked for these instead,
+built in 0.7.0:
+
+1. Lifts (with switches, touch or E, wait time and speed).
+2. Secret areas, counted on the score screen.
+3. An in-game map (Tab), and a computer map power-up that shows it all.
+4. Floors that hurt: slime, acid, lava, with a hazard suit.
+5. Exploding barrels that set each other off.
+6. Teleporters with destinations, across floors.
+7. Copy and paste parts of a map (Ctrl+C, Ctrl+X, Ctrl+V).
+8. Twelve power-ups, each with its own settings in Game settings.
+9. Flickering, pulsing, strobing and fire light; quick save and load (F5, F9); a boss
+   enemy and boss bars for any enemy.
+
+`window.sfm` keeps growing so that scripts and outside coding agents (such as Codex)
+can build maps: see docs/MAP_SCRIPTING.md.
 
 ## Phase 8: Episodes and campaigns
 
@@ -140,6 +154,12 @@ project inside, and the desktop versions wrap that page with a small launcher (W
 an app bundle (macOS) or a self-extracting script (Linux). Android is an Android Studio
 project, because building an APK needs a JDK and the Android SDK.
 
+**APK export (asked for on 2026-12-06).** Plan: a small shell APK, built once and shipped
+inside the app; each export puts the game in it and signs it in the browser, so creators
+need no tools. Building the shell needs a JDK 17 and the Android SDK one time. Installing
+them on this PC was not done without the owner's go-ahead. The other way is GitHub's build
+machines, which have both already.
+
 ## Phase 11: Demonstration level
 
 An abandoned hospital built in this editor with this project's own art: several
@@ -148,6 +168,16 @@ difficulty, and an episode, all with this project's own art.
 
 ## Phase 12: Final Alpha checks
 
-Usability, bugs, speed, desktop and phone editing, touch gameplay, AI editing,
+Usability, bugs, speed, desktop and phone editing, touch gameplay, scripted map building,
 moving projects between devices, exports, documentation, a known-bugs list, and a
 check of every Alpha requirement.
+
+## Phase 13: Online play with a share code (later)
+
+Asked for by the owner on 2026-12-06, for after the demo level and the final checks.
+Two people play together by swapping codes (a lobby share code), with no Cloudflare
+and no game server. It should work when both have the same game, even with different
+versions of the same map: the host's map is used and sent to the guest when the two
+differ. Honest limits to check first: across the internet, browsers usually need a
+public address lookup (STUN), and some networks need a relay server. See
+ARCHITECTURE.md, "Online play with a share code".

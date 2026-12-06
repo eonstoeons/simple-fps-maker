@@ -10,22 +10,39 @@
  * column is solid beside it. Faces are split at floor-band boundaries, so
  * each storey's walls take the texture painted on that storey.
  */
-import {
-  NO_FLOOR,
-  SPAN_PIT,
-  SPAN_ROOF,
-  SPAN_SKY,
-  SPAN_UNDERSIDE,
-  bandAt,
-  type Space,
-} from '../project/space';
+import { NO_FLOOR, SPAN_PIT, SPAN_ROOF, SPAN_SKY, SPAN_UNDERSIDE, bandAt, type Space } from '../project/space';
 import { DEFAULT_TEXTURES } from '../project/defaults';
-import { FLOOR_SPACING, HEIGHT_STEPS_PER_WALL, OPEN, SKY, type Cell, type Level } from '../project/types';
+import { FLOOR_SPACING, HEIGHT_STEPS_PER_WALL, OPEN, SKY, type Cell, type Level, type LightFx } from '../project/types';
 
 /** World units per height step. */
 export const UNIT = 1 / HEIGHT_STEPS_PER_WALL;
-/** Floats per vertex: position (3), uv (2), texture layer, light, outdoor (1 = lit by the sky). */
-export const VERTEX_FLOATS = 8;
+/** Floats per vertex: position (3), uv (2), texture layer, light, outdoor (1 = lit by the sky), light effect (lightFxCode). */
+export const VERTEX_FLOATS = 9;
+
+const FX_KIND: Record<LightFx, number> = { flicker: 1, pulse: 2, strobe: 3, fire: 4 };
+/** Gentle glow, used by floors that hurt. */
+const FX_GLOW = 5;
+/** Added for a flowing liquid (the texture drifts). */
+const FX_FLOW = 8;
+
+/**
+ * The light effect value for a cell's surfaces: its kind, whether it flows,
+ * and a phase from its position so neighbouring lights do not blink together.
+ * Lights in one room share a phase when they are painted together (same x+y parity is fine).
+ */
+export function lightFxCode(cell: Cell | null, x: number, y: number, floorSurface = false): number {
+  if (!cell || cell.kind !== 'floor') return 0;
+  let kind = cell.lightFx ? FX_KIND[cell.lightFx] : 0;
+  let flow = 0;
+  if (floorSurface && cell.hazard) {
+    flow = FX_FLOW;
+    if (!kind) kind = FX_GLOW;
+  }
+  if (!kind && !flow) return 0;
+  // Flickering lights in one room should flicker together: phase from a coarse 4 x 4 block.
+  const phase = (((Math.floor(x / 4) * 7 + Math.floor(y / 4) * 13) % 64) + 64) % 64;
+  return kind + flow + phase * 16;
+}
 
 export type LayerOf = (textureId: string) => number;
 
@@ -51,7 +68,7 @@ export class MeshBuilder {
     this.indexCount = 0;
   }
   /** Four corners, each [x, y, z, u, v], in order around the quad. */
-  quad(c: readonly (readonly number[])[], layer: number, light: number, outdoor = 0): void {
+  quad(c: readonly (readonly number[])[], layer: number, light: number, outdoor = 0, fx = 0): void {
     if ((this.vertexCount + 4) * VERTEX_FLOATS > this.vertices.length || this.indexCount + 6 > this.indices.length) this.grow();
     const base = this.vertexCount;
     let o = base * VERTEX_FLOATS;
@@ -65,6 +82,7 @@ export class MeshBuilder {
       v[o++] = layer;
       v[o++] = light;
       v[o++] = outdoor;
+      v[o++] = fx;
     }
     this.vertexCount += 4;
     const ix = this.indices;
@@ -78,7 +96,7 @@ export class MeshBuilder {
     this.indexCount = k;
   }
   /** Horizontal quad over cell (x, z) at height h (world units). `scale`: cells per repeat of the texture. */
-  flat(x: number, z: number, h: number, layer: number, light: number, outdoor = 0, scale = 1): void {
+  flat(x: number, z: number, h: number, layer: number, light: number, outdoor = 0, scale = 1, fx = 0): void {
     const k = 1 / scale;
     this.quad(
       [
@@ -90,13 +108,14 @@ export class MeshBuilder {
       layer,
       light,
       outdoor,
+      fx,
     );
   }
   /**
    * Vertical face on the edge of cell (x, z) towards side (dx, dz), from
    * height y0 to y1 (world units), facing back into the cell.
    */
-  face(x: number, z: number, dx: number, dz: number, y0: number, y1: number, layer: number, light: number, outdoor = 0, scale = 1): void {
+  face(x: number, z: number, dx: number, dz: number, y0: number, y1: number, layer: number, light: number, outdoor = 0, scale = 1, fx = 0): void {
     const k = 1 / scale;
     // Edge endpoints, ordered so the texture reads left to right from inside the cell.
     let ax: number, az: number, bx: number, bz: number;
@@ -116,6 +135,7 @@ export class MeshBuilder {
       layer,
       light,
       outdoor,
+      fx,
     );
   }
 }
@@ -174,15 +194,21 @@ export function buildMapMesh(space: Space, layerOf: LayerOf, out = new MeshBuild
         const fCell = cellOf(level, space.floorOf[s], c);
         const roof = (flags & SPAN_ROOF) !== 0;
         const light = roof ? 0.85 : lightOf(fCell);
+        const fx = roof ? 0 : lightFxCode(fCell, x, z);
+        // A lift's floor moves: the game draws it (and its sides) each frame.
+        const lift = !Number.isNaN(space.liftTop[s]);
         // Open to the sky (or a rooftop): lit by the map's sky as well as the cell's own light.
         const outdoor = roof || !Number.isFinite(top) ? 1 : 0;
 
         // Floor surface.
-        if (!(flags & SPAN_PIT) && fCell) {
+        if (!(flags & SPAN_PIT) && fCell && !lift) {
           let tex: string;
           if (roof) tex = fCell.kind === 'floor' && fCell.ceiling !== SKY ? fCell.ceiling : fCell.wall;
           else tex = fCell.floor === OPEN ? fCell.wall : fCell.floor;
-          out.flat(x, z, bottom * UNIT, layerOf(tex), light, outdoor, scaleOf(tex));
+          // Lava glows in the dark; acid and slime a little.
+          const hazard = !roof && fCell.kind === 'floor' && fCell.hazard;
+          const lit = hazard ? Math.max(light, hazard === 'lava' ? 1.15 : 0.8) : light;
+          out.flat(x, z, bottom * UNIT, layerOf(tex), lit, outdoor, scaleOf(tex), roof ? 0 : lightFxCode(fCell, x, z, true));
         }
         // Ceiling surface.
         if (!(flags & SPAN_SKY) && Number.isFinite(top)) {
@@ -192,7 +218,7 @@ export function buildMapMesh(space: Space, layerOf: LayerOf, out = new MeshBuild
             if (flags & SPAN_UNDERSIDE) tex = cCell.kind === 'wall' ? cCell.wall : cCell.floor === OPEN ? cCell.wall : cCell.floor;
             else tex = cCell.ceiling;
           }
-          out.flat(x, z, top * UNIT, layerOf(tex), light, 0, scaleOf(tex));
+          out.flat(x, z, top * UNIT, layerOf(tex), light, 0, scaleOf(tex), fx);
         }
 
         // Walls towards each neighbour.
@@ -234,7 +260,7 @@ export function buildMapMesh(space: Space, layerOf: LayerOf, out = new MeshBuild
               if (n && n.kind !== 'empty') tex = n.wall;
               else if (mine.kind !== 'empty') tex = mine.wall;
               else if (fCell && fCell.kind !== 'empty') tex = fCell.wall;
-              out.face(x, z, dx, dz, a * UNIT, end2 * UNIT, layerOf(tex), light * shade, outdoor, scaleOf(tex));
+              out.face(x, z, dx, dz, a * UNIT, end2 * UNIT, layerOf(tex), light * shade, outdoor, scaleOf(tex), fx);
               a = end2;
             }
           }

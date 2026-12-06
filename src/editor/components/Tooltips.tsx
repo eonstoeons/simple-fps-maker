@@ -1,7 +1,7 @@
 /**
  * One tooltip layer for the whole app. Any element with a data-tip attribute
  * gets a styled tooltip after a short hover; data-key adds a shortcut badge
- * and data-tip-side="right" places it to the right instead of below.
+ * and data-tip-side="right" (or "left", "above") places it there instead of below.
  */
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -11,7 +11,7 @@ interface Tip {
   key?: string;
   left: number;
   top: number;
-  side: 'below' | 'right' | 'above';
+  side: 'below' | 'right' | 'left' | 'above';
 }
 
 export function TooltipLayer() {
@@ -40,8 +40,8 @@ export function TooltipLayer() {
           text: current.getAttribute('data-tip') ?? '',
           key: current.getAttribute('data-key') ?? undefined,
           side,
-          left: side === 'right' ? r.right + 8 : r.left + r.width / 2,
-          top: side === 'right' ? r.top + r.height / 2 : side === 'above' ? r.top - 8 : r.bottom + 8,
+          left: side === 'right' ? r.right + 8 : side === 'left' ? r.left - 8 : r.left + r.width / 2,
+          top: side === 'right' || side === 'left' ? r.top + r.height / 2 : side === 'above' ? r.top - 8 : r.bottom + 8,
         });
       }, 420);
     };

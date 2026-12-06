@@ -5,7 +5,7 @@ You draw rooms, corridors, stairs and doors on a grid, stack up to 64 floors, pa
 floors and ceilings, and press Play to walk around what you built. It works on a computer
 and on a phone.
 
-**Status: Alpha prototype, version 0.6.0** (editor, 64 floors, playtesting, four skies,
+**Status: Alpha prototype, version 0.6.1** (editor, 64 floors, playtesting, four skies,
 rain, phone layout, six weapons, four enemies, ammunition, keys and locked doors, switches,
 windows, level exit, four difficulty levels, a pixel art maker, 65 textures and 19 props, your own
 sounds, music, sprite sheets and adjusted textures; story sequences, notes, computers,
@@ -43,6 +43,7 @@ screen opens them again.
 
 | Do this | How |
 | --- | --- |
+| Move around the map | Drag the scroll bars along the bottom and right of the map, use the Grab tool (M), or hold Space and drag. The mouse wheel zooms |
 | Draw a room | Room tool (R), drag a rectangle |
 | Join two rooms | Corridor tool (H), drag from one room to the other; it cuts through walls |
 | Add stairs | Stairs tool (S), drag in the direction you want to climb. Choose "To floor above" to climb to the next floor |
@@ -98,7 +99,7 @@ Maps list, or the episode or campaign being played), keeping what the campaign s
 remembered. A creator can turn jumping off for the whole game (Properties → Game →
 Players can jump).
 
-**On a phone:** one finger draws with the current tool, two fingers zoom and move the
+**On a phone:** one finger draws with the current tool (with the Grab tool, it moves the map), two fingers zoom and move the
 map, and holding a finger down opens the menu. The library (left icons) and the
 properties (the button at the top right of the map) slide over the map. In the game, drag
 on the left half to walk and on the right half to look. Buttons on the right fire (hold

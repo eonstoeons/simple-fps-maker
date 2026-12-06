@@ -223,6 +223,8 @@ kbd {
 }
 
 .map-area {
+  /* The scroll bars' thickness: the map stops short of them. */
+  --sb: 16px;
   position: relative;
   flex: 1;
   min-height: 0;
@@ -230,8 +232,118 @@ kbd {
 
 .map-wrap {
   position: absolute;
-  inset: 0;
+  inset: 0 var(--sb) var(--sb) 0;
   overflow: hidden;
+}
+
+/* Scroll bars along the bottom and right of the map. */
+.map-scroll {
+  position: absolute;
+  display: flex;
+  background: var(--bg-1);
+  user-select: none;
+  touch-action: none;
+}
+.map-scroll-x {
+  left: 0;
+  right: var(--sb);
+  bottom: 0;
+  height: var(--sb);
+  border-top: 1px solid var(--line);
+}
+.map-scroll-y {
+  top: 0;
+  right: 0;
+  bottom: var(--sb);
+  width: var(--sb);
+  flex-direction: column;
+  border-left: 1px solid var(--line);
+}
+.map-scroll-corner {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: var(--sb);
+  height: var(--sb);
+  background: var(--bg-1);
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+}
+.ms-arrow {
+  flex: 0 0 var(--sb);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.ms-arrow:hover {
+  color: var(--text);
+  background: var(--bg-3);
+}
+.ms-arrow:active {
+  color: var(--accent);
+}
+.ms-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.ms-thumb {
+  position: absolute;
+  border-radius: 5px;
+  background: #3c434d;
+  border: 1px solid #4d5560;
+  cursor: grab;
+  transition: background 0.12s, border-color 0.12s;
+}
+.map-scroll-x .ms-thumb {
+  top: 3px;
+  bottom: 3px;
+}
+.map-scroll-y .ms-thumb {
+  left: 3px;
+  right: 3px;
+}
+/* Three grip lines in the middle of the handle. */
+.ms-thumb::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  opacity: 0.55;
+}
+.map-scroll-x .ms-thumb::after {
+  width: 9px;
+  height: 6px;
+  background: repeating-linear-gradient(90deg, var(--text-2) 0 1px, transparent 1px 4px);
+}
+.map-scroll-y .ms-thumb::after {
+  width: 6px;
+  height: 9px;
+  background: repeating-linear-gradient(180deg, var(--text-2) 0 1px, transparent 1px 4px);
+}
+.ms-thumb:hover,
+.ms-thumb.dragging {
+  background: var(--accent);
+  border-color: var(--accent-2);
+}
+.ms-thumb:hover::after,
+.ms-thumb.dragging::after {
+  opacity: 0.8;
+  filter: brightness(0);
+}
+.ms-thumb.dragging {
+  cursor: grabbing;
+}
+.map-scroll.all-in-view .ms-thumb {
+  opacity: 0.35;
+  cursor: default;
+  pointer-events: none;
 }
 
 .map-canvas {
@@ -1033,8 +1145,8 @@ kbd {
 
 .view-controls {
   position: absolute;
-  right: 12px;
-  bottom: 12px;
+  right: calc(var(--sb) + 10px);
+  bottom: calc(var(--sb) + 10px);
   display: flex;
   align-items: center;
   gap: 2px;
@@ -1437,6 +1549,9 @@ kbd {
 }
 .tooltip-right {
   transform: translateY(-50%);
+}
+.tooltip-left {
+  transform: translate(-100%, -50%);
 }
 @keyframes tip-in {
   from {
@@ -2661,9 +2776,12 @@ kbd {
 .editor.compact .fb-name {
   display: none;
 }
+.editor.compact .map-area {
+  --sb: 14px;
+}
 .editor.compact .view-controls {
-  right: 8px;
-  bottom: 8px;
+  right: calc(var(--sb) + 6px);
+  bottom: calc(var(--sb) + 6px);
 }
 .editor.compact .vc-btn {
   min-width: 38px;
@@ -2676,7 +2794,7 @@ kbd {
   flex-shrink: 0;
 }
 .editor.compact .view-controls {
-  max-width: calc(100% - 16px);
+  max-width: calc(100% - var(--sb) - 12px);
   overflow-x: auto;
   scrollbar-width: none;
 }

@@ -32,6 +32,7 @@ import { hoverStore } from '../hover';
 import { keyState } from '../keys';
 import { problemCells } from '../problems';
 import { store, useEditor } from '../store';
+import { MapScrollbars } from './MapScrollbars';
 import { drawMap, type Ghost } from './render';
 import { textureCache } from './textureCache';
 import { ContextMenu, type MenuItem } from '../components/ContextMenu';
@@ -127,7 +128,7 @@ export function MapCanvas() {
         linking: s.linking,
         highlight: s.highlight,
         ghost: dropGhost.current ?? pv.ghost ?? hoverGhost(),
-        hideHover: drag.current?.kind === 'pan',
+        hideHover: drag.current?.kind === 'pan' || s.tool === 'hand',
       });
     };
     const request = () => {
@@ -169,10 +170,7 @@ export function MapCanvas() {
     return () => canvas.removeEventListener('wheel', onWheel);
   }, []);
 
-  useEffect(() => {
-    const cursors: Record<string, string> = { select: 'default', pick: 'copy', start: 'crosshair' };
-    setCursor(cursors[tool] ?? 'crosshair');
-  }, [tool]);
+  useEffect(() => setCursor(toolCursor(tool)), [tool]);
 
   // ------------------------------------------------------------ helpers
   const toMap = (e: { clientX: number; clientY: number }) => {
@@ -318,7 +316,10 @@ export function MapCanvas() {
     const canvas = canvasRef.current!;
     canvas.focus();
     if (e.pointerType === 'touch' && touchDown(e)) return;
-    if (e.button === 1 || (e.button === 0 && keyState.space)) {
+    const s = store.getState();
+    // Move the view: the middle button or Space + drag at any time; the Grab tool
+    // unless a switch or a story window is waiting for a click on the map.
+    if (e.button === 1 || (e.button === 0 && (keyState.space || (s.tool === 'hand' && !s.linking && !s.picking)))) {
       const v = store.view;
       drag.current = { kind: 'pan', sx: e.clientX, sy: e.clientY, vx: v.x, vy: v.y };
       canvas.setPointerCapture(e.pointerId);
@@ -329,7 +330,6 @@ export function MapCanvas() {
     if (e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
     const { mx, my, cell } = toMap(e);
-    const s = store.getState();
     if (s.linking) {
       // Picking doors for a switch: a click links or unlinks the door there.
       commands.toggleLink(s.linking, cell);
@@ -481,7 +481,7 @@ export function MapCanvas() {
     if (!d) return;
     if (d.kind === 'pinch' || d.kind === 'idle') return;
     if (d.kind === 'pan') {
-      setCursor(store.getState().tool === 'select' ? 'default' : 'crosshair');
+      setCursor(toolCursor(store.getState().tool));
       return;
     }
     if (d.kind === 'paint' || d.kind === 'thing' || d.kind === 'start') {
@@ -590,29 +590,38 @@ export function MapCanvas() {
   };
 
   return (
-    <div className="map-wrap" ref={wrapRef}>
-      <canvas
-        ref={canvasRef}
-        className="map-canvas"
-        data-testid="map-canvas"
-        tabIndex={0}
-        style={{ cursor }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={(e) => finishDrag(e)}
-        onPointerCancel={() => finishDrag(null)}
-        onPointerLeave={() => !drag.current && hoverStore.set(null)}
-        onDoubleClick={onDoubleClick}
-        onContextMenu={onContextMenu}
-        onDragOver={onDragOver}
-        onDragLeave={onDragLeave}
-        onDrop={onDrop}
-      />
-      {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
-      <LinkBanner />
-      <PickBanner />
-    </div>
+    <>
+      <div className="map-wrap" ref={wrapRef}>
+        <canvas
+          ref={canvasRef}
+          id="map-canvas"
+          className="map-canvas"
+          data-testid="map-canvas"
+          tabIndex={0}
+          style={{ cursor }}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={(e) => finishDrag(e)}
+          onPointerCancel={() => finishDrag(null)}
+          onPointerLeave={() => !drag.current && hoverStore.set(null)}
+          onDoubleClick={onDoubleClick}
+          onContextMenu={onContextMenu}
+          onDragOver={onDragOver}
+          onDragLeave={onDragLeave}
+          onDrop={onDrop}
+        />
+        {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
+        <LinkBanner />
+        <PickBanner />
+      </div>
+      <MapScrollbars viewport={wrapRef} />
+    </>
   );
+}
+
+function toolCursor(tool: string): string {
+  const cursors: Record<string, string> = { select: 'default', hand: 'grab', pick: 'copy', start: 'crosshair' };
+  return cursors[tool] ?? 'crosshair';
 }
 
 /** Shown while picking the doors a switch or button works. */

@@ -112,6 +112,13 @@ test('manual pictures', async ({ page }) => {
   await shot(page, 'editor');
   await shot(page, 'toolbar', page.getByTestId('toolbar'));
   await shot(page, 'tools', page.getByTestId('tool-strip'));
+  // Moving around: the Grab tool and the scroll bars, zoomed in so there is more to scroll.
+  await page.keyboard.press('m');
+  await page.evaluate(() => window.sfm.setView({ zoom: 30, x: -120, y: 10 }));
+  await page.getByTestId('map-scroll-x-thumb').hover();
+  await shot(page, 'moving-around');
+  await page.mouse.move(5, 400);
+  await page.evaluate(() => window.sfm.setView({ zoom: 22, x: 40, y: 40 }));
   await page.keyboard.press('r');
   await shot(page, 'room-tool');
   await openTab(page, 'walls');

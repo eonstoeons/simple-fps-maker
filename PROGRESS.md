@@ -2,6 +2,37 @@
 
 Status of each phase against [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Newest first.
 
+## Scroll bars and a Grab tool for the map (0.6.1). Built, waiting for the owner's review
+
+Date: 2026-12-06. Version `0.6.1-alpha.prototype`.
+
+The owner asked for "a tool in the map builder box on the sides of the x and y axis to
+drag up and down to see different parts of the map and a grab tool to move the 'viewer'
+to different parts of the map".
+
+### What works
+
+- **Scroll bars** along the bottom and the right side of the map. Drag the handle to move
+  the view; click the bar beside the handle to move a screen at a time (hold to keep
+  going); the arrows at the ends nudge it; the mouse wheel over a bar scrolls along it.
+  The handle's size shows how much of the map is in view; when all of it is, the handle
+  fills the bar and is dimmed. They reach a quarter of a screen past the map's edges,
+  and always include wherever the view is.
+- **Grab tool (M)**, the hand under the Select arrow: drag the map to move around it.
+  It never changes the map or adds an undo step. On a phone it lets one finger move the
+  map. While a switch or a story window is waiting for a click on the map, clicks go to
+  that instead.
+- Space + drag, the middle mouse button and the arrow keys still work with any tool.
+- The manual has a new part, "Moving around the map", with a picture.
+
+### Tested
+
+- 146 unit tests (5 new, `editor/map/scroll.test.ts`).
+- 48 browser tests (1 new in `editor.spec.ts`): the Grab tool drags the view by exactly
+  the mouse's movement and changes nothing; the bottom and side handles dragged with the
+  mouse move the view the right way and follow the pointer; an arrow, a click on the bar
+  and the mouse wheel over a bar each move it; the zoom never changes.
+
 ## Story, episodes and campaigns, phone controls, exports and imports, windows, a manual (0.6.0). Built, waiting for the owner's review
 
 Date: 2026-12-06. Version `0.6.0-alpha.prototype`.

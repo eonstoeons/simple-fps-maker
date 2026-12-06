@@ -58,7 +58,7 @@ Give it a name and choose a template: an empty map, one starter room, two rooms 
 - **Top bar:** New, Open, Save, Backup, Undo and Redo, **Play** and **Export**. The project's name and its save state are on the right.
 - **Left rail:** the library tabs: Maps, Textures, Floors, Ceilings, Enemies, Weapons, Objects, Decorations, **Story**, **Episodes & campaigns**, and the Asset Library.
 - **Tool strip:** the map tools (see below).
-- **The map** in the middle. Scroll to zoom; hold Space and drag (or drag with the middle mouse button) to move around.
+- **The map** in the middle, with **scroll bars** along its bottom and right side. Scroll the mouse wheel to zoom. See [Moving around the map](#moving-around-the-map).
 - **Right panel:** the properties of whatever is selected. With nothing selected it shows the map's settings: size, sky, rain, music, fog, darkness, the game title, and the button for **Game settings**.
 - **Bottom panel:** **Problems** (things that would stop the map working), Activity, Project and Debug.
 
@@ -75,6 +75,7 @@ Everything you do can be undone with **Ctrl+Z** and redone with **Ctrl+Y**. The 
 | Tool | Key | What it does |
 | --- | --- | --- |
 | Select | V | Click or drag to select. Double-click a room to select all of it. Drag objects to move them. |
+| Grab | M | Drag the map to move around it. It never changes the map. |
 | Room | R | Drag a rectangle to build a room with walls. Rooms that overlap join together. |
 | Corridor | H | Drag from one room to another; it cuts through the walls to connect them. |
 | Stairs | S | Drag in the direction the stairs should climb. Each cell is one stair. |
@@ -86,6 +87,17 @@ Everything you do can be undone with **Ctrl+Z** and redone with **Ctrl+Y**. The 
 | Player Start | P | Click where the player begins; drag away to choose which way they face. |
 | Place Object | O | Click open floor to place the object chosen in a library tab. |
 | Pick Textures | I | Click a cell to copy its textures into your brushes. |
+
+### Moving around the map
+
+When the map is bigger than the screen, there are several ways to see the rest of it:
+
+- **Scroll bars:** drag the handle in the bar along the bottom of the map (left and right) or down the right side (up and down). Click the bar beside the handle to jump a screen at a time, or press the small arrows at the ends. The mouse wheel over a scroll bar scrolls it too.
+- **Grab tool (M):** the hand button under the Select arrow. Drag the map with it, like sliding a sheet of paper. It only moves your view and never changes the map. On a phone, it lets one finger move the map.
+- **At any time, with any tool:** hold **Space** and drag, drag with the **middle mouse button** (the wheel), or press the **arrow keys**. On a phone, drag with two fingers.
+- **Zoom:** the mouse wheel over the map, the **+** and **−** buttons at the bottom right, or pinch on a phone. The **fit** button (or **0**) shows the whole map again.
+
+![The Grab tool chosen, and the scroll bars along the bottom and right of the map](docs/manual/images/moving-around.jpg)
 
 When a tool is chosen, its options appear in the bar above the map (sizes, heights, textures):
 
@@ -434,15 +446,16 @@ Good to know:
 
 | Keys | Does |
 | --- | --- |
-| V R H S D W B F C G E P O I | Map tools (see [Building a map](#3-building-a-map)) |
+| V M R H S D W B F C G E P O I | Map tools (see [Building a map](#3-building-a-map)) |
 | Ctrl+S | Save |
 | Ctrl+Z / Ctrl+Y | Undo / redo |
 | Ctrl+A | Select the whole floor |
 | Delete | Clear what is selected |
 | Esc | Clear the selection; cancel picking on the map |
 | F5 | Play |
-| Space + drag, middle mouse drag | Move around the map |
+| Space + drag, middle mouse drag, arrow keys | Move around the map (or use the scroll bars or the Grab tool) |
 | Mouse wheel | Zoom |
+| + / − / 0 | Zoom in / zoom out / fit the map |
 | Shift+G / Shift+H / Shift+C | Show the grid / heights / ceilings |
 | Shift+Page Up / Page Down | Show the floor above / below |
 | Page Up / Page Down | Move what is selected up or down a floor |

@@ -2,7 +2,7 @@ import type { Project, ThingType } from '../project/types';
 import type { FillLayer } from '../project/ops';
 
 export type ToolId =
-  'select' | 'wall' | 'floor' | 'ceiling' | 'erase' | 'room' | 'corridor' | 'fill' | 'door' | 'window' | 'stairs' | 'start' | 'thing' | 'pick';
+  'select' | 'hand' | 'wall' | 'floor' | 'ceiling' | 'erase' | 'room' | 'corridor' | 'fill' | 'door' | 'window' | 'stairs' | 'start' | 'thing' | 'pick';
 
 export type SidebarTab = 'maps' | 'walls' | 'floors' | 'ceilings' | 'enemies' | 'weapons' | 'objects' | 'decorations' | 'story' | 'campaigns' | 'library';
 

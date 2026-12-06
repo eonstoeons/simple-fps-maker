@@ -10,6 +10,12 @@ export interface ToolInfo {
 
 export const TOOLS: readonly ToolInfo[] = [
   { id: 'select', name: 'Select', key: 'V', hint: 'Click or drag to select. Double-click a room to select all of it. Drag the player start to move it.' },
+  {
+    id: 'hand',
+    name: 'Grab',
+    key: 'M',
+    hint: 'Drag the map to move around it. Anytime: hold Space and drag, drag with the middle mouse button, use the arrow keys or the scroll bars.',
+  },
   { id: 'room', name: 'Room', key: 'R', hint: 'Drag a rectangle to build a room with walls. Rooms that overlap join together.' },
   { id: 'corridor', name: 'Corridor', key: 'H', hint: 'Drag from one room to another. The corridor cuts through walls to connect them.' },
   { id: 'stairs', name: 'Stairs', key: 'S', hint: 'Drag in the direction the stairs should climb. Each cell is one stair.' },

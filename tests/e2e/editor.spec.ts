@@ -102,6 +102,78 @@ test('painting tools, brush strokes as one undo step, fill and eraser', async ({
   expect((await cell(page, 22, 24))!.kind).toBe('floor');
 });
 
+test('moving around the map: the Grab tool and the scroll bars', async ({ page }) => {
+  const errors = collectErrors(page);
+  await newProject(page, 'Look Around', 'starter-room');
+  await page.evaluate(() => window.sfm.setView({ zoom: 30, x: 0, y: 0 }));
+  const view = () => page.evaluate(() => window.sfm.getView());
+  const history = () => page.evaluate(() => window.sfm.history().undo.length);
+  const undoSteps = await history();
+
+  // The Grab tool (M, or its button) drags the map and changes nothing in it.
+  await page.locator('[data-tool=hand]').click();
+  await expect(page.locator('[data-tool=hand]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('map-canvas')).toHaveCSS('cursor', 'grab');
+  const box = (await page.getByTestId('map-canvas').boundingBox())!;
+  const before = await view();
+  await page.mouse.move(box.x + 300, box.y + 300);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 200, box.y + 240, { steps: 5 });
+  await page.mouse.up();
+  let v = await view();
+  expect(v.x - before.x).toBeCloseTo(-100, 0);
+  expect(v.y - before.y).toBeCloseTo(-60, 0);
+  expect(await history()).toBe(undoSteps);
+  await page.keyboard.press('v');
+  await page.keyboard.press('m');
+  await expect(page.locator('[data-tool=hand]')).toHaveAttribute('aria-pressed', 'true');
+
+  // Dragging the bottom scroll bar's handle to the right shows more of the map to the right.
+  await page.evaluate(() => window.sfm.setView({ zoom: 30, x: 0, y: 0 }));
+  const thumbX = page.getByTestId('map-scroll-x-thumb');
+  const tx = (await thumbX.boundingBox())!;
+  expect(tx.width).toBeGreaterThan(20);
+  await page.mouse.move(tx.x + tx.width / 2, tx.y + tx.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(tx.x + tx.width / 2 + 120, tx.y + tx.height / 2, { steps: 6 });
+  await page.mouse.up();
+  v = await view();
+  expect(v.x).toBeLessThan(-200);
+  expect(v.y).toBe(0);
+  // The handle followed the drag.
+  expect((await thumbX.boundingBox())!.x).toBeCloseTo(tx.x + 120, -1);
+
+  // The side scroll bar's handle moves the view up and down.
+  const thumbY = page.getByTestId('map-scroll-y-thumb');
+  const ty = (await thumbY.boundingBox())!;
+  await page.mouse.move(ty.x + ty.width / 2, ty.y + ty.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(ty.x + ty.width / 2, ty.y + ty.height / 2 + 80, { steps: 6 });
+  await page.mouse.up();
+  const afterY = await view();
+  expect(afterY.y).toBeLessThan(-100);
+  expect(afterY.x).toBe(v.x);
+
+  // The arrows at the ends nudge it, and a click on the bar beside the handle moves a page.
+  await page.getByTestId('map-scroll-y-back').click();
+  expect((await view()).y).toBeGreaterThan(afterY.y);
+  const x0 = (await view()).x;
+  const bar = (await page.getByTestId('map-scroll-x').boundingBox())!;
+  await page.mouse.click(bar.x + 24, bar.y + bar.height / 2);
+  expect((await view()).x).toBeGreaterThan(x0);
+  // The mouse wheel over a scroll bar scrolls along it.
+  const y0 = (await view()).y;
+  const side = (await page.getByTestId('map-scroll-y').boundingBox())!;
+  await page.mouse.move(side.x + side.width / 2, side.y + side.height - 40);
+  await page.mouse.wheel(0, 200);
+  await expect.poll(async () => (await view()).y).toBeLessThan(y0);
+
+  // Zoom stayed the same throughout, and the map was never changed.
+  expect((await view()).zoom).toBe(30);
+  expect(await history()).toBe(undoSteps);
+  expect(errors).toEqual([]);
+});
+
 test('select a room, change its height in the properties panel, and use the right-click menu', async ({ page }) => {
   await newProject(page, 'Heights', 'starter-room');
   await page.keyboard.press('v');

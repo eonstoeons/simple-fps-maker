@@ -36,6 +36,7 @@ somewhere else.
 | `media.test.ts` | sprite sheets (frames in a grid, looping and one-shot animations, picking an animation by name, repairing sheets read from files), texture adjustment values kept in range, own sounds and looks in a project file kept only when they point at the right kind of asset |
 | `story.test.ts` | 0.6 rules: story sequences, documents, events and cutscenes saved and loaded, and repaired when damaged or pointing at deleted story; the play plan for every map, an episode and a campaign, moving through it episode by episode, and reading what to play; deleted maps and episodes dropped from episodes and campaigns; export checks (an empty episode stops the export, map errors are listed); Android app ids; phone control layouts repaired and kept on screen, the stick's dead zone and running; windows cut, refused where they cannot go, not counted as problems, and filled back in; the event runner (start, area, time, use; once or every time) and cutscenes (step by step, and the remaining actions run when skipped) |
 | `export/desktop/desktop.test.ts`, `zip-mode.test.ts` | the Windows, Mac and Linux files: what each contains, file permissions in the Mac zip, and getting the game back out of each (and out of an APK) |
+| `editor/map/scroll.test.ts` | the map's scroll bars: how far they reach past the map, always including where the view is, the handle's size and place, the smallest handle, a full bar when the whole map is in view |
 | `editor/adjust.test.ts` | texture adjustments on pixels: nothing set changes nothing, brighter, darker, grey, tinted; turns, flips and shifts (four quarter turns are no turn); sprite sheet frame-size guesses and the checks that stop a sheet being saved |
 
 ## Browser tests (`tests/e2e/`)
@@ -49,6 +50,9 @@ the game through `window.sfm`.
    is unreachable), a corridor (problem goes away), stairs, a door, undo/redo by keyboard,
    save, reload, everything still there. No errors in the console.
 2. Painting: a wall stroke is one undo step; fill; eraser with a 3×3 brush.
+   Moving around the map: the Grab tool drags the view without changing the map; the
+   bottom and side scroll bars' handles, their arrows, a click on the bar and the mouse
+   wheel over a bar each move the view the right way.
 3. Double-click selects a room; change its floor height in the properties panel;
    right-click menu lowers one cell.
 4. Drag a texture from the library onto a room to repaint all its walls.

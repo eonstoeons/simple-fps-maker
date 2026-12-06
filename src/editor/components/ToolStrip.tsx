@@ -1,4 +1,4 @@
-import { AppWindow, BrickWall, Eraser, MousePointer2, PaintBucket, Pipette, DoorOpen, PackagePlus } from 'lucide-react';
+import { AppWindow, BrickWall, Eraser, Hand, MousePointer2, PaintBucket, Pipette, DoorOpen, PackagePlus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { store, useEditor } from '../store';
 import { TOOLS } from '../tools';
@@ -7,6 +7,7 @@ import { CeilingIcon, CorridorIcon, FloorIcon, RoomIcon, StairsIcon, StartIcon }
 
 const ICONS: Record<ToolId, ReactNode> = {
   select: <MousePointer2 size={18} />,
+  hand: <Hand size={18} />,
   room: <RoomIcon />,
   corridor: <CorridorIcon />,
   stairs: <StairsIcon />,
@@ -24,7 +25,7 @@ const ICONS: Record<ToolId, ReactNode> = {
 
 /** Tools grouped by what they are for. */
 const GROUPS: ToolId[][] = [
-  ['select'],
+  ['select', 'hand'],
   ['room', 'corridor', 'stairs', 'door', 'window'],
   ['wall', 'floor', 'ceiling', 'fill', 'erase'],
   ['start', 'thing', 'pick'],

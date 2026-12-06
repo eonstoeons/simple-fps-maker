@@ -8,6 +8,26 @@
 export interface ZipEntry {
   name: string;
   data: Uint8Array;
+  /**
+   * Optional Unix permission bits, e.g. 0o755 for a program or a folder. When set,
+   * the entry is marked as made on Unix and its external attributes carry the mode,
+   * which macOS Archive Utility, unzip and ditto honour. A name ending in "/" is a
+   * folder entry (give it empty data). Without a mode the entry is written as before.
+   */
+  mode?: number;
+}
+
+const S_IFDIR = 0o040000;
+const S_IFREG = 0o100000;
+
+/** "Version made by" and external attributes for an entry's central directory record. */
+function unixAttributes(e: ZipEntry): { madeBy: number; external: number } {
+  if (e.mode === undefined) return { madeBy: 20, external: 0 };
+  const folder = e.name.endsWith('/');
+  let mode = e.mode & 0o177777;
+  if ((mode & 0o170000) === 0) mode |= folder ? S_IFDIR : S_IFREG;
+  // 3 = Unix in the high byte; 20 = ZIP spec 2.0. 0x10 is the MS-DOS folder flag.
+  return { madeBy: (3 << 8) | 20, external: ((mode << 16) | (folder ? 0x10 : 0)) >>> 0 };
 }
 
 const CRC_TABLE = (() => {
@@ -84,7 +104,8 @@ export async function createZip(entries: ZipEntry[], compress = true): Promise<U
     const central = new Uint8Array(46 + name.length);
     const cv = new DataView(central.buffer);
     cv.setUint32(0, 0x02014b50, true);
-    cv.setUint16(4, 20, true);
+    const { madeBy, external } = unixAttributes(e);
+    cv.setUint16(4, madeBy, true);
     cv.setUint16(6, 20, true);
     cv.setUint16(8, 0x0800, true);
     cv.setUint16(10, method, true);
@@ -94,6 +115,7 @@ export async function createZip(entries: ZipEntry[], compress = true): Promise<U
     cv.setUint32(20, body.length, true);
     cv.setUint32(24, e.data.length, true);
     cv.setUint16(28, name.length, true);
+    cv.setUint32(38, external, true);
     cv.setUint32(42, offset, true);
     central.set(name, 46);
     centrals.push(central);

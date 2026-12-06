@@ -39,7 +39,9 @@ tab, saving in projects and exports, `window.sfm` commands, and a real browser t
   menu and remembered.
 - **Scripting:** `addSpeaker`, `addDialogue`, `addLine`, `setLine`, `addChoice`,
   `triggerDialogue`, `play.dialogue/talk/dialogueNext/choose/said/voices` (API version
-  9), in [docs/SFM_API.md](docs/SFM_API.md). Manual section 21.
+  9), in [docs/SFM_API.md](docs/SFM_API.md). Manual section 21. A worked example:
+  `npm run map:dialogue` (tools/dialogue-demo.mjs).
+- The map checker counts a switch-only door that an event opens as openable.
 
 ### Tested
 

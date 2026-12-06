@@ -22,7 +22,10 @@ describe('validateLevel', () => {
   it('is happy with the starter templates', () => {
     for (const t of ['starter-room', 'two-rooms', 'courtyard-house'] as const) {
       const problems = validateLevel(buildTemplateLevel(t), () => true);
-      expect(problems.filter((p) => p.severity !== 'info'), t).toEqual([]);
+      expect(
+        problems.filter((p) => p.severity !== 'info'),
+        t,
+      ).toEqual([]);
     }
   });
 
@@ -53,9 +56,7 @@ describe('validateLevel', () => {
     });
     l = start(l, 0, 2, 2);
     expect(ids(l)).toContain('unreachable');
-    l = on(l, 0, (f) =>
-      createStairs(f, { x: 6, y: 3 }, { x: 9, y: 3 }, { width: 1, stepHeight: 1, direction: 'up', ...stairsTex }),
-    );
+    l = on(l, 0, (f) => createStairs(f, { x: 6, y: 3 }, { x: 9, y: 3 }, { width: 1, stepHeight: 1, direction: 'up', ...stairsTex }));
     expect(ids(l)).not.toContain('unreachable');
   });
 
@@ -78,9 +79,7 @@ describe('validateLevel', () => {
   });
 
   it('notes floor that touches empty space', () => {
-    let l = on(createLevel('t', 8, 8), 0, (f) =>
-      paintCells(f, [{ x: 3, y: 3 }], { mode: 'floor', texture: 'floor_concrete', ceiling: 'ceil_panels' }),
-    );
+    let l = on(createLevel('t', 8, 8), 0, (f) => paintCells(f, [{ x: 3, y: 3 }], { mode: 'floor', texture: 'floor_concrete', ceiling: 'ceil_panels' }));
     l = start(l, 0, 3, 3);
     expect(ids(l)).toEqual(['no-exit', 'open-to-void']);
     expect(reachableFromStart(l)![0][3 * 8 + 3]).toBe(1);
@@ -94,9 +93,7 @@ describe('several floors', () => {
     l = on(l, 0, (f) => createRoom(f, { x: 0, y: 0, w: 14, h: 10 }, tex));
     l = on(l, 1, (f) => createRoom(f, { x: 0, y: 0, w: 14, h: 10 }, tex));
     if (withStairs)
-      l = on(l, 0, (f) =>
-        createStairs(f, { x: 2, y: 8 }, { x: 3, y: 8 }, { width: 1, stepHeight: 2, direction: 'up', ...stairsTex, targetHeight: 10 }),
-      );
+      l = on(l, 0, (f) => createStairs(f, { x: 2, y: 8 }, { x: 3, y: 8 }, { width: 1, stepHeight: 2, direction: 'up', ...stairsTex, targetHeight: 10 }));
     return start(l, 0, 3, 3);
   }
 
@@ -132,13 +129,18 @@ describe('several floors', () => {
       l = on(l, f, (fl) => {
         fl = createRoom(fl, { x: 0, y: 0, w: 16, h: 16 }, tex);
         if (f === MAX_FLOORS - 1) return fl;
-        return createStairs(fl, { x: 3, y: row }, { x: 7, y: row }, {
-          width: 1,
-          stepHeight: 2,
-          direction: 'up',
-          ...stairsTex,
-          targetHeight: 10,
-        });
+        return createStairs(
+          fl,
+          { x: 3, y: row },
+          { x: 7, y: row },
+          {
+            width: 1,
+            stepHeight: 2,
+            direction: 'up',
+            ...stairsTex,
+            targetHeight: 10,
+          },
+        );
       });
     }
     l = start(l, 0, 10, 7);
@@ -197,6 +199,29 @@ describe('keys, switches and exits', () => {
     const found = ids(w);
     expect(found).not.toContain('remote-unlinked');
     expect(found).not.toContain('remote-no-switch');
+    expect(found).not.toContain('exit-unreachable');
+  });
+
+  it('counts a switch-only door that an event opens (after a dialogue sets a flag) as opened', () => {
+    const l = twoRooms({ remote: true });
+    const floor = l.floors[0].id;
+    const withEvent = {
+      ...l,
+      story: {
+        ...l.story,
+        events: [
+          {
+            id: 'evt_open',
+            name: 'Open',
+            trigger: { kind: 'flag' as const, flag: 'door_open' },
+            actions: [{ do: 'door' as const, floor, x: 10, y: 4, open: true }],
+            once: true,
+          },
+        ],
+      },
+    };
+    const found = ids(withEvent);
+    expect(found).not.toContain('remote-unlinked');
     expect(found).not.toContain('exit-unreachable');
   });
 

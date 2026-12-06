@@ -39,6 +39,11 @@ sfm.triggerDialogue(d, { enter: { x: 12, y: 5, w: 2, h: 8 } });   // when the pl
 sfm.story.addEvent('Open up', { kind: 'flag', flag: 'door_open' }, [{ do: 'door', floor: sfm.floors()[0].id, x: 23, y: 8, open: true }]);
 ```
 
+A complete worked example (two rooms, the intercom, a door the flag opens, a person to
+talk to, a goodbye at the exit, checked and play-tested) is
+[tools/dialogue-demo.mjs](../tools/dialogue-demo.mjs): `npm run build`, then
+`npm run map:dialogue -- "Dialogue Demo.sfm"`.
+
 ### Speakers
 
 `addSpeaker(name, options)` returns the speaker's id. Its options are:

@@ -238,7 +238,8 @@ object types such as `weapon_shotgun` for things lying on the floor
 
 Speakers, dialogues with choices and branches, flags, and people to talk to:
 `addSpeaker`, `addDialogue`, `addLine`, `addChoice`, `triggerDialogue`. See
-[SFM_API.md](SFM_API.md) for every option and a whole scene. Story sequences,
+[SFM_API.md](SFM_API.md) for every option and a whole scene, and
+`npm run map:dialogue` (tools/dialogue-demo.mjs) for a worked example. Story sequences,
 documents, events and cutscenes are under `sfm.story` (`addSequence`,
 `addDocument`, `addEvent`, `addCutscene`, `setMapStory`).
 

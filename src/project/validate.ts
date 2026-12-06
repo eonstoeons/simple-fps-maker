@@ -138,12 +138,25 @@ export function reachableFromStart(level: Level, space = buildSpace(level)): Uin
   });
 }
 
+/** Doors ("floorIndex:x:y") that the map's events or cutscenes open. */
+export function storyOpenedDoors(level: Level): Set<string> {
+  const out = new Set<string>();
+  const add = (a: { do: string; floor?: string; x?: number; y?: number; open?: boolean }) => {
+    if (a.do !== 'door' || !a.open) return;
+    const f = level.floors.findIndex((fl) => fl.id === a.floor);
+    if (f >= 0) out.add(`${f}:${a.x}:${a.y}`);
+  };
+  for (const e of level.story?.events ?? []) e.actions.forEach(add);
+  for (const c of level.story?.cutscenes ?? []) c.steps.forEach(add);
+  return out;
+}
+
 export interface Progress {
   /** Spans the player can get to (1), opening doors only as the game allows. */
   reach: Uint8Array;
   /** Keys the player can pick up. */
   keys: Set<KeyColor>;
-  /** Doors ("floorIndex:x:y") a reachable switch or button opens. */
+  /** Doors ("floorIndex:x:y") a reachable switch or button opens, or the map's events open. */
   opened: Set<string>;
 }
 
@@ -174,7 +187,8 @@ export function progressReach(level: Level, space: Space, start: number): Progre
     }
   });
   const have = new Set<KeyColor>();
-  const opened = new Set<string>();
+  // Doors an event opens count as open (the checker cannot tell when an event happens).
+  const opened = storyOpenedDoors(level);
   const tele = teleportLinks(level, space);
   for (;;) {
     const blocked = new Uint8Array(space.spanCount);
@@ -338,7 +352,7 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
   const progress = startOk ? progressReach(level, space, startSpan(level, space)) : null;
   let exits = 0;
   let exitReached = false;
-  const switchedDoors = new Set<string>();
+  const switchedDoors = storyOpenedDoors(level);
   level.floors.forEach((floor, f) => {
     for (const t of floor.things) if (isSwitch(t.type)) for (const l of t.links ?? []) switchedDoors.add(`${f}:${l.x}:${l.y}`);
   });
@@ -468,8 +482,8 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
           id: `remote-unlinked:${floor.id}:${i}`,
           floorId: floor.id,
           severity: 'warning',
-          message: `A door${on(floor)} opens only with a switch, but no switch or button is linked to it.`,
-          hint: 'Place a switch or button (Objects), select it and pick this door. Or untick "Opens only with a switch".',
+          message: `A door${on(floor)} opens only with a switch, but no switch or button is linked to it, and no event opens it.`,
+          hint: 'Place a switch or button (Objects), select it and pick this door, or open it from an event (Story tab). Or untick "Opens only with a switch".',
           at: p,
           cells: [i],
         });

@@ -327,6 +327,42 @@ export interface SpriteSheet {
   animations: SheetAnimation[];
 }
 
+/**
+ * The layers of a sprite drawn in the Animation studio, kept with it so it opens again with
+ * them. Each layer is a PNG (data URL) with its frames on the same grid as the sheet's picture.
+ * Only the editor uses this; exported games leave it out.
+ */
+export interface StudioLayers {
+  kind: 'sprite' | 'enemy' | 'weapon';
+  frames: number;
+  palette: string[];
+  layers: { name: string; visible: boolean; opacity: number; png: string }[];
+}
+
+/** Kept layers read from a file, repaired; null if they cannot be used. */
+export function normalizeStudioLayers(raw: unknown): StudioLayers | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  const kind = r.kind === 'enemy' || r.kind === 'weapon' ? r.kind : 'sprite';
+  const frames = typeof r.frames === 'number' && r.frames >= 1 ? Math.min(SHEET_LIMITS.maxFrames, Math.round(r.frames)) : 0;
+  if (!frames || !Array.isArray(r.layers)) return null;
+  const layers: StudioLayers['layers'] = [];
+  for (const l of r.layers.slice(0, 16)) {
+    if (typeof l !== 'object' || l === null) continue;
+    const x = l as Record<string, unknown>;
+    if (typeof x.png !== 'string' || !x.png.startsWith('data:image/png;base64,')) continue;
+    layers.push({
+      name: typeof x.name === 'string' && x.name.trim() ? x.name.trim().slice(0, 40) : `Layer ${layers.length + 1}`,
+      visible: x.visible !== false,
+      opacity: typeof x.opacity === 'number' && Number.isFinite(x.opacity) ? Math.max(0, Math.min(1, x.opacity)) : 1,
+      png: x.png,
+    });
+  }
+  if (!layers.length) return null;
+  const palette = (Array.isArray(r.palette) ? r.palette : []).filter((c): c is string => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)).slice(0, 64);
+  return { kind, frames, palette, layers };
+}
+
 export const SHEET_LIMITS = { maxImage: 4096, maxFrame: 512, minFrame: 4, maxFrames: 256, maxAnimations: 40, fps: [1, 30] as const };
 
 /** Columns and rows of whole frames in a sheet. */
@@ -357,6 +393,31 @@ export function pickAnimation(sheet: SpriteSheet, names: readonly string[]): She
 export function frameAt(a: SheetAnimation, t: number): number {
   const i = Math.floor(Math.max(0, t) * a.fps);
   return a.frames[a.loop ? i % a.frames.length : Math.min(i, a.frames.length - 1)];
+}
+
+/** For each side an enemy is seen from (0 its front … 4 its back), the views of its sprite sheet to use, best first. */
+const VIEW_FALLBACK: readonly (readonly string[])[] = [
+  ['front'],
+  ['front-side', 'side', 'front'],
+  ['side', 'front-side', 'back-side', 'front'],
+  ['back-side', 'side', 'back', 'front'],
+  ['back', 'back-side', 'front'],
+];
+
+/**
+ * The animation of a sheet to show for an enemy seen from one side (`view` 0 its front … 4 its
+ * back): the first of `names` that the sheet has, in the view nearest to that side. "walk" is the
+ * front; "walk-front-side", "walk-side", "walk-back-side" and "walk-back" the others. Side views
+ * are drawn facing right; `mirror` says they are seen from the other side and must be flipped.
+ */
+export function pickViewAnimation(sheet: SpriteSheet, names: readonly string[], view: number, otherSide: boolean): { anim: SheetAnimation; mirror: boolean } | null {
+  const order = VIEW_FALLBACK[Math.max(0, Math.min(4, Math.round(view)))];
+  for (const base of names)
+    for (const v of order) {
+      const anim = sheet.animations.find((a) => a.name === (v === 'front' ? base : `${base}-${v}`) && a.frames.length);
+      if (anim) return { anim, mirror: otherSide && v !== 'front' && v !== 'back' };
+    }
+  return null;
 }
 
 /** Repair a sheet description read from a file; null if it cannot be used with this picture. */

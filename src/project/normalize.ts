@@ -6,7 +6,7 @@
  * happened instead of failing or silently changing their work. It throws
  * ProjectError only when there is nothing recognisable to recover.
  */
-import { TEXTURE_SCALES, normalizeAdjust, normalizeSheet } from './media';
+import { TEXTURE_SCALES, normalizeAdjust, normalizeSheet, normalizeStudioLayers } from './media';
 import { normalizeSky } from './skies';
 import { DEFAULT_LIGHT, DEFAULT_TEXTURES, EMPTY_CELL, createLevel, defaultEnvironment, defaultFloorName } from './defaults';
 import { makeId } from './ids';
@@ -318,6 +318,8 @@ function normAsset(raw: unknown, usedIds: Set<string>): AssetMeta | null {
   if (kind === 'sprite' && raw.sheet !== undefined) {
     const sheet = normalizeSheet(raw.sheet, meta.width, meta.height);
     if (sheet) meta.sheet = sheet;
+    const studio = meta.sheet ? normalizeStudioLayers(raw.studio) : null;
+    if (studio) meta.studio = studio;
   }
   if (kind === 'texture') {
     const adjust = normalizeAdjust(raw.adjust);

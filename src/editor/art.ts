@@ -91,7 +91,7 @@ export function downloadCanvas(c: HTMLCanvasElement, name: string, scale = 1): v
   }, 'image/png');
 }
 
-type RGB = [number, number, number];
+export type RGB = [number, number, number];
 
 /** A palette of up to `n` colours for these pixels (median cut). */
 export function makePalette(pixels: RGB[], n: number): RGB[] {

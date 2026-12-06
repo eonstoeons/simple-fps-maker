@@ -10,7 +10,7 @@ import {
   defaultPackageId,
   exportProblems,
   packageIdProblem,
-  withoutSigningKey,
+  forGame,
   type ExportPlatform,
   type ExportSettings,
 } from '../../project/exporting';
@@ -99,7 +99,7 @@ export function ExportDialog() {
     try {
       const files = await store.projectFiles();
       // The signing key stays in the project; it never goes inside the game.
-      const pkg = await buildPackage(withoutSigningKey(project), files);
+      const pkg = await buildPackage(forGame(project), files);
       const icon = await iconPng(ex.icon);
       const html = await buildGameHtml(pkg, { title, play: targetKey(target), description: ex.description, iconPng: icon });
       const name = safeFileName(title);

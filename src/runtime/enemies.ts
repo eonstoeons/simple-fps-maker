@@ -458,6 +458,15 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const agg = (e: Enemy) => e.stats.aggression / 100;
 
 /** The picture to draw for an enemy seen from (vx, vy): frame name and whether to mirror it. */
+/**
+ * Which side of an enemy facing `yaw` someone at (vx, vy) sees: 0 its front, 2 its side, 4 its
+ * back (1 and 3 between), and whether it is the side that is drawn mirrored.
+ */
+export function viewOf(yaw: number, x: number, y: number, vx: number, vy: number): { view: number; otherSide: boolean } {
+  const rel = wrap(yaw - Math.atan2(vy - y, vx - x));
+  return { view: Math.min(4, Math.round(Math.abs(rel) / (Math.PI / 4))), otherSide: rel > 0 };
+}
+
 export function enemyFrame(e: Enemy, vx: number, vy: number, time: number): { frame: string; flip: boolean } {
   const sheet = ENEMY_SHEETS[e.def.id];
   if (e.mode === 'dead') {

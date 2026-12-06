@@ -16,7 +16,7 @@ import type { FlashlightSettings } from './flashlight';
 import type { AimSettings, WeaponAim } from './aiming';
 import type { Campaign, Episode } from './campaign';
 import type { ExportSettings } from './exporting';
-import type { LookId, SoundId, SpriteSheet, TextureAdjust } from './media';
+import type { LookId, SoundId, SpriteSheet, StudioLayers, TextureAdjust } from './media';
 import type { SkyId } from './skies';
 import type { LevelStory, Story } from './story';
 import type { TouchSettings } from './touch';
@@ -376,6 +376,8 @@ export interface AssetMeta {
   duration?: number;
   /** Sprites cut into frames: frame size and animations. */
   sheet?: SpriteSheet;
+  /** Sprites drawn in the Animation studio: their layers, so they open again with them. */
+  studio?: StudioLayers;
   /** Textures made in the Adjust texture window: what they were made from and how. */
   adjust?: TextureAdjust;
   /** Textures: how many cells one repeat covers in the game (default 1). */

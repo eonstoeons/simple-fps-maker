@@ -14,6 +14,7 @@ import { CopyAssetsDialog } from './CopyAssetsDialog';
 import { SpriteSheetDialog } from './SpriteSheetDialog';
 import { GameSettingsDialog } from './GameSettingsDialog';
 import { PixelArtDialog } from './PixelArtDialog';
+import { StudioDialog } from './StudioDialog';
 import { CutsceneDialog, DocumentDialog, EventDialog, SequenceDialog } from './StoryDialogs';
 import { CampaignDialog, EpisodeDialog } from './CampaignDialogs';
 import { ExportDialog } from './ExportDialog';
@@ -75,7 +76,7 @@ export function DialogHost() {
     case 'game-settings':
       return <GameSettingsDialog tab={d.tab} />;
     case 'sprite-sheet':
-      return <SpriteSheetDialog key={d.assetId ?? 'new'} assetId={d.assetId} source={d.source} name={d.name} />;
+      return <SpriteSheetDialog key={d.assetId ?? 'new'} assetId={d.assetId} source={d.source} name={d.name} sheet={d.sheet} />;
     case 'adjust-texture':
       return <AdjustTextureDialog key={d.assetId ?? d.from ?? 'new'} assetId={d.assetId} from={d.from} />;
     case 'copy-assets':
@@ -96,6 +97,8 @@ export function DialogHost() {
       return <ExportDialog />;
     case 'import-parts':
       return <ImportPartsDialog source={d.source} fileName={d.fileName} />;
+    case 'studio':
+      return <StudioDialog />;
     case 'pixel-art':
       return <PixelArtDialog key={d.assetId ?? 'new'} assetId={d.assetId} art={d.art} size={d.size} source={d.source} name={d.name} category={d.category} />;
     case 'new-project':

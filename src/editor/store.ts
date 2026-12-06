@@ -68,6 +68,9 @@ import { resetProblems } from './problems';
 import type { GameImage } from '../runtime/textures';
 import type { Problem } from '../project/validate';
 import { makeId } from '../project/ids';
+import { encodeLayers, sheetCanvas } from '../studio/browser';
+import type { StudioDoc } from '../studio/doc';
+import { sheetCheck } from '../studio/sheet';
 import type {
   Brush,
   DialogState,
@@ -500,6 +503,28 @@ export class EditorStore {
     return this.saveArt({ id: o.id, name: o.name || 'My sprite sheet', kind: 'sprite', canvas: o.canvas, extra: { sheet: o.sheet, pixelArt: false } });
   }
 
+  /**
+   * Save a picture from the Animation studio as one of the project's sprites: its sprite sheet
+   * (every frame, flattened) with its animations, and its layers so it opens again with them.
+   * `id`: a new version of that sprite. Returns the asset id.
+   */
+  async saveStudio(o: { id?: string | null; doc: StudioDoc }): Promise<string | null> {
+    const problems = sheetCheck(o.doc);
+    if (problems.length) {
+      this.log('error', problems.join(' '), true);
+      return null;
+    }
+    const { canvas, sheet } = sheetCanvas(o.doc);
+    const id = await this.saveArt({
+      id: o.id ?? undefined,
+      name: o.doc.name || 'My animation',
+      kind: 'sprite',
+      canvas,
+      extra: { sheet, studio: encodeLayers(o.doc), pixelArt: true },
+    });
+    return id;
+  }
+
   /** Save an adjusted texture (a new one, or a change to one made before). */
   async saveAdjusted(o: {
     id?: string;
@@ -867,7 +892,7 @@ export class EditorStore {
     category?: 'wall' | 'floor' | 'ceiling';
     canvas: HTMLCanvasElement;
     /** Sprite sheet, adjustments, scale; absent fields are dropped, except a texture keeps its scale. */
-    extra?: Pick<AssetMeta, 'sheet' | 'adjust' | 'scale' | 'pixelArt'>;
+    extra?: Pick<AssetMeta, 'sheet' | 'adjust' | 'scale' | 'pixelArt' | 'studio'>;
   }): Promise<string | null> {
     const p = this.state.project;
     if (!p) return null;

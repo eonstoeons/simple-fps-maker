@@ -119,6 +119,13 @@ export function withoutSigningKey(project: Project): Project {
   return ex.signingKey ? { ...project, settings: { ...project.settings, export: { ...ex, signingKey: null } } } : project;
 }
 
+/** What goes inside an exported game: no signing key, and no Animation studio layers (the game only needs the sheets). */
+export function forGame(project: Project): Project {
+  const p = withoutSigningKey(project);
+  if (!p.assets.some((a) => a.studio)) return p;
+  return { ...p, assets: p.assets.map((a) => (a.studio ? (({ studio: _studio, ...rest }) => rest)(a) : a)) };
+}
+
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 export function normalizeExportSettings(raw: unknown, title: string, picture: (v: unknown) => string | null): ExportSettings {

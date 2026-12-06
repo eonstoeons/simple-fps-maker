@@ -4,9 +4,10 @@
  * rename, download, delete, search, and copy from other projects.
  * Files can also be dropped onto the panel.
  */
-import { Copy, Download, Film, ImageUp, Mic, Music2, Pause, Pencil, Play, Plus, Search, SlidersHorizontal, Square, Trash2, Upload } from 'lucide-react';
+import { Clapperboard, Copy, Download, Film, ImageUp, Mic, Music2, Pause, Pencil, Play, Plus, Search, SlidersHorizontal, Square, Trash2, Upload } from 'lucide-react';
 import { useEffect, useState, type DragEvent } from 'react';
-import { AUDIO_TYPES } from '../../project/media';
+import { AUDIO_TYPES, normalizeSheet } from '../../project/media';
+import { editInStudio, openStudio } from '../../studio/files';
 import type { AssetMeta } from '../../project/types';
 import { decodeImage, downloadCanvas } from '../art';
 import { audioMime, formatDuration } from '../media';
@@ -61,12 +62,30 @@ export function importPicture(art: 'texture' | 'sprite', category?: 'wall' | 'fl
   });
 }
 
-/** Choose a sprite sheet picture and open the sprite sheet window. */
+/**
+ * Choose a sprite sheet picture and open the sprite sheet window. A .json description chosen with
+ * it (the frame size and animations, as the Animation studio saves them) fills the window in.
+ */
 export function importSheet(): void {
-  pickFiles('image/png,image/webp,image/gif', false, async ([f]) => {
-    if (!f) return;
+  pickFiles('image/png,image/webp,image/gif,.json,application/json', true, async (files) => {
+    const f = files.find((x) => !/\.json$/i.test(x.name));
+    if (!f) {
+      if (files.length) store.openDialog({ kind: 'notice', title: 'Choose the picture too', message: 'Choose the sheet picture (PNG) together with its .json description.' });
+      return;
+    }
     const img = await readPicture(f);
-    if (img) store.openDialog({ kind: 'sprite-sheet', source: img, name: baseName(f) });
+    if (!img) return;
+    const json = files.find((x) => /\.json$/i.test(x.name));
+    let sheet = undefined;
+    if (json) {
+      try {
+        sheet = normalizeSheet(JSON.parse(await json.text()), img.width, img.height) ?? undefined;
+      } catch {
+        sheet = undefined;
+      }
+      if (!sheet) store.log('error', `"${json.name}" is not a sheet description this picture can use, so it was left out.`, true);
+    }
+    store.openDialog({ kind: 'sprite-sheet', source: img, name: baseName(f), sheet });
   });
 }
 
@@ -176,13 +195,17 @@ export function LibraryPanel() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const edit = (a: AssetMeta) => {
-    if (a.sheet) store.openDialog({ kind: 'sprite-sheet', assetId: a.id });
+    if (a.studio) void editInStudio(a.id).catch((e) => store.log('error', String(e?.message ?? e), true));
+    else if (a.sheet) store.openDialog({ kind: 'sprite-sheet', assetId: a.id });
     else if (a.adjust) store.openDialog({ kind: 'adjust-texture', assetId: a.id });
     else openMaker({ art: a.kind as 'texture' | 'sprite', assetId: a.id });
   };
-  const editTip = (a: AssetMeta) => (a.sheet ? 'Edit frames and animations' : a.adjust ? 'Change the adjustments' : 'Edit in the pixel art maker');
+  const editTip = (a: AssetMeta) => (a.studio ? 'Edit in the Animation studio' : a.sheet ? 'Edit frames and animations' : a.adjust ? 'Change the adjustments' : 'Edit in the pixel art maker');
   const pictureItems = (a: AssetMeta): MenuItem[] => [
     { label: 'Edit…', action: () => edit(a) },
+    ...(a.kind === 'sprite' && !a.studio
+      ? [{ label: 'Open in the Animation studio…', action: () => void editInStudio(a.id).catch((e) => store.log('error', String(e?.message ?? e), true)) }]
+      : []),
     ...(a.kind === 'texture' ? [{ label: 'Make an adjusted copy…', action: () => store.openDialog({ kind: 'adjust-texture', from: a.id }) }] : []),
     { label: 'Rename…', action: () => rename(a) },
     { label: 'Download PNG', action: () => download(a, 1) },
@@ -300,6 +323,14 @@ export function LibraryPanel() {
           <Plus size={14} /> New sprite
         </button>
       </div>
+      <button
+        className="btn btn-small btn-block"
+        data-testid="lib-new-animation"
+        data-tip="Draw an enemy, a weapon in hand or an object frame by frame, with layers"
+        onClick={() => openStudio()}
+      >
+        <Clapperboard size={14} /> Animation studio…
+      </button>
       <div className="btn-row">
         <button
           className="btn btn-small"

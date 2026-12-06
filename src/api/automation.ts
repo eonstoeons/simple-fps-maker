@@ -6,6 +6,9 @@
  * Coordinates are map cells: x to the right, y downwards, from 0.
  */
 import { BUILTIN_TEXTURES } from '../assets/builtin';
+import { decodeImage } from '../editor/art';
+import { LOOKS, normalizeSheet, type LookId, type SpriteSheet } from '../project/media';
+import { dataUrlBytes } from '../studio/bytes';
 import { commands } from '../editor/commands';
 import type { GameState } from '../editor/components/PlayView';
 import { getActiveGame, getShell, requestDifficulty } from '../player/active';
@@ -51,6 +54,8 @@ function needFloor(): Floor {
 
 export const automation = {
   /**
+   * 8: the Animation studio (window.studio, docs/STUDIO_API.md); addSheet and setLook; an enemy's own
+   *    sprite sheet can have side and back views; a weapon's own sheet can have a reload animation.
    * 7: new weapons, bows and crossbows (archery settings, drawAndRelease), aiming down the sights
    *    (settings.aim, weapons[w].aim), the flashlight (settings.flashlight, play.flashlight), number-key
    *    slots (play.slot), four enemies, wall stations (charger, medic_station), more pickups.
@@ -60,7 +65,7 @@ export const automation = {
    * 4: enemies, keys, switches and exits; game settings and difficulty; pixel art.
    * 3: weapons and pickups (placeThing), jumping, shooting. 2: maps have floors.
    */
-  version: 7,
+  version: 8,
 
   // --- reading
   /** A copy of the open project (changes to it do nothing). */
@@ -341,6 +346,30 @@ export const automation = {
     return needProject()
       .assets.filter((a) => a.kind === 'texture' || a.kind === 'sprite')
       .map((a) => clone(a));
+  },
+  /**
+   * Add a sprite sheet to the project's sprites: the picture (a PNG data URL) and its description
+   * { frameW, frameH, animations: [{ name, frames, fps, loop }] } (docs/SPRITE_SHEETS.md), as
+   * studio.exportSheet() gives them. Returns its id.
+   */
+  async addSheet(name: string, png: string, sheet: SpriteSheet): Promise<string> {
+    const img = await decodeImage(dataUrlBytes(png));
+    if (!img) throw new Error('The sheet picture could not be read. Give a PNG as a data URL.');
+    const s = normalizeSheet(sheet, img.width, img.height);
+    if (!s) throw new Error('The sheet description could not be used with this picture: see docs/SPRITE_SHEETS.md.');
+    const id = await store.saveSheet({ name, canvas: img, sheet: s });
+    if (!id) throw new Error('The sheet could not be added (is a project open?).');
+    return id;
+  },
+  /**
+   * Use one of the project's sprites (or sheets) as the look of an enemy, a weapon in hand or an
+   * object, e.g. setLook('enemy_zombie', id); null goes back to the built-in look. The ids are in
+   * studio.looks().
+   */
+  setLook(look: LookId, assetId: string | null): void {
+    if (!LOOKS.some((l) => l.id === look)) throw new Error(`"${look}" is not something a sprite can be the look of. See studio.looks().`);
+    if (assetId && !needProject().assets.some((a) => a.id === assetId && a.kind === 'sprite')) throw new Error(`There is no sprite "${assetId}" in this project.`);
+    store.setLook(look, assetId);
   },
   /** Make a picture for the project from rows of colours ('#rrggbb', or '' for see-through), as a texture or sprite. Returns its id. */
   async addArt(name: string, kind: 'texture' | 'sprite', rows: string[][], category?: 'wall' | 'floor' | 'ceiling'): Promise<string | null> {

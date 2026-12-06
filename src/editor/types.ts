@@ -116,6 +116,8 @@ export type DialogState =
       /** The imported picture, for a new sheet. */
       source?: HTMLCanvasElement;
       name?: string;
+      /** Its frame size and animations, when a description came with it. */
+      sheet?: import('../project/media').SpriteSheet;
     }
   | {
       kind: 'adjust-texture';
@@ -125,6 +127,8 @@ export type DialogState =
       from?: string;
     }
   | { kind: 'copy-assets' }
+  /** The Animation studio: draw sprites, enemies and weapons frame by frame. What it shows is in studio/session.ts. */
+  | { kind: 'studio' }
   | {
       kind: 'pixel-art';
       /** Edit this picture of the project's; absent for a new one. */

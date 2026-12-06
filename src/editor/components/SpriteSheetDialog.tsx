@@ -47,14 +47,24 @@ export function sheetProblems(
   return { errors, notes };
 }
 
-export function SpriteSheetDialog({ assetId, source, name: startName }: { assetId?: string; source?: HTMLCanvasElement; name?: string }) {
+export function SpriteSheetDialog({
+  assetId,
+  source,
+  name: startName,
+  sheet: given,
+}: {
+  assetId?: string;
+  source?: HTMLCanvasElement;
+  name?: string;
+  sheet?: SpriteSheet;
+}) {
   const asset = useEditor((s) => (assetId ? s.project?.assets.find((a) => a.id === assetId) : undefined));
   const img = useMemo(() => source ?? (assetId ? store.artImage(assetId) : null), [source, assetId]);
   const guess = useMemo(() => (img ? guessFrameSize(img.width, img.height) : { frameW: 32, frameH: 32 }), [img]);
   const [name, setName] = useState(asset?.name ?? startName ?? 'My sprite sheet');
-  const [frameW, setFrameW] = useState(asset?.sheet?.frameW ?? guess.frameW);
-  const [frameH, setFrameH] = useState(asset?.sheet?.frameH ?? guess.frameH);
-  const [anims, setAnims] = useState<SheetAnimation[]>(() => structuredClone(asset?.sheet?.animations ?? [{ name: 'idle', frames: [], fps: 8, loop: true }]));
+  const [frameW, setFrameW] = useState(asset?.sheet?.frameW ?? given?.frameW ?? guess.frameW);
+  const [frameH, setFrameH] = useState(asset?.sheet?.frameH ?? given?.frameH ?? guess.frameH);
+  const [anims, setAnims] = useState<SheetAnimation[]>(() => structuredClone(asset?.sheet?.animations ?? given?.animations ?? [{ name: 'idle', frames: [], fps: 8, loop: true }]));
   const [active, setActive] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [saving, setSaving] = useState(false);

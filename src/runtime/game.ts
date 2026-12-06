@@ -51,6 +51,7 @@ import {
   EnemyBrain,
   HEARING,
   enemyFrame,
+  viewOf,
   enemyMiddle,
   makeEnemy,
   rayHitsBody,
@@ -70,7 +71,7 @@ import { r2, r3, type NetEnemy, type NetEvent, type NetLink, type NetSnapshot, t
 import { Renderer, TEX_SIZE, skyLook, type OverlayItem, type Preset } from './renderer';
 import { hexToRgb } from './gl';
 import { Sounds, type SoundId } from './sound';
-import { frameAt, frameId, pickAnimation, type SpriteSheet } from '../project/media';
+import { frameAt, frameId, pickAnimation, pickViewAnimation, type SpriteSheet } from '../project/media';
 import type { CarryRules } from '../project/campaign';
 import {
   SIGN_SIZES,
@@ -119,14 +120,6 @@ const BOOM_TIME = 0.6;
 const BLOOD_TIME = 0.36;
 const FIRE_TIME = 0.4;
 const FIREBALL_SPEED = 8;
-/** For each side an enemy is seen from (0 front … 4 back), the views of its own sprite sheet to use, best first. */
-const VIEW_FALLBACK: readonly (readonly string[])[] = [
-  ['front'],
-  ['front-side', 'side', 'front'],
-  ['side', 'front-side', 'back-side', 'front'],
-  ['back-side', 'side', 'back', 'front'],
-  ['back', 'back-side', 'front'],
-];
 /** Built-in pictures that give off light: colour, reach and strength. */
 const GLOWS = new Map(
   BUILTIN_SPRITES.filter((s) => s.glow).map((s) => [s.id, { rgb: hexToRgb(s.glow!.color), radius: s.glow!.radius, strength: s.glow!.strength }]),
@@ -593,8 +586,8 @@ export interface GameState {
   rockets: number;
   fireballs: number;
   pickups: { type: ThingType; x: number; y: number; taken: boolean }[];
-  /** `frame`: the built-in picture (e.g. "walk2_r0"), or the creator's own one ("spr_x#3") when Looks gives it one. */
-  enemies: { id: string; type: EnemyId; x: number; y: number; z: number; health: number; mode: string; awake: boolean; sees: boolean; frame: string }[];
+  /** `frame`: the built-in picture (e.g. "walk2_r0"), or the creator's own one ("spr_x#3") when Looks gives it one; `flip`: drawn mirrored. */
+  enemies: { id: string; type: EnemyId; x: number; y: number; z: number; health: number; mode: string; awake: boolean; sees: boolean; frame: string; flip: boolean }[];
   switches: { type: 'switch' | 'button'; x: number; y: number; on: boolean }[];
   keys: KeyColor[];
   difficulty: Difficulty;
@@ -805,6 +798,8 @@ export class Game {
   readonly ownImages = new Map<string, [number, number]>();
   /** The own picture each enemy with a Look showed last frame. */
   private drawnLooks = new Map<string, string>();
+  /** Enemies whose own picture is drawn mirrored (a side view seen from the other side). */
+  private drawnFlips = new Set<string>();
   private music: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private musicState: 'none' | 'loading' | 'playing' = 'none';
   musicOn = true;
@@ -4098,44 +4093,31 @@ export class Game {
     return this.ownImages.has(id) ? id : assetId;
   }
 
-  /**
-   * Like ownFrame, for an enemy seen from one side (`view` 0 its front … 4 its back). A sheet can
-   * have an animation for each view: "walk" (front), "walk-front-side", "walk-side",
-   * "walk-back-side", "walk-back". Side views are drawn facing right and mirrored when the enemy
-   * faces the other way (`otherSide`). A missing view falls back to the nearest one drawn.
-   */
+  /** Like ownFrame, for an enemy seen from one side (see pickViewAnimation). */
   private ownViewFrame(assetId: string, names: readonly string[], view: number, otherSide: boolean, t: number, once = false): { tex: string | null; flip: boolean } {
     const sheet = this.sheets[assetId];
     if (!sheet) return { tex: this.ownImages.has(assetId) ? assetId : null, flip: false };
-    const order = VIEW_FALLBACK[view] ?? VIEW_FALLBACK[0];
-    for (const base of names)
-      for (const v of order) {
-        const name = v === 'front' ? base : `${base}-${v}`;
-        const anim = sheet.animations.find((a) => a.name === name && a.frames.length);
-        if (!anim) continue;
-        const id = frameId(assetId, frameAt(once ? { ...anim, loop: false } : anim, t));
-        return { tex: this.ownImages.has(id) ? id : assetId, flip: otherSide && v !== 'front' && v !== 'back' };
-      }
-    return { tex: this.ownFrame(assetId, names, t, once), flip: false };
+    const pick = pickViewAnimation(sheet, names, view, otherSide);
+    if (!pick) return { tex: this.ownFrame(assetId, names, t, once), flip: false };
+    const id = frameId(assetId, frameAt(once ? { ...pick.anim, loop: false } : pick.anim, t));
+    return { tex: this.ownImages.has(id) ? id : assetId, flip: pick.mirror };
   }
 
   private drawEnemy(e: Enemy): void {
     const own = this.lookOf(`enemy_${e.def.id}`);
     if (own) {
-      // Which side of the enemy the player sees: 0 its front … 4 its back; the other half is mirrored.
-      const toViewer = Math.atan2(this.player.y - e.y, this.player.x - e.x);
-      let rel = (e.yaw - toViewer) % (Math.PI * 2);
-      if (rel > Math.PI) rel -= Math.PI * 2;
-      if (rel < -Math.PI) rel += Math.PI * 2;
-      const view = Math.min(4, Math.round(Math.abs(rel) / (Math.PI / 4)));
+      // Which side of the enemy the player sees; side views are mirrored for the other side.
+      const { view, otherSide } = viewOf(e.yaw, e.x, e.y, this.player.x, this.player.y);
       let f: { tex: string | null; flip: boolean };
-      if (e.mode === 'dead') f = this.ownViewFrame(own, ['death', 'pain'], view, rel > 0, e.modeTime, true);
-      else if (e.mode === 'pain') f = this.ownViewFrame(own, ['pain', 'idle', 'walk'], view, rel > 0, e.modeTime, true);
-      else if (e.mode === 'attack') f = this.ownViewFrame(own, ['attack', 'idle', 'walk'], view, rel > 0, e.modeTime, true);
-      else if (e.mode === 'chase' && e.walk > 0) f = this.ownViewFrame(own, ['walk', 'idle'], view, rel > 0, this.time);
-      else f = this.ownViewFrame(own, ['idle', 'walk'], view, rel > 0, this.time);
+      if (e.mode === 'dead') f = this.ownViewFrame(own, ['death', 'pain'], view, otherSide, e.modeTime, true);
+      else if (e.mode === 'pain') f = this.ownViewFrame(own, ['pain', 'idle', 'walk'], view, otherSide, e.modeTime, true);
+      else if (e.mode === 'attack') f = this.ownViewFrame(own, ['attack', 'idle', 'walk'], view, otherSide, e.modeTime, true);
+      else if (e.mode === 'chase' && e.walk > 0) f = this.ownViewFrame(own, ['walk', 'idle'], view, otherSide, this.time);
+      else f = this.ownViewFrame(own, ['idle', 'walk'], view, otherSide, this.time);
       const light = Math.min(1.6, this.lightAt(e.x, e.y, e.z));
       this.drawnLooks.set(e.id, f.tex ?? own);
+      if (f.flip) this.drawnFlips.add(e.id);
+      else this.drawnFlips.delete(e.id);
       this.billboard(e.x, e.y, e.z * UNIT, ENEMY_SHEETS[e.def.id].size, f.tex ?? own, light, f.flip);
       return;
     }
@@ -5693,6 +5675,7 @@ export class Game {
         awake: e.awake,
         sees: e.seesPlayer,
         frame: this.drawnLooks.get(e.id) ?? enemyFrame(e, p.x, p.y, this.time).frame,
+        flip: this.drawnLooks.has(e.id) ? this.drawnFlips.has(e.id) : enemyFrame(e, p.x, p.y, this.time).flip,
       })),
       switches: this.switches.map((s) => ({ type: s.type, x: s.x, y: s.y, on: s.type === 'button' ? s.pressed > 0 : s.on })),
       keys: [...this.keys],

@@ -11,6 +11,7 @@ import './styles.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
 import { automation } from './api/automation';
+import { studioApi } from './studio/api';
 import { store } from './editor/store';
 import { textureCache } from './editor/map/textureCache';
 import { drawThumbnail } from './editor/map/render';
@@ -29,6 +30,7 @@ if (game) {
   document.body.classList.add('sfm-player');
   root.render(<PlayerApp pkg={game.pkg} play={game.play} />);
 } else {
+  window.studio = studioApi;
   store.thumbnailer = (project) => {
     const level = project.levels.find((l) => l.id === project.settings.startLevelId) ?? project.levels[0];
     return drawThumbnail(level, textureCache());

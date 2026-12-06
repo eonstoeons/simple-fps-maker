@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { SHEET_LIMITS, normalizeSheet } from '../project/media';
+import { SHEET_LIMITS, normalizeSheet, normalizeStudioLayers, pickViewAnimation } from '../project/media';
+import { forGame } from '../project/exporting';
+import type { Project } from '../project/types';
+import { viewOf } from '../runtime/enemies';
 import {
   addFrame,
   addLayer,
@@ -15,6 +18,7 @@ import {
   newDoc,
   paint,
   pixelAt,
+  resizeDoc,
   setAnimation,
   setLayer,
 } from './doc';
@@ -120,5 +124,77 @@ describe('the studio picture', () => {
     expect(back.animations).toEqual(d.animations.map((a) => ({ ...a, frames: a.frames.filter((f) => f < back.frameCount) })));
     expect(pixelAt(back, 0, 5, 1, 0)).toBe(RED);
     expect(SHEET_LIMITS.maxAnimations).toBeGreaterThanOrEqual(25);
+  });
+});
+
+describe('more of the studio picture', () => {
+  it('keeps drawings on the bottom edge when the size changes', () => {
+    const d = newDoc({ w: 4, h: 4 });
+    paint(d, 0, 0, [[1, 3]], '#ff0000');
+    resizeDoc(d, 8, 6);
+    expect([d.w, d.h]).toEqual([8, 6]);
+    expect(pixelAt(d, 0, 0, 3, 5)).toBe(RED);
+  });
+
+  it('a frame added to an animation goes in after the frame it follows', () => {
+    const d = newDoc({ kind: 'weapon', w: 8, h: 8 });
+    const fire = d.animations.find((a) => a.name === 'fire')!;
+    expect(fire.frames).toEqual([1, 2, 3]);
+    const at = addFrame(d, 3);
+    fire.frames.push(at);
+    expect(d.animations.find((a) => a.name === 'reload')!.frames).toEqual([5, 6, 7, 8]);
+    expect(fire.frames).toEqual([1, 2, 3, 4]);
+  });
+});
+
+describe('enemies seen from the side', () => {
+  const sheet = {
+    frameW: 8,
+    frameH: 8,
+    animations: [
+      { name: 'walk', frames: [0, 1], fps: 8, loop: true },
+      { name: 'walk-side', frames: [2, 3], fps: 8, loop: true },
+      { name: 'walk-back', frames: [4, 5], fps: 8, loop: true },
+      { name: 'idle', frames: [6], fps: 8, loop: true },
+    ],
+  };
+  it('picks the view nearest to the side the player sees, mirrored on the other side', () => {
+    expect(pickViewAnimation(sheet, ['walk'], 0, false)!.anim.name).toBe('walk');
+    expect(pickViewAnimation(sheet, ['walk'], 2, false)).toMatchObject({ anim: { name: 'walk-side' }, mirror: false });
+    expect(pickViewAnimation(sheet, ['walk'], 2, true)).toMatchObject({ anim: { name: 'walk-side' }, mirror: true });
+    expect(pickViewAnimation(sheet, ['walk'], 1, true)).toMatchObject({ anim: { name: 'walk-side' }, mirror: true });
+    expect(pickViewAnimation(sheet, ['walk'], 4, true)).toMatchObject({ anim: { name: 'walk-back' }, mirror: false });
+    // Only drawn from the front: every side shows the front, never mirrored.
+    expect(pickViewAnimation(sheet, ['idle'], 3, true)).toMatchObject({ anim: { name: 'idle' }, mirror: false });
+    expect(pickViewAnimation(sheet, ['attack'], 0, false)).toBeNull();
+  });
+  it('knows which side of an enemy the player is on', () => {
+    // An enemy at (0, 0) facing east (yaw 0).
+    expect(viewOf(0, 0, 0, 5, 0)).toMatchObject({ view: 0 });
+    expect(viewOf(0, 0, 0, -5, 0)).toMatchObject({ view: 4 });
+    const a = viewOf(0, 0, 0, 0, 5);
+    const b = viewOf(0, 0, 0, 0, -5);
+    expect([a.view, b.view]).toEqual([2, 2]);
+    expect(a.otherSide).not.toBe(b.otherSide);
+  });
+});
+
+describe('the studio layers in a project', () => {
+  it('are repaired when read, and left out of exported games', () => {
+    const png = 'data:image/png;base64,AAAA';
+    expect(normalizeStudioLayers({ kind: 'enemy', frames: 3, palette: ['#ff0000', 'red'], layers: [{ name: '', png }, { png: 'http://x' }] })).toEqual({
+      kind: 'enemy',
+      frames: 3,
+      palette: ['#ff0000'],
+      layers: [{ name: 'Layer 1', visible: true, opacity: 1, png }],
+    });
+    expect(normalizeStudioLayers({ frames: 0, layers: [] })).toBeNull();
+    const project = {
+      settings: { export: { signingKey: null } },
+      assets: [{ id: 'a', name: 'A', kind: 'sprite', mime: 'image/png', size: 1, studio: { kind: 'enemy', frames: 1, palette: [], layers: [] } }],
+    } as unknown as Project;
+    const out = forGame(project);
+    expect(out.assets[0]).not.toHaveProperty('studio');
+    expect(project.assets[0]).toHaveProperty('studio');
   });
 });

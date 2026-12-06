@@ -327,3 +327,37 @@ export function frameUsed(d: StudioDoc, frame: number): boolean {
     return false;
   });
 }
+
+/**
+ * Change the picture's size. The drawing keeps its size: it stays centred left to right and
+ * standing on the bottom edge (enemies keep their feet on the floor, weapons stay at the bottom
+ * of the screen); what no longer fits is cut off.
+ */
+export function resizeDoc(d: StudioDoc, w: number, h: number): void {
+  const nw = clampSize(w);
+  const nh = clampSize(h);
+  if (nw === d.w && nh === d.h) return;
+  const ox = Math.floor((nw - d.w) / 2);
+  const oy = nh - d.h;
+  for (const l of d.layers)
+    l.cels = l.cels.map((c) => {
+      if (!c) return null;
+      const out = new Uint32Array(nw * nh);
+      for (let y = 0; y < d.h; y++)
+        for (let x = 0; x < d.w; x++) {
+          const tx = x + ox;
+          const ty = y + oy;
+          if (tx >= 0 && ty >= 0 && tx < nw && ty < nh) out[ty * nw + tx] = c[y * d.w + x];
+        }
+      return out;
+    });
+  d.w = nw;
+  d.h = nh;
+}
+
+/** Roughly how many bytes the picture's pixels take (for limiting undo). */
+export function docBytes(d: StudioDoc): number {
+  let n = 0;
+  for (const l of d.layers) for (const c of l.cels) if (c) n += c.byteLength;
+  return n;
+}

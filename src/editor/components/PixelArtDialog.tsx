@@ -7,6 +7,7 @@
  */
 import {
   Brush,
+  Clapperboard,
   Download,
   Eraser,
   FlipHorizontal2,
@@ -25,6 +26,8 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ART_SIZES, ctx2d, decodeImage, downloadCanvas, makeCanvas, pixelate, type ArtSize } from '../art';
 import { store } from '../store';
+import { docFromPicture } from '../../studio/browser';
+import { openStudio } from '../../studio/files';
 import { Modal } from './Dialogs';
 import { Segmented } from './controls';
 
@@ -552,6 +555,16 @@ export function PixelArtDialog(props: {
           >
             <Download size={14} /> PNG ×8
           </button>
+          {!texture && (
+            <button
+              className="btn"
+              data-testid="pa-animate"
+              data-tip="Carry on in the Animation studio: more frames, layers and animations"
+              onClick={() => void docFromPicture(pixels.current, name).then((d) => openStudio(d, existing?.kind === 'sprite' ? existing.id : null, true))}
+            >
+              <Clapperboard size={14} /> Animate…
+            </button>
+          )}
           <span className="grow" />
           <button className="btn" onClick={() => store.closeDialog()}>
             Cancel

@@ -2,7 +2,128 @@
 
 Status of each phase against [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Newest first.
 
-## Enemies, keys, switches, exit, difficulty and a pixel art maker. Built, waiting for the owner's review
+## Phase 4 finished, four skies, public GitHub repository. Built, waiting for the owner's review
+
+Date: 2026-12-06. Version `0.5.0-alpha.prototype`.
+Try it: `Downloads\Simple FPS Maker.html` in Chrome or Edge, or download it from
+https://github.com/eonstoeons/simple-fps-maker/releases/latest
+
+The owner asked to finish Phase 4, add skies (sunny, cloudy, dusk, night) wherever there
+is no ceiling, and put the project on GitHub as a public MIT repository with a README, a
+zip of all files and the standalone HTML file.
+
+### What works
+
+**Four skies**
+- Atmosphere (press Esc so nothing is selected) has **Sky**: Sunny, Cloudy, Dusk or Night.
+  It shows wherever the ceiling is Open Sky, and it lights those places: bright in the
+  sun, dim at night. The fog colour changes to suit it. Rain works with any sky.
+- Older projects open with the night sky they had before.
+
+**GitHub**
+- https://github.com/eonstoeons/simple-fps-maker, public, MIT licence.
+- Each release has two downloads: `Simple-FPS-Maker.html` (the whole app in one file) and
+  `simple-fps-maker.zip` (all the source files). The README links to both.
+
+**A bigger built-in library, all made in code**
+- 65 textures (45 new): red, grey and painted brick, old stone, marble, cave rock,
+  corrugated metal, hazard stripes, machinery and control panels, sci-fi and alien walls,
+  wood, logs, posters, a window, graffiti; wood, stone, marble, dirt, sand, grass, snow,
+  ice and sci-fi floors; tile, beam, pipe and sci-fi ceilings; security, sci-fi and wood
+  doors.
+- 19 props in the **Decorations** tab: barrels (one toxic), crates, a floor lamp, a
+  street light, a potted plant, a dead tree, a boulder, an office chair, a table, a
+  filing cabinet, a computer desk, a trash can, a traffic cone, sandbags, a gurney, a
+  pillar and a pile of bones. Players cannot walk through them (except the bones);
+  you can change that and their size when one is selected.
+
+**Finding things in the library**
+- Every texture tab and the Decorations tab have a **search** box.
+- Right-click a texture or prop: **Add to favourites** (shown first, with a star) or
+  **Add to a collection…** (a named group, like "Hospital"). **Show** above the list
+  filters to favourites or one collection. Both are kept in this browser for every
+  project.
+- **Copy from another project…** (Asset Library) copies pictures and sounds from any of
+  your other projects.
+- Files dropped onto the Asset Library are imported.
+
+**Your own sounds**
+- Asset Library: **Import sounds** (WAV, MP3, OGG; several at once) or **Record** with
+  the microphone. A file that is not a sound, too big (over 20 MB) or too long (over
+  10 minutes) is refused with the reason.
+- Listen, rename, download or delete each one; the list shows its length and how often it
+  is used.
+- **Map music:** Atmosphere → Music. It loops while the map is played, quieter in the
+  pause menu. Players can turn it off there (remembered).
+- **Replace any game sound:** Game settings → **Sounds**. Every weapon, pickup, door,
+  switch and enemy sound is listed with a button to hear the game's own; choose one of
+  yours instead. Enemy sounds still come from where the enemy is.
+
+**Sprite sheets (animations)**
+- Asset Library → **Import a sprite sheet**. The frame size is guessed; change it if
+  needed. Click frames in the order they play (Shift-click takes one out), give the
+  animation a name (idle, walk, attack, pain, death, fire, or your own), a speed and
+  whether it repeats. A preview plays it. Problems (no frames, two animations with the
+  same name, frames outside the picture) are listed, and saving waits until they are fixed.
+- A sprite sheet placed as a decoration plays its **idle** animation in the game.
+- Game settings → **Looks:** use your own sprite or sprite sheet for each enemy (walk,
+  attack, pain, death), each weapon in the player's hands (idle, fire) and each pickup,
+  weapon, ammo box and key on the floor (idle). Your pictures look the same from every
+  side (the built-in enemies have eight sides).
+
+**Adjusting textures**
+- Right-click any texture → **Make an adjusted copy…**, or **Adjust a texture…** under
+  your textures. Change brightness, contrast, saturation and tint; turn, mirror or shift
+  it; and choose how big it is on the map (one repeat covers ½, 1, 2 or 4 cells). Before
+  and after pictures and a 4 × 4 cell preview show the result. It is saved as one of your
+  textures; the original stays as it was.
+- Your own textures can be used for doors too.
+
+**Pictures you import are checked**: PNG, JPEG, WebP or GIF, up to 20 MB and 8192 pixels
+across; anything else is refused with the reason.
+
+**All new art is original**: the textures are painted by our script from code, the props
+are built from simple shapes by our script and rendered in Blender. No downloads, asset
+libraries, reference pictures or AI generation, and nothing from RAYOFDOOM or any game.
+
+### Tested
+
+- 103 unit tests (12 new: sprite sheets, texture adjustments on pixels, sheet checks,
+  own sounds and looks in project files, older skies).
+- 41 browser tests (7 new, in `assets.spec.ts` and `recording.spec.ts`): the four skies
+  measured by brightness; importing, refusing, listening to, searching, using and deleting
+  sounds, with the music and the replaced pistol sound checked in the game; a sprite sheet
+  made by clicking frames, animating as a decoration (colours seen changing on screen)
+  and as a zombie that idles and walks in its own frames; an adjusted, scaled texture
+  painted and played; built-in props placed and blocking the player; favourites and
+  collections across projects; copying from another project; own looks for the pistol and
+  the health pack; a dropped file; a microphone recording (Chrome's fake microphone).
+- I looked at screenshots of the four skies, the sprite sheet window, the adjust window,
+  the library, Game settings Sounds and Looks, and the new textures and props in the game.
+
+### Questions for the owner
+
+- **Next round.** You wrote "come back to me before phase 5 and make episodes and
+  campaigns 8 and exports 9". Phase 5 (gameplay) was built last round, so I read it as:
+  stop here, then next round do **Phase 8 (episodes and campaigns)** and **exports**
+  (Phase 10 in the plan; Phase 9 is the phone game controls). Is that right?
+- **Wall height on one-floor maps (still open).** Walls are 10 steps high. If a room's
+  ceiling is set higher than 10, the sky shows between the top of the walls and the
+  ceiling. Say if walls should always reach the tallest ceiling.
+- **The repository is public**, so everything in it can be read, including
+  `docs/OWNER_NOTES.md` (your working notes, which mention your other projects by name).
+  Say if you would like that file taken out of the public copy.
+
+### Not done yet / limits
+
+- Your own enemy pictures look the same from every side; the built-in enemies have eight.
+- Imported sounds and pictures are inside projects and backups; putting them into
+  exported games comes with exports.
+- Nobody has listened to the imported sounds in a real game yet; the tests check that they
+  play, not how they sound.
+- Recording was tested with Chrome's fake microphone only.
+
+## Enemies, keys, switches, exit, difficulty and a pixel art maker (0.4.0)
 
 Date: 2026-12-06. Version `0.4.0-alpha.prototype`.
 Try it: `Downloads\Simple FPS Maker.html` in Chrome or Edge, on a computer or a phone.
@@ -136,7 +257,6 @@ the round, for a pixel art maker that can import and export pictures. Both are i
 
 ### Not done yet / limits
 
-- Importing sounds, sprite sheets and texture adjustments (the rest of Phase 4).
 - Explosive barrels and other interactive props (Phase 6 events may cover them).
 - The difficulty choice at the start of an exported game comes with exports (Phase 10).
   For now players choose it in the pause menu.

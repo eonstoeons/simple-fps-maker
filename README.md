@@ -5,9 +5,10 @@ You draw rooms, corridors, stairs and doors on a grid, stack up to 64 floors, pa
 floors and ceilings, and press Play to walk around what you built. It works on a computer
 and on a phone.
 
-**Status: Alpha prototype, version 0.4.0** (editor, 64 floors, playtesting, rain, phone
-layout, six weapons, four enemies, ammunition, keys and locked doors, switches, level exit,
-four difficulty levels, a pixel art maker). See [PROGRESS.md](PROGRESS.md) for what works today and what comes next.
+**Status: Alpha prototype, version 0.5.0** (editor, 64 floors, playtesting, four skies,
+rain, phone layout, six weapons, four enemies, ammunition, keys and locked doors, switches,
+level exit, four difficulty levels, a pixel art maker, 65 textures and 19 props, your own
+sounds, music, sprite sheets and adjusted textures). See [PROGRESS.md](PROGRESS.md) for what works today and what comes next.
 
 The full product brief (version 3) is kept word for word in [docs/MASTER_SPEC.md](docs/MASTER_SPEC.md).
 Earlier versions are in `docs/spec-history/`.
@@ -42,7 +43,7 @@ screen opens them again.
 | Add stairs | Stairs tool (S), drag in the direction you want to climb. Choose "To floor above" to climb to the next floor |
 | Add a floor | The floor panel at the top-left of the map: **+ Floor** (on top) or **+ Below** (a basement). Click a floor to edit it. Shift+Page Up / Page Down |
 | Cut a hole to the floor below | Floors tab: paint with **Opening** |
-| Rain, fog, darkness | Press Esc so nothing is selected; the properties panel then shows the map, with Atmosphere |
+| Sky, rain, fog, darkness, music | Press Esc so nothing is selected; the properties panel then shows the map, with Atmosphere. Four skies (sunny, cloudy, dusk, night) light every place open to the sky |
 | Play | **Play** (F5). Esc pauses: rain on/off, visual style, back to the editor |
 | Add a door | Door tool (D), click a piece of wall to turn it into a doorway, or click a narrow passage |
 | Set where the player starts | Start tool (P), click, or drag to aim |
@@ -52,6 +53,11 @@ screen opens them again.
 | Change difficulty, weapons, enemies | Press Esc so nothing is selected, then **Difficulty, weapons and enemies…** at the bottom of the properties panel |
 | One enemy different from the rest | Select it: its own health, damage, speed, aggression, sight, ambush, and which difficulties it appears on |
 | Draw your own textures and decorations | **Asset Library** tab (or "Draw one" under the textures, "Draw a sprite" in **Decorations**). Import a picture to turn it into pixel art; download any picture as PNG |
+| Built-in props | **Decorations** tab: barrels, crates, lamps, trees, desks and more. Click one, then click the floor |
+| Your own sounds and music | **Asset Library** → **Import sounds** (WAV, MP3, OGG) or **Record**. Use one as a map's music (Atmosphere), or in place of a game sound (Game settings → Sounds) |
+| Animated sprites | **Asset Library** → **Import a sprite sheet**: set the frame size, click frames in order, name the animations. Use them as decorations, or for enemies, weapons in hand and pickups (Game settings → Looks) |
+| A texture in other colours, turned or bigger | Right-click any texture → **Make an adjusted copy…** |
+| Favourites, collections, search, copying | Right-click a texture or prop to make it a favourite (shown first) or put it in a named collection; both are kept for every project. Each tab has a search box and a **Show** choice. **Copy from another project…** in the Asset Library |
 | Paint | Pick a texture in the left panel, then paint with Wall (B), Floor (F) or Ceiling (C) |
 | Repaint a whole room's walls | Drag a wall texture from the left panel onto the room |
 | Change heights, light, doors | Select tool (V), click or double-click a room, edit on the right |

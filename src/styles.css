@@ -3730,3 +3730,25 @@ kbd {
   color: var(--accent-2);
   pointer-events: none;
 }
+
+/* Search and "Show" (favourites, collections) above the texture and decoration lists. */
+.lib-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.lib-filter .lib-search {
+  margin: 4px 0 0;
+}
+.lib-show {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.lib-show .select {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  font-size: 12.5px;
+}

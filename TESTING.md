@@ -27,12 +27,14 @@ somewhere else.
 | `space.test.ts` | the space model: boxes on separate floors, overlapping boxes merging (stairs into the next floor), openings, sky capped by floors and walls above, roof spans, pits, solid empty columns |
 | `ops.test.ts` | rooms (walls, overlaps, minimum size, headroom), corridors (cut through walls, L-shapes, heights), stairs (step heights, direction, width), doors made from walls, painting, fill, repainting a room's walls, room selection, raising floors, player start, resizing; edits never change the original map |
 | `validate.test.ts` | the step and headroom rule, reachability (stairs yes, high ledges no, dropping down one way), missing start and floor, start in a wall, missing textures, low ceilings, badly placed doors, open edges; every template is problem-free; two-storey cases (upstairs unreachable without stairs, stairs join the floors, a hole with nothing below); a 64-floor tower walkable from bottom to top; keys, switches and exits (no exit, a locked door with no key before it, a key behind its own door, a switch-only door with no reachable switch, a switch behind the door it opens, switches away from walls or linked to nothing, an exit switch counts as an exit, an object left out of every difficulty) |
-| `normalize.test.ts` | repair of damaged data with a readable list of fixes; a map is added if none survive; files that are not projects are refused; version 1 projects open as single-floor maps; packed floors are under a tenth of the plain size; floors sorted and the size limit enforced |
+| `normalize.test.ts` | repair of damaged data with a readable list of fixes; a map is added if none survive; files that are not projects are refused; version 1 projects open as single-floor maps; packed floors are under a tenth of the plain size; floors sorted and the size limit enforced; older skies open as night |
 | `package.test.ts` | `.sfm` ZIP round trip with assets, pixel art carried under its current file version, bare JSON import, damaged and missing files |
 | `rules.test.ts` | game settings: damaged settings repaired, defaults not shared between projects, enemy numbers scaled by difficulty and by a placed enemy's own numbers, objects left out by difficulty the same way every time (a smaller share keeps a subset of a bigger one), four named difficulties; switches only on walls and facing the room, switch-only doors, linking and unlinking doors |
 | `storage.test.ts` | IndexedDB (via fake-indexeddb): save and load, save keeps a backup, the recovery copy stays apart from the saved project, duplicate with files, rename, delete, missing and damaged projects |
 | `things.test.ts` | the weapons and pickups list; placing objects (middle of the cell, never in walls, empty space or openings, one per cell, removed by painting a wall); saving and loading objects and the "Players can jump" setting (unknown object kinds are dropped, older saves allow jumping); the Problems warnings for an object in a wall or out of reach |
 | `runtime/player.test.ts` | jumping: the height of a full jump, bumping the ceiling in a normal room, no second jump in mid-air, the view following the jump |
+| `media.test.ts` | sprite sheets (frames in a grid, looping and one-shot animations, picking an animation by name, repairing sheets read from files), texture adjustment values kept in range, own sounds and looks in a project file kept only when they point at the right kind of asset |
+| `editor/adjust.test.ts` | texture adjustments on pixels: nothing set changes nothing, brighter, darker, grey, tinted; turns, flips and shifts (four quarter turns are no turn); sprite sheet frame-size guesses and the checks that stop a sheet being saved |
 
 ## Browser tests (`tests/e2e/`)
 
@@ -122,6 +124,36 @@ computer.
     save it, place it as a solid decoration that blocks the player; reload the page and
     find both again; the game draws the texture's colours.
 
+### `assets.spec.ts` (Phase 4: skies, your own sounds and pictures, the library)
+
+1. Four skies: each lights the open courtyard differently (sunny brightest, night darkest,
+   both the sky and the ground), undo, rain under any sky.
+2. Sounds: a file that is not a sound is refused with the reason; two WAV files imported at
+   once with their lengths; listen and stop; search; map music; Bang in place of the pistol
+   (Game settings, Sounds); "used 1×"; in the game the music plays, the pistol makes the new
+   sound and the shotgun its own; the pause menu's Music switch is remembered; after a
+   reload the sound still plays; deleting a used sound asks first and the game goes back
+   to its own sound.
+3. Sprite sheets: the frame size guessed, frames clicked in order and Shift-clicked out, a
+   second animation with its own speed, the preview playing it, a wrong frame size
+   explained, saved; as a decoration it animates in the game (red and green frames seen on
+   screen); as the zombie's look it stands in its idle frames and walks in its walk
+   frames; editing the sheet again.
+4. Adjusting a texture: from the right-click menu; brighter, tinted, turned, 2 cells per
+   repeat; saved as a new wall texture, listed under walls and doors, painted, changed
+   again to 4 cells; drawn in the game.
+5. Library: built-in props searched, placed (solid when they usually are) and blocking the
+   player in the game; a favourite texture goes first and stays first in another project;
+   collections (a wall texture and a gurney in "Hospital", filtering to it, favourites
+   only, deleting the collection); a sound and a sprite copied from another project, then
+   undone.
+6. Own looks for the pistol in hand and the health pack (seen on screen), and a sound
+   dropped onto the library.
+
+### `recording.spec.ts`
+
+A microphone recording (Chrome's fake microphone) becomes one of the project's sounds.
+
 ### `mobile.spec.ts` (editing on a phone, 390×844 with touch)
 
 1. The compact layout: nothing wider than the screen, the map fitted to it, Play visible;
@@ -140,8 +172,9 @@ the page receives real touch pointer events, as on a phone.
 - Real phones and tablets (only Chrome's phone emulation so far), and pen input.
 - Very large maps (256 × 256 on many floors) for speed; tests use up to 48 × 48 maps and
   a 64-floor 16 × 16 tower.
-- Sound (the rain, weapon and enemy sounds play without errors, but nothing checks what
-  they sound like).
+- Sound (the rain, weapon and enemy sounds and imported sounds play without errors, but
+  nothing checks what they sound like). Recording is tested with Chrome's fake
+  microphone only.
 - Fights are tested in small arenas with one enemy at a time and a few in a row; nobody
   has played a big map full of enemies for balance yet.
-- Sound imports, story tools, AI editing, campaigns and exports (later phases).
+- Story tools, AI editing, campaigns and exports (later phases).

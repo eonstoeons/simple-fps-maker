@@ -5,11 +5,12 @@ from Doom, Wolfenstein, RAYOFDOOM or any other commercial game is used.
 
 ## Textures (src/assets/builtin/textures/)
 
-All 20 textures are **original**. They were made for this project by the script
+All 65 textures are **original**. They were made for this project by the script
 `tools/art/textures.py`, which draws them from code: noise, shapes and colour
 palettes, with no source images. Running `npm run art` regenerates them exactly (the
 script is seeded). Like everything in this repository, they are released under the MIT
-License (see LICENSE): they can be used, changed and shipped in exported games.
+License (see LICENSE): they can be used, changed and shipped in exported games. The
+posters, signs and graffiti have no writing and copy no real logo or artwork.
 
 | ID | Name |
 | --- | --- |
@@ -33,6 +34,51 @@ License (see LICENSE): they can be used, changed and shipped in exported games.
 | ceil_metal | Metal Ceiling |
 | ceil_vent | Ventilation Ceiling |
 | trim_step | Stair Step |
+| wall_brick_red | Red Brick |
+| wall_brick_grey | Grey Brick |
+| wall_brick_painted | Painted Brick |
+| wall_stone_old | Old Stone Wall |
+| wall_masonry | Decorative Masonry |
+| wall_concrete_rebar | Reinforced Concrete |
+| wall_concrete_panels | Concrete Panels |
+| wall_marble | Marble Wall |
+| wall_rock | Cave Rock |
+| wall_corrugated | Corrugated Metal |
+| wall_grate | Metal Grate |
+| wall_hazard | Hazard Stripes |
+| wall_machinery | Machinery Panel |
+| wall_control | Control Panel |
+| door_security | Security Door |
+| wall_scifi | Sci-Fi Panel |
+| wall_computer | Computer Panel |
+| wall_conduit | Energy Conduit |
+| wall_alien | Alien Wall |
+| door_scifi | Sci-Fi Door |
+| wall_wood | Wood Planks |
+| wall_wood_old | Old Wood |
+| wall_logs | Log Wall |
+| door_wood | Wood Door |
+| wall_poster | Poster Wall |
+| wall_warning | Warning Sign |
+| wall_window | Window |
+| wall_light | Wall Light |
+| wall_pipes | Pipes and Cables |
+| wall_graffiti | Graffiti Wall |
+| floor_tile_dirty | Dirty Tiles |
+| floor_grate | Metal Grating |
+| floor_wood | Wood Floor |
+| floor_stone | Stone Floor |
+| floor_marble | Marble Floor |
+| floor_dirt | Dirt |
+| floor_sand | Sand |
+| floor_grass | Grass |
+| floor_snow | Snow |
+| floor_ice | Ice |
+| floor_scifi | Sci-Fi Floor |
+| ceil_tiles | Ceiling Tiles |
+| ceil_beams | Wood Beams |
+| ceil_pipes | Pipe Ceiling |
+| ceil_scifi | Sci-Fi Ceiling |
 
 ## Weapons, hands and pickups (src/assets/builtin/weapons/, src/assets/builtin/sprites/)
 
@@ -81,6 +127,35 @@ made in code in `src/runtime/sound.ts`.
 The editor's logo and the custom tool icons (`src/editor/components/icons.tsx`) are
 original SVG drawn for this project.
 
+## Decorations (src/assets/builtin/sprites/deco_*.png)
+
+All 19 props are **original**. Each was built from simple shapes by our script
+`tools/art/models.py` (cylinders, boxes and bent tubes, with our own materials), rendered
+in Blender, then turned into 64 × 64 pixel art by `tools/art/sprites.py`. No downloaded
+models, asset libraries, reference images or AI generation. MIT, like the rest.
+
+| ID | Name | Solid when placed |
+| --- | --- | --- |
+| deco_barrel | Barrel | yes |
+| deco_barrel_toxic | Toxic barrel | yes |
+| deco_crate | Wooden crate | yes |
+| deco_crates | Stacked crates | yes |
+| deco_lamp | Floor lamp | yes |
+| deco_street_light | Street light | yes |
+| deco_plant | Potted plant | yes |
+| deco_tree | Dead tree | yes |
+| deco_rock | Boulder | yes |
+| deco_chair | Office chair | yes |
+| deco_table | Table | yes |
+| deco_cabinet | Filing cabinet | yes |
+| deco_desk | Computer desk | yes |
+| deco_trash | Trash can | yes |
+| deco_cone | Traffic cone | yes |
+| deco_sandbags | Sandbags | yes |
+| deco_gurney | Gurney | yes |
+| deco_pillar | Pillar | yes |
+| deco_bones | Pile of bones | no |
+
 ## Fonts (bundled in the editor, via the @fontsource packages)
 
 | Font | Licence |
@@ -106,7 +181,7 @@ Playwright (Apache-2.0), fake-indexeddb (Apache-2.0), @vitejs/plugin-react (MIT)
 
 | What | Where |
 | --- | --- |
-| Game sky (gradient, clouds, stars, overcast when raining) | drawn by a shader in `src/runtime/renderer.ts` |
+| Game skies: sunny, cloudy, dusk and night (gradient, sun or moon, clouds, stars, overcast when raining) | drawn by a shader in `src/runtime/renderer.ts`, colours in `src/project/skies.ts` |
 | Rain drops and the rain sound (filtered noise) | `src/runtime/game.ts` |
 | Every game sound: each weapon, the explosion, pickups, reload, switching, getting hurt | made from tones and filtered noise in `src/runtime/sound.ts`; no sound files |
 | Test sprite: a standing lamp | drawn on a canvas in `src/runtime/textures.ts` |
@@ -123,7 +198,10 @@ art, are stored inside their project and its `.sfm` backup file. They belong to 
 A picture imported from elsewhere needs the user's right to use it, especially in games
 they share. Nothing a user makes is added to the built-in library.
 
-## Imported assets (Phase 4)
+## Imported assets: pictures, sprite sheets, sounds, recordings
 
-Images and sounds that users import belong to them. The editor will remind users that
-they need the right to use anything they import, especially in games they share.
+Pictures, sprite sheets, sounds and microphone recordings that users import or make are
+stored inside their project and its `.sfm` backup file, byte for byte. They belong to the
+user. Anything imported from elsewhere needs the user's right to use it, especially in
+games they share. An adjusted texture is a new picture made from a built-in or own one;
+the built-in ones are MIT, so adjusted copies can be shared freely.

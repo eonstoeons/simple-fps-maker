@@ -58,11 +58,24 @@ press-and-hold menu (done). Still to do: testing on real phones and tablets, lar
 targets for precise work, a phone-friendly way to type names, and drag-and-drop of
 textures by touch.
 
-## Phase 4: Assets and importing
+## Phase 4: Assets and importing (done in 0.5.0)
 
 Bigger built-in library (all original). Importing images (PNG, JPEG, WebP, GIF), sound
 (WAV, MP3, OGG) and sprite sheets, with size and format checks. Texture adjustments
 (tint, brightness, scale). Assets are stored inside the project and its backup file.
+
+Built (0.5.0): 65 built-in textures (45 new) and 19 built-in props, all made in code;
+search in every library tab, favourites and named collections kept across projects; copying pictures and
+sounds from another project; dropping files on the library; checked picture imports;
+sound import and microphone recording, map music and replacing any game sound; sprite
+sheets (frame size, frame choice and order, named animations with speed and looping, live
+preview, checks) used for animated decorations and as the look of enemies, weapons in hand
+and pickups; adjusted textures (brightness, contrast, saturation, tint, turn, flip,
+shift, and 1/2, 1, 2 or 4 cells per repeat). Also four skies (sunny, cloudy, dusk,
+night) that light every place open to the sky.
+
+Not here: character artwork belongs with storytelling (Phase 6); exporting imported
+assets inside games comes with exports (Phase 10).
 
 Built early (0.4.0, the owner asked for it): a simple **pixel art maker**. It makes 16, 32
 or 64 pixel textures and sprites with pencil, eraser, fill, colour picker, line,

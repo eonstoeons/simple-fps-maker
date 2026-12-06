@@ -444,6 +444,27 @@ test('library: built-in decorations, search, favourites and copying between proj
   await page.getByTestId('tex-search').fill('zzzz');
   await expect(page.getByText('No built-in textures with that name.')).toBeVisible();
   await page.getByTestId('tex-search').fill('');
+  // Collections: a named group, here a hospital set with a wall texture and a gurney.
+  await page.getByTestId('tex-wall_hospital').click({ button: 'right' });
+  await page.getByText('Add to a collection…').click();
+  await page.getByTestId('prompt-dialog').locator('input').fill('Hospital');
+  await page.getByTestId('prompt-ok').click();
+  await page.getByTestId('tex-show').selectOption('Hospital');
+  await expect(page.getByTestId('tex-grid-wall').locator('.tex-card')).toHaveCount(1);
+  await expect(page.getByTestId('tex-wall_hospital')).toBeVisible();
+  await page.getByTestId('editor').screenshot({ path: `${SHOTS}/a-collection.png` });
+  await openTab(page, 'decorations');
+  await page.getByTestId('deco-deco_gurney').click({ button: 'right' });
+  await page.getByText('Add to a collection…').click();
+  await expect(page.getByTestId('prompt-dialog').locator('input')).toHaveValue('Hospital');
+  await page.getByTestId('prompt-ok').click();
+  await page.getByTestId('deco-show').selectOption('Hospital');
+  await expect(page.getByTestId('deco-builtin-grid').locator('.tex-card')).toHaveCount(1);
+  // Favourites only.
+  await page.getByTestId('deco-show').selectOption('*');
+  await expect(page.getByTestId('deco-builtin-grid')).toBeHidden();
+  await page.getByTestId('deco-show').selectOption('');
+  await openTab(page, 'walls');
 
   // Something of this project's own to copy later: a sound and a sprite.
   await openTab(page, 'library');
@@ -456,6 +477,12 @@ test('library: built-in decorations, search, favourites and copying between proj
   await expect(page.getByTestId('editor')).toBeVisible();
   await openTab(page, 'walls');
   await expect(page.getByTestId('tex-grid-wall').locator('.tex-card').first()).toHaveAttribute('data-testid', last!);
+  // Collections are kept across projects too, and can be deleted (what was in them stays).
+  await page.getByTestId('tex-show').selectOption('Hospital');
+  await expect(page.getByTestId('tex-grid-wall').locator('.tex-card')).toHaveCount(1);
+  await page.getByTestId('tex-delete-collection').click();
+  await expect(page.getByTestId('tex-show')).toHaveValue('');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sfm.collections')!))).toEqual([]);
   await openTab(page, 'library');
   await page.getByTestId('lib-copy-from').click();
   await expect(page.getByTestId('copy-assets')).toBeVisible();

@@ -11,7 +11,6 @@ import {
   Map as MapIcon,
   Paintbrush,
   Plus,
-  Search,
   Skull,
   SlidersHorizontal,
   Star,
@@ -20,7 +19,8 @@ import {
 import { useState, type ReactNode } from 'react';
 import { BUILTIN_DECORATIONS, BUILTIN_TEXTURES, OPEN_TEXTURE, SKY_TEXTURE, getTexture } from '../../assets/builtin';
 import { ArtThumb } from './ArtThumb';
-import { favouritesFirst, toggleFavourite, useFavourites } from '../favourites';
+import { favouritesFirst, useCollections, useFavourites } from '../favourites';
+import { FilterBar, passes, useCollectionItems, useLibraryFilter, type LibraryFilter } from './LibraryFilter';
 import { LibraryPanel, importPicture, openMaker } from './LibraryPanel';
 import { setTextureDrag, TEXTURE_DRAG_TYPE } from '../map/MapCanvas';
 import { levelProblems } from '../problems';
@@ -85,7 +85,10 @@ export function Sidebar() {
             {tab === 'maps' && <MapsPanel />}
             {(tab === 'walls' || tab === 'floors' || tab === 'ceilings') && <TexturesPanel key={tab} tab={tab} />}
             {tab === 'enemies' && (
-              <ThingGrid tab="enemies" intro="Click an enemy, then click open floor to place it, or drag it onto a room. Enemies face the player start at first; turn them in the Properties panel.">
+              <ThingGrid
+                tab="enemies"
+                intro="Click an enemy, then click open floor to place it, or drag it onto a room. Enemies face the player start at first; turn them in the Properties panel."
+              >
                 <p className="panel-note">
                   Their health, damage, speed and more are in{' '}
                   <button className="link-btn" onClick={() => store.openDialog({ kind: 'game-settings', tab: 'enemies' })}>
@@ -107,7 +110,10 @@ export function Sidebar() {
               </ThingGrid>
             )}
             {tab === 'objects' && (
-              <ThingGrid tab="objects" intro="Click an object, then click the map to place it, or drag it onto a room. Switches and buttons go beside a wall; select one to link it to doors." />
+              <ThingGrid
+                tab="objects"
+                intro="Click an object, then click the map to place it, or drag it onto a room. Switches and buttons go beside a wall; select one to link it to doors."
+              />
             )}
             {tab === 'decorations' && <DecorationsPanel />}
             {tab === 'library' && <LibraryPanel />}
@@ -211,18 +217,24 @@ function MapsPanel() {
 // ---------------------------------------------------------------- textures
 
 const INTROS = {
-  walls: 'Click a wall to paint with it. Drag one onto a room to repaint all of its walls. Right-click one to make it a favourite or an adjusted copy.',
+  walls:
+    'Click a wall to paint with it. Drag one onto a room to repaint all of its walls. Right-click one to make it a favourite, put it in a collection, or make an adjusted copy.',
   floors: 'Click a floor to paint with it. Drag one onto a room to repaint its whole floor. Opening cuts a hole down to the floor below.',
   ceilings: "Click a ceiling to paint with it. Open Sky shows the level's sky above. Drag one onto a room to repaint its ceiling.",
 };
 
 /** Walls, Floors or Ceilings: a search box, the built-in textures (favourites first), then the project's own. */
 function TexturesPanel({ tab }: { tab: 'walls' | 'floors' | 'ceilings' }) {
-  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useLibraryFilter();
   const favs = useFavourites();
+  const collections = useCollections();
   const own = useProjectTextures();
-  const q = query.trim().toLowerCase();
-  const find = (items: readonly TextureItem[]) => favouritesFirst(q ? items.filter((t) => t.name.toLowerCase().includes(q)) : items, favs);
+  const q = filter.q;
+  const find = (items: readonly TextureItem[]) =>
+    favouritesFirst(
+      items.filter((t) => passes(filter, favs, collections, t)),
+      favs,
+    );
   const of = (c: string) => BUILTIN_TEXTURES.filter((t) => t.category === c);
   const sections: { title?: string; items: TextureItem[]; slot: 'wall' | 'floor' | 'ceiling' | 'door' | 'step'; tool: ToolId }[] =
     tab === 'walls'
@@ -240,11 +252,10 @@ function TexturesPanel({ tab }: { tab: 'walls' | 'floors' | 'ceilings' }) {
   return (
     <>
       <p className="panel-note">{INTROS[tab]}</p>
-      <label className="lib-search">
-        <Search size={14} />
-        <input type="search" placeholder="Search by name" value={query} onChange={(e) => setQuery(e.target.value)} data-testid="tex-search" aria-label="Search textures" />
-      </label>
-      {q && found === 0 && <p className="panel-note side-empty">No built-in textures with that name.</p>}
+      <FilterBar value={filter} onChange={setFilter} testId="tex" label="textures" />
+      {(q || filter.show) && found === 0 && (
+        <p className="panel-note side-empty">{filter.show ? 'Nothing here matches.' : 'No built-in textures with that name.'}</p>
+      )}
       {sections.map(
         (s) =>
           s.items.length > 0 && (
@@ -254,7 +265,7 @@ function TexturesPanel({ tab }: { tab: 'walls' | 'floors' | 'ceilings' }) {
             </div>
           ),
       )}
-      <MyTextures category={category} query={q} />
+      <MyTextures category={category} filter={filter} />
     </>
   );
 }
@@ -273,6 +284,7 @@ function TextureGrid({
 }) {
   const current = useEditor((s) => s.brush[slot]);
   const favs = useFavourites();
+  const collectionItems = useCollectionItems();
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const dragUse = slot === 'wall' || slot === 'floor' || slot === 'ceiling' ? slot : null;
   const special = (id: string) => id === SKY_TEXTURE.id || id === OPEN_TEXTURE.id;
@@ -280,8 +292,15 @@ function TextureGrid({
     const own = store.getState().project?.assets.find((a) => a.id === t.id);
     return [
       ...(own
-        ? [{ label: 'Edit…', action: () => (own.adjust ? store.openDialog({ kind: 'adjust-texture', assetId: own.id }) : openMaker({ art: 'texture', assetId: own.id })) }]
-        : [{ label: favs.has(t.id) ? 'Remove from favourites' : 'Add to favourites', action: () => toggleFavourite(t.id) }]),
+        ? [
+            {
+              label: 'Edit…',
+              action: () => (own.adjust ? store.openDialog({ kind: 'adjust-texture', assetId: own.id }) : openMaker({ art: 'texture', assetId: own.id })),
+            },
+          ]
+        : []),
+      ...collectionItems(t.id),
+      { separator: true },
       { label: 'Make an adjusted copy…', action: () => store.openDialog({ kind: 'adjust-texture', from: t.id }) },
     ];
   };
@@ -382,8 +401,10 @@ function ThingGrid({ tab, intro, children }: { tab: 'weapons' | 'objects' | 'ene
 // ---------------------------------------------------------------- the project's own pixel art
 
 /** The project's textures for one use, under the built-in ones. */
-function MyTextures({ category, query = '' }: { category: 'wall' | 'floor' | 'ceiling'; query?: string }) {
-  const items = useProjectTextures(category).filter((t) => !query || t.name.toLowerCase().includes(query));
+function MyTextures({ category, filter }: { category: 'wall' | 'floor' | 'ceiling'; filter: LibraryFilter }) {
+  const favs = useFavourites();
+  const collections = useCollections();
+  const items = useProjectTextures(category).filter((t) => passes(filter, favs, collections, t));
   const slot = category;
   return (
     <>
@@ -414,12 +435,14 @@ function DecorationsPanel() {
   const brush = useEditor((s) => s.brush);
   const tool = useEditor((s) => s.tool);
   const favs = useFavourites();
-  const [query, setQuery] = useState('');
+  const collections = useCollections();
+  const collectionItems = useCollectionItems();
+  const [filter, setFilter] = useLibraryFilter();
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
-  const q = query.trim().toLowerCase();
-  const sprites = (assets ?? []).filter((a) => a.kind === 'sprite' && (!q || a.name.toLowerCase().includes(q)));
+  const q = filter.q;
+  const sprites = (assets ?? []).filter((a) => a.kind === 'sprite' && passes(filter, favs, collections, a));
   const builtins = favouritesFirst(
-    BUILTIN_DECORATIONS.filter((d) => !q || d.name.toLowerCase().includes(q)),
+    BUILTIN_DECORATIONS.filter((d) => passes(filter, favs, collections, d)),
     favs,
   );
   const pick = (art: string) => {
@@ -431,12 +454,10 @@ function DecorationsPanel() {
   return (
     <>
       <p className="panel-note">
-        Click a decoration, then click open floor to place it. Select a placed one to change its size or whether players can walk through it. Right-click a built-in one to make it a favourite.
+        Click a decoration, then click open floor to place it. Select a placed one to change its size or whether players can walk through it. Right-click one to
+        make it a favourite or put it in a collection.
       </p>
-      <label className="lib-search">
-        <Search size={14} />
-        <input type="search" placeholder="Search by name" value={query} onChange={(e) => setQuery(e.target.value)} data-testid="deco-search" aria-label="Search decorations" />
-      </label>
+      <FilterBar value={filter} onChange={setFilter} testId="deco" label="decorations" />
       {builtins.length > 0 && (
         <div className="tex-grid" data-testid="deco-builtin-grid">
           {builtins.map((d) => (
@@ -448,7 +469,7 @@ function DecorationsPanel() {
               onClick={() => pick(d.id)}
               onContextMenu={(e) => {
                 e.preventDefault();
-                setMenu({ x: e.clientX, y: e.clientY, items: [{ label: favs.has(d.id) ? 'Remove from favourites' : 'Add to favourites', action: () => toggleFavourite(d.id) }] });
+                setMenu({ x: e.clientX, y: e.clientY, items: collectionItems(d.id) });
               }}
             >
               <span className="tex-thumb deco-thumb">
@@ -468,7 +489,7 @@ function DecorationsPanel() {
       <h3 className="sub-head">Your sprites</h3>
       {sprites.length === 0 && (
         <p className="panel-note side-empty" data-testid="deco-empty">
-          {q ? 'None of your sprites has that name.' : 'You have no sprites yet. Draw one, or turn a picture from your computer into one.'}
+          {q || filter.show ? 'None of your sprites matches.' : 'You have no sprites yet. Draw one, or turn a picture from your computer into one.'}
         </p>
       )}
       <div className="tex-grid" data-testid="deco-grid">
@@ -502,4 +523,3 @@ function DecorationsPanel() {
     </>
   );
 }
-

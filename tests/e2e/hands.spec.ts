@@ -214,14 +214,23 @@ test('hands: skin, gloves, sleeves, size and left hand in Game settings, kept wi
   await expect(page.getByTestId('gs-hands-left')).toBeChecked();
   await page.waitForTimeout(300);
   await page.getByTestId('gs-hands').screenshot({ path: `${SHOTS}/h-hands-tab.png` });
-  expect(await page.evaluate(() => window.sfm.gameSettings().hands)).toEqual({
-    skin: 'skin8',
-    finish: 'skin',
-    gloves: 'fingerless',
-    sleeve: 'black',
-    size: 90,
-    left: true,
-  });
+  await page.getByTestId('gs-hands-y').fill('12');
+  await page.getByTestId('gs-hands-y').press('Enter');
+  await page.getByTestId('gs-hands-sway').fill('50');
+  await page.getByTestId('gs-hands-sway').press('Enter');
+  await expect
+    .poll(() => page.evaluate(() => window.sfm.gameSettings().hands))
+    .toEqual({
+      skin: 'skin8',
+      finish: 'skin',
+      gloves: 'fingerless',
+      sleeve: 'black',
+      size: 90,
+      left: true,
+      x: 0,
+      y: 12,
+      sway: 50,
+    });
   // A robot, then an alien with a colour of the creator's own, by script.
   await page.evaluate(() => window.sfm.setHands({ skin: 'steel', gloves: 'none', sleeve: 'armor' }));
   await expect(page.getByTestId('gs-hands-skin-steel')).toHaveAttribute('aria-pressed', 'true');

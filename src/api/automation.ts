@@ -433,7 +433,8 @@ export const automation = {
   /**
    * The player's hands: setHands({ skin: 'skin7', gloves: 'tactical', sleeve: 'black' }), a robot
    * setHands({ skin: 'steel', sleeve: 'armor' }), any colour setHands({ skin: '#3a8f5c', finish: 'skin' }),
-   * size (60–140 %) and left: true for left-handed. Missing parts stay as they are. Returns the result.
+   * size (60–140 %), left: true for left-handed, x and y to move them on screen (−60…60, pixels of a
+   * 640 × 400 view) and sway (0–200 %). Missing parts stay as they are. Returns the result.
    */
   setHands(patch: Partial<HandSettings>): HandSettings {
     const cur = needProject().settings.hands;

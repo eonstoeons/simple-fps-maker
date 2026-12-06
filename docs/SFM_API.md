@@ -269,6 +269,8 @@ sfm.setHands({ size: 85, left: true });                                 // small
 | `sleeve` | `'olive'`, `'black'`, `'navy'`, `'desert'`, `'grey'`, `'white'`, `'red'`, `'brown'`, `'armor'`, `'bare'` (bare arms in the skin colour), or `'#rrggbb'` |
 | `size` | The weapon and hands on screen, 60 to 140 percent (100: as drawn) |
 | `left` | `true`: left-handed (every weapon is held the other way round) |
+| `x`, `y` | Move the weapon and hands right and down on screen (−60 to 60, pixels of a 640 × 400 view; 0: as drawn) |
+| `sway` | How much they sway with walking and breathing, 0 to 200 percent (0: steady) |
 
 An unknown skin, glove or sleeve throws an error that lists the right names. They
 are kept in `gameSettings().hands` and go into exported games.

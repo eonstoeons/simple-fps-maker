@@ -4859,9 +4859,11 @@ export class Game {
     if (!frames[name]) name = 'idle';
     const f = frames[name];
     const b = this.bob;
-    const steady = 1 - aimE * 0.8;
-    let dx = Math.sin(b.phase) * 9 * b.amount * steady;
-    let dy = Math.abs(Math.cos(b.phase)) * 7 * b.amount * steady + this.lowered * 300;
+    const hands = this.settings.hands;
+    // How much the hands sway (Game settings → Hands), less when aiming.
+    const steady = (1 - aimE * 0.8) * ((hands?.sway ?? 100) / 100);
+    let dx = Math.sin(b.phase) * 9 * b.amount * steady + (hands?.x ?? 0) * (1 - aimE);
+    let dy = Math.abs(Math.cos(b.phase)) * 7 * b.amount * steady + this.lowered * 300 + (hands?.y ?? 0) * (1 - aimE);
     // Standing still, the hands breathe a little; running, they carry the weapon lower and to the side.
     const rest = Math.max(0, 1 - b.amount * 3) * steady;
     dx += Math.sin(this.time * 1.25) * 1.8 * rest;

@@ -66,13 +66,15 @@ describe('hands', () => {
   });
 
   it('repairs bad settings from a file', () => {
-    expect(normalizeHands({ skin: 'purple', gloves: 'mittens', sleeve: 7, size: 900, left: 'yes', finish: 'fur' })).toEqual({
+    expect(normalizeHands({ skin: 'purple', gloves: 'mittens', sleeve: 7, size: 900, left: 'yes', finish: 'fur', x: -500, y: 'low', sway: 1e9 })).toEqual({
       ...DEFAULT_HANDS,
       size: 140,
+      x: -60,
+      sway: 200,
     });
     expect(normalizeHands(undefined)).toEqual(DEFAULT_HANDS);
     const back = normalizeRules({ ...defaultRules(), hands: { skin: 'alien_blue', gloves: 'gauntlet', sleeve: 'armor', size: 85, left: true } });
-    expect(back.hands).toEqual({ skin: 'alien_blue', finish: 'skin', gloves: 'gauntlet', sleeve: 'armor', size: 85, left: true });
+    expect(back.hands).toEqual({ ...DEFAULT_HANDS, skin: 'alien_blue', gloves: 'gauntlet', sleeve: 'armor', size: 85, left: true });
     expect(GLOVES.some((g) => g.id === 'none') && SLEEVES.some((s) => s.id === 'bare')).toBe(true);
   });
 });

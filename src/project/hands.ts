@@ -112,10 +112,18 @@ export interface HandSettings {
   size: number;
   /** Left-handed: the weapon is held in the left hand (the picture is mirrored). */
   left: boolean;
+  /** Moved right (+) or left (−) on screen, in pixels of a 640 × 400 view. */
+  x: number;
+  /** Moved down (+) or up (−) on screen, in pixels of a 640 × 400 view. */
+  y: number;
+  /** How much the hands sway with walking and breathing, in percent (0: steady, 100: normal). */
+  sway: number;
 }
 
-export const DEFAULT_HANDS: HandSettings = { skin: 'skin4', finish: 'skin', gloves: 'none', sleeve: 'olive', size: 100, left: false };
+export const DEFAULT_HANDS: HandSettings = { skin: 'skin4', finish: 'skin', gloves: 'none', sleeve: 'olive', size: 100, left: false, x: 0, y: 0, sway: 100 };
 export const HAND_SIZE_LIMITS: readonly [number, number] = [60, 140];
+export const HAND_MOVE_LIMITS: readonly [number, number] = [-60, 60];
+export const HAND_SWAY_LIMITS: readonly [number, number] = [0, 200];
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -125,14 +133,18 @@ export function normalizeHands(raw: unknown): HandSettings {
   const r = isObj(raw) ? raw : {};
   const d = DEFAULT_HANDS;
   const pick = (v: unknown, ok: (s: string) => boolean, fallback: string) => (typeof v === 'string' && ok(v) ? v.toLowerCase() : fallback);
-  const size = typeof r.size === 'number' && Number.isFinite(r.size) ? Math.round(r.size) : d.size;
+  const n = (v: unknown, [lo, hi]: readonly [number, number], fallback: number) =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : fallback;
   return {
     skin: pick(r.skin, (s) => HEX.test(s) || SKINS.some((k) => k.id === s), d.skin),
     finish: HAND_FINISHES.includes(r.finish as HandFinish) ? (r.finish as HandFinish) : d.finish,
     gloves: pick(r.gloves, (s) => GLOVES.some((g) => g.id === s), d.gloves),
     sleeve: pick(r.sleeve, (s) => HEX.test(s) || SLEEVES.some((k) => k.id === s), d.sleeve),
-    size: Math.max(HAND_SIZE_LIMITS[0], Math.min(HAND_SIZE_LIMITS[1], size)),
+    size: n(r.size, HAND_SIZE_LIMITS, d.size),
     left: r.left === true,
+    x: n(r.x, HAND_MOVE_LIMITS, d.x),
+    y: n(r.y, HAND_MOVE_LIMITS, d.y),
+    sway: n(r.sway, HAND_SWAY_LIMITS, d.sway),
   };
 }
 

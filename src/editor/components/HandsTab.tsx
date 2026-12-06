@@ -10,7 +10,9 @@ import {
   DEFAULT_HANDS,
   GLOVES,
   HAND_FINISHES,
+  HAND_MOVE_LIMITS,
   HAND_SIZE_LIMITS,
+  HAND_SWAY_LIMITS,
   SKINS,
   SLEEVES,
   handColors,
@@ -157,11 +159,48 @@ export function HandsTab({ settings }: { settings: GameSettings }) {
             onChange={(size) => update('Hands: size', { size })}
           />
         </label>
+        <label className="gs-field" data-tip="Move the weapon and hands right (more) or left (less than 0).">
+          <span>Across</span>
+          <NumBox
+            value={h.x}
+            min={HAND_MOVE_LIMITS[0]}
+            max={HAND_MOVE_LIMITS[1]}
+            step={4}
+            testId="gs-hands-x"
+            onChange={(x) => update('Hands: move across', { x })}
+          />
+        </label>
+        <label className="gs-field" data-tip="Move the weapon and hands down (more) or up (less than 0).">
+          <span>Down</span>
+          <NumBox
+            value={h.y}
+            min={HAND_MOVE_LIMITS[0]}
+            max={HAND_MOVE_LIMITS[1]}
+            step={4}
+            testId="gs-hands-y"
+            onChange={(y) => update('Hands: move down', { y })}
+          />
+        </label>
+        <label className="gs-field" data-tip="How much the hands sway when walking and breathing. 0: steady.">
+          <span>Sway</span>
+          <NumBox
+            value={h.sway}
+            min={HAND_SWAY_LIMITS[0]}
+            max={HAND_SWAY_LIMITS[1]}
+            step={10}
+            suffix="%"
+            testId="gs-hands-sway"
+            onChange={(sway) => update('Hands: sway', { sway })}
+          />
+        </label>
       </div>
       <div className="gs-toggles">
         <Toggle checked={h.left} onChange={(left) => update(`Left-handed: ${left ? 'on' : 'off'}`, { left })} label="Left-handed" testId="gs-hands-left" />
       </div>
-      <p className="muted">Size changes how big the weapon and hands are on screen (100%: as drawn). Left-handed holds every weapon the other way round.</p>
+      <p className="muted">
+        Size changes how big the weapon and hands are on screen (100%: as drawn). Across and Down move them (0: where they are drawn). Sway is how much they
+        move with walking and breathing. Left-handed holds every weapon the other way round.
+      </p>
       <button className="mini-btn" data-testid="gs-hands-reset" onClick={() => update('Reset hands', structuredClone(DEFAULT_HANDS))}>
         <RotateCcw size={13} /> Reset
       </button>

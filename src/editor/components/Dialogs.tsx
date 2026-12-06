@@ -37,20 +37,26 @@ export function Modal({
   testId?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  // Focus the first box once, when the window opens (not after every change in it).
   useEffect(() => {
     const el = ref.current;
     const first = el?.querySelector<HTMLElement>('input, [data-autofocus]');
     (first ?? el)?.focus();
+  }, []);
+  useEffect(() => {
     const key = (e: KeyboardEvent) => {
       // A preview over the window (a story, a document, a dialogue) closes itself first.
-      if (e.key === 'Escape' && onClose && !document.querySelector('.story-preview')) {
+      const close = closeRef.current;
+      if (e.key === 'Escape' && close && !document.querySelector('.story-preview')) {
         e.stopPropagation();
-        onClose();
+        close();
       }
     };
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
-  }, [onClose]);
+  }, []);
   return (
     <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div className={`modal${wide ? ' wide' : ''}`} role="dialog" aria-modal aria-label={title} ref={ref} tabIndex={-1} data-testid={testId ?? 'dialog'}>

@@ -7,7 +7,7 @@ and on a phone.
 
 **Status: Alpha prototype, version 0.8.0** (editor, 64 floors, playtesting, four skies,
 rain, phone layout, six weapons, five enemies including a boss, ammunition, keys and locked doors, switches,
-windows, level exit, four difficulty levels, a pixel art maker, 68 textures and 19 props, your own
+windows, level exit, four difficulty levels, a pixel art maker, 120 textures and 19 props, your own
 sounds, music, sprite sheets and adjusted textures; story sequences, notes, computers,
 signs, artifacts, events and cutscenes; episodes and campaigns with a title screen; on-screen
 phone controls; exporting games for the web, Windows, macOS, Linux and Android, and importing

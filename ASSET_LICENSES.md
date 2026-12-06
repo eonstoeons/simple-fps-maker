@@ -5,9 +5,10 @@ from Doom, Wolfenstein, RAYOFDOOM or any other commercial game is used.
 
 ## Textures (src/assets/builtin/textures/)
 
-All 68 textures are **original**. They were made for this project by the script
+All 120 textures are **original**. They were made for this project by the script
 `tools/art/textures.py`, which draws them from code: noise, shapes and colour
-palettes, with no source images. Running `npm run art` regenerates them exactly (the
+palettes, with no source images. That includes the theme packs (industrial, military,
+sci-fi and horror sets, textures 69 to 120), painted the same way. Running `npm run art` regenerates them exactly (the
 script is seeded). Like everything in this repository, they are released under the MIT
 License (see LICENSE): they can be used, changed and shipped in exported games. The
 posters, signs and graffiti have no writing and copy no real logo or artwork.
@@ -82,6 +83,58 @@ posters, signs and graffiti have no writing and copy no real logo or artwork.
 | ceil_beams | Wood Beams |
 | ceil_pipes | Pipe Ceiling |
 | ceil_scifi | Sci-Fi Ceiling |
+| wall_steel_painted | Painted Steel |
+| wall_riveted | Riveted Plates |
+| wall_insulated | Insulated Panels |
+| wall_pipes_vertical | Pipe Bank |
+| wall_boiler | Boiler Furnace |
+| wall_fusebox | Fuse Panel |
+| door_loading | Loading Bay Door |
+| floor_concrete_oily | Oily Concrete |
+| floor_hazard | Hazard Stripe Floor |
+| ceil_catwalk | Catwalk Ceiling |
+| ceil_duct | Air Duct Ceiling |
+| trim_hazard | Hazard Step |
+| wall_blast | Blast Wall |
+| wall_olive | Olive Painted Wall |
+| wall_armory | Armory Wall |
+| wall_camo | Camo Net |
+| wall_sandbags | Sandbags |
+| wall_command | Command Console |
+| door_blast | Blast Door |
+| door_hangar | Hangar Door |
+| floor_rubber | Rubber Mat |
+| floor_painted | Painted Concrete Floor |
+| floor_marked | Floor Guide Line |
+| floor_steel_deck | Steel Deck |
+| ceil_bunker | Bunker Lamp Ceiling |
+| trim_bunker | Bunker Step |
+| wall_bulkhead | Bulkhead Panels |
+| wall_white_panel | White Lab Panel |
+| wall_light_strip | Light Strip Panel |
+| wall_hex | Hex Panels |
+| wall_reactor | Reactor Core |
+| wall_cryo | Cryo Pod |
+| door_airlock | Airlock Door |
+| door_observation | Observation Door |
+| floor_glow_grid | Glowing Floor Grid |
+| floor_lab | White Lab Floor |
+| floor_deck | Deck Plating |
+| ceil_light_panel | Light Panel Ceiling |
+| trim_scifi | Sci-Fi Step |
+| wall_wallpaper | Peeling Wallpaper |
+| wall_mold | Moldy Plaster |
+| wall_tile_blood | Bloodstained Tiles |
+| wall_lath | Exposed Lath |
+| wall_padded | Padded Cell |
+| wall_wood_rot | Rotting Wood Panels |
+| wall_morgue | Morgue Drawers |
+| door_hospital_old | Chipped Hospital Door |
+| door_cell | Rusty Cell Door |
+| floor_linoleum | Stained Linoleum |
+| floor_checker_dirty | Dirty Checker Tiles |
+| ceil_broken | Broken Ceiling |
+| trim_horror | Worn Wood Step |
 
 ## Weapons, hands and pickups (src/assets/builtin/weapons/, src/assets/builtin/sprites/)
 

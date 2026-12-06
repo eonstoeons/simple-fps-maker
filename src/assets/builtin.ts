@@ -20,6 +20,10 @@ export interface TextureInfo {
   /** Image URL (a data: URL in builds). Empty for the special sky entry. */
   url: string;
   builtin: true;
+  /** Theme packs the texture belongs to (industrial, military, scifi, horror, urban, nature, classic). */
+  packs?: string[];
+  /** Lowercase search words (material, colour). */
+  tags?: string[];
 }
 
 const urls = import.meta.glob('./builtin/textures/*.png', {
@@ -28,7 +32,9 @@ const urls = import.meta.glob('./builtin/textures/*.png', {
   import: 'default',
 }) as Record<string, string>;
 
-export const BUILTIN_TEXTURES: readonly TextureInfo[] = (manifest as { id: string; name: string; category: TextureCategory; avg: string }[]).map((t) => ({
+export const BUILTIN_TEXTURES: readonly TextureInfo[] = (
+  manifest as { id: string; name: string; category: TextureCategory; avg: string; packs?: string[]; tags?: string[] }[]
+).map((t) => ({
   ...t,
   url: urls[`./builtin/textures/${t.id}.png`] ?? '',
   builtin: true as const,

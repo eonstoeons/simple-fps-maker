@@ -26,7 +26,9 @@ import {
   LIFT_DEFAULTS,
   LIGHT_FX,
   MAX_ELEVATION,
+  MAX_WATER_DEPTH,
   MIN_ELEVATION,
+  WATER_COLORS,
   MAX_MAP_SIZE,
   MIN_MAP_SIZE,
   PLAYER_HEIGHT,
@@ -43,6 +45,8 @@ import {
   type Level,
   type LightFx,
   type Project,
+  type Water,
+  type WaterColor,
   type Thing,
 } from './types';
 
@@ -75,7 +79,7 @@ const ASSET_KINDS: readonly AssetKind[] = ['texture', 'sky', 'sprite', 'sound', 
  * cells but only a few hundred different ones, so this keeps memory small.
  */
 export function cellKey(c: Cell): string {
-  return `${c.kind}|${c.wall}|${c.floor}|${c.ceiling}|${c.floorHeight}|${c.ceilingHeight}|${c.light}|${c.door ? `${c.door.key}|${c.door.texture}|${c.door.remote ? 1 : 0}` : ''}${c.window ? '|w' : ''}${c.lift ? `|l${c.lift.to},${c.lift.wait},${c.lift.speed},${c.lift.touch ? 1 : 0}` : ''}${c.secret ? '|s' : ''}${c.hazard ? `|h${c.hazard}` : ''}${c.lightFx ? `|f${c.lightFx}` : ''}`;
+  return `${c.kind}|${c.wall}|${c.floor}|${c.ceiling}|${c.floorHeight}|${c.ceilingHeight}|${c.light}|${c.door ? `${c.door.key}|${c.door.texture}|${c.door.remote ? 1 : 0}` : ''}${c.window ? '|w' : ''}${c.lift ? `|l${c.lift.to},${c.lift.wait},${c.lift.speed},${c.lift.touch ? 1 : 0}` : ''}${c.secret ? '|s' : ''}${c.hazard ? `|h${c.hazard}` : ''}${c.lightFx ? `|f${c.lightFx}` : ''}${c.water ? `|W${JSON.stringify(c.water)}` : ''}`;
 }
 
 class CellInterner {
@@ -131,7 +135,29 @@ function normCell(raw: unknown, note: (msg: string) => void): Cell {
   if (raw.secret === true && kind === 'floor') cell.secret = true;
   if (kind === 'floor' && HAZARD_KINDS.includes(raw.hazard as HazardKind)) cell.hazard = raw.hazard as HazardKind;
   if (LIGHT_FX.includes(raw.lightFx as LightFx)) cell.lightFx = raw.lightFx as LightFx;
+  if (kind === 'floor' && !door && !cell.window && !cell.lift) {
+    const w = normWater(raw.water);
+    if (w) cell.water = w;
+  }
   return cell;
+}
+
+/** Water from a file: a depth of 1 to MAX_WATER_DEPTH, a known colour, a current and hazard only when they make sense. */
+export function normWater(raw: unknown): Water | null {
+  if (!isObj(raw)) return null;
+  const depth = Math.round(num(raw.depth, 0));
+  if (depth < 1) return null;
+  const w: Water = {
+    depth: Math.min(MAX_WATER_DEPTH, depth),
+    color: WATER_COLORS.includes(raw.color as WaterColor) ? (raw.color as WaterColor) : 'clear',
+  };
+  if (isObj(raw.current)) {
+    const speed = clamp(num(raw.current.speed, 0), 0, 8);
+    if (speed > 0) w.current = { angle: ((Math.round(num(raw.current.angle, 0)) % 360) + 360) % 360, speed: Math.round(speed * 10) / 10 };
+  }
+  if (HAZARD_KINDS.includes(raw.hazard as HazardKind)) w.hazard = raw.hazard as HazardKind;
+  if (raw.sink === true) w.sink = true;
+  return w;
 }
 
 function normEnvironment(raw: unknown): Environment {

@@ -26,6 +26,7 @@ import {
   Shield,
   Skull,
   Undo2,
+  Wind,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { CarryRules } from '../project/campaign';
@@ -91,6 +92,7 @@ const EMPTY_HUD: Hud = {
   powers: [],
   tint: null,
   boss: null,
+  breath: null,
   torch: null,
 };
 
@@ -494,6 +496,8 @@ export function Session(props: SessionProps) {
       g.controls.turn = (has('turnRight') ? 1 : 0) - (has('turnLeft') ? 1 : 0);
       g.controls.run = held.has('ShiftLeft') || held.has('ShiftRight');
       g.controls.fire = !g.paused && (fire.key || fire.mouse);
+      // Deep water: Space (or V) swims up, C swims down. (Not Ctrl: Ctrl+W would close the browser tab.)
+      g.controls.rise = (held.has('Space') || held.has('KeyV') ? 1 : 0) - (held.has('KeyC') ? 1 : 0);
     };
     const down = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
@@ -555,12 +559,17 @@ export function Session(props: SessionProps) {
         case 'Space':
           if (scheme === 'alternative') {
             fire.key = true;
-            apply();
-          } else g.jump();
+          } else {
+            if (!e.repeat) g.jump();
+            held.add('Space');
+          }
+          apply();
           setHint(false);
           return;
         case 'KeyV':
-          g.jump();
+          if (!e.repeat) g.jump();
+          held.add('KeyV');
+          apply();
           return;
         case 'KeyF':
           g.toggleFlashlight();
@@ -578,7 +587,7 @@ export function Session(props: SessionProps) {
           }
           return;
       }
-      if (KEYS[e.code] || e.code.startsWith('Shift')) {
+      if (KEYS[e.code] || e.code.startsWith('Shift') || e.code === 'KeyC') {
         e.preventDefault();
         held.add(e.code);
         setHint(false);
@@ -772,6 +781,14 @@ export function Session(props: SessionProps) {
                     <span style={{ width: `${hud.torch.battery * 100}%` }} />
                   </span>
                 )}
+              </div>
+            )}
+            {hud.breath !== null && (
+              <div className={`play-stat breath${hud.breath < 0.25 ? ' low' : ''}`} data-tip="Breath: come up for air" data-testid="play-breath">
+                <Wind size={18} strokeWidth={2.4} />
+                <span className="play-battery">
+                  <span style={{ width: `${hud.breath * 100}%` }} />
+                </span>
               </div>
             )}
             {hud.keys.length > 0 && (

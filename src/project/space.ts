@@ -23,17 +23,22 @@
  *   floor caps it; then the underside of that floor or wall is the ceiling.
  * - Above the highest built part of a column there is outdoor air (a "roof"
  *   span), so buildings have roofs you can see, and walk on, from outside.
+ *   A low ceiling beside a taller indoor room counts as built up to that
+ *   room's ceiling, as a wall does.
  * - Everything that is not in a span is solid. A column with nothing built on
  *   any floor is solid all the way up.
  *
  * - A lift cell's box starts at the lower end of its travel; `liftTop` gives
  *   the upper end, and the game raises the floor between the two.
+ * - A water cell's span gets `waterTop` (the surface). In deep water a swimmer
+ *   floats up to `swimTop`; out of any water, climbing out works like stepping
+ *   from a floor at `climbTop` (SWIM_FEET below the surface).
  *
  * Each floor owns a height band, from its elevation up to the next floor's
  * elevation (the top floor's band is FLOOR_SPACING high). The band decides
  * which floor's cell paints a wall face at a given height.
  */
-import { FLOOR_SPACING, MAX_STEP_UP, OPEN, PLAYER_HEIGHT, SKY, type Cell, type Floor, type Level } from './types';
+import { FLOOR_SPACING, MAX_STEP_UP, OPEN, PLAYER_HEIGHT, SKY, SWIM_FEET, WADE_DEPTH, type Cell, type Floor, type Level } from './types';
 
 /** Span flag: nothing above, the sky shows. */
 export const SPAN_SKY = 1;
@@ -66,6 +71,12 @@ export interface Space {
   readonly flags: Uint8Array;
   /** Spans whose floor is a lift: the top of its travel (its bottom is the lowest point). NaN for other spans. */
   readonly liftTop: Float64Array;
+  /** Spans with water: the height of its surface (it can be above the span's top: flooded to the ceiling). NaN without water. */
+  readonly waterTop: Float64Array;
+  /** Spans with deep water: where a swimmer's feet are when floating at the top. NaN otherwise. */
+  readonly swimTop: Float64Array;
+  /** Spans with water: the height someone in it climbs out from (floating, or hauling up out of shallow water). NaN otherwise. */
+  readonly climbTop: Float64Array;
   /** Lowest and highest finite heights in the map, for the renderer. */
   readonly minHeight: number;
   readonly maxHeight: number;
@@ -132,15 +143,18 @@ class Grow {
   }
 }
 
-/** The highest ceiling (sky ceilings included) of the open cells next to column i on one floor, or -Infinity. */
-function tallestBeside(floor: Floor, i: number): number {
+/**
+ * The highest ceiling of the open cells next to column i on one floor, or
+ * -Infinity. `indoor`: only ceilings that are not sky.
+ */
+function tallestBeside(floor: Floor, i: number, indoor = false): number {
   const { width, height, cells } = floor;
   const x = i % width;
   const y = (i - x) / width;
   let top = -Infinity;
   const look = (n: number) => {
     const c = cells[n];
-    if (c.kind === 'floor' && c.ceilingHeight > top) top = c.ceilingHeight;
+    if (c.kind === 'floor' && c.ceilingHeight > top && !(indoor && c.ceiling === SKY)) top = c.ceilingHeight;
   };
   if (x > 0) look(i - 1);
   if (x < width - 1) look(i + 1);
@@ -184,7 +198,8 @@ export function buildSpace(level: Level): Space {
       box.b = e + (c.lift ? Math.min(c.floorHeight, c.lift.to) : c.floorHeight);
       box.sky = c.ceiling === SKY;
       box.t = box.sky ? Infinity : e + c.ceilingHeight;
-      if (!box.sky) roof = Math.max(roof, box.t);
+      // A low ceiling beside a taller room is solid up to that room's ceiling (no gap of sky above it), like a wall.
+      if (!box.sky) roof = Math.max(roof, box.t, e + tallestBeside(floors[f], i, true));
       box.f = f;
       box.open = c.floor === OPEN;
       box.ceilF = box.sky ? NO_FLOOR : f;
@@ -290,6 +305,28 @@ export function buildSpace(level: Level): Space {
         }
     }
   }
+  // Water: the span its floor belongs to has a surface, and a swimmer can float up to near it.
+  const waterTop = new Float64Array(n).fill(NaN);
+  const swimTop = new Float64Array(n).fill(NaN);
+  const climbTop = new Float64Array(n).fill(NaN);
+  for (let f = 0; f < nf; f++) {
+    const fl = floors[f];
+    for (let i = 0; i < cols; i++) {
+      const c = fl.cells[i];
+      if (c.kind !== 'floor' || !c.water || c.lift) continue;
+      const low = fl.elevation + c.floorHeight;
+      for (let k = first[i]; k < first[i] + count[i]; k++)
+        if (Math.abs(out.bottom[k] - low) < 1e-6) {
+          waterTop[k] = low + c.water.depth;
+          const up = Math.min(waterTop[k] - SWIM_FEET, out.top[k] - PLAYER_HEIGHT);
+          if (up > low) {
+            climbTop[k] = up;
+            if (c.water.depth > WADE_DEPTH) swimTop[k] = up;
+          }
+          break;
+        }
+    }
+  }
   return {
     level,
     width,
@@ -298,6 +335,9 @@ export function buildSpace(level: Level): Space {
     count,
     spanCount: n,
     liftTop,
+    waterTop,
+    swimTop,
+    climbTop,
     bottom: out.bottom.subarray(0, n),
     top: out.top.subarray(0, n),
     column: out.column.subarray(0, n),
@@ -364,6 +404,12 @@ export function standHeight(space: Space, f: number, x: number, y: number): numb
  */
 export function canStepSpans(space: Space, s: number, t: number): boolean {
   if (stepBetween(space, space.bottom[s], space.bottom[t], s, t)) return true;
+  // Water: a swimmer floats up near the surface, and someone wading hauls themselves up; they climb out from there.
+  const ws = space.climbTop[s];
+  const wt = space.climbTop[t];
+  if (!Number.isNaN(ws) && stepBetween(space, ws, space.bottom[t], s, t)) return true;
+  if (!Number.isNaN(wt) && stepBetween(space, space.bottom[s], wt, s, t)) return true;
+  if (!Number.isNaN(ws) && !Number.isNaN(wt) && stepBetween(space, ws, wt, s, t)) return true;
   // A lift's floor can also be at the top of its travel.
   const ls = space.liftTop[s];
   const lt = space.liftTop[t];

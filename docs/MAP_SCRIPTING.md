@@ -2,7 +2,7 @@
 
 This guide is for scripts and coding agents (such as Codex) that build maps for
 Simple FPS Maker. Everything goes through `window.sfm`, the app's automation API
-(version 9). It uses the same commands and undo history as the mouse. So a script
+(version 10). It uses the same commands and undo history as the mouse. So a script
 cannot make a map the editor can't, and the owner can undo, edit and play
 whatever it builds.
 
@@ -106,6 +106,7 @@ Every call works on the map and floor being edited. "Cells" means a list of
 | `setSecret(cells, on)` | A secret area, counted on the score screen when the player steps in |
 | `setHazard(cells, 'slime' \| 'acid' \| 'lava' \| null)` | Floors that hurt every second. Also paints the matching floor texture (pass `false` as a third argument to keep the texture) |
 | `setLightEffect(cells, 'flicker' \| 'pulse' \| 'strobe' \| 'fire' \| null)` | Light that changes. Neighbouring cells move together |
+| `setWater(area, { depth, colour, current, hazard, sink })` (version 10) | Water: `'shallow'` to wade, `'deep'` to swim, or steps. It digs the floor down so the top is where the floor was; `null` drains it. `getWater(x, y)` reads it. See [SFM_API.md](SFM_API.md#water-version-10) |
 | `copyArea({ x, y, w, h })` or `copyArea(cells)` | Copy cells and the objects in them |
 | `pasteArea(x, y)` | Paste the copy with its top-left corner at x, y. Works on another floor or map too. Links between copied switches and doors, and teleporters and their destinations, are kept |
 
@@ -250,12 +251,12 @@ documents, events and cutscenes are under `sfm.story` (`addSequence`,
 | `problems()` | The map checker: `{ severity, message, hint, at }` |
 | `await play.start()` | Play the current map. Resolves when the game is running |
 | `play.holdTime(true)` | Game time moves only with `simulate`, so a test is the same every run |
-| `play.simulate(controls, seconds)` | Run the game. Held: `forward`, `strafe`, `turn` (−1 to 1), `run`, `fire`, `aim`. Pressed once: `use`, `jump`, `reload`, `weapon` |
+| `play.simulate(controls, seconds)` | Run the game. Held: `forward`, `strafe`, `turn` (−1 to 1), `run`, `fire`, `aim`, `rise` (swim up 1 or down −1). Pressed once: `use`, `jump`, `reload`, `weapon` |
 | `play.drawAndRelease(seconds)` (version 7) | Hold fire on a bow for `seconds`, then let go |
 | `play.slot(n)`, `play.flashlight()` (version 7) | Press a number key (1–9, 0 is 10); press F |
 | `play.teleport(x, y, floor)`, `play.face(angle, pitch)` | Move the player (map units: the centre of a cell is x.5, y.5; `floor` is the floor's number from 0) |
 | `play.use(seconds)`, `play.fire(seconds)` | Press E, or shoot |
-| `play.state()` | Position, health, enemies, doors, `lifts`, `barrels`, `teleporters`, `powers`, `secrets`, `hazard`, `finished` … and (version 7) `draw` (how far a bow is drawn), `aim` (`t` how far raised, `zoom`), `torch` (flashlight `on`, `battery`, `charging`), `shotsFlying` (arrows, bolts, grenades, rockets, plasma in the air), `lastShotNote` (`head` or `crit`), `stations` |
+| `play.state()` | Position, health, enemies, doors, `lifts`, `barrels`, `teleporters`, `powers`, `secrets`, `hazard`, `water` (version 10), `finished` … and (version 7) `draw` (how far a bow is drawn), `aim` (`t` how far raised, `zoom`), `torch` (flashlight `on`, `battery`, `charging`), `shotsFlying` (arrows, bolts, grenades, rockets, plasma in the air), `lastShotNote` (`head` or `crit`), `stations` |
 | `play.automap()`, `play.quickSave()`, `play.quickLoad()` | The Tab map, F5 and F9 |
 | `play.wakeAll()`, `play.give(weapon)`, `play.setCondition(health)` | Test helpers |
 | `play.match()`, `play.respawn()` (version 6) | A multiplayer game: the mode, scores, clock or wave, and every player and bot (`fighters`); come back after dying |
@@ -289,6 +290,9 @@ sfm.linkSwitch(sw, 10, 5);
 // A lava moat with firelight.
 sfm.setHazard(cellsIn(6, 8, 9, 10), 'lava');
 sfm.setLightEffect(cellsIn(6, 8, 9, 10), 'fire');
+
+// A shallow stream that flows south beside the start.
+sfm.setWater(cellsIn(3, 3, 3, 7), { depth: 'shallow', colour: 'murky', current: { dir: 'south', speed: 1 } });
 
 // The same hall again further south: copy it, paste it, join them.
 sfm.copyArea({ x: 2, y: 2, w: 14, h: 10 });

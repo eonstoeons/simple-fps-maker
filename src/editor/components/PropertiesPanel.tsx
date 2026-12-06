@@ -8,13 +8,17 @@ import {
   LIGHT_FX,
   OPEN,
   PLAYER_HEIGHT,
+  WADE_DEPTH,
+  WATER_COLORS,
   type Cell,
   type Floor,
   type HazardKind,
   type KeyColor,
   type Level,
   type LightFx,
+  type WaterColor,
 } from '../../project/types';
+import { CURRENT_DIRECTIONS, WATER_LOOKS } from '../../project/water';
 import { HAZARDS, LIGHT_FX_NAMES } from '../../project/powers';
 import { thingInfo } from '../../project/things';
 import { MATCH_MODES, MODE_NAMES, mapModes } from '../../project/multiplayer';
@@ -265,6 +269,7 @@ function CellProps({ cells, level }: { cells: Cell[]; level: Floor }) {
       )}
 
       {floors.length > 0 && <SpecialProps floors={floors} />}
+      {floors.some((c) => !c.door && !c.window && !c.lift) && <WaterProps floors={floors.filter((c) => !c.door && !c.window && !c.lift)} />}
 
       <section className="prop-section">
         <button className="btn btn-block danger-outline" onClick={() => commands.eraseSelection()}>
@@ -371,6 +376,97 @@ function SpecialProps({ floors }: { floors: Cell[] }) {
           onChange={(f) => commands.setSelectionLightFx(f === 'none' ? null : f)}
         />
       </Field>
+    </section>
+  );
+}
+
+/** Water over the selected floors: how deep, its colour, a current, whether it hurts, and whether bodies sink. */
+function WaterProps({ floors }: { floors: Cell[] }) {
+  const wet = floors.filter((c) => c.water);
+  const kind = common(floors, (c) => (!c.water ? 'none' : c.water.depth > WADE_DEPTH ? 'deep' : 'shallow'));
+  const current = common(wet, (c) => c.water!.current?.angle ?? -1);
+  const speed = common(wet, (c) => c.water!.current?.speed ?? 0);
+  const hasCurrent = wet.some((c) => c.water!.current);
+  const sink = common(wet, (c) => !!c.water!.sink);
+  return (
+    <section className="prop-section" data-testid="prop-water">
+      <h3>Water</h3>
+      <Field
+        label="Water"
+        stacked
+        hint="Shallow water is waded through: it slows the player and splashes. Deep water is swum in: Space (or Jump) swims up, C swims down, and the player has to come up for air. Adding water digs the floor down, so the top of the water is where the floor was; Dry fills it back in."
+      >
+        <Segmented<'none' | 'shallow' | 'deep'>
+          value={kind}
+          testId="prop-water-kind"
+          options={[
+            { value: 'none', label: 'Dry' },
+            { value: 'shallow', label: 'Shallow', tip: 'Up to half a wall deep: wading' },
+            { value: 'deep', label: 'Deep', tip: 'Two walls deep: swimming' },
+          ]}
+          onChange={(k) => commands.setSelectionWater(k === 'none' ? null : { depth: k })}
+        />
+      </Field>
+      {wet.length > 0 && (
+        <>
+          <Field
+            label="Depth"
+            hint={`How far down the bottom is, in height steps (a wall is 8). ${WADE_DEPTH} or less is waded through, deeper is swum in. The top of the water stays put; the floor moves. A ceiling below the top of the water makes an underwater passage.`}
+          >
+            <Stepper
+              value={common(wet, (c) => c.water!.depth)}
+              min={1}
+              max={64}
+              onChange={(depth) => commands.setSelectionWater({ depth })}
+              testId="prop-water-depth"
+            />
+          </Field>
+          <Field label="Colour" stacked hint="Murky, sewer and blood water are harder to see through underwater.">
+            <Segmented<WaterColor>
+              value={common(wet, (c) => c.water!.color)}
+              testId="prop-water-color"
+              options={WATER_COLORS.map((k) => ({ value: k, label: WATER_LOOKS[k].name }))}
+              onChange={(color) => commands.setSelectionWater({ color })}
+            />
+          </Field>
+          <Field label="Hurts" stacked hint="The water burns like this floor hazard while the player is in it. The hazard suit protects.">
+            <Segmented<HazardKind | 'none'>
+              value={common(wet, (c) => c.water!.hazard ?? 'none')}
+              testId="prop-water-hazard"
+              options={[{ value: 'none', label: 'No' }, ...HAZARD_KINDS.map((k) => ({ value: k, label: HAZARDS.find((h) => h.id === k)!.name }))]}
+              onChange={(k) => commands.setSelectionWater({ hazard: k === 'none' ? null : k })}
+            />
+          </Field>
+          <Field label="Current" stacked hint="The water pushes whoever is in it this way (north is the top of the map).">
+            <Segmented<number>
+              value={current}
+              testId="prop-water-current"
+              options={[{ value: -1, label: 'None' }, ...CURRENT_DIRECTIONS.map((d) => ({ value: d.angle, label: d.name }))]}
+              onChange={(angle) => commands.setSelectionWater({ current: angle < 0 ? null : { angle, speed: speed || 2 } })}
+            />
+          </Field>
+          {hasCurrent && (
+            <Field label="Current speed" hint="Cells per second. Walking is about 4.">
+              <Stepper
+                value={speed}
+                min={0.5}
+                max={8}
+                step={0.5}
+                onChange={(v) => commands.setSelectionWater({ current: { angle: current !== null && current >= 0 ? current : 0, speed: v } })}
+                testId="prop-water-current-speed"
+              />
+            </Field>
+          )}
+          <Field plain label="Bodies and items" hint="Float at the top of deep water, or sink to the bottom.">
+            <Toggle
+              checked={sink === true}
+              onChange={(on) => commands.setSelectionWater({ sink: on })}
+              label={sink === null ? 'Mixed' : sink ? 'Sink' : 'Float'}
+              testId="prop-water-sink"
+            />
+          </Field>
+        </>
+      )}
     </section>
   );
 }

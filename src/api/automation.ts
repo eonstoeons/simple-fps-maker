@@ -49,6 +49,7 @@ import { paintCells, cellIndex, updateCells } from '../project/ops';
 import type { AmmoType, CellPos, Difficulty, Environment, Floor, GameSettings, HazardKind, Level, Lift, LightFx, Project, ThingType } from '../project/types';
 import { copyArea, pasteArea } from '../project/clip';
 import { HAZARDS, POWERS } from '../project/powers';
+import { currentAngle, type WaterPatch } from '../project/water';
 import { clipboard } from '../editor/clipboard';
 import { PLACEABLE, type WeaponId } from '../project/things';
 import type { ToolId } from '../editor/types';
@@ -68,6 +69,8 @@ function needFloor(): Floor {
 
 export const automation = {
   /**
+   * 10: water (setWater, getWater; play.state().water: wading, swimming, breath), docs/SFM_API.md.
+   * 9: dialogue and narration: speakers, dialogues, lines, choices, flags, people to talk to (docs/SFM_API.md).
    * 8: the Animation studio (window.studio, docs/STUDIO_API.md); addSheet and setLook; an enemy's own
    *    sprite sheet can have side and back views; a weapon's own sheet can have a reload animation.
    * 7: new weapons, bows and crossbows (archery settings, drawAndRelease), aiming down the sights
@@ -79,7 +82,7 @@ export const automation = {
    * 4: enemies, keys, switches and exits; game settings and difficulty; pixel art.
    * 3: weapons and pickups (placeThing), jumping, shooting. 2: maps have floors.
    */
-  version: 9,
+  version: 10,
 
   // --- reading
   /** A copy of the open project (changes to it do nothing). */
@@ -295,6 +298,51 @@ export const automation = {
   setLightEffect(cells: CellPos[], fx: LightFx | null): boolean {
     automation.select(cells);
     return commands.setSelectionLightFx(fx);
+  },
+  /**
+   * Water (version 10) over floor cells of the floor being edited: `area` is a rectangle
+   * { x, y, w, h } or a list of cells. `depth`: 'shallow' (wading), 'deep' (swimming) or
+   * how deep in height steps (a wall is 8; more than 4 is swum in). `colour` (or `color`):
+   * 'clear', 'murky', 'sewer' or 'blood'. `current`: { angle (0 east, 90 south) or dir
+   * ('north', 'east', ...), speed (cells per second) }, or null for none. `hazard`: 'slime',
+   * 'acid' or 'lava' makes the water burn (null: it does not). `sink`: bodies and items sink
+   * instead of floating. Only what is given changes; new water starts shallow and clear.
+   * `null` instead of options drains the water. Doors, windows and lifts never hold water.
+   * The water's top stays level with where the floor was: new water digs the floor down by
+   * its depth, a new depth moves the bottom, and draining fills the floor back in.
+   * `keepFloor: true` leaves the floor where it is (for a pool you have already shaped).
+   */
+  setWater(
+    area: { x: number; y: number; w: number; h: number } | CellPos[],
+    opts: {
+      depth?: number | 'shallow' | 'deep';
+      colour?: WaterPatch['color'];
+      color?: WaterPatch['color'];
+      current?: { angle?: number; dir?: string; speed?: number } | null;
+      hazard?: HazardKind | null;
+      sink?: boolean;
+      keepFloor?: boolean;
+    } | null = {},
+  ): boolean {
+    const cells: CellPos[] = Array.isArray(area) ? area : [];
+    if (!Array.isArray(area)) for (let y = area.y; y < area.y + area.h; y++) for (let x = area.x; x < area.x + area.w; x++) cells.push({ x, y });
+    automation.select(cells);
+    if (opts === null) return commands.setSelectionWater(null);
+    const patch: WaterPatch = {};
+    if (opts.depth !== undefined) patch.depth = opts.depth;
+    const color = opts.colour ?? opts.color;
+    if (color) patch.color = color;
+    if (opts.current !== undefined)
+      patch.current = opts.current ? { angle: currentAngle(opts.current.angle ?? opts.current.dir), speed: opts.current.speed ?? 2 } : null;
+    if (opts.hazard !== undefined) patch.hazard = opts.hazard;
+    if (opts.sink !== undefined) patch.sink = opts.sink;
+    return commands.setSelectionWater(patch, { keepFloor: opts.keepFloor });
+  },
+  /** The water in a cell of the floor being edited, or null when it is dry (version 10). */
+  getWater(x: number, y: number) {
+    const l = needFloor();
+    const c = l.cells[cellIndex(l, x, y)];
+    return c?.kind === 'floor' && c.water ? clone(c.water) : null;
   },
   /**
    * A teleporter pad at x, y and its destination at destX, destY (on `destFloor`, default the same floor),

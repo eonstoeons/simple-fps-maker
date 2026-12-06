@@ -692,3 +692,72 @@ test('manual pictures: dialogue and narration', async ({ page }) => {
   await expect(page.getByTestId('dialogue-text')).toHaveAttribute('data-full', 'yes');
   await shot(page, 'game-person');
 });
+
+test('manual pictures: water', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Pumping Station', 'empty');
+    const cells = (x0: number, y0: number, x1: number, y1: number) => {
+      const r: { x: number; y: number }[] = [];
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) r.push({ x, y });
+      return r;
+    };
+    sfm.createRoom(2, 2, 34, 18, { roomHeight: 24, wall: 'wall_concrete', floor: 'floor_concrete', ceiling: 'ceil_panels' });
+    sfm.paint([...cells(23, 3, 25, 8), ...cells(23, 11, 25, 18)], 'wall');
+    sfm.placePlayerStart(5, 10, 0);
+    sfm.setWater(cells(9, 3, 10, 18), { depth: 'shallow', colour: 'murky', current: { dir: 'south', speed: 1.5 } });
+    sfm.setWater(cells(13, 5, 20, 14), { depth: 'deep' });
+    sfm.setWater(cells(21, 9, 25, 10), { depth: 'deep' });
+    sfm.select(cells(23, 9, 25, 10));
+    sfm.setHeights({ ceilingHeight: -8 });
+    sfm.setLight(45);
+    sfm.setWater(cells(26, 7, 29, 12), { depth: 'deep', sink: true });
+    sfm.setWater(cells(14, 16, 19, 18), { depth: 8, colour: 'sewer', hazard: 'acid' });
+    sfm.placeThing(16, 7, 'pickup_health');
+    sfm.placeThing(33, 4, 'exit');
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+
+  // The Water settings of the pool.
+  await page.keyboard.press('v');
+  await page.evaluate(() =>
+    window.sfm.select([
+      { x: 15, y: 9 },
+      { x: 16, y: 9 },
+      { x: 15, y: 10 },
+      { x: 16, y: 10 },
+    ]),
+  );
+  await page.getByTestId('prop-water').scrollIntoViewIfNeeded();
+  await shot(page, 'water-panel');
+
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  // Wading up the murky stream.
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.holdTime(true);
+    p.teleport(9.5, 4.5);
+    p.face(90, -0.12);
+    p.simulate({}, 0.3);
+  });
+  await shot(page, 'game-wading');
+  // Swimming at the top of the pool, looking across it.
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.teleport(14.5, 12.5);
+    p.face(-30, -0.05);
+    p.simulate({ rise: 1 }, 2.5);
+  });
+  await shot(page, 'game-swimming');
+  // Under water, at the mouth of the passage.
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.teleport(19.5, 10);
+    p.face(0, 0.05);
+    p.simulate({}, 0.4);
+  });
+  await shot(page, 'game-underwater');
+});

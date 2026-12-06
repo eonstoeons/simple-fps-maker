@@ -29,6 +29,7 @@ All the pictures were taken from the app itself, with a small demo project calle
 19. [Tips and troubleshooting](#19-tips-and-troubleshooting)
 20. [Multiplayer (Advanced mode)](#20-multiplayer-advanced-mode)
 21. [Dialogue and narration](#21-dialogue-and-narration)
+22. [Water](#22-water)
 
 ---
 
@@ -233,6 +234,7 @@ Select floor cells (Select tool, **V**). The **Special** part of the Properties 
 - **Lift:** the floor moves up and down. **Goes to height** is the other end of its trip (16 is two walls up). **Waits** is how long it stays there before coming back; **Speed** is how fast it moves. With **Goes when stepped on** it starts when the player walks onto it; otherwise the player presses **E** on it. A switch or button can work it too: select the switch, **Pick doors and lifts on the map**, and click the lift. Joined lift cells with the same settings move together. On the map a lift shows its target height, like **→16**.
 - **Secret area:** found when the player steps in. The score screen counts secrets found.
 - **Floor hurts:** slime, acid or lava. It hurts every second (how much is in Game settings → Power-ups) and gives the floor the matching texture. The **hazard suit** power-up protects.
+- **Water:** shallow water to wade through or deep water to swim in. See [Water](#22-water).
 - **Light effect:** the light **flickers**, **pulses**, **strobes**, or moves like **fire**. Lights close to each other move together.
 
 ![A lift on its way up](docs/manual/images/game-lift.jpg)
@@ -320,7 +322,7 @@ Press **Play** (or F5) to play the map you are on. **Esc** pauses; the pause men
 In-game controls (standard layout):
 
 - **Mouse:** look (click the game first). **Left click:** shoot.
-- **W A S D:** move. **Shift:** run. **Space:** jump.
+- **W A S D:** move. **Shift:** run. **Space:** jump (in deep water, hold it to swim up; hold **C** to swim down).
 - **E:** open doors, press switches, call lifts, read notes, use computers, pick up artifacts.
 - **R:** reload. **1 to 9 and 0:** weapons (press a number again for the next weapon on that number: 2 is the pistol and magnum, 9 the bows, 0 the crossbows). **T:** next weapon. **J:** journal. **Esc:** pause.
 - **F:** the flashlight, on and off (when the game has one).
@@ -614,7 +616,8 @@ Good to know:
 | --- | --- |
 | W A S D, mouse | Move, look |
 | Click | Shoot |
-| Space | Jump (or shoot, in the alternative layout; V jumps) |
+| Space | Jump (or shoot, in the alternative layout; V jumps). In deep water, hold to swim up |
+| C | Swim down (in deep water) |
 | E | Use: doors, switches, lifts, notes, computers, artifacts |
 | Tab, M | The map |
 | F5 / F9 | Quick save / load |
@@ -768,3 +771,36 @@ An event can start when a flag turns on: for example, answering "Open it" turns 
 In the game, press 1 to 6 or click to answer, or move with W and S (or the arrow keys) and press Space. The pause menu has **Subtitles** (on at first), **Text size** and **Text speed**. With subtitles off, a spoken line shows who is talking, not the words.
 
 Scripts and AI helpers can write whole scenes: see [docs/SFM_API.md](docs/SFM_API.md).
+
+---
+
+## 22. Water
+
+Water goes on floor cells, like a floor that hurts. Select the cells (Select tool, **V**) and use the **Water** part of the Properties panel:
+
+![The Water settings](docs/manual/images/water-panel.jpg)
+
+- **Shallow / Deep / Dry.** Shallow water (4 steps deep or less) is waded through: it slows the player down and splashes. Deep water is swum in. **Dry** takes the water away.
+- **Depth.** How deep it is, in height steps (a wall is 8). Adding water digs the floor down, so the top of the water is level with where the floor was, and a new depth moves the bottom. Dry fills the floor back in.
+- **Colour:** clear, murky, sewer or blood. Clear water is see-through; the others less so.
+- **Hurts:** slime, acid or lava water hurts like a floor that hurts (the hazard suit protects).
+- **Current:** pushes the player east, south, west or north, at the **speed** you pick.
+- **Bodies and items:** float on deep water, or sink to the bottom.
+
+On the map, water shows as blue (or murky, sewer or blood) cells with wave marks: one for shallow, two for deep, and an arrow for a current.
+
+**An underwater passage.** Make a pool, then a corridor off it with deep water and a ceiling lower than the top of the water (for example, floor −16, ceiling −8). The player has to dive and swim through holding their breath.
+
+![Wading through a murky channel](docs/manual/images/game-wading.jpg)
+
+![Swimming in a deep pool](docs/manual/images/game-swimming.jpg)
+
+![Under water: a tinted, foggy, wobbly view](docs/manual/images/game-underwater.jpg)
+
+**For players.** In deep water, hold **Space** (or **V**) to swim up and **C** to swim down, or look up or down while moving. On a controller, hold **A** to swim up and click and hold the right stick to swim down. On a phone, tap Jump to kick up. At the top, swim at the edge (or press Jump) to climb out. Under water the view is tinted and foggy, sound is muffled, and a **breath** meter shows. When it runs out the player starts drowning; come up for air to fill it again. Rockets and fireballs slow down under water.
+
+**Enemies.** Hellhounds, Stalkers and Bloaters swim after the player. Other enemies stay out of deep water (they still wade).
+
+The checker knows the player can swim: a pool the player can climb out of is not a trap, and a place reached only by swimming counts as reachable.
+
+Scripts and AI helpers: `sfm.setWater(area, { depth, colour, current, hazard })` (see [docs/SFM_API.md](docs/SFM_API.md)), and `npm run map:water` builds a demo map.

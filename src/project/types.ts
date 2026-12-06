@@ -86,6 +86,31 @@ export interface Door {
 export type HazardKind = 'slime' | 'acid' | 'lava';
 export const HAZARD_KINDS: readonly HazardKind[] = ['slime', 'acid', 'lava'];
 
+/** How water looks. */
+export type WaterColor = 'clear' | 'murky' | 'sewer' | 'blood';
+export const WATER_COLORS: readonly WaterColor[] = ['clear', 'murky', 'sewer', 'blood'];
+/** Water this deep or less (height steps) is waded through; deeper water is swum in. */
+export const WADE_DEPTH = 4;
+export const MAX_WATER_DEPTH = 64;
+/** A swimmer's feet are this far below the surface when they float at the top. */
+export const SWIM_FEET = 2;
+
+/**
+ * Water filling a floor cell up to `depth` height steps above its floor.
+ * WADE_DEPTH or less is shallow (wading); deeper is swimming, with breath.
+ * Water deeper than the room is tall fills it to the ceiling (an underwater passage).
+ */
+export interface Water {
+  depth: number;
+  color: WaterColor;
+  /** A current that pushes whoever is in it: compass angle in degrees (0 east, 90 south) and cells per second. */
+  current?: { angle: number; speed: number };
+  /** The water hurts like this floor hazard (acid water burns). The hazard suit protects. */
+  hazard?: HazardKind;
+  /** Bodies and items sink to the bottom (otherwise they float). */
+  sink?: boolean;
+}
+
 /** Lights that change by themselves. */
 export type LightFx = 'flicker' | 'pulse' | 'strobe' | 'fire';
 export const LIGHT_FX: readonly LightFx[] = ['flicker', 'pulse', 'strobe', 'fire'];
@@ -137,6 +162,8 @@ export interface Cell {
   secret?: boolean;
   /** The floor hurts (floor cells only). */
   hazard?: HazardKind;
+  /** Water over the floor (floor cells only, not doors, windows or lifts). */
+  water?: Water;
   /** The cell's light flickers, pulses, strobes or burns like fire. */
   lightFx?: LightFx;
 }

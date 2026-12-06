@@ -11,6 +11,7 @@
  *   B [Circle] reload                   Y [Triangle] / RB [R1] next weapon
  *   LB [L1] previous weapon             D-pad up flashlight, left/right weapons, down reload
  *   Start [Options] pause               Back/View [Share] map or scores
+ *   In deep water: hold A to swim up, click the right stick (R3) and hold to swim down.
  *
  * The player's settings (dead zone, look speed, invert, vibration) are kept on
  * this device, like the volume.
@@ -54,7 +55,7 @@ export function savePadSettings(s: PadSettings): void {
 
 /** What the controller works in the game. */
 export interface PadTarget {
-  controls: { forward: number; strafe: number; run: boolean; fire: boolean; aim?: boolean };
+  controls: { forward: number; strafe: number; run: boolean; fire: boolean; aim?: boolean; rise?: number };
   paused: boolean;
   addLook(dx: number, dy: number): void;
   jump(): void;
@@ -85,7 +86,7 @@ export class Gamepads {
   connected: string | null = null;
   private before: boolean[] = [];
   /** Which controls the controller is holding, so it lets go of them (and only them) when released. */
-  private held = { move: false, fire: false, aim: false, run: false };
+  private held = { move: false, fire: false, aim: false, run: false, rise: false };
 
   constructor(
     private source: () => readonly (Gamepad | null)[] = () => (typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : []),
@@ -139,6 +140,12 @@ export class Gamepads {
         c.aim = aim;
         this.held.aim = aim;
       }
+      // Deep water: A swims up, R3 swims down.
+      const rise = (down(B.a) ? 1 : 0) - (down(B.r3) ? 1 : 0);
+      if (rise || this.held.rise) {
+        c.rise = rise;
+        this.held.rise = rise !== 0;
+      }
       const look = stick(p.axes[2] ?? 0, p.axes[3] ?? 0, s.deadZone);
       if (look.m > 0) {
         // A curve: small tilts turn finely, full tilt turns fast.
@@ -167,8 +174,9 @@ export class Gamepads {
       if (this.held.fire) c.fire = false;
       if (this.held.aim) c.aim = false;
       if (this.held.run) c.run = false;
+      if (this.held.rise) c.rise = 0;
     }
-    this.held = { move: false, fire: false, aim: false, run: false };
+    this.held = { move: false, fire: false, aim: false, run: false, rise: false };
   }
 
   /** A short rumble (when hurt), on controllers that can. */

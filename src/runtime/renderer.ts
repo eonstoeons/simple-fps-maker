@@ -33,6 +33,8 @@ layout(location=4) in float aOutdoor;
 layout(location=5) in float aFx;
 uniform mat4 uViewProj;
 uniform float uTime;
+// 1 while drawing the water's surface: it waves gently.
+uniform float uWater;
 out vec2 vUV;
 flat out float vLayer;
 out float vLight;
@@ -65,8 +67,10 @@ void main() {
   vLight = aLight * fxLight(kind, phase / 64.0, uTime);
   if (flow > 0.5) vUV += vec2(uTime * 0.045, uTime * 0.025);
   vOutdoor = aOutdoor;
-  vWorld = aPos;
-  gl_Position = uViewProj * vec4(aPos, 1.0);
+  vec3 pos = aPos;
+  if (uWater > 0.5) pos.y += (sin(pos.x * 3.1 + uTime * 1.7) + sin(pos.z * 2.7 + uTime * 1.3)) * 0.012;
+  vWorld = pos;
+  gl_Position = uViewProj * vec4(pos, 1.0);
 }`;
 
 const SHADE = `
@@ -115,6 +119,8 @@ uniform vec3 uTorchCone;
 uniform int uLightCount;
 uniform vec4 uLightPos[MAX_LIGHTS];
 uniform vec3 uLightColor[MAX_LIGHTS];
+uniform float uWater;
+uniform float uTime;
 out vec4 outColor;
 ${SHADE}
 vec3 glows(vec3 world) {
@@ -138,7 +144,9 @@ vec3 torch(vec3 world) {
 }
 void main() {
   vec4 t = texture(uTex, vec3(vUV, vLayer));
-  if (t.a < 0.5) discard;
+  // Water: two layers of ripples drifting across each other, and see-through.
+  if (uWater > 0.5) t = mix(t, texture(uTex, vec3(vUV * 0.8 + vec2(-uTime * 0.03, uTime * 0.05), vLayer)), 0.5);
+  else if (t.a < 0.5) discard;
   float d = distance(vWorld, uEye);
   float lit = vLight * clamp(1.18 - d * 0.045, 0.35, 1.0);
   // Under the open sky, the sky's own light (bright sun, grey cloud, warm dusk, dark night).
@@ -148,7 +156,7 @@ void main() {
   if (uTorchColor.r + uTorchColor.g + uTorchColor.b > 0.0) light += torch(vWorld);
   if (uLightCount > 0) light += glows(vWorld);
   vec3 c = t.rgb * light * uTint * mix(vec3(1.0), vec3(1.12, 1.0, 0.8), clamp(uFlash, 0.0, 1.0));
-  outColor = vec4(finish(c, vWorld), 1.0);
+  outColor = vec4(finish(c, vWorld), uWater > 0.5 ? t.a : 1.0);
 }`;
 
 const LINE_VS = `#version 300 es
@@ -280,9 +288,16 @@ const BLIT_FS = `#version 300 es
 precision highp float;
 uniform sampler2D uImage;
 uniform vec2 uScale;
+// Underwater: the picture wobbles.
+uniform float uWobble;
+uniform float uTime;
 in vec2 vUV;
 out vec4 outColor;
-void main() { outColor = texture(uImage, vUV * uScale); }`;
+void main() {
+  vec2 uv = vUV;
+  if (uWobble > 0.0) uv = clamp(uv + vec2(sin(uv.y * 23.0 + uTime * 3.1), cos(uv.x * 19.0 + uTime * 2.6)) * 0.0045 * uWobble, 0.002, 0.998);
+  outColor = texture(uImage, uv * uScale);
+}`;
 
 const WORLD_UNIFORMS = [
   'uViewProj',
@@ -303,6 +318,7 @@ const WORLD_UNIFORMS = [
   'uTorchPos',
   'uTorchDir',
   'uTorchCone',
+  'uWater',
 ] as const;
 const SKY_UNIFORMS = [
   'uInvViewProj',
@@ -398,6 +414,8 @@ export interface FrameInput {
   zoom?: number;
   /** The weapon in the player's hands. Its picture's bottom centre sits on the screen's bottom centre. */
   overlay?: { items: OverlayItem[]; light: number; base: { w: number; h: number } };
+  /** The camera is underwater: the water's colour (0 … 1) and how thick it is to see through. */
+  underwater?: { color: Vec3; thick: number } | null;
 }
 
 interface DrawBuffers {
@@ -416,7 +434,7 @@ export class Renderer {
   private sky: WebGLProgram;
   private skyU: Record<(typeof SKY_UNIFORMS)[number], WebGLUniformLocation | null>;
   private blit: WebGLProgram;
-  private blitU: Record<'uImage' | 'uScale', WebGLUniformLocation | null>;
+  private blitU: Record<'uImage' | 'uScale' | 'uWobble' | 'uTime', WebGLUniformLocation | null>;
   private overlayProg: WebGLProgram;
   private overlayU: Record<(typeof OVERLAY_UNIFORMS)[number], WebGLUniformLocation | null>;
   private overlayTex = new Map<string, WebGLTexture>();
@@ -424,6 +442,7 @@ export class Renderer {
   private texArray: WebGLTexture | null = null;
   private layers = new Map<string, number>();
   private staticMesh: DrawBuffers | null = null;
+  private waterMesh: DrawBuffers | null = null;
   private dyn: DrawBuffers;
   private rainBuf: { vao: WebGLVertexArrayObject; vbo: WebGLBuffer };
   private fbo: WebGLFramebuffer | null = null;
@@ -447,7 +466,7 @@ export class Renderer {
     this.sky = compile(gl, SKY_VS, SKY_FS);
     this.skyU = uniforms(gl, this.sky, SKY_UNIFORMS);
     this.blit = compile(gl, BLIT_VS, BLIT_FS);
-    this.blitU = uniforms(gl, this.blit, ['uImage', 'uScale'] as const);
+    this.blitU = uniforms(gl, this.blit, ['uImage', 'uScale', 'uWobble', 'uTime'] as const);
     this.overlayProg = compile(gl, OVERLAY_VS, OVERLAY_FS);
     this.overlayU = uniforms(gl, this.overlayProg, OVERLAY_UNIFORMS);
     this.emptyVao = gl.createVertexArray()!;
@@ -582,6 +601,12 @@ export class Renderer {
     this.quads = mesh.indexCount / 6;
   }
 
+  /** The water's surfaces (see water.ts), drawn see-through after the solid world. */
+  setWaterMesh(mesh: MeshBuilder): void {
+    if (!this.waterMesh) this.waterMesh = this.makeBuffers(this.gl.STATIC_DRAW);
+    this.upload(this.waterMesh, mesh, this.gl.STATIC_DRAW);
+  }
+
   setPreset(p: Preset): void {
     this.preset = p;
     this.applySampling();
@@ -640,10 +665,17 @@ export class Renderer {
     const env = f.env;
     gl.uniformMatrix4fv(u.uViewProj, false, viewProj);
     gl.uniform3fv(u.uEye, f.camera.eye);
-    gl.uniform3fv(u.uFogColor, hexToRgb(env.fogColor));
-    gl.uniform1f(u.uFogDensity, (env.fogDensity / 100) * 0.11);
+    const uw = f.underwater;
+    gl.uniform3fv(u.uFogColor, uw ? uw.color : hexToRgb(env.fogColor));
+    gl.uniform1f(u.uFogDensity, uw ? Math.max(uw.thick, (env.fogDensity / 100) * 0.11) : (env.fogDensity / 100) * 0.11);
     gl.uniform1f(u.uAmbient, (env.ambientLight / 100) * 0.75);
-    gl.uniform3fv(u.uTint, hexToRgb(env.lightTint));
+    const tint = hexToRgb(env.lightTint);
+    if (uw) {
+      // Everything takes on the water's colour.
+      const m = Math.max(0.01, ...uw.color);
+      for (let i = 0; i < 3; i++) tint[i] *= 0.45 + 0.55 * (uw.color[i] / m);
+    }
+    gl.uniform3fv(u.uTint, tint);
     gl.uniform1f(u.uDither, this.preset === 'dos' ? 1 : 0);
     gl.uniform1f(u.uFlash, f.flash ?? 0);
     gl.uniform3fv(u.uSkyLight ?? null, skyLook(env.sky, !!f.rain).light);
@@ -698,30 +730,20 @@ export class Renderer {
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-    // Sky first, behind everything.
+    // Sky first, behind everything (underwater, only the water's murk shows).
     gl.disable(gl.DEPTH_TEST);
-    gl.useProgram(this.sky);
-    gl.uniformMatrix4fv(this.skyU.uInvViewProj, false, invert(viewProj));
-    gl.uniform1f(this.skyU.uTime, f.time);
-    const look = skyLook(f.env.sky, !!f.rain);
-    gl.uniform3fv(this.skyU.uZenith, look.zenith);
-    gl.uniform3fv(this.skyU.uHorizon, look.horizon);
-    gl.uniform3fv(this.skyU.uSun, look.sun);
-    gl.uniform3fv(this.skyU.uSunDir, look.sunDir);
-    gl.uniform1f(this.skyU.uSunSize, look.sunSize);
-    gl.uniform1f(this.skyU.uSunGlow, look.sunGlow);
-    gl.uniform1f(this.skyU.uClouds, look.clouds);
-    gl.uniform3fv(this.skyU.uCloudColor, look.cloudColor);
-    gl.uniform1f(this.skyU.uStars, look.stars);
-    gl.uniform1f(this.skyU.uDither, this.preset === 'dos' ? 1 : 0);
-    gl.bindVertexArray(this.emptyVao);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (f.underwater) {
+      gl.clearColor(f.underwater.color[0], f.underwater.color[1], f.underwater.color[2], 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.clearColor(0, 0, 0, 1);
+    } else this.drawSky(f, viewProj);
 
     // World.
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.useProgram(this.world);
     this.shared(this.worldU, f, viewProj);
+    gl.uniform1f(this.worldU.uWater, 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texArray);
     gl.uniform1i(this.worldU.uTex, 0);
@@ -735,8 +757,21 @@ export class Renderer {
       gl.drawElements(gl.TRIANGLES, this.dyn.count, gl.UNSIGNED_INT, 0);
     }
 
-    // Rain.
-    if (f.rain && f.rainCount) {
+    // Water: see-through, after everything solid so what is under it shows.
+    if (this.waterMesh?.count) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      gl.uniform1f(this.worldU.uWater, 1);
+      gl.bindVertexArray(this.waterMesh.vao);
+      gl.drawElements(gl.TRIANGLES, this.waterMesh.count, gl.UNSIGNED_INT, 0);
+      gl.uniform1f(this.worldU.uWater, 0);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
+
+    // Rain (not underwater).
+    if (f.rain && f.rainCount && !f.underwater) {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);
@@ -763,9 +798,31 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D, this.fboColor);
     gl.uniform1i(this.blitU.uImage, 0);
     gl.uniform2f(this.blitU.uScale, w / this.fboAlloc.w, h / this.fboAlloc.h);
+    gl.uniform1f(this.blitU.uWobble, f.underwater ? 1 : 0);
+    gl.uniform1f(this.blitU.uTime, f.time);
     gl.bindVertexArray(this.emptyVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
+  }
+
+  private drawSky(f: FrameInput, viewProj: Mat4): void {
+    const gl = this.gl;
+    gl.useProgram(this.sky);
+    gl.uniformMatrix4fv(this.skyU.uInvViewProj, false, invert(viewProj));
+    gl.uniform1f(this.skyU.uTime, f.time);
+    const look = skyLook(f.env.sky, !!f.rain);
+    gl.uniform3fv(this.skyU.uZenith, look.zenith);
+    gl.uniform3fv(this.skyU.uHorizon, look.horizon);
+    gl.uniform3fv(this.skyU.uSun, look.sun);
+    gl.uniform3fv(this.skyU.uSunDir, look.sunDir);
+    gl.uniform1f(this.skyU.uSunSize, look.sunSize);
+    gl.uniform1f(this.skyU.uSunGlow, look.sunGlow);
+    gl.uniform1f(this.skyU.uClouds, look.clouds);
+    gl.uniform3fv(this.skyU.uCloudColor, look.cloudColor);
+    gl.uniform1f(this.skyU.uStars, look.stars);
+    gl.uniform1f(this.skyU.uDither, this.preset === 'dos' ? 1 : 0);
+    gl.bindVertexArray(this.emptyVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   /**

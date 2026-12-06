@@ -34,6 +34,13 @@ export type SoundId =
   | 'secret'
   | 'lift'
   | 'splash'
+  | 'water_in'
+  | 'water_out'
+  | 'wade'
+  | 'swim'
+  | 'bubbles'
+  | 'gasp'
+  | 'drown'
   | 'flashlight'
   | 'charge'
   | 'medic'
@@ -141,6 +148,13 @@ export const GAME_SOUNDS: readonly GameSoundInfo[] = [
   { id: 'powerup', name: 'Power-up picked up', group: 'Player' },
   { id: 'splash', name: 'Hurt by the floor (slime, acid, lava)', group: 'Player' },
   { id: 'flashlight', name: 'Flashlight on or off', group: 'Player' },
+  { id: 'water_in', name: 'Into the water (splash)', group: 'Water' },
+  { id: 'water_out', name: 'Out of the water', group: 'Water' },
+  { id: 'wade', name: 'Wading step', group: 'Water' },
+  { id: 'swim', name: 'Swimming stroke', group: 'Water' },
+  { id: 'bubbles', name: 'Bubbles underwater', group: 'Water' },
+  { id: 'gasp', name: 'Gasping for air', group: 'Water' },
+  { id: 'drown', name: 'Drowning', group: 'Water' },
   { id: 'lever', name: 'Switch used', group: 'World' },
   { id: 'button', name: 'Button pressed', group: 'World' },
   { id: 'locked', name: 'Locked door', group: 'World' },

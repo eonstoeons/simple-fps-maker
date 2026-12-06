@@ -11,6 +11,8 @@ import { OPEN, SKY, type Cell, type CellPos, type Floor, type Level, type Rect, 
 import type { Hover } from '../hover';
 import type { Layers, Selection, View } from '../types';
 import type { TextureCache } from './textureCache';
+import { WADE_DEPTH } from '../../project/types';
+import { WATER_LOOKS } from '../../project/water';
 
 export interface Ghost {
   /** Dashed outline of the shape being drawn. */
@@ -225,6 +227,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, p: DrawParams): void {
       if (c.kind !== 'floor') continue;
       const px = mx + x * z;
       const py = my + y * z;
+      if (c.water && !layers.ceilings) drawWater(ctx, c, px, py, z);
       if (c.window) drawWindow(ctx, p, c, x, y, px, py, z);
       else if (c.door) drawDoor(ctx, p, c, x, y, px, py, z);
       else if (!layers.ceilings && z >= 12 && !c.lift) drawStairArrow(ctx, cellAt, c, x, y, px, py, z);
@@ -292,6 +295,43 @@ export function drawMap(ctx: CanvasRenderingContext2D, p: DrawParams): void {
  * Marks for special cells: a lift (cyan box with an up-down arrow and where it goes),
  * a secret (violet "?"), a floor that hurts (a warning triangle) and a light effect (a spark).
  */
+/** Water: a tint in its colour; deep water also gets wave marks, and a current an arrow the way it flows. */
+function drawWater(ctx: CanvasRenderingContext2D, c: Cell, px: number, py: number, z: number): void {
+  const w = c.water!;
+  ctx.fillStyle = WATER_LOOKS[w.color].map;
+  ctx.fillRect(px, py, z, z);
+  if (z < 10) return;
+  ctx.strokeStyle = 'rgba(220, 240, 255, 0.75)';
+  ctx.lineWidth = Math.max(1, z / 24);
+  const waves = w.depth > WADE_DEPTH ? 2 : 1;
+  for (let i = 0; i < waves; i++) {
+    const y = py + z * (waves === 1 ? 0.62 : 0.52 + i * 0.2);
+    ctx.beginPath();
+    for (let k = 0; k <= 8; k++) {
+      const x = px + z * (0.22 + (k / 8) * 0.56);
+      const yy = y + Math.sin((k / 8) * Math.PI * 2) * z * 0.05;
+      if (k) ctx.lineTo(x, yy);
+      else ctx.moveTo(x, yy);
+    }
+    ctx.stroke();
+  }
+  if (w.current && z >= 14) {
+    const a = (w.current.angle * Math.PI) / 180;
+    const cx = px + z / 2;
+    const cy = py + z * 0.3;
+    const r = z * 0.2;
+    const tx = cx + Math.cos(a) * r;
+    const ty = cy + Math.sin(a) * r;
+    ctx.beginPath();
+    ctx.moveTo(cx - Math.cos(a) * r, cy - Math.sin(a) * r);
+    ctx.lineTo(tx, ty);
+    ctx.lineTo(tx + Math.cos(a + 2.6) * r * 0.55, ty + Math.sin(a + 2.6) * r * 0.55);
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(tx + Math.cos(a - 2.6) * r * 0.55, ty + Math.sin(a - 2.6) * r * 0.55);
+    ctx.stroke();
+  }
+}
+
 function drawSpecial(ctx: CanvasRenderingContext2D, c: Cell, px: number, py: number, z: number, ceilings: boolean): void {
   if (z < 8) return;
   const s = z / 32;

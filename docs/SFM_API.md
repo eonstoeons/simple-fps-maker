@@ -1,11 +1,11 @@
 # window.sfm reference
 
-`window.sfm` is Simple FPS Maker's scripting API (version 9). Scripts, tests and
+`window.sfm` is Simple FPS Maker's scripting API (version 10). Scripts, tests and
 AI helpers use it in the browser console or through a browser driver such as
 Playwright. Every change it makes goes through the editor's own commands, so
 **Ctrl+Z** undoes it.
 
-This page covers dialogue and narration (new in version 9). The rest of the
+This page covers dialogue and narration (version 9) and water (version 10). The rest of the
 API (rooms, objects, game settings, play-testing) is in
 [MAP_SCRIPTING.md](MAP_SCRIPTING.md), and the Animation studio's API is in
 [STUDIO_API.md](STUDIO_API.md).
@@ -167,3 +167,80 @@ in deathmatch, team deathmatch or horde.
 
 Players choose subtitles (on by default), text size and text speed in the pause
 menu. With subtitles off, a spoken line shows who is talking, not the words.
+
+## Water (version 10)
+
+Water goes on floor cells of the floor being edited. **Shallow** water (4 height
+steps deep or less) is waded through; **deep** water is swum in, with a breath
+meter and drowning. A wall is 8 steps tall.
+
+```js
+sfm.setWater(area, { depth, colour, current, hazard, sink, keepFloor });
+sfm.getWater(x, y); // { depth, color, current?, hazard?, sink? } or null
+```
+
+`area` is a rectangle `{ x, y, w, h }` or a list of cells `[{ x, y }, …]`. Only
+the options you give change; new water starts shallow and clear. `null` instead
+of the options drains the water. It returns `true` when something changed, and
+**Ctrl+Z** undoes it.
+
+| Option | Values |
+| --- | --- |
+| `depth` | `'shallow'` (3), `'deep'` (16), or a number of height steps, 1 to 64 |
+| `colour` (or `color`) | `'clear'`, `'murky'`, `'sewer'`, `'blood'` |
+| `current` | `{ dir: 'north' \| 'east' \| 'south' \| 'west', speed }` or `{ angle, speed }` (0 east, 90 south), speed in cells a second (up to 8; 2 if left out); `null` for none |
+| `hazard` | `'slime'`, `'acid'`, `'lava'` (the water hurts, like a floor that hurts), or `null` |
+| `sink` | `true`: bodies and items sink to the bottom. Otherwise they float on deep water |
+| `keepFloor` | `true`: leave the floor where it is (see below) |
+
+**The floor moves, the top stays.** Painting water digs the floor down by its
+depth, so the top of the water is level with where the floor was. A new depth
+moves the bottom; draining fills the floor back in. So water painted on a flat
+room makes a pool or a channel at once. With `keepFloor: true` the floor stays
+put and the water rises above it (for a pool you have already shaped with
+`setHeights`).
+
+Doors, windows and lifts never hold water. The water's top is the floor's
+height plus the depth, so water deeper than the room is tall fills it to the
+ceiling: an underwater passage.
+
+### A pool with an underwater passage
+
+```js
+const sfm = window.sfm;
+await sfm.newProject('Pools', 'empty');
+const cells = (x0, y0, x1, y1) => {
+  const out = [];
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) out.push({ x, y });
+  return out;
+};
+sfm.createRoom(2, 2, 30, 14, { roomHeight: 24 });          // inside x 3..30, y 3..14
+sfm.paint([...cells(18, 3, 20, 6), ...cells(18, 9, 20, 14)], 'wall');  // a wall with a gap at y 7..8
+sfm.setWater({ x: 13, y: 4, w: 5, h: 7 }, { depth: 'deep' });          // a pool, 16 deep
+sfm.setWater({ x: 21, y: 5, w: 3, h: 6 }, { depth: 'deep', sink: true });
+sfm.setWater(cells(18, 7, 20, 8), { depth: 'deep' });                  // the gap: flooded…
+sfm.select(cells(18, 7, 20, 8));
+sfm.setHeights({ ceilingHeight: -8 });                                 // …with a low ceiling: swim under
+sfm.setWater({ x: 7, y: 3, w: 2, h: 12 }, { depth: 'shallow', colour: 'murky' });
+sfm.setWater({ x: 7, y: 9, w: 2, h: 6 }, { current: { dir: 'south', speed: 2 } });
+sfm.setWater({ x: 10, y: 11, w: 3, h: 3 }, { depth: 8, colour: 'sewer', hazard: 'acid' });
+sfm.placePlayerStart(4, 8, 0);
+sfm.placeThing(28, 8, 'exit');
+sfm.problems();                                                        // [] — swimming counts as a way through
+```
+
+`npm run map:water` (tools/water-demo.mjs) builds a bigger demo and saves it to
+your Downloads folder.
+
+### Playing and testing
+
+| Call | Does |
+| --- | --- |
+| `play.simulate({ rise: 1 }, s)` | Swim up (`-1` swims down) for `s` seconds, as holding Space or C does. `jump` kicks upward, or climbs out at the top |
+| `play.state().water` | `{ in, deep, swimming, under, breath, color, muffled }`: in water, deep, swimming, the eyes under water, seconds of air left (12 when full), the water's colour, sound muffled |
+| `play.state().hazard` | `'acid'` and so on while in water that hurts |
+| `play.state().audio.recent` | The last sounds played, including `water_in`, `water_out`, `wade`, `swim`, `bubbles`, `gasp`, `drown` |
+
+Enemies: Hellhounds, Stalkers and Bloaters swim after the player; the others
+wade but stay out of deep water. Rockets and fireballs slow down under water.
+

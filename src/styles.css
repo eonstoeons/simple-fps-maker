@@ -5616,6 +5616,27 @@ body.sfm-player {
 .play-battery.charging > span {
   background: #6ad2ff;
 }
+/* Breath underwater: a blue bar that turns red and blinks when it is nearly gone. */
+.play-stat.breath {
+  gap: 6px;
+  color: #9fdcff;
+}
+.play-stat.breath .play-battery > span {
+  background: #6ad2ff;
+  transition: width 0.12s linear;
+}
+.play-stat.breath.low {
+  color: #ff8a7a;
+  animation: breath-low 0.6s steps(2) infinite;
+}
+.play-stat.breath.low .play-battery > span {
+  background: #e0533f;
+}
+@keyframes breath-low {
+  50% {
+    opacity: 0.45;
+  }
+}
 .touch-btn.light.on {
   background: rgba(255, 220, 120, 0.42);
   color: #fff6d0;

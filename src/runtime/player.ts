@@ -17,7 +17,7 @@ export const RUN_SPEED = 7.2;
 const GRAVITY = 160;
 /** How high a jump lifts the feet, in height steps (a little more than one step-up). */
 export const JUMP_HEIGHT = 3.2;
-const JUMP_SPEED = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT);
+export const JUMP_SPEED = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT);
 const EPS = 1e-4;
 
 /** What the Mover needs of anything that walks. */
@@ -126,9 +126,10 @@ export class Mover {
   /**
    * Move by (dx, dy) map units, sliding along walls; then apply gravity for dt
    * seconds. `self` is the mover's own body (it does not bump into itself);
-   * its radius is used instead of the player's.
+   * its radius is used instead of the player's. `climb`: wading, they can
+   * step up this much more (hauling themselves out of the water).
    */
-  move(p: Moving, dx: number, dy: number, dt: number, self: Body | null = null): boolean {
+  move(p: Moving, dx: number, dy: number, dt: number, self: Body | null = null, climb = 0): boolean {
     const r = self?.r ?? PLAYER_RADIUS;
     const dist = Math.hypot(dx, dy);
     const steps = Math.max(1, Math.ceil(dist / 0.1));
@@ -136,10 +137,52 @@ export class Mover {
     const sy = dy / steps;
     let moved = false;
     for (let i = 0; i < steps; i++) {
-      if (sx && this.tryAxis(p, p.x + sx, p.y, r, self)) moved = true;
-      if (sy && this.tryAxis(p, p.x, p.y + sy, r, self)) moved = true;
+      if (sx && this.tryAxis(p, p.x + sx, p.y, r, self, climb)) moved = true;
+      if (sy && this.tryAxis(p, p.x, p.y + sy, r, self, climb)) moved = true;
     }
     this.fall(p, dt, r);
+    return moved;
+  }
+
+  /**
+   * Swim: move by (dx, dy) like walking (climbing out where a ledge is low
+   * enough), then up or down at p.vz with no gravity, staying between the
+   * floor, the ceiling and `maxZ` (floating at the top of the water).
+   */
+  swim(p: Moving, dx: number, dy: number, dt: number, maxZ: number, self: Body | null = null): boolean {
+    const r = self?.r ?? PLAYER_RADIUS;
+    const dist = Math.hypot(dx, dy);
+    const steps = Math.max(1, Math.ceil(dist / 0.1));
+    let moved = false;
+    for (let i = 0; i < steps; i++) {
+      if (dx && this.tryAxis(p, p.x + dx / steps, p.y, r, self)) moved = true;
+      if (dy && this.tryAxis(p, p.x, p.y + dy / steps, r, self)) moved = true;
+    }
+    const pr = this.probe(p.x, p.y, p.z, r);
+    if (!pr) {
+      p.vz = 0;
+      return moved;
+    }
+    // Climbed out onto a ledge: walking again.
+    if (p.z > maxZ + EPS && p.z <= pr.floor + EPS) {
+      p.vz = 0;
+      p.onGround = true;
+      return moved;
+    }
+    p.z += p.vz * dt;
+    if (p.z > maxZ) {
+      p.z = maxZ;
+      if (p.vz > 0) p.vz = 0;
+    }
+    if (p.z + PLAYER_HEIGHT > pr.ceil) {
+      p.z = pr.ceil - PLAYER_HEIGHT;
+      if (p.vz > 0) p.vz = 0;
+    }
+    if (p.z <= pr.floor) {
+      p.z = pr.floor;
+      if (p.vz < 0) p.vz = 0;
+      p.onGround = true;
+    } else p.onGround = false;
     return moved;
   }
 
@@ -155,8 +198,9 @@ export class Mover {
     return false;
   }
 
-  private tryAxis(p: Moving, nx: number, ny: number, r: number, self: Body | null): boolean {
-    const pr = this.probe(nx, ny, p.z, r);
+  private tryAxis(p: Moving, nx: number, ny: number, r: number, self: Body | null, climb = 0): boolean {
+    let pr = this.probe(nx, ny, p.z, r);
+    if (!pr && climb > 0) pr = this.probe(nx, ny, p.z + climb, r);
     if (!pr) return false;
     if (this.bumps(nx, ny, Math.max(p.z, pr.floor), r, self, p.x, p.y)) return false;
     p.x = nx;

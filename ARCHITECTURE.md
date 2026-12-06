@@ -118,6 +118,27 @@ on `project`, `runtime` and a few picture helpers. (The playtest screen,
 - `editor/components/DialogueDialogs.tsx`: the speaker and dialogue windows, with a
   preview that runs a `Talk` over a fake world.
 
+### Water (0.10)
+
+- `project/types.ts`: `Cell.water` `{ depth, color, current?, hazard?, sink? }`;
+  `project/water.ts`: `patchWater` (what the editor and `setWater` change), the look of each
+  colour (`WATER_LOOKS`), and the words for current directions. `normalize.ts` repairs it.
+- `editor/commands.ts` `setSelectionWater`: water keeps its top where the floor was and
+  moves the floor to fit its depth (digging a pool); draining fills it back in.
+- `runtime/water.ts`: `waterIn` (feet in water), `underWater` (a point under the surface:
+  the eye, shots), `buildWaterMesh` (the surface and the sides where the air beside is
+  lower) and the procedural water, splash and bubble pictures. The renderer draws the water
+  mesh after everything solid, blended, with a wave in the vertex shader and two scrolling
+  layers in the fragment shader; under water the fog, tint and a wobble in the final blit
+  change (`FrameInput.underwater`).
+- `runtime/player.ts` `Mover.swim`: moving with no gravity between the floor, the ceiling
+  and the top of the water; `Mover.move` takes `climb` so someone wading can haul out.
+- `runtime/game.ts`: wading slows, a current pushes, swimming (`controls.rise`, Space/C, a
+  controller's A/R3, or looking up or down), the breath meter and drowning, splashes,
+  ripples and bubbles, the muffle filter all game sound goes through, water that hurts
+  (`checkFloor`), projectiles slowed under water, things floating (`floatZ`), and enemies:
+  `EnemyDef.swims` swim (`moveWet`), the others never step into deep water.
+
 ### Exported games (0.6.0)
 
 An exported game is the app's own page with the project package inside it (see
@@ -237,7 +258,13 @@ bottom to top:
    courtyard under it and rain falls only where the sky is really open.
 5. Walls on other floors cut off any box that reaches into their storey.
 6. The air above the highest built part of a sky column is marked as the roof span, and a
-   column with nothing built is solid.
+   column with nothing built is solid. A wall, or a low ceiling, beside a taller indoor
+   room counts as built up to that room's ceiling, so no gap of sky opens above it.
+7. A floor cell with water (`cell.water`) gives its span `waterTop` (floor + depth). In
+   deep water (more than `WADE_DEPTH`, 4) a swimmer floats up to `swimTop`, two steps under
+   the top (or lower, under a low ceiling). `canStepSpans` also steps from `climbTop`
+   (the same height, also for shallow water), so the checker knows a player can swim up
+   and climb out, or haul out of a channel deeper than a step.
 
 Each span records its floor, the floor whose cell caps it, and flags (sky, roof,
 underside, pit). Typed arrays keep it compact: a 64-floor tower has a few spans per
@@ -658,6 +685,8 @@ and undo history as the mouse, so anything a script does can be undone by the us
   `addChoice`, `triggerDialogue`, `speakers()`, `dialogues()`; `play.dialogue()`,
   `play.talk(id)`, `play.dialogueNext()`, `play.choose(i)`, `play.said()`,
   `play.voices()` ([docs/SFM_API.md](docs/SFM_API.md)).
+- Version 10 (0.10): water: `setWater(area, { depth, colour, current, hazard, sink,
+  keepFloor })`, `getWater(x, y)`; `play.simulate` takes `rise`; `play.state().water`.
 
 Example (browser console):
 

@@ -45,15 +45,30 @@ export class Sounds {
   /** The last sound played, and whether it was the creator's own (for tests and the debug panel). */
   last: { id: SoundId; custom: boolean } | null = null;
   played = 0;
+  /** The last few sounds played, oldest first (for tests). */
+  readonly recent: SoundId[] = [];
 
-  constructor(private ctx: AudioContext) {
+  /** `dest`: where the sounds go (the game passes its underwater filter). */
+  constructor(
+    private ctx: AudioContext,
+    dest: AudioNode = ctx.destination,
+  ) {
     const len = ctx.sampleRate;
     this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.out = ctx.createGain();
     this.out.gain.value = 0.5;
-    this.out.connect(ctx.destination);
+    this.out.connect(dest);
+  }
+
+  /** Little bubbles: quick rising blips. */
+  private blips(t: number, n: number, vol: number): void {
+    for (let i = 0; i < n; i++) {
+      const at = t + i * (0.05 + Math.random() * 0.06);
+      const f = 380 + Math.random() * 700;
+      this.tone(at, { len: 0.05 + Math.random() * 0.04, type: 'sine', from: f, to: f * 2.2, vol });
+    }
   }
 
   /** Where the next sounds go (set by play()). */
@@ -150,6 +165,8 @@ export class Sounds {
     const own = this.custom.get(id);
     this.last = { id, custom: !!own };
     this.played++;
+    this.recent.push(id);
+    if (this.recent.length > 16) this.recent.shift();
     if (own) {
       this.recording(own, delay, place);
       return;
@@ -424,6 +441,37 @@ export class Sounds {
       case 'splash':
         this.burst(t, { len: 0.25, type: 'bandpass', freq: 900, to: 300, q: 1.5, vol: 0.45 });
         this.tone(t, { len: 0.2, type: 'sawtooth', from: 180, to: 90, vol: 0.2 });
+        break;
+      // Water.
+      case 'water_in':
+        this.burst(t, { len: 0.5, type: 'lowpass', freq: 1700, to: 260, vol: 0.62 });
+        this.burst(t, { len: 0.3, type: 'bandpass', freq: 2600, to: 900, q: 0.9, vol: 0.3 });
+        this.tone(t, { len: 0.3, type: 'sine', from: 210, to: 60, vol: 0.3 });
+        this.blips(t + 0.18, 5, 0.07);
+        break;
+      case 'water_out':
+        this.burst(t, { len: 0.32, type: 'bandpass', freq: 1500, to: 480, q: 1.1, vol: 0.34 });
+        this.tone(t + 0.12, { len: 0.06, type: 'sine', from: 900, to: 1700, vol: 0.08 });
+        this.tone(t + 0.27, { len: 0.06, type: 'sine', from: 1100, to: 2000, vol: 0.06 });
+        break;
+      case 'wade':
+        this.burst(t, { len: 0.2, type: 'bandpass', freq: 950 + Math.random() * 300, to: 340, q: 1.3, vol: 0.3 });
+        this.burst(t + 0.02, { len: 0.09, type: 'highpass', freq: 3200, vol: 0.09 });
+        break;
+      case 'swim':
+        this.burst(t, { len: 0.42, type: 'lowpass', freq: 800, to: 180, vol: 0.3 });
+        this.burst(t + 0.05, { len: 0.28, type: 'bandpass', freq: 1500, to: 620, q: 1.2, vol: 0.1 });
+        break;
+      case 'bubbles':
+        this.blips(t, 6, 0.1);
+        break;
+      case 'gasp':
+        this.burst(t, { len: 0.34, type: 'bandpass', freq: 1500, to: 2300, q: 0.8, vol: 0.34 });
+        this.burst(t + 0.42, { len: 0.45, type: 'bandpass', freq: 1300, to: 650, q: 0.8, vol: 0.2 });
+        break;
+      case 'drown':
+        this.voice(t, { len: 0.5, from: 170, to: 95, vol: 0.32, formant: 420, wobble: 11, depth: 0.1, rough: 0.6 });
+        this.blips(t + 0.1, 7, 0.09);
         break;
       // The flashlight's switch: a short, dry click.
       case 'flashlight':

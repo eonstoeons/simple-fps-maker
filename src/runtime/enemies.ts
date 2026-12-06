@@ -65,6 +65,8 @@ export interface EnemyDef {
   drop?: { type: 'ammo_bullets'; amount: number };
   /** It bursts when killed: a blast this many times its damage, this wide (map units). */
   burst?: { damage: number; radius: number };
+  /** It swims in deep water (the others will not go in). */
+  swims?: boolean;
 }
 
 export const ENEMY_DEFS: Record<EnemyId, EnemyDef> = {
@@ -220,6 +222,7 @@ export const ENEMY_DEFS: Record<EnemyId, EnemyDef> = {
   alien: {
     id: 'alien',
     name: 'Stalker',
+    swims: true,
     radius: 0.27,
     height: 7.4,
     stride: 0.55,
@@ -273,6 +276,7 @@ export const ENEMY_DEFS: Record<EnemyId, EnemyDef> = {
   hound: {
     id: 'hound',
     name: 'Hellhound',
+    swims: true,
     radius: 0.32,
     height: 3.6,
     stride: 0.19,
@@ -307,6 +311,7 @@ export const ENEMY_DEFS: Record<EnemyId, EnemyDef> = {
   bloater: {
     id: 'bloater',
     name: 'Bloater',
+    swims: true,
     radius: 0.38,
     height: 6.4,
     stride: 0.3,

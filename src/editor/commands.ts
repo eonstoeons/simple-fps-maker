@@ -5,7 +5,9 @@
  */
 import {
   LIFT_DEFAULTS,
+  MIN_HEIGHT,
   OPEN,
+  PLAYER_HEIGHT,
   SKY,
   type Cell,
   type CellPos,
@@ -17,11 +19,13 @@ import {
   type ThingType,
 } from '../project/types';
 import { HAZARDS } from '../project/powers';
+import { patchWater, type WaterPatch } from '../project/water';
 import { copyArea, pasteArea } from '../project/clip';
 import { clipboard } from './clipboard';
 import { isEnemy, isWallThing, thingInfo } from '../project/things';
 import {
   cellAt,
+  cellsEqual,
   createCorridor,
   createRoom,
   createStairs,
@@ -396,6 +400,34 @@ export const commands = {
         const next = { ...c, hazard: kind };
         if (texture && tex && c.floor !== OPEN) next.floor = tex;
         return next;
+      }),
+    );
+  },
+  /**
+   * Fill the selected floors with water, change it (only what the patch names),
+   * or drain it (null). Doors, windows and lifts never hold water.
+   *
+   * The water's top stays where it is, and the floor moves to fit the depth:
+   * new water digs the floor down, so the water comes up to where the floor
+   * was; a new depth moves the bottom; draining fills the floor back in.
+   * `keepFloor` leaves the floor alone (the water rises above it instead).
+   */
+  setSelectionWater(patch: WaterPatch | null, opts: { keepFloor?: boolean } = {}): boolean {
+    const { selection } = s();
+    return store.editFloor(patch ? 'Water' : 'Drain water', (l) =>
+      updateCells(l, selection.cells, (c) => {
+        if (c.kind !== 'floor' || c.door || c.window || c.lift) return c;
+        const surface = c.floorHeight + (c.water?.depth ?? 0);
+        // Never closer than a player's height under the ceiling.
+        const fit = (h: number) => Math.max(MIN_HEIGHT, Math.min(h, Math.max(c.floorHeight, c.ceilingHeight - PLAYER_HEIGHT)));
+        if (!patch) {
+          if (!c.water) return c;
+          const { water: _w, ...rest } = c;
+          return opts.keepFloor ? rest : { ...rest, floorHeight: fit(surface) };
+        }
+        const water = patchWater(c.water, patch);
+        const next = { ...c, water, floorHeight: opts.keepFloor ? c.floorHeight : fit(surface - water.depth) };
+        return cellsEqual(c, next) ? c : next;
       }),
     );
   },

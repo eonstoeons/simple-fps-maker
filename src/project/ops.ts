@@ -67,7 +67,21 @@ export function cellsEqual(a: Cell, b: Cell): boolean {
       (!!a.lift && !!b.lift && a.lift.to === b.lift.to && a.lift.wait === b.lift.wait && a.lift.speed === b.lift.speed && !!a.lift.touch === !!b.lift.touch)) &&
     !!a.secret === !!b.secret &&
     a.hazard === b.hazard &&
-    a.lightFx === b.lightFx
+    a.lightFx === b.lightFx &&
+    sameWater(a.water, b.water)
+  );
+}
+
+function sameWater(a: Cell['water'], b: Cell['water']): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.depth === b.depth &&
+    a.color === b.color &&
+    a.hazard === b.hazard &&
+    !!a.sink === !!b.sink &&
+    (a.current?.angle ?? 0) === (b.current?.angle ?? 0) &&
+    (a.current?.speed ?? 0) === (b.current?.speed ?? 0)
   );
 }
 

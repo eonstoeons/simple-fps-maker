@@ -22,6 +22,7 @@
     "test:all": "npm run typecheck && npm run test && npm run build && npm run test:e2e",
     "map:example": "node tools/scripted-map.mjs",
     "map:dialogue": "node tools/dialogue-demo.mjs",
+    "map:water": "node tools/water-demo.mjs",
     "manual:shots": "node tools/manual-shots.mjs",
     "manual:html": "node tools/manual-html.mjs",
     "art": "python tools/art/textures.py",

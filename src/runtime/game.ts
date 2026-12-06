@@ -44,6 +44,7 @@ import {
   type PowerId,
   type Thing,
   type ThingType,
+  type WaterColor,
 } from '../project/types';
 import {
   ENEMY_DEFS,
@@ -62,7 +63,22 @@ import {
 } from './enemies';
 import { MeshBuilder, UNIT, buildMapMesh } from './mesh';
 import { FAR, Nav } from './nav';
-import { EYE_HEIGHT, Mover, PLAYER_RADIUS, type Blocker, type Body, type PlayerState } from './player';
+import { EYE_HEIGHT, JUMP_SPEED, Mover, PLAYER_RADIUS, type Blocker, type Body, type Moving, type PlayerState } from './player';
+import {
+  AIR_TIME,
+  DROWN_DAMAGE,
+  DROWN_EVERY,
+  SWIM_RISE,
+  SWIM_SINK,
+  SWIM_SPEED,
+  WATER_DRAG,
+  buildWaterMesh,
+  underWater,
+  waterImages,
+  waterIn,
+  type WaterHere,
+} from './water';
+import { WATER_LOOKS } from '../project/water';
 import { fighterColor, fighterFrame, fighterGround, FIGHTER_SHEET, loadFighterImages, makeFighter, type Fighter } from './fighters';
 import { Talk, type DialogueView } from './talk';
 import { makeBot, thinkBot, type BotHost, type BotItem, type BotState } from './bots';
@@ -120,6 +136,10 @@ const PUFF_TIME = 0.3;
 const BOOM_TIME = 0.6;
 const BLOOD_TIME = 0.36;
 const FIRE_TIME = 0.4;
+const SPLASH_TIME = 0.45;
+const BUBBLE_TIME = 1.3;
+/** Rising faster than this in deep water is a leap out (gravity takes over). */
+const LEAP_VZ = SWIM_RISE * 1.5;
 const FIREBALL_SPEED = 8;
 /** Built-in pictures that give off light: colour, reach and strength. */
 const GLOWS = new Map(
@@ -164,6 +184,8 @@ export interface Controls {
   fire: boolean;
   /** Aim held down (right mouse button, the phone's aim button, a controller's left trigger). */
   aim?: boolean;
+  /** −1 … 1: swim down / up in deep water (C or Ctrl / Space held). */
+  rise?: number;
 }
 
 /** One-off actions (pressed, not held), for simulate() and tests. */
@@ -210,6 +232,8 @@ export interface Hud {
   canAim: boolean;
   /** A bow being drawn: how far, 0 to 1 in tenths (null: not drawing). */
   draw: number | null;
+  /** Breath left underwater, 0 to 1 in twentieths (null: breathing freely, full). */
+  breath: number | null;
 }
 
 interface DoorState {
@@ -348,11 +372,15 @@ interface TeleportDest {
 
 /** A bullet puff, an explosion, a splash of blood or a fireball bursting, in world units (y up). */
 interface Effect {
-  kind: 'puff' | 'boom' | 'blood' | 'ichor' | 'fire' | 'tele' | 'splinter' | 'zap';
+  kind: 'puff' | 'boom' | 'blood' | 'ichor' | 'fire' | 'tele' | 'splinter' | 'zap' | 'splash' | 'ripple' | 'bubble';
   x: number;
   y: number;
   z: number;
   age: number;
+  /** Splashes: the water's colour. */
+  c?: WaterColor;
+  /** Bubbles: the water's surface (world units), where they stop. */
+  top?: number;
 }
 
 interface Rocket {
@@ -597,7 +625,8 @@ export interface GameState {
   blood: number;
   rockets: number;
   fireballs: number;
-  pickups: { type: ThingType; x: number; y: number; taken: boolean }[];
+  /** `z`: the height it is at (in deep water it floats at the top). */
+  pickups: { type: ThingType; x: number; y: number; z: number; taken: boolean }[];
   /** `frame`: the built-in picture (e.g. "walk2_r0"), or the creator's own one ("spr_x#3") when Looks gives it one; `flip`: drawn mirrored. */
   enemies: {
     id: string;
@@ -624,6 +653,8 @@ export interface GameState {
     custom: SoundId[];
     last: { id: SoundId; custom: boolean } | null;
     played: number;
+    /** The last 16 sounds, oldest first. */
+    recent: SoundId[];
     music: 'none' | 'loading' | 'playing';
     musicOn: boolean;
   };
@@ -635,6 +666,8 @@ export interface GameState {
   powers: { id: PowerId; left: number | null }[];
   secrets: { found: number; total: number };
   hazard: HazardKind | null;
+  /** The player and water: in it (wading or swimming), swimming, head under, breath left (seconds), its colour, sound muffled. */
+  water: { in: boolean; deep: boolean; swimming: boolean; under: boolean; breath: number; color: WaterColor | null; muffled: boolean };
   maxAmmo: Record<AmmoType, number>;
   mapRevealed: boolean;
   /** The flashlight (null when the game has none): on or off, and its battery from 0 to 1. */
@@ -818,7 +851,8 @@ export class Game {
   private rainPos = new Float32Array(RAIN_DROPS * 4); // x, y, z, speed (world units)
   private rainVerts = new Float32Array(RAIN_DROPS * 8);
   private rainCount = 0;
-  private audio: { ctx: AudioContext; gain: GainNode } | null = null;
+  /** Sound: the rain's volume, and a filter everything goes through (it muffles sound underwater). */
+  private audio: { ctx: AudioContext; gain: GainNode; muffle: BiquadFilterNode } | null = null;
   private audioFiles: ReadonlyMap<string, Uint8Array>;
   private sheets: Readonly<Record<string, SpriteSheet>>;
   /** The creator's pictures the game has, with their sizes in pixels. */
@@ -894,6 +928,19 @@ export class Game {
   private secretsFound = new Set<number>();
   private hazardTimer = 0;
   private hazardNow: HazardKind | null = null;
+  /** Water: does the map have any, and the player's breath and water state. */
+  private hasWater = false;
+  private air = AIR_TIME;
+  private drownIn = DROWN_EVERY;
+  private bubbleIn = 1;
+  private strokeIn = 0;
+  private wadeStep = 0;
+  private wetNow: WaterHere | null = null;
+  private swimNow = false;
+  private underNow: WaterHere | null = null;
+  /** The swimming tip has been shown (once a game). */
+  private toldSwim = false;
+  private muffled = false;
   private barrels: Barrel[] = [];
   private teleporters: Teleporter[] = [];
   private dests = new Map<string, TeleportDest>();
@@ -1005,6 +1052,9 @@ export class Game {
     const scales = options.textureScales ?? {};
     buildMapMesh(this.space, renderer.layerOf, mesh, (id) => scales[id] ?? 1);
     renderer.setStaticMesh(mesh);
+    const waterMesh = new MeshBuilder(64);
+    this.hasWater = buildWaterMesh(this.space, renderer.layerOf, waterMesh) > 0 || this.space.waterTop.some((t) => !Number.isNaN(t));
+    renderer.setWaterMesh(waterMesh);
     this.collectDoors();
     this.lifts = collectLifts(level, this.space);
     this.liftNow = new Float64Array(this.space.spanCount).fill(NaN);
@@ -1081,7 +1131,9 @@ export class Game {
       signPrefix.set(t.id, prefix);
     }
     // The creator's own pictures and signs come before the enemy frames, so a very full map never loses them.
-    renderer.setTextures([...images, ...own.map(fitSquare), ...signImages, ...fighters, ...enemies]);
+    const wet = new Set<WaterColor>();
+    for (const f of level.floors) for (const c of f.cells) if (c.kind === 'floor' && c.water) wet.add(c.water.color);
+    renderer.setTextures([...images, ...waterImages(wet), ...own.map(fitSquare), ...signImages, ...fighters, ...enemies]);
     // Own pictures for weapons in hand are drawn over the view at their own size.
     const hands = new Set(Object.entries(options.settings?.looks ?? {}).flatMap(([k, v]) => (k.startsWith('hand_') && v ? [v] : [])));
     const handImages = own.filter((i) => hands.has(i.id.split('#')[0])).map((i) => ({ id: `own/${i.id}`, source: i.source }));
@@ -1595,6 +1647,7 @@ export class Game {
     this.jumpQueued = false;
     this.reloadQueued = false;
     this.useQueued = false;
+    this.resetWater();
     this.itemBack.clear();
     this.asked.clear();
     this.enemyGoals.clear();
@@ -1770,7 +1823,7 @@ export class Game {
   /** Run the simulation for `seconds` straight away with fixed controls (tests). */
   simulate(input: Partial<Controls> & Actions, seconds: number): void {
     const { use, jump, reload, weapon, cycle, lookX, lookY, ...held } = input;
-    Object.assign(this.controls, { forward: 0, strafe: 0, turn: 0, run: false, fire: false, aim: false }, held);
+    Object.assign(this.controls, { forward: 0, strafe: 0, turn: 0, run: false, fire: false, aim: false, rise: 0 }, held);
     if (use) this.use();
     if (jump) this.jump();
     if (reload) this.reload();
@@ -1828,17 +1881,25 @@ export class Game {
     }
     this.look.x = 0;
     this.look.y = 0;
-    // Jump.
+    // Water: wading slows the player; in deep water they swim.
+    const wet = this.hasWater ? waterIn(this.space, p.x, p.y, p.z) : null;
+    const swimming = !!wet?.deep && p.z <= wet.swimTop + 0.05 && p.vz <= LEAP_VZ;
+    // Jump (swimming: a kick upwards, or a leap out at the surface).
     if (this.jumpQueued) {
       this.jumpQueued = false;
-      if (this.allowJump && !this.dead && !scene) this.mover.jump(p);
+      if (this.allowJump && !this.dead && !scene) {
+        if (swimming) p.vz = p.z >= wet!.swimTop - 0.6 ? JUMP_SPEED : Math.max(p.vz, SWIM_RISE * 1.4);
+        else this.mover.jump(p);
+      }
     }
     // Move.
     const pl = this.settings.player;
     const aimSlow = 1 - this.aimEase() * (1 - this.settings.aim.slow / 100);
     // Running while looking through a scope holds the breath instead (when that is on).
     const run = c.run && !this.breathHeld();
-    const speed = this.dead || scene ? 0 : (run ? pl.runSpeed : pl.walkSpeed) * dt * this.speedFactor() * aimSlow;
+    let speed = this.dead || scene ? 0 : (run ? pl.runSpeed : pl.walkSpeed) * dt * this.speedFactor() * aimSlow;
+    if (swimming) speed *= SWIM_SPEED;
+    else if (wet) speed *= 1 - Math.min(0.45, (wet.top - p.z) * 0.1);
     let fx = c.forward;
     let sx = c.strafe;
     const len = Math.hypot(fx, sx);
@@ -1848,10 +1909,29 @@ export class Game {
     }
     const cos = Math.cos(p.yaw);
     const sin = Math.sin(p.yaw);
-    const dx = (cos * fx - sin * sx) * speed;
-    const dy = (sin * fx + cos * sx) * speed;
+    let dx = (cos * fx - sin * sx) * speed;
+    let dy = (sin * fx + cos * sx) * speed;
+    // A current pushes whoever is in the water.
+    const cur = wet?.water.current;
+    if (cur && !scene) {
+      const a = (cur.angle * Math.PI) / 180;
+      dx += Math.cos(a) * cur.speed * dt;
+      dy += Math.sin(a) * cur.speed * dt;
+    }
     this.syncPlayerBody();
-    this.mover.move(p, dx, dy, dt, this.playerBody);
+    if (swimming && wet) {
+      const rise = this.dead || scene ? 0 : Math.max(-1, Math.min(1, c.rise ?? 0));
+      const atTop = p.z >= wet.swimTop - 0.3;
+      // Swimming forward while looking up or down goes that way.
+      const tilt = Math.abs(p.pitch) > 0.15 ? Math.sin(p.pitch) : 0;
+      let target = rise * SWIM_RISE + (speed > 0 ? fx * tilt * SWIM_RISE * 1.4 : 0);
+      if (!target) target = atTop && !this.dead ? 0 : -SWIM_SINK;
+      // Up and forward at the top: a leap out onto a ledge (as a jump would).
+      if (atTop && rise > 0 && fx > 0.3 && this.allowJump) p.vz = JUMP_SPEED;
+      else p.vz += (Math.max(-SWIM_RISE * 1.4, Math.min(SWIM_RISE * 1.4, target)) - p.vz) * Math.min(1, dt * 6);
+      if (p.vz > LEAP_VZ) this.mover.move(p, dx, dy, dt, this.playerBody);
+      else this.mover.swim(p, dx, dy, dt, wet.swimTop, this.playerBody);
+    } else this.mover.move(p, dx, dy, dt, this.playerBody, wet ? this.climbOut(wet, p.z) : 0);
     this.mover.settleEye(p, dt);
     if (this.dead) p.eyeZ = Math.max(p.z + 1.5, p.eyeZ - dt * 12);
     this.syncPlayerBody();
@@ -1860,6 +1940,7 @@ export class Game {
     const walking = p.onGround && stride > 0.05;
     this.bob.amount += ((walking ? Math.min(1, stride / 4.4) : 0) - this.bob.amount) * Math.min(1, dt * 8);
     if (walking) this.bob.phase += dt * Math.max(6, Math.min(13, 4 + stride * 1.25));
+    if (this.hasWater) this.tickWater(dt, !!scene, walking);
     // Weapons, rockets, effects, pickups.
     this.assistFire = false;
     if (!this.dead && !scene && (this.assist.aim || this.assist.autoFire)) this.applyAssist(dt);
@@ -1884,7 +1965,7 @@ export class Game {
         this.enemyMoved = false;
         this.brain.update(e, dt);
         // Anything that did not walk this step still falls (off a ledge, after a leap, when killed in the air).
-        if (!this.enemyMoved && (!e.onGround || e.vz !== 0)) this.mover.move(e, 0, 0, dt, e.body);
+        if (!this.enemyMoved) this.settleEnemy(e, dt);
       }
     }
     // Switches, doors and the exit.
@@ -2106,7 +2187,11 @@ export class Game {
             ? FIRE_TIME
             : kind === 'tele'
               ? TELE_TIME
-              : BLOOD_TIME;
+              : kind === 'splash' || kind === 'ripple'
+                ? SPLASH_TIME
+                : kind === 'bubble'
+                  ? BUBBLE_TIME
+                  : BLOOD_TIME;
   }
 
   // ------------------------------------------------------------ lifts, secrets, floors that hurt, teleporters
@@ -2203,6 +2288,168 @@ export class Game {
     return true;
   }
 
+  // ------------------------------------------------------------ water
+
+  private resetWater(): void {
+    this.air = AIR_TIME;
+    this.drownIn = DROWN_EVERY;
+    this.bubbleIn = 1;
+    this.strokeIn = 0;
+    this.wetNow = null;
+    this.swimNow = false;
+    this.underNow = null;
+    this.setMuffled(false);
+  }
+
+  /** The player and water: splashing in and out, wading steps, strokes, breath, bubbles and drowning. */
+  private tickWater(dt: number, scene: boolean, walking: boolean): void {
+    const p = this.player;
+    const wet = waterIn(this.space, p.x, p.y, p.z);
+    const swimming = !!wet?.deep && p.z <= wet.swimTop + 0.05 && p.vz <= LEAP_VZ;
+    const was = this.wetNow;
+    if (wet && !was) {
+      // In: a big splash into deep water (or falling into shallow water), a step into shallow water.
+      if (wet.deep || p.vz < -30) {
+        this.play('water_in');
+        this.splash(p.x, p.y, wet, 'splash');
+      } else this.play('wade');
+    } else if (!wet && was && (this.swimNow || was.deep)) {
+      this.play('water_out');
+      this.splash(p.x, p.y, was, 'ripple');
+    } else if (wet && swimming && !this.swimNow && p.vz < -12) {
+      // Back in after a leap.
+      this.play('water_in');
+      this.splash(p.x, p.y, wet, 'splash');
+    }
+    if (swimming && !this.toldSwim && !scene) {
+      this.toldSwim = true;
+      this.onMessage('Swimming: hold Jump to swim up (C swims down). Come up for air!');
+    }
+    // Wading: every step splashes.
+    if (wet && !swimming && walking) {
+      const step = Math.floor(this.bob.phase / Math.PI);
+      if (step !== this.wadeStep) {
+        this.wadeStep = step;
+        this.play('wade');
+        this.splash(p.x + Math.cos(p.yaw) * 0.3, p.y + Math.sin(p.yaw) * 0.3, wet, 'ripple');
+      }
+    }
+    // Swimming strokes.
+    const c = this.controls;
+    if (swimming && wet && !this.dead && !scene && (c.forward || c.strafe || c.rise)) {
+      this.strokeIn -= dt;
+      if (this.strokeIn <= 0) {
+        this.strokeIn = 0.8;
+        this.play('swim');
+        if (p.z >= wet.swimTop - 0.3) this.splash(p.x + Math.cos(p.yaw) * 0.4, p.y + Math.sin(p.yaw) * 0.4, wet, 'ripple');
+      }
+    } else this.strokeIn = Math.min(this.strokeIn, 0.2);
+    // Breath: it runs out with the head underwater, then the player drowns.
+    const under = this.dead ? null : underWater(this.space, p.x, p.y, p.eyeZ);
+    if (under && !scene) {
+      this.air = Math.max(0, this.air - dt);
+      this.bubbleIn -= dt;
+      if (this.bubbleIn <= 0) {
+        this.bubbleIn = 2.5;
+        this.play('bubbles');
+        this.effects.push({
+          kind: 'bubble',
+          x: p.x + Math.cos(p.yaw) * 0.45,
+          y: p.y + Math.sin(p.yaw) * 0.45,
+          z: (p.eyeZ - 0.8) * UNIT,
+          age: 0,
+          top: under.top * UNIT,
+        });
+      }
+      if (this.air <= 0) {
+        this.drownIn -= dt;
+        if (this.drownIn <= 0) {
+          this.drownIn += DROWN_EVERY;
+          this.hurtHow = 'drowned';
+          this.damage(DROWN_DAMAGE);
+          this.play('drown');
+        }
+      }
+    } else if (!under) {
+      if (this.underNow && this.air < AIR_TIME * 0.5 && !this.dead) this.play('gasp');
+      this.air = Math.min(AIR_TIME, this.air + dt * 4);
+      this.drownIn = DROWN_EVERY * 0.5;
+    }
+    this.wetNow = wet;
+    this.swimNow = swimming;
+    this.underNow = under;
+    this.setMuffled(!!under);
+  }
+
+  private splash(x: number, y: number, w: WaterHere, kind: 'splash' | 'ripple'): void {
+    this.effects.push({ kind, x, y, z: w.top * UNIT, age: 0, c: w.water.color });
+  }
+
+  /** Underwater, every sound is muffled. */
+  private setMuffled(on: boolean): void {
+    if (on === this.muffled) return;
+    this.muffled = on;
+    const a = this.audio;
+    if (a) a.muffle.frequency.setTargetAtTime(on ? 650 : 20000, a.ctx.currentTime, 0.06);
+  }
+
+  /** Items and bodies in deep water float at the top (unless it is water things sink in): the height to draw them at. */
+  private floatZ(x: number, y: number, z: number): number {
+    if (!this.hasWater) return z;
+    const w = waterIn(this.space, x, y, z);
+    if (!w?.deep || w.water.sink) return z;
+    return Math.max(z, w.top - 1.4 + Math.sin(this.time * 1.7 + x * 3.1 + y * 1.7) * 0.25);
+  }
+
+  /** Is there deep water under (x, y), on the level of z (stepping there would mean swimming)? */
+  private deepAt(x: number, y: number, z: number): boolean {
+    const s = spanAt(this.space, Math.floor(x), Math.floor(y), z + 0.01);
+    return s >= 0 && !Number.isNaN(this.space.swimTop[s]);
+  }
+
+  /** An enemy standing still: it falls, or a swimmer treads water. */
+  private settleEnemy(e: Enemy, dt: number): void {
+    if (this.hasWater && e.mode !== 'dead' && e.def.swims) {
+      const w = waterIn(this.space, e.x, e.y, e.z);
+      if (w?.deep && e.z <= w.swimTop + 0.05) {
+        e.vz *= Math.max(0, 1 - dt * 4);
+        this.mover.swim(e, 0, 0, dt, w.swimTop, e.body);
+        return;
+      }
+    }
+    if (!e.onGround || e.vz !== 0) this.mover.move(e, 0, 0, dt, e.body);
+  }
+
+  /**
+   * Walking for enemies and bots. Shallow water slows them; swimmers swim
+   * through deep water, up or down towards `goalZ`; the others will not step into it.
+   */
+  private moveWet(m: Moving, dx: number, dy: number, dt: number, body: Body, swims: boolean, goalZ: number): boolean {
+    if (!this.hasWater) return this.mover.move(m, dx, dy, dt, body);
+    const w = waterIn(this.space, m.x, m.y, m.z);
+    if (swims && w?.deep && m.z <= w.swimTop + 0.05) {
+      const target = Math.max(-SWIM_RISE, Math.min(SWIM_RISE, (Math.min(goalZ, w.swimTop) - m.z) * 3));
+      m.vz += (target - m.vz) * Math.min(1, dt * 4);
+      return this.mover.swim(m, dx, dy, dt, w.swimTop, body);
+    }
+    if (!swims && !w?.deep && (dx || dy)) {
+      const d = Math.hypot(dx, dy);
+      if (this.deepAt(m.x + (dx / d) * (body.r + 0.15), m.y + (dy / d) * (body.r + 0.15), m.z)) {
+        // Will not step in: still falls if in the air.
+        if (!m.onGround || m.vz !== 0) this.mover.move(m, 0, 0, dt, body);
+        return false;
+      }
+    }
+    const k = w && !w.deep ? 1 - Math.min(0.4, (w.top - m.z) * 0.1) : 1;
+    return this.mover.move(m, dx * k, dy * k, dt, body, w ? this.climbOut(w, m.z) : 0);
+  }
+
+  /** Wading: how much higher than usual they can step, to haul themselves out of the water. */
+  private climbOut(w: WaterHere, z: number): number {
+    const up = this.space.climbTop[w.span];
+    return Number.isNaN(up) ? 0 : Math.max(0, up - z);
+  }
+
   /** Where the player stands: secrets, floors that hurt, teleporters, lifts that go when stepped on. */
   private checkFloor(dt: number): void {
     const p = this.player;
@@ -2215,12 +2462,14 @@ export class Game {
         this.play('secret');
       }
     }
-    // A floor that hurts: only when standing on it (not jumping over it).
+    // A floor that hurts: only when standing on it (not jumping over it). Water that burns: while in it.
     const cell = under?.cell;
-    const hz =
+    const floorHz =
       under && cell && cell.kind === 'floor' && cell.hazard && p.onGround && !liftAt(this.lifts, under.f, Math.floor(p.x), Math.floor(p.y))
         ? cell.hazard
         : null;
+    const waterHz = this.wetNow?.water.hazard ?? null;
+    const hz = floorHz ?? waterHz;
     if (hz) {
       if (this.hazardNow !== hz) {
         this.hazardNow = hz;
@@ -2231,7 +2480,7 @@ export class Game {
       if (this.hazardTimer <= 0) {
         this.hazardTimer += HAZARD_EVERY;
         if (!this.powers.has('suit')) {
-          this.hurtHow = `fell into the ${hz}`;
+          this.hurtHow = floorHz ? `fell into the ${hz}` : `swam in the ${hz}`;
           this.damage(this.settings.hazards[hz]);
         }
       }
@@ -2479,7 +2728,7 @@ export class Game {
       lineClear: (ax, ay, az, bx, by, bz) => game.lineClear(ax, ay, az, bx, by, bz),
       moveEnemy: (e, dx, dy, dt) => {
         game.enemyMoved = true;
-        return game.mover.move(e, dx, dy, dt, e.body);
+        return game.moveWet(e, dx, dy, dt, e.body, !!e.def.swims, (game.enemyTarget(e) as Fighter).p.z);
       },
       spanOf: (e) => spanAt(game.space, Math.floor(e.x), Math.floor(e.y), e.z + 0.01),
       openDoorFor: (column) => {
@@ -2856,6 +3105,7 @@ export class Game {
       aim: this.aimT > 0 ? { t: Math.round(this.aimT * 10) / 10, style: this.weaponAim()!.style, scope: isScope(this.weaponAim()!.style) } : null,
       canAim: this.canAim(),
       draw: this.drawing ? Math.round(this.drawn * 10) / 10 : null,
+      breath: this.underNow || this.air < AIR_TIME ? Math.round((this.air / AIR_TIME) * 20) / 20 : null,
     };
     const key = JSON.stringify(hud);
     if (key !== this.hudKey) {
@@ -3255,14 +3505,16 @@ export class Game {
       r.age += dt;
       const kind = r.kind ?? 'rocket';
       const def = this.defs[r.weapon ?? 'rocket'];
-      if (r.gravity) r.vz -= r.gravity * dt;
-      const dist = Math.hypot(r.vx, r.vy, r.vz * UNIT) * dt;
+      // Water slows shots down.
+      const mdt = this.hasWater && underWater(this.space, r.x, r.y, r.z) ? dt * WATER_DRAG : dt;
+      if (r.gravity) r.vz -= r.gravity * mdt;
+      const dist = Math.hypot(r.vx, r.vy, r.vz * UNIT) * mdt;
       const steps = Math.max(1, Math.ceil(dist / 0.05));
       let gone = false;
       for (let i = 0; i < steps && !gone; i++) {
-        const nx = r.x + (r.vx * dt) / steps;
-        const ny = r.y + (r.vy * dt) / steps;
-        const nz = r.z + (r.vz * dt) / steps;
+        const nx = r.x + (r.vx * mdt) / steps;
+        const ny = r.y + (r.vy * mdt) / steps;
+        const nz = r.z + (r.vz * mdt) / steps;
         const what = this.pointAt(nx, ny, nz);
         const struck = this.shotStrikes(r, nx, ny, nz);
         if (what === 'open' && !struck) {
@@ -3496,13 +3748,14 @@ export class Game {
     const p = this.player;
     for (const f of this.fireballs) {
       f.age += dt;
-      const dist = Math.hypot(f.vx, f.vy, f.vz * UNIT) * dt;
+      const mdt = this.hasWater && underWater(this.space, f.x, f.y, f.z) ? dt * WATER_DRAG : dt;
+      const dist = Math.hypot(f.vx, f.vy, f.vz * UNIT) * mdt;
       const steps = Math.max(1, Math.ceil(dist / 0.05));
       let gone = false;
       for (let i = 0; i < steps && !gone; i++) {
-        const nx = f.x + (f.vx * dt) / steps;
-        const ny = f.y + (f.vy * dt) / steps;
-        const nz = f.z + (f.vz * dt) / steps;
+        const nx = f.x + (f.vx * mdt) / steps;
+        const ny = f.y + (f.vy * mdt) / steps;
+        const nz = f.z + (f.vz * mdt) / steps;
         const hitsPlayer = !this.dead && Math.hypot(nx - p.x, ny - p.y) < PLAYER_RADIUS + 0.14 && nz >= p.z - 0.5 && nz <= p.z + PLAYER_HEIGHT + 0.5;
         const hitsOther =
           this.fighters.length > 1
@@ -3571,7 +3824,8 @@ export class Game {
     for (const pk of this.pickups) {
       if (pk.taken) continue;
       if (Math.hypot(pk.x - p.x, pk.y - p.y) > PICKUP_REACH) continue;
-      if (pk.z < p.z - MAX_STEP_UP - 0.01 || pk.z > p.z + PLAYER_HEIGHT) continue;
+      const pz = this.floatZ(pk.x, pk.y, pk.z);
+      if (pz < p.z - MAX_STEP_UP - 0.01 || pz > p.z + PLAYER_HEIGHT) continue;
       if (this.isGuest) {
         // Online: ask the host (someone else may get there first).
         if (this.time - (this.asked.get(pk.id) ?? -9) < 1.5 || !this.takePickup(pk, true)) continue;
@@ -3773,10 +4027,14 @@ export class Game {
       lp.frequency.value = 1800;
       const gain = ctx.createGain();
       gain.gain.value = 0;
-      src.connect(lp).connect(gain).connect(ctx.destination);
+      const muffle = ctx.createBiquadFilter();
+      muffle.type = 'lowpass';
+      muffle.frequency.value = this.muffled ? 650 : 20000;
+      muffle.connect(ctx.destination);
+      src.connect(lp).connect(gain).connect(muffle);
       src.start();
-      this.audio = { ctx, gain };
-      this.sounds = new Sounds(ctx);
+      this.audio = { ctx, gain, muffle };
+      this.sounds = new Sounds(ctx, muffle);
       this.updateAudio();
       void this.loadAudio(ctx);
     } catch {
@@ -3876,7 +4134,7 @@ export class Game {
     src.loop = true;
     const gain = ctx.createGain();
     gain.gain.value = 0;
-    src.connect(gain).connect(ctx.destination);
+    src.connect(gain).connect(this.audio?.muffle ?? ctx.destination);
     src.start();
     this.music = { src, gain };
     this.musicState = 'playing';
@@ -3963,7 +4221,7 @@ export class Game {
     for (const pk of this.pickups) {
       if (pk.taken) continue;
       const own = this.lookOf(pk.type);
-      this.billboard(pk.x, pk.y, pk.z * UNIT, SPRITE_UNITS, (own && this.ownFrame(own, IDLE, this.time)) ?? pk.sprite, pk.light);
+      this.billboard(pk.x, pk.y, this.floatZ(pk.x, pk.y, pk.z) * UNIT, SPRITE_UNITS, (own && this.ownFrame(own, IDLE, this.time)) ?? pk.sprite, pk.light);
     }
     for (const e of this.enemies) this.drawEnemy(e);
     if (this.fighters.length > 1) this.drawFighters();
@@ -3989,6 +4247,15 @@ export class Game {
         const f = Math.min(2, Math.floor((e.age / ZAP_TIME) * 3));
         const tex = this.renderer.hasLayer(`fx_zap${f}`) ? `fx_zap${f}` : `fx_puff${f}`;
         this.billboard(e.x, e.y, e.z - 0.25, 0.5, tex, 2.8);
+      } else if (e.kind === 'splash' || e.kind === 'ripple') {
+        const f = Math.min(2, Math.floor((e.age / SPLASH_TIME) * 3));
+        const tex = `fx_splash_${e.c ?? 'clear'}${f}`;
+        const size = e.kind === 'splash' ? 0.8 : 0.36;
+        this.billboard(e.x, e.y, e.z - size * 0.12, size, this.renderer.hasLayer(tex) ? tex : `fx_puff${f}`, 1.2);
+      } else if (e.kind === 'bubble') {
+        const f = Math.floor(e.age * 6) % 3;
+        const z = Math.min(e.z + e.age * 0.55, (e.top ?? Infinity) - 0.2);
+        if (this.renderer.hasLayer(`fx_bubble${f}`)) this.billboard(e.x, e.y, z, 0.3, `fx_bubble${f}`, 1.3);
       } else {
         const f = Math.min(2, Math.floor((e.age / BLOOD_TIME) * 3));
         this.billboard(e.x, e.y, e.z - 0.18, 0.36, `fx_${e.kind}${f}`, 1);
@@ -4013,7 +4280,10 @@ export class Game {
     const sw = this.sway();
     const cam = scene ? scene.cam : { x: p.x + bob.x, y: p.y + bob.y, z: (p.eyeZ + bob.z) * UNIT, yaw: p.yaw + sw.yaw, pitch: p.pitch + sw.pitch };
     const torch = this.torchLight(!!scene);
+    const wetEye = this.hasWater ? underWater(this.space, cam.x, cam.y, cam.z / UNIT) : null;
+    const look = wetEye ? WATER_LOOKS[wetEye.water.color] : null;
     this.renderer.render({
+      underwater: look ? { color: look.under, thick: look.thick } : null,
       camera: { eye: [cam.x, cam.z, cam.y], yaw: cam.yaw, pitch: cam.pitch },
       env: this.environment(),
       time: this.time,
@@ -4275,7 +4545,7 @@ export class Game {
       this.drawnLooks.set(e.id, f.tex ?? own);
       if (f.flip) this.drawnFlips.add(e.id);
       else this.drawnFlips.delete(e.id);
-      this.billboard(e.x, e.y, e.z * UNIT, ENEMY_SHEETS[e.def.id].size, f.tex ?? own, light, f.flip);
+      this.billboard(e.x, e.y, (e.mode === 'dead' ? this.floatZ(e.x, e.y, e.z) : e.z) * UNIT, ENEMY_SHEETS[e.def.id].size, f.tex ?? own, light, f.flip);
       return;
     }
     const p = this.player;
@@ -4285,7 +4555,7 @@ export class Game {
     const ground = i >= 0 ? sheet.ground[i] : 1.5;
     const flashLit = e.mode === 'attack' && frame === 'attack1' && (e.def.id === 'soldier' || e.def.id === 'boss') ? 0.5 : 0;
     const light = Math.min(1.6, this.lightAt(e.x, e.y, e.z) + flashLit);
-    const y0 = e.z * UNIT - (sheet.size * ground) / TEX_SIZE;
+    const y0 = (e.mode === 'dead' ? this.floatZ(e.x, e.y, e.z) : e.z) * UNIT - (sheet.size * ground) / TEX_SIZE;
     if ((sheet.tiles ?? 1) > 1) this.tiledBillboard(e.x, e.y, y0, sheet.size, `enemy/${e.def.id}/${frame}`, light, flip, 0);
     else this.billboard(e.x, e.y, y0, sheet.size, `enemy/${e.def.id}/${frame}`, light, flip);
   }
@@ -4981,7 +5251,7 @@ export class Game {
       isFoe: (a, b) => !!game.match?.isFoe(a, b),
       lineClear: (ax, ay, az, bx, by, bz) => game.lineClear(ax, ay, az, bx, by, bz),
       move: (f, dx, dy, dt) => {
-        game.mover.move(f.p, dx, dy, dt, f.body);
+        game.moveWet(f.p, dx, dy, dt, f.body, false, f.p.z);
         game.mover.settleEye(f.p, dt);
         f.body.x = f.p.x;
         f.body.y = f.p.y;
@@ -5845,7 +6115,7 @@ export class Game {
       blood: this.effects.filter((e) => e.kind === 'blood' || e.kind === 'ichor').length,
       rockets: this.rockets.length,
       fireballs: this.fireballs.length,
-      pickups: this.pickups.map((pk) => ({ type: pk.type, x: pk.x, y: pk.y, taken: pk.taken })),
+      pickups: this.pickups.map((pk) => ({ type: pk.type, x: pk.x, y: pk.y, z: Math.round(this.floatZ(pk.x, pk.y, pk.z) * 10) / 10, taken: pk.taken })),
       enemies: this.enemies.map((e) => ({
         id: e.id,
         type: e.def.id,
@@ -5870,6 +6140,7 @@ export class Game {
         custom: this.sounds ? [...this.sounds.custom.keys()] : [],
         last: this.sounds?.last ?? null,
         played: this.sounds?.played ?? 0,
+        recent: this.sounds ? [...this.sounds.recent] : [],
         music: this.musicState,
         musicOn: this.musicOn,
       },
@@ -5880,6 +6151,15 @@ export class Game {
       powers: [...this.powers].map(([id, left]) => ({ id, left: left === Infinity ? null : Math.round(left * 10) / 10 })),
       secrets: { found: this.secretsFound.size, total: this.secretCount },
       hazard: this.hazardNow,
+      water: {
+        in: !!this.wetNow,
+        deep: !!this.wetNow?.deep,
+        swimming: this.swimNow,
+        under: !!this.underNow,
+        breath: Math.round(this.air * 10) / 10,
+        color: (this.underNow ?? this.wetNow)?.water.color ?? null,
+        muffled: this.muffled,
+      },
       maxAmmo: Object.fromEntries(AMMO_TYPES.map((a) => [a, this.maxAmmo(a)])) as Record<AmmoType, number>,
       mapRevealed: this.mapRevealed,
       torch: this.settings.flashlight.enabled ? { on: this.torch.on, battery: this.torch.battery, charging: this.charging !== null } : null,

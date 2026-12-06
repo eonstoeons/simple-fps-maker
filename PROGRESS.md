@@ -2,6 +2,67 @@
 
 Status of each phase against [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Newest first.
 
+## Water (0.10, third part). Built, waiting for the owner's review
+
+Date: 2026-12-06. On `main` after 0.9.0, inside the app (the source is here).
+
+The owner asked for water areas painted like floors that hurt, shallow (wading) and deep
+(swimming, breath, drowning), an animated see-through surface in four colours, an
+underwater view (tint, fog, wobble, muffled sound, bubbles, slower movement and
+projectiles), currents, splash and bubble effects and sounds, enemies that swim or keep
+out, things that float or sink, water that hurts, `sfm.setWater` documented, and a real
+browser test with a shallow channel, a deep pool with an underwater passage and an acid
+pool.
+
+### What works
+
+- **Editor:** select floors → **Water** in the Properties panel: Dry / Shallow / Deep,
+  depth, colour (clear, murky, sewer, blood), hurts (slime, acid, lava), current (a
+  direction and speed), bodies and items float or sink. Painting water digs the floor
+  down so the top stays level with where the floor was; Dry fills it back in. Undoable.
+  The map shows water with wave marks and current arrows.
+- **Map checker:** swimming up and climbing out counts, so a pool is not a trap and a
+  place reached only by swimming (an underwater passage) counts as reachable.
+- **Wading:** slower the deeper it is, splashy steps, ripples; hauling out of a channel
+  deeper than a step works.
+- **Swimming:** Space/V up, C down (controller A and R3; phones tap Jump), or look up or
+  down while moving; float at the top; climb out at an edge or leap with Jump. A breath
+  meter (12 seconds) shows under water; then drowning hurts every second; coming up
+  gasps and refills it.
+- **Under water:** the view is tinted by the water's colour, foggy, and wobbles; all game
+  sound is muffled; bubbles rise; rockets and fireballs slow down.
+- **Surface:** a retro pixel water picture made in code (no outside art), scrolling in two
+  layers, see-through by colour, with a gentle wave.
+- **Currents** push the player; **hurting water** uses the hazard system (the hazard suit
+  protects). Water works with lighting, light effects, secrets and events as any floor.
+- **Sounds** made in code: into and out of water, wading, swimming, bubbles, a gasp,
+  drowning.
+- **Enemies:** Hellhounds, Stalkers and Bloaters swim after the player; the others wade but
+  stay out of deep water. Items and bodies float on deep water unless it is set to sink.
+- **Scripting:** `setWater`, `getWater`, `play.simulate({ rise })`, `play.state().water`
+  (API version 10) in [docs/SFM_API.md](docs/SFM_API.md); manual section 22; a worked
+  example: `npm run map:water` (tools/water-demo.mjs).
+- Fixed on the way: a ceiling lower than the room beside it no longer leaves a gap of sky
+  above it.
+
+### Tested
+
+- Unit tests: saving, loading and repairing water; editor patches; where swimmers can go
+  (out of a pool, out of a channel, through a passage); swimming limits.
+- Browser (`tests/e2e/water.spec.ts`), on a map with a shallow murky channel with a
+  current, a deep pool with an underwater passage to a second pool, and an acid pool:
+  wading speed and sounds, the current, swimming, the underwater view and muffling, the
+  breath meter, drowning, the gasp, the passage, climbing out, floating and sunk items,
+  acid; a Hellhound swims after the player while a zombie stays out; the editor's Water
+  controls, undo and draining.
+
+### Known limits
+
+- Bodies float only in how they are drawn.
+- An enemy that cannot swim may wait at the shore when its way to the player is through
+  deep water.
+- Water cannot be changed while playing (no event action for it yet).
+
 ## Dialogue and narration (0.10, second part). Built, waiting for the owner's review
 
 Date: 2026-12-06. On `main` after 0.9.0, inside the app (the source is here).

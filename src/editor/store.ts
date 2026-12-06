@@ -56,6 +56,7 @@ import { ProjectLoadError, ProjectStore, type ProjectSummary } from '../project/
 import { buildTemplateLevel, createProjectFromTemplate, type TemplateId } from '../project/templates';
 import type { AssetMeta, Floor, GameSettings, Level, Project, Thing } from '../project/types';
 import { makePlan, type Campaign, type Episode, type PlayTarget } from '../project/campaign';
+import type { AndroidSigningKey } from '../project/exporting';
 import type { LevelStory, Story } from '../project/story';
 import { dropMissingStoryRefs } from '../project/story';
 import { makeBundle, type GameBundle } from '../player/bundle';
@@ -1851,6 +1852,30 @@ export class EditorStore {
       const settings = fn(p.settings);
       return settings === p.settings ? p : { ...p, settings };
     });
+  }
+
+  /**
+   * Keep a new Android signing key in the project. Not an undo step, and put
+   * into every undo snapshot and the saved copy at once: losing it would mean
+   * the next APK no longer installs over the last one.
+   */
+  async keepSigningKey(key: AndroidSigningKey): Promise<void> {
+    const { project, savedProject, past, future } = this.state;
+    if (!project) return;
+    const add = (p: Project): Project => ({ ...p, settings: { ...p.settings, export: { ...p.settings.export, signingKey: key } } });
+    const next = add(project);
+    const saved = !savedProject ? null : savedProject === project ? next : add(savedProject);
+    this.set({
+      project: next,
+      savedProject: saved,
+      past: past.map((e) => ({ ...e, project: add(e.project) })),
+      future: future.map((e) => ({ ...e, project: add(e.project) })),
+    });
+    if (saved && this.db) {
+      await this.db.save(saved, this.thumbnailer?.(saved));
+      // Saving clears the recovery copy; unsaved changes need a new one.
+      await this.flushAutosave();
+    }
   }
 
   setAllowJump(allowJump: boolean): void {

@@ -15,6 +15,8 @@ on:
     paths:
       - 'android-shell/**'
       - 'src/export/apk/**'
+      - 'src/editor/components/ExportDialog.tsx'
+      - 'tests/e2e/export.spec.ts'
       - '.github/workflows/android-shell.yml'
   workflow_dispatch:
 
@@ -107,9 +109,54 @@ jobs:
           path: out/
           if-no-files-found: error
 
+  game:
+    name: Export a real game as .apk from the built app (Playwright), check it with apksigner and aapt2
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - name: Google Chrome for Playwright
+        run: google-chrome --version || npx playwright install --with-deps chrome
+
+      - name: The export test (makes "Night Run.apk" from the single-file app)
+        run: npx playwright test tests/e2e/export.spec.ts --workers=1
+
+      - name: apksigner and aapt2 on the real game
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          mkdir -p out-game
+          cp "test-results/exports/Night Run.apk" out-game/night-run.apk
+          "$BT/apksigner" verify --verbose --print-certs out-game/night-run.apk | tee out-game/apksigner.txt
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" out-game/apksigner.txt
+          "$BT/aapt2" dump badging out-game/night-run.apk | tee out-game/badging.txt
+          grep -q "package: name='com.example.nightrun' versionCode='2' versionName='1.0'" out-game/badging.txt
+          grep -q "application-label:'Night Run'" out-game/badging.txt
+          "$BT/zipalign" -c 4 out-game/night-run.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-game-apk
+          path: out-game/
+          if-no-files-found: ignore
+
   emulator:
-    name: Install and open the test APK on an emulator
-    needs: packer
+    name: Install and open the test APK and a real game on an emulator
+    needs: [packer, game]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -119,6 +166,11 @@ jobs:
         with:
           name: test-game-apk
           path: out
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: real-game-apk
+          path: out-game
 
       - name: Enable KVM
         run: |
@@ -134,11 +186,16 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash android-shell/ci/emulator-check.sh out/test-game.apk com.example.sfmapktest org.simplefpsmaker.shell.MainActivity
+          script: |
+            bash android-shell/ci/emulator-check.sh out/test-game.apk com.example.sfmapktest org.simplefpsmaker.shell.MainActivity
+            bash android-shell/ci/emulator-game.sh out-game/night-run.apk com.example.nightrun org.simplefpsmaker.shell.MainActivity
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: emulator-screen
-          path: emulator-screen.png
+          path: |
+            emulator-screen.png
+            emulator-game.png
+            game-log.txt
           if-no-files-found: ignore

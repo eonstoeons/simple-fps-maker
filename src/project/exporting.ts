@@ -18,10 +18,32 @@ export const PLATFORMS: readonly { id: ExportPlatform; name: string; file: strin
   },
   { id: 'mac', name: 'macOS', file: '.zip', note: 'A Mac app in a zip, with a script to turn it into a DMG on a Mac. It is not signed by Apple.' },
   { id: 'linux', name: 'Linux', file: '.sh', note: 'One file to run. It opens the game in Chrome, Chromium, Brave or Edge, or the default browser.' },
-  { id: 'android', name: 'Android', file: '.zip', note: 'An Android Studio project with your game inside, ready to build into an APK.' },
+  {
+    id: 'android',
+    name: 'Android',
+    file: '.apk',
+    note: 'An app to install on Android phones and tablets (Android 7 or newer), signed and ready. For the Play Store you can make an Android Studio project instead.',
+  },
 ];
 
 export type Orientation = 'landscape' | 'portrait' | 'any';
+
+/**
+ * The key that signs the game's Android app (.apk). Made once, at the first APK
+ * export, and kept here so every update is signed the same way: Android only
+ * installs an update over an app signed with the same key. All parts base64.
+ * It travels in the project's backups (.sfm) but never in exported games.
+ */
+export interface AndroidSigningKey {
+  /** PKCS #8 private key. */
+  privateKey: string;
+  /** SubjectPublicKeyInfo. */
+  publicKey: string;
+  /** Self-signed X.509 certificate (DER). */
+  certificate: string;
+  /** When it was made (ISO date). */
+  created: string;
+}
 
 export interface ExportSettings {
   /** What the game plays: 'maps', or 'campaign:<id>', 'episode:<id>', 'map:<id>'. */
@@ -37,6 +59,8 @@ export interface ExportSettings {
   icon: string | null;
   author: string;
   description: string;
+  /** Android: the key every APK of this game is signed with (null until the first APK export). */
+  signingKey: AndroidSigningKey | null;
 }
 
 export function slug(s: string): string {
@@ -49,18 +73,50 @@ export function slug(s: string): string {
   );
 }
 
+// Java keywords and literals: not allowed as a part of an app id (the Android Studio project uses it as a Java package).
+const JAVA_WORDS = new Set(
+  'abstract assert boolean break byte case catch char class const continue default do double else enum extends false final finally float for goto if implements import instanceof int interface long native new null package private protected public return short static strictfp super switch synchronized this throw throws transient true try void volatile while'.split(
+    ' ',
+  ),
+);
+
+/** A valid Android app id made from the game title: com.example.<title in letters and digits>. */
+export function defaultPackageId(title: string): string {
+  let name = slug(title);
+  if (!/^[a-z]/.test(name)) name = `game${name}`.slice(0, 30);
+  if (JAVA_WORDS.has(name)) name += 'game';
+  return `com.example.${name}`;
+}
+
 export function defaultExportSettings(title = 'My Game'): ExportSettings {
   return {
     play: 'maps',
     version: '1.0',
     versionCode: 1,
-    packageId: `com.example.${slug(title)}`,
+    packageId: defaultPackageId(title),
     orientation: 'landscape',
     fullscreen: true,
     icon: null,
     author: '',
     description: '',
+    signingKey: null,
   };
+}
+
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+
+function normalizeSigningKey(raw: unknown): AndroidSigningKey | null {
+  if (!isObj(raw)) return null;
+  const ok = (v: unknown, max: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= max && BASE64.test(v);
+  if (!ok(raw.privateKey, 8000) || !ok(raw.publicKey, 4000) || !ok(raw.certificate, 8000)) return null;
+  const created = typeof raw.created === 'string' && !Number.isNaN(Date.parse(raw.created)) ? raw.created : new Date(0).toISOString();
+  return { privateKey: raw.privateKey, publicKey: raw.publicKey, certificate: raw.certificate, created };
+}
+
+/** The project without its Android signing key, for what goes inside an exported game. */
+export function withoutSigningKey(project: Project): Project {
+  const ex = project.settings.export;
+  return ex.signingKey ? { ...project, settings: { ...project.settings, export: { ...ex, signingKey: null } } } : project;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -78,6 +134,7 @@ export function normalizeExportSettings(raw: unknown, title: string, picture: (v
     icon: picture(raw.icon),
     author: typeof raw.author === 'string' ? raw.author.slice(0, 80) : '',
     description: typeof raw.description === 'string' ? raw.description.slice(0, 1000) : '',
+    signingKey: normalizeSigningKey(raw.signingKey),
   };
 }
 
@@ -87,6 +144,8 @@ export function packageIdProblem(id: string): string {
   if (!/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(id))
     return 'The Android app id must look like com.yourname.yourgame: at least two parts joined by dots, each starting with a letter, using only letters, digits and _.';
   if (/^(android|com\.android|com\.google)\./.test(id)) return 'The Android app id cannot start with android., com.android. or com.google.';
+  const word = id.split('.').find((p) => JAVA_WORDS.has(p));
+  if (word) return `The Android app id cannot use "${word}" as a part: Android tools keep that word for themselves.`;
   return '';
 }
 

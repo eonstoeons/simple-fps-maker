@@ -14,21 +14,13 @@
  * See https://source.android.com/docs/security/features/apksigning/v2
  */
 
+import type { AndroidSigningKey } from '../../project/exporting';
 import { fromBase64, toBase64 } from '../desktop/bytes';
 import { bitString, children, nul, oid, readDer, seq, setOf, time, uint, utf8String } from './der';
 import { findEocd } from './apkzip';
 
-/** The signing key kept with a project. All parts are base64. */
-export interface SigningKey {
-  /** PKCS #8 private key. */
-  privateKey: string;
-  /** SubjectPublicKeyInfo (the public key). */
-  publicKey: string;
-  /** Self-signed X.509 certificate, DER. */
-  certificate: string;
-  /** When it was made (ISO date). */
-  created: string;
-}
+/** The signing key kept with a project (project.settings.export.signingKey). All parts are base64. */
+export type SigningKey = AndroidSigningKey;
 
 export const V2_BLOCK_ID = 0x7109871a;
 /** RSASSA-PKCS1-v1_5 with SHA2-256, chunked SHA2-256 content digest. */

@@ -2154,6 +2154,1038 @@
    },
    "boss": true,
    "notes": "A huge pink brain on a fleshy stalk, veined with violet light, rooted in a mound of flesh with five yellow eyes and four long tentacles. It cannot move, but it fires streams of psychic bolts and slams the floor with its tentacles. Its brain bursts and slumps when it dies."
+  },
+  "boss_alien_queen": {
+   "name": "Alien queen",
+   "group": "bosses",
+   "family": "Alien bosses",
+   "tags": [
+    "boss",
+    "alien",
+    "queen",
+    "broodmother",
+    "egg sac",
+    "scythes"
+   ],
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "sheet": {
+    "file": "boss_alien_queen.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.9,
+    "height": 1.5,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "attack5",
+     "attack6",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r1"
+   },
+   "def": {
+    "radius": 1.0,
+    "height": 16.0,
+    "stride": 0.6,
+    "painChance": 0.05,
+    "keepAway": 6,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.55
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.4
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.44,
+      "cooldown": 1.4
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.5
+       },
+       {
+        "frame": "attack4",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.2
+       },
+       {
+        "frame": "attack4",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.2
+       },
+       {
+        "frame": "attack4",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2.0,
+      "maxRange": 100,
+      "cooldown": 3.6,
+      "missile": "bolt"
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack5",
+        "time": 0.6
+       },
+       {
+        "frame": "attack6",
+        "time": 0.2,
+        "act": true
+       },
+       {
+        "frame": "attack6",
+        "time": 0.45
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 3.44,
+      "cooldown": 5.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 2600,
+    "damage": 30,
+    "speed": 0.9,
+    "aggression": 80,
+    "sight": 30
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "xeno",
+    "pitch": 0.6
+   },
+   "boss": true,
+   "notes": "The mother of the alien hive: an armoured upper body with a crown of bronze plates, three yellow eyes and two great scythe arms, set on four legs and dragging a huge glowing egg sac. Slashes with her scythes, spits streams of acid, and heaves her bulk down to send a ring of acid across the floor. Her sac bursts when she dies."
+  },
+  "boss_reactor": {
+   "name": "Living reactor",
+   "group": "bosses",
+   "family": "Machine bosses",
+   "tags": [
+    "boss",
+    "reactor",
+    "machine",
+    "radiation",
+    "flesh",
+    "walker"
+   ],
+   "packs": [
+    "scifi",
+    "military",
+    "horror"
+   ],
+   "sheet": {
+    "file": "boss_reactor.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 3.2,
+    "height": 2.5,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "attack5",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r1"
+   },
+   "def": {
+    "radius": 0.95,
+    "height": 20.0,
+    "stride": 0.7,
+    "painChance": 0.04,
+    "keepAway": 6,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "volley",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.6
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.4
+       }
+      ],
+      "minRange": 2.5,
+      "maxRange": 100,
+      "cooldown": 3.4,
+      "missile": "bolt"
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.55
+       },
+       {
+        "frame": "attack3",
+        "time": 0.18,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.4
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.29,
+      "cooldown": 1.8
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack4",
+        "time": 0.7
+       },
+       {
+        "frame": "attack5",
+        "time": 0.2,
+        "act": true
+       },
+       {
+        "frame": "attack5",
+        "time": 0.5
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 3.59,
+      "cooldown": 5.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 3000,
+    "damage": 32,
+    "speed": 0.8,
+    "aggression": 70,
+    "sight": 30
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "mech",
+    "pitch": 0.5
+   },
+   "boss": true,
+   "notes": "A reactor that got up and walked: a column of green fire in a steel cage on four short legs, hazard stripes round its base, a smoking stack, two vent cannons on its shoulders, and pale flesh growing over the metal with veins glowing the same green. Fires volleys of green bolts, stamps anything close, and crouches to let off a ring of radiation. When it dies the core flares and melts down."
+  },
+  "boss_tentacle": {
+   "name": "Giant tentacle creature",
+   "group": "bosses",
+   "family": "Deep bosses",
+   "tags": [
+    "boss",
+    "tentacles",
+    "eldritch",
+    "deep",
+    "beak",
+    "rooted"
+   ],
+   "packs": [
+    "horror",
+    "fantasy",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "boss_tentacle.png",
+    "cols": 8,
+    "tiles": 3,
+    "size": 4.4,
+    "height": 2.5,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "attack5",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r1"
+   },
+   "def": {
+    "radius": 1.1,
+    "height": 20.0,
+    "stride": 0.9,
+    "painChance": 0.04,
+    "keepAway": 6,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.6
+       },
+       {
+        "frame": "attack1",
+        "time": 0.2,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.4
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 3.74,
+      "cooldown": 1.6
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.55
+       },
+       {
+        "frame": "attack3",
+        "time": 0.15,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.2
+       },
+       {
+        "frame": "attack3",
+        "time": 0.15,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2.5,
+      "maxRange": 100,
+      "cooldown": 3.2,
+      "missile": "fire"
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack4",
+        "time": 0.7
+       },
+       {
+        "frame": "attack5",
+        "time": 0.2,
+        "act": true
+       },
+       {
+        "frame": "attack5",
+        "time": 0.5
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 4.34,
+      "cooldown": 5.5
+     }
+    ]
+   },
+   "stats": {
+    "health": 3200,
+    "damage": 30,
+    "speed": 0.0,
+    "aggression": 80,
+    "sight": 30
+   },
+   "temper": "hostile",
+   "moves": "static",
+   "voice": {
+    "preset": "eldritch",
+    "pitch": 0.5
+   },
+   "boss": true,
+   "notes": "A huge thing rooted in a black pool: a barnacled column of grey-green hide crowned with a four-part beak, a burning throat and a ring of small yellow eyes, and six great tentacles, two raised and four lying out across the floor. It cannot move, but it slams its raised arms down at long reach, spits burning bile, and heaves all six arms up to send a wave across the floor. Bursts and topples when killed."
+  },
+  "boss_corrupted_guardian": {
+   "name": "Corrupted guardian",
+   "group": "bosses",
+   "family": "Fallen guardians",
+   "tags": [
+    "boss",
+    "guardian",
+    "statue",
+    "stone",
+    "corrupted",
+    "sword",
+    "halo"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "horror"
+   ],
+   "sheet": {
+    "file": "boss_corrupted_guardian.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 3.4,
+    "height": 2.6,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "attack5",
+     "attack6",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r1"
+   },
+   "def": {
+    "radius": 0.8,
+    "height": 20.8,
+    "stride": 0.8,
+    "painChance": 0.04,
+    "keepAway": 6,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.6
+       },
+       {
+        "frame": "attack1",
+        "time": 0.18,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.4
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.44,
+      "cooldown": 1.4
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.55
+       },
+       {
+        "frame": "attack4",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack4",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2.5,
+      "maxRange": 100,
+      "cooldown": 2.8,
+      "missile": "bolt"
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack5",
+        "time": 0.6
+       },
+       {
+        "frame": "attack6",
+        "time": 0.5,
+        "act": true
+       },
+       {
+        "frame": "attack6",
+        "time": 0.4
+       }
+      ],
+      "minRange": 3.0,
+      "maxRange": 7.0,
+      "cooldown": 5.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 2800,
+    "damage": 34,
+    "speed": 1.2,
+    "aggression": 75,
+    "sight": 30
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "golem",
+    "pitch": 0.6
+   },
+   "boss": true,
+   "notes": "A towering temple guardian of stone and gold, its halo broken, its calm face cracked open on violet light. A black-violet growth has taken its left side and turned that arm into a mass of tendrils. Cuts with a great stone sword, throws bolts of corruption, and leaps to smash the ground. When it falls the corruption bursts out of it and it crumbles to rubble."
+  },
+  "boss_titan_beetle": {
+   "name": "Giant insect",
+   "group": "bosses",
+   "family": "Insect bosses",
+   "tags": [
+    "boss",
+    "insect",
+    "beetle",
+    "horns",
+    "acid",
+    "armoured"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "boss_titan_beetle.png",
+    "cols": 8,
+    "tiles": 3,
+    "size": 3.6,
+    "height": 1.9,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "attack5",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r1"
+   },
+   "def": {
+    "radius": 1.1,
+    "height": 15.2,
+    "stride": 0.8,
+    "painChance": 0.04,
+    "keepAway": 6,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.35
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.34,
+      "cooldown": 1.4
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.5
+       },
+       {
+        "frame": "attack3",
+        "time": 0.5,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.4
+       }
+      ],
+      "minRange": 2.5,
+      "maxRange": 7.0,
+      "cooldown": 4.0
+     },
+     {
+      "kind": "volley",
+      "steps": [
+       {
+        "frame": "attack4",
+        "time": 0.6
+       },
+       {
+        "frame": "attack5",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack4",
+        "time": 0.2
+       },
+       {
+        "frame": "attack5",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack4",
+        "time": 0.2
+       },
+       {
+        "frame": "attack5",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack4",
+        "time": 0.4
+       }
+      ],
+      "minRange": 2.0,
+      "maxRange": 100,
+      "cooldown": 4.0,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 3000,
+    "damage": 32,
+    "speed": 1.4,
+    "aggression": 75,
+    "sight": 28
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "insect",
+    "pitch": 0.4
+   },
+   "boss": true,
+   "notes": "A beetle the size of a truck in dark green armour with a sheen like oil: a great curved horn on its head and another off its shield, crushing mandibles, amber eyes and six spined legs. It gores, charges from across the room, and lifts its wing cases to spray glowing acid from the gland beneath. Bursts open when it dies."
   }
  }
 }

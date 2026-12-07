@@ -5,13 +5,29 @@ import { Minus, Plus } from 'lucide-react';
 
 /**
  * The text of a box that keeps what was typed when it is left. It follows `value`, except while the box
- * has focus and shows that same value but for spaces round it: Ctrl+S kept "Castle " as "Castle", and
- * the box goes on with exactly what was typed ("Castle Gate"). Give the box `ref`.
+ * is being typed in (it has focus, or Ctrl+S is keeping its text: `data-typing`) and shows that same
+ * value but for spaces round it: Ctrl+S kept "Castle " as "Castle", and the box goes on with exactly
+ * what was typed ("Castle Gate"). Those spaces go when the box is left. Give the box `ref`.
  */
 export function useBoxText(value: string): [string, (v: string) => void, RefObject<HTMLElement | null>] {
   const ref = useRef<HTMLElement>(null);
   const [text, setText] = useState(value);
-  useEffect(() => setText((t) => (document.activeElement === ref.current && t.trim() === value.trim() ? t : value)), [value]);
+  const kept = useRef(value);
+  useEffect(() => {
+    kept.current = value;
+    const el = ref.current;
+    const typing = !!el && (document.activeElement === el || el.hasAttribute('data-typing'));
+    setText((t) => (typing && t.trim() === value.trim() ? t : value));
+  }, [value]);
+  useEffect(() => {
+    const left = (e: FocusEvent) => {
+      const el = ref.current;
+      if (!el || e.target !== el || el.hasAttribute('data-typing')) return;
+      setText((t) => (t !== kept.current && t.trim() === kept.current.trim() ? kept.current : t));
+    };
+    document.addEventListener('focusout', left, true);
+    return () => document.removeEventListener('focusout', left, true);
+  }, []);
   return [text, setText, ref];
 }
 

@@ -13,7 +13,7 @@ import { BUILTIN_TEXTURES, texturesFor, type TextureInfo } from '../assets/built
 import { DEFAULT_TEXTURES } from './defaults';
 import { cellAt, cellIndex, inBounds, roomArea, updateCells } from './ops';
 import { furnishRoom, getRoomPreset } from './presets';
-import { OPEN, type Cell, type CellPos, type Floor, type LightFx, type Rect } from './types';
+import { OPEN, SKY, type Cell, type CellPos, type Floor, type LightFx, type Rect } from './types';
 
 /** Where a texture is shown: wall blocks, floors, ceilings, the faces of steps and frames (a floor cell's wall texture), doors. */
 export type Surface = 'wall' | 'floor' | 'ceiling' | 'step' | 'door';
@@ -205,7 +205,8 @@ export function replaceTextures(
   const counts: Record<Surface, number> = { wall: 0, floor: 0, ceiling: 0, step: 0, door: 0 };
   const want = new Set(o.surfaces ?? SURFACES);
   const target = (s: Surface) => (typeof to === 'string' ? to : to(s));
-  const hit = (id: string) => (from === null ? !exists(id) : id === from);
+  // Missing: an id that names no texture ('sky' and 'open' are not textures but are not missing).
+  const hit = (id: string) => (from === null ? !!id && id !== SKY && id !== OPEN && !exists(id) : id === from);
   const swap = (s: Surface, id: string): string => {
     if (!want.has(s) || !hit(id)) return id;
     const next = target(s);

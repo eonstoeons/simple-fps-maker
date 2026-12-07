@@ -1895,6 +1895,494 @@
    },
    "boss": false,
    "notes": "A red-skinned horned demon in black and orange robes, with a staff carrying a burning iron brazier. Throws fireballs and burns anyone close."
+  },
+  "demon_parasite": {
+   "name": "Demonic parasite",
+   "group": "demons",
+   "family": "Parasites",
+   "tags": [
+    "demon",
+    "parasite",
+    "leech",
+    "small",
+    "leaper",
+    "horns"
+   ],
+   "packs": [
+    "horror",
+    "boomer"
+   ],
+   "sheet": {
+    "file": "demon_parasite.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.75,
+    "height": 0.2,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r2"
+   },
+   "def": {
+    "radius": 0.18,
+    "height": 1.6,
+    "stride": 0.2,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.35,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 3.0,
+      "cooldown": 1.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 18,
+    "damage": 8,
+    "speed": 3.6,
+    "aggression": 95,
+    "sight": 12
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "imp",
+    "pitch": 1.5
+   },
+   "boss": false,
+   "notes": "A blood-red leech of hell the length of a forearm: bone spikes down its back with embers glowing between its plates, two curled horns, ember eyes and a burning round mouth full of teeth. Wriggles close, then springs at you."
+  },
+  "demon_bone": {
+   "name": "Bone demon",
+   "group": "demons",
+   "family": "Greater demons",
+   "tags": [
+    "demon",
+    "skeleton",
+    "bones",
+    "horns",
+    "fire",
+    "tail"
+   ],
+   "packs": [
+    "horror",
+    "boomer",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "demon_bone.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.35,
+    "height": 1.0,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.32,
+    "height": 8.0,
+    "stride": 0.4,
+    "painChance": 0.2,
+    "keepAway": 3,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.38
+       },
+       {
+        "frame": "attack1",
+        "time": 0.15,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.16,
+      "cooldown": 1.0
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.55
+       },
+       {
+        "frame": "attack4",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack4",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2.0,
+      "maxRange": 100,
+      "cooldown": 2.6,
+      "missile": "fire"
+     }
+    ]
+   },
+   "stats": {
+    "health": 220,
+    "damage": 24,
+    "speed": 1.8,
+    "aggression": 70,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "demon",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "A tall demon of scorched bone: great curling horns, a burning crown on its skull, spines down its back, a bony tail, and a fire roaring inside its ribcage. Rakes with its claws and hurls balls of fire. Collapses in a burst of flame, still smouldering."
+  },
+  "demon_soul_eater": {
+   "name": "Soul eater",
+   "group": "demons",
+   "family": "Spirits of hell",
+   "tags": [
+    "demon",
+    "spirit",
+    "souls",
+    "maw",
+    "floating",
+    "drain"
+   ],
+   "packs": [
+    "horror",
+    "fantasy",
+    "boomer"
+   ],
+   "sheet": {
+    "file": "demon_soul_eater.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.3,
+    "height": 1.0,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 8.0,
+    "stride": 0.3,
+    "painChance": 0.3,
+    "keepAway": 2,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.38
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.04,
+      "cooldown": 1.0
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.5
+       },
+       {
+        "frame": "attack3",
+        "time": 0.3
+       },
+       {
+        "frame": "attack4",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack4",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2.0,
+      "maxRange": 100,
+      "cooldown": 3.0,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 160,
+    "damage": 18,
+    "speed": 1.8,
+    "aggression": 65,
+    "sight": 20
+   },
+   "temper": "hostile",
+   "moves": "fly",
+   "fly": {
+    "height": 2
+   },
+   "voice": {
+    "preset": "ghost",
+    "pitch": 0.6
+   },
+   "boss": false,
+   "notes": "A floating demon of dark red hide, tapering into rags below. It has no eyes to speak of; instead a ring of lips and teeth gapes in its chest with stolen souls glowing pale blue in its throat, and more souls drift around it. Grabs with long bony fingers, or breathes in and spits a soul bolt."
   }
  }
 }

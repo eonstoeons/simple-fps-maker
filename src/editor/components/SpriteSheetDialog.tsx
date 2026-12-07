@@ -198,11 +198,13 @@ export function SpriteSheetDialog({
   };
   const save = async () => {
     if (errors.length || saving) return;
+    const mine = store.getState().dialog;
     setSaving(true);
     const sheet: SpriteSheet = { frameW, frameH, animations: anims.map((a) => ({ ...a, name: a.name.trim() })) };
     const id = await store.saveSheet({ id: assetId, name, canvas: source, sheet });
     setSaving(false);
-    if (id) store.closeDialog();
+    // Only this window, if it is still open: never one opened while the work was going on.
+    if (id) store.closeDialogIf(mine);
   };
 
   return (

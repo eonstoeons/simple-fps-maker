@@ -3880,6 +3880,557 @@
    },
    "boss": false,
    "notes": "A huge olive-green snake with dark blotches down its back, a cream belly and gold eyes, its head raised high over its coils. Flicks its tongue, draws back and strikes with long fangs."
+  },
+  "fantasy_giant": {
+   "name": "Giant",
+   "group": "fantasy",
+   "family": "Giants and trolls",
+   "tags": [
+    "giant",
+    "huge",
+    "club",
+    "tree",
+    "bearded"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "fantasy_giant.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.0,
+    "height": 1.4,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.55,
+    "height": 11.0,
+    "stride": 0.6,
+    "painChance": 0.1,
+    "keepAway": 4,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.6
+       },
+       {
+        "frame": "attack1",
+        "time": 0.18,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.45
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.69,
+      "cooldown": 1.4
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.5
+       },
+       {
+        "frame": "attack4",
+        "time": 0.18,
+        "act": true
+       },
+       {
+        "frame": "attack4",
+        "time": 0.35
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.19,
+      "cooldown": 3.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 600,
+    "damage": 38,
+    "speed": 1.5,
+    "aggression": 60,
+    "sight": 20
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "ogre",
+    "pitch": 0.65
+   },
+   "boss": false,
+   "notes": "A towering hill giant, twice the height of a man: grey-bearded and wild-haired, in a hide kilt and fur mantle, swinging a young tree with its roots still on. Clubs you, or stamps the ground hard enough to knock you about."
+  },
+  "fantasy_ancient_beast": {
+   "name": "Ancient beast",
+   "group": "fantasy",
+   "family": "Great beasts",
+   "tags": [
+    "beast",
+    "giant",
+    "horns",
+    "ancient",
+    "shaggy",
+    "runes"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "survival"
+   ],
+   "sheet": {
+    "file": "fantasy_ancient_beast.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.3,
+    "height": 1.1,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r1"
+   },
+   "def": {
+    "radius": 0.7,
+    "height": 8.5,
+    "stride": 0.4,
+    "painChance": 0.08,
+    "keepAway": 4,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.54,
+      "cooldown": 1.2
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.5,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2.0,
+      "maxRange": 5.0,
+      "cooldown": 3.0
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.5
+       },
+       {
+        "frame": "attack4",
+        "time": 0.18,
+        "act": true
+       },
+       {
+        "frame": "attack4",
+        "time": 0.35
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.24,
+      "cooldown": 3.2
+     }
+    ]
+   },
+   "stats": {
+    "health": 700,
+    "damage": 36,
+    "speed": 2.2,
+    "aggression": 65,
+    "sight": 20
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "bear",
+    "pitch": 0.5
+   },
+   "boss": false,
+   "notes": "A huge shaggy beast older than the hills: a high humped back, long dark fur hanging from its flanks, moss on its hide, old runes glowing pale blue on its shoulders, two great curling horns, tusks and pale glowing eyes. Gores, charges from a distance, and rears up to stamp the ground."
+  },
+  "fantasy_wyvern": {
+   "name": "Wyvern",
+   "group": "fantasy",
+   "family": "Dragons",
+   "tags": [
+    "wyvern",
+    "dragon",
+    "flying",
+    "wings",
+    "stinger",
+    "venom"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "fantasy_wyvern.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.6,
+    "height": 1.0,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "attack5",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r1"
+   },
+   "def": {
+    "radius": 0.5,
+    "height": 8.0,
+    "stride": 0.5,
+    "painChance": 0.25,
+    "keepAway": 3,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.35
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.24,
+      "cooldown": 1.0
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.45
+       },
+       {
+        "frame": "attack3",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.64,
+      "cooldown": 2.2
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack4",
+        "time": 0.5
+       },
+       {
+        "frame": "attack5",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack5",
+        "time": 0.25
+       }
+      ],
+      "minRange": 2.0,
+      "maxRange": 100,
+      "cooldown": 3.0,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 260,
+    "damage": 22,
+    "speed": 3.0,
+    "aggression": 75,
+    "sight": 26
+   },
+   "temper": "hostile",
+   "moves": "fly",
+   "fly": {
+    "height": 4
+   },
+   "voice": {
+    "preset": "dragon",
+    "pitch": 1.4
+   },
+   "boss": false,
+   "notes": "A rust-brown wyvern: bat wings for arms, two strong clawed legs, a long spiked neck, swept horns, and a long tail ending in a stinger swollen with green venom. Bites, stabs over its back with the stinger, and spits venom."
   }
  }
 }

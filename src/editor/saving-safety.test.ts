@@ -645,6 +645,7 @@ describe('recovery copies from more than one tab', () => {
     const { db, p, a, b } = await twoTabs();
     room(a, 2);
     await a.flushAutosave(true);
+    await new Promise((r) => setTimeout(r, 5)); // the second copy is the newer one
     room(b, 20);
     await b.flushAutosave(true); // does not write over the first tab's copy
     expect((await db.getAutosaves(p.id)).length).toBe(2);
@@ -670,6 +671,7 @@ describe('recovery copies from more than one tab', () => {
     const { db, p, a, b } = await twoTabs();
     room(a, 2);
     await a.flushAutosave(true);
+    await new Promise((r) => setTimeout(r, 5)); // the second copy is the newer one
     room(b, 20);
     await b.flushAutosave(true);
     const { s: c } = await storeWithDb(db);
@@ -862,11 +864,11 @@ describe('saving twice', () => {
     const p = createProjectFromTemplate('Twice', 'empty');
     await db.save(p);
     await s.openProject(p.id);
-    const write = db.save.bind(db);
+    const write = db.saveChecked.bind(db);
     let open!: () => void;
     const gate = new Promise<void>((r) => (open = r));
     let writes = 0;
-    db.save = async (...args: Parameters<ProjectStore['save']>) => {
+    db.saveChecked = async (...args: Parameters<ProjectStore['saveChecked']>) => {
       writes++;
       await gate;
       return write(...args);
@@ -1130,5 +1132,131 @@ describe('picture sizes from the header', () => {
     expect(await pictureTooBig(new Uint8Array([...ftyp, ...meta, ...mdat]))).toEqual({ w: 9000, h: 100 });
     const small = box('meta', [...u32(0), ...box('ispe', [...u32(0), ...u32(640), ...u32(480)])]);
     expect(await pictureTooBig(new Uint8Array([...ftyp, ...small, ...mdat]))).toBeNull();
+  });
+});
+
+/** Wait (up to two seconds) until `ok()` is true. */
+async function until(ok: () => boolean): Promise<void> {
+  for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 10));
+}
+
+describe('the open project replaced by another version while an AI batch waits', () => {
+  for (const ending of ['fails', 'succeeds'] as const)
+    test(`"Open the other copy (drop mine)", then the batch ${ending}: the other tab's room stays, and nothing is saved over it`, async () => {
+      const db = await ProjectStore.open('saving-safety', factory);
+      const p = createProjectFromTemplate('Replaced', 'empty');
+      await db.save(p);
+      const { s: a } = await storeWithDb(db);
+      const { s: b } = await storeWithDb(db);
+      await a.openProject(p.id);
+      await b.openProject(p.id);
+      const h = a.beginBatch('AI: request');
+      a.runBatch(h, () => a.asScript(() => room(a, 2)));
+      a.markBatchAsync(h);
+      room(b, 20);
+      expect(await b.save()).toBe(true); // the other tab saves
+      expect(await a.save()).toBe(false); // this tab is asked
+      (a.getState().dialog as { onAlt: () => void }).onAlt(); // "Open the other copy (drop mine)"
+      await until(() => rooms(a.getState().project!) === 'empty wall');
+      a.endBatch(ending === 'succeeds', h);
+      const seen = [rooms(a.getState().project!)];
+      a.undo();
+      seen.push(rooms(a.getState().project!));
+      expect(await a.save()).toBe(true);
+      seen.push(rooms((await db.load(p.id)).project));
+      expect(seen).toEqual(['empty wall', 'empty wall', 'empty wall']);
+    });
+
+  test('a backup imported with Replace while it waits (the project closed without saving first): the import stays', async () => {
+    const { s, db } = await storeWithDb();
+    const p = createProjectFromTemplate('Replaced by import', 'empty');
+    await db.save(p);
+    const { s: other } = await storeWithDb(db);
+    put(other, p);
+    room(other, 20);
+    const backup = await buildPackage(other.getState().project!, new Map());
+    await s.openProject(p.id);
+    const h = s.beginBatch('AI: request');
+    s.runBatch(h, () => s.asScript(() => room(s, 2)));
+    s.markBatchAsync(h);
+    s.closeProject();
+    await (s.getState().dialog as unknown as { onAlt: () => Promise<void> }).onAlt(); // "Don't Save"
+    expect(s.getState().project).toBeNull();
+    expect(await s.importPackage(new Blob([backup as BlobPart]), 'backup.sfm', { open: true })).toBeNull();
+    (s.getState().dialog as { onReplace: () => void }).onReplace();
+    await until(() => !!s.getState().project && rooms(s.getState().project!) === 'empty wall');
+    s.endBatch(false, h);
+    const seen = [rooms(s.getState().project!), s.dirty];
+    s.undo();
+    seen.push(rooms(s.getState().project!));
+    expect(seen).toEqual(['empty wall', false, 'empty wall']);
+  });
+});
+
+describe('two tabs saving at the same moment', () => {
+  test('one is saved, the other is asked, and nothing is lost (20 times)', async () => {
+    const db = await ProjectStore.open('saving-safety', factory);
+    const out: string[] = [];
+    for (let i = 0; i < 20; i++) {
+      const p = createProjectFromTemplate(`Same moment ${i}`, 'empty');
+      await db.save(p);
+      const { s: a } = await storeWithDb(db);
+      const { s: b } = await storeWithDb(db);
+      await a.openProject(p.id);
+      await b.openProject(p.id);
+      room(a, 2);
+      room(b, 20);
+      const [ra, rb] = await Promise.all([a.save(), b.save()]);
+      const [won, lost] = ra ? [a, b] : [b, a];
+      const stored = rooms((await db.load(p.id)).project);
+      out.push(
+        [
+          ra !== rb ? 'one saved' : `both ${ra}`,
+          stored === rooms(won.getState().project!) ? 'storage has the saved one' : `storage has ${stored}`,
+          lost.getState().dialog?.kind === 'confirm' ? 'the other asked' : 'the other not asked',
+          lost.dirty && rooms(lost.getState().project!) !== stored ? 'its room still open' : 'its room lost',
+        ].join(', '),
+      );
+    }
+    expect(new Set(out)).toEqual(new Set(['one saved, storage has the saved one, the other asked, its room still open']));
+  });
+});
+
+describe('a window that finishes its work after an await', () => {
+  test('closes only itself: never a drawing opened meanwhile', async () => {
+    const { s } = await storeWithDb();
+    put(s, createProjectFromTemplate('Windows', 'empty'));
+    s.openDialog({ kind: 'copy-assets' });
+    const mine = s.getState().dialog;
+    s.closeDialog(); // Esc while it works
+    s.openDialog({ kind: 'pixel-art', art: 'texture' }); // a drawing is started
+    const drawing = s.getState().dialog;
+    s.closeDialogIf(mine); // the copy finishes
+    expect(s.getState().dialog).toBe(drawing);
+  });
+
+  test('an import that asks nothing does not close a drawing opened while the file was read', async () => {
+    const { s } = await storeWithDb();
+    put(s, createProjectFromTemplate('Windows', 'empty'));
+    const bytes = await buildPackage(createProjectFromTemplate('Brought', 'empty'), new Map());
+    const importing = s.importPackage(new Blob([bytes as BlobPart]), 'brought.sfm');
+    s.openDialog({ kind: 'pixel-art', art: 'texture' });
+    const drawing = s.getState().dialog;
+    expect(await importing).not.toBeNull();
+    expect(s.getState().dialog).toBe(drawing);
+  });
+});
+
+describe('a JPEG with stray bytes before its frame header', () => {
+  test('its size is still read', async () => {
+    const jpeg = new Uint8Array([
+      ...[0xff, 0xd8],
+      ...[0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00],
+      ...[0x00, 0x00], // stray bytes
+      ...[0xff, 0xff], // fill
+      ...[0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x10, 0x20, 0x01, 0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01],
+      ...[0xff, 0xd9],
+    ]);
+    expect(await pictureTooBig(jpeg)).toEqual({ w: 8193, h: 16 });
   });
 });

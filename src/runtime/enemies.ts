@@ -514,8 +514,8 @@ export interface Enemy {
   stuck: number;
   /** Seconds it has been held up on its way (by others in a crowd, mostly): it steps round them, then squeezes past. */
   jam: number;
-  /** The height it last saw the player from, as a share of its height (0.75 from its eyes): it shoots from no higher. */
-  aimK: number;
+  /** A flier that could not shoot the player from higher up (over a window's top) flies no higher than this; HOVER_FREE: as usual. */
+  hoverMax: number;
   /** Seconds left of walking straight at the player (or along the map after being stuck). */
   detour: number;
   /** Seconds until its next idle noise. */
@@ -568,6 +568,8 @@ export interface EnemyHost {
   moveEnemy(e: Enemy, dx: number, dy: number, dt: number, squeeze?: boolean): boolean;
   /** Is another enemy or a solid prop right in its way, going (dx, dy)? (Not a wall or a low ceiling.) */
   crowded?(e: Enemy, dx: number, dy: number): boolean;
+  /** Would the map let it take the step (dx, dy), bodies aside? (Not at a wall's corner, the edge of a gap.) */
+  walkable?(e: Enemy, dx: number, dy: number): boolean;
   spanOf(e: Enemy): number;
   /** It wants to go through this column: open the door there if it may. */
   openDoorFor(column: number): void;
@@ -614,7 +616,7 @@ export function makeEnemy(id: string, enemy: EnemyId, stats: EnemySettings, x: n
     span: -1,
     stuck: 0,
     jam: 0,
-    aimK: 0.75,
+    hoverMax: HOVER_FREE,
     detour: 0,
     // Spread the first growls out by position, not Math.random, so a game replays the same way.
     noiseIn: 2 + ((Math.floor(x) * 7 + Math.floor(y) * 13) % 16) / 4,
@@ -648,8 +650,12 @@ const SIGHT_LINES: readonly (readonly [number, boolean])[] = [
   [0.5, false],
   [0.2, false],
 ];
+/** A flier's hoverMax when it flies at its usual height (a plain number, so a quick save keeps it). */
+const HOVER_FREE = 1e9;
 /** Seconds held up in a crowd before an enemy squeezes past the others. */
 const JAM_SQUEEZE = 1;
+/** Seconds held up in a crowd that an enemy tries stepping round the one in front; then it waits its turn (in a queue). */
+const JAM_SIDESTEP = 0.5;
 /** Which way an enemy steps round one in its way: left (1) or right (−1), fixed by its id. */
 function sideOf(id: string): 1 | -1 {
   let h = 0;
@@ -816,6 +822,7 @@ export class EnemyBrain {
       e.lookIn = 0.15 + h.rand() * 0.1;
       e.seesPlayer = !t.dead && this.canSee(e, p, dist);
       if (e.seesPlayer && !e.awake) this.wake(e);
+      if (e.def.moves === 'fly') this.hover(e, p, dist);
     }
     if (e.awake && e.mode !== 'attack') {
       e.noiseIn -= dt;
@@ -1003,22 +1010,47 @@ export class EnemyBrain {
       const rel = wrap(Math.atan2(p.y - e.y, p.x - e.x) - e.yaw);
       if (Math.abs(rel) > (110 * Math.PI) / 180) return false;
     }
-    const k = this.sightFrom(e, p);
-    if (k === null) return false;
-    e.aimK = k;
-    return true;
+    return this.sees(e, p);
   }
 
   /**
    * Can it see the player from its eyes, or failing that from lower down its body
-   * (a tall one behind a window, under a low lintel: any part of it the player
-   * could shoot)? Returns the height it sees from, as a share of its height
-   * (it shoots from no higher than that), or null.
+   * (a tall one behind a window, under a low lintel: any part of it the player could shoot)?
    */
-  sightFrom(e: Enemy, p: PlayerState): number | null {
-    const h = this.host;
+  sees(e: Enemy, p: PlayerState): boolean {
     const chest = p.z + PLAYER_HEIGHT * 0.45;
-    for (const [k, eyes] of SIGHT_LINES) if (h.lineClear(e.x, e.y, this.eye(e, k), p.x, p.y, eyes ? p.eyeZ : chest)) return Math.min(k, 0.75);
+    return SIGHT_LINES.some(([k, eyes]) => this.host.lineClear(e.x, e.y, this.eye(e, k), p.x, p.y, eyes ? p.eyeZ : chest));
+  }
+
+  /**
+   * A flier that shoots, hunting a player it cannot shoot from up here (it hovers over the top of
+   * a window): it comes down to the highest height it can shoot them from, if there is one.
+   */
+  private hover(e: Enemy, p: PlayerState, dist: number): void {
+    if (!e.awake || dist > e.stats.sight || !e.def.attacks.some((a) => a.kind === 'burst' || a.kind === 'fireball' || a.kind === 'volley')) {
+      e.hoverMax = HOVER_FREE;
+      return;
+    }
+    const chest = p.z + PLAYER_HEIGHT * 0.55;
+    if (this.shootFrom(e, p, 0.7, chest) !== null) return;
+    e.hoverMax = HOVER_FREE;
+    for (let z = e.z - 1; z >= e.ground - 1e-6; z -= 1)
+      if (this.host.lineClear(e.x, e.y, z + e.def.height * 0.5, p.x, p.y, chest)) {
+        e.hoverMax = z;
+        return;
+      }
+  }
+
+  /**
+   * The height a shot at the player (aimed at height toZ) starts from: k of its height (its gun,
+   * its mouth), or failing that its eyes, middle or legs, whichever has a clear line (a tall one
+   * behind a window shoots through it). Null when none has.
+   */
+  shootFrom(e: Enemy, p: { x: number; y: number }, k: number, toZ: number): number | null {
+    for (const kk of [k, 0.85, 0.5, 0.2]) {
+      const z = this.eye(e, kk);
+      if (this.host.lineClear(e.x, e.y, z, p.x, p.y, toZ)) return z;
+    }
     return null;
   }
 
@@ -1031,13 +1063,7 @@ export class EnemyBrain {
     if (!e.seesPlayer || e.cooldown > 0) return false;
     const p = t.p;
     for (const a of e.def.attacks) {
-      if (dist < a.minRange || dist > Math.min(a.maxRange, e.stats.sight)) continue;
-      // Static creatures (turrets, plants) and ones set to speed 0 do not leap.
-      if (a.kind === 'leap' && (e.def.moves === 'static' || e.stats.speed <= 0)) continue;
-      if (a.kind === 'melee' || a.kind === 'leap') {
-        // Must be on about the same level to bite or claw.
-        if (Math.abs(p.z - e.z) > MAX_STEP_UP + 1) continue;
-      }
+      if (dist < a.minRange || dist > Math.min(a.maxRange, e.stats.sight) || !this.usable(e, a, p)) continue;
       // Close-range attacks happen as soon as they can; ranged ones now and then.
       const rate = a.kind === 'melee' ? 100 : 0.5 + 3.5 * agg(e);
       if (this.host.rand() > rate * dt) return false;
@@ -1087,7 +1113,7 @@ export class EnemyBrain {
     switch (a.kind) {
       case 'burst': {
         this.say(e, 'attack');
-        const sees = h.lineClear(e.x, e.y, this.eye(e, Math.min(0.75, e.aimK)), p.x, p.y, p.z + PLAYER_HEIGHT * 0.6);
+        const sees = this.shootFrom(e, p, 0.75, p.z + PLAYER_HEIGHT * 0.6) !== null;
         // Harder to hit from far away.
         const chance = sees ? Math.max(0.2, Math.min(0.8, 0.85 - dist * 0.035)) : 0;
         const hit = !t.dead && h.rand() < chance * (1 - h.missChance(t));
@@ -1138,8 +1164,13 @@ export class EnemyBrain {
 
   /** Can it use this attack (its cooldown aside) on a player `dist` away? */
   private usable(e: Enemy, a: AttackDef, p: PlayerState): boolean {
+    // Static creatures (turrets, plants) and ones set to speed 0 do not leap.
     if (a.kind === 'leap' && (e.def.moves === 'static' || e.stats.speed <= 0)) return false;
-    return !((a.kind === 'melee' || a.kind === 'leap') && Math.abs(p.z - e.z) > MAX_STEP_UP + 1);
+    // Must be on about the same level to bite or claw.
+    if ((a.kind === 'melee' || a.kind === 'leap') && Math.abs(p.z - e.z) > MAX_STEP_UP + 1) return false;
+    // A leap needs a way through at knee height (never at a window: it would only hit the wall).
+    const knee = MAX_STEP_UP + 0.5;
+    return a.kind !== 'leap' || this.host.lineClear(e.x, e.y, e.z + knee, p.x, p.y, p.z + knee);
   }
 
   /** Does one of its attacks work from this distance? */
@@ -1263,10 +1294,13 @@ export class EnemyBrain {
     const moved = Math.hypot(e.x - x0, e.y - y0);
     if (moved < stepLen * 0.25 && h.crowded?.(e, mx, my)) {
       // Held up by the one in front (or a prop): step round it, to its own side (two meeting do not mirror each other).
-      e.jam += dt;
+      // Only for a moment, and not when the map is in the way too (queued at a gap): stepping aside cannot help
+      // there, and it would only shuffle to and fro; it waits its turn (squeezing past once jammed a while).
       const side = sideOf(e.id);
-      h.moveEnemy(e, -my * side, mx * side, 0, squeeze);
-    } else e.jam = Math.max(0, e.jam - dt * 2);
+      if (e.jam < JAM_SIDESTEP && h.walkable?.(e, mx, my) !== false) h.moveEnemy(e, -my * side, mx * side, 0, squeeze);
+      e.jam += dt;
+      // Only walking freely again ends the jam (not a little sliding along in a queue).
+    } else if (moved >= stepLen * 0.75) e.jam = Math.max(0, e.jam - dt * 2);
     e.walk += Math.hypot(e.x - x0, e.y - y0) / e.def.stride;
     if (moved < stepLen * 0.25) {
       e.stuck += dt;

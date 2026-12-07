@@ -59,6 +59,8 @@ export async function readPicture(f: File): Promise<HTMLCanvasElement | null> {
   const big = await pictureTooBig(f);
   if (big) return refuse(tooBigMessage(f.name, big));
   const img = await decodeImage(f);
+  const found = img ? null : await pictureTooBig(f); // too big, found only when decoded
+  if (found) return refuse(tooBigMessage(f.name, found));
   if (!img) return refuse(`"${f.name}" could not be read. It may be damaged, or not a picture this browser can open. Try a PNG or JPEG.`);
   if (img.width < 4 || img.height < 4) return refuse(`"${f.name}" is only ${img.width} × ${img.height} pixels. Pictures need to be at least 4 × 4.`);
   if (img.width > 8192 || img.height > 8192) return refuse(`"${f.name}" is ${img.width} × ${img.height} pixels. Pictures can be up to 8192 pixels across.`);

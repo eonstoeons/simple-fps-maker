@@ -4176,7 +4176,7 @@
     "file": "undead_executioner.png",
     "cols": 8,
     "tiles": 1,
-    "size": 1.6,
+    "size": 1.75,
     "height": 1.02,
     "frames": [
      "idle_r0",
@@ -4297,6 +4297,290 @@
    },
    "boss": false,
    "notes": "A huge dead executioner: grey bloated skin stitched shut down the belly, a black hood with two red eye holes, a leather apron, broken shackles on both wrists and a giant axe. Slow; its two-handed overhead chop hits very hard."
+  },
+  "undead_hand_swarm": {
+   "name": "Crawling hands",
+   "group": "undead",
+   "family": "Swarms",
+   "tags": [
+    "hands",
+    "severed",
+    "swarm",
+    "corpse",
+    "crawling"
+   ],
+   "packs": [
+    "horror",
+    "gothic"
+   ],
+   "sheet": {
+    "file": "undead_hand_swarm.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.6,
+    "height": 0.12,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.42,
+    "height": 1.2,
+    "stride": 0.2,
+    "painChance": 0.2,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.86,
+      "cooldown": 0.5
+     }
+    ]
+   },
+   "stats": {
+    "health": 45,
+    "damage": 6,
+    "speed": 2.2,
+    "aggression": 95,
+    "sight": 12
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "swarm",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "A scuttling pack of severed grey hands walking on their fingertips, raw stumps at the wrists. Swarms over you and claws."
+  },
+  "undead_warden": {
+   "name": "Graveyard warden",
+   "group": "undead",
+   "family": "Knights",
+   "tags": [
+    "undead",
+    "guardian",
+    "graveyard",
+    "scythe",
+    "lantern",
+    "armor"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "gothic"
+   ],
+   "sheet": {
+    "file": "undead_warden.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.4,
+    "height": 1.01,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.36,
+    "height": 8.0,
+    "stride": 0.42,
+    "painChance": 0.1,
+    "keepAway": 3,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.35
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.55,
+      "cooldown": 1.2
+     }
+    ]
+   },
+   "stats": {
+    "health": 300,
+    "damage": 28,
+    "speed": 1.4,
+    "aggression": 60,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "skeleton",
+    "pitch": 0.6
+   },
+   "boss": false,
+   "notes": "A tall guardian of the dead in green-bronze armour gone to verdigris, a grey cowl over its helm, green light in the slit, a grave lantern in one hand and a long scythe in the other. Slow; sweeps the scythe wide."
   }
  }
 }

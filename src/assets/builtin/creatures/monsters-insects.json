@@ -2761,6 +2761,485 @@
    },
    "boss": false,
    "notes": "A rust-brown centipede as long as a man, plated on top, with a pair of yellow legs on every segment, long feelers, small amber eyes and poison claws under its head. Very fast; rears and bites."
+  },
+  "bug_nest_guardian": {
+   "name": "Nest guardian",
+   "group": "insects",
+   "family": "Ants and beetles",
+   "tags": [
+    "ant",
+    "guardian",
+    "hive",
+    "nest",
+    "armored",
+    "big"
+   ],
+   "packs": [
+    "survival",
+    "horror",
+    "scifi",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "bug_nest_guardian.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.7,
+    "height": 0.62,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.5,
+    "height": 5.0,
+    "stride": 0.36,
+    "painChance": 0.12,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.34
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.24,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 300,
+    "damage": 24,
+    "speed": 2.4,
+    "aggression": 70,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "insect",
+    "pitch": 0.65
+   },
+   "boss": false,
+   "notes": "The largest ant of the nest, as big as a pony: bronze-brown armour, a horned crest over its head, bone spikes down its back, orange eyes and crushing jaws. Stands at the nest and bites."
+  },
+  "bug_mantis": {
+   "name": "Mutated mantis",
+   "group": "insects",
+   "family": "Mantises",
+   "tags": [
+    "insect",
+    "mantis",
+    "mutant",
+    "blades",
+    "fast",
+    "leaper"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "scifi"
+   ],
+   "sheet": {
+    "file": "bug_mantis.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.55,
+    "height": 1.0,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r1"
+   },
+   "def": {
+    "radius": 0.34,
+    "height": 8.0,
+    "stride": 0.45,
+    "painChance": 0.3,
+    "keepAway": 3,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.35
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.23,
+      "cooldown": 0.9
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.3,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 1.5,
+      "maxRange": 4.5,
+      "cooldown": 2.5
+     }
+    ]
+   },
+   "stats": {
+    "health": 140,
+    "damage": 22,
+    "speed": 3.0,
+    "aggression": 85,
+    "sight": 20
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "insect",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "A praying mantis as tall as a man, sick green and gone wrong: weeping sores on its long abdomen, one wing cover torn short, burning orange eyes, and two huge toothed and hooked forelegs held folded in front of it. Strikes fast with both blades, and springs at you from a distance."
+  },
+  "bug_insectoid": {
+   "name": "Insectoid hunter",
+   "group": "insects",
+   "family": "Insect warriors",
+   "tags": [
+    "insect",
+    "insectoid",
+    "hunter",
+    "spear",
+    "four arms",
+    "mandibles"
+   ],
+   "packs": [
+    "scifi",
+    "fantasy",
+    "horror"
+   ],
+   "sheet": {
+    "file": "bug_insectoid.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.4,
+    "height": 1.0,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 8.0,
+    "stride": 0.5,
+    "painChance": 0.3,
+    "keepAway": 3,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.44,
+      "cooldown": 1.0
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.35
+       },
+       {
+        "frame": "attack4",
+        "time": 0.4,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.5,
+      "maxRange": 4.5,
+      "cooldown": 2.4
+     }
+    ]
+   },
+   "stats": {
+    "health": 120,
+    "damage": 20,
+    "speed": 3.2,
+    "aggression": 85,
+    "sight": 24
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "insect",
+    "pitch": 0.9
+   },
+   "boss": false,
+   "notes": "An insect warrior on two bent legs, in banded bronze-brown shell: compound green eyes, hooked mandibles, long antennae, wing cases folded on its back, a second small pair of clawed arms, and a long bone spear. Stabs from beyond arm's reach, and springs in from a distance."
   }
  }
 }

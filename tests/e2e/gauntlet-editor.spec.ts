@@ -946,6 +946,15 @@ test('a space typed just before Ctrl+S stays: every name box goes on with exactl
     await page.keyboard.press('Enter');
     expect(await read(), id).toBe('Old Gate');
   }
+  // The space is tidied away when the box is left.
+  await page.keyboard.press('Escape');
+  const mapName = page.getByTestId('prop-map-name');
+  await mapName.fill('Tidy ');
+  await page.keyboard.press('Control+s');
+  await expect(mapName).toHaveValue('Tidy ');
+  await page.keyboard.press('Tab');
+  await expect(mapName).toHaveValue('Tidy');
+  expect(await page.evaluate(() => window.sfm.getLevel()!.name)).toBe('Tidy');
   // A name box in a story window.
   await openTab(page, 'story');
   await page.getByTestId('story-docs-new').click();
@@ -987,4 +996,313 @@ test('the project name shows whole on the top bar when there is room, and never 
   expect((await check()).clear).toBe(true); // at 1100 it is shortened (…), not drawn over Export
   await page.setViewportSize({ width: 1280, height: 800 });
   expect(await check()).toEqual({ cut: false, clear: true });
+});
+
+// ---------------------------------------------------------------- floors, ceilings and whole rooms
+
+/** An empty project with two rooms apart: floor 7–12 × 7–12 and 19–24 × 7–12, walls round each. */
+async function twoRooms(page: Page) {
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  await page.evaluate(async () => {
+    await window.sfm.newProject('Room Looks', 'empty');
+    window.sfm.createRoom(6, 6, 8, 8);
+    window.sfm.createRoom(18, 6, 8, 8);
+    window.sfm.placePlayerStart(11, 11, 0);
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+}
+
+/** Floor, ceiling and wall textures of a room (a floor cell in it, and its top-left wall corner). */
+const looks = (page: Page, x: number, y: number) =>
+  page.evaluate(
+    ([px, py]) => {
+      const c = window.sfm.getCell(px, py)!;
+      return { floor: c.floor, ceiling: c.ceiling, wall: window.sfm.getCell(px - 1, py - 1)!.kind === 'wall' ? window.sfm.getCell(px - 1, py - 1)!.wall : '' };
+    },
+    [x, y] as const,
+  );
+
+/** Double-click a cell with the Select tool; with Shift, the room is added to the selection. */
+async function pickRoom(page: Page, x: number, y: number, add = false) {
+  const p = await cellPoint(page, x, y);
+  if (add) await page.keyboard.down('Shift');
+  await page.mouse.dblclick(p.x, p.y);
+  if (add) await page.keyboard.up('Shift');
+}
+
+const floorsSelected = async (page: Page) => Number(/(\d+) floor/.exec((await page.locator('.prop-summary').textContent()) ?? '')?.[1] ?? 0);
+
+test('Floors and Ceilings: condition and kind buttons show only textures with those tags, and each says what it is', async ({ page }) => {
+  const errors = collectErrors(page);
+  await start(page);
+  await openTab(page, 'floors');
+  const shown = () =>
+    page
+      .getByTestId('tex-grid-floor')
+      .locator('.tex-card')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.slice(4)).sort());
+  const tagged = (category: string, tags: string[]) =>
+    page.evaluate(
+      ([c, t]) =>
+        window.sfm
+          .textures({ category: c })
+          .filter((x) => x.tags.some((g) => t.includes(g)))
+          .map((x) => x.id)
+          .sort(),
+      [category, tags] as const,
+    );
+  const all = await shown();
+  const bloody = await tagged('floor', ['blood', 'bloodstained', 'gore', 'splatter', 'arterial', 'massacre', 'murder', 'slaughterhouse']);
+  expect(bloody.length).toBeGreaterThan(0);
+  // Keyboard: Tab to the button and press Enter.
+  await page.getByTestId('tex-condition-bloody').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('tex-condition-bloody')).toHaveAttribute('aria-pressed', 'true');
+  expect(await shown()).toEqual(bloody);
+  // A kind as well: only bloody wood (or "Nothing here matches.").
+  await page.getByTestId('tex-structure-wood').click();
+  const wood = await tagged('floor', ['wood', 'planks', 'plank', 'floorboards', 'boards', 'parquet', 'hardwood', 'decking', 'laminate', 'bamboo', 'boardwalk']);
+  const both = bloody.filter((id) => wood.includes(id));
+  if (both.length) expect(await shown()).toEqual(both);
+  else await expect(page.getByTestId('tex-none')).toHaveText('Nothing here matches.');
+  await page.getByTestId('tex-structure-wood').click();
+  await page.getByTestId('tex-condition-bloody').click();
+  await expect(page.getByTestId('tex-condition-bloody')).toHaveAttribute('aria-pressed', 'false');
+  expect(await shown()).toEqual(all);
+  // Theme (the pack buttons) with a condition.
+  await page.getByTestId('tex-condition-worn').click();
+  await page.getByTestId('tex-pack-horror').click();
+  const worn = await tagged('floor', ['worn', 'old', 'weathered', 'chipped', 'peeling', 'sagging', 'abandoned', 'eroded', 'trampled']);
+  const horror = await page.evaluate(() => window.sfm.textures({ category: 'floor', pack: 'horror' }).map((x) => x.id));
+  expect(await shown()).toEqual(worn.filter((id) => horror.includes(id)));
+  // Each texture says what it is on hover (from its own tags), for the mouse and for screen readers.
+  await page.getByTestId('tex-pack-horror').click();
+  await page.getByTestId('tex-condition-worn').click();
+  const concrete = page.getByTestId('tex-floor_concrete');
+  await expect(concrete).toHaveAttribute('aria-description', /concrete, grey, crack, stain/);
+  await expect(concrete).toHaveAttribute('data-tip', /^Concrete Floor: concrete, grey, crack, stain · .*Click to paint/);
+  // Ceilings have their own kinds.
+  await openTab(page, 'ceilings');
+  await page.getByTestId('tex-condition-overgrown').click();
+  const ceilings = await page
+    .getByTestId('tex-grid-ceiling')
+    .locator('.tex-card')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.slice(4)).sort());
+  expect(ceilings).toEqual(await tagged('ceiling', ['overgrown', 'moss', 'weeds', 'lichen', 'roots', 'reclaimed', 'algae']));
+  await expect(page.getByTestId('tex-structure-beams')).toBeVisible();
+  await expect(page.getByTestId('tex-structure-wood')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('Shift+double-click adds a room to the selection, and "Apply to selected rooms" paints them all in one undo step', async ({ page }) => {
+  const errors = collectErrors(page);
+  await twoRooms(page);
+  await page.keyboard.press('v');
+  await pickRoom(page, 9, 9);
+  const one = await floorsSelected(page);
+  expect(one).toBe(36);
+  await pickRoom(page, 21, 9, true);
+  expect(await floorsSelected(page)).toBe(72);
+  const before = { a: await looks(page, 9, 9), b: await looks(page, 21, 9) };
+  // Floors: pick a texture, then apply it to both rooms.
+  await openTab(page, 'floors');
+  await page.getByTestId('tex-floor_wood').click();
+  await page.getByTestId('tex-apply-rooms').click();
+  expect((await looks(page, 9, 9)).floor).toBe('floor_wood');
+  expect((await looks(page, 21, 9)).floor).toBe('floor_wood');
+  expect((await looks(page, 12, 12)).floor).toBe('floor_wood');
+  expect((await page.evaluate(() => window.sfm.history().undo)).at(-1)).toMatch(/^Floor: /);
+  await page.keyboard.press('Control+z');
+  expect(await looks(page, 9, 9)).toEqual(before.a);
+  expect(await looks(page, 21, 9)).toEqual(before.b);
+  // Walls from the texture's own right-click menu: the walls round both rooms, nothing else.
+  await openTab(page, 'walls');
+  const wall = await page.evaluate(() => window.sfm.textures({ category: 'wall' }).find((t) => t.id !== window.sfm.getCell(6, 6)!.wall)!.id);
+  await page.getByTestId(`tex-${wall}`).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Apply to the selected rooms' }).click();
+  expect((await looks(page, 9, 9)).wall).toBe(wall);
+  expect((await looks(page, 21, 9)).wall).toBe(wall);
+  expect(await page.evaluate(() => window.sfm.getCell(13, 13)!.wall)).toBe(wall);
+  expect((await looks(page, 9, 9)).floor).toBe(before.a.floor);
+  await page.keyboard.press('Control+z');
+  expect(await looks(page, 9, 9)).toEqual(before.a);
+  // With nothing selected the button cannot be pressed, and says how to select rooms.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('tex-apply-rooms')).toBeDisabled();
+  await expect(page.getByTestId('tex-apply-rooms')).toHaveAttribute('data-tip', /double-click a room/);
+  expect(errors).toEqual([]);
+});
+
+test('Replace everywhere… swaps a texture on this map or on every map, in one undo step', async ({ page }) => {
+  const errors = collectErrors(page);
+  await twoRooms(page);
+  const second = await page.evaluate(() => {
+    const first = window.sfm.getLevel()!.id;
+    const id = window.sfm.addMap('empty', 'Second');
+    window.sfm.switchMap(id);
+    window.sfm.createRoom(4, 4, 6, 6);
+    window.sfm.switchMap(first);
+    return id;
+  });
+  const old = (await looks(page, 9, 9)).floor;
+  const floorOn = (map: string) =>
+    page.evaluate(
+      (m) =>
+        window.sfm
+          .getProject()!
+          .levels.find((l) => l.id === m)!
+          .floors[0].cells.filter((c) => c.kind === 'floor')
+          .map((c) => c.floor),
+      map,
+    );
+  const firstId = await page.evaluate(() => window.sfm.getLevel()!.id);
+  // From the Floors tab: this map only.
+  await openTab(page, 'floors');
+  await page.getByTestId('tex-replace-all').click();
+  const dialog = page.getByTestId('replace-texture-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(page.getByTestId('replace-texture-part')).toHaveValue('floor');
+  await expect(page.getByTestId('replace-texture-from')).toHaveValue(old);
+  await expect(page.getByTestId('replace-texture-from').locator('option').first()).toContainText('(72 cells)');
+  await page.getByTestId('replace-texture-to').click();
+  await page.getByTestId('tex-option-floor_wood').click();
+  await page.getByTestId('replace-texture-go').click();
+  await expect(dialog).toHaveCount(0);
+  expect(new Set(await floorOn(firstId))).toEqual(new Set(['floor_wood']));
+  expect(new Set(await floorOn(second))).toEqual(new Set([old]));
+  await page.keyboard.press('Control+z');
+  expect(new Set(await floorOn(firstId))).toEqual(new Set([old]));
+  // From the command palette, with the keyboard: every map.
+  await command(page, 'replace a texture everywhere');
+  await expect(dialog).toBeVisible();
+  await page.getByTestId('replace-texture-where').selectOption('all');
+  await page.getByTestId('replace-texture-to').click();
+  await page.getByTestId('tex-option-floor_wood').click();
+  await page.getByTestId('replace-texture-go').focus();
+  await page.keyboard.press('Enter');
+  expect(new Set(await floorOn(firstId))).toEqual(new Set(['floor_wood']));
+  expect(new Set(await floorOn(second))).toEqual(new Set(['floor_wood']));
+  const undo = await page.evaluate(() => window.sfm.history().undo);
+  expect(undo.at(-1)).toMatch(/^Replace /);
+  await page.keyboard.press('Control+z');
+  expect(new Set(await floorOn(firstId))).toEqual(new Set([old]));
+  expect(new Set(await floorOn(second))).toEqual(new Set([old]));
+  // Ceilings too, and the same texture on both sides cannot be chosen.
+  await page.getByTestId('tex-replace-all').click();
+  await page.getByTestId('replace-texture-part').selectOption('ceiling');
+  const ceiling = await page.getByTestId('replace-texture-from').inputValue();
+  await page.getByTestId('replace-texture-to').click();
+  await page.getByTestId(`tex-option-${ceiling}`).click();
+  await expect(page.getByTestId('replace-texture-go')).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("Restyle rooms… gives the selected rooms a style's floor, ceiling and walls, furniture only when ticked; Reset to default puts them back", async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await twoRooms(page);
+  const lab = await page.evaluate(() => window.sfm.roomPresets().find((p) => p.id === 'lab')!);
+  const plain = await looks(page, 21, 9);
+  const things = () => page.evaluate(() => window.sfm.things().length);
+  const count = await things();
+  await page.keyboard.press('v');
+  await pickRoom(page, 9, 9);
+  await page.getByTestId('prop-restyle').click();
+  const dialog = page.getByTestId('restyle-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(page.getByTestId('restyle-count')).toContainText('The selected room gets');
+  await page.getByTestId('restyle-style').selectOption('lab');
+  await expect(page.getByTestId('restyle-furniture')).not.toBeChecked();
+  await page.getByTestId('restyle-go').click();
+  expect(await looks(page, 9, 9)).toEqual({ floor: lab.floor, ceiling: lab.ceiling, wall: lab.wall });
+  expect(await looks(page, 21, 9)).toEqual(plain);
+  expect(await things()).toBe(count);
+  expect((await page.evaluate(() => window.sfm.history().undo)).at(-1)).toBe('Room style: lab');
+  await page.keyboard.press('Control+z');
+  expect(await looks(page, 9, 9)).toEqual(plain);
+  // Only the floor, with its furniture: from the command palette, keyboard only.
+  await command(page, 'restyle the selected rooms');
+  await expect(dialog).toBeVisible();
+  await page.getByTestId('restyle-style').selectOption('lab');
+  await page.getByTestId('restyle-ceiling').focus();
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('restyle-ceiling')).not.toBeChecked();
+  await page.getByTestId('restyle-wall').focus();
+  await page.keyboard.press('Space');
+  await page.getByTestId('restyle-furniture').focus();
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('restyle-furniture')).toBeChecked();
+  await page.getByTestId('restyle-go').focus();
+  await page.keyboard.press('Enter');
+  expect(await looks(page, 9, 9)).toEqual({ ...plain, floor: lab.floor });
+  expect(await things()).toBeGreaterThan(count);
+  await page.keyboard.press('Control+z');
+  expect(await looks(page, 9, 9)).toEqual(plain);
+  expect(await things()).toBe(count);
+  // Reset to default, from the map's right-click menu (Shift+right-click while right-click erases).
+  await page.evaluate(() => window.sfm.applyRoomStyle({ x: 21, y: 9 }, 'lab'));
+  expect((await looks(page, 21, 9)).floor).toBe(lab.floor);
+  await page.keyboard.press('Escape');
+  const p = await cellPoint(page, 21, 9);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(p.x, p.y, { button: 'right' });
+  await page.keyboard.up('Shift');
+  await page.getByRole('menuitem', { name: 'Reset this room to default textures' }).click();
+  expect(await looks(page, 21, 9)).toEqual(plain);
+  expect((await page.evaluate(() => window.sfm.history().undo)).at(-1)).toBe('Reset room textures');
+  // And from the Properties panel.
+  await page.evaluate(() => window.sfm.applyRoomStyle({ x: 9, y: 9 }, 'lab'));
+  await pickRoom(page, 9, 9);
+  await page.getByTestId('prop-reset-textures').click();
+  expect(await looks(page, 9, 9)).toEqual(plain);
+  expect(errors).toEqual([]);
+});
+
+test('room looks are kept after save, reload and export to web', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await twoRooms(page);
+  const lab = await page.evaluate(() => window.sfm.roomPresets().find((p) => p.id === 'lab')!);
+  await page.keyboard.press('v');
+  await pickRoom(page, 9, 9);
+  await page.getByTestId('prop-restyle').click();
+  await page.getByTestId('restyle-style').selectOption('lab');
+  await page.getByTestId('restyle-go').click();
+  await pickRoom(page, 21, 9);
+  await openTab(page, 'ceilings');
+  await page.getByTestId('tex-ceil_wood').click();
+  await page.getByTestId('tex-apply-rooms').click();
+  const want = { a: { floor: lab.floor, ceiling: lab.ceiling, wall: lab.wall }, b: { ...(await looks(page, 21, 9)), ceiling: 'ceil_wood' } };
+  expect(await looks(page, 9, 9)).toEqual(want.a);
+  expect(await looks(page, 21, 9)).toEqual(want.b);
+  await page.keyboard.press('Control+s');
+  await expect.poll(() => page.evaluate(() => window.sfm.isDirty())).toBe(false);
+  const id = await page.evaluate(() => window.sfm.getProject()!.id);
+  await page.reload();
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  if (await page.getByTestId('home').isVisible()) await page.evaluate((p) => window.sfm.openProject(p), id);
+  await expect(page.getByTestId('editor')).toBeVisible();
+  expect(await looks(page, 9, 9)).toEqual(want.a);
+  expect(await looks(page, 21, 9)).toEqual(want.b);
+  // Export a web page, and read it back: the game file holds the same rooms.
+  await page.getByTestId('export-button').click();
+  await expect(page.getByTestId('export-dialog')).toBeVisible();
+  await page.getByTestId('export-platform-html').click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-go').click()]);
+  const file = test.info().outputPath('room-looks.html');
+  await download.saveAs(file);
+  await expect(page.getByTestId('export-done')).toContainText('Saved');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.getByTestId('import-input').setInputFiles(file);
+  await expect(page.getByTestId('editor')).toBeVisible();
+  await expect.poll(() => page.evaluate((p) => window.sfm.getProject()!.id !== p, id)).toBe(true);
+  expect(await looks(page, 9, 9)).toEqual(want.a);
+  expect(await looks(page, 21, 9)).toEqual(want.b);
+  expect(errors).toEqual([]);
 });

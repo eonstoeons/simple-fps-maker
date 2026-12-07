@@ -263,7 +263,7 @@ test('the six example instructions of the list can be done with sfm calls and li
 });
 
 // Marks laid flat on the ceiling (mount ceiling_flat): looking up, they are drawn on the
-// ceiling over the room and change the picture; under the open sky they are left out.
+// ceiling over the room and change the picture.
 test('stains, cracks and other marks lie flat on the ceiling', async ({ page }) => {
   test.setTimeout(180_000);
   const errors = collectErrors(page);
@@ -272,11 +272,9 @@ test('stains, cracks and other marks lie flat on the ceiling', async ({ page }) 
   await page.evaluate(async () => {
     const sfm = window.sfm;
     await sfm.newProject('Ceiling marks', 'empty');
-    sfm.createRoom(4, 2, 14, 13);
+    // A plaster ceiling two walls up, so looking up shows the ceiling over the room ahead.
+    sfm.createRoom(4, 2, 14, 13, { ceiling: 'ceil_plaster', roomHeight: 16 });
     sfm.select(Array.from({ length: 12 * 11 }, (_, i) => ({ x: 5 + (i % 12), y: 3 + Math.floor(i / 12) })));
-    sfm.setTexture('ceiling', 'ceil_plaster');
-    // A ceiling two walls up, so looking up shows the ceiling over the room ahead.
-    sfm.setHeights({ ceilingHeight: 16 });
     sfm.setLight(90);
     sfm.placePlayerStart(5, 8, 0);
   });
@@ -289,9 +287,9 @@ test('stains, cracks and other marks lie flat on the ceiling', async ({ page }) 
       window.sfm.play.simulate({}, 0.1);
       return { brightness: window.sfm.play.sample().brightness, props: window.sfm.play.state()!.props };
     });
-    await page.screenshot({ path: `.agents/textures/pw-out/${shot}.png` });
+    const png = await page.screenshot({ path: `.agents/textures/pw-out/${shot}.png` });
     await page.evaluate(() => window.sfm.play.stop());
-    return r;
+    return { ...r, png: png.toString('base64') };
   };
   const plain = await lookUp('ceiling-plain');
   await page.evaluate((marks) => {
@@ -313,7 +311,22 @@ test('stains, cracks and other marks lie flat on the ceiling', async ({ page }) 
     expect(p.mount, p.art).toBe('ceiling_flat');
     expect(p.loaded, p.art).toBe(true);
   }
-  // The stains are darker than the white plaster they are on.
-  expect(marked.brightness).toBeLessThan(plain.brightness - 0.01);
+  // The marks change a good part of the picture (some are darker than the ceiling, some lighter).
+  const changed = await page.evaluate(
+    async ([a, b]) => {
+      const px = async (b64: string) => {
+        const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+        const c = new OffscreenCanvas(img.width, img.height).getContext('2d')!;
+        c.drawImage(img, 0, 0);
+        return c.getImageData(0, 0, img.width, img.height).data;
+      };
+      const [p, q] = [await px(a), await px(b)];
+      let n = 0;
+      for (let i = 0; i < p.length; i += 4) if (Math.max(Math.abs(p[i] - q[i]), Math.abs(p[i + 1] - q[i + 1]), Math.abs(p[i + 2] - q[i + 2])) > 24) n++;
+      return n / (p.length / 4);
+    },
+    [plain.png, marked.png],
+  );
+  expect(changed).toBeGreaterThan(0.04);
   expect(errors).toEqual([]);
 });

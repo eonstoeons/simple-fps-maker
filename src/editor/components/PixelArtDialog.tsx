@@ -426,7 +426,8 @@ export function PixelArtDialog(props: {
     }
     const img = await decodeImage(file);
     if (!img) {
-      store.log('error', `"${file.name}" is not a picture this browser can read. Try a PNG or JPEG.`, true);
+      const found = await pictureTooBig(file); // too big, found only when decoded
+      store.log('error', found ? tooBigMessage(file.name, found) : `"${file.name}" is not a picture this browser can read. Try a PNG or JPEG.`, true);
       return;
     }
     snapshot();
@@ -535,6 +536,7 @@ export function PixelArtDialog(props: {
   }, [doRedo, doUndo, texture]);
 
   const save = async () => {
+    const mine = store.getState().dialog;
     setBusy(true);
     const out = makeCanvas(pixels.current.width, pixels.current.height);
     const g = ctx2d(out);
@@ -552,7 +554,8 @@ export function PixelArtDialog(props: {
       canvas: out,
     });
     setBusy(false);
-    if (id) store.closeDialog();
+    // Only this window, if it is still open: never one opened while the work was going on.
+    if (id) store.closeDialogIf(mine);
   };
 
   const tools = useMemo(() => TOOLS.filter((t) => !(texture && t.id === 'eraser')), [texture]);

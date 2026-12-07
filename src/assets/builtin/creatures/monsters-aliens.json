@@ -492,7 +492,7 @@
     "file": "alien_crawler.png",
     "cols": 8,
     "tiles": 1,
-    "size": 1.1,
+    "size": 1.22,
     "height": 0.28,
     "frames": [
      "idle_r0",
@@ -1106,7 +1106,7 @@
     "file": "alien_drone.png",
     "cols": 8,
     "tiles": 1,
-    "size": 0.95,
+    "size": 1.12,
     "height": 0.55,
     "frames": [
      "idle_r0",
@@ -1390,7 +1390,7 @@
     "file": "alien_sniper.png",
     "cols": 8,
     "tiles": 1,
-    "size": 1.3,
+    "size": 1.42,
     "height": 0.9,
     "frames": [
      "idle_r0",
@@ -1991,6 +1991,178 @@
    "boss": false,
    "notes": "A small, quick alien with sandy skin, teal shell plates, two feelers on its head, a satchel and a short carbine. Runs in, fires quick pairs of bolts, and goes down easily."
   },
+  "alien_parasite_host": {
+   "name": "Parasite host",
+   "group": "aliens",
+   "family": "Infected",
+   "tags": [
+    "host",
+    "parasite",
+    "alien",
+    "infected",
+    "pods",
+    "zombie"
+   ],
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "sheet": {
+    "file": "alien_parasite_host.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.79,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.3,
+    "stride": 0.3,
+    "painChance": 0.3,
+    "keepAway": 3,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.96,
+      "cooldown": 0.6
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.5
+       },
+       {
+        "frame": "attack4",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.25
+       }
+      ],
+      "minRange": 1.4,
+      "maxRange": 100,
+      "cooldown": 2.4,
+      "missile": "bolt"
+     }
+    ],
+    "burst": {
+     "damage": 1.0,
+     "radius": 1.4
+    }
+   },
+   "stats": {
+    "health": 90,
+    "damage": 14,
+    "speed": 1.4,
+    "aggression": 70,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "parasite",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "A crewman in a grey jumpsuit taken over by an alien brood: clusters of glowing green pods burst from his back and shoulder, and dark tendrils spread from a glowing split in his chest. Claws, or spits from the split; the pods burst when he dies."
+  },
   "alien_mimic": {
    "name": "Crate mimic",
    "group": "aliens",
@@ -2153,6 +2325,874 @@
    },
    "boss": false,
    "notes": "Something alien that passes for a green supply crate until you come close: the lid opens on rows of teeth, two yellow eyes and a long tongue, and it scuttles at you on six fleshy legs. Bites, and springs from a few cells away."
+  },
+  "alien_hunter": {
+   "name": "Alien hunter",
+   "group": "aliens",
+   "family": "Alien soldiers",
+   "tags": [
+    "alien",
+    "hunter",
+    "blades",
+    "fast",
+    "leaper",
+    "melee"
+   ],
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "sheet": {
+    "file": "alien_hunter.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.2,
+    "height": 0.82,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.28,
+    "height": 6.6,
+    "stride": 0.5,
+    "painChance": 0.35,
+    "keepAway": 3,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.22
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.02,
+      "cooldown": 0.7
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.42,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.5,
+      "maxRange": 4.2,
+      "cooldown": 2.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 110,
+    "damage": 20,
+    "speed": 3.8,
+    "aggression": 90,
+    "sight": 24
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "alien",
+    "pitch": 0.9
+   },
+   "boss": false,
+   "notes": "A tawny alien that hunts without a gun: it runs hunched, quills along its back and long bone blades on both forearms, and leaps in from a distance to slash."
+  },
+  "alien_infiltrator": {
+   "name": "Alien infiltrator",
+   "group": "aliens",
+   "family": "Alien soldiers",
+   "tags": [
+    "alien",
+    "infiltrator",
+    "hooded",
+    "cloak",
+    "pistol",
+    "stealth"
+   ],
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "sheet": {
+    "file": "alien_infiltrator.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.25,
+    "height": 0.9,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.27,
+    "height": 7.0,
+    "stride": 0.42,
+    "painChance": 0.4,
+    "keepAway": 3,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.35
+       },
+       {
+        "frame": "attack1",
+        "time": 0.1,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.15
+       },
+       {
+        "frame": "attack1",
+        "time": 0.1,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 100,
+      "cooldown": 1.8,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 70,
+    "damage": 12,
+    "speed": 2.8,
+    "aggression": 70,
+    "sight": 26
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "alien",
+    "pitch": 1.2
+   },
+   "boss": false,
+   "notes": "A slim violet alien wrapped in a dark hooded cloak, three pale eyes glowing in the hood, with a small pistol. Moves quickly and fires pairs of violet bolts."
+  },
+  "alien_telepath": {
+   "name": "Telepathic creature",
+   "group": "aliens",
+   "family": "Alien minds",
+   "tags": [
+    "alien",
+    "telepath",
+    "psychic",
+    "brain",
+    "floating",
+    "caster"
+   ],
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "sheet": {
+    "file": "alien_telepath.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.4,
+    "height": 1.05,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.28,
+    "height": 8.4,
+    "stride": 0.3,
+    "painChance": 0.45,
+    "keepAway": 2,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.6
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 100,
+      "cooldown": 2.0,
+      "missile": "bolt"
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.4
+       },
+       {
+        "frame": "attack2",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.12,
+      "cooldown": 4.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 90,
+    "damage": 16,
+    "speed": 1.4,
+    "aggression": 60,
+    "sight": 24
+   },
+   "temper": "hostile",
+   "moves": "fly",
+   "fly": {
+    "height": 1
+   },
+   "voice": {
+    "preset": "alien",
+    "pitch": 1.4
+   },
+   "boss": false,
+   "notes": "A frail violet alien that floats with its legs hanging, carried by its own mind: a huge cranium with the glowing brain showing through, three small glowing eyes, a high gold collar holding up its head and a ring of stones floating behind it. Throws bolts of thought, and lets off a psychic ring when you come close."
+  },
+  "alien_biomech": {
+   "name": "Biomechanical monster",
+   "group": "aliens",
+   "family": "Alien beasts",
+   "tags": [
+    "alien",
+    "beast",
+    "biomechanical",
+    "cyborg",
+    "cannon",
+    "armour"
+   ],
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "sheet": {
+    "file": "alien_biomech.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.6,
+    "height": 0.85,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r1"
+   },
+   "def": {
+    "radius": 0.4,
+    "height": 6.8,
+    "stride": 0.34,
+    "painChance": 0.2,
+    "keepAway": 3,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.26
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.09,
+      "cooldown": 0.7
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.42,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.6,
+      "maxRange": 4.0,
+      "cooldown": 2.0
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.5
+       },
+       {
+        "frame": "attack4",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.2
+       },
+       {
+        "frame": "attack4",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2.5,
+      "maxRange": 100,
+      "cooldown": 3.0,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 200,
+    "damage": 22,
+    "speed": 2.6,
+    "aggression": 80,
+    "sight": 24
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "xeno",
+    "pitch": 0.9
+   },
+   "boss": false,
+   "notes": "An alien beast someone rebuilt into a weapon: grey-mauve flesh with steel plates bolted into it, raw where they go in, cables running along its flanks, a steel mask with three blue lenses, steel teeth, and a cannon grown into its back. Pounces and bites, or stops to fire blue bolts from the cannon."
+  },
+  "alien_colossus": {
+   "name": "Colossal alien",
+   "group": "aliens",
+   "family": "Alien beasts",
+   "tags": [
+    "alien",
+    "giant",
+    "colossal",
+    "tall",
+    "long limbs"
+   ],
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "sheet": {
+    "file": "alien_colossus.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 3.0,
+    "height": 2.4,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "attack5",
+     "attack6",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r1"
+   },
+   "def": {
+    "radius": 0.55,
+    "height": 19.2,
+    "stride": 0.8,
+    "painChance": 0.1,
+    "keepAway": 4,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.35
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.09,
+      "cooldown": 1.3
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.6
+       },
+       {
+        "frame": "attack4",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack4",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2.5,
+      "maxRange": 100,
+      "cooldown": 3.2,
+      "missile": "fire"
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack5",
+        "time": 0.5
+       },
+       {
+        "frame": "attack6",
+        "time": 0.18,
+        "act": true
+       },
+       {
+        "frame": "attack6",
+        "time": 0.35
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.79,
+      "cooldown": 2.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 900,
+    "damage": 32,
+    "speed": 1.6,
+    "aggression": 70,
+    "sight": 30
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "xeno",
+    "pitch": 0.5
+   },
+   "boss": false,
+   "notes": "A sand-coloured alien two storeys tall on long bent legs: a ribbed dark carapace on its back, tall spines on its shoulders, glowing orange vents down its chest, three-fingered hands that reach a long way, and a long swept-back head with a slit of eyes. Sweeps with its long arms, breathes fire from its chest vents, and stamps."
   }
  }
 }

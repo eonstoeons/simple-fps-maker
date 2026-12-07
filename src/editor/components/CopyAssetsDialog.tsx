@@ -41,10 +41,12 @@ export function CopyAssetsDialog() {
     });
   const copy = async () => {
     if (!source || !picked.size) return;
+    const mine = store.getState().dialog;
     setBusy(true);
     await store.copyAssetsFrom(source.id, [...picked]);
     setBusy(false);
-    store.closeDialog();
+    // Only this window, if it is still open: never one opened while the work was going on.
+    store.closeDialogIf(mine);
   };
   return (
     <Modal

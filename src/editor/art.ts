@@ -89,13 +89,15 @@ export function pictureSize(b: Uint8Array): { w: number; h: number } | null {
     // JPEG: walk the markers to the frame header (SOF0…SOF15, but not DHT, JPG or DAC).
     let p = 2;
     while (p + 9 < b.length) {
-      if (b[p] !== 0xff) return null;
       const m = b[p + 1];
-      if (m === 0xff) {
+      // Stray bytes between markers, and fill bytes (FF FF…): skipped, as decoders do (browsers open such files).
+      if (b[p] !== 0xff || m === 0xff || m === 0x00) {
         p++;
         continue;
       }
       if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { w: v.getUint16(p + 7), h: v.getUint16(p + 5) };
+      // The picture data, or the end: the frame header comes before them, so there is none.
+      if (m === 0xda || m === 0xd9) return null;
       if (m === 0xd8 || (m >= 0xd0 && m <= 0xd7) || m === 0x01) {
         p += 2;
         continue;
@@ -111,11 +113,17 @@ export function pictureSize(b: Uint8Array): { w: number; h: number } | null {
  * taller than MAX_PICTURE_SIDE), read from its header before anything is decoded; otherwise null.
  */
 export async function pictureTooBig(src: Uint8Array | Blob): Promise<{ w: number; h: number } | null> {
+  // Found too big when it was decoded (its header did not say): so it stays.
+  const seen = foundTooBig.get(src);
+  if (seen) return seen;
   // The whole file: a JPEG's size can come after a long header (a photo's camera data).
   const bytes = src instanceof Blob ? new Uint8Array(await src.arrayBuffer()) : src;
   const size = pictureSize(bytes);
   return size && (size.w > MAX_PICTURE_SIDE || size.h > MAX_PICTURE_SIDE) ? size : null;
 }
+
+/** Pictures whose header did not give their size, found too big when decoded (see decodeImage). */
+const foundTooBig = new WeakMap<Uint8Array | Blob, { w: number; h: number }>();
 
 /** What to tell the owner about a picture that is too big. */
 export function tooBigMessage(name: string, size: { w: number; h: number }): string {
@@ -130,6 +138,8 @@ export async function decodeImage(bytes: Uint8Array | Blob, type = 'image/png'):
   try {
     const bmp = await createImageBitmap(blob);
     if (bmp.width > MAX_PICTURE_SIDE || bmp.height > MAX_PICTURE_SIDE) {
+      // Its header did not say (an unusual file): pictureTooBig(bytes) gives the size from now on.
+      foundTooBig.set(bytes, { w: bmp.width, h: bmp.height });
       bmp.close();
       return null;
     }
@@ -147,7 +157,10 @@ export async function decodeImage(bytes: Uint8Array | Blob, type = 'image/png'):
         i.onerror = reject;
         i.src = url;
       });
-      if (img.naturalWidth > MAX_PICTURE_SIDE || img.naturalHeight > MAX_PICTURE_SIDE) return null;
+      if (img.naturalWidth > MAX_PICTURE_SIDE || img.naturalHeight > MAX_PICTURE_SIDE) {
+        foundTooBig.set(bytes, { w: img.naturalWidth, h: img.naturalHeight });
+        return null;
+      }
       const c = makeCanvas(img.naturalWidth, img.naturalHeight);
       ctx2d(c).drawImage(img, 0, 0);
       return c;

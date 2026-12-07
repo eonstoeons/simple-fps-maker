@@ -125,11 +125,13 @@ export function AdjustTextureDialog({ assetId, from: startFrom }: { assetId?: st
 
   const save = async () => {
     if (!result || saving) return;
+    const mine = store.getState().dialog;
     setSaving(true);
     const id = await store.saveAdjusted({ id: assetId, name: name.trim() || 'Adjusted texture', canvas: result, adjust: adj, scale, category: use });
     setSaving(false);
     if (!id) return;
-    store.closeDialog();
+    // Only this window, if it is still open: never one opened while the work was going on.
+    store.closeDialogIf(mine);
     // Ready to paint with.
     store.setBrush({ [use]: id });
   };

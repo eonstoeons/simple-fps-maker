@@ -3296,7 +3296,8 @@ def frames_undead_crawler():
     d1 = add(prone, arms((-175, -50), (-168, -30)), {'neck': (-10, 0, 0), 'head': (0, 20, 0)})
     d2 = add(prone, arms((-172, -20), (-178, -10)), {'neck': (5, 0, 0), 'head': (10, 30, 0)})
     d3 = add(d2, {'show': ('pool',)})
-    return humanoid_set(stance, walks, [a0, a1, a2], pain, [d0, d1, d2, d3, add(d3, {'head': (14, 34, 0)})])
+    deaths = [add(d, {'root': (0, 0, yaw)}) for d, yaw in zip((d0, d1, d2, d3, add(d3, {'head': (14, 34, 0)})), (0, 30, 65, 80, 80))]
+    return humanoid_set(stance, walks, [a0, a1, a2], pain, deaths)
 
 
 creature('undead_crawler', 'undead', 'Crawler', 'Zombies', build_undead_crawler, frames_undead_crawler, 0.3, 1.65,
@@ -3892,6 +3893,7 @@ def frames_alien_parasite():
     deaths = [add(curl('seg', 5, 20, 10), {'front': (-40, 0, 0)}), add(curl('seg', 5, 15, 20), {'body': (0, 60, 0)}),
               add(curl('seg', 5, 4, 14), {'body': (0, 150, 0)}), add(curl('seg', 5, 0, 20), {'body': (0, 180, 0), 'show': ('pool',)})]  # on its back, the tail curled sideways along the floor
     deaths.append(add(deaths[3], {}))
+    deaths = [add(d, {'root': (0, 0, yaw)}) for d, yaw in zip(deaths, (0, 30, 65, 80, 80))]  # rolls round to lie across the picture (the last frames are seen from above)
     return humanoid_set(stance, walks, [a0, a1, a2], pain, deaths)
 
 
@@ -7592,7 +7594,7 @@ creature('alien_infiltrator', 'aliens', 'Alien infiltrator', 'Alien soldiers', m
          notes='A slim violet alien wrapped in a dark hooded cloak, three pale eyes glowing in the hood, with a small pistol. Moves quickly and fires '
                'pairs of violet bolts.')
 
-creature('undead_warden', 'undead', 'Graveyard warden', 'Knights', lambda rig: build_undead_knight(rig, 'warden'), frames_undead_knight, 1.01, 1.4,
+creature('undead_warden', 'undead', 'Graveyard warden', 'Knights', lambda rig: build_undead_knight(rig, 'warden'), frames_undead_knight, 1.01, 1.75,
          pool=None, blood='none', tags=['undead', 'guardian', 'graveyard', 'scythe', 'lantern', 'armor'], packs=['fantasy', 'horror', 'gothic'], radius=0.36,
          hit=8.0, stride=0.42, pain=0.1, keep=3, attacks=[swipe(0.36, 0.95, 1.2, t=(0.5, 0.14, 0.35))], stats=st(300, 28, 1.4, 60, 18),
          voice={'preset': 'skeleton', 'pitch': 0.6},
@@ -7780,7 +7782,7 @@ def build_demon_bone(rig):
     ball(spine, 0.1, (0, 0.0, 0.38), scale=(1.0, 0.8, 1.1), m=fire, name='heart_fire')  # the fire inside the ribcage
     for k, (x, y, h) in enumerate(((-0.05, 0.0, 0.16), (0.04, 0.02, 0.2), (0.0, -0.03, 0.13), (0.07, -0.01, 0.1), (-0.08, 0.02, 0.11))):
         cyl(spine, 0.035, h, (x, y, 0.44 + h * 0.4), m=flame, r2=0.003, seg=8, name=f'rib_flame{k}', axis='Z')
-    horns(head, bone, at=(0.075, 0.0, 0.16), rot=(-25, -45, 0), seg=((0.045, 0.17, 0.034), (0.034, 0.17, 0.02), (0.02, 0.13, 0.003)), bend=(-35, 25, 0),
+    horns(head, bone, at=(0.075, 0.0, 0.16), rot=(-20, 60, 0), seg=((0.045, 0.15, 0.034), (0.034, 0.16, 0.02), (0.02, 0.13, 0.003)), bend=(-30, -35, 0),
           name='horn')
     for k, x in enumerate((-0.05, 0.0, 0.05)):  # a burning crown on the skull
         cyl(head, 0.03, 0.12, (x, 0.03, 0.22), rot=(-10, 0, 0), m=flame if k == 1 else fire, r2=0.003, seg=8, name=f'crown_flame{k}', axis='Z')
@@ -8046,7 +8048,8 @@ def frames_bug_mantis():
     limp = {'torso': (60, 0, 24), 'head': (30, 30, 0), 'shR': (-20, 0, -40), 'elR': (60, 0, 0), 'shL': (-10, 0, 40), 'elL': (40, 0, 0), 'abd': (-8, 0, 0)}
     d2 = add(limp, spread, {'@body': (0, 0, -0.3)})
     d3 = add(d2, {'show': ('pool',)})
-    return humanoid_set(stance, walks, [raise_, strike, pull, crouch], pain, [d0, d1, d2, d3, add(d3, {'head': (6, 6, 0)})])
+    deaths = [add(d, {'root': (0, 0, yaw)}) for d, yaw in zip((d0, d1, d2, d3, add(d3, {'head': (6, 6, 0)})), (0, 20, 50, 65, 65))]
+    return humanoid_set(stance, walks, [raise_, strike, pull, crouch], pain, deaths)
 
 
 creature('bug_mantis', 'insects', 'Mutated mantis', 'Mantises', build_bug_mantis, frames_bug_mantis, 1.0, 1.55, pool=GREEN, blood='ichor',
@@ -8219,12 +8222,13 @@ def build_boss_tentacle(rig):
     T = [(40, 34, 0.55), (40, -34, 0.55), (100, 85, 0.3), (100, -85, 0.3), (100, 145, 0.25), (100, -145, 0.25)]
     for i, (tilt, turn, z) in enumerate(T):
         a = math.radians(turn)
-        tentacle(rig, body, f't{i}_', (math.sin(a) * 0.4, -math.cos(a) * 0.4, z), (tilt, 0, turn), 6, 2.0 if i < 2 else 1.7, 0.15, 0.03, hide,
+        tentacle(rig, body, f't{i}_', (math.sin(a) * 0.4, -math.cos(a) * 0.4, z), (tilt, 0, turn), 6, 2.0 if i < 2 else 1.45, 0.15, 0.03, hide,
                  tip_m=dark, suckers=sucker)
     rig.parts['charge'] = orb(head, (0, -0.55, 0.12), 0.14, throat, glow('throat_c', (1.0, 0.9, 0.6), 3.6), name='charge')
     rig.parts['splash'] = burst_cloud(rig.root, (0, -1.8, 0.1), 0.4, [bog, dark], n=14, seed=4, name='splash', spread=(1.6, 1.0, 0.8))
     rig.parts['wave'] = ring_wave(rig.root, (0, 0, 0.08), 1.0, glow('wave', (1.0, 0.6, 0.2), 1.6), n=3)
     rig.parts['wave'].rotation_euler = (math.radians(-90), 0, 0)
+    rig.parts['wave'].scale = (1, 0.3, 1)  # the rings spread on the floor, not stacked up the column
     rig.parts['burst'] = burst_cloud(head, (0, 0, 0.2), 0.6, [hide, belly, glow('ichor', (1.0, 0.6, 0.2), 1.2)], n=18, seed=6, name='burst',
                                      spread=(1.2, 1.2, 1.0))
 
@@ -8254,7 +8258,7 @@ def frames_boss_tentacle():
     return humanoid_set(stance, walks, [lift, slam, rear, spit, heave, crash], pain, [d0, d1, d2, d3, add(d3, {'head': (6, 6, 0)})])
 
 
-creature('boss_tentacle', 'bosses', 'Giant tentacle creature', 'Deep bosses', build_boss_tentacle, frames_boss_tentacle, 2.5, 4.4, tiles=3, pool=GREEN,
+creature('boss_tentacle', 'bosses', 'Giant tentacle creature', 'Deep bosses', build_boss_tentacle, frames_boss_tentacle, 2.5, 4.9, tiles=3, pool=GREEN,
          blood='ichor', moves='static', tags=['boss', 'tentacles', 'eldritch', 'deep', 'beak', 'rooted'], packs=['horror', 'fantasy', 'ancient'], radius=1.1,
          hit=20.0, stride=0.9, pain=0.04, boss=True, keep=6,
          attacks=[melee(1.1, 2.4, [('attack0', 0.6), ('attack1', 0.2, True), ('attack1', 0.4)], 1.6),
@@ -8349,7 +8353,7 @@ def frames_boss_corrupted_guardian():
 
 
 creature('boss_corrupted_guardian', 'bosses', 'Corrupted guardian', 'Fallen guardians', build_boss_corrupted_guardian, frames_boss_corrupted_guardian, 2.6,
-         3.4, tiles=2, pool=None, blood='none', tags=['boss', 'guardian', 'statue', 'stone', 'corrupted', 'sword', 'halo'],
+         4.2, tiles=2, pool=None, blood='none', tags=['boss', 'guardian', 'statue', 'stone', 'corrupted', 'sword', 'halo'],
          packs=['fantasy', 'ancient', 'horror'], radius=0.8, hit=20.8, stride=0.8, pain=0.04, boss=True, keep=6,
          attacks=[melee(0.8, 1.4, [('attack0', 0.6), ('attack1', 0.18, True), ('attack2', 0.4)], 1.4),
                   shoot('fireball', [('attack3', 0.55), ('attack4', 0.16, True), ('attack4', 0.3)], lo=2.5, cooldown=2.8, missile='bolt'),
@@ -8585,7 +8589,7 @@ def frames_boss_titan_beetle():
     return humanoid_set(stance, walks, [lower, gore, charge, ram, lift, spray], pain, [d0, d1, d2, d3, add(d3, {})])
 
 
-creature('boss_titan_beetle', 'bosses', 'Giant insect', 'Insect bosses', build_boss_titan_beetle, frames_boss_titan_beetle, 1.9, 3.6, tiles=3, pool=GREEN,
+creature('boss_titan_beetle', 'bosses', 'Giant insect', 'Insect bosses', build_boss_titan_beetle, frames_boss_titan_beetle, 1.9, 4.2, tiles=3, pool=GREEN,
          blood='ichor', tags=['boss', 'insect', 'beetle', 'horns', 'acid', 'armoured'], packs=['horror', 'survival', 'fantasy'], radius=1.1, hit=15.2,
          stride=0.8, pain=0.04, boss=True, keep=6,
          attacks=[melee(1.1, 1.0, [('attack0', 0.5), ('attack1', 0.16, True), ('attack0', 0.35)], 1.4),
@@ -8794,7 +8798,7 @@ def frames_alien_colossus():
                    walk_kw=dict(swing=20, knee=34, arm=14), deaths=death_fall(side=1, extra={'jaw': (30, 0, 0)}))
 
 
-creature('alien_colossus', 'aliens', 'Colossal alien', 'Alien beasts', build_alien_colossus, frames_alien_colossus, 2.4, 3.0, tiles=2, pool=GREEN,
+creature('alien_colossus', 'aliens', 'Colossal alien', 'Alien beasts', build_alien_colossus, frames_alien_colossus, 2.4, 3.3, tiles=2, pool=GREEN,
          blood='ichor', tags=['alien', 'giant', 'colossal', 'tall', 'long limbs'], packs=['scifi', 'horror'], radius=0.55, hit=19.2, stride=0.8, pain=0.1,
          keep=4,
          attacks=[melee(0.55, 1.3, [('attack0', 0.5), ('attack1', 0.16, True), ('attack2', 0.35)], 1.3),

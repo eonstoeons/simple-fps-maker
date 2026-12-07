@@ -771,7 +771,7 @@ species('chicken', 'animals-farm', 'Chicken', 'Farm animals', HEN_BODY,
         notes='Brown hen with a small red comb and yellow legs. Pecks at the ground; flaps away.')
 
 ROOSTER_BODY = merged(HEN, m=0.55, scale=1.3, bird=dict(body=(0.17, 0.12, 0.14), leg=(0.1, 0.11), neck=0.13, comb=5, comb_size=1.25, tail='sickle', tail_len=0.26,
-                                                       tail_angle=30, hackles=True),
+                                                       tail_angle=12, hackles=True),
                       coat=dict(base='#8e2a14', belly='#1e1a16', neck='#d8782a', mane='#e0902e', extra='#7a2410', extra2='#1e2a26', tail='#16241e',
                                 legs='#d8b040', points='#d8b040', nose='#d8b040', eye='#c88a2a', comb='#d8231c', wing_tip=True))
 species('rooster', 'animals-farm', 'Rooster', 'Farm animals', ROOSTER_BODY,
@@ -3224,10 +3224,11 @@ if IN_BLENDER:
                 blob(tail, 1.0, (math.sin(math.radians(a)) * tl * 0.25, 0, tl * 0.45), scale=(bw * 0.22, bw * 0.08, tl * 0.5), rot=(0, a * 0.8, 0), m=mt['tail'], name=f'tailf{k}')
         elif tk == 'sickle':
             for k in range(6):
-                a = -30 + k * 12
+                a = -20 + k * 8
                 e = empty(f'sickle{k}', tail, (0, 0, 0), (0, a, 0))
-                P = [V(0, 0, 0), V(0, tl * 0.25, tl * 0.55), V(0, tl * 0.65, tl * 0.75), V(0, tl * 1.0, tl * 0.5 - k * 0.02)]
-                chain(e, P, [0.03, 0.026, 0.02, 0.008], mt['tail'], name=f'sickle{k}', seg=6)
+                # a high arch that falls away behind
+                P = [V(0, 0, 0), V(0, tl * 0.12, tl * 0.6), V(0, tl * 0.45, tl * 0.95 - k * 0.01), V(0, tl * 0.85, tl * 0.72 - k * 0.02), V(0, tl * 1.0, tl * 0.3 - k * 0.03)]
+                chain(e, P, [0.03, 0.028, 0.024, 0.016, 0.006], mt['tail'], name=f'sickle{k}', seg=6)
         elif tk == 'display':
             for k in range(11):
                 a = -80 + k * 16
@@ -3655,7 +3656,7 @@ if IN_BLENDER:
                 # pick up after a crash: skip animals whose frames are all there already
                 with open(meta_path) as f:
                     done = json.load(f).get(sid)
-                if done and all(os.path.exists(os.path.join(OUT, f'animal_{sid}_{n}.png')) for n in done['frames']) and                         os.path.getmtime(os.path.join(OUT, f'animal_{sid}_{done["frames"][0]}.png')) > float(os.environ['SFM_ANIMAL_RESUME']):
+                if done and all(os.path.exists(os.path.join(OUT, f'animal_{sid}_{n}.png')) for n in done['frames']) and min(os.path.getmtime(os.path.join(OUT, f"animal_{sid}_{n}.png")) for n in done["frames"]) > float(os.environ['SFM_ANIMAL_RESUME']):
                     print(f'ANIMAL {sid} already rendered', flush=True)
                     continue
             info = None

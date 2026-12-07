@@ -183,7 +183,10 @@ const driverInit = () => {
         const dx = o.to[0] - s.x;
         const dy = o.to[1] - s.y;
         if (Math.hypot(dx, dy) < 0.2) {
-          if (o.stop) return (performance.now() - t0) / 1000;
+          if (o.stop) {
+            if ((w as unknown as { __realTime?: boolean }).__realTime) p.holdTime(false);
+            return (performance.now() - t0) / 1000;
+          }
         } else {
           p.face((Math.atan2(dy, dx) * 180) / Math.PI);
           c.forward = Math.min(1, Math.hypot(dx, dy) * 3);
@@ -199,6 +202,8 @@ const driverInit = () => {
       const after = p.simulate(c, dt);
       if (w.__track) w.__track.push([Date.now(), after.x, after.y]);
     }
+    // (With __realTime, the guest's game runs on by itself between drives, as a real guest's does.)
+    if ((w as unknown as { __realTime?: boolean }).__realTime) p.holdTime(false);
     return o.secs;
   };
 };
@@ -766,11 +771,11 @@ test('critic3 held-out 2: a cheating guest that forges only its height cannot go
   await settle(8.5, 8.6, zUp);
   await settle(8.6, 8.7, zUp);
   await page.evaluate(() => window.sfm.play.setCondition(100, 0));
-  await raw(guest, [
-    hit(16),
-    { t: 'ev', ev: { k: 'take', id: ids.armorU } },
-    { t: 'ev', ev: { k: 'use', x: 8.5, y: 6.2, z: zUp, yaw: -Math.PI / 2 } },
-  ]);
+  await raw(guest, [hit(16), { t: 'ev', ev: { k: 'take', id: ids.armorU } }]);
+  await page.waitForTimeout(1500);
+  // Then (still "upstairs") over to the lever up there, and Use.
+  await settle(8.5, 6.3, zUp);
+  await raw(guest, [{ t: 'ev', ev: { k: 'use', x: 8.5, y: 6.3, z: zUp, yaw: -Math.PI / 2 } }]);
   await page.waitForTimeout(1500);
   const lever = (await st(page)).switches.find((s) => s.x === 8 && s.y === 5)!;
   report.forgedHeight = { hostLost: 100 - (await hostHp()), armourUpTaken: await armour(8, 8), leverOn: lever.on };
@@ -789,6 +794,822 @@ test('critic3 held-out 2: a cheating guest that forges only its height cannot go
   expect.soft(await armour(25, 7), 'c. armour in the sealed room after "using" the pad on the floor above').toBe(false);
 
   console.log(JSON.stringify(report));
+  expect.soft(hostErrors).toEqual([]);
+  expect.soft(guestErrors).toEqual([]);
+  await ctx.close();
+});
+
+/** Every weapon a pickup gives, in the order the guest walks over them (row y 6, x 6 onwards). */
+const ALL_WEAPONS = ['axe', 'magnum', 'shotgun', 'double', 'rifle', 'smg', 'minigun', 'rocket', 'grenade', 'sniper', 'plasma', 'longbow', 'crossbow', 'repeater'];
+const FLYING = new Set(['rocket', 'grenade', 'plasma', 'longbow', 'crossbow', 'repeater']);
+
+test('critic3 held-out 3: an honest co-op guest at 0, 50 and 150 ms each way (jitter, 5% loss) picks up every weapon, switches straight to each and fires, with damage and speed power-ups: refused damage and rubber-banding', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(900_000);
+  const hostErrors = collectErrors(page);
+  await page.addInitScript(hostInit);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  const ids = await page.evaluate(async (weapons) => {
+    const sfm = window.sfm;
+    await sfm.newProject('Honest 3', 'empty');
+    sfm.createRoom(4, 4, 26, 16, { roomHeight: 16 }); // inside x 5..28, y 5..18
+    sfm.placePlayerStart(5, 17, 0);
+    sfm.placeThing(6, 17, 'start_coop', { angle: 0 });
+    sfm.setGameSettings({
+      multiplayer: { enabled: true, internet: false, coop: { respawnTime: 2 } },
+      enemies: { demon: { health: 10000, damage: 0, speed: 0, aggression: 0 } },
+      player: { startAmmo: { bullets: 300, shells: 60, rockets: 30, heavy: 60, grenades: 30, cells: 300, arrows: 60, bolts: 40 } },
+      // Power-ups that outlast the test: the guest's runs cross the later sets, so one take may serve all three line speeds.
+      powerups: { damage: { seconds: 600 }, speed: { seconds: 600 } },
+    });
+    const demons = [sfm.placeThing(25, 9, 'enemy_demon')!, sfm.placeThing(25, 12, 'enemy_demon')!, sfm.placeThing(25, 15, 'enemy_demon')!];
+    weapons.forEach((w, i) => sfm.placeThing(6 + i, 6, `weapon_${w}`));
+    // Power-ups, one set for each line speed.
+    for (let i = 0; i < 3; i++) {
+      sfm.placeThing(6 + i * 2, 9, 'power_damage');
+      sfm.placeThing(6 + i * 2, 11, 'power_speed');
+    }
+    return { demons, errors: sfm.problems().filter((p) => p.severity === 'error') };
+  }, ALL_WEAPONS);
+  expect(ids.errors).toEqual([]);
+  await openMultiplayer(page, 'Hosty');
+  await page.getByTestId('mp-host-menu').click();
+  await page.getByTestId('mp-mode-coop').click();
+  await page.getByTestId('mp-mission').click();
+  const { ctx, guest } = await connectGuest(page, browser, driverInit);
+  const guestErrors = collectErrors(guest);
+  await startOnline(page, guest);
+  await guest.evaluate(() => ((window as unknown as { __realTime: boolean }).__realTime = true));
+  const me = (await match(guest)).me;
+  await page.evaluate(() => window.sfm.play.teleport(5.5, 17.5));
+  const demonHp = () => page.evaluate(() => window.sfm.play.state()!.enemies.reduce((s, e) => s + e.health, 0));
+  const report: Record<string, unknown> = {};
+
+  // Pick up every weapon (walking along the row), on a perfect line.
+  await drive(guest, { secs: 6, to: [6.5, 7.5], stop: true, run: true });
+  const tTake: number[] = [];
+  for (let i = 0; i < ALL_WEAPONS.length; i++) {
+    const t0 = Date.now();
+    await drive(guest, { secs: 3, to: [6.5 + i, 6.5], stop: true });
+    const w = ALL_WEAPONS[i];
+    await expect.poll(async () => (await st(guest)).owned, { timeout: 5000, message: `guest: got the ${w}` }).toContain(w);
+    tTake.push(Date.now() - t0);
+  }
+  report.takeMs = tTake;
+
+  const all: Record<string, Record<string, unknown>> = {};
+  for (const [k, lag] of [0, 50, 150].entries()) {
+    await setNet(guest, lag ? { lag, jitter: 40, loss: 0.05 } : { lag: 0, jitter: 0, loss: 0 });
+    const r: Record<string, unknown> = {};
+    // The damage power-up, then the speed power-up and a run across the room, tracked on both sides.
+    await drive(guest, { secs: 6, to: [6.5 + k * 2, 9.5], stop: true, run: true });
+    await expect.poll(async () => (await st(guest)).powers.map((p) => p.id), { timeout: 5000 }).toContain('damage');
+    await drive(guest, { secs: 4, to: [6.5 + k * 2, 11.5], stop: true, run: true });
+    await expect.poll(async () => (await st(guest)).powers.map((p) => p.id), { timeout: 5000 }).toContain('speed');
+    await guest.evaluate(() => ((window as unknown as { __track: unknown[] }).__track = []));
+    const [hostSeen] = await Promise.all([
+      hostTrack(page, me, 7),
+      (async () => {
+        await drive(guest, { secs: 3, to: [20.5, 16.5], stop: true, run: true });
+        await drive(guest, { secs: 3, to: [12.5, 6.5], stop: true, run: true, strafe: 1 });
+        await drive(guest, { secs: 1.5, to: [14.5, 12.5], stop: true, run: true });
+      })(),
+    ]);
+    const guestSeen = await guest.evaluate(() => (window as unknown as { __track: [number, number, number][] }).__track);
+    await guest.evaluate(() => ((window as unknown as { __track: unknown }).__track = null));
+    r.speedRun = offPath(hostSeen, guestSeen, lag + 450);
+    // Each weapon: switch to it and fire at once, at the middle demon (the axe walks up to it first).
+    const per: Record<string, { sent: number; done: number; rockets?: number; flew?: number }> = {};
+    for (const w of ['pistol', ...ALL_WEAPONS]) {
+      if (w === 'axe') await drive(guest, { secs: 4, to: [24.2, 12.5], stop: true, run: true });
+      else await drive(guest, { secs: 4, to: [14.5, 12.5], stop: true, run: true });
+      await drive(guest, { secs: 0.4, aim: [25.5, 12.5] });
+      await page.waitForTimeout(400 + 2 * lag);
+      const hp0 = await demonHp();
+      const s0 = await sentCounts(guest);
+      const f0 = await flew(page);
+      for (let c = 0; c < 3; c++) {
+        await drive(guest, { secs: 1, aim: [25.5, 12.5], fire: true, ...(c === 0 ? { weapon: w } : {}) });
+        await drive(guest, { secs: 0.35, aim: [25.5, 12.5] });
+      }
+      await page.waitForTimeout((FLYING.has(w) ? 3500 : 1500) + 2 * lag);
+      const s1 = await sentCounts(guest);
+      per[w] = { sent: (s1[`hitSum:${w}`] ?? 0) - (s0[`hitSum:${w}`] ?? 0), done: hp0 - (await demonHp()) };
+      if (FLYING.has(w)) {
+        per[w].rockets = (s1[`rocket:${w}`] ?? 0) - (s0[`rocket:${w}`] ?? 0);
+        per[w].flew = (await flew(page)) - f0;
+      }
+    }
+    r.weapons = per;
+    const hitscan = Object.entries(per).filter(([w]) => !FLYING.has(w));
+    const sent = hitscan.reduce((s, [, v]) => s + v.sent, 0);
+    const done = hitscan.reduce((s, [, v]) => s + Math.min(v.sent, v.done), 0);
+    const rockets = Object.values(per).reduce((s, v) => s + (v.rockets ?? 0), 0);
+    const flewN = Object.values(per).reduce((s, v) => s + (v.flew ?? 0), 0);
+    r.hitscanRefusedPct = Math.round((1000 * (sent - done)) / Math.max(1, sent)) / 10;
+    r.flyingRefused = `${rockets - flewN} of ${rockets}`;
+    all[`lag ${lag}`] = r;
+    console.log(`lag ${lag}: ${JSON.stringify(r)}`);
+    expect.soft(r.hitscanRefusedPct as number, `lag ${lag}: % of honest hit damage refused`).toBeLessThan(3);
+    expect.soft(rockets - flewN, `lag ${lag}: honest flying shots refused, of ${rockets}`).toBeLessThanOrEqual(Math.ceil(rockets * 0.03));
+    for (const [w, v] of Object.entries(per))
+      if (!FLYING.has(w)) expect.soft(v.sent, `lag ${lag}: the ${w} hit on the guest's screen`).toBeGreaterThan(0);
+    expect.soft((r.speedRun as { p95: number }).p95, `lag ${lag}: rubber-banding: 95% of the host's view within this many cells of the guest's path`).toBeLessThan(1);
+  }
+  report.lines = all;
+  console.log(JSON.stringify(report));
+  expect.soft(hostErrors).toEqual([]);
+  expect.soft(guestErrors).toEqual([]);
+  await ctx.close();
+});
+
+test('critic3 held-out 4: deathmatch at 0, 50 and 150 ms each way (jitter, 5% loss): automatic weapons and the double-barrel at a host dodging round a pillar, and a guest that dies, comes back and fires at once', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(600_000);
+  const hostErrors = collectErrors(page);
+  await page.addInitScript(hostInit);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('DM honest 3', 'empty');
+    sfm.createRoom(4, 4, 22, 14, { roomHeight: 16 }); // inside x 5..24, y 5..16
+    sfm.paint([{ x: 16, y: 10 }], 'wall');
+    sfm.placePlayerStart(6, 10, 0);
+    sfm.setGameSettings({
+      multiplayer: { enabled: true, internet: false, deathmatch: { fragLimit: 0, timeLimit: 0, weaponsStay: true } },
+      player: { startAmmo: { bullets: 300, shells: 60, rockets: 0, heavy: 0, grenades: 0, cells: 0, arrows: 0, bolts: 0 } },
+    });
+    for (const [x, y] of [
+      [6, 6],
+      [6, 15],
+    ])
+      sfm.placeThing(x, y, 'start_dm', { angle: 0 });
+    sfm.placeThing(9, 9, 'weapon_rifle');
+    sfm.placeThing(9, 10, 'weapon_minigun');
+    sfm.placeThing(9, 11, 'weapon_smg');
+    sfm.placeThing(9, 12, 'weapon_double');
+    // Beside each start, for coming back: a double-barrel to take at once.
+    sfm.placeThing(7, 6, 'weapon_double');
+    sfm.placeThing(7, 15, 'weapon_double');
+  });
+  await openMultiplayer(page, 'Hosty');
+  await page.getByTestId('mp-host-menu').click();
+  await page.getByTestId('mp-mode-deathmatch').click();
+  const { ctx, guest } = await connectGuest(page, browser, driverInit);
+  const guestErrors = collectErrors(guest);
+  await startOnline(page, guest);
+  await guest.evaluate(() => ((window as unknown as { __realTime: boolean }).__realTime = true));
+  const me = (await match(guest)).me;
+  await page.evaluate(() => {
+    window.sfm.play.teleport(18.5, 10.5);
+    window.sfm.play.setCondition(200, 0);
+  });
+  for (const y of [9.5, 10.5, 11.5, 12.5]) await drive(guest, { secs: 4, to: [9.5, y], stop: true });
+  await expect.poll(async () => (await st(guest)).owned, { timeout: 5000 }).toEqual(expect.arrayContaining(['rifle', 'minigun', 'smg', 'double']));
+  await drive(guest, { secs: 3, to: [11.5, 11.5], stop: true });
+  const report: Record<string, unknown> = {};
+
+  /** The host dodges (its game held and stepped here) for `secs`, keeping a tally of the damage it takes. */
+  const hostDodges = (secs: number) =>
+    page.evaluate(async (secs) => {
+      const p = window.sfm.play;
+      p.holdTime(true);
+      const t0 = performance.now();
+      let last = t0;
+      let prev = p.state()!.health;
+      let taken = 0;
+      while (performance.now() - t0 < secs * 1000) {
+        await new Promise((r) => setTimeout(r, 16));
+        const now = performance.now();
+        const s = p.state()!;
+        if (s.dead) {
+          taken += prev;
+          p.simulate({}, 4);
+          p.respawn();
+          p.teleport(18.5, 10.5);
+          p.setCondition(200, 0);
+          prev = 200;
+          last = performance.now();
+          continue;
+        }
+        if (s.health < prev) taken += prev - s.health;
+        if (s.health < 120) p.setCondition(200, 0);
+        const want = Math.sin(((now - t0) / 1000) * 1.6) * 2 + 10.5;
+        p.face(180);
+        p.simulate({ strafe: want > s.y + 0.1 ? -1 : want < s.y - 0.1 ? 1 : 0 }, Math.min(0.05, (now - last) / 1000));
+        prev = p.state()!.health;
+        last = now;
+      }
+      p.holdTime(false);
+      return taken;
+    }, secs);
+  /** The guest shoots at the host as it sees it, with this weapon, for `secs`. */
+  const guestShoots = (w: string, secs: number) =>
+    guest.evaluate(
+      async ({ w, secs }) => {
+        const p = window.sfm.play;
+        p.holdTime(true);
+        const t0 = performance.now();
+        let last = t0;
+        let first = true;
+        while (performance.now() - t0 < secs * 1000) {
+          await new Promise((r) => setTimeout(r, 16));
+          const now = performance.now();
+          const s = p.state()!;
+          const h = p.match()!.fighters.find((f) => f.slot === 0)!;
+          p.face((Math.atan2(h.y - s.y, h.x - s.x) * 180) / Math.PI);
+          p.simulate({ fire: true, ...(first ? { weapon: w } : {}) } as never, Math.min(0.05, (now - last) / 1000));
+          first = false;
+          last = now;
+        }
+      },
+      { w, secs },
+    );
+  for (const lag of [0, 50, 150]) {
+    await setNet(guest, lag ? { lag, jitter: 40, loss: 0.05 } : { lag: 0, jitter: 0, loss: 0 });
+    const r: Record<string, unknown> = {};
+    if (lag) {
+      // A deathmatch death took its weapons: it takes them again (on this line).
+      for (const y of [9.5, 10.5, 11.5, 12.5]) await drive(guest, { secs: 4, to: [9.5, y], stop: true });
+      await expect.poll(async () => (await st(guest)).owned, { timeout: 5000 }).toEqual(expect.arrayContaining(['rifle', 'minigun', 'smg', 'double']));
+      await drive(guest, { secs: 3, to: [11.5, 11.5], stop: true });
+    }
+    for (const w of ['rifle', 'minigun', 'smg', 'double']) {
+      await page.waitForTimeout(500);
+      const s0 = await sentCounts(guest);
+      const [taken] = await Promise.all([hostDodges(6.5 + (2 * lag) / 1000), guestShoots(w, 6)]);
+      await page.waitForTimeout(800 + 2 * lag);
+      const s1 = await sentCounts(guest);
+      const sent = (s1[`hitSum:${w}`] ?? 0) - (s0[`hitSum:${w}`] ?? 0);
+      r[w] = { sent, taken, refusedPct: Math.round((1000 * (sent - Math.min(sent, taken))) / Math.max(1, sent)) / 10 };
+    }
+    // Dies, comes back at a start, takes the double-barrel beside it and fires at once at the host.
+    await guest.evaluate(() => window.sfm.play.damage(1000));
+    await drive(guest, { secs: 1.6 });
+    await guest.evaluate(() => window.sfm.play.respawn());
+    const back = await st(guest);
+    const tBack = Date.now();
+    await drive(guest, { secs: 3, to: [7.5, back.y], stop: true });
+    await expect.poll(async () => (await st(guest)).owned, { timeout: 5000 }).toContain('double');
+    const takeMs = Date.now() - tBack;
+    await page.evaluate((y) => {
+      window.sfm.play.teleport(10.5, y);
+      window.sfm.play.setCondition(200, 0);
+    }, back.y);
+    await page.waitForTimeout(300);
+    const s2 = await sentCounts(guest);
+    const hp0 = (await st(page)).health;
+    await drive(guest, { secs: 0.4, aim: [10.5, back.y], fire: true, weapon: 'double', shots: 1 });
+    await page.waitForTimeout(800 + 2 * lag);
+    const s3 = await sentCounts(guest);
+    r.backThenDouble = { takeMs, sent: (s3['hitSum:double'] ?? 0) - (s2['hitSum:double'] ?? 0), taken: hp0 - (await st(page)).health };
+    await drive(guest, { secs: 3, to: [11.5, 11.5], stop: true });
+    await page.evaluate(() => {
+      window.sfm.play.teleport(18.5, 10.5);
+      window.sfm.play.setCondition(200, 0);
+    });
+    report[`lag ${lag}`] = r;
+    console.log(`lag ${lag}: ${JSON.stringify(r)}`);
+    for (const w of ['rifle', 'minigun', 'smg', 'double']) {
+      const v = r[w] as { sent: number; refusedPct: number };
+      expect.soft(v.sent, `lag ${lag}: the ${w} hit the host`).toBeGreaterThan(20);
+      expect.soft(v.refusedPct, `lag ${lag}: % of the ${w}'s honest damage refused`).toBeLessThan(3);
+    }
+    const b = r.backThenDouble as { sent: number; taken: number };
+    expect.soft(b.taken, `lag ${lag}: the double-barrel right after coming back: damage taken of ${b.sent} sent`).toBeGreaterThanOrEqual(b.sent * 0.97);
+  }
+  console.log(JSON.stringify(report));
+  expect.soft(hostErrors).toEqual([]);
+  expect.soft(guestErrors).toEqual([]);
+  await ctx.close();
+});
+
+test('critic3 held-out 5: co-op on a 150 ms line: the host on its pause menu, coming back at once (respawn time 0), and the second map of a campaign', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(420_000);
+  const hostErrors = collectErrors(page);
+  await page.addInitScript(hostInit);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  const ids = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Campaign 3', 'empty');
+    const build = (second: boolean) => {
+      sfm.createRoom(4, 4, 18, 10, { roomHeight: 16 }); // inside x 5..20, y 5..12
+      sfm.placePlayerStart(6, 8, 0);
+      sfm.placeThing(6, 10, 'start_coop', { angle: 0 });
+      sfm.placeThing(19, 8, 'enemy_demon');
+      sfm.placeThing(20, 12, 'exit');
+      if (!second) {
+        sfm.placeThing(9, 8, 'weapon_double');
+        sfm.placeThing(7, 10, 'pickup_armor');
+        sfm.placeThing(9, 11, 'weapon_rocket');
+      } else sfm.placeThing(8, 10, 'weapon_rocket');
+    };
+    const m1 = sfm.getLevel()!.id;
+    build(false);
+    const m2 = sfm.addMap('empty', 'Second map');
+    sfm.switchMap(m2);
+    build(true);
+    sfm.switchMap(m1);
+    const ep = sfm.story.addEpisode('Episode', [m1, m2]);
+    sfm.story.addCampaign('Campaign', [ep]);
+    sfm.setGameSettings({
+      multiplayer: { enabled: true, internet: false, coop: { respawnTime: 0, keepWeapons: true } },
+      enemies: { demon: { health: 10000, damage: 0, speed: 0, aggression: 0 } },
+      // Shells and rockets to start with (and to come back with), so the double-barrel fires after a death too.
+      player: { startAmmo: { bullets: 50, shells: 20, rockets: 4, heavy: 0, grenades: 0, cells: 0, arrows: 0, bolts: 0 } },
+    });
+    return { m1, m2, errors: sfm.problems().filter((p) => p.severity === 'error') };
+  });
+  expect(ids.errors).toEqual([]);
+  await openMultiplayer(page, 'Hosty');
+  await page.getByTestId('mp-host-menu').click();
+  await page.getByTestId('mp-mode-coop').click();
+  await page.getByTestId('mp-campaign').click();
+  const { ctx, guest } = await connectGuest(page, browser, driverInit);
+  const guestErrors = collectErrors(guest);
+  await startOnline(page, guest);
+  const me = (await match(guest)).me;
+  await setNet(guest, { lag: 150, jitter: 40, loss: 0.05 });
+  await page.evaluate(() => window.sfm.play.teleport(5.5, 5.5));
+  const demonHp = (p: Page) => p.evaluate(() => window.sfm.play.state()!.enemies.reduce((s, e) => s + e.health, 0));
+  const report: Record<string, unknown> = {};
+  /** Fire `w` (switching to it at once) at the demon `n` times; what was sent and what the host took off. */
+  const volley = async (w: string, n: number) => {
+    await drive(guest, { secs: 0.4, aim: [19.5, 8.5] });
+    await page.waitForTimeout(700);
+    const hp0 = await demonHp(page);
+    const s0 = await sentCounts(guest);
+    for (let i = 0; i < n; i++) {
+      await drive(guest, { secs: 1, aim: [19.5, 8.5], fire: true, ...(i === 0 ? { weapon: w } : {}) });
+      await drive(guest, { secs: 0.6, aim: [19.5, 8.5] });
+    }
+    await page.waitForTimeout(2500);
+    const s1 = await sentCounts(guest);
+    return { sent: (s1[`hitSum:${w}`] ?? 0) - (s0[`hitSum:${w}`] ?? 0), rockets: (s1[`rocket:${w}`] ?? 0) - (s0[`rocket:${w}`] ?? 0), done: hp0 - (await demonHp(page)) };
+  };
+
+  // 1. The host opens its pause menu (online games run on); the guest takes the double-barrel and the launcher, and fires both.
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  report.hostPauseMenu = await page.getByTestId('play-resume').isVisible();
+  await drive(guest, { secs: 5, to: [9.5, 8.5], stop: true });
+  await drive(guest, { secs: 5, to: [9.5, 11.5], stop: true });
+  await expect.poll(async () => (await st(guest)).owned, { timeout: 5000 }).toEqual(expect.arrayContaining(['double', 'rocket']));
+  await drive(guest, { secs: 4, to: [12.5, 8.5], stop: true });
+  report.pausedDouble = await volley('double', 2);
+  report.pausedRocket = await volley('rocket', 2);
+  if (report.hostPauseMenu) await page.getByTestId('play-resume').click();
+  const pd = report.pausedDouble as { sent: number; done: number };
+  expect.soft(pd.sent, '1. the double-barrel hit (host on its pause menu)').toBeGreaterThan(0);
+  expect.soft(pd.done, `1. damage the host counted from the double-barrel, of ${pd.sent}`).toBeGreaterThanOrEqual(pd.sent * 0.97);
+  const pr = report.pausedRocket as { rockets: number; done: number };
+  expect.soft(pr.rockets, '1. rockets fired (host on its pause menu)').toBeGreaterThan(0);
+  expect.soft(pr.done, `1. rockets hurt (host on its pause menu), ${pr.rockets} fired`).toBeGreaterThan(30 * pr.rockets);
+
+  // 2. Respawn time 0: the guest dies in the middle of the room and is back at its start at once.
+  await drive(guest, { secs: 4, to: [15.5, 11.5], stop: true });
+  await page.waitForTimeout(800);
+  await guest.evaluate(() => window.sfm.play.damage(1000));
+  await guest.evaluate(() => ((window as unknown as { __track: unknown[] }).__track = []));
+  const [seen] = await Promise.all([hostTrack(page, me, 4), drive(guest, { secs: 4 })]);
+  const back = await st(guest);
+  const track = await guest.evaluate(() => (window as unknown as { __track: [number, number, number][] }).__track);
+  await guest.evaluate(() => ((window as unknown as { __track: unknown }).__track = null));
+  const late = seen.filter(([t]) => t > seen[0][0] + 1500);
+  const worst = Math.max(0, ...late.map(([, x, y]) => Math.hypot(x - back.x, y - back.y)));
+  report.respawn0 = { back: [+back.x.toFixed(1), +back.y.toFixed(1)], dead: back.dead, hostSamples: seen.length, worstOffAfter1500ms: +worst.toFixed(2), path: offPath(seen, track, 600) };
+  expect(back.dead, '2. the guest is back').toBe(false);
+  expect.soft(worst, '2. the host draws the guest where it came back (1.5 s on), cells off').toBeLessThan(0.6);
+  // At once: the armour beside the start, and a double-barrel shot.
+  const tA = Date.now();
+  await drive(guest, { secs: 3, to: [7.5, 10.5], stop: true });
+  await expect.poll(async () => (await st(guest)).armor, { timeout: 6000 }).toBeGreaterThan(0);
+  report.armourAfterBackMs = Date.now() - tA;
+  report.ownsAfterBack = (await st(guest)).owned;
+  report.backDouble = await volley('double', 1);
+  const bd = report.backDouble as { sent: number; done: number };
+  expect.soft(bd.sent, '2. the double-barrel fired right after coming back (weapons kept in co-op)').toBeGreaterThan(0);
+  expect.soft(bd.done, `2. the double-barrel right after coming back: damage counted of ${bd.sent}`).toBeGreaterThanOrEqual(bd.sent * 0.97);
+
+  // 3. The exit; the host goes on to the second map.
+  await drive(guest, { secs: 6, to: [20.5, 12.5], stop: true, run: true });
+  await expect.poll(async () => (await st(page)).finished, { timeout: 8000 }).toBe(true);
+  await expect(page.getByTestId('match-next')).toBeEnabled({ timeout: 10_000 });
+  await page.getByTestId('match-next').click();
+  await expect.poll(async () => (await page.evaluate(() => window.sfm.play.state()?.finished ?? true)) === false, { timeout: 30_000 }).toBe(true);
+  await expect.poll(async () => guest.evaluate(() => window.sfm.play.state()?.finished ?? true), { timeout: 30_000 }).toBe(false);
+  await page.waitForTimeout(2000);
+  await page.evaluate(() => window.sfm.play.teleport(5.5, 5.5));
+  const g2 = await st(guest);
+  report.secondMapGuestOwns = g2.owned;
+  // Whatever the guest carries in (its own game decides), it fires it at once; then the launcher on this map.
+  const carried = g2.owned.filter((w) => w !== 'knife');
+  const secondMap: Record<string, unknown> = {};
+  await drive(guest, { secs: 4, to: [12.5, 8.5], stop: true });
+  for (const w of carried) secondMap[w] = await volley(w, 1);
+  await drive(guest, { secs: 5, to: [8.5, 10.5], stop: true });
+  await expect.poll(async () => (await st(guest)).owned, { timeout: 5000 }).toContain('rocket');
+  await drive(guest, { secs: 4, to: [12.5, 8.5], stop: true });
+  secondMap['rocket (taken here)'] = await volley('rocket', 1);
+  report.secondMap = secondMap;
+  for (const [w, v] of Object.entries(secondMap)) {
+    const r = v as { sent: number; rockets: number; done: number };
+    if (r.rockets) expect.soft(r.done, `3. second map, ${w}: a rocket that hurts`).toBeGreaterThan(30);
+    else expect.soft(r.done, `3. second map, ${w}: damage counted of ${r.sent}`).toBeGreaterThanOrEqual(r.sent * 0.97);
+  }
+  console.log(JSON.stringify(report));
+  expect.soft(hostErrors).toEqual([]);
+  expect.soft(guestErrors).toEqual([]);
+  await ctx.close();
+});
+
+test('critic3 held-out 6: horde on a 150 ms line (jitter, 5% loss): an honest guest fights, dies, is revived at the end of the wave and fires straight away', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(360_000);
+  const hostErrors = collectErrors(page);
+  await page.addInitScript(hostInit);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Horde 3', 'empty');
+    sfm.createRoom(4, 4, 22, 14, { roomHeight: 16 }); // inside x 5..24, y 5..16
+    sfm.placePlayerStart(6, 10, 0);
+    // The host's way to end a wave: a lava pit in a corner, each enemy left put into it.
+    const pit: { x: number; y: number }[] = [];
+    for (let x = 21; x <= 24; x++) for (let y = 13; y <= 16; y++) pit.push({ x, y });
+    sfm.setHazard(pit, 'lava');
+    for (const [x, y] of [
+      [23, 6],
+      [23, 9],
+      [20, 7],
+    ])
+      sfm.placeThing(x, y, 'horde_spawn');
+    sfm.placeThing(8, 10, 'weapon_rifle');
+    sfm.setGameSettings({
+      multiplayer: { enabled: true, internet: false, horde: { waves: 20, firstWave: 30, breakTime: 3, bossEvery: 0, enemies: ['zombie'] } },
+      enemies: { zombie: { damage: 0 } },
+      hazards: { lava: 200 },
+      player: { startAmmo: { bullets: 300, shells: 0, rockets: 0, heavy: 0, grenades: 0, cells: 0, arrows: 0, bolts: 0 } },
+    });
+  });
+  await openMultiplayer(page, 'Hosty');
+  await page.getByTestId('mp-host-menu').click();
+  await page.getByTestId('mp-mode-horde').click();
+  const { ctx, guest } = await connectGuest(page, browser, driverInit);
+  const guestErrors = collectErrors(guest);
+  await startOnline(page, guest);
+  const me = (await match(guest)).me;
+  await page.evaluate(() => window.sfm.play.teleport(5.5, 5.5));
+  await drive(guest, { secs: 4, to: [8.5, 10.5], stop: true });
+  await expect.poll(async () => (await st(guest)).owned, { timeout: 5000 }).toContain('rifle');
+  await setNet(guest, { lag: 150, jitter: 40, loss: 0.05 });
+  const report: Record<string, unknown> = {};
+  /** Host: tally of health the enemies lose (a body: what it had left, or below 0 if the game keeps that), for `secs`. */
+  const tally = (secs: number) =>
+    page.evaluate(async (secs) => {
+      const p = window.sfm.play;
+      const hp = new Map<string, number>();
+      let lost = 0;
+      const t0 = performance.now();
+      while (performance.now() - t0 < secs * 1000) {
+        await new Promise((r) => requestAnimationFrame(r));
+        for (const e of p.state()!.enemies) {
+          const was = hp.get(e.id);
+          const now = e.mode === 'dead' ? Math.min(0, e.health) : e.health;
+          if (was !== undefined && now < was) lost += was - now;
+          hp.set(e.id, now);
+        }
+      }
+      return lost;
+    }, secs);
+  const fight = (secs: number) => drive(guest, { secs, fire: true, aim: 'enemy', strafe: 0.7, weapon: 'rifle' });
+  const hostTook = async () => page.evaluate(() => (window as unknown as { __got: Record<string, number> }).__got.hitSum ?? 0);
+
+  // 1. Fight for 15 s.
+  const a0 = await hostTook();
+  const s0 = await sentCounts(guest);
+  const [lost1] = await Promise.all([tally(16.5), fight(15)]);
+  const s1 = await sentCounts(guest);
+  const arrived1 = (await hostTook()) - a0;
+  report.fight = { sent: (s1.hitSum ?? 0) - (s0.hitSum ?? 0), arrived: arrived1, enemiesLost: lost1, notCountedPct: Math.round((1000 * (arrived1 - lost1)) / Math.max(1, arrived1)) / 10 };
+
+  // 2. The guest dies; the host ends the wave; the guest is revived and fires at once.
+  await guest.evaluate(() => window.sfm.play.damage(1000));
+  await drive(guest, { secs: 1 });
+  const waveBefore = (await match(page)).status!.wave;
+  // Every enemy of the wave (those still coming too) into the lava, until the wave is over.
+  for (let i = 0; i < 60 && (await match(page)).status!.wave === waveBefore && (await match(page)).status!.phase !== 'break'; i++) {
+    await page.evaluate(() => {
+      const p = window.sfm.play;
+      p.setCondition(200, 200);
+      for (const e of p.state()!.enemies) if (e.mode !== 'dead') p.moveEnemy(e.id, 22.5, 14.5);
+    });
+    await page.waitForTimeout(500);
+  }
+  const tRevive = Date.now();
+  // The guest's game runs (held and stepped by drive) until the host's revive comes.
+  for (let i = 0; i < 20 && (await st(guest)).dead; i++) await drive(guest, { secs: 0.5 });
+  const revivedAfter = Date.now() - tRevive;
+  expect((await st(guest)).dead, '2. the guest was revived').toBe(false);
+  const hostSeesAlive = Date.now();
+  await expect.poll(async () => (await match(page)).fighters.find((f) => f.slot === me)!.dead, { timeout: 5000 }).toBe(false);
+  const aliveOnHostMs = Date.now() - hostSeesAlive;
+  const a2 = await hostTook();
+  const s2 = await sentCounts(guest);
+  const [lost2] = await Promise.all([tally(13.5), fight(12)]);
+  const s3 = await sentCounts(guest);
+  const arrived2 = (await hostTook()) - a2;
+  report.afterRevive = {
+    waveBefore,
+    waveAfter: (await match(page)).status!.wave,
+    revivedAfter,
+    aliveOnHostMs,
+    sent: (s3.hitSum ?? 0) - (s2.hitSum ?? 0),
+    arrived: arrived2,
+    enemiesLost: lost2,
+    notCountedPct: Math.round((1000 * (arrived2 - lost2)) / Math.max(1, arrived2)) / 10,
+  };
+  const line = (await match(page)).status!.scores.find((l) => l.slot === me)!;
+  report.guestKills = line.kills;
+  console.log(JSON.stringify(report));
+  expect.soft((report.fight as { notCountedPct: number }).notCountedPct, '1. % of honest damage not counted (some is overkill on bodies)').toBeLessThan(10);
+  expect.soft((report.afterRevive as { sent: number }).sent, '2. the guest hit after its revive').toBeGreaterThan(50);
+  expect.soft((report.afterRevive as { notCountedPct: number }).notCountedPct, '2. after the revive: % not counted').toBeLessThan(10);
+  expect.soft(hostErrors).toEqual([]);
+  expect.soft(guestErrors).toEqual([]);
+  await ctx.close();
+});
+
+/**
+ * In the guest page: a second connection to the host made by hand (another player, as a changed copy of the game
+ * would join): answers the invite, says hello, says it has the game, and then sends what the test tells it.
+ */
+const rawJoin = async (invite: string): Promise<string> => {
+  type B = { pc: RTCPeerConnection; rel: RTCDataChannel; slot: number; started: boolean; got: number };
+  const w = window as unknown as GW & { __b: B };
+  const unb64 = (t: string) => {
+    const s = atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4));
+    return Uint8Array.from(s, (c) => c.charCodeAt(0));
+  };
+  const b64 = (bytes: Uint8Array) => {
+    let s = '';
+    for (const b of bytes) s += String.fromCharCode(b);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+  const m = invite.replace(/\s+/g, '').match(/^SFM1-I-([A-Za-z0-9_-]+)$/)!;
+  const packed = JSON.parse(new TextDecoder().decode(unb64(m[1]))) as { u: string; p: string; f: string; s: 'a' | 'c' | 'p'; c: [string, string, number][] };
+  const fp = [...unb64(packed.f)].map((b) => b.toString(16).padStart(2, '0').toUpperCase()).join(':');
+  const back = { a: 'actpass', c: 'active', p: 'passive' } as const;
+  const offer = [
+    'v=0',
+    `o=- ${Math.floor(Math.random() * 1e15)} 2 IN IP4 127.0.0.1`,
+    's=-',
+    't=0 0',
+    'a=group:BUNDLE 0',
+    'a=msid-semantic: WMS',
+    'm=application 9 UDP/DTLS/SCTP webrtc-datachannel',
+    'c=IN IP4 0.0.0.0',
+    ...packed.c.map(([, addr, port], i) => `a=candidate:${i + 1} 1 udp ${2122260223 - i} ${addr} ${port} typ host`),
+    'a=end-of-candidates',
+    `a=ice-ufrag:${packed.u}`,
+    `a=ice-pwd:${packed.p}`,
+    `a=fingerprint:sha-256 ${fp}`,
+    `a=setup:${back[packed.s] ?? 'actpass'}`,
+    'a=mid:0',
+    'a=sctp-port:5000',
+    'a=max-message-size:262144',
+  ].join('\r\n');
+  const pc = new RTCPeerConnection({ iceServers: [] });
+  const rel = w.__cdc.call(pc, 'sure', { negotiated: true, id: 0, ordered: true });
+  w.__cdc.call(pc, 'quick', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 });
+  await pc.setRemoteDescription({ type: 'offer', sdp: offer + '\r\n' });
+  await pc.setLocalDescription(await pc.createAnswer());
+  await new Promise<void>((done) => {
+    if (pc.iceGatheringState === 'complete') return done();
+    pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && done());
+    setTimeout(done, 2500);
+  });
+  const local = pc.localDescription!.sdp;
+  const line = (name: string) => local.match(new RegExp(`^a=${name}:(.*)$`, 'm'))?.[1]?.trim() ?? '';
+  const fpBytes = new Uint8Array(
+    line('fingerprint')
+      .split(' ')[1]
+      .split(':')
+      .map((h) => parseInt(h, 16)),
+  );
+  const setup = { actpass: 'a', active: 'c', passive: 'p' }[line('setup') || 'actpass'] ?? 'a';
+  const cands: [string, string, number][] = [];
+  for (const mm of local.matchAll(/^a=candidate:(.*)$/gm)) {
+    const ww = mm[1].trim().split(/\s+/);
+    if (ww[1] !== '1' || ww[2].toLowerCase() !== 'udp' || ww[7] !== 'host') continue;
+    if (!cands.some((x) => x[1] === ww[4] && x[2] === Number(ww[5]))) cands.push(['h', ww[4], Number(ww[5])]);
+  }
+  const reply = `SFM1-R-${b64(new TextEncoder().encode(JSON.stringify({ u: line('ice-ufrag'), p: line('ice-pwd'), f: b64(fpBytes), s: setup, c: cands.slice(0, 8) })))}`;
+  w.__b = { pc, rel, slot: -1, started: false, got: 0 };
+  rel.onopen = () => rel.send(JSON.stringify({ t: 'hello', name: 'Flooder', proto: 3, hash: 'not-the-same' }));
+  rel.onmessage = (e) => {
+    if (typeof e.data !== 'string') return;
+    const msg = JSON.parse(e.data);
+    w.__b.got++;
+    if (msg.t === 'welcome') {
+      w.__b.slot = msg.slot;
+      rel.send(JSON.stringify({ t: 'have' }));
+    }
+    if (msg.t === 'start') w.__b.started = true;
+  };
+  return reply;
+};
+
+test('critic3 held-out 7: (critic 2 held-out 2 with the second player on protocol 3) MP-29: while one guest floods held events, another guest still gets the item it walked to, and the host keeps drawing', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const hostErrors = collectErrors(page);
+  await page.addInitScript(hostInit);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  const ids = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Held per guest', 'empty');
+    sfm.createRoom(4, 4, 22, 14, { roomHeight: 32 }); // inside x 5..24, y 5..16
+    sfm.placePlayerStart(6, 10, 0);
+    sfm.placeThing(6, 12, 'start_coop', { angle: 0 });
+    sfm.placeThing(6, 8, 'start_coop', { angle: 0 });
+    sfm.setGameSettings({ multiplayer: { enabled: true, internet: false } });
+    return {
+      armorA: sfm.placeThing(23, 15, 'pickup_armor')!,
+      far: Array.from({ length: 6 }, (_, i) => sfm.placeThing(10 + i * 2, 5, 'pickup_health')!),
+    };
+  });
+  await openMultiplayer(page, 'Hosty');
+  await page.getByTestId('mp-host-menu').click();
+  await page.getByTestId('mp-mode-coop').click();
+  await page.getByTestId('mp-mission').click();
+  const { ctx, guest } = await connectGuest(page, browser);
+  const guestErrors = collectErrors(guest);
+  // A second player, joined by hand from the same page (two browser pages in all).
+  await page.getByTestId('mp-invite').click();
+  await expect.poll(() => page.getByTestId('mp-invite-code').inputValue(), { timeout: 15_000 }).toMatch(/^SFM1-I-/);
+  const invite2 = await page.getByTestId('mp-invite-code').inputValue();
+  const reply2 = await guest.evaluate(rawJoin, invite2);
+  await page.getByTestId('mp-reply-input').fill(reply2);
+  await page.getByTestId('mp-connect').click();
+  await expect.poll(() => guest.evaluate(() => (window as unknown as { __b: { slot: number } }).__b.slot), { timeout: 30_000 }).toBeGreaterThan(0);
+  await startOnline(page, guest);
+  await expect.poll(() => guest.evaluate(() => (window as unknown as { __b: { started: boolean } }).__b.started), { timeout: 15_000 }).toBe(true);
+  const slotB = await guest.evaluate(() => (window as unknown as { __b: { slot: number } }).__b.slot);
+  console.log(`players on the host: ${JSON.stringify((await match(page)).fighters.map((f) => [f.slot, f.name]))}; B is slot ${slotB}`);
+  expect((await match(page)).fighters.length).toBe(3);
+
+  // B floods "take" for far items (each one waits for B to get there: B never moves) and keeps it up.
+  const floodB = () =>
+    guest.evaluate((far) => {
+      const rel = (window as unknown as { __b: { rel: RTCDataChannel } }).__b.rel;
+      for (let i = 0; i < 2000; i++) rel.send(JSON.stringify({ t: 'ev', ev: { k: 'take', id: far[i % far.length] } }));
+    }, ids.far);
+  await floodB();
+  await page.waitForTimeout(300);
+  await gapReset(page);
+  // A (the real guest) goes 9 cells to the armour at once. (Protocol 3: the host's idea of a guest moves no faster than
+  // a run, so 17 cells, as critic 2 had it, take ~1.8 s to believe, longer than A's game waits before it asks again.)
+  // From 9 cells the host's idea of it needs ~0.8 s to get there, so A's "take" waits (held). If it were dropped
+  // instead, A's game asks again only 1.5 s later.
+  await guest.evaluate(() => window.sfm.play.teleport(14.5, 15.5));
+  for (let i = 0; i < 25; i++) {
+    await guest.evaluate(() => window.sfm.play.simulate({}, 0.1));
+    await page.waitForTimeout(100);
+  }
+  await floodB();
+  const t0 = Date.now();
+  await guest.evaluate(() => window.sfm.play.teleport(23.5, 15.5));
+  let got = false;
+  while (Date.now() - t0 < 6000 && !(got = (await st(guest)).armor > 0)) {
+    await floodB();
+    await page.waitForTimeout(50);
+  }
+  const took = Date.now() - t0;
+  const g = await gap(page);
+  const hostPk = (await st(page)).pickups.filter((p) => p.type === 'pickup_health' && p.taken).length;
+  console.log(
+    `A got the armour: ${got} after ${took} ms; host frame gap ${g} ms; far items B "took": ${hostPk}; A sent ${JSON.stringify(await guest.evaluate(() => (window as unknown as GW).__sent))}`,
+  );
+  expect(got, 'guest A: the armour it walked to, while guest B floods held events').toBe(true);
+  // Held, not dropped: a dropped "take" is asked again only 1.5 s later, so A would have sent two.
+  expect(await guest.evaluate(() => (window as unknown as GW).__sent.take ?? 0), 'guest A: "take" messages it needed').toBe(1);
+  expect(took, 'guest A: ms until the armour came').toBeLessThan(3000);
+  expect.soft(hostPk, 'far items given to B, who never moved').toBe(0);
+  expect.soft(g, 'host frame gap (ms) during the flood').toBeLessThan(200);
+  expect.soft(hostErrors).toEqual([]);
+  expect.soft(guestErrors).toEqual([]);
+  await ctx.close();
+});
+
+test('critic3 held-out 8: co-op on a 150 ms line: an honest guest who slips through a lever door just as the host closes it is believed on the far side', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const hostErrors = collectErrors(page);
+  await page.addInitScript(hostInit);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  const ids = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Closing door', 'empty');
+    sfm.createRoom(4, 4, 12, 10); // A: inside x 5..14, y 5..12
+    sfm.createRoom(15, 4, 12, 10); // B: inside x 16..25; the wall x 15 between
+    sfm.placeDoor(15, 8, { remote: true });
+    const lever = sfm.placeThing(8, 5, 'switch', { angle: 270 })!;
+    sfm.linkSwitch(lever, 15, 8);
+    sfm.placePlayerStart(6, 10, 0);
+    sfm.placeThing(6, 12, 'start_coop', { angle: 0 });
+    sfm.setGameSettings({ multiplayer: { enabled: true, internet: false } });
+    const armour = Array.from({ length: 6 }, (_, i) => sfm.placeThing(19 + (i % 3) * 2, 6 + Math.floor(i / 3) * 5, 'pickup_armor')!);
+    return { lever, armour, errors: sfm.problems().filter((p) => p.severity === 'error') };
+  });
+  expect(ids.errors).toEqual([]);
+  await openMultiplayer(page, 'Hosty');
+  await page.getByTestId('mp-host-menu').click();
+  await page.getByTestId('mp-mode-coop').click();
+  await page.getByTestId('mp-mission').click();
+  const { ctx, guest } = await connectGuest(page, browser, driverInit);
+  const guestErrors = collectErrors(guest);
+  await startOnline(page, guest);
+  const me = (await match(guest)).me;
+  await setNet(guest, { lag: 150, jitter: 40, loss: 0.05 });
+  const lever = (on: boolean) =>
+    page.evaluate((on) => {
+      const p = window.sfm.play;
+      p.teleport(8.5, 5.6);
+      p.face(270);
+      if (p.state()!.switches[0].on !== on) p.use(0.05);
+      return p.state()!.switches[0].on;
+    }, on);
+  const tries: Record<string, unknown>[] = [];
+  const spots = [
+    [19.5, 6.5],
+    [21.5, 6.5],
+    [23.5, 6.5],
+    [19.5, 11.5],
+    [21.5, 11.5],
+    [23.5, 11.5],
+  ];
+  // Each try: the door open, the guest walks from A through it into B and on to an armour; the host pulls the lever
+  // off when the guest (on its own screen) is `at` cells from the door's middle.
+  for (const [i, at] of [0.8, 0.7, 0.6, 0.5, 0.4, 0.2].entries()) {
+    expect(await lever(true)).toBe(true);
+    await guest.evaluate(() => window.sfm.play.setCondition(100, 0));
+    await page.waitForTimeout(1500);
+    await drive(guest, { secs: 6, to: [12.5, 8.5], stop: true, run: true });
+    await drive(guest, { secs: 0.5, aim: 0 });
+    await page.waitForTimeout(800);
+    const walk = drive(guest, { secs: 6, to: [spots[i][0], 8.5], stop: true });
+    let pulled = false;
+    for (let k = 0; k < 400 && !pulled; k++) {
+      const g = await st(guest);
+      if (g.x >= 15.5 - at) {
+        await lever(false);
+        pulled = true;
+      }
+    }
+    await walk;
+    const g = await st(guest);
+    const through = g.x > 16;
+    if (through) await drive(guest, { secs: 4, to: spots[i] as [number, number], stop: true });
+    await page.waitForTimeout(2500);
+    const f = (await match(page)).fighters.find((x) => x.slot === me)!;
+    const got = (await st(guest)).armor > 0;
+    const door = +(await page.evaluate(() => window.sfm.play.state()!.doors[0].open)).toFixed(2);
+    tries.push({ at, guestThrough: through, guestX: +g.x.toFixed(2), hostDrawsX: +f.x.toFixed(2), armour: got, doorOpenOnHost: door });
+    // Back to A for the next try (through the door, opened again).
+    if (through) {
+      expect(await lever(true)).toBe(true);
+      await page.waitForTimeout(1500);
+      await drive(guest, { secs: 8, to: [17.5, 8.5], stop: true, run: true });
+      await drive(guest, { secs: 6, to: [12.5, 8.5], stop: true, run: true });
+      await guest.evaluate(() => window.sfm.play.setCondition(100, 0));
+    }
+  }
+  console.log(JSON.stringify(tries));
+  for (const t of tries)
+    if (t.guestThrough) {
+      expect.soft(t.hostDrawsX as number, `lever pulled ${t.at} cells before the guest reached the door: the host draws it in B`).toBeGreaterThan(15.5);
+      expect.soft(t.armour, `lever pulled ${t.at} cells before: the guest got the armour it walked to in B`).toBe(true);
+    }
   expect.soft(hostErrors).toEqual([]);
   expect.soft(guestErrors).toEqual([]);
   await ctx.close();

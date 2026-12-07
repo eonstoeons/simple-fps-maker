@@ -459,6 +459,16 @@ export class EditorStore {
     this.set(behind && this.state.dialog !== behind ? { dialog: behind, dialogBehind: null } : { dialog: null, dialogBehind: null });
   }
 
+  /**
+   * Close window `d` when its work is done (after an await), only if it is still open: a window
+   * opened meanwhile (a drawing, a question) is never closed in its place.
+   */
+  closeDialogIf(d: DialogState | null): void {
+    if (!d) return;
+    if (this.state.dialog === d) this.closeDialog();
+    else if (this.state.dialogBehind === d) this.set({ dialogBehind: null });
+  }
+
   /** Run `then` once unsaved changes are saved or knowingly discarded. */
   guardUnsaved(then: () => void, action = 'continue'): void {
     if (!this.dirty) {
@@ -548,6 +558,8 @@ export class EditorStore {
     // keep their recovery copy, so the app offers them back when that project is opened again.
     if (this.dirty) void this.flushAutosave(true);
     else this.cancelAutosave();
+    // A request still waiting began from the version open until now: it ends here (see dropBatch).
+    if (this.batch && this.batch.outer.base?.id === project.id) this.dropBatch();
     this.storedAt = storedAt;
     // Pictures, sounds and frames of the projects open before are let go; this one's are kept.
     const keep = new Set(project.assets.map((a) => a.file ?? a.id));
@@ -1374,6 +1386,7 @@ export class EditorStore {
     const d = this.state.dialog?.kind === 'recover' ? this.state.dialog : null;
     const level = recovered.levels.find((l) => l.id === this.state.levelId) ?? recovered.levels[0];
     const floorId = getFloor(level, this.state.floorId ?? '') ? this.state.floorId : defaultFloorId(level);
+    if (this.batch && this.batch.outer.base?.id === recovered.id) this.dropBatch();
     this.set({
       project: recovered,
       past: [{ project: current, levelId: this.state.levelId!, floorId: this.state.floorId, label: 'Recover unsaved changes' }],
@@ -1400,7 +1413,8 @@ export class EditorStore {
     const d = this.state.dialog?.kind === 'recover' ? this.state.dialog : null;
     const p = this.state.project;
     if (p) await this.db?.clearAutosave(p.id, d?.key ? { key: d.key } : { tab: this.tabId }).catch(() => {});
-    this.closeDialog();
+    if (d) this.closeDialogIf(d);
+    else this.closeDialog();
     this.log('info', 'Discarded the recovery copy.');
     if (d?.next) this.openDialog(d.next);
   }
@@ -1493,18 +1507,21 @@ export class EditorStore {
   private async saveNow(opts: { force?: boolean }): Promise<boolean> {
     const { project } = this.state;
     if (!project) return false;
+    // The stored version these changes began from: only that one may be saved over (`force`: any).
+    const expect = opts.force ? null : this.storedAt;
     this.set({ saving: true });
     try {
       const db = await this.storage();
-      const stored = await db.summary(project.id);
-      if (!opts.force && stored && this.storedAt !== null && stored.updatedAt !== this.storedAt && this.state.project?.id === project.id) {
+      // Drawn first, so nothing comes between checking what storage has and writing (one transaction):
+      // of two tabs saving at the same moment, one saves and the other is asked.
+      const thumbnail = this.thumbnailer?.(project);
+      const saved = await db.saveChecked(project, expect, thumbnail, this.tabId);
+      if (!saved) {
         this.set({ saving: false });
-        this.askAboutOtherSave(project);
+        if (this.state.project?.id === project.id) this.askAboutOtherSave(project);
+        else this.log('warning', `"${project.name}" was not saved: it was saved in another tab or window meanwhile.`, true);
         return false;
       }
-      // Always later than what storage has, so another tab can tell this save from its own.
-      const saved: Project = { ...project, updatedAt: Math.max(Date.now(), (stored?.updatedAt ?? 0) + 1) };
-      await db.save(saved, this.thumbnailer?.(saved), this.tabId);
       this.tell({ kind: 'saved', id: saved.id });
       const swap = () => this.remapHistory((e) => (e.project === project ? { ...e, project: saved } : e));
       if (this.state.project?.id !== project.id) {
@@ -1785,8 +1802,9 @@ export class EditorStore {
       const big = data ? await pictureTooBig(data) : null;
       if (big) pkg.repairs.push(tooBigNote(a.name, big));
     }
+    let asked: DialogState | null = null; // the question asked below, if one was
     const finish = async (project: Project) => {
-      this.closeDialog();
+      this.closeDialogIf(asked);
       await db.putFiles(project.id, pkg.files);
       await db.save(project, this.thumbnailer?.(project));
       await this.refreshProjects();
@@ -1823,6 +1841,7 @@ export class EditorStore {
         void finish({ ...pkg.project, updatedAt: Math.max(Date.now(), existing.updatedAt + 1) });
       },
     });
+    asked = this.state.dialog;
     return null;
   }
 
@@ -2218,6 +2237,24 @@ export class EditorStore {
     // Its one undo step comes last: Ctrl+Z takes back what it did and keeps the owner's work.
     this.set({ past: [...past, step(theirs)].slice(-HISTORY_LIMIT), future: [] });
     return theirs;
+  }
+
+  /**
+   * The open project was replaced by another version of it (opened again, the other tab's copy, a
+   * backup, an import, recovered changes) while a batch waits: the batch ends here. Its later
+   * success or failure changes nothing, as the version it began from is gone (it must never come
+   * back, or be saved over the version now open), and anything more it does gets undo steps of its own.
+   */
+  private dropBatch(): void {
+    const b = this.batch;
+    if (!b) return;
+    this.batch = null;
+    b.finished = true;
+    b.closed = true;
+    this.announce(
+      'warning',
+      `"${b.label}" was still working when this project was replaced by another version of it. What it changed before is not in this version; anything more it does gets undo steps of its own.`,
+    );
   }
 
   /**
@@ -3034,13 +3071,12 @@ export class EditorStore {
       this.log('warning', `The new signing key is not saved yet: ${why} Save the project (Ctrl+S) to keep it.`, true);
     };
     try {
-      const stored = await db.summary(saved.id);
-      if (stored && base !== null && stored.updatedAt !== base) {
+      // Checked and written at once, as a save is (see saveNow).
+      const out = await db.saveChecked(saved, base, this.thumbnailer?.(saved), this.tabId);
+      if (!out) {
         keepUnsaved('this project was saved in another tab or window meanwhile, and saving here asks which version to keep.');
         return;
       }
-      const out: Project = { ...saved, updatedAt: Math.max(Date.now(), (stored?.updatedAt ?? 0) + 1) };
-      await db.save(out, this.thumbnailer?.(out), this.tabId);
       this.tell({ kind: 'saved', id: out.id });
       if (this.state.project?.id === out.id) {
         this.storedAt = out.updatedAt;

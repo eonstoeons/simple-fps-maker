@@ -474,9 +474,16 @@ async function captionAndDialogue(page: Page): Promise<void> {
   }, ids);
   await expect(page.getByTestId('cutscene-caption')).toBeVisible();
   await expect(page.getByTestId('dialogue')).toBeVisible();
+  // Measured together, once the line is typed out (the box grows as it types).
+  await expect(page.getByTestId('dialogue-text')).toHaveAttribute('data-full', 'yes', { timeout: 20_000 });
   await page.waitForTimeout(600); // the boxes slide in
-  const cap = (await page.getByTestId('cutscene-caption').boundingBox())!;
-  const box = (await page.getByTestId('dialogue').boundingBox())!;
+  const { cap, box } = await page.evaluate(() => {
+    const rect = (id: string) => {
+      const r = document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    };
+    return { cap: rect('cutscene-caption'), box: rect('dialogue') };
+  });
   const apart = cap.y + cap.height <= box.y || box.y + box.height <= cap.y || cap.x + cap.width <= box.x || box.x + box.width <= cap.x;
   expect(apart).toBe(true);
   // Both on screen.

@@ -1290,7 +1290,7 @@
     "file": "mutant_abomination.png",
     "cols": 8,
     "tiles": 1,
-    "size": 1.7,
+    "size": 1.85,
     "height": 0.95,
     "frames": [
      "idle_r0",
@@ -2039,6 +2039,607 @@
    },
    "boss": false,
    "notes": "A pale, hairless body grown in a tank and let out too soon: a lopsided swollen skull, one big eye and one small, a code on its brow, ports in its chest and a torn feeding tube. Twitchy and quick."
+  },
+  "mutant_stitched": {
+   "name": "Stitched monster",
+   "group": "mutants",
+   "family": "Experiments",
+   "tags": [
+    "stitched",
+    "patchwork",
+    "experiment",
+    "big",
+    "brute"
+   ],
+   "packs": [
+    "horror",
+    "gothic",
+    "scifi"
+   ],
+   "sheet": {
+    "file": "mutant_stitched.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.25,
+    "height": 0.97,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.36,
+    "height": 7.8,
+    "stride": 0.36,
+    "painChance": 0.15,
+    "keepAway": 3,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.36
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.15,
+      "cooldown": 1.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 240,
+    "damage": 26,
+    "speed": 1.5,
+    "aggression": 70,
+    "sight": 14
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "mutant",
+    "pitch": 0.75
+   },
+   "boss": false,
+   "notes": "A big body sewn together from several: patches of other skin held with black stitches, one arm thicker than the other, leather straps, and a riveted steel plate on its skull. Slow, strong, hard to stop."
+  },
+  "mutant_bioweapon": {
+   "name": "Biological weapon",
+   "group": "mutants",
+   "family": "Experiments",
+   "tags": [
+    "bioweapon",
+    "experiment",
+    "gas mask",
+    "toxic",
+    "canisters",
+    "explodes"
+   ],
+   "packs": [
+    "horror",
+    "scifi",
+    "military"
+   ],
+   "sheet": {
+    "file": "mutant_bioweapon.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.79,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.3,
+    "stride": 0.3,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.96,
+      "cooldown": 0.6
+     }
+    ],
+    "burst": {
+     "damage": 2.0,
+     "radius": 2.0
+    }
+   },
+   "stats": {
+    "health": 80,
+    "damage": 14,
+    "speed": 1.6,
+    "aggression": 85,
+    "sight": 14
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "mutant",
+    "pitch": 0.9
+   },
+   "boss": false,
+   "notes": "A test subject turned into a weapon: a black rubber gas mask with glowing lenses, a numbered steel collar, and two canisters of glowing yellow-green brew on its back piped into its chest, its veins lit the same colour. Claws, and bursts into a toxic cloud when it dies."
+  },
+  "mutant_crawler": {
+   "name": "Crawling mutant",
+   "group": "mutants",
+   "family": "Mutated humans",
+   "tags": [
+    "mutant",
+    "crawler",
+    "legless",
+    "crawling",
+    "tumours",
+    "three arms"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "scifi"
+   ],
+   "sheet": {
+    "file": "mutant_crawler.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.7,
+    "height": 0.32,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r1"
+   },
+   "def": {
+    "radius": 0.32,
+    "height": 2.8,
+    "stride": 0.32,
+    "painChance": 0.35,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.98,
+      "cooldown": 0.7
+     }
+    ]
+   },
+   "stats": {
+    "health": 60,
+    "damage": 14,
+    "speed": 1.3,
+    "aggression": 75,
+    "sight": 12
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "mutant",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "A legless mutant dragging itself along on long, overgrown arms: a swollen back with tumours and bone spurs, glowing green sores, a lumpy head and a small third arm growing from its ribs. Low to the ground and easy to miss."
+  },
+  "mutant_hybrid": {
+   "name": "Experimental hybrid",
+   "group": "mutants",
+   "family": "Lab horrors",
+   "tags": [
+    "mutant",
+    "hybrid",
+    "experiment",
+    "crab",
+    "pincer",
+    "shell",
+    "lab"
+   ],
+   "packs": [
+    "horror",
+    "scifi"
+   ],
+   "sheet": {
+    "file": "mutant_hybrid.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.25,
+    "height": 0.95,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.32,
+    "height": 7.6,
+    "stride": 0.38,
+    "painChance": 0.25,
+    "keepAway": 3,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.21,
+      "cooldown": 1.2
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.28
+       },
+       {
+        "frame": "attack4",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.01,
+      "cooldown": 0.7
+     }
+    ]
+   },
+   "stats": {
+    "health": 150,
+    "damage": 24,
+    "speed": 1.8,
+    "aggression": 75,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "mutant",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "A test subject spliced with a crab: red shell grown over its back, its left shoulder and half its face, spines down its spine, one eye pushed up on a stalk, and its whole left forearm turned into a great pincer. Still in a torn lab gown and a steel collar with a tag. Crushes with the pincer and rakes with its good hand."
   }
  }
 }

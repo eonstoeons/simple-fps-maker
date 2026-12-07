@@ -19,8 +19,8 @@
     "file": "pteranodon.png",
     "cols": 8,
     "tiles": 2,
-    "size": 3.16,
-    "height": 0.365,
+    "size": 3.06,
+    "height": 0.431,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -96,7 +96,7 @@
    },
    "def": {
     "radius": 0.6,
-    "height": 9.2,
+    "height": 10.6,
     "stride": 0.75,
     "painChance": 0.3,
     "keepAway": 0,
@@ -163,7 +163,7 @@
     "cols": 8,
     "tiles": 2,
     "size": 5.17,
-    "height": 0.366,
+    "height": 0.417,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -239,7 +239,7 @@
    },
    "def": {
     "radius": 0.9,
-    "height": 15.1,
+    "height": 17.2,
     "stride": 0.675,
     "painChance": 0.3,
     "keepAway": 0,
@@ -305,8 +305,8 @@
     "file": "dimorphodon.png",
     "cols": 8,
     "tiles": 1,
-    "size": 0.7,
-    "height": 0.348,
+    "size": 0.67,
+    "height": 0.417,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -382,7 +382,7 @@
    },
    "def": {
     "radius": 0.2,
-    "height": 1.9,
+    "height": 2.2,
     "stride": 0.825,
     "painChance": 0.3,
     "keepAway": 0,
@@ -449,8 +449,8 @@
     "file": "rhamphorhynchus.png",
     "cols": 8,
     "tiles": 1,
-    "size": 0.6,
-    "height": 0.34,
+    "size": 0.58,
+    "height": 0.416,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -526,7 +526,7 @@
    },
    "def": {
     "radius": 0.18,
-    "height": 1.6,
+    "height": 1.9,
     "stride": 0.825,
     "painChance": 0.3,
     "keepAway": 0,
@@ -591,8 +591,8 @@
     "file": "pterodactylus.png",
     "cols": 8,
     "tiles": 1,
-    "size": 0.49,
-    "height": 0.338,
+    "size": 0.47,
+    "height": 0.428,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -668,7 +668,7 @@
    },
    "def": {
     "radius": 0.16,
-    "height": 1.3,
+    "height": 1.6,
     "stride": 0.9,
     "painChance": 0.3,
     "keepAway": 0,
@@ -715,6 +715,996 @@
    },
    "boss": false,
    "notes": "A crow-sized flier with a slender toothy beak and a small soft crest; wheels about in flocks."
+  },
+  "mosasaurus": {
+   "name": "Mosasaurus",
+   "group": "dinosaurs",
+   "family": "Marine reptiles",
+   "tags": [
+    "mosasaur",
+    "marine reptile",
+    "swimmer",
+    "predator",
+    "cretaceous",
+    "giant"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "mosasaurus.png",
+    "cols": 8,
+    "tiles": 3,
+    "size": 6.54,
+    "height": 0.172,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 1.3,
+    "height": 9.0,
+    "stride": 0.9,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.15,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.04,
+      "cooldown": 1.0
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 1400,
+    "damage": 50,
+    "speed": 4.5,
+    "aggression": 80,
+    "sight": 30
+   },
+   "temper": "hostile",
+   "moves": "swim",
+   "voice": {
+    "preset": "marine-reptile",
+    "pitch": 0.6
+   },
+   "boss": false,
+   "notes": "A giant sea lizard with a shark-like tail fin, paddle flippers and jaws lined with teeth; hunts at the surface."
+  },
+  "plesiosaurus": {
+   "name": "Plesiosaurus",
+   "group": "dinosaurs",
+   "family": "Marine reptiles",
+   "tags": [
+    "plesiosaur",
+    "marine reptile",
+    "swimmer",
+    "long neck",
+    "jurassic"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "plesiosaurus.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 1.72,
+    "height": 0.276,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.6,
+    "height": 3.8,
+    "stride": 0.8,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.15,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.34,
+      "cooldown": 1.0
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 120,
+    "damage": 14,
+    "speed": 4.0,
+    "aggression": 50,
+    "sight": 20
+   },
+   "temper": "defensive",
+   "moves": "swim",
+   "voice": {
+    "preset": "marine-reptile",
+    "pitch": 1.2
+   },
+   "boss": false,
+   "notes": "A broad body with four long flippers, a long neck and a small head full of needle teeth; snaps at fish, and at you if crowded."
+  },
+  "elasmosaurus": {
+   "name": "Elasmosaurus",
+   "group": "dinosaurs",
+   "family": "Marine reptiles",
+   "tags": [
+    "plesiosaur",
+    "marine reptile",
+    "swimmer",
+    "long neck",
+    "cretaceous",
+    "giant"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "elasmosaurus.png",
+    "cols": 8,
+    "tiles": 3,
+    "size": 5.56,
+    "height": 0.197,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 1.0,
+    "height": 8.8,
+    "stride": 0.7,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.15,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.74,
+      "cooldown": 1.0
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 500,
+    "damage": 22,
+    "speed": 3.5,
+    "aggression": 45,
+    "sight": 26
+   },
+   "temper": "defensive",
+   "moves": "swim",
+   "voice": {
+    "preset": "marine-reptile",
+    "pitch": 0.9
+   },
+   "boss": false,
+   "notes": "A plesiosaur with an enormous neck, longer than its body and tail together; a small head snaps from far away."
+  },
+  "liopleurodon": {
+   "name": "Liopleurodon",
+   "group": "dinosaurs",
+   "family": "Marine reptiles",
+   "tags": [
+    "pliosaur",
+    "marine reptile",
+    "swimmer",
+    "predator",
+    "jurassic"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "liopleurodon.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 3.15,
+    "height": 0.278,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 1.0,
+    "height": 7.0,
+    "stride": 0.84,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.15,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.74,
+      "cooldown": 1.0
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 700,
+    "damage": 40,
+    "speed": 4.2,
+    "aggression": 80,
+    "sight": 26
+   },
+   "temper": "hostile",
+   "moves": "swim",
+   "voice": {
+    "preset": "marine-reptile",
+    "pitch": 0.75
+   },
+   "boss": false,
+   "notes": "A short-necked pliosaur with a huge toothy head and four powerful flippers; an ambush hunter."
+  },
+  "kronosaurus": {
+   "name": "Kronosaurus",
+   "group": "dinosaurs",
+   "family": "Marine reptiles",
+   "tags": [
+    "pliosaur",
+    "marine reptile",
+    "swimmer",
+    "predator",
+    "cretaceous",
+    "giant"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "kronosaurus.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 4.75,
+    "height": 0.3,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 1.3,
+    "height": 11.4,
+    "stride": 0.8,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.15,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.04,
+      "cooldown": 1.0
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 1200,
+    "damage": 50,
+    "speed": 4.0,
+    "aggression": 85,
+    "sight": 28
+   },
+   "temper": "hostile",
+   "moves": "swim",
+   "voice": {
+    "preset": "marine-reptile",
+    "pitch": 0.55
+   },
+   "boss": false,
+   "notes": "A giant pliosaur, its head over two metres long; the top predator of its sea."
+  },
+  "ichthyosaurus": {
+   "name": "Ichthyosaurus",
+   "group": "dinosaurs",
+   "family": "Marine reptiles",
+   "tags": [
+    "ichthyosaur",
+    "marine reptile",
+    "swimmer",
+    "jurassic"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "ichthyosaurus.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.12,
+    "height": 0.315,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.35,
+    "height": 2.8,
+    "stride": 1.2,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.15,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.09,
+      "cooldown": 1.0
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 60,
+    "damage": 10,
+    "speed": 6.0,
+    "aggression": 40,
+    "sight": 22
+   },
+   "temper": "defensive",
+   "moves": "swim",
+   "voice": {
+    "preset": "marine-reptile",
+    "pitch": 1.4
+   },
+   "boss": false,
+   "notes": "A dolphin-shaped reptile with huge eyes, a long thin snout, a back fin and a crescent tail; fast."
+  },
+  "dunkleosteus": {
+   "name": "Dunkleosteus",
+   "group": "dinosaurs",
+   "family": "Prehistoric fish",
+   "tags": [
+    "placoderm",
+    "armoured fish",
+    "fish",
+    "swimmer",
+    "predator",
+    "devonian"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "dunkleosteus.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.45,
+    "height": 0.371,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.9,
+    "height": 7.3,
+    "stride": 0.7,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.15,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.64,
+      "cooldown": 1.0
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 600,
+    "damage": 45,
+    "speed": 3.5,
+    "aggression": 85,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "swim",
+   "voice": {
+    "preset": "fish",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "An armoured fish with a head of bone plates and self-sharpening blades for teeth; bites through anything."
   }
  }
 }

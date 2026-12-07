@@ -965,6 +965,70 @@ test.describe('crowds and props', () => {
     expect(errors).toEqual([]);
   });
 
+  test('forty enemies queued at one-cell gaps wait their turn, rather than shuffle to and fro', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = collectErrors(page);
+    await page.goto('/');
+    await expect(page.getByTestId('home')).toBeVisible();
+    await page.evaluate(async () => {
+      const sfm = window.sfm;
+      await sfm.newProject('Maze', 'empty');
+      sfm.createRoom(1, 1, 36, 22);
+      // Walls across the room at x 10, 16 and 22, each with a one-cell gap.
+      const walls: { x: number; y: number }[] = [];
+      for (const [x, gap] of [
+        [10, 5],
+        [16, 16],
+        [22, 9],
+      ] as const)
+        for (let y = 2; y <= 21; y++) if (y !== gap) walls.push({ x, y });
+      sfm.paint(walls, 'wall');
+      sfm.placePlayerStart(4, 11, 0);
+      const kinds: Placeable[] = ['enemy_zombie', 'enemy_soldier', 'enemy_demon', 'enemy_hound'];
+      let n = 0;
+      for (let y = 3; y <= 20 && n < 40; y += 2) for (let x = 24; x <= 34 && n < 40; x += 2) if (sfm.placeThing(x, y, kinds[n % kinds.length])) n++;
+    });
+    expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+    const r = await page.evaluate(() => {
+      const p = window.sfm.play;
+      p.holdTime(true);
+      p.wakeAll();
+      // How often each turns back on itself (two moves of 0.1 s in opposite directions) in 10 s, once the queues have formed;
+      // not at the player, where they fight.
+      const seen = new Map<string, { x: number; y: number; vx: number; vy: number; turns: number; at: string }>();
+      for (let t = 0; t < 20; t += 0.1) {
+        p.setCondition(100000);
+        const s = p.simulate({}, 0.1);
+        for (const e of s.enemies) {
+          const l = seen.get(e.id) ?? { x: e.x, y: e.y, vx: 0, vy: 0, turns: 0, at: '' };
+          seen.set(e.id, l);
+          const vx = e.x - l.x;
+          const vy = e.y - l.y;
+          const moving = Math.hypot(vx, vy) > 0.02;
+          if (t >= 10 && moving && Math.hypot(l.vx, l.vy) > 0.02 && vx * l.vx + vy * l.vy < 0 && Math.hypot(e.x - s.x, e.y - s.y) > 2.5) {
+            l.turns++;
+            l.at = `a ${e.type} at ${e.x.toFixed(1)}, ${e.y.toFixed(1)}`;
+          }
+          if (moving) {
+            l.vx = vx;
+            l.vy = vy;
+          }
+          l.x = e.x;
+          l.y = e.y;
+        }
+      }
+      return [...seen.values()].map((l) => ({ turns: l.turns, at: l.at })).sort((a, b) => b.turns - a.turns);
+    });
+    expect(
+      r[0].turns,
+      `the most any one turned back on itself in 10 s (${r[0].at}; the next: ${r
+        .slice(1, 4)
+        .map((q) => q.turns)
+        .join(', ')})`,
+    ).toBeLessThanOrEqual(5);
+    expect(errors).toEqual([]);
+  });
+
   for (const crowd of ['eight Warlords', 'forty of all kinds'] as const)
     test(`${crowd} round the player: none comes closer than it walks up alone (none ends up inside the player)`, async ({ page }) => {
       test.setTimeout(120_000);

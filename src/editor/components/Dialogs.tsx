@@ -24,6 +24,7 @@ import { ExportDialog } from './ExportDialog';
 import { ImportPartsDialog } from './ImportPartsDialog';
 import { MusicDialog } from './MusicDialog';
 import { CommandPalette } from './CommandPalette';
+import { ReplaceTextureDialog, RestyleRoomsDialog } from './SurfaceTools';
 
 export function Modal({
   title,
@@ -154,6 +155,10 @@ function OneDialog({ d }: { d: DialogState }) {
       return <MusicDialog />;
     case 'resize-map':
       return <ResizeDialog />;
+    case 'replace-texture':
+      return <ReplaceTextureDialog part={d.part} from={d.from} to={d.to} />;
+    case 'restyle-rooms':
+      return <RestyleRoomsDialog />;
     case 'confirm':
       return (
         <Modal

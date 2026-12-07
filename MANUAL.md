@@ -208,7 +208,7 @@ Dropping a floor or ceiling texture on the map paints just the room under the po
 
 ![The Objects tab](docs/manual/images/objects.jpg)
 
-- **Enemies:** Soldier, Zombie, Demon, Skitter, the **Warlord** (a boss), and four more: the **Stalker** (keeps its distance and fires energy bolts), the **Heavy gunner** (fires bursts), the **Hellhound** (fast; bites and pounces) and the **Bloater** (slow; bursts when it dies and hurts everything close, other enemies too). They face the player start when placed; turn them in the Properties panel.
+- **Enemies:** Soldier, Zombie, Demon, Skitter, the **Warlord** (a boss), and four more: the **Stalker** (keeps its distance and fires energy bolts), the **Heavy gunner** (fires bursts), the **Hellhound** (fast; bites and pounces) and the **Bloater** (slow; bursts when it dies and hurts everything close, other enemies too). They face the player start when placed; turn them in the Properties panel. The Warlord is 13 steps tall, so give it a room at least 14 steps high (a standard wall is 8) or open to the sky; the map check tells you about any creature too tall for its room.
 - **Weapons**, in three groups:
   - *Guns and close combat:* Knife, Fire axe, Pistol, Magnum revolver, Shotgun, Double-barrel shotgun, Assault rifle, Submachine gun, Minigun, Rocket launcher, Grenade launcher (grenades bounce and go off after two seconds, or at once when they hit an enemy), Sniper rifle and Plasma rifle.
   - *Bows:* Shortbow, Longbow, Recurve, Compound, Hunting, Fantasy and Improvised bow.

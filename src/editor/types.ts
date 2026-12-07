@@ -169,6 +169,10 @@ export type DialogState =
   /** The music window: the built-in tunes, making your own, variations (see MusicDialog). */
   | { kind: 'music' }
   | { kind: 'resize-map' }
+  /** Swap one texture for another on a surface of this map or every map (SurfaceTools.tsx). */
+  | { kind: 'replace-texture'; part?: 'floor' | 'ceiling' | 'wall'; from?: string; to?: string }
+  /** Give the selected rooms a room style's floor, ceiling and walls. */
+  | { kind: 'restyle-rooms' }
   | {
       kind: 'confirm';
       title: string;

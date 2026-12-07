@@ -10,6 +10,7 @@ import { ROOM_PRESETS } from '../../project/presets';
 import { PLACEABLE } from '../../project/things';
 import type { ThingType } from '../../project/types';
 import { matchesSearch, searchScore } from '../search';
+import { commands } from '../commands';
 import { store } from '../store';
 import { TOOLS } from '../tools';
 import type { SidebarTab } from '../types';
@@ -124,6 +125,24 @@ export function allCommands(): Command[] {
       run: then(() => store.updateSettings({ basics: !store.getState().settings.basics })),
     },
     { name: 'Editor settings', group: 'Help', tags: ['recovery', 'autosave', 'preferences'], run: () => store.openDialog({ kind: 'settings' }) },
+    {
+      name: 'Replace a texture everywhere…',
+      group: 'Map',
+      tags: ['swap', 'change all', 'texture', 'floor', 'ceiling', 'wall', 'every map', 'find and replace'],
+      run: () => store.openDialog({ kind: 'replace-texture' }),
+    },
+    {
+      name: 'Restyle the selected rooms…',
+      group: 'Map',
+      tags: ['room style', 'look', 'theme', 'floor', 'ceiling', 'walls', 'furniture', 'apply'],
+      run: () => store.openDialog({ kind: 'restyle-rooms' }),
+    },
+    {
+      name: "Reset the selected rooms' textures",
+      group: 'Map',
+      tags: ['default', 'reset', 'floor', 'ceiling', 'walls', 'plain'],
+      run: then(() => commands.resetRoomTextures()),
+    },
   ];
   for (const [tab, name, tags] of GAME_TABS)
     out.push({ name: `Game settings: ${name}`, group: 'Game', tags, run: () => store.openDialog({ kind: 'game-settings', tab }) });

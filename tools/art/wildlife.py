@@ -4195,6 +4195,7 @@ CHECKED = {
     'ant_swarm': 1, 'termite_swarm': 1, 'slug': 1, 'caterpillar': 1, 'crow': 2, 'raven': 2, 'eagle': 2, 'vulture': 2, 'pigeon': 2, 'penguin': 2, 'hawk':
     1, 'falcon': 1, 'kestrel': 1, 'condor': 1, 'owl': 1, 'magpie': 1, 'parrot': 1, 'macaw': 1, 'cockatoo': 1, 'toucan': 1, 'pheasant': 1, 'woodpecker': 1,
     'seagull': 1, 'albatross': 1, 'swan': 1, 'heron': 1, 'crane': 1, 'stork': 1, 'flamingo': 1, 'pelican': 1, 'peacock': 1, 'ostrich': 1, 'emu': 1,
+    'snail': 1, 'songbird': 1, 'dove': 1, 'quail': 1, 'kingfisher': 1,
 }
 for _sid, _p in CHECKED.items():
     SPECIES[_sid]['checked'] = _p

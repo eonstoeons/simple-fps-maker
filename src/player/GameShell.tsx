@@ -502,7 +502,8 @@ function TitleScreen({
         return;
       }
       if (onControl(e)) return;
-      if (e.code === 'Enter' && !options) {
+      // Not for a held Enter (repeating) from the screen before.
+      if (e.code === 'Enter' && !options && !e.repeat) {
         e.preventDefault();
         onStart(episode);
       }
@@ -622,7 +623,8 @@ function EpisodeCard({
   useEffect(() => {
     const key = (ev: KeyboardEvent) => {
       if (onControl(ev)) return;
-      if (ev.code === 'Enter' || ev.code === 'Space') {
+      // Not for a held Enter (repeating) from the map before.
+      if ((ev.code === 'Enter' || ev.code === 'Space') && !ev.repeat) {
         ev.preventDefault();
         go.current();
       }

@@ -56,7 +56,17 @@ import {
   updateThing,
   type FillLayer,
 } from '../project/ops';
-import { getTexture } from '../assets/builtin';
+import { getTexture, textureExists } from '../assets/builtin';
+import {
+  replaceTextures,
+  restyleRooms,
+  selectionCells,
+  SURFACE_DEFAULTS,
+  type RestyleResult,
+  type RoomCells,
+  type RoomLook,
+  type Surface,
+} from '../project/surfaces';
 import { editFloor as editFloorOf, findPlayerStart, setMapPlayerStart } from '../project/maps';
 import { newDocument } from '../project/story';
 import { createPresetRoom, getRoomPreset } from '../project/presets';
@@ -64,6 +74,46 @@ import { replaceLevel, store } from './store';
 
 const s = () => store.getState();
 const texName = (id: string) => (id === SKY ? 'Open Sky' : (getTexture(id)?.name ?? id));
+/** A texture's name, the project's own ones too. */
+const surfaceName = (id: string) => s().project?.assets.find((a) => a.id === id)?.name ?? texName(id);
+const roomsWord = (n: number, start = false) => (n === 1 ? `${start ? 'The' : 'the'} selected room` : `${start ? 'The' : 'the'} ${n} selected rooms`);
+
+/**
+ * The selected cells as rooms: each patch of selected open floor that joins up is one room (with
+ * the walls round it), so a room style's furniture goes in each. Selected walls away from them
+ * are one more "room" of walls only.
+ */
+export function roomsInSelection(floor: Floor, cells: readonly number[]): RoomCells[] {
+  const all = selectionCells(floor, cells);
+  if (!all) return [];
+  const left = new Set(all.area);
+  const rooms: RoomCells[] = [];
+  for (const start of all.area) {
+    if (!left.delete(start)) continue;
+    const part: number[] = [];
+    const todo = [start];
+    while (todo.length) {
+      const i = todo.pop()!;
+      part.push(i);
+      const x = i % floor.width;
+      const y = Math.floor(i / floor.width);
+      for (const [nx, ny] of [
+        [x + 1, y],
+        [x - 1, y],
+        [x, y + 1],
+        [x, y - 1],
+      ]) {
+        const j = ny * floor.width + nx;
+        if (nx >= 0 && ny >= 0 && nx < floor.width && ny < floor.height && left.delete(j)) todo.push(j);
+      }
+    }
+    rooms.push(selectionCells(floor, part)!);
+  }
+  const near = new Set(rooms.flatMap((r) => r.walls));
+  const rest = all.walls.filter((i) => !near.has(i));
+  if (rest.length) rooms.push(selectionCells(floor, rest)!);
+  return rooms;
+}
 
 export function roomOptions() {
   const { brush, options } = s();
@@ -406,11 +456,111 @@ export const commands = {
     store.setBrush({ floor: c.floor, ceiling: c.ceiling, ...(c.door ? { door: c.door.texture } : {}) });
     store.log('info', `Picked floor ${texName(c.floor)} and ceiling ${texName(c.ceiling)}.`, true);
   },
-  selectRoom(pos: CellPos): void {
+  /** Select the room at pos; `add`: add it to what is selected (Shift+double-click). */
+  selectRoom(pos: CellPos, add = false): void {
     const level = store.floor;
     if (!level) return;
     const cells = roomRegion(level, pos);
-    store.setSelection({ cells });
+    const had = store.getState().selection.cells;
+    store.setSelection({ cells: add ? [...new Set([...had, ...cells])] : cells });
+  },
+
+  // --- the look of the selected rooms (one undo step each; window.sfm has the same through api/automation.ts)
+  /**
+   * Give the selected rooms a look: their open floor, and the walls selected or round it (see
+   * restyleRooms). `furnish`: a room style whose furniture goes in too. Returns what changed, or
+   * null (and says why) when nothing is selected.
+   */
+  restyleSelectedRooms(label: string, look: RoomLook, furnish?: string): (RestyleResult & { rooms: number }) | null {
+    const floor = store.floor;
+    const rooms = floor ? roomsInSelection(floor, s().selection.cells) : [];
+    if (!floor || !rooms.length) {
+      store.log('info', 'Select a room first: double-click it with the Select tool (V). Shift+double-click adds more rooms.', true);
+      return null;
+    }
+    const r = restyleRooms(floor, rooms, look, furnish);
+    store.editFloor(label, () => r.floor);
+    return { ...r, rooms: rooms.filter((x) => x.area.length).length };
+  },
+  /** Paint a picked texture on the selected rooms' floors, ceilings or walls. */
+  applyTextureToRooms(slot: 'wall' | 'floor' | 'ceiling', id: string): boolean {
+    if (id === OPEN) {
+      store.log('info', 'A hole in the floor is drawn cell by cell with the Floor tool, not over whole rooms.', true);
+      return false;
+    }
+    const r = commands.restyleSelectedRooms(`${slot === 'wall' ? 'Walls' : slot === 'floor' ? 'Floor' : 'Ceiling'}: ${surfaceName(id)}`, { [slot]: id });
+    if (!r) return false;
+    const n = slot === 'wall' ? r.walls : r.cells;
+    store.log('info', n ? `${surfaceName(id)} is on ${roomsWord(r.rooms)} now.` : `The selected rooms already have ${surfaceName(id)}.`, true);
+    return n > 0;
+  },
+  /** Give the selected rooms a room style's floor, ceiling and walls (`parts`), and its furniture only when asked. */
+  applyRoomStyleToRooms(styleId: string, parts: readonly ('floor' | 'ceiling' | 'wall')[], furniture: boolean): boolean {
+    const p = getRoomPreset(styleId);
+    if (!p) return false;
+    const look: RoomLook = {};
+    for (const part of parts) look[part] = p[part];
+    const r = commands.restyleSelectedRooms(`Room style: ${p.name.toLowerCase()}`, look, furniture ? p.id : undefined);
+    if (!r) return false;
+    const changed = r.cells + r.walls + r.furniture;
+    store.log(
+      'info',
+      changed
+        ? `${roomsWord(r.rooms, true)} ${r.rooms === 1 ? 'has' : 'have'} the ${p.name.toLowerCase()} look now${r.furniture ? `, with ${r.furniture} piece${r.furniture === 1 ? '' : 's'} of furniture` : ''}.`
+        : `The selected rooms already have the ${p.name.toLowerCase()} look.`,
+      true,
+    );
+    return changed > 0;
+  },
+  /** Put the selected rooms' floor, ceiling and walls back to the textures a new room gets. Light, doors and objects stay. */
+  resetRoomTextures(): boolean {
+    const look: RoomLook = { floor: SURFACE_DEFAULTS.floor, ceiling: SURFACE_DEFAULTS.ceiling, wall: SURFACE_DEFAULTS.wall };
+    const r = commands.restyleSelectedRooms('Reset room textures', look);
+    if (!r) return false;
+    store.log(
+      'info',
+      r.cells + r.walls
+        ? `${roomsWord(r.rooms, true)} ${r.rooms === 1 ? 'has' : 'have'} the default textures again.`
+        : 'The selected rooms already have the default textures.',
+      true,
+    );
+    return r.cells + r.walls > 0;
+  },
+  /**
+   * Replace a texture wherever it is used on some surfaces (see replaceTextures), on this map or
+   * on every map. One undo step. Returns how many places changed, on how many maps.
+   */
+  replaceTextureEverywhere(from: string, to: string, surfaces: readonly Surface[], allMaps: boolean): { replaced: number; maps: number } {
+    const project = s().project;
+    const level = store.level;
+    if (!project || !level || from === to) return { replaced: 0, maps: 0 };
+    let replaced = 0;
+    let maps = 0;
+    const next = {
+      ...project,
+      levels: project.levels.map((l) => {
+        if (!allMaps && l.id !== level.id) return l;
+        let n = 0;
+        const floors = l.floors.map((f) => {
+          const r = replaceTextures(f, from, to, textureExists, { surfaces });
+          for (const x of surfaces) n += r.counts[x];
+          return r.floor;
+        });
+        if (!n) return l;
+        replaced += n;
+        maps++;
+        return { ...l, floors };
+      }),
+    };
+    if (replaced) store.edit(`Replace ${surfaceName(from)}`, () => next, level.id);
+    store.log(
+      'info',
+      replaced
+        ? `${surfaceName(to)} is in place of ${surfaceName(from)} in ${replaced} place${replaced === 1 ? '' : 's'}${allMaps ? ` on ${maps} map${maps === 1 ? '' : 's'}` : ''}.`
+        : `${surfaceName(from)} is not used there.`,
+      true,
+    );
+    return { replaced, maps };
   },
 
   // --- selection edits

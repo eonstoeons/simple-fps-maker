@@ -3009,6 +3009,366 @@
    },
    "boss": false,
    "notes": "A flat six-sided gunmetal hover platform with hazard-striped edges, a sensor dome with three red lights, four glowing lift jets, a twin gun underneath and a rocket pod on each side. Floats slowly, sprays bullets and fires pairs of rockets."
+  },
+  "robot_factory": {
+   "name": "Factory robot",
+   "group": "robots",
+   "family": "Industrial robots",
+   "tags": [
+    "robot",
+    "factory",
+    "industrial",
+    "welder",
+    "clamp",
+    "machine"
+   ],
+   "packs": [
+    "scifi",
+    "urban"
+   ],
+   "sheet": {
+    "file": "robot_factory.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.4,
+    "height": 0.98,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.38,
+    "height": 7.6,
+    "stride": 0.4,
+    "painChance": 0.15,
+    "keepAway": 4,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.17,
+      "cooldown": 1.2
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.35
+       },
+       {
+        "frame": "attack4",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.12,
+      "cooldown": 1.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 220,
+    "damage": 20,
+    "speed": 1.6,
+    "aggression": 70,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "robot",
+    "pitch": 0.9
+   },
+   "boss": false,
+   "notes": "An assembly-line robot gone wrong: white and orange plates with hazard stripes and a barcode, a camera-cluster head with an orange beacon, a welding torch for a right forearm and a clamp for a left hand. Welds whatever it reaches, or grabs and crushes. Blows up when destroyed."
+  },
+  "robot_hunter": {
+   "name": "Cybernetic hunter",
+   "group": "robots",
+   "family": "Hunter machines",
+   "tags": [
+    "robot",
+    "hunter",
+    "cybernetic",
+    "blades",
+    "fast",
+    "killer"
+   ],
+   "packs": [
+    "scifi"
+   ],
+   "sheet": {
+    "file": "robot_hunter.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.2,
+    "height": 0.8,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.4,
+    "stride": 0.5,
+    "painChance": 0.3,
+    "keepAway": 3,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.22
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.04,
+      "cooldown": 0.7
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.42,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.6,
+      "maxRange": 4.2,
+      "cooldown": 2.2
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.45
+       },
+       {
+        "frame": "attack4",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.2
+       }
+      ],
+      "minRange": 3.0,
+      "maxRange": 100,
+      "cooldown": 3.2,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 150,
+    "damage": 18,
+    "speed": 3.8,
+    "aggression": 90,
+    "sight": 26
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "android",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "A lean graphite hunting machine that runs hunched like an animal: a wedge-shaped head with three green sensors, swept shoulder fins, long blades along both forearms and a bolt emitter on its shoulder. Leaps in to slash; shoots when you keep your distance."
   }
  }
 }

@@ -131,6 +131,9 @@ export function useTouchLayout(bundle: GameBundle, test: boolean): TouchLayout {
   return (test || t.playerCanChange) && p.layout ? p.layout : (t.layout ?? defaultTouchLayout());
 }
 
+/** After a graphics card reset, how long to wait for the browser to give the picture back before saying it did not. */
+const GPU_GIVE_UP_MS = 10_000;
+
 /** A game kept over a page reload (after the graphics card failed), for that map's next game: F9 loads it. */
 const KEPT_SAVE = 'sfm.play.keptSave';
 const TYPED_ARRAYS: Record<string, { from(a: ArrayLike<number>): unknown }> = {
@@ -432,18 +435,26 @@ export function Session(props: SessionProps) {
     ro.observe(canvas);
     // The graphics card was reset: the game waits and the renderer makes the picture again. Say so if that takes a moment.
     let resetTimer: ReturnType<typeof setTimeout> | undefined;
+    let giveUpTimer: ReturnType<typeof setTimeout> | undefined;
+    const gpuFailed = () => {
+      setGpuReset('failed');
+      // The mouse is let go, for the buttons that say what to do.
+      if (document.pointerLockElement) document.exitPointerLock();
+    };
     const onGpuLost = () => {
       clearTimeout(resetTimer);
+      clearTimeout(giveUpTimer);
       resetTimer = setTimeout(() => setGpuReset('restoring'), 400);
+      // The browser may never give the picture back: then say so, with what to do.
+      giveUpTimer = setTimeout(gpuFailed, GPU_GIVE_UP_MS);
     };
     const onGpuBack = () => {
       clearTimeout(resetTimer);
+      clearTimeout(giveUpTimer);
       // The renderer makes the picture again in its own handler, after this one: then see whether it could.
       setTimeout(() => {
-        const failed = !!game?.renderer.failed;
-        setGpuReset(failed ? 'failed' : null);
-        // The mouse is let go, for the buttons that say what to do.
-        if (failed && document.pointerLockElement) document.exitPointerLock();
+        if (game?.renderer.failed) gpuFailed();
+        else setGpuReset(null);
       }, 0);
     };
     canvas.addEventListener('webglcontextlost', onGpuLost);
@@ -621,6 +632,7 @@ export function Session(props: SessionProps) {
       canvas.removeEventListener('webglcontextlost', onGpuLost);
       canvas.removeEventListener('webglcontextrestored', onGpuBack);
       clearTimeout(resetTimer);
+      clearTimeout(giveUpTimer);
       setGpuReset(null);
       if (game) matchRef.current?.detach?.(game);
       game?.stop();
@@ -714,7 +726,8 @@ export function Session(props: SessionProps) {
       if (g?.finished) {
         if (e.code === 'Enter') {
           e.preventDefault();
-          doneRef.current.goNext();
+          // Once a press, not again for each repeat of a held Enter.
+          if (!e.repeat) doneRef.current.goNext();
         }
         if (e.code === 'F9') {
           e.preventDefault();
@@ -730,6 +743,8 @@ export function Session(props: SessionProps) {
       }
       if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'KeyP') {
         e.preventDefault();
+        // A held key (repeating) is not pressed again: no pause, resume, pause… while Enter is held into a new map.
+        if (e.repeat) return;
         if (g?.dead && e.code === 'Enter' && !matchRef.current) doneRef.current.restart();
         // Not while a story screen, document or artifact is open (it takes its own keys): the menu would open out of sight
         // behind it, and the game be paused when it closes.

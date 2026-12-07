@@ -5971,6 +5971,36 @@ body.sfm-player {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
   color: var(--text);
 }
+/* Floors and Ceilings: condition and kind filters, and the buttons for whole rooms (SurfaceTools.tsx). */
+.lib-kinds {
+  margin: -4px 0 8px;
+}
+.lib-kinds .lib-packs {
+  align-items: center;
+  margin-top: 4px;
+}
+.lib-kind-label {
+  font: 600 11px var(--ui);
+  color: var(--text-3, var(--text-2));
+  margin-right: 2px;
+}
+.tex-room-actions,
+.prop-row-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.prop-row-buttons {
+  margin: 6px 0 0;
+}
+.replace-from,
+.restyle-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
 .lib-recent-row {
   display: flex;
   flex-wrap: wrap;

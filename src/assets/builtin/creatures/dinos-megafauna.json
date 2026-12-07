@@ -139,6 +139,2029 @@
    },
    "boss": false,
    "notes": "A flightless bird taller than a man, with a huge hooked beak; runs you down and strikes."
+  },
+  "woolly_mammoth": {
+   "name": "Woolly mammoth",
+   "group": "dinosaurs",
+   "family": "Ice Age mammals",
+   "tags": [
+    "mammoth",
+    "elephant",
+    "tusks",
+    "woolly",
+    "ice age",
+    "herbivore",
+    "giant"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "woolly_mammoth.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.77,
+    "height": 0.515,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 1.1,
+    "height": 11.4,
+    "stride": 0.183,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.35
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.94,
+      "cooldown": 1.4
+     }
+    ]
+   },
+   "stats": {
+    "health": 2200,
+    "damage": 45,
+    "speed": 2.6,
+    "aggression": 50,
+    "sight": 24
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "elephant",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "A shaggy elephant with long curling tusks and a high domed head; trumpets and charges if threatened."
+  },
+  "mastodon": {
+   "name": "Mastodon",
+   "group": "dinosaurs",
+   "family": "Ice Age mammals",
+   "tags": [
+    "mastodon",
+    "elephant",
+    "tusks",
+    "ice age",
+    "herbivore",
+    "giant"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "mastodon.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.53,
+    "height": 0.494,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 1.05,
+    "height": 10.0,
+    "stride": 0.16,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.35
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.89,
+      "cooldown": 1.4
+     }
+    ]
+   },
+   "stats": {
+    "health": 2000,
+    "damage": 42,
+    "speed": 2.8,
+    "aggression": 50,
+    "sight": 24
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "elephant",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "A long, low elephant of the forests with straighter tusks and a reddish coat."
+  },
+  "woolly_rhino": {
+   "name": "Woolly rhinoceros",
+   "group": "dinosaurs",
+   "family": "Ice Age mammals",
+   "tags": [
+    "rhinoceros",
+    "horned",
+    "woolly",
+    "ice age",
+    "herbivore"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "woolly_rhino.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 1.76,
+    "height": 0.455,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.8,
+    "height": 6.4,
+    "stride": 0.123,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.54,
+      "cooldown": 1.2
+     }
+    ]
+   },
+   "stats": {
+    "health": 800,
+    "damage": 36,
+    "speed": 3.6,
+    "aggression": 55,
+    "sight": 18
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "rhino",
+    "pitch": 0.85
+   },
+   "boss": false,
+   "notes": "A shaggy rhino with a great flattened front horn; grazes, and charges anything that gets too close."
+  },
+  "smilodon": {
+   "name": "Smilodon",
+   "group": "dinosaurs",
+   "family": "Ice Age mammals",
+   "tags": [
+    "sabre-toothed cat",
+    "cat",
+    "predator",
+    "ice age"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "smilodon.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.05,
+    "height": 0.605,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.45,
+    "height": 5.1,
+    "stride": 0.114,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.99,
+      "cooldown": 0.8
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.4,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.2,
+      "maxRange": 3.4,
+      "cooldown": 1.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 200,
+    "damage": 32,
+    "speed": 5.2,
+    "aggression": 85,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "big-cat",
+    "pitch": 0.85
+   },
+   "boss": false,
+   "notes": "A heavy, short-tailed cat with dagger-like sabre teeth; ambushes and pounces."
+  },
+  "dire_wolf": {
+   "name": "Dire wolf",
+   "group": "dinosaurs",
+   "family": "Ice Age mammals",
+   "tags": [
+    "wolf",
+    "canine",
+    "predator",
+    "pack",
+    "ice age"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "dire_wolf.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.02,
+    "height": 0.584,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.35,
+    "height": 4.8,
+    "stride": 0.097,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.89,
+      "cooldown": 0.8
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.4,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.2,
+      "maxRange": 3.4,
+      "cooldown": 1.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 70,
+    "damage": 14,
+    "speed": 6.0,
+    "aggression": 85,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "wolf",
+    "pitch": 0.85
+   },
+   "boss": false,
+   "notes": "A big, heavy-jawed wolf; hunts in packs and leaps at its prey."
+  },
+  "cave_hyena": {
+   "name": "Cave hyena",
+   "group": "dinosaurs",
+   "family": "Ice Age mammals",
+   "tags": [
+    "hyena",
+    "spotted",
+    "predator",
+    "scavenger",
+    "ice age"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "cave_hyena.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.87,
+    "height": 0.639,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.35,
+    "height": 4.5,
+    "stride": 0.094,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.89,
+      "cooldown": 0.8
+     }
+    ]
+   },
+   "stats": {
+    "health": 80,
+    "damage": 16,
+    "speed": 5.5,
+    "aggression": 75,
+    "sight": 20
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "hyena",
+    "pitch": 0.85
+   },
+   "boss": false,
+   "notes": "A big spotted hyena with a sloping back; bone-crushing jaws, hunts in clans."
+  },
+  "cave_bear": {
+   "name": "Cave bear",
+   "group": "dinosaurs",
+   "family": "Ice Age mammals",
+   "tags": [
+    "bear",
+    "ice age",
+    "cave"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "cave_bear.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.26,
+    "height": 0.637,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.75,
+    "height": 6.4,
+    "stride": 0.123,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.39,
+      "cooldown": 1.1
+     }
+    ]
+   },
+   "stats": {
+    "health": 500,
+    "damage": 34,
+    "speed": 3.8,
+    "aggression": 65,
+    "sight": 20
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "bear",
+    "pitch": 0.75
+   },
+   "boss": false,
+   "notes": "A huge bear with a steep domed forehead; mostly eats plants, but rears up and mauls when cornered."
+  },
+  "short_faced_bear": {
+   "name": "Short-faced bear",
+   "group": "dinosaurs",
+   "family": "Ice Age mammals",
+   "tags": [
+    "bear",
+    "giant",
+    "predator",
+    "ice age"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "short_faced_bear.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.58,
+    "height": 0.676,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.9,
+    "height": 8.6,
+    "stride": 0.159,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.54,
+      "cooldown": 1.1
+     }
+    ]
+   },
+   "stats": {
+    "health": 700,
+    "damage": 42,
+    "speed": 5.0,
+    "aggression": 85,
+    "sight": 26
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "bear",
+    "pitch": 0.6
+   },
+   "boss": false,
+   "notes": "A towering, long-legged bear with a short broad muzzle; on its hind legs it stands over three metres tall."
+  },
+  "ground_sloth": {
+   "name": "Giant ground sloth",
+   "group": "dinosaurs",
+   "family": "Ice Age mammals",
+   "tags": [
+    "ground sloth",
+    "megatherium",
+    "giant",
+    "claws",
+    "ice age",
+    "herbivore"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "ground_sloth.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.3,
+    "height": 0.49,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 1.0,
+    "height": 9.0,
+    "stride": 0.154,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.64,
+      "cooldown": 1.1
+     }
+    ]
+   },
+   "stats": {
+    "health": 1000,
+    "damage": 42,
+    "speed": 2.0,
+    "aggression": 40,
+    "sight": 18
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "bear",
+    "pitch": 0.55
+   },
+   "boss": false,
+   "notes": "An elephant-sized sloth that walks on its knuckles; rears up on its tail to strip trees or to slash with huge claws."
+  },
+  "glyptodon": {
+   "name": "Glyptodon",
+   "group": "dinosaurs",
+   "family": "Ice Age mammals",
+   "tags": [
+    "glyptodont",
+    "armadillo",
+    "armoured",
+    "shell",
+    "ice age",
+    "herbivore"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "glyptodon.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 1.61,
+    "height": 0.428,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.9,
+    "height": 5.5,
+    "stride": 0.076,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.35
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.35
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.04,
+      "cooldown": 1.3
+     }
+    ]
+   },
+   "stats": {
+    "health": 700,
+    "damage": 28,
+    "speed": 1.6,
+    "aggression": 35,
+    "sight": 14
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "pig",
+    "pitch": 0.6
+   },
+   "boss": false,
+   "notes": "A giant armadillo the size of a small car, under a dome of bony armour; swings its ringed tail."
+  },
+  "doedicurus": {
+   "name": "Doedicurus",
+   "group": "dinosaurs",
+   "family": "Ice Age mammals",
+   "tags": [
+    "glyptodont",
+    "armoured",
+    "shell",
+    "tail club",
+    "ice age",
+    "herbivore"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "doedicurus.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.01,
+    "height": 0.415,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 1.0,
+    "height": 6.7,
+    "stride": 0.092,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.35
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.35
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.14,
+      "cooldown": 1.3
+     }
+    ]
+   },
+   "stats": {
+    "health": 900,
+    "damage": 38,
+    "speed": 1.5,
+    "aggression": 40,
+    "sight": 14
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "pig",
+    "pitch": 0.5
+   },
+   "boss": false,
+   "notes": "The biggest glyptodont: a domed shell and a tail ending in a spiked bony mace."
+  },
+  "andrewsarchus": {
+   "name": "Andrewsarchus",
+   "group": "dinosaurs",
+   "family": "Prehistoric mammals",
+   "tags": [
+    "andrewsarchus",
+    "hoofed",
+    "predator",
+    "eocene",
+    "huge skull"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "andrewsarchus.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 1.62,
+    "height": 0.462,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.8,
+    "height": 6.0,
+    "stride": 0.118,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.34,
+      "cooldown": 0.8
+     }
+    ]
+   },
+   "stats": {
+    "health": 450,
+    "damage": 40,
+    "speed": 4.5,
+    "aggression": 85,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "pig",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "A hoofed hunter with a skull nearly a metre long; bone-crushing bite."
+  },
+  "paraceratherium": {
+   "name": "Paraceratherium",
+   "group": "dinosaurs",
+   "family": "Prehistoric mammals",
+   "tags": [
+    "hornless rhino",
+    "giant",
+    "herbivore",
+    "oligocene"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "paraceratherium.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 3.04,
+    "height": 0.628,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 1.5,
+    "height": 15.3,
+    "stride": 0.23,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.18,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.4
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.14,
+      "cooldown": 1.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 3000,
+    "damage": 55,
+    "speed": 2.2,
+    "aggression": 30,
+    "sight": 28
+   },
+   "temper": "passive",
+   "moves": "walk",
+   "voice": {
+    "preset": "rhino",
+    "pitch": 0.45
+   },
+   "boss": false,
+   "notes": "The biggest land mammal ever: a hornless rhino five metres tall at the shoulder that browses tree tops."
   }
  }
 }

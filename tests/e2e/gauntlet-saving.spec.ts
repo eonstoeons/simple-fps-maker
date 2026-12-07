@@ -52,6 +52,40 @@ async function home(page: Page): Promise<void> {
   await expect(page.getByTestId('home')).toBeVisible();
 }
 
+/** Slow storage: every transaction takes `ms` (two seconds) to finish. */
+async function slowStorage(page: Page, ms = 2000): Promise<void> {
+  await page.evaluate((ms) => {
+    const was = Object.getOwnPropertyDescriptor(IDBTransaction.prototype, 'oncomplete')!;
+    Object.defineProperty(IDBTransaction.prototype, 'oncomplete', {
+      configurable: true,
+      get() {
+        return was.get!.call(this);
+      },
+      set(fn: ((ev: Event) => void) | null) {
+        was.set!.call(this, fn && ((ev: Event) => setTimeout(() => fn.call(this, ev), ms)));
+      },
+    });
+  }, ms);
+}
+
+/** The AI's room at (2, 2) and the other one's at (20, 2). */
+const twoRooms = (page: Page) => page.evaluate(() => ({ ai: window.sfm.getCell(2, 2)?.kind, other: window.sfm.getCell(20, 2)?.kind }));
+
+/** Start an AI request that draws a room at (2, 2), then waits until `finish(ok)` is called in the page. */
+async function waitingRequest(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const w = window as unknown as { finish: (ok: boolean) => void };
+    void window.sfm
+      .batch('AI: request', async () => {
+        window.sfm.createRoom(2, 2, 6, 6);
+        const ok = await new Promise<boolean>((r) => (w.finish = r));
+        if (!ok) throw new Error('the AI got something wrong');
+      })
+      .catch(() => {});
+  });
+}
+const finishRequest = (page: Page, ok: boolean) => page.evaluate((ok) => (window as unknown as { finish: (ok: boolean) => void }).finish(ok), ok);
+
 test.describe('saving and opening', () => {
   test.beforeEach(async ({ page }) => home(page));
 
@@ -151,6 +185,24 @@ test.describe('saving and opening', () => {
     await page.getByTestId('lib-import').click();
     await (await chooser).setFiles([{ name: 'Wide.png', mimeType: 'image/png', buffer: pngOf(8193, 1) }]);
     await expect(page.getByTestId('notice-dialog')).toContainText('"Wide.png" is 8193 × 1 pixels. Pictures can be up to 8192 pixels across');
+  });
+
+  test('a JPEG over 8192 pixels with stray bytes before its frame header is refused with its size', async ({ page }) => {
+    await page.evaluate(async () => {
+      await window.sfm.newProject('Big JPEG', 'empty');
+    });
+    const jpeg = Buffer.from([
+      ...[0xff, 0xd8],
+      ...[0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00],
+      ...[0x00, 0x00], // stray bytes
+      ...[0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x10, 0x20, 0x01, 0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01],
+      ...[0xff, 0xd9],
+    ]);
+    await openTab(page, 'library');
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByTestId('lib-import').click();
+    await (await chooser).setFiles([{ name: 'Wide.jpg', mimeType: 'image/jpeg', buffer: jpeg }]);
+    await expect(page.getByTestId('notice-dialog')).toContainText('"Wide.jpg" is 8193 × 16 pixels. Pictures can be up to 8192 pixels across');
   });
 
   test('the Animation studio gives the size of a picture too big, for a sheet and for a layer in a studio file', async ({ page }) => {
@@ -359,6 +411,204 @@ test('a script making or opening a project while browser storage is still openin
   expect(opened).toBe('Early');
 });
 
+test.describe('the open project replaced by another version while an AI request waits', () => {
+  for (const ending of ['fails', 'succeeds'] as const)
+    test(`"Open the other copy (drop mine)", then the request ${ending}: the other tab's room stays, and Ctrl+Z and Ctrl+S never bring back the dropped copy`, async ({
+      page,
+      context,
+    }) => {
+      await home(page);
+      const id = await page.evaluate(async () => {
+        await window.sfm.newProject('Other copy', 'empty');
+        return window.sfm.getProject()!.id;
+      });
+      const other = await context.newPage();
+      await home(other);
+      await other.evaluate((id) => window.sfm.openProject(id), id);
+      await waitingRequest(page);
+      expect(
+        await other.evaluate(async () => {
+          window.sfm.createRoom(20, 2, 6, 6);
+          return window.sfm.save();
+        }),
+      ).toBe(true);
+      await other.close();
+      await page.bringToFront();
+      await page.keyboard.press('Control+s');
+      await page.getByRole('button', { name: 'Open the other copy (drop mine)' }).click();
+      await expect.poll(() => twoRooms(page)).toEqual({ ai: 'empty', other: 'wall' });
+      await finishRequest(page, ending === 'succeeds');
+      await page.waitForTimeout(300);
+      const seen = [await twoRooms(page)];
+      await page.keyboard.press('Control+z');
+      seen.push(await twoRooms(page));
+      await page.keyboard.press('Control+s');
+      await page.waitForTimeout(500);
+      const asked = await page.getByText('Saved somewhere else meanwhile').isVisible();
+      const stored = await page.evaluate(async (id) => {
+        await window.sfm.newProject('Look', 'empty');
+        await window.sfm.openProject(id);
+        return { ai: window.sfm.getCell(2, 2)?.kind, other: window.sfm.getCell(20, 2)?.kind };
+      }, id);
+      const room = { ai: 'empty', other: 'wall' };
+      expect({ seen, asked, stored }).toEqual({ seen: [room, room], asked: false, stored: room });
+    });
+
+  test('a backup imported with Replace while it waits (the project closed without saving first): the import stays', async ({ page }) => {
+    await home(page);
+    const backup = await page.evaluate(async () => {
+      const sfm = window.sfm;
+      await sfm.newProject('Import over', 'empty');
+      sfm.createRoom(20, 2, 6, 6);
+      const f = await sfm.backupFile();
+      sfm.undo(); // back to the saved version, without that room
+      return f.base64;
+    });
+    await waitingRequest(page);
+    await page.locator('[data-tip="Open another project"]').click();
+    await page.getByRole('button', { name: "Don't Save" }).click();
+    await expect(page.getByTestId('home')).toBeVisible();
+    await page
+      .getByTestId('import-input')
+      .setInputFiles({ name: 'Import over.sfm', mimeType: 'application/octet-stream', buffer: Buffer.from(backup, 'base64') });
+    await page.getByTestId('import-replace').click();
+    await expect(page.getByTestId('editor')).toBeVisible();
+    await expect.poll(() => twoRooms(page)).toEqual({ ai: 'empty', other: 'wall' });
+    await finishRequest(page, false);
+    await page.waitForTimeout(300);
+    const seen = [await twoRooms(page)];
+    await page.keyboard.press('Control+z');
+    seen.push(await twoRooms(page));
+    const room = { ai: 'empty', other: 'wall' };
+    expect(seen).toEqual([room, room]);
+  });
+});
+
+test('two tabs saving at the same moment: one is saved, the other is asked, and nothing is lost (20 times)', async ({ page, context }) => {
+  test.setTimeout(300_000);
+  await home(page);
+  const id = await page.evaluate(async () => {
+    await window.sfm.newProject('Same moment', 'empty');
+    return window.sfm.getProject()!.id;
+  });
+  const other = await context.newPage();
+  await home(other);
+  await other.evaluate((id) => window.sfm.openProject(id), id);
+  // The other tab saves when this one tells it to; this one saves right after telling it.
+  for (const p of [page, other])
+    await p.evaluate(() => {
+      const w = window as unknown as { go: BroadcastChannel; saving: Promise<boolean> | null };
+      w.saving = null;
+      w.go = new BroadcastChannel('same-moment');
+      w.go.onmessage = () => (w.saving = window.sfm.save());
+    });
+  const rounds: string[] = [];
+  for (let r = 0; r < 20; r++) {
+    const at = { x: 1 + (r % 5) * 9, y: 1 + Math.floor(r / 5) * 11 };
+    await page.evaluate(({ x, y }) => window.sfm.createRoom(x, y, 4, 4), at);
+    await other.evaluate(({ x, y }) => window.sfm.createRoom(x, y + 5, 4, 4), at);
+    const [mine, theirs] = await Promise.all([
+      page.evaluate(() => {
+        const w = window as unknown as { go: BroadcastChannel };
+        w.go.postMessage('save');
+        return window.sfm.save();
+      }),
+      other.evaluate(async () => {
+        const w = window as unknown as { saving: Promise<boolean> | null };
+        while (!w.saving) await new Promise((res) => setTimeout(res, 1));
+        const ok = await w.saving;
+        w.saving = null;
+        return ok;
+      }),
+    ]);
+    const [won, lost] = mine ? [page, other] : [other, page];
+    const cellOf = (p: Page, x: number, y: number) => p.evaluate(([x, y]) => window.sfm.getCell(x, y)?.kind, [x, y]);
+    const lostAt = lost === page ? at : { x: at.x, y: at.y + 5 };
+    const wonAt = won === page ? at : { x: at.x, y: at.y + 5 };
+    const asked = mine !== theirs && (await lost.getByText('Saved somewhere else meanwhile').isVisible());
+    const keptOpen = (await cellOf(lost, lostAt.x, lostAt.y)) === 'wall' && (await lost.evaluate(() => window.sfm.isDirty()));
+    if (mine !== theirs) {
+      // The other version is taken, so both tabs go on from the same one.
+      await lost.getByRole('button', { name: 'Open the other copy (drop mine)' }).click();
+      await expect.poll(() => cellOf(lost, wonAt.x, wonAt.y)).toBe('wall');
+    }
+    const lostRoomGone = (await cellOf(lost, lostAt.x, lostAt.y)) === 'empty';
+    rounds.push(
+      [
+        mine !== theirs ? 'one saved' : `both ${mine}`,
+        asked ? 'the other asked' : 'not asked',
+        keptOpen ? 'kept open' : 'lost',
+        lostRoomGone ? 'not written' : 'written',
+      ].join(', '),
+    );
+  }
+  expect(new Set(rounds)).toEqual(new Set(['one saved, the other asked, kept open, not written']));
+});
+
+test.describe('windows that finish their work later', () => {
+  test.beforeEach(async ({ page }) => home(page));
+
+  test('Copy from another project, closed with Esc while it works, never closes a drawing opened meanwhile', async ({ page }) => {
+    const art = await page.evaluate(async () => {
+      const sfm = window.sfm;
+      await sfm.newProject('Has a picture', 'empty');
+      const rows = Array.from({ length: 16 }, () => Array.from({ length: 16 }, () => '#aa3300'));
+      const id = await sfm.addArt('Red', 'texture', rows, 'wall');
+      await sfm.save();
+      await sfm.newProject('Copies it', 'empty');
+      return id!;
+    });
+    await openTab(page, 'library');
+    await page.getByTestId('lib-copy-from').click();
+    await page.getByTestId(`copy-asset-${art}`).check();
+    await slowStorage(page);
+    await page.getByTestId('copy-assets-go').click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('copy-assets')).toBeHidden();
+    await page.getByTestId('lib-new-texture').click();
+    const canvas = page.getByTestId('pa-canvas');
+    await expect(canvas).toBeVisible();
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); // the owner draws
+    await expect.poll(() => page.evaluate(() => window.sfm.art().length), { timeout: 30_000 }).toBe(1); // the copy is done
+    await page.waitForTimeout(300);
+    await expect(page.getByTestId('pixel-art')).toBeVisible();
+  });
+
+  test('Bring in maps from another project, closed with Esc while it works, never closes a drawing opened meanwhile', async ({ page }) => {
+    const src = await page.evaluate(async () => {
+      const sfm = window.sfm;
+      await sfm.newProject('Has a map', 'empty');
+      const rows = Array.from({ length: 16 }, () => Array.from({ length: 16 }, () => '#3366aa'));
+      const tex = await sfm.addArt('Blue', 'texture', rows, 'wall');
+      sfm.createRoom(2, 2, 8, 8, { wall: tex! });
+      const f = await sfm.backupFile();
+      await sfm.newProject('Brings it in', 'empty');
+      return { base64: f.base64 };
+    });
+    await openTab(page, 'maps');
+    await page
+      .getByTestId('import-maps-file')
+      .setInputFiles({ name: 'Has a map.sfm', mimeType: 'application/octet-stream', buffer: Buffer.from(src.base64, 'base64') });
+    const dialog = page.getByTestId('import-parts-dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByTestId('import-parts-levels').locator('input[type="checkbox"]').first().check();
+    await slowStorage(page, 6000);
+    await page.getByTestId('import-parts-go').click();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await openTab(page, 'library');
+    await page.getByTestId('lib-new-texture').click();
+    const canvas = page.getByTestId('pa-canvas');
+    await expect(canvas).toBeVisible();
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); // the owner draws
+    await expect.poll(() => page.evaluate(() => window.sfm.getProject()!.levels.length), { timeout: 30_000 }).toBe(2); // brought in
+    await page.waitForTimeout(300);
+    await expect(page.getByTestId('pixel-art')).toBeVisible();
+  });
+});
+
 test('a project open in two tabs: each is told, and a second save asks before replacing anything', async ({ page, context }) => {
   await home(page);
   await page.evaluate(async () => {
@@ -554,21 +804,6 @@ test.describe('AI batches and the owner working at the same time', () => {
     expect(await page.evaluate(() => window.sfm.getCell(30, 14)?.kind)).toBe('empty');
   });
 
-  /** Slow storage: every write takes two seconds to finish. */
-  async function slowStorage(page: Page): Promise<void> {
-    await page.evaluate(() => {
-      const was = Object.getOwnPropertyDescriptor(IDBTransaction.prototype, 'oncomplete')!;
-      Object.defineProperty(IDBTransaction.prototype, 'oncomplete', {
-        configurable: true,
-        get() {
-          return was.get!.call(this);
-        },
-        set(fn: ((ev: Event) => void) | null) {
-          was.set!.call(this, fn && ((ev: Event) => setTimeout(() => fn.call(this, ev), 2000)));
-        },
-      });
-    });
-  }
   const cellsNow = (page: Page) => page.evaluate(() => ({ ai: window.sfm.getCell(2, 2)?.kind, owner: window.sfm.getCell(20, 14)?.kind }));
 
   test('the owner draws while an AI batch waits for a slow save; the batch fails: the owner’s room stays', async ({ page }) => {

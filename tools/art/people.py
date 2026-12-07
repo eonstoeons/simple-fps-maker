@@ -947,9 +947,9 @@ P('ppl_dwarf', 'Dwarf', FAN, 'Fantasy folk', body='dwarf', skin=2, hair=('braid'
 P('ppl_elf', 'Elf', FAN, 'Fantasy folk', body='elf', skin=2, hair=('long', 'platinum'), face=['ears_pointed'], top=('long', 'sage'), legs=('trousers', 'sage'),
   feet=('boots', 'saddle'), wear=['robe:sage:silver:long', 'cloak:forest:silver'], hat='circlet:silver:green', hold='glaive:wood:silver', idle='look',
   tags=['elf', 'fantasy'], packs=['fantasy'], notes='Tall and slender, pointed ears, a silver circlet and a glaive.')
-P('ppl_royal_guard', 'Royal guard', FAN, 'Royalty', body='big', skin=5, top=('long', 'royal'), legs=('trousers', 'royal'), feet=('boots', 'silver'),
+P('ppl_royal_guard', 'Royal guard', FAN, 'Royalty', skin=5, top=('long', 'royal'), legs=('trousers', 'royal'), feet=('boots', 'silver'),
   gloves='silver', wear=['cuirass:silver:gold', 'tabard:royal:gold', 'greaves:silver', 'shoulderpads:silver'], hat='sallet:silver:royal', hold='tallspear',
-  off='shield_tower:royal:gold', idle='look', tags=['guard', 'royal', 'spear'], packs=['fantasy'], notes='A plumed helmet, silver armour and a tall shield.')
+  off='shield_tower:gold:royal', idle='look', tags=['guard', 'royal', 'spear'], packs=['fantasy'], notes='A plumed helmet, silver armour and a tall shield.')
 P('ppl_adventurer', 'Adventurer', FAN, 'Travellers', body='woman', skin=6, hair=('ponytail', 'black'), top=('long', 'cream'), legs=('trousers', 'brown'),
   feet=('boots', 'saddle'), wear=['jerkin:saddle', 'satchel:leather', 'belt:saddle:brass', 'scarf:red'], hold='sword', off='torch', idle='look',
   tags=['adventurer', 'explorer', 'sword'], packs=['fantasy'], notes='A sword in one hand and a torch in the other.')
@@ -1247,7 +1247,9 @@ ppl_legion_enemy ppl_ronin ppl_villager ppl_villager_woman ppl_knight ppl_guard 
 ppl_prince ppl_princess ppl_scribe ppl_druid ppl_ranger ppl_paladin ppl_fantasy_traveler ppl_adventurer ppl_wandering_merchant ppl_mage ppl_cleric
 ppl_barbarian ppl_space_explorer ppl_space_scientist ppl_space_engineer ppl_cyborg ppl_synthetic_human ppl_future_security ppl_swat'''.split()})
 CHECKED.update({_p: 'pass 4' for _p in '''ppl_knight ppl_riot_officer ppl_egypt_soldier ppl_ghost ppl_riot_police ppl_shield_soldier ppl_dark_knight ppl_meso_soldier ppl_meso_palace_guard
-ppl_ancient_warrior ppl_spartan ppl_legionary ppl_roman_auxiliary ppl_viking_raider ppl_tribal_warrior'''.split()})
+ppl_ancient_warrior ppl_spartan ppl_legionary ppl_roman_auxiliary ppl_viking_raider ppl_tribal_warrior ppl_spearman ppl_ancient_guard
+ppl_bronze_raider ppl_paladin ppl_dwarf ppl_enemy_commander ppl_rogue_android ppl_roman_citizen ppl_ancient_hunter ppl_cultist ppl_spirit ppl_hologram
+ppl_apparition'''.split()})
 
 
 
@@ -3750,7 +3752,9 @@ def i_shield(kind):
         # The forearm lies across the body when guarding: turn the shield so its top is up (its point or long side down)
         # and drop it a little, so it covers the body rather than the face. Round shields need no turn.
         round_kind = kind in ('round', 'viking', 'hoplon', 'buckler', 'parma', 'ringed', 'wicker_round')
-        root = stand if round_kind else empty('shield_face', stand, (0.0, 0.1, 0.0), (90, 0, 0))
+        # Broad chests lift the arm further, which leans the shield's top inwards: lean it back.
+        lean = 100 * max(0.0, wideness(ctx) - 0.04)
+        root = stand if round_kind else empty('shield_face', stand, (0.0, 0.1, 0.0), (90 - lean, 0, 0))
         f = lambda cc: cmat(cc, 'metal') if is_metal(cc) else (cmat(cc, 'plastic') if kind in ('riot', 'ballistic') else wearm(cc))
         if kind in ('round', 'viking', 'hoplon', 'buckler', 'parma', 'ringed', 'wicker_round'):
             r = {'round': 0.36, 'viking': 0.42, 'hoplon': 0.45, 'buckler': 0.17, 'parma': 0.26, 'ringed': 0.36, 'wicker_round': 0.36}[kind]

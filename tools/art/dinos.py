@@ -399,8 +399,8 @@ SAURO = dict(front_base=0, hind_base=0, ext=0.97, foot='pad', stride=0.42, lift=
 
 
 def tail_curl(n, total, first=2):
-    """A long tail swept gently to one side (the game's pictures are at most 8 map units wide, so
-    the longest sauropods curl their tails rather than shrink so much)."""
+    """A long tail swept gently to one side, as a resting animal holds it (a stronger curl does not
+    make the picture narrower: it only moves the widest view to a diagonal)."""
     k = n - first
     return {f'tail{first + i}': (0, 0, total / k) for i in range(k)}
 quad('brachiosaurus', dict(u=5.5, front=(0.4, 0.37, 0.14), hind=(0.32, 0.3, 0.12), tl=1.0, fr=0.065, hr=0.075, front_w=0.17, hind_w=0.16,
@@ -415,7 +415,7 @@ quad('diplodocus', dict(u=3.4, front=(0.32, 0.29, 0.12), hind=(0.38, 0.35, 0.14)
                         girth=girth((0.22, 0.27), (0.28, 0.33), (0.26, 0.3), (0.18, 0.21)), neck_at=(-0.2, 0.05),
                         neck=[(0.36, 0.16, 0.13, 20), (0.34, 0.13, 0.11, 2), (0.34, 0.11, 0.09, 0), (0.33, 0.09, 0.075, -2), (0.32, 0.075, 0.06, -3), (0.3, 0.06, 0.05, -4)],
                         head_pitch=-12, head=DIPLO_HEAD, tail=(10, 3.9, 0.15, [-12, -4, 0, 2, 2, 2, 1, 0, 0, 0]), tail_tip=0.004, tail_taper=1.5,
-                        stripes=(0.4, 0.65, 6), pose=tail_curl(10, 80), **SAURO),
+                        stripes=(0.4, 0.65, 6), pose=tail_curl(10, 24), **SAURO),
      name='Diplodocus', pack='sauropods', family='Long-necked dinosaurs', tags=['sauropod', 'giant', 'long neck', 'whip tail', 'herbivore', 'jurassic'],
      col={'main': (0.2, 0.16, 0.1), 'belly': (0.42, 0.37, 0.27), 'back': (0.12, 0.09, 0.055), 'stripe': (0.1, 0.075, 0.045)},
      attack='stomp', temper='passive', graze='ground', stats={'health': 2200, 'damage': 45, 'speed': 1.7, 'aggression': 30, 'sight': 28},
@@ -424,7 +424,7 @@ quad('apatosaurus', dict(u=3.6, front=(0.33, 0.3, 0.12), hind=(0.38, 0.35, 0.14)
                          girth=girth((0.25, 0.29), (0.31, 0.35), (0.29, 0.33), (0.2, 0.24)), neck_at=(-0.2, 0.05), neck_flat=1.35,
                          neck=[(0.34, 0.2, 0.17, 18), (0.32, 0.17, 0.15, 2), (0.3, 0.15, 0.13, 0), (0.3, 0.13, 0.1, -3), (0.28, 0.1, 0.075, -5)],
                          head_pitch=-14, head=APATO_HEAD, tail=(9, 3.3, 0.17, [-12, -4, 0, 2, 2, 2, 1, 0, 0]), tail_tip=0.005, tail_taper=1.4,
-                         stripes=(0.4, 0.62, 5), pose=tail_curl(9, 70), **SAURO),
+                         stripes=(0.4, 0.62, 5), pose=tail_curl(9, 22), **SAURO),
      name='Apatosaurus', pack='sauropods', family='Long-necked dinosaurs', tags=['sauropod', 'giant', 'long neck', 'herbivore', 'jurassic', 'brontosaurus'],
      col={'main': (0.13, 0.12, 0.1), 'belly': (0.34, 0.32, 0.27), 'back': (0.075, 0.07, 0.06), 'stripe': (0.2, 0.12, 0.06)},
      attack='stomp', temper='passive', graze='ground', stats={'health': 2600, 'damage': 50, 'speed': 1.5, 'aggression': 30, 'sight': 28},
@@ -440,7 +440,7 @@ quad('camarasaurus', dict(u=3.8, front=(0.36, 0.32, 0.13), hind=(0.35, 0.32, 0.1
 quad('argentinosaurus', dict(u=6.6, front=(0.36, 0.32, 0.12), hind=(0.36, 0.32, 0.12), tl=1.05, fr=0.075, hr=0.085, front_w=0.22, hind_w=0.21,
                              girth=girth((0.27, 0.27), (0.34, 0.33), (0.32, 0.31), (0.22, 0.23)), neck_at=(-0.2, 0.08),
                              neck=[(0.3, 0.16, 0.14, 38), (0.3, 0.14, 0.12, 2), (0.28, 0.12, 0.1, 0), (0.27, 0.1, 0.085, -3), (0.25, 0.085, 0.07, -5), (0.22, 0.07, 0.06, -6)],
-                             head_pitch=-16, head={**CAMARA_HEAD, 'L': 0.12}, tail=(8, 1.9, 0.15, [-16, -4, 0, 2, 2, 1, 0, 0]), stripes=(0.3, 0.6, 6), pose=tail_curl(8, 90),
+                             head_pitch=-16, head={**CAMARA_HEAD, 'L': 0.12}, tail=(8, 1.9, 0.15, [-16, -4, 0, 2, 2, 1, 0, 0]), stripes=(0.3, 0.6, 6), pose=tail_curl(8, 22),
                              **{**SAURO, 'stride': 0.4, 'lift': 0.08}),
      name='Argentinosaurus', pack='sauropods', family='Long-necked dinosaurs', tags=['titanosaur', 'sauropod', 'giant', 'herbivore', 'cretaceous'],
      col={'main': (0.22, 0.17, 0.12), 'belly': (0.45, 0.4, 0.32), 'back': (0.13, 0.1, 0.07), 'stripe': (0.15, 0.11, 0.08)},
@@ -534,7 +534,7 @@ sp('rhamphorhynchus', name='Rhamphorhynchus', pack='pterosaurs', family='Pterosa
    col={'main': (0.3, 0.27, 0.22), 'belly': (0.55, 0.52, 0.46), 'back': (0.18, 0.16, 0.13), 'wing': (0.2, 0.16, 0.12), 'wingbone': (0.26, 0.22, 0.17),
         'fin': (0.45, 0.08, 0.04)},
    shape={'u': 1.0, 'torso': 0.15, 'girth': (0.035, 0.045), 'neck': [(0.05, 0.022, 0.02, 14), (0.05, 0.02, 0.018, -6)], 'head': RHAMPHO_HEAD, 'head_pitch': -4,
-          'tail': (8, 0.4, 0.016, [2, 0, 0, 0, 0, 0, 0, 0]), 'vane': (0.07, 0.06), 'arm': (0.06, 0.09, 0.03, 0.42), 'arm_r': 0.006, 'leg': (0.05, 0.06, 0.02),
+          'tail': (8, 0.4, 0.03, [2, 0, 0, 0, 0, 0, 0, 0]), 'vane': (0.07, 0.06), 'arm': (0.06, 0.09, 0.03, 0.42), 'arm_r': 0.006, 'leg': (0.05, 0.06, 0.02),
           'leg_r': 0.005},
    attack='swoop', temper='defensive', moves='fly', fly_height=10, stats={'health': 10, 'damage': 4, 'speed': 5.5, 'aggression': 50, 'sight': 18},
    radius=0.18, voice='pterosaur', pitch=1.9, notes='A small fish-catcher with needle teeth and a long tail ending in a red diamond-shaped vane.')
@@ -638,7 +638,7 @@ RHINO_HEAD = head(0.62, [(0.0, 0.2, 0.08, 0.24), (0.3, 0.2, 0.06, 0.24), (0.7, 0
 CAT_HEAD = head(0.34, [(0.0, 0.3, 0.06, 0.3), (0.3, 0.33, 0.06, 0.33), (0.6, 0.24, 0.0, 0.25), (0.85, 0.17, -0.04, 0.16), (1.0, 0.13, -0.06, 0.1)],
                 [(0.3, 0.2, 0.0, 0.1), (0.7, 0.15, 0.0, 0.08), (0.95, 0.1, 0.02, 0.05)], (0.3, -0.17), (0.56, 0.2, 0.12, 0.05), teeth=0,
                 extras=[('cone', (0.18, 0.18, 0.28), (0.2, 0.22, 0.45), 0.08, 'main', True), ('ball', (0.0, 1.0, -0.02), (0.06, 0.04, 0.04), 'dark', False)])
-SMILO_HEAD = {**CAT_HEAD, 'extras': CAT_HEAD['extras'] + [('cone', (0.08, 0.72, -0.12), (0.09, 0.8, -0.55), 0.045, 'teeth', True)]}
+SMILO_HEAD = {**CAT_HEAD, 'extras': CAT_HEAD['extras'] + [('cone', (0.08, 0.72, -0.12), (0.09, 0.8, -0.62), 0.07, 'teeth', True)]}
 WOLF_HEAD = head(0.38, [(0.0, 0.26, 0.06, 0.26), (0.3, 0.27, 0.06, 0.28), (0.55, 0.16, -0.02, 0.18), (0.85, 0.11, -0.05, 0.12), (1.0, 0.09, -0.06, 0.09)],
                  [(0.3, 0.17, 0.0, 0.08), (0.7, 0.1, 0.0, 0.06), (0.98, 0.07, 0.01, 0.04)], (0.3, -0.15), (0.45, 0.17, 0.12, 0.045), teeth=6, tooth=0.06,
                  extras=[('cone', (0.15, 0.2, 0.25), (0.18, 0.26, 0.55), 0.09, 'main', True), ('ball', (0.0, 1.0, -0.03), (0.06, 0.05, 0.05), 'dark', False)])
@@ -705,7 +705,7 @@ quad('woolly_rhino', dict(u=1.2, front=(0.38, 0.34, 0.14), hind=(0.4, 0.36, 0.16
      attack='gore', temper='defensive', graze='ground', stats={'health': 800, 'damage': 36, 'speed': 3.6, 'aggression': 55, 'sight': 18},
      radius=0.8, voice='rhino', pitch=0.85, notes='A shaggy rhino with a great flattened front horn; grazes, and charges anything that gets too close.')
 CAT_BODY = dict(foot='paw', gait='bound', fr=0.08, hr=0.085, tl=0.95, front_w=0.17, hind_w=0.16, neck_at=(-0.2, 0.1), stride=0.5)
-quad('smilodon', dict(u=1.0, front=(0.42, 0.38, 0.14), hind=(0.42, 0.4, 0.18), girth=girth((0.18, 0.22), (0.21, 0.27), (0.24, 0.31), (0.19, 0.25)),
+quad('smilodon', dict(u=1.0, front=(0.34, 0.31, 0.12), hind=(0.34, 0.32, 0.15), girth=girth((0.2, 0.24), (0.24, 0.29), (0.26, 0.32), (0.21, 0.26)),
                       neck=[(0.22, 0.17, 0.14, 18)], head=SMILO_HEAD, head_pitch=-10, tail=(3, 0.25, 0.06, [-30, 0, 0]), jaw_open=70,
                       extras=[('spots', 0.2, 0.8, 8, 0.03, 'stripe')], **CAT_BODY),
      name='Smilodon', pack='megafauna', family='Ice Age mammals', tags=['sabre-toothed cat', 'cat', 'predator', 'ice age'],
@@ -713,18 +713,18 @@ quad('smilodon', dict(u=1.0, front=(0.42, 0.38, 0.14), hind=(0.42, 0.4, 0.18), g
      attack='pounce', temper='hostile', stats={'health': 200, 'damage': 32, 'speed': 5.2, 'aggression': 85, 'sight': 22},
      radius=0.45, voice='big-cat', pitch=0.85, notes='A heavy, short-tailed cat with dagger-like sabre teeth; ambushes and pounces.')
 DOG_BODY = dict(foot='paw', gait='bound', fr=0.06, hr=0.07, tl=0.95, front_w=0.13, hind_w=0.12, neck_at=(-0.2, 0.1), stride=0.5)
-quad('dire_wolf', dict(u=0.85, front=(0.44, 0.42, 0.16), hind=(0.44, 0.42, 0.2), girth=girth((0.14, 0.19), (0.16, 0.23), (0.18, 0.27), (0.15, 0.22)),
+quad('dire_wolf', dict(u=0.85, front=(0.35, 0.32, 0.13), hind=(0.35, 0.32, 0.16), girth=girth((0.15, 0.2), (0.17, 0.24), (0.19, 0.27), (0.15, 0.22)),
                        neck=[(0.24, 0.13, 0.11, 28)], head=WOLF_HEAD, head_pitch=-12, tail=(5, 0.55, 0.08, [-40, 6, 4, 2, 0]), tail_flat=1.0, jaw_open=40,
                        extras=[('mane', 0.62, 0.9, 6, 0.06, 'back')], **DOG_BODY),
      name='Dire wolf', pack='megafauna', family='Ice Age mammals', tags=['wolf', 'canine', 'predator', 'pack', 'ice age'],
      col={'main': (0.3, 0.27, 0.22), 'belly': (0.55, 0.52, 0.46), 'back': (0.16, 0.14, 0.12), 'dark': (0.04, 0.035, 0.03)},
      attack='pounce', temper='hostile', stats={'health': 70, 'damage': 14, 'speed': 6.0, 'aggression': 85, 'sight': 22},
      radius=0.35, voice='wolf', pitch=0.85, notes='A big, heavy-jawed wolf; hunts in packs and leaps at its prey.')
-quad('cave_hyena', dict(u=0.82, front=(0.46, 0.42, 0.16), hind=(0.38, 0.36, 0.18), girth=girth((0.15, 0.2), (0.17, 0.24), (0.2, 0.28), (0.16, 0.23)),
+quad('cave_hyena', dict(u=0.82, front=(0.38, 0.35, 0.14), hind=(0.31, 0.29, 0.15), girth=girth((0.15, 0.2), (0.17, 0.24), (0.2, 0.28), (0.16, 0.23)),
                         neck=[(0.24, 0.14, 0.12, 25)], head=HYENA_HEAD, head_pitch=-15, tail=(3, 0.35, 0.05, [-50, 0, 0]), jaw_open=40,
                         extras=[('spots', 0.2, 0.85, 9, 0.035, 'stripe'), ('mane', 0.6, 0.92, 7, 0.07, 'back')], **{**DOG_BODY, 'fr': 0.065}),
      name='Cave hyena', pack='megafauna', family='Ice Age mammals', tags=['hyena', 'spotted', 'predator', 'scavenger', 'ice age'],
-     col={'main': (0.42, 0.34, 0.22), 'belly': (0.55, 0.48, 0.36), 'back': (0.25, 0.19, 0.12), 'stripe': (0.12, 0.09, 0.06), 'dark': (0.04, 0.035, 0.03)},
+     col={'main': (0.28, 0.22, 0.14), 'belly': (0.4, 0.34, 0.25), 'back': (0.17, 0.13, 0.08), 'stripe': (0.07, 0.05, 0.035), 'dark': (0.04, 0.035, 0.03)},
      attack='bite', temper='hostile', stats={'health': 80, 'damage': 16, 'speed': 5.5, 'aggression': 75, 'sight': 20},
      radius=0.35, voice='hyena', pitch=0.85, notes='A big spotted hyena with a sloping back; bone-crushing jaws, hunts in clans.')
 BEAR_BODY = dict(foot='claw', fr=0.11, hr=0.13, tl=0.95, front_w=0.2, hind_w=0.19, neck_at=(-0.22, 0.12), head_pitch=-16, jaw_open=40, rear=45)
@@ -753,16 +753,17 @@ quad('ground_sloth', dict(u=1.5, front=(0.4, 0.36, 0.1), hind=(0.42, 0.38, 0.12)
 GLYPTO = dict(front=(0.3, 0.26, 0.08), hind=(0.32, 0.3, 0.1), fr=0.12, hr=0.14, foot='claw', tl=1.3, front_w=0.3, hind_w=0.3, belly=-0.82, back=0.98,
               girth=girth((0.62, 0.55), (0.78, 0.7), (0.72, 0.64), (0.4, 0.36), back_end=(0.45, 0.4)), neck=[(0.15, 0.2, 0.18, -15)], neck_at=(-0.32, -0.12),
               head=GLYPTO_HEAD, head_pitch=-6, tail=(6, 1.1, 0.2, [-10, 0, 0, 0, 0, 0]), stride=0.35, jaw_open=20)
-GLYPTO_COL = {'main': (0.3, 0.24, 0.15), 'belly': (0.12, 0.1, 0.075), 'back': (0.3, 0.24, 0.15), 'scute': (0.4, 0.33, 0.21), 'leg': (0.12, 0.1, 0.075)}
-quad('glyptodon', dict(u=0.95, extras=[('scutes', 0.32, 0.86, 12, (90, 66, 42, 18, -6), 0.035, 'scute', 0.25), ('scutes', 0.02, 0.3, 7, (90, 45, 0), 0.04, 'scute', 0.3)],
+GLYPTO_SHELL = ('scutes', 0.3, 0.88, 16, (90, 75, 60, 45, 30, 15, 0, -12), 0.075, 'scute', 0.12)  # the studded shell
+GLYPTO_COL = {'main': (0.2, 0.16, 0.1), 'belly': (0.12, 0.1, 0.075), 'back': (0.2, 0.16, 0.1), 'scute': (0.44, 0.36, 0.23), 'leg': (0.12, 0.1, 0.075)}
+quad('glyptodon', dict(u=0.95, extras=[GLYPTO_SHELL, ('scutes', 0.02, 0.3, 7, (90, 45, 0), 0.04, 'scute', 0.3)],
                        **GLYPTO),
      name='Glyptodon', pack='megafauna', family='Ice Age mammals', tags=['glyptodont', 'armadillo', 'armoured', 'shell', 'ice age', 'herbivore'],
      col=GLYPTO_COL, attack='tail', temper='defensive', graze='ground', stats={'health': 700, 'damage': 28, 'speed': 1.6, 'aggression': 35, 'sight': 14},
      radius=0.9, voice='pig', pitch=0.6, notes='A giant armadillo the size of a small car, under a dome of bony armour; swings its ringed tail.')
-quad('doedicurus', dict(u=1.15, extras=[('scutes', 0.32, 0.86, 12, (90, 66, 42, 18, -6), 0.035, 'scute', 0.25), ('scutes', 0.04, 0.3, 6, (90, 45, 0), 0.04, 'scute', 0.3),
+quad('doedicurus', dict(u=1.15, extras=[GLYPTO_SHELL, ('scutes', 0.04, 0.3, 6, (90, 45, 0), 0.04, 'scute', 0.3),
                                         ('club', 0.2), ('spikes', 0.0, 0.05, 2, 0.16, 70, 10, 'horn', 10, 0.18)], **GLYPTO),
      name='Doedicurus', pack='megafauna', family='Ice Age mammals', tags=['glyptodont', 'armoured', 'shell', 'tail club', 'ice age', 'herbivore'],
-     col={**GLYPTO_COL, 'main': (0.24, 0.17, 0.1), 'back': (0.24, 0.17, 0.1), 'scute': (0.34, 0.25, 0.15)},
+     col={**GLYPTO_COL, 'main': (0.17, 0.12, 0.07), 'back': (0.17, 0.12, 0.07), 'scute': (0.4, 0.3, 0.18)},
      attack='tail', temper='defensive', graze='ground', stats={'health': 900, 'damage': 38, 'speed': 1.5, 'aggression': 40, 'sight': 14},
      radius=1.0, voice='pig', pitch=0.5, notes='The biggest glyptodont: a domed shell and a tail ending in a spiked bony mace.')
 quad('andrewsarchus', dict(u=1.15, front=(0.42, 0.38, 0.14), hind=(0.42, 0.4, 0.18), foot='hoof', fr=0.07, hr=0.08, tl=1.0, front_w=0.18, hind_w=0.17,
@@ -2170,9 +2171,11 @@ def ptero_frames(S, info, rig):
                       {f'neck{i}': (6, 0, 12) for i in range(nn)}, {'head': (6, 50, 6), 'jaw': (24, 0, 0)})
     sprawl = {'legHR': (30, 0, 30), 'legHL': (20, 0, -30)}
     F['death2'] = add(wing('R', [(-6, 20), (-6, 40), (6, -60), (4, 60), (-4, 6), (-4, 6)]), wing('L', [(-8, 10), (-4, 30), (4, -40), (6, 40), (-2, 6), (-2, 6)]), sprawl,
-                      {'root': (0, 6, 20)}, {f'neck{i}': (8, 0, 18) for i in range(nn)}, {'head': (8, 70, 10), 'jaw': (22, 0, 0), 'show': ('pool',)})
-    lie = add(wing('R', [(-8, 12), (-4, 30), (4, -36), (6, 36), (-2, 6), (-2, 6)]), wing('L', [(-8, 4), (-2, 18), (2, -20), (6, 22), (-2, 4), (-2, 4)]), sprawl,
-              {'root': (0, 4, 24)}, {f'neck{i}': (6, 0, 24) for i in range(nn)}, {'head': (6, 80, 14), 'show': ('pool',)})
+                      {'root': (0, 6, 20)}, {f'neck{i}': (8, 0, 18) for i in range(nn)}, {'head': (8, 70, 10), 'jaw': (22, 0, 0)})
+    # Lying dead: belly on the ground, the wings spread flat (drooping wings would prop the body up
+    # on their tips, off the ground and off its blood pool).
+    lie = add(wing('R', [(0, 12), (0, 30), (2, -36), (2, 36), (-2, 6), (-1, 6)]), wing('L', [(0, 4), (0, 18), (2, -20), (2, 22), (-2, 4), (-1, 4)]), sprawl,
+              {'root': (0, 0, 24)}, {f'neck{i}': (6, 0, 24) for i in range(nn)}, {'head': (6, 80, 14), 'show': ('pool',)})
     F['death3'] = add(lie, {'jaw': (20, 0, 0)})
     F['death4'] = add(lie, {'jaw': (8, 0, 0)})
     return F

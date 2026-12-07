@@ -587,8 +587,9 @@ export function MapCanvas() {
     if (!level || store.getState().tool !== 'select') return;
     const { mx, my, cell } = toMap(e);
     const t = thingAt(level, mx, my);
-    if (t) store.setSelection({ things: [t.id] });
-    else commands.selectRoom(cell);
+    if (t && !e.shiftKey) store.setSelection({ things: [t.id] });
+    // Shift+double-click adds the room to what is selected, so several rooms can be restyled at once.
+    else commands.selectRoom(cell, e.shiftKey);
     store.focusProperties();
   };
 
@@ -778,6 +779,8 @@ function contextItems(level: Floor, cell: CellPos, mx: number, my: number): Menu
   if (clipboard.get()) items.push({ label: 'Paste here', shortcut: 'Ctrl+V', action: () => commands.pasteAt(cell) });
   if (inSel || s.selection.things.length || clipboard.get()) items.push({ separator: true });
   if (c.kind === 'floor' && !inSel) items.push({ label: 'Select this room', shortcut: 'Dbl-click', action: () => commands.selectRoom(cell) });
+  if (c.kind === 'floor' && !inSel && s.selection.cells.length)
+    items.push({ label: 'Add this room to the selection', shortcut: 'Shift+Dbl-click', action: () => commands.selectRoom(cell, true) });
   items.push(
     { label: `Make wall (${what})`, action: () => (target(), commands.paintSelection('wall')) },
     { label: `Make floor (${what})`, action: () => (target(), commands.paintSelection('floor')) },
@@ -787,6 +790,15 @@ function contextItems(level: Floor, cell: CellPos, mx: number, my: number): Menu
       { separator: true },
       { label: 'Raise floor one step', shortcut: 'PgUp', action: () => (target(), commands.shiftSelectionFloors(1)) },
       { label: 'Lower floor one step', shortcut: 'PgDn', action: () => (target(), commands.shiftSelectionFloors(-1)) },
+    );
+    // The room's look: the selected rooms, or this cell's room.
+    const rooms = () => {
+      if (!inSel) commands.selectRoom(cell);
+    };
+    const which = inSel ? 'the selected rooms' : 'this room';
+    items.push(
+      { label: `Restyle ${which}…`, action: () => (rooms(), store.openDialog({ kind: 'restyle-rooms' })) },
+      { label: `Reset ${which} to default textures`, action: () => (rooms(), commands.resetRoomTextures()) },
     );
   }
   items.push({ separator: true });

@@ -141,6 +141,9 @@ export class MeshBuilder {
   }
 }
 
+/** How far (world units) a floor or roof sits above a ceiling it touches; small enough not to show, big enough for the depth buffer. */
+const SEAM = 0.004;
+
 const SIDES = [
   [1, 0],
   [-1, 0],
@@ -209,7 +212,11 @@ export function buildMapMesh(space: Space, layerOf: LayerOf, out = new MeshBuild
           // Lava glows in the dark; acid and slime a little.
           const hazard = !roof && floorHazard(fCell);
           const lit = hazard ? Math.max(light, hazard === 'lava' ? 1.15 : 0.8) : light;
-          out.flat(x, z, bottom * UNIT, layerOf(tex), lit, outdoor, scaleOf(tex), roof ? 0 : lightFxCode(fCell, x, z, true));
+          // Right on top of the ceiling below (a roof over a room as tall as its band, or a room on the floor above): a hair
+          // higher, so that the ceiling shows from below and this from above (both are drawn both ways round).
+          const onCeiling = s > space.first[c] && space.top[s - 1] >= bottom - 1e-6;
+          const h = bottom * UNIT + (onCeiling ? SEAM : 0);
+          out.flat(x, z, h, layerOf(tex), lit, outdoor, scaleOf(tex), roof ? 0 : lightFxCode(fCell, x, z, true));
         }
         // Ceiling surface.
         if (!(flags & SPAN_SKY) && Number.isFinite(top)) {

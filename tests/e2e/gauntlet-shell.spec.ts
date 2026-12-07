@@ -148,6 +148,79 @@ test.describe('touch', () => {
   });
 });
 
+test.describe('phone, 844×390', () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+
+  test('a conversation that can’t be skipped: Esc, P and Back (at window, at the focus) open no pause menu under it; the game plays on after', async ({
+    page,
+  }) => {
+    const errors = collectErrors(page);
+    await page.addInitScript(() => localStorage.setItem('sfm.play.touch', 'on'));
+    await page.goto('/');
+    await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+    const talk = await page.evaluate(async () => {
+      const sfm = window.sfm;
+      await sfm.newProject('Phone Talk', 'empty');
+      sfm.createRoom(4, 4, 20, 10, { roomHeight: 32 });
+      sfm.placePlayerStart(6, 8, 0);
+      const talk = sfm.addDialogue('Talk', { skippable: false });
+      sfm.addLine(talk, 'Listen to me.', { voiced: false });
+      const ask = sfm.addLine(talk, 'Left or right?', { voiced: false });
+      sfm.addChoice(talk, ask, 'Left', { set: { went_left: true } });
+      sfm.addChoice(talk, ask, 'Right', { set: { went_right: true } });
+      return talk;
+    });
+    await expect(page.getByTestId('editor')).toBeVisible();
+    expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+    await expect(page.getByTestId('touch-controls')).toBeVisible();
+    expect(await page.evaluate((id) => window.sfm.play.talk(id), talk)).toBe(true);
+    /** Android's Back: Escape down and up, at window (the .apk) or at the focused element (the Android Studio project). */
+    const back = (at: 'window' | 'focus') =>
+      page.evaluate((at) => {
+        const o = { code: 'Escape', key: 'Escape', keyCode: 27, bubbles: true, cancelable: true };
+        const t: EventTarget = at === 'window' ? window : (document.activeElement ?? document.body);
+        t.dispatchEvent(new KeyboardEvent('keydown', o));
+        t.dispatchEvent(new KeyboardEvent('keyup', o));
+      }, at);
+    const noMenu = async (after: string) => {
+      await page.waitForTimeout(200);
+      await expect(page.getByTestId('play-menu'), `the pause menu after ${after}`).toHaveCount(0);
+      expect((await page.evaluate(() => window.sfm.play.state()!)).paused, `paused after ${after}`).toBe(false);
+      await expect(page.getByTestId('dialogue'), `the conversation after ${after}`).toBeVisible();
+    };
+    const tryAll = async (where: string) => {
+      await page.keyboard.press('Escape');
+      await noMenu(`Esc on ${where}`);
+      await page.keyboard.press('KeyP');
+      await noMenu(`P on ${where}`);
+      await back('window');
+      await noMenu(`Back (at window) on ${where}`);
+      await back('focus');
+      await noMenu(`Back (at the focus) on ${where}`);
+    };
+
+    // A line.
+    await expect(page.getByTestId('dialogue-text')).toHaveAttribute('data-full', 'yes');
+    await tryAll('a line');
+    await expect(page.getByTestId('dialogue-text')).toContainText('Listen to me.');
+    // The question, with an answer focused (as after touching it).
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('dialogue-text')).toContainText('Left or right?');
+    await expect(page.getByTestId('dialogue-text')).toHaveAttribute('data-full', 'yes');
+    await page.getByTestId('dialogue-choice-0').focus();
+    await tryAll('a question');
+    // Answered: the conversation ends and the game plays on.
+    await page.getByTestId('dialogue-choice-1').tap();
+    await expect(page.getByTestId('dialogue')).toHaveCount(0);
+    expect((await page.evaluate(() => window.sfm.play.state()!)).story.flags).toContain('went_right');
+    await expect(page.getByTestId('play-menu')).toHaveCount(0);
+    const frames = await page.evaluate(() => window.sfm.play.state()!.frames);
+    await expect.poll(() => page.evaluate(() => window.sfm.play.state()!.frames)).toBeGreaterThan(frames);
+    expect((await page.evaluate(() => window.sfm.play.state()!)).paused).toBe(false);
+    expect(errors).toEqual([]);
+  });
+});
+
 // ---------------------------------------------------------------- keys
 
 async function arena(page: Page): Promise<void> {
@@ -544,6 +617,115 @@ test('controller only: A held from the score screen into the next map doesn’t 
   expect(errors).toEqual([]);
 });
 
+test('a key held down is one press: in play, on a document, in a conversation, and Enter held from the score screen into the next map’s story', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  const talk = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Held Keys', 'empty');
+    sfm.createRoom(4, 4, 20, 10, { roomHeight: 32 });
+    sfm.placePlayerStart(6, 8, 0);
+    sfm.placeThing(16, 8, 'exit');
+    const doc = sfm.story.addDocument('Letter', {
+      title: 'A letter',
+      pages: [
+        { text: 'Page one.', image: null },
+        { text: 'Page two.', image: null },
+      ],
+    });
+    sfm.placeThing(8, 5, 'document', { props: { doc } });
+    const talk = sfm.addDialogue('Talk', { skippable: false });
+    sfm.addLine(talk, 'First line.', { voiced: false });
+    sfm.addLine(talk, 'Second line.', { voiced: false });
+    const first = sfm.getLevel()!.id;
+    sfm.addMap('empty', 'Second');
+    sfm.createRoom(4, 4, 20, 10, { roomHeight: 32 });
+    sfm.placePlayerStart(6, 8, 0);
+    sfm.placeThing(16, 8, 'exit');
+    const intro = sfm.story.addSequence('Arrival', [{ title: 'One' }, { title: 'Two' }, { title: 'Three' }], { skippable: false });
+    sfm.story.setMapStory({ intro });
+    sfm.switchMap(first);
+    return talk;
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  /** The repeats a held key sends after its first press: keydowns marked repeat, at the focus, as the browser sends them. */
+  const repeats = (code: string, n: number) =>
+    page.evaluate(
+      ([code, n]) => {
+        for (let i = 0; i < n; i++)
+          (document.activeElement ?? document.body).dispatchEvent(
+            new KeyboardEvent('keydown', { code, key: code, repeat: true, bubbles: true, cancelable: true }),
+          );
+      },
+      [code, n] as const,
+    );
+
+  // In play: Enter held opens the pause menu once (not open, shut, open… for each repeat).
+  await page.keyboard.down('Enter');
+  await expect(page.getByTestId('play-menu')).toBeVisible();
+  await repeats('Enter', 5);
+  await page.keyboard.up('Enter');
+  await page.waitForTimeout(200);
+  await expect(page.getByTestId('play-menu'), 'the pause menu, once open, with Enter held').toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('play-menu')).toHaveCount(0);
+
+  // A document opened with E held: the repeats of E (or Enter, or the arrow) neither close it nor turn its page.
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.holdTime(true);
+    p.teleport(8.5, 6.5);
+    p.face(270);
+    p.use(0.1);
+  });
+  await expect(page.getByTestId('doc-page')).toHaveText('1 / 2');
+  await repeats('KeyE', 5);
+  await repeats('Enter', 5);
+  await repeats('ArrowRight', 5);
+  await page.waitForTimeout(200);
+  await expect(page.getByTestId('doc-page')).toHaveText('1 / 2');
+  await expect(page.getByTestId('play-menu')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('doc-reader')).toHaveCount(0);
+
+  // A conversation: Enter held goes on one line, not through all of it.
+  expect(await page.evaluate((id) => window.sfm.play.talk(id), talk)).toBe(true);
+  await expect(page.getByTestId('dialogue-text')).toHaveAttribute('data-full', 'yes');
+  await repeats('Enter', 5);
+  await page.waitForTimeout(200);
+  await expect(page.getByTestId('dialogue-text')).toContainText('First line.');
+  await expect(page.getByTestId('play-menu')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('dialogue-text')).toContainText('Second line.');
+  await expect(page.getByTestId('dialogue-text')).toHaveAttribute('data-full', 'yes');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('dialogue')).toHaveCount(0);
+
+  // The score screen: Enter held goes to the next map, whose story screen (it can't be skipped) stays on its first slide.
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.holdTime(true);
+    p.teleport(16.5, 8.5);
+    p.simulate({}, 0.3);
+  });
+  await expect(page.getByTestId('play-next')).toBeVisible();
+  await page.keyboard.down('Enter');
+  await expect(page.getByTestId('story-slide-title')).toHaveText('One');
+  await repeats('Enter', 10);
+  await page.keyboard.up('Enter');
+  await page.waitForTimeout(200);
+  await expect(page.getByTestId('story-slide-title'), 'the first slide, with Enter held').toHaveText('One');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('story-slide-title')).toHaveText('Two');
+  expect(errors).toEqual([]);
+});
+
 test('Android Back on a document (Esc sent at window, as the app does) closes it and does not pause the game', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto('/');
@@ -914,9 +1096,11 @@ async function makeGame(page: Page): Promise<void> {
     sfm.createRoom(4, 4, 20, 10, { roomHeight: 32 });
     sfm.placePlayerStart(6, 8, 0);
     sfm.placeThing(16, 8, 'exit');
-    const doc = sfm.story.addDocument(bad, { title: bad, text: `# ${bad}\n\n**${bad}**`, author: bad });
+    // A document's or story screen's name takes up to 80 letters (the hostile part still in it).
+    const name = bad.slice(0, 79);
+    const doc = sfm.story.addDocument(name, { title: bad, text: `# ${bad}\n\n**${bad}**`, author: bad });
     sfm.placeThing(8, 5, 'document', { props: { doc } });
-    const intro = sfm.story.addSequence(bad, [{ title: bad, text: bad, subtext: bad }]);
+    const intro = sfm.story.addSequence(name, [{ title: bad, text: bad, subtext: bad }]);
     sfm.story.setMapStory({ intro });
     sfm.addMap('empty', `Map two ${bad}`);
     sfm.createRoom(4, 4, 20, 10, { roomHeight: 32 });

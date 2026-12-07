@@ -4,7 +4,7 @@ import { createLevel } from './defaults';
 import { cellAt, cellIndex, createRoom, paintCells, placeDoor } from './ops';
 import { getRoomPreset } from './presets';
 import { replaceTextures, restyleRooms, roomCells, searchTextures, selectionCells, SURFACE_DEFAULTS, textureSurfaces } from './surfaces';
-import { OPEN, type Floor } from './types';
+import { OPEN, SKY, type Floor } from './types';
 
 const LOOK = { wall: 'wall_concrete', floor: 'floor_concrete', ceiling: 'ceil_panels' };
 
@@ -141,5 +141,8 @@ describe('replacing textures', () => {
       'door_metal',
     ]);
     expect(replaceTextures(r.floor, null, 'wall_brick', textureExists).counts).toEqual({ wall: 0, floor: 0, ceiling: 0, step: 0, door: 0 });
+    // A sky and a hole in the floor are not missing textures.
+    const open = paintCells(r.floor, [{ x: 5, y: 5 }], { mode: 'floor', texture: OPEN, ceiling: SKY });
+    expect(replaceTextures(open, null, (s) => SURFACE_DEFAULTS[s], textureExists).floor).toBe(open);
   });
 });

@@ -39,8 +39,14 @@ function commitTypingInPlace(): void {
   }
   const top = el.scrollTop;
   const typed = el.value;
-  // The box keeps its text (and shows what it kept) before the cursor goes back.
-  flushSync(() => el.blur());
+  // The box keeps its text (and shows what it kept) before the cursor goes back; meanwhile it is still
+  // being typed in (`data-typing`), so a name box does not tidy away the space just typed (useBoxText).
+  el.setAttribute('data-typing', '');
+  try {
+    flushSync(() => el.blur());
+  } finally {
+    el.removeAttribute('data-typing');
+  }
   if (!el.isConnected) return;
   // A name is kept tidied (without the space just typed after it): the box goes on with exactly what was
   // typed, so "Castle " Ctrl+S "Gate" is "Castle Gate". It is tidied again when the box is left.

@@ -905,6 +905,8 @@ function Workbench() {
       const big = await pictureTooBig(f);
       if (big) return fail(new Error(tooBigMessage(f.name, big)));
       const img = await decodeImage(f);
+      const found = img ? null : await pictureTooBig(f); // too big, found only when decoded
+      if (found) return fail(new Error(tooBigMessage(f.name, found)));
       if (!img) return fail(new Error(`"${f.name}" could not be read. Try a PNG or JPEG.`));
       studio.change((doc) => imageIntoFrame(doc, studio.layer, studio.frame, img, 32));
     });

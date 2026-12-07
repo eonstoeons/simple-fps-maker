@@ -17,6 +17,19 @@ import type { CutsceneStep, Story } from './story';
 
 export type Severity = 'error' | 'warning' | 'info';
 
+/** How tall the classic enemies are, in height steps (as in ENEMY_DEFS in the game): the map check points out one taller than its room. */
+export const CLASSIC_HEIGHTS: Partial<Record<string, number>> = {
+  enemy_soldier: 6.4,
+  enemy_zombie: 6.2,
+  enemy_demon: 7.8,
+  enemy_skitter: 3,
+  enemy_boss: 13,
+  enemy_alien: 7.4,
+  enemy_gunner: 7,
+  enemy_hound: 3.6,
+  enemy_bloater: 6.4,
+};
+
 export interface Problem {
   /** Stable key, e.g. "no-start" or "unreachable:204". */
   id: string;
@@ -393,8 +406,22 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
           id: `enemy-in-door:${t.id}`,
           floorId: floor.id,
           severity: 'warning',
-          message: `A ${name}${on(floor)} stands in a doorway, where the door closes: the game starts it on the floor beside the door instead.`,
+          message: `A ${name}${on(floor)} stands in a doorway, where the door closes: the game starts it on the open floor beside the door (with none, it stays shut in).`,
           hint: 'Move it onto open floor beside the door with the Select tool.',
+          at: p,
+          cells: [i],
+        });
+      }
+      // A very tall creature (the Warlord, a dinosaur) in a room lower than it.
+      const tall = isEnemy(t.type) ? (creatureOf(t.type)?.def.height ?? CLASSIC_HEIGHTS[t.type] ?? 0) : 0;
+      if (cell?.kind === 'floor' && cell.ceiling !== SKY && tall > cell.ceilingHeight - cell.floorHeight) {
+        const need = Math.ceil(tall + 1);
+        add({
+          id: `enemy-too-tall:${t.id}`,
+          floorId: floor.id,
+          severity: 'info',
+          message: `A ${name}${on(floor)} is ${Math.round(tall)} steps tall, but its room is only ${cell.ceilingHeight - cell.floorHeight} steps high.`,
+          hint: `Give it a room at least ${need} steps high (raise the ceiling in the right panel), or open it to the sky, so it fits.`,
           at: p,
           cells: [i],
         });

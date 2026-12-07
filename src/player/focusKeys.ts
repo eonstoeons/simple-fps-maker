@@ -39,7 +39,21 @@ const screens: ScreenKeys[] = [];
  * (stopImmediatePropagation), so the game never also sees it. Android's Back is an Escape the app sends at window
  * itself, where listeners run in the order they were added: going through here, the screen still comes first.
  */
-if (typeof window !== 'undefined') window.addEventListener('keydown', (e) => screens[screens.length - 1]?.(e), true);
+if (typeof window !== 'undefined')
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      const top = screens[screens.length - 1];
+      if (!top) return;
+      // A key held down (repeating) is not a new press: holding Enter doesn't run through story slides that can't be
+      // skipped, or on into the next map's. Taken, so the game doesn't see it either (shortcuts with Ctrl, Alt or ⌘ pass).
+      if (e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      } else top(e);
+    },
+    true,
+  );
 
 /** A screen's keys, while it is open. Returns what takes them away again (a useEffect's cleanup). */
 export function screenKeys(keys: ScreenKeys): () => void {

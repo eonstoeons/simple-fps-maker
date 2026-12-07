@@ -1979,9 +1979,14 @@ export class Game {
 
   private syncPlayerBody(): void {
     const b = this.playerBody;
-    b.x = this.player.x;
-    b.y = this.player.y;
-    b.z = this.player.z;
+    const p = this.player;
+    b.x = p.x;
+    b.y = p.y;
+    // In the air (a jump, or knocked up by a blow), they still take up the floor they will land on:
+    // enemies do not walk in under them, to be inside them when they come down.
+    const floor = p.onGround ? p.z : this.floorBelow(p.x, p.y, p.z);
+    b.z = floor;
+    b.h = PLAYER_HEIGHT + (p.z - floor);
     b.solid = !this.dead;
   }
 
@@ -3067,7 +3072,8 @@ export class Game {
     // It flies at a height over the player it is after (or over where it started, when calm), never lower
     // than over the floor below, so it keeps its height across a pit rather than sinking into it.
     const ref = e.awake ? this.enemyTarget(e).p.z : e.homeZ;
-    const target = Math.max(pr.floor, Math.min(Math.max(pr.floor, ref) + height, pr.ceil - PLAYER_HEIGHT));
+    // No higher than it can shoot the player from (see EnemyBrain.hover).
+    const target = Math.max(pr.floor, Math.min(Math.max(pr.floor, ref) + height, pr.ceil - PLAYER_HEIGHT, e.hoverMax));
     const rate = (e.swoop ? 22 : 9) * dt;
     e.z += Math.max(-rate, Math.min(rate, target - e.z));
     if (e.z < pr.floor) e.z = pr.floor;
@@ -3450,6 +3456,8 @@ export class Game {
         for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (game.propColumns.get(columnIndex(game.space, cx + i, cy + j))?.some(near)) return true;
         return false;
       },
+      // As wide as it walks (see moveEnemy), against the map only.
+      walkable: (e, dx, dy) => game.mover.probe(e.x + dx, e.y + dy, e.z, Math.min(e.body.r, WALK_RADIUS)) !== null,
       spanOf: (e) => spanAt(game.space, Math.floor(e.x), Math.floor(e.y), e.z + 0.01),
       openDoorFor: (column) => {
         for (const d of game.doorsByColumn.get(column) ?? []) {
@@ -4645,8 +4653,8 @@ export class Game {
   /** A soldier fires one bullet: it hits, or kicks up a puff near the player. */
   private enemyBullet(e: Enemy, p: PlayerState, hit: boolean): void {
     if (hit) return;
-    // From as low as it saw the player from (a tall one behind a window shoots through it).
-    const from = { x: e.x, y: e.y, z: this.enemyEyeZ(e, Math.min(0.75, e.aimK)) };
+    // From its gun, or the part of it with a clear line (a tall one behind a window shoots through it).
+    const from = { x: e.x, y: e.y, z: this.brain.shootFrom(e, p, 0.75, p.z + PLAYER_HEIGHT * 0.6) ?? this.enemyEyeZ(e, 0.75) };
     const tz = p.z + PLAYER_HEIGHT * (0.2 + this.rand() * 0.8);
     const yaw = Math.atan2(p.y - e.y, p.x - e.x) + (this.rand() * 2 - 1) * 0.12;
     const flat = Math.hypot(p.x - e.x, p.y - e.y);
@@ -4659,7 +4667,7 @@ export class Game {
   private throwFireball(e: Enemy, p: PlayerState, spread = 0, missile: 'fire' | 'rocket' | 'bolt' = 'fire'): void {
     const rocket = missile === 'rocket';
     const bolt = missile === 'bolt';
-    const from = { x: e.x, y: e.y, z: this.enemyEyeZ(e, Math.min(0.7, e.aimK)) };
+    const from = { x: e.x, y: e.y, z: this.brain.shootFrom(e, p, 0.7, p.z + PLAYER_HEIGHT * 0.55) ?? this.enemyEyeZ(e, 0.7) };
     const to = { x: p.x, y: p.y, z: p.z + PLAYER_HEIGHT * 0.55 };
     const flat = Math.max(0.01, Math.hypot(to.x - from.x, to.y - from.y));
     const yaw = Math.atan2(to.y - from.y, to.x - from.x) + spread;
@@ -6530,7 +6538,7 @@ export class Game {
     for (const f of this.fighters) {
       if (f.dead || f.left) continue;
       const d = Math.hypot(f.p.x - e.x, f.p.y - e.y);
-      const seen = d < e.stats.sight && this.brain.sightFrom(e, f.p) !== null;
+      const seen = d < e.stats.sight && this.brain.sees(e, f.p);
       if ((seen && !bestSeen) || (seen === bestSeen && d < bestD)) {
         best = f;
         bestD = d;

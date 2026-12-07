@@ -172,6 +172,33 @@ export class ProjectStore {
    */
   async save(project: Project, thumbnail?: string, tab = this.tab): Promise<void> {
     const tx = this.db.transaction(['meta', 'data', 'backup', 'autosave'], 'readwrite');
+    this.write(tx, project, thumbnail, tab);
+    await done(tx);
+  }
+
+  /**
+   * Save a project only if the stored copy is still the one this tab knows (`expect`: its
+   * updatedAt; null saves over whatever is stored). The check and the write are ONE transaction,
+   * so of two tabs saving at the same moment only one can win. The copy saved is later than the one
+   * it replaces (so other tabs can tell it from theirs). Returns it, or null when another save came
+   * first: then nothing was written.
+   */
+  async saveChecked(project: Project, expect: number | null, thumbnail?: string, tab = this.tab): Promise<Project | null> {
+    const tx = this.db.transaction(['meta', 'data', 'backup', 'autosave'], 'readwrite');
+    let out: Project | null = null;
+    const stored = tx.objectStore('meta').get(project.id);
+    stored.onsuccess = () => {
+      const old = stored.result as ProjectSummary | undefined;
+      if (old && expect !== null && old.updatedAt !== expect) return;
+      out = { ...project, updatedAt: Math.max(Date.now(), (old?.updatedAt ?? 0) + 1) };
+      this.write(tx, out, thumbnail, tab);
+    };
+    await done(tx);
+    return out;
+  }
+
+  /** A save's writes, in transaction `tx` (meta, data, backup, autosave). */
+  private write(tx: IDBTransaction, project: Project, thumbnail: string | undefined, tab: string): void {
     const data = tx.objectStore('data');
     const prevMeta = tx.objectStore('meta').get(project.id);
     const prev = data.get(project.id);
@@ -193,7 +220,6 @@ export class ProjectStore {
       const old = prevMeta.result as ProjectSummary | undefined;
       tx.objectStore('meta').put(summarize(project, thumbnail ?? old?.thumbnail));
     };
-    await done(tx);
   }
 
   /**

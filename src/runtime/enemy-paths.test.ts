@@ -10,10 +10,10 @@ import { createRoom, createStairs, placeThing, updateCells } from '../project/op
 import { newDialogue, newLine } from '../project/dialogue';
 import { thinnedEnemies } from '../project/rules';
 import { emptyLevelStory, emptyStory, newEvent, newObjective } from '../project/story';
-import type { Thing } from '../project/types';
-import { validateStory } from '../project/validate';
+import type { Thing, ThingType } from '../project/types';
+import { CLASSIC_HEIGHTS, validateLevel, validateStory } from '../project/validate';
 import { buildSpace, spanAt } from '../project/space';
-import { EnemyBrain, enemyEye, makeEnemy, type Enemy, type EnemyHost, type Target } from './enemies';
+import { ENEMY_DEFS, EnemyBrain, enemyEye, makeEnemy, type Enemy, type EnemyHost, type Target } from './enemies';
 import { FAR, Nav } from './nav';
 import { Mover, type Moving, type PlayerState } from './player';
 import { makeBot, thinkBot, type BotHost } from './bots';
@@ -290,6 +290,29 @@ describe('the enemy count leaving enemies out (Easy)', () => {
     const ids = validateStory(level, story).map((p) => `${p.severity} ${p.id}`);
     expect(ids).toContain('warning story-enemy-left-out:z3');
     expect(ids.filter((id) => id.includes('story-enemy-left-out')).length, 'only the one the story names').toBe(1);
+  });
+});
+
+describe('very tall creatures in low rooms (the map check)', () => {
+  const check = (ceilingHeight: number, type: Exclude<ThingType, 'player_start'>) => {
+    let level = createLevel('t', 16, 16);
+    level = editFloor(level, level.floors[0].id, (f) =>
+      placeThing(createRoom(f, { x: 1, y: 1, w: 12, h: 12 }, { ...tex, ceilingHeight }), type, { x: 6, y: 6 }, 0, 'big'),
+    );
+    return validateLevel(level, () => true).map((p) => `${p.severity} ${p.id}`);
+  };
+
+  it('points out a Warlord or a T-rex in a standard room, and not in a room tall enough', () => {
+    expect(check(8, 'enemy_boss')).toContain('info enemy-too-tall:big');
+    expect(check(14, 'enemy_boss')).not.toContain('info enemy-too-tall:big');
+    expect(check(8, 'enemy_demon'), 'a demon (7.8 steps) fits a standard room').not.toContain('info enemy-too-tall:big');
+    expect(check(8, 'enemy_trex')).toContain('info enemy-too-tall:big');
+    expect(check(24, 'enemy_trex')).not.toContain('info enemy-too-tall:big');
+    expect(check(8, 'enemy_zombie')).not.toContain('info enemy-too-tall:big');
+  });
+
+  it('knows how tall every classic enemy is', () => {
+    for (const [id, d] of Object.entries(ENEMY_DEFS)) expect(CLASSIC_HEIGHTS[`enemy_${id}`], id).toBe(d.height);
   });
 });
 

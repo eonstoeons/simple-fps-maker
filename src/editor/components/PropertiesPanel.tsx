@@ -192,6 +192,24 @@ function CellProps({ cells, level }: { cells: Cell[]; level: Floor }) {
                   testId="prop-ceiling-tex"
                 />
               </Field>
+              <div className="prop-row-buttons">
+                <button
+                  className="btn btn-small"
+                  data-testid="prop-restyle"
+                  data-tip="Give the selected rooms a room style's floor, ceiling and walls"
+                  onClick={() => store.openDialog({ kind: 'restyle-rooms' })}
+                >
+                  Restyle rooms…
+                </button>
+                <button
+                  className="btn btn-small"
+                  data-testid="prop-reset-textures"
+                  data-tip="Put the floor, ceiling and walls of the selected rooms back to the textures a new room gets"
+                  onClick={() => commands.resetRoomTextures()}
+                >
+                  Reset to default
+                </button>
+              </div>
             </>
           )}
         </section>

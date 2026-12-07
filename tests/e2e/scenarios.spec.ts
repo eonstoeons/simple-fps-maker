@@ -411,7 +411,14 @@ test('F. A story without code: a journal, a wall computer, a locked door with it
   expect(await page.evaluate(() => window.sfm.things().find((t) => t.type === 'terminal'))).toMatchObject({ x: 26.5, y: 5.5, angle: 270 });
   await page.getByTestId('doc-title-input').fill('LAB LOG');
   await page.getByTestId('doc-title-input').blur();
+  // A new page starts empty (its "Write the text here." is only a hint), so the computer gets real text.
+  await expect(page.getByTestId('doc-page-text-0')).toHaveValue('');
+  await page.getByTestId('doc-page-text-0').fill('Specimen 4 broke the glass at 02:14. Lab sealed.');
+  await page.getByTestId('doc-page-text-0').blur();
   await page.getByTestId('story-doc-done').click();
+  expect(await page.evaluate(() => window.sfm.getProject()!.story.documents.find((d) => d.title === 'LAB LOG')?.pages[0].text)).toBe(
+    'Specimen 4 broke the glass at 02:14. Lab sealed.',
+  );
 
   // An event: walking into the lab shows a message.
   await page.getByTestId('story-events-new').click();

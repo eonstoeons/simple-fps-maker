@@ -47,6 +47,9 @@ import { SignPreview } from './storyControls';
 import { StoryPanel } from './StoryPanel';
 import { CampaignsPanel } from './CampaignDialogs';
 import { ImportPartsButton } from './ImportPartsDialog';
+import { KindFilters, kindTest, RoomTextureActions, type KindFilter } from './SurfaceTools';
+import { textureBlurb } from '../textureFilters';
+import { commands } from '../commands';
 
 interface TabInfo {
   id: SidebarTab;
@@ -296,7 +299,9 @@ function TexturesPanel({ tab }: { tab: 'walls' | 'floors' | 'ceilings' }) {
   const category = tab === 'walls' ? 'wall' : tab === 'floors' ? 'floor' : 'ceiling';
   const mine = useProjectTextures(category);
   const recent = useRecent();
-  const q = filter.q;
+  const [kinds, setKinds] = useState<KindFilter>({ condition: '', structure: '' });
+  const kindOk = category === 'wall' ? () => true : kindTest(category, kinds);
+  const q = filter.q || kinds.condition || kinds.structure;
   const of = (c: string) => BUILTIN_TEXTURES.filter((t) => t.category === c);
   const lists: { title?: string; items: readonly TextureItem[]; slot: 'wall' | 'floor' | 'ceiling' | 'door' | 'step'; tool: ToolId }[] =
     tab === 'walls'
@@ -311,7 +316,13 @@ function TexturesPanel({ tab }: { tab: 'walls' | 'floors' | 'ceilings' }) {
         : [{ items: [SKY_TEXTURE, ...of('ceiling')], slot: 'ceiling', tool: 'ceiling' }];
   // One search over everything in the tab, so "closest matches" are judged together.
   const { test, close } = libraryMatcher(filter, favs, collections, [...lists.flatMap((l) => l.items), ...mine]);
-  const sections = lists.map((l) => ({ ...l, items: favouritesFirst(l.items.filter(test), favs) }));
+  const sections = lists.map((l) => ({
+    ...l,
+    items: favouritesFirst(
+      l.items.filter((t) => test(t) && kindOk(t)),
+      favs,
+    ),
+  }));
   const found = sections.reduce((n, s) => n + s.items.length, 0);
   return (
     <>
@@ -323,6 +334,8 @@ function TexturesPanel({ tab }: { tab: 'walls' | 'floors' | 'ceilings' }) {
         label="textures"
         packs={packsOf(BUILTIN_TEXTURES.filter((t) => t.category === tabCategory(tab)))}
       />
+      {category !== 'wall' && <KindFilters category={category} items={of(category)} value={kinds} onChange={setKinds} />}
+      <RoomTextureActions part={category} />
       {!q && !filter.show && !filter.pack && (
         <RecentRow
           ids={recent.filter((id) => BUILTIN_TEXTURES.some((t) => t.id === id && t.category === tabCategory(tab)) || own.some((t) => t.id === id))}
@@ -336,7 +349,9 @@ function TexturesPanel({ tab }: { tab: 'walls' | 'floors' | 'ceilings' }) {
         />
       )}
       {(q || filter.show || filter.pack) && found === 0 && (
-        <p className="panel-note side-empty">{filter.show ? 'Nothing here matches.' : 'No built-in textures with that name.'}</p>
+        <p className="panel-note side-empty" data-testid="tex-none">
+          {filter.show || kinds.condition || kinds.structure ? 'Nothing here matches.' : 'No built-in textures with that name.'}
+        </p>
       )}
       {close && <CloseNote testId="tex" />}
       {sections.map(
@@ -348,7 +363,7 @@ function TexturesPanel({ tab }: { tab: 'walls' | 'floors' | 'ceilings' }) {
             </div>
           ),
       )}
-      <MyTextures category={category} items={mine.filter(test)} />
+      <MyTextures category={category} items={mine.filter((t) => test(t) && kindOk(t))} />
     </>
   );
 }
@@ -382,11 +397,23 @@ function TextureGrid({
             },
           ]
         : []),
+      ...(dragUse
+        ? [
+            {
+              label: 'Apply to the selected rooms',
+              disabled: !store.getState().selection.cells.length || t.id === OPEN_TEXTURE.id,
+              action: () => commands.applyTextureToRooms(dragUse, t.id),
+            },
+            { label: 'Put in place of another texture…', action: () => store.openDialog({ kind: 'replace-texture', part: dragUse, to: t.id }) },
+            { separator: true as const },
+          ]
+        : []),
       ...collectionItems(t.id),
       { separator: true },
       { label: 'Make an adjusted copy…', action: () => store.openDialog({ kind: 'adjust-texture', from: t.id }) },
     ];
   };
+  const blurb = (t: TextureItem) => (special(t.id) ? '' : textureBlurb(t));
   return (
     <>
       <div className="tex-grid" data-testid={`tex-grid-${slot}`}>
@@ -400,7 +427,8 @@ function TextureGrid({
             }}
             className={`tex-card${current === t.id ? ' on' : ''}${favs.has(t.id) ? ' fav' : ''}`}
             data-testid={slot === 'door' && !getTexture(t.id) ? `door-tex-${t.id}` : `tex-${t.id}`}
-            data-tip={dragUse ? `${t.name}: click to paint, or drag onto the map` : t.name}
+            data-tip={`${t.name}${blurb(t) ? `: ${blurb(t)}` : ''}${dragUse ? '. Click to paint, or drag onto the map' : ''}`}
+            aria-description={blurb(t) || undefined}
             data-tip-pic={special(t.id) ? undefined : `tex:${t.id}`}
             data-tip-side="right"
             draggable={!!dragUse}

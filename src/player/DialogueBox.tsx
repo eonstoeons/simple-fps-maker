@@ -195,7 +195,9 @@ export function DialogueBox({
       else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') goOnRef.current();
       // A question is never skipped: only the player answers it.
       else if (e.code === 'Escape' && view.skippable && !n) onSkip();
-      else used = false;
+      // Otherwise Esc (Android's Back) and P do nothing here (a conversation that can't be skipped, or a question): not a
+      // pause menu opened under the conversation box. The game plays on when the conversation ends.
+      else if (e.code !== 'Escape' && e.code !== 'KeyP') used = false;
       if (used) {
         // Taken: nothing else sees the key, the game's own handler neither (not even for Android's Back, sent at window).
         e.preventDefault();

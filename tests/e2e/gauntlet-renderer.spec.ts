@@ -302,6 +302,49 @@ test('if the graphics card comes back unable to draw, the player is told, and ca
   expect(errors.filter((e) => !/could not be made again/.test(e))).toEqual([]);
 });
 
+test('if the browser never gives the picture back after a graphics card reset, the player is told after about 10 seconds', async ({ page }) => {
+  const errors = collectErrors(page);
+  await room(page);
+  await play(page);
+  await page.evaluate(() => {
+    window.sfm.play.addSprite(7.5, 4.5);
+    window.sfm.play.simulate({}, 1);
+    window.sfm.play.teleport(4.5, 4.5);
+    window.sfm.play.face(0);
+  });
+  const before = await picture(page);
+  // The context is lost, and not given back. (A lost context has no extensions: keep it to give the context back later.)
+  await page.evaluate(() => {
+    const w = window as unknown as { __gl: { ctx: WebGL2RenderingContext[] }; __lose: WEBGL_lose_context };
+    w.__lose = w.__gl.ctx.at(-1)!.getExtension('WEBGL_lose_context')!;
+    w.__lose.loseContext();
+  });
+  await expect(page.getByTestId('play-gpu-reset')).toBeVisible();
+  const failed = page.getByTestId('play-gpu-failed');
+  await expect(failed).toHaveCount(0);
+  await expect(failed).toBeVisible({ timeout: 15_000 });
+  await expect(failed).toContainText('The graphics card stopped working');
+  await expect(page.getByTestId('play-gpu-reset')).toHaveCount(0);
+  await expect(page.getByTestId('play-gpu-reload')).toBeVisible();
+  // Trying again while there is still no picture to draw on: still told.
+  await page.getByTestId('play-gpu-retry').click();
+  await expect(failed).toBeVisible();
+  // The browser gives it back after all: the message goes and the whole picture is back.
+  await page.evaluate(async () => {
+    const w = window as unknown as { __gl: { ctx: WebGL2RenderingContext[] }; __lose: WEBGL_lose_context };
+    const c = w.__gl.ctx.at(-1)!.canvas as HTMLCanvasElement;
+    const restored = new Promise((r) => c.addEventListener('webglcontextrestored', r, { once: true }));
+    w.__lose.restoreContext();
+    await Promise.race([restored, new Promise((r) => setTimeout(r, 3000))]);
+    await new Promise((r) => setTimeout(r, 200));
+  });
+  await expect(failed).toHaveCount(0);
+  const after = await picture(page);
+  same(before, after, 'after the picture came back');
+  weaponSame(before, after, 'after the picture came back');
+  expect(errors).toEqual([]);
+});
+
 /** The size of the off-screen picture and of the screen in the last frame drawn. */
 async function sizes(page: Page): Promise<{ picture: number[]; canvas: number[] }> {
   return page.evaluate(() => {
@@ -664,6 +707,121 @@ test('lamps of every size light their own room, and not the room behind the wall
     expect(r.lamp.own, `${what}: its own room is lit`).toBeGreaterThan(r.dark.own + 0.03);
     expect(r.lamp.behind, `${what}: the room behind the wall stays dark`).toBeLessThan(r.dark.behind * 1.2 + 0.01);
     if (r.storey) expect(r.lamp.above, `${what}: the room above stays dark`).toBeLessThan(r.dark.above * 1.2 + 0.01);
+  }
+});
+
+/** The average colour (0-255) of a small box round the middle of the screen. */
+async function middleColour(page: Page): Promise<{ r: number; g: number; b: number; lum: number }> {
+  return page.evaluate(() => {
+    const w = window as unknown as { __gl: { ctx: WebGL2RenderingContext[] } };
+    window.sfm.play.simulate({}, 0);
+    const gl = w.__gl.ctx.at(-1)!;
+    const c = gl.canvas as HTMLCanvasElement;
+    const W = Math.round(c.width * 0.08);
+    const H = Math.round(c.height * 0.08);
+    const px = new Uint8Array(W * H * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(Math.round((c.width - W) / 2), Math.round((c.height - H) / 2), W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      r += px[i];
+      g += px[i + 1];
+      b += px[i + 2];
+    }
+    const n = px.length / 4;
+    return { r: r / n, g: g / n, b: b / n, lum: (r + g + b) / (3 * n) };
+  });
+}
+
+/**
+ * Rooms with the same plaster ceiling and the same light, side by side: A one wall high (8 steps), B two walls high (16),
+ * C 10 high (its ceiling where the roof starts), and D 10 high under a room on the floor above (the ceiling is that room's
+ * floor). Looking straight up at a mark in the middle of each ceiling, then at the plain ceiling there.
+ */
+test('a ceiling two walls high (or meeting the roof or the floor above) shows its own texture and light, not the sky, by day and by night', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  await page.addInitScript(INSTRUMENT);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  const ROOMS = [
+    { name: 'one wall high', x: 1, height: 8 },
+    { name: 'two walls high', x: 11, height: 16 },
+    { name: 'up to the roof', x: 21, height: 10 },
+    { name: 'under the floor above', x: 31, height: 10 },
+  ];
+  // Where to stand so that the middle of the screen, looking up as far as the mouse goes, is the middle of the ceiling cell.
+  const PITCH = 1.15;
+  const EYE = 5;
+  const spot = (r: (typeof ROOMS)[number]) => ({ x: r.x + 4.5 - (r.height - EYE) / 8 / Math.tan(PITCH), y: 5.5 });
+  for (const sky of ['night', 'sunny'] as const) {
+    await page.evaluate(
+      async ({ sky, rooms }) => {
+        localStorage.setItem('sfm.play.touch', 'off');
+        const sfm = window.sfm;
+        await sfm.newProject(`Ceilings ${sky}`, 'empty');
+        sfm.setEnvironment({ sky, fogDensity: 0 });
+        for (const r of rooms) {
+          sfm.createRoom(r.x, 1, 9, 9, { ceiling: 'ceil_plaster', roomHeight: r.height });
+          sfm.selectRoom(r.x + 4, 5);
+          sfm.setLight(70);
+        }
+        sfm.placePlayerStart(4, 4, 0);
+        sfm.addFloor();
+        sfm.createRoom(31, 1, 9, 9, { floor: 'floor_wood_dark', ceiling: 'ceil_plaster' });
+        sfm.selectRoom(35, 5);
+        sfm.setLight(100);
+        sfm.switchFloor(0);
+      },
+      { sky, rooms: ROOMS },
+    );
+    const look = async () => {
+      await play(page);
+      const out = [];
+      for (const r of ROOMS) {
+        const at = spot(r);
+        await page.evaluate(
+          ([x, y, p]) => {
+            window.sfm.play.teleport(x, y);
+            window.sfm.play.face(0, p);
+          },
+          [at.x, at.y, PITCH] as const,
+        );
+        out.push(await middleColour(page));
+      }
+      await page.evaluate(() => window.sfm.play.stop());
+      await expect(page.getByTestId('play-view')).toHaveCount(0);
+      return out;
+    };
+    const plain = await look();
+    // A big mark on each ceiling, right above where the middle of the screen looks.
+    await page.evaluate((rooms) => {
+      for (const r of rooms) window.sfm.placeThing(r.x + 4, 5, 'decoration', { props: { art: 'scorch_ceiling', size: 2 } });
+    }, ROOMS);
+    const marked = await look();
+    console.log(
+      sky,
+      ROOMS.map(
+        (r, i) => `${r.name}: ceiling ${[plain[i].r, plain[i].g, plain[i].b].map(Math.round)}, mark ${[marked[i].r, marked[i].g, marked[i].b].map(Math.round)}`,
+      ).join('; '),
+    );
+    const blue = (c: { r: number; g: number; b: number }) => c.b / Math.max(1, c.r + c.g + c.b);
+    const [ref, refMark] = [plain[0], marked[0]];
+    expect(ref.lum, `${sky}: the ceiling one wall high is lit`).toBeGreaterThan(20);
+    ROOMS.forEach((r, i) => {
+      if (i === 0) return;
+      const what = `${sky}, the ceiling ${r.name}`;
+      // The plaster as the room's light shows it (as in the room one wall high), not the sky or the outdoor roof.
+      expect(plain[i].lum, `${what}: brightness`).toBeGreaterThan(ref.lum * 0.8);
+      expect(plain[i].lum, `${what}: brightness`).toBeLessThan(ref.lum * 1.25);
+      expect(Math.abs(blue(plain[i]) - blue(ref)), `${what}: colour`).toBeLessThan(0.03);
+      // A mark is as much lighter or darker than the ceiling round it as it is one wall high.
+      expect(marked[i].lum / plain[i].lum, `${what}: the mark against the ceiling`).toBeGreaterThan((refMark.lum / ref.lum) * 0.8);
+      expect(marked[i].lum / plain[i].lum, `${what}: the mark against the ceiling`).toBeLessThan((refMark.lum / ref.lum) * 1.25);
+    });
   }
 });
 

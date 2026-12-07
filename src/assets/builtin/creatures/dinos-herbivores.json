@@ -979,7 +979,7 @@
     "cols": 8,
     "tiles": 3,
     "size": 7.82,
-    "height": 0.55,
+    "height": 0.605,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -1074,9 +1074,9 @@
     ]
    },
    "def": {
-    "radius": 1.03,
-    "height": 34.4,
-    "stride": 0.346,
+    "radius": 1.14,
+    "height": 37.9,
+    "stride": 0.381,
     "painChance": 0.3,
     "keepAway": 0,
     "blood": "blood",
@@ -1099,7 +1099,7 @@
        }
       ],
       "minRange": 0,
-      "maxRange": 1.67,
+      "maxRange": 1.78,
       "cooldown": 1.6
      }
     ]
@@ -1140,7 +1140,7 @@
     "cols": 8,
     "tiles": 3,
     "size": 7.82,
-    "height": 0.2,
+    "height": 0.197,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -1235,9 +1235,9 @@
     ]
    },
    "def": {
-    "radius": 0.79,
-    "height": 12.5,
-    "stride": 0.199,
+    "radius": 0.78,
+    "height": 12.3,
+    "stride": 0.196,
     "painChance": 0.3,
     "keepAway": 0,
     "blood": "blood",
@@ -1260,7 +1260,7 @@
        }
       ],
       "minRange": 0,
-      "maxRange": 1.43,
+      "maxRange": 1.42,
       "cooldown": 1.6
      }
     ]
@@ -1301,7 +1301,7 @@
     "cols": 8,
     "tiles": 3,
     "size": 7.82,
-    "height": 0.217,
+    "height": 0.218,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -1780,8 +1780,8 @@
     "file": "parasaurolophus.png",
     "cols": 8,
     "tiles": 2,
-    "size": 5.15,
-    "height": 0.369,
+    "size": 5.07,
+    "height": 0.374,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -1941,8 +1941,8 @@
     "file": "corythosaurus.png",
     "cols": 8,
     "tiles": 2,
-    "size": 4.94,
-    "height": 0.369,
+    "size": 4.87,
+    "height": 0.374,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -2101,8 +2101,8 @@
     "file": "edmontosaurus.png",
     "cols": 8,
     "tiles": 3,
-    "size": 6.31,
-    "height": 0.361,
+    "size": 6.21,
+    "height": 0.367,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -2261,8 +2261,8 @@
     "file": "maiasaura.png",
     "cols": 8,
     "tiles": 2,
-    "size": 4.74,
-    "height": 0.368,
+    "size": 4.66,
+    "height": 0.375,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -2421,8 +2421,8 @@
     "file": "iguanodon.png",
     "cols": 8,
     "tiles": 3,
-    "size": 5.36,
-    "height": 0.368,
+    "size": 5.27,
+    "height": 0.375,
     "frames": [
      "idle_r0",
      "idle_r1",

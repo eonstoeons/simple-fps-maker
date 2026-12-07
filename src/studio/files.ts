@@ -75,6 +75,11 @@ export async function readSheet(png: Blob | Uint8Array, description?: unknown, n
   if (big)
     throw new Error(`The sheet picture is ${big.w} × ${big.h} pixels. Pictures can be up to ${MAX_PICTURE_SIDE} pixels across: make it smaller and try again.`);
   const img = await decodeImage(png);
+  const found = img ? null : await pictureTooBig(png); // too big, found only when decoded
+  if (found)
+    throw new Error(
+      `The sheet picture is ${found.w} × ${found.h} pixels. Pictures can be up to ${MAX_PICTURE_SIDE} pixels across: make it smaller and try again.`,
+    );
   if (!img) throw new Error('The sheet picture could not be read. Use a PNG.');
   let sheet = description === undefined ? null : normalizeSheet(description, img.width, img.height);
   if (description !== undefined && !sheet) throw new Error('The sheet description could not be read: see docs/SPRITE_SHEETS.md for its format.');

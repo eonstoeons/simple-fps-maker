@@ -29,6 +29,7 @@ export function ImportPartsDialog({ source, fileName }: { source: ImportedPackag
   ];
   const count = pick.levels.size + pick.episodes.size + pick.sequences.size + pick.documents.size;
   const run = async () => {
+    const mine = store.getState().dialog;
     setBusy(true);
     const n = await store.importParts(source, {
       levels: [...pick.levels],
@@ -37,7 +38,8 @@ export function ImportPartsDialog({ source, fileName }: { source: ImportedPackag
       documents: [...pick.documents],
     });
     setBusy(false);
-    if (n) store.closeDialog();
+    // Only this window, if it is still open: never one opened while the work was going on.
+    if (n) store.closeDialogIf(mine);
   };
   return (
     <Modal

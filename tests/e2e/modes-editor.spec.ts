@@ -69,8 +69,7 @@ test('grouped Maps panel: New map per section makes typed maps with starter mark
     const level = sfm.getLevel()!;
     const taken = new Set(level.floors[0].things.map((t) => `${Math.floor(t.x)},${Math.floor(t.y)}`));
     for (let y = 0; y < level.height; y++)
-      for (let x = 0; x < level.width; x++)
-        if (sfm.getCell(x, y)?.kind === 'floor' && !taken.has(`${x},${y}`)) return sfm.placeThing(x, y, 'start_dm');
+      for (let x = 0; x < level.width; x++) if (sfm.getCell(x, y)?.kind === 'floor' && !taken.has(`${x},${y}`)) return sfm.placeThing(x, y, 'start_dm');
     return null;
   });
   expect(placed).toBeTruthy();
@@ -178,14 +177,63 @@ test('Play from Title Screen shows the real title screen; Test Multiplayer opens
   await expect(page.getByTestId('mp-bots-count')).toHaveText('3');
   await expect(page.getByTestId('mp-mode-deathmatch')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('mp-start-bots').click();
-  await expect
-    .poll(async () => (await page.evaluate(() => window.sfm.play.match()))?.fighters.length ?? 0, { timeout: 20_000 })
-    .toBe(4);
+  await expect.poll(async () => (await page.evaluate(() => window.sfm.play.match()))?.fighters.length ?? 0, { timeout: 20_000 }).toBe(4);
   const m = await page.evaluate(() => window.sfm.play.match());
   expect(m!.mode).toBe('deathmatch');
   await page.evaluate(() => window.sfm.play.stop());
   await expect(page.getByTestId('editor')).toBeVisible();
   // The project was not changed by the test.
   expect((await project(page)).levels.length).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+test('team starts: a new Arena map has 4 Deathmatch, 2 red and 2 blue starts; in a Team match each team starts at its colour', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await fresh(page, 'Teams');
+  await newMapIn(page, 'add-map-arena', 'Colours');
+  const p = await project(page);
+  expect(markers(p, 'Colours', 'start_dm')).toBe(4);
+  expect(markers(p, 'Colours', 'start_red')).toBe(2);
+  expect(markers(p, 'Colours', 'start_blue')).toBe(2);
+  // The Multiplayer tab shows the five markers with their names, coloured pictures and hints.
+  await showTab(page, 'multiplayer');
+  for (const [type, name] of [
+    ['start_dm', 'Deathmatch start'],
+    ['start_red', 'Red team start'],
+    ['start_blue', 'Blue team start'],
+    ['start_coop', 'Co-op start'],
+    ['horde_spawn', 'Horde entry'],
+  ])
+    await expect(page.getByTestId(`thing-${type}`)).toContainText(name);
+  await expect(page.getByTestId('thing-start_red').locator('svg circle')).toHaveAttribute('fill', '#ff4d4d');
+  await expect(page.getByTestId('thing-start_blue').locator('svg circle')).toHaveAttribute('fill', '#3d8bff');
+  await page.getByTestId('sidebar').screenshot({ path: '.agents/modes/pw-files/multiplayer-tab.png' });
+  // A Team match with 3 bots through Test Multiplayer: the player and bot 2 are red, bots 1 and 3 blue.
+  await page.evaluate(() => window.sfm.play.testMultiplayer({ mode: 'team', bots: 3 }));
+  await expect(page.getByTestId('mp-mode-team')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('mp-start-bots').click();
+  const at = await page.evaluate(async () => {
+    for (let i = 0; i < 400; i++) {
+      const m = window.sfm.play.match();
+      if (m && m.fighters.length === 4) {
+        window.sfm.play.holdTime(true);
+        return m.fighters.map((f) => ({ slot: f.slot, x: f.x, y: f.y }));
+      }
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    return null;
+  });
+  expect(at).not.toBeNull();
+  const level = p.levels.find((l) => l.name === 'Colours')!;
+  const starts = (type: string) => level.floors[0].things.filter((t) => t.type === type);
+  const near = (f: { x: number; y: number }, type: string) => Math.min(...starts(type).map((t) => Math.hypot(t.x - f.x, t.y - f.y)));
+  for (const f of at!) {
+    const own = f.slot % 2 === 0 ? 'start_red' : 'start_blue';
+    const other = f.slot % 2 === 0 ? 'start_blue' : 'start_red';
+    expect(near(f, own), `slot ${f.slot} at its team's start`).toBeLessThan(1);
+    expect(near(f, other)).toBeGreaterThan(near(f, own));
+  }
+  await page.evaluate(() => window.sfm.play.stop());
   expect(errors).toEqual([]);
 });

@@ -16,7 +16,10 @@ function game(): Project {
   return p;
 }
 
-const without = (level: Level, type: ThingType): Level => ({ ...level, floors: level.floors.map((f) => ({ ...f, things: f.things.filter((t) => t.type !== type) })) });
+const without = (level: Level, type: ThingType): Level => ({
+  ...level,
+  floors: level.floors.map((f) => ({ ...f, things: f.things.filter((t) => t.type !== type) })),
+});
 
 describe('mode checks (spec 1 §9)', () => {
   it('a Horde map with no entries: a warning, gone once the fix adds two', () => {
@@ -39,11 +42,23 @@ describe('mode checks (spec 1 §9)', () => {
     p.levels.push(a);
     expect(ids(a, p)).toContain('dm-no-starts');
     const one = addStarterMarkers(a, 'arena').level;
-    const few: Level = { ...one, floors: one.floors.map((f, i) => (i ? f : { ...f, things: f.things.filter((t, k, all) => t.type !== 'start_dm' || all.findIndex((x) => x.type === 'start_dm') === k) })) };
+    const few: Level = {
+      ...one,
+      floors: one.floors.map((f, i) =>
+        i ? f : { ...f, things: f.things.filter((t, k, all) => t.type !== 'start_dm' || all.findIndex((x) => x.type === 'start_dm') === k) },
+      ),
+    };
     expect(ids(few, p)).toEqual(['dm-few-starts']);
     expect(ids(one, p)).toEqual([]);
-    const red: Level = { ...one, floors: one.floors.map((f, i) => (i ? f : { ...f, things: [...f.things, { id: 'r1', type: 'start_red', x: 3.5, y: 3.5, angle: 0, props: {} }] })) };
+    const red: Level = {
+      ...one,
+      floors: one.floors.map((f) => ({ ...f, things: f.things.filter((t) => t.type !== 'start_blue') })),
+    };
     expect(ids(red, p)).toContain('team-starts-one-side');
+    // Its fix adds two blue starts, on the other side from the red ones.
+    const fixed = addStarterMarkers(red, 'arena', ['start_red', 'start_blue']);
+    expect(fixed.added).toEqual({ start_blue: 2 });
+    expect(ids(fixed.level, p)).toEqual([]);
     // Multiplayer off: nothing about multiplayer.
     p.settings.multiplayer = { ...p.settings.multiplayer, enabled: false };
     expect(ids(a, p)).toEqual([]);

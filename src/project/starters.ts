@@ -162,11 +162,7 @@ export function markerCount(level: Level, type: ThingType): number {
  * The map with the markers a kind of map starts with: only those it is short of (running it again adds nothing), each
  * on its own free cell. They are ordinary markers: they can be moved or deleted like any other.
  */
-export function addStarterMarkers(
-  level: Level,
-  kind: NewMapKind,
-  only?: readonly ThingType[],
-): { level: Level; added: Partial<Record<ThingType, number>> } {
+export function addStarterMarkers(level: Level, kind: NewMapKind, only?: readonly ThingType[]): { level: Level; added: Partial<Record<ThingType, number>> } {
   const all = starterNeeds(kind);
   // Only some of the kinds (a fix adds just the starts it is about).
   const needs: Partial<Record<ThingType, number>> = only ? Object.fromEntries(Object.entries(all).filter(([t]) => only.includes(t as ThingType))) : all;
@@ -187,7 +183,14 @@ export function addStarterMarkers(
     // Red starts on one side, blue on the other; every start faces the middle.
     const spots = spreadSpots(out, short, type === 'start_red' ? 'low' : type === 'start_blue' ? 'high' : undefined);
     for (const s of spots)
-      out = withThing(out, s.floorId, { id: makeId('thg'), type, x: s.x + 0.5, y: s.y + 0.5, angle: type === 'horde_spawn' ? 0 : facing(s.x, s.y, toward), props: {} });
+      out = withThing(out, s.floorId, {
+        id: makeId('thg'),
+        type,
+        x: s.x + 0.5,
+        y: s.y + 0.5,
+        angle: type === 'horde_spawn' ? 0 : facing(s.x, s.y, toward),
+        props: {},
+      });
     if (spots.length) added[type] = spots.length;
   }
   return { level: out, added };

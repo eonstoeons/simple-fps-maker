@@ -75,7 +75,7 @@ export interface CoopSettings {
   /**
    * A player whose health runs out is down, not dead, for DOWNED_SECONDS: a team mate standing next to them and
    * pressing Use revives them where they are. Not revived in time: they come back at the highest checkpoint reached
-   * (or near the host). Only with another person in the game (bots do not revive). Older projects: off.
+   * (or near the host). Only with a team mate in the game (a person or a bot: bots revive too). Older projects: off.
    */
   revive: boolean;
   /** Co-op and horde: enemies get a little tougher for each extra person (bots do not count). Older projects: off. */
@@ -99,6 +99,8 @@ export interface HordeSettings {
   bossEvery: number;
   /** Which enemies come (the boss comes on its own). */
   enemies: EnemyId[];
+  /** Down, not out: a player or bot who falls can be revived by a team mate for DOWNED_SECONDS; else out until the wave is beaten (older projects: off). */
+  revive: boolean;
 }
 
 export interface MultiplayerSettings {
@@ -145,7 +147,7 @@ export const DEFAULT_MULTIPLAYER: MultiplayerSettings = {
   deathmatch: { fragLimit: 20, timeLimit: 10, itemRespawn: 30, weaponsStay: true, enemies: false },
   team: { fragLimit: 30, timeLimit: 10, itemRespawn: 30, weaponsStay: true, enemies: false, friendlyFire: false },
   coop: { friendlyFire: false, respawnTime: 5, keepWeapons: true, revive: true, scaleEnemies: true, scaleHealth: 20, scaleCount: 15 },
-  horde: { waves: 10, firstWave: 6, growth: 30, breakTime: 12, bossEvery: 5, enemies: ['soldier', 'zombie', 'demon', 'skitter'] },
+  horde: { waves: 10, firstWave: 6, growth: 30, breakTime: 12, bossEvery: 5, enemies: ['soldier', 'zombie', 'demon', 'skitter'], revive: true },
   bots: { count: 3, skill: 'normal' },
   internet: true,
 };
@@ -206,6 +208,8 @@ export function normalizeMultiplayer(raw: unknown): MultiplayerSettings {
       breakTime: num(ho.breakTime, MP_LIMITS.breakTime, d.horde.breakTime),
       bossEvery: num(ho.bossEvery, MP_LIMITS.bossEvery, d.horde.bossEvery),
       enemies: enemies.length ? enemies : ['zombie'],
+      // Missing (made before it existed): off, so the game plays as it did.
+      revive: bool(ho.revive, false),
     },
     bots: {
       count: num(bo.count, MP_LIMITS.bots, d.bots.count),

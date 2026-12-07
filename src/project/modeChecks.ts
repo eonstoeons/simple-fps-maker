@@ -60,7 +60,7 @@ export function modeProblems(level: Level, project: Project): Problem[] {
         message: `This Deathmatch map has ${dm} Deathmatch start${dm === 1 ? '' : 's'}: with fewer than ${DM_STARTS_WANTED}, players often start next to each other.`,
         hint: `Place more Deathmatch start markers, or let Fix it add them up to ${DM_STARTS_WANTED}.`,
       });
-    if (on('team') && (red > 0) !== (blue > 0))
+    if (on('team') && red > 0 !== blue > 0)
       add({
         id: 'team-starts-one-side',
         severity: 'warning',

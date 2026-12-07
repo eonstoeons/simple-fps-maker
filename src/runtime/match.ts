@@ -170,14 +170,20 @@ export class Match {
     return f.kind === 'bot' ? 2.5 : 1.2;
   }
 
+  /** Down, not out is on in this game: co-op (spec §7.5) or horde (the owner's request), each with its own switch. */
+  reviveOn(): boolean {
+    return (this.mode === 'coop' && this.settings.coop.revive) || (this.mode === 'horde' && this.settings.horde.revive);
+  }
+
   /**
-   * Co-op with "Down, not out" on: a person whose health runs out is down for DOWNED_SECONDS, and a team mate can
-   * revive them (spec §7.5). Only with another person in the game (bots do not revive); an online guest always has the host.
+   * "Down, not out" on: a player or bot whose health runs out is down for DOWNED_SECONDS, and a team mate (a person or
+   * a bot) can revive them. Only with a team mate in the game; an online guest always has the host. Not revived in time:
+   * co-op comes back (checkpoint or by the host), horde is out until the wave is beaten.
    */
   downable(f: Fighter): boolean {
-    if (this.mode !== 'coop' || !this.settings.coop.revive || f.kind === 'bot' || f.left) return false;
+    if (!this.reviveOn() || f.left) return false;
     if (!this.isHost) return this.setup.online;
-    return this.host.fighters().some((o) => o !== f && o.kind !== 'bot' && !o.left);
+    return this.host.fighters().some((o) => o !== f && !o.left);
   }
 
   /** People in the game now (bots do not count): enemy scaling (spec §7.3). */

@@ -121,12 +121,15 @@ describe('map types: campaign order', () => {
     expect(playTargetFor(p, h.id).kind).toBe('episode');
   });
 
-  it('automatic types: the first Horde entry or Deathmatch start on a standalone map turns that type on, nothing else', () => {
+  it('automatic types: the first Horde entry, Deathmatch start or team start on a standalone map turns that type on, nothing else', () => {
     const p = createProject('Auto');
     const l = p.levels[0];
     expect(typeFromMarker(p, l, 'horde_spawn')).toBe('horde');
     expect(typeFromMarker(p, l, 'start_dm')).toBe('deathmatch');
-    expect(typeFromMarker(p, l, 'start_red')).toBeNull();
+    // A red or blue team start turns on Team (owner's request); a Co-op start changes nothing.
+    expect(typeFromMarker(p, l, 'start_red')).toBe('team');
+    expect(typeFromMarker(p, l, 'start_blue')).toBe('team');
+    expect(typeFromMarker(p, l, 'start_coop')).toBeNull();
     expect(typeFromMarker(p, setMapTypes(l, { horde: true }), 'horde_spawn')).toBeNull();
     // In an episode, or an older map (every type already): no change.
     p.episodes.push(newEpisode('E', [l.id]));
@@ -145,10 +148,19 @@ describe('map types: starter markers', () => {
     expect(again.level).toBe(l);
   });
 
-  it('a new Arena map gets four Deathmatch starts on separate free cells', () => {
+  it('a new Arena map gets four Deathmatch starts and two per team (red on one side, blue on the other), on separate free cells', () => {
     const l = prepareNewMap(buildTemplateLevel('starter-room', 'A'), 'arena');
-    const starts = l.floors.flatMap((f) => f.things.filter((t) => t.type === 'start_dm'));
-    expect(starts.length).toBe(4);
+    const of = (type: string) => l.floors.flatMap((f) => f.things.filter((t) => t.type === type));
+    expect(of('start_dm').length).toBe(4);
+    expect(of('start_red').length).toBe(2);
+    expect(of('start_blue').length).toBe(2);
+    // The room is wider than tall: red on the left half, blue on the right.
+    expect(Math.max(...of('start_red').map((t) => t.x))).toBeLessThan(Math.min(...of('start_blue').map((t) => t.x)));
+    // Each faces the middle of the room (red east, blue west).
+    expect(of('start_red').every((t) => t.angle === 0)).toBe(true);
+    expect(of('start_blue').every((t) => t.angle === 180)).toBe(true);
+    // Run again: nothing added.
+    expect(addStarterMarkers(l, 'arena').level).toBe(l);
     const cells = new Set(l.floors.flatMap((f) => f.things.map((t) => `${Math.floor(t.x)},${Math.floor(t.y)}`)));
     expect(cells.size).toBe(l.floors.flatMap((f) => f.things).length);
     expect(mapTypesOf(l)).toEqual({ campaign: false, coop: false, deathmatch: true, team: true, horde: false });

@@ -49,7 +49,7 @@ same text is the Reference in [SFM_API.md](SFM_API.md#reference).
 
 | What | Value |
 | --- | --- |
-| Cells | `x` to the right, `y` downwards, from 0. A map is 8 to 256 cells a side |
+| Cells | `x` to the right, `y` downwards, from 0. A map is 8 to 512 cells a side (big maps take longer to save and export) |
 | Object positions | The centre of cell (3, 4) is (3.5, 4.5). The API takes cell numbers |
 | Angles | 0 east, 90 south, 180 west, 270 north |
 | Heights | Height steps. **8 steps = one wall.** Rooms are 8 high unless you say otherwise |

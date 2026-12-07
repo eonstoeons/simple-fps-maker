@@ -80,7 +80,7 @@ TIMING = {
                  heavy=[['heavy1', 0.16], ['heavy2', 0.12], ['heavy3', 0.07], ['heavy4', 0.12], ['recover', 0.14]]),
 }
 HITS = {'light': 'light2', 'heavy': 'heavy3'}
-DUAL_HITS = {'light': 'light2', 'heavy': 'heavy3'}  # the loader reads one light hit; the left hand's blow is in secondHit
+DUAL_HITS = {'light': ['light2', 'light4'], 'heavy': 'heavy3'}  # a dual light attack strikes with each hand
 
 # ===================================================================== the weapons
 # Plain data (both steps use it). One entry per distinct weapon; the claims (CLAIMS, at the
@@ -244,9 +244,9 @@ W('twin_chainsaw', 'Double-bladed chainsaw', 'chainsaw', PW, 0.55, ['horror'], [
 W('chain_toothed_sword', 'Chain-toothed sword', 'chainsaw', PW, 0.55, ['scifi', 'fantasy', 'horror'], ['sword', 'chain', 'motor', 'red'],
   (120, 0, 0, 1.55), ('chainsaw', 1.1), start='switch', keys=SWITCH_START, hold2=dict(at=(-0.06, 0.18, -0.08), up=(0, 0, 1), back=(-1, -0.15, 0)))
 W('electric_saw', 'Electric saw', 'chainsaw', PW, 0.42, ['urban', 'horror', 'industrial'], ['saw', 'reciprocating', 'battery', 'blue'], (80, 0, 0, 1.2),
-  ('electric-saw', 1.0), start='switch', keys=SWITCH_START, hold2=dict(at=(0, 0.355, 0.0), up=(0, 1, 0), back=(-0.6, 0, 1)))
+  ('electric-saw', 1.0), start='switch', keys=SWITCH_START, hold2=dict(at=(0, 0.355, 0.0), up=(0, 1, 0), back=(-0.6, 0, 1)), elbow2=(0.02, 0.18, -0.5))
 W('circular_saw', 'Circular saw weapon', 'chainsaw', PW, 0.45, ['industrial', 'horror'], ['saw', 'circular', 'disc', 'yellow'], (95, 0, 0, 1.1),
-  ('electric-saw', 0.9), start='switch', keys=SWITCH_START, hold2=dict(at=(-0.03, 0.2, -0.04), up=(0, 0, 1), back=(-1, 0.2, 0)))
+  ('electric-saw', 0.9), start='switch', keys=SWITCH_START, hold2=dict(at=(-0.03, 0.2, -0.04), up=(0, 0, 1), back=(-1, 0.2, 0)), lift=(0, 0.02, 0.06))
 W('angle_grinder', 'Powered cutting blade', 'chainsaw', PW, 0.4, ['industrial', 'urban'], ['grinder', 'cutting disc', 'sparks', 'green'], (85, 0, 0, 1.05),
   ('electric-saw', 1.2), start='switch', keys=SWITCH_START, hold2=dict(at=(-0.115, 0.2, 0.0), up=(1, 0, 0), back=(0, -0.3, 1)))
 W('rotary_cutter', 'Industrial rotary cutter', 'chainsaw', PW, 0.55, ['industrial'], ['cut-off saw', 'disc', 'engine', 'red'], (130, 0, 0, 1.4),
@@ -262,32 +262,32 @@ W('powered_hammer', 'Powered hammer', 'heavy', PW, 0.5, ['scifi', 'industrial'],
 W('mechanical_claw', 'Mechanical claw', 'fist', PW, 0.32, ['scifi', 'horror'], ['claw', 'gauntlet', 'talons', 'hydraulic'], (28, 60, 2.2, 1.15),
   ('claw', 1.0), keys=GAUNTLET)
 # ---- polearms
-W('short_spear', 'Short spear', 'polearm', PO, 0.5, ['ancient', 'tribal'], ['spear', 'short', 'leaf blade'], (36, 72, 1.4, 1.9), ('spear', 1.1), two=-0.35, slide=0.3)
+W('short_spear', 'Short spear', 'polearm', PO, 0.5, ['ancient', 'tribal'], ['spear', 'short', 'leaf blade'], (36, 72, 1.4, 1.9), ('spear', 1.1), two=-0.35, slide=0.3, head=(0.6, 1.5))
 W('boar_spear', 'Hunting spear', 'polearm', PO, 0.55, ['medieval', 'hunting'], ['spear', 'lugs', 'wide head', 'hunting'], (42, 86, 1.25, 2.1),
-  ('spear', 1.0), two=-0.4, slide=0.35)
+  ('spear', 1.0), two=-0.4, slide=0.35, head=(0.84, 1.4))
 W('war_spear', 'War spear', 'polearm', PO, 0.55, ['ancient', 'fantasy'], ['spear', 'long head', 'tassel', 'butt spike'], (46, 92, 1.2, 2.3),
-  ('spear', 0.95), two=-0.4, slide=0.35)
-W('pike', 'Pike', 'polearm', PO, 0.6, ['medieval', 'historical'], ['spear', 'very long', 'langets'], (44, 90, 1.0, 2.7), ('spear', 0.9), two=-0.4, slide=0.35)
+  ('spear', 0.95), two=-0.4, slide=0.35, head=(1.08, 1.4))
+W('pike', 'Pike', 'polearm', PO, 0.6, ['medieval', 'historical'], ['spear', 'very long', 'langets'], (44, 90, 1.0, 2.7), ('spear', 0.9), two=-0.4, slide=0.35, head=(1.94, 2.4))
 W('lance', 'Lance', 'polearm', PO, 0.6, ['medieval', 'knight'], ['lance', 'tilting', 'vamplate', 'striped'], (48, 100, 0.9, 2.6), ('spear', 0.8))
 W('glaive', 'Glaive', 'polearm', PO, 0.5, ['fantasy', 'ancient'], ['polearm', 'blade', 'single edge', 'two-handed'], (50, 100, 1.1, 2.2),
-  ('swing-polearm', 0.9), two=-0.4, slide=0.35)
+  ('swing-polearm', 0.9), two=-0.4, slide=0.35, head=(1.1, 1.5))
 W('bardiche', 'Bardiche', 'polearm', PO, 0.55, ['medieval', 'russian'], ['polearm', 'axe blade', 'long', 'two-handed'], (54, 108, 1.0, 2.2),
   ('swing-polearm', 0.85), two=-0.4, slide=0.35)
 W('naginata', 'Naginata', 'polearm', PO, 0.55, ['japanese', 'historical'], ['polearm', 'curved blade', 'japanese'], (48, 96, 1.2, 2.3),
-  ('swing-polearm', 1.0), two=-0.4, slide=0.35)
+  ('swing-polearm', 1.0), two=-0.4, slide=0.35, head=(0.995, 1.4))
 W('poleaxe', 'Poleaxe', 'polearm', PO, 0.55, ['medieval', 'knight'], ['polearm', 'axe', 'hammer beak', 'spike'], (52, 106, 1.05, 2.2),
-  ('swing-polearm', 0.9), two=-0.4, slide=0.35)
+  ('swing-polearm', 0.9), two=-0.4, slide=0.35, head=(0.95, 1.4))
 W('fantasy_polearm', 'Fantasy polearm', 'polearm', PO, 0.55, ['fantasy'], ['polearm', 'crescent', 'gem', 'violet'], (55, 110, 1.05, 2.3),
   ('swing-polearm', 1.05), two=-0.4, slide=0.35, glow='violet')
-W('pitchfork', 'Pitchfork', 'polearm', IM, 0.5, ['rural', 'horror'], ['fork', 'farm', 'tines', 'improvised'], (34, 70, 1.3, 2.1), ('spear', 1.1), two=-0.4, slide=0.35)
+W('pitchfork', 'Pitchfork', 'polearm', IM, 0.5, ['rural', 'horror'], ['fork', 'farm', 'tines', 'improvised'], (34, 70, 1.3, 2.1), ('spear', 1.1), two=-0.4, slide=0.35, head=(0.915, 1.3))
 W('wizard_staff', "Wizard's staff", 'polearm', FA, 0.5, ['fantasy'], ['staff', 'magic', 'stone', 'blue'], (32, 70, 1.35, 1.9), ('energy-blade', 1.0), two=-0.4, slide=0.35,
   glow='blue')
 W('shock_staff', 'Electric staff', 'polearm', SF, 0.5, ['scifi'], ['staff', 'electric', 'prongs', 'cyan'], (36, 76, 1.4, 2.0), ('shock-baton', 0.9),
   two=-0.4, slide=0.35, glow='cyan')
 W('tepoztopilli', 'Aztec tepoztopilli', 'polearm', HI, 0.55, ['aztec', 'historical'], ['spear', 'obsidian', 'wooden head', 'aztec'], (46, 92, 1.15, 2.1),
-  ('spear', 0.9), two=-0.4, slide=0.35)
+  ('spear', 0.9), two=-0.4, slide=0.35, head=(0.84, 1.3))
 W('throwing_spear', 'African throwing spear', 'polearm', HI, 0.55, ['african', 'historical', 'tribal'], ['spear', 'throwing', 'iron head', 'light'],
-  (38, 78, 1.35, 2.0), ('spear', 1.05), two=-0.35, slide=0.3)
+  (38, 78, 1.35, 2.0), ('spear', 1.05), two=-0.35, slide=0.3, head=(0.84, 1.4))
 # ---- improvised
 W('wooden_plank', 'Wooden plank', 'blunt', IM, 0.5, ['urban', 'horror', 'survival'], ['plank', 'nails', 'wood', 'improvised'], (26, 54, 1.6, 1.45),
   ('blunt', 0.95))
@@ -3202,7 +3202,14 @@ if IN_BLENDER:
         key = (TRY or {}).get(wid, {}).get(frame) or spec.get('keys', {}).get(frame) or POSES[prof][frame]
         hand, handle, edge = Vector(key[0]), key[1], key[2]
         hand += Vector(spec.get('shift', (0, 0, 0)))
-        return (tuple(hand), handle, edge, *key[3:])
+        rest = [tuple(e) for e in key[3:]]
+        if spec.get('elbow2') and len(rest) > 1:
+            rest[1] = spec['elbow2']  # the left elbow for every frame (a two-handed tool whose front grip is far forward)
+        if spec.get('lift'):  # hand and elbows moved together: the whole hold higher in the view
+            lift = Vector(spec['lift'])
+            hand += lift
+            rest = [tuple(Vector(e) + lift) for e in rest]
+        return (tuple(hand), handle, edge, *rest)
 
     def start_view():
         M.clear_scene()
@@ -3340,6 +3347,20 @@ if IN_BLENDER:
             hand, handle, edge, *elbows = pose_of(wid, frame)
             root = empty('gun', holder)
             parts = BUILD[spec.get('model', wid)](root, st) or {}
+            head = spec.get('head') if frame != 'pickup' else None
+            if head:  # (z where the head starts, factor): a long polearm's head drawn bigger so it reads at that distance
+                z0, f = head
+                bpy.context.view_layer.update()
+                inv = root.matrix_world.inverted()
+                pivot = Vector((0, 0, z0))
+                for ch in list(root.children):
+                    zs = [(inv @ (o.matrix_world @ Vector(c))).z for o in [ch] + list(ch.children_recursive) if o.type == 'MESH' for c in o.bound_box]
+                    if zs and min(zs) >= z0 - 1e-4:
+                        ch.location = pivot + (ch.location - pivot) * f
+                        ch.scale = ch.scale * f
+                mz = Vector(parts.get('muzzle', (0, 0, 0.3)))
+                if mz.z >= z0:
+                    parts['muzzle'] = tuple(pivot + (mz - pivot) * f)
             slide = spec.get('slide', 0.0)  # held further up the haft: the weapon slides down through the hands
             if slide:
                 for ch in root.children:
@@ -3676,8 +3697,6 @@ def finish_main(args):
         if spec['profile'] != 'chainsaw':
             e['anim'] = anims['light']  # the light attack, for code that plays one firing animation
             e['hits'] = DUAL_HITS if spec['profile'] == 'dual' else HITS
-            if spec['profile'] == 'dual':
-                e['secondHit'] = {'light': 'light4'}  # the left weapon's blow in the same light attack
         else:
             e['anim'] = anims['cut']  # the cutting loop, for code that plays one firing animation
             e['hits'] = {'light': 'cut0', 'cut': 'cut0'}  # damage each time cut0 starts: ten times a second
@@ -3856,7 +3875,7 @@ def profiles_doc():
     L = ['# Melee animation profiles', '',
          'Written by tools/art/melee.py (`python tools/art/melee.py docs`) from its own tables, for whoever makes the game play the melee packs '
          '(src/assets/builtin/weapons/packs/melee-*.json). src/assets/weaponPacks.ts loads them; src/runtime/weapons.ts plays `anim` and `anims.heavy` '
-         'with `hits` (block, inspect, the chainsaw\'s start, idle, rev and stop, and dual\'s `secondHit` are here for when the game plays them).', '',
+         'with `hits` (block, inspect and the chainsaw\'s start, idle, rev and stop are here for when the game plays them).', '',
          '## The pack files', '',
          'Each `melee-<group>.json` is `{"pack": id, "weapons": {id: entry}}`. An entry has:', '',
          '- `name`, `group` (the subcategory title), `packs` and `tags` (for search and the map maker\'s pack filters).',
@@ -3871,7 +3890,7 @@ def profiles_doc():
          '- `anims`: `{name: [[frame, seconds], ...]}`, already scaled to the weapon\'s speed. `anim` repeats `anims.light` (chainsaws: `anims.cut`) for code that only plays one.',
          '- `hits`: which frame of each attack lands the blow (`{"light": "light2", "heavy": "heavy3"}`; chainsaw: `{"light": "cut0", "cut": "cut0"}`, '
          'ten times a second while cutting): deal damage when that frame starts. Dual weapons strike twice in one light attack: `hits.light` is the right '
-         'hand\'s blow (`light2`) and `secondHit: {"light": "light4"}` the left hand\'s, each dealing `damage`.',
+         'hand\'s blow `light2` and the left hand\'s `light4` as a list, `["light2", "light4"]`, each dealing `damage`.',
          '- `pickup` (the floor sprite, `<id>.png` in the pack folder) and `sound`: `{"preset", "pitch"}` (presets of src/runtime/sound.ts; chainsaw '
          'profiles add `start` and `cut`).', '',
          '## Frames of every profile but the chainsaw\'s', '',

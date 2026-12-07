@@ -2,7 +2,7 @@
  * Export settings (kept in the project so the next export remembers them) and
  * the checks run before exporting, so a broken game is never made silently.
  */
-import { makePlan, parseTarget, targetKey, type PlayTarget } from './campaign';
+import { makePlan, mapsInTwoEpisodes, parseTarget, targetKey, type PlayTarget } from './campaign';
 import { findPlayerStart } from './maps';
 import type { Project } from './types';
 import { hasStoredFile } from './music';
@@ -194,8 +194,21 @@ export function exportProblems(
         if (e && !e.levels.length) err(`The episode "${e.name}" has no maps. Add a map or take the episode out of the campaign.`);
       }
       if (new Set(c.episodes).size !== c.episodes.length) warn(`The campaign "${c.name}" has the same episode in it more than once.`);
+      // One map in two of its episodes: played once in each, and they share its story (its events, cutscenes, objectives).
+      for (const { level, episodes } of mapsInTwoEpisodes(project, c)) {
+        const name = project.levels.find((l) => l.id === level)?.name ?? 'A map';
+        warn(
+          `"${name}" is in ${episodes.length} episodes of "${c.name}" (${episodes.map((e) => `"${e.name}"`).join(', ')}): players play it once in each, and those episodes share its story. Take it out of all but one (Campaigns tab), or copy the map for the other episode.`,
+        );
+      }
     }
   }
+  // Every map in order leaves a campaign's episode choice, title cards, intros and endings out of the game.
+  if (target.kind === 'maps')
+    for (const c of project.campaigns)
+      warn(
+        `"Every map, in order" leaves out the campaign "${c.name}": no episode choice, title cards, intros or endings, and "go to" actions only find maps. To export it as made, choose it under "What the game plays".`,
+      );
   if (target.kind === 'episode') {
     const e = project.episodes.find((x) => x.id === target.id);
     if (e && !e.levels.length) err(`The episode "${e.name}" has no maps. Add at least one.`);
@@ -215,7 +228,7 @@ export function exportProblems(
       const hasExit = level.floors.some((f) =>
         f.things.some((t) => t.type === 'exit' || ((t.type === 'switch' || t.type === 'button') && t.props.exit === true)),
       );
-      const endsByEvent = level.story.events.some((e) => e.actions.some((a) => a.do === 'end'));
+      const endsByEvent = level.story.events.some((e) => e.actions.some((a) => a.do === 'end' || a.do === 'goto'));
       if (!last && !hasExit && !endsByEvent) warn(`"${level.name}" has no exit, so players cannot go on to the next map.`);
       // The last map needs an exit too, or the game can never be finished (multiplayer maps can do without).
       if (last && !hasExit && !endsByEvent && !s.multiplayer.enabled)

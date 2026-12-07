@@ -592,6 +592,33 @@ test.describe('bodies and events', () => {
     expect([Math.floor(r.pocket.x), Math.floor(r.pocket.y)], 'with no way out of the doorway it stays, rather than pass through the wall').toEqual([11, 11]);
     expect(errors).toEqual([]);
   });
+
+  test('a flier or a turret a door was put on also starts beside the door, not shut in it', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto('/');
+    await expect(page.getByTestId('home')).toBeVisible();
+    const r = await page.evaluate(async () => {
+      const sfm = window.sfm;
+      const out: Record<string, number[]> = {};
+      for (const type of ['enemy_giant_bat', 'enemy_robot_attack_drone', 'enemy_robot_missile_turret'] as const) {
+        await sfm.newProject('Doorway', 'empty');
+        sfm.createRoom(0, 0, 8, 12);
+        sfm.createRoom(13, 0, 10, 12);
+        sfm.connect({ x: 7, y: 6 }, { x: 13, y: 6 }, { width: 1 });
+        sfm.placePlayerStart(3, 3, 0);
+        sfm.placeThing(10, 6, type, { angle: 0 });
+        sfm.placeDoor(10, 6);
+        await sfm.play.start();
+        sfm.play.holdTime(true);
+        const e = sfm.play.simulate({}, 0.05).enemies[0];
+        sfm.play.stop();
+        out[type] = [Math.floor(e.x), Math.floor(e.y)];
+      }
+      return out;
+    });
+    for (const [type, at] of Object.entries(r)) expect(at, `the ${type.slice(6)} starts east of the door, the way it faces`).toEqual([11, 6]);
+    expect(errors).toEqual([]);
+  });
 });
 
 test.describe('difficulty and cutscenes', () => {
@@ -873,6 +900,50 @@ test('every creature with an attack from afar fights back through a large window
   expect(errors).toEqual([]);
 });
 
+test('every creature with an attack from afar, cornered at the dead end of a one-cell corridor with the player close, fights back', async ({ page }) => {
+  test.setTimeout(20 * 60_000);
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  const quiet: string[] = [];
+  for (const type of rangedKinds()) {
+    const r = await page.evaluate(async (type) => {
+      const sfm = window.sfm;
+      sfm.play.stop();
+      await sfm.newProject('Dead end', 'empty');
+      sfm.createRoom(2, 2, 26, 14, { roomHeight: 24 });
+      // Walls fill x 14..26 but for row 8: a corridor with its dead end at x 26.
+      const w: { x: number; y: number }[] = [];
+      for (let x = 14; x <= 26; x++) for (let y = 3; y <= 14; y++) if (y !== 8) w.push({ x, y });
+      sfm.paint(w, 'wall');
+      sfm.placePlayerStart(5, 8, 0);
+      const id = sfm.placeThing(26, 8, type, { angle: 180 });
+      if (!id || !(await sfm.play.start())) return ['did not start'];
+      const p = sfm.play;
+      p.holdTime(true);
+      const out: string[] = [];
+      // The player inside every ranged attack's least range, and further off.
+      for (const d of [0.7, 1.7, 3]) {
+        p.moveEnemy(id, 26.5, 8.5);
+        p.teleport(26.5 - d, 8.5);
+        p.face(0);
+        p.wakeAll();
+        let fought = false;
+        for (let t = 0; t < 10 && !fought; t += 0.1) {
+          p.setCondition(100);
+          const s = p.simulate({}, 0.1);
+          fought = s.health < 100 || s.enemies.find((e) => e.id === id)!.mode === 'attack';
+        }
+        if (!fought) out.push(`${d} away`);
+      }
+      return out;
+    }, type);
+    if (r.length) quiet.push(`${type}: ${r.join(', ')}`);
+  }
+  expect(quiet, 'every one fought the player').toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test.describe('crowds and props', () => {
   for (const door of [false, true])
     test(`six zombies all get through a one-cell corridor${door ? ' with a door' : ''}, not jammed at its mouth`, async ({ page }) => {
@@ -965,71 +1036,78 @@ test.describe('crowds and props', () => {
     expect(errors).toEqual([]);
   });
 
-  test('forty enemies queued at one-cell gaps wait their turn, rather than shuffle to and fro', async ({ page }) => {
-    test.setTimeout(120_000);
-    const errors = collectErrors(page);
-    await page.goto('/');
-    await expect(page.getByTestId('home')).toBeVisible();
-    await page.evaluate(async () => {
-      const sfm = window.sfm;
-      await sfm.newProject('Maze', 'empty');
-      sfm.createRoom(1, 1, 36, 22);
-      // Walls across the room at x 10, 16 and 22, each with a one-cell gap.
-      const walls: { x: number; y: number }[] = [];
-      for (const [x, gap] of [
-        [10, 5],
-        [16, 16],
-        [22, 9],
-      ] as const)
-        for (let y = 2; y <= 21; y++) if (y !== gap) walls.push({ x, y });
-      sfm.paint(walls, 'wall');
-      sfm.placePlayerStart(4, 11, 0);
-      const kinds: Placeable[] = ['enemy_zombie', 'enemy_soldier', 'enemy_demon', 'enemy_hound'];
-      let n = 0;
-      for (let y = 3; y <= 20 && n < 40; y += 2) for (let x = 24; x <= 34 && n < 40; x += 2) if (sfm.placeThing(x, y, kinds[n % kinds.length])) n++;
-    });
-    expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
-    const r = await page.evaluate(() => {
-      const p = window.sfm.play;
-      p.holdTime(true);
-      p.wakeAll();
-      // How often each turns back on itself (two moves of 0.1 s in opposite directions) in 10 s, once the queues have formed;
-      // not at the player, where they fight.
-      const seen = new Map<string, { x: number; y: number; vx: number; vy: number; turns: number; at: string }>();
-      for (let t = 0; t < 20; t += 0.1) {
-        p.setCondition(100000);
-        const s = p.simulate({}, 0.1);
-        for (const e of s.enemies) {
-          const l = seen.get(e.id) ?? { x: e.x, y: e.y, vx: 0, vy: 0, turns: 0, at: '' };
-          seen.set(e.id, l);
-          const vx = e.x - l.x;
-          const vy = e.y - l.y;
-          const moving = Math.hypot(vx, vy) > 0.02;
-          if (t >= 10 && moving && Math.hypot(l.vx, l.vy) > 0.02 && vx * l.vx + vy * l.vy < 0 && Math.hypot(e.x - s.x, e.y - s.y) > 2.5) {
-            l.turns++;
-            l.at = `a ${e.type} at ${e.x.toFixed(1)}, ${e.y.toFixed(1)}`;
+  for (const crowd of ['forty enemies', 'sixteen giants'] as const)
+    test(`${crowd} queued at one-cell gaps wait their turn, rather than shuffle to and fro`, async ({ page }) => {
+      test.setTimeout(180_000);
+      const errors = collectErrors(page);
+      await page.goto('/');
+      await expect(page.getByTestId('home')).toBeVisible();
+      await page.evaluate(async (crowd) => {
+        const sfm = window.sfm;
+        await sfm.newProject('Maze', 'empty');
+        sfm.createRoom(1, 1, 36, 22, { roomHeight: 32 });
+        // Walls across the room at x 10, 16 and 22, each with a one-cell gap.
+        const walls: { x: number; y: number }[] = [];
+        for (const [x, gap] of [
+          [10, 5],
+          [16, 16],
+          [22, 9],
+        ] as const)
+          for (let y = 2; y <= 21; y++) if (y !== gap) walls.push({ x, y });
+        sfm.paint(walls, 'wall');
+        sfm.placePlayerStart(4, 11, 0);
+        const giants = crowd === 'sixteen giants';
+        const kinds: Placeable[] = giants
+          ? ['enemy_boss', 'enemy_boss_hell_beast', 'enemy_boss_alien_queen', 'enemy_trex']
+          : ['enemy_zombie', 'enemy_soldier', 'enemy_demon', 'enemy_hound'];
+        const [n0, gap] = giants ? [16, 3] : [40, 2];
+        let n = 0;
+        for (let y = 3; y <= 20 && n < n0; y += gap) for (let x = 24; x <= 34 && n < n0; x += gap) if (sfm.placeThing(x, y, kinds[n % kinds.length])) n++;
+      }, crowd);
+      expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+      const r = await page.evaluate((crowd) => {
+        // Giants take longer to queue up.
+        const [from, to] = crowd === 'sixteen giants' ? [15, 30] : [10, 20];
+        const p = window.sfm.play;
+        p.holdTime(true);
+        p.wakeAll();
+        // How often each turns back on itself (two moves of 0.1 s in opposite directions) in 10 s, once the queues have formed;
+        // not at the player, where they fight.
+        const seen = new Map<string, { x: number; y: number; vx: number; vy: number; turns: number; at: string }>();
+        for (let t = 0; t < to; t += 0.1) {
+          p.setCondition(100000);
+          const s = p.simulate({}, 0.1);
+          for (const e of s.enemies) {
+            const l = seen.get(e.id) ?? { x: e.x, y: e.y, vx: 0, vy: 0, turns: 0, at: '' };
+            seen.set(e.id, l);
+            const vx = e.x - l.x;
+            const vy = e.y - l.y;
+            const moving = Math.hypot(vx, vy) > 0.02;
+            if (t >= from && moving && Math.hypot(l.vx, l.vy) > 0.02 && vx * l.vx + vy * l.vy < 0 && Math.hypot(e.x - s.x, e.y - s.y) > 2.5) {
+              l.turns++;
+              l.at = `a ${e.type} at ${e.x.toFixed(1)}, ${e.y.toFixed(1)}`;
+            }
+            if (moving) {
+              l.vx = vx;
+              l.vy = vy;
+            }
+            l.x = e.x;
+            l.y = e.y;
           }
-          if (moving) {
-            l.vx = vx;
-            l.vy = vy;
-          }
-          l.x = e.x;
-          l.y = e.y;
         }
-      }
-      return [...seen.values()].map((l) => ({ turns: l.turns, at: l.at })).sort((a, b) => b.turns - a.turns);
+        return [...seen.values()].map((l) => ({ turns: l.turns, at: l.at })).sort((a, b) => b.turns - a.turns);
+      }, crowd);
+      expect(
+        r[0].turns,
+        `the most any one turned back on itself in 10 or 15 s (${r[0].at}; the next: ${r
+          .slice(1, 4)
+          .map((q) => q.turns)
+          .join(', ')})`,
+      ).toBeLessThanOrEqual(5);
+      expect(errors).toEqual([]);
     });
-    expect(
-      r[0].turns,
-      `the most any one turned back on itself in 10 s (${r[0].at}; the next: ${r
-        .slice(1, 4)
-        .map((q) => q.turns)
-        .join(', ')})`,
-    ).toBeLessThanOrEqual(5);
-    expect(errors).toEqual([]);
-  });
 
-  for (const crowd of ['eight Warlords', 'forty of all kinds'] as const)
+  for (const crowd of ['eight Warlords', 'forty of all kinds', 'twenty giants'] as const)
     test(`${crowd} round the player: none comes closer than it walks up alone (none ends up inside the player)`, async ({ page }) => {
       test.setTimeout(120_000);
       const errors = collectErrors(page);
@@ -1038,16 +1116,18 @@ test.describe('crowds and props', () => {
       await page.evaluate(async (crowd) => {
         const sfm = window.sfm;
         await sfm.newProject('Crowd', 'empty');
-        sfm.createRoom(2, 2, 32, 32, { roomHeight: 24 });
+        sfm.createRoom(2, 2, 34, 34, { roomHeight: 48 });
         sfm.placePlayerStart(18, 18, 0);
         const kinds: Placeable[] =
           crowd === 'eight Warlords'
             ? ['enemy_boss']
-            : ['enemy_trex', 'enemy_demon', 'enemy_hound', 'enemy_zombie', 'enemy_soldier', 'enemy_boss', 'enemy_bloater', 'enemy_skitter'];
-        const n = crowd === 'eight Warlords' ? 8 : 40;
+            : crowd === 'twenty giants'
+              ? ['enemy_trex', 'enemy_boss_titan_beetle', 'enemy_boss_hell_beast', 'enemy_woolly_mammoth', 'enemy_elephant', 'enemy_boss_dragon', 'enemy_boss']
+              : ['enemy_trex', 'enemy_demon', 'enemy_hound', 'enemy_zombie', 'enemy_soldier', 'enemy_boss', 'enemy_bloater', 'enemy_skitter'];
+        const n = crowd === 'eight Warlords' ? 8 : crowd === 'twenty giants' ? 20 : 40;
         for (let i = 0; i < n; i++) {
           const a = (i / n) * Math.PI * 2;
-          const d = 6 + (i % 3) * 2.5;
+          const d = crowd === 'twenty giants' ? 7 + (i % 3) * 3 : 6 + (i % 3) * 2.5;
           sfm.placeThing(Math.round(18 + Math.cos(a) * d), Math.round(18 + Math.sin(a) * d), kinds[i % kinds.length], {
             angle: ((a * 180) / Math.PI + 180) % 360,
           });
@@ -1055,8 +1135,10 @@ test.describe('crowds and props', () => {
       }, crowd);
       expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
       const r = await page.evaluate(() => {
-        // How close each walks up alone: its walking width (at most 0.45; the T-rex's 0.95 body walks as 0.45) and the player's 0.24.
-        const radius: Record<string, number> = { boss: 0.62, trex: 0.95, demon: 0.36, hound: 0.32, zombie: 0.3, soldier: 0.28, bloater: 0.38, skitter: 0.3 };
+        // Alone, each walks up until its whole body meets the player's (its radius and the player's 0.24), even a giant that
+        // walks narrower through doorways.
+        const radius: Record<string, number> = { boss: 0.62, demon: 0.36, hound: 0.32, zombie: 0.3, soldier: 0.28, bloater: 0.38, skitter: 0.3 };
+        for (const c of window.sfm.creatures()) radius[c.id] = c.radius;
         const p = window.sfm.play;
         p.holdTime(true);
         p.wakeAll();
@@ -1066,7 +1148,7 @@ test.describe('crowds and props', () => {
           const s = p.simulate({}, 0.05);
           for (const e of s.enemies) {
             if (e.mode === 'dead') continue;
-            const by = Math.min(radius[e.type] ?? 0.45, 0.45) + 0.24 - Math.hypot(e.x - s.x, e.y - s.y);
+            const by = radius[e.type] + 0.24 - Math.hypot(e.x - s.x, e.y - s.y);
             if (by > (worst[e.type]?.by ?? 0.02))
               worst[e.type] = { by: Math.round(by * 100) / 100, at: `${t.toFixed(2)} s, ${e.mode}, ${Math.hypot(e.x - s.x, e.y - s.y).toFixed(2)} away` };
           }

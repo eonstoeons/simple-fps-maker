@@ -116,6 +116,12 @@ describe('pack weapons in the game', () => {
     expect(d.heavy!.hitAt).toBeCloseTo(0.24, 6);
     expect(d.heavy!.frames.map(([n]) => n)).toEqual(['heavy1', 'heavy2', 'heavy3', 'heavy4', 'recover']);
     for (const p of PACK_WEAPON_LIST.filter((x) => x.kind === 'melee')) expect(isMelee(p.id), p.id).toBe(true);
+    // A dual weapon strikes with each hand: on light2, then on light4.
+    const dual = def('dual_knives');
+    expect(dual.hitAt).toBeCloseTo(0.049, 6);
+    expect(dual.moreHits).toHaveLength(1);
+    expect(dual.moreHits![0]).toBeCloseTo(0.147, 6);
+    expect(d.moreHits).toBeUndefined();
   });
 
   it('thrown weapons use their own ammunition and throw their own pictures; what can be picked up again lies there', () => {

@@ -70,7 +70,7 @@ async function arena(page: Page, hands: Record<string, unknown>): Promise<void> 
     sfm.setGameSettings({
       hands,
       aim: { mode: 'hold' },
-      enemies: { soldier: { health: 100000, damage: 0 } },
+      enemies: { soldier: { health: 10000, damage: 0 } },
       player: { startAmmo: { bullets: 300, shells: 60, heavy: 60, cells: 300, rockets: 30, grenades: 30, arrows: 60, bolts: 40 } },
     } as never);
   }, hands);

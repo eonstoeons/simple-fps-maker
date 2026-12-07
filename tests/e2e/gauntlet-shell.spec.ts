@@ -24,6 +24,9 @@ test.describe('touch', () => {
   const state = (page: Page) => page.evaluate(() => window.sfm.play.state()!);
 
   async function setup(page: Page, story: 'cutscene' | 'sequence' | null): Promise<CDPSession> {
+    // These run first in the file: the browser's first game build (its graphics compiled from cold) is slow on a busy
+    // machine, and once stalled past the test's time on "Building the level…". Time for that, not for anything checked.
+    test.setTimeout(120_000);
     await page.addInitScript(() => localStorage.setItem('sfm.play.touch', 'on'));
     await page.goto('/');
     await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
@@ -33,16 +36,16 @@ test.describe('touch', () => {
       sfm.createRoom(4, 4, 40, 10, { roomHeight: 32 });
       sfm.placePlayerStart(6, 8, 0);
       if (story === 'cutscene') {
-        const cut = sfm.story.addCutscene('Pause a moment', [{ do: 'wait', seconds: 1.2 }], true);
+        const cut = sfm.story.addCutscene('Pause a moment', [{ do: 'wait', seconds: 3 }], true);
         sfm.story.addEvent('Look', { enter: { x: 9, y: 4, w: 2, h: 10 } } as never, [{ do: 'cutscene', id: cut }]);
       }
       if (story === 'sequence') {
-        const seq = sfm.story.addSequence('Flash', [{ title: 'A memory', seconds: 1 }], { advance: 'timed' });
+        const seq = sfm.story.addSequence('Flash', [{ title: 'A memory', seconds: 3 }], { advance: 'timed' });
         sfm.story.addEvent('Remember', { enter: { x: 9, y: 4, w: 2, h: 10 } } as never, [{ do: 'sequence', id: seq }]);
       }
     }, story);
     await expect(page.getByTestId('editor')).toBeVisible();
-    expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+    expect(await page.evaluate(() => window.sfm.play.start(60_000))).toBe(true);
     await expect(page.getByTestId('touch-controls')).toBeVisible();
     return page.context().newCDPSession(page);
   }
@@ -68,7 +71,8 @@ test.describe('touch', () => {
     await expect(page.getByTestId('cutscene')).toBeVisible({ timeout: 5000 });
     await expect(page.getByTestId('touch-controls')).toHaveCount(0);
     await lift(cdp);
-    await expect(page.getByTestId('cutscene')).toHaveCount(0, { timeout: 5000 });
+    await expect(page.getByTestId('cutscene'), 'the finger lifted during the cutscene').toBeVisible({ timeout: 100 });
+    await expect(page.getByTestId('cutscene')).toHaveCount(0, { timeout: 10_000 });
     await expect(page.getByTestId('touch-controls')).toBeVisible();
     expect(await drift(page), 'player walks with no finger on the screen').toBeLessThan(0.05);
     expect(errors).toEqual([]);
@@ -80,7 +84,8 @@ test.describe('touch', () => {
     await holdForward(cdp);
     await expect(page.getByTestId('story-sequence')).toBeVisible({ timeout: 5000 });
     await lift(cdp);
-    await expect(page.getByTestId('story-sequence')).toHaveCount(0, { timeout: 5000 });
+    await expect(page.getByTestId('story-sequence'), 'the finger lifted during the story screen').toBeVisible({ timeout: 100 });
+    await expect(page.getByTestId('story-sequence')).toHaveCount(0, { timeout: 10_000 });
     await expect(page.getByTestId('touch-controls')).toBeVisible();
     expect(await drift(page), 'player walks with no finger on the screen').toBeLessThan(0.05);
     expect(errors).toEqual([]);
@@ -359,6 +364,61 @@ test('in a cutscene, the mouse stays free while something on screen wants it: th
   expect(errors).toEqual([]);
 });
 
+/**
+ * The map is open when a conversation that stops the game starts: the map closes, rather than staying (dimmed) behind
+ * the question with M, Tab and a tap unable to close it. Answered, the map opens again.
+ */
+async function mapClosesForTalk(page: Page, phone: boolean): Promise<void> {
+  const errors = collectErrors(page);
+  await page.addInitScript((on) => localStorage.setItem('sfm.play.touch', on), phone ? 'on' : 'off');
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  const talk = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Map Talk', 'empty');
+    sfm.createRoom(4, 4, 20, 10, { roomHeight: 32 });
+    sfm.placePlayerStart(6, 8, 0);
+    const t = sfm.addDialogue('Question', { skippable: false });
+    const ask = sfm.addLine(t, 'Which way?', { voiced: false });
+    sfm.addChoice(t, ask, 'Left', { set: { went_left: true } });
+    sfm.addChoice(t, ask, 'Right', { set: { went_right: true } });
+    return t;
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  const map = page.getByTestId('automap');
+  const openMap = async () => {
+    if (phone) {
+      await page.getByTestId('touch-pause').tap();
+      await page.getByTestId('play-map').tap();
+    } else await page.keyboard.press('KeyM');
+    await expect(map).toBeVisible();
+  };
+  await openMap();
+
+  expect(await page.evaluate((id) => window.sfm.play.talk(id), talk)).toBe(true);
+  await expect(page.getByTestId('dialogue-text')).toHaveAttribute('data-full', 'yes');
+  await expect(map, 'the map behind the question').toHaveCount(0);
+  for (const key of ['KeyM', 'Tab']) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(250);
+    await expect(map, `the map after ${key}, with the question up`).toHaveCount(0);
+    await expect(page.getByTestId('dialogue-choice-1')).toBeVisible();
+  }
+
+  if (phone) await page.getByTestId('dialogue-choice-1').tap();
+  else await page.getByTestId('dialogue-choice-1').click();
+  await expect(page.getByTestId('dialogue')).toHaveCount(0);
+  expect((await page.evaluate(() => window.sfm.play.state()!)).story.flags).toContain('went_right');
+  await openMap();
+  expect(errors).toEqual([]);
+}
+
+test('desktop: the map open when a conversation that stops the game starts closes; answered, M opens it again', async ({ page }) => {
+  await mapClosesForTalk(page, false);
+});
+
 test.describe('small phone, 640×360', () => {
   test.use({ viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true });
 
@@ -420,6 +480,10 @@ test.describe('phone, 844×390', () => {
 
   test('a conversation that stops the game and can’t be skipped can’t be paused under (no touch pause button, no I, J or M)', async ({ page }) => {
     await noPauseInTalk(page, true);
+  });
+
+  test('the map open (from the pause menu) when a conversation that stops the game starts closes; answered, it opens again', async ({ page }) => {
+    await mapClosesForTalk(page, true);
   });
 
   test('a conversation that can’t be skipped: Esc, P and Back (at window, at the focus) open no pause menu under it; the game plays on after', async ({

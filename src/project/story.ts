@@ -895,7 +895,13 @@ export function normStep(raw: unknown, allowSteps: boolean, asset: AssetCheck): 
     case 'music':
       return { do: 'music', asset: asset(raw.asset, 'sound') };
     case 'door':
-      return { do: 'door', floor: s, x: Math.round(num(raw.x, 0, MAX_MAP_SIZE - 1, 0)), y: Math.round(num(raw.y, 0, MAX_MAP_SIZE - 1, 0)), open: raw.open !== false };
+      return {
+        do: 'door',
+        floor: s,
+        x: Math.round(num(raw.x, 0, MAX_MAP_SIZE - 1, 0)),
+        y: Math.round(num(raw.y, 0, MAX_MAP_SIZE - 1, 0)),
+        open: raw.open !== false,
+      };
     case 'show':
     case 'hide':
       return { do: kind, thing: text(raw.thing, 80) };

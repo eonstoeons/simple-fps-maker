@@ -50,9 +50,11 @@ The codes are fixed words: `off_map`, `too_small`, `empty_space`,
 `cannot_save` and `no_quick_save` (quick save and load), `nothing_to_skip`,
 `busy` (the owner is drawing on the map with the mouse, or dragging out a room,
 corridor, selection or object, or has the map's right-click menu open, or is
-changing a slider or number in Properties: every call that changes the project,
-map, floor, selection or view does nothing until they are done; calls that only
-read still work),
+changing a slider or number in Properties, or is being asked whether to recover
+unsaved changes: every call that changes the project, map, floor, selection or
+view does nothing until they are done; calls that only read still work),
+`project_changed` (a batch was still running when the project it began on was
+replaced: every change is refused until its function ends),
 `failed` (any other refusal; the message says why), and `bad_input` (or
 `error`) after a throw. `sfm.help('lastError')` explains each one.
 A call asked for something that is already so (the same room twice, the same
@@ -101,6 +103,11 @@ Meanwhile:
 - **Ctrl+Z ends a batch that is still waiting.** What it changed so far becomes one
   undo step, and what it does after that gets undo steps of its own, so a batch
   that never finishes cannot leave the editor without undo.
+- **A batch belongs to the project it began on.** If that project is replaced while
+  the batch runs (the owner opens it again, another copy of it or another project,
+  recovers unsaved changes, or closes it), the batch ends there: nothing of it is in
+  the project open now, and every change asked for is refused with `project_changed`
+  until its function ends. Open or create the project before the batch, not inside it.
 
 **Help.** `sfm.help()` lists every call in one line each; `sfm.help('createRoom')`
 shows one call in full: its arguments with types, defaults and allowed values,
@@ -418,7 +425,7 @@ Why the last call could not do what it was asked, or null after a success.
 
 Returns: { code, message, hint } | null. code is a fixed word such as 'empty_space', 'off_map', 'not_open_floor' or 'bad_input'; the notes list them all.
 
-Calls that cannot work here answer false or null and set this. Wrong input (an unknown texture, type, colour or option) throws an Error instead, and sets this too. The codes: 'off_map' (the place is not on the map), 'too_small' (a room smaller than the smallest one), 'empty_space' (nothing is built there), 'not_in_wall' (it must go in a wall), 'not_open_floor' (it must go on open floor), 'door_cell' (an enemy in a doorway), 'no_wall_beside' (no wall next to it to go on), 'no_wall_that_side' (no wall on the side asked), 'not_from_a_room' (a corridor between two points of empty space), 'same_point' (from a place to itself), 'exit_in_the_way' (the exit is on that cell), 'no_floor_above' (there is no floor above), 'no_such_floor' (no floor with that id), 'cannot_add_floor' (no more floors fit on this map), 'no_window_here' (a window needs open floor on two opposite sides), 'wrong_cell' (the cell is not the kind the call starts from), 'no_such_thing' (no object with that id on this map), 'not_a_switch' (the object is not a switch), 'not_a_door' (the cell is not a door or lift), 'nothing_selected' (no cells are selected), 'nothing_copied' (nothing was copied to paste), 'nothing_there' (only empty space there), 'nothing_given' (an empty list was given), 'no_such_problem' (no problem with that id), 'no_fix' (that problem has no one-click fix), 'cannot_fix' (the fix could not be made here), 'no_project' (no project is open), 'saving' (a save is still going on), 'import_failed' (the file could not be read), 'no_such_objective' (no objective with that id), 'not_ready' (the game cannot start yet; the message says what to fix), 'cannot_play' (the game cannot start now), 'already_playing' (a game is running already), 'timeout' (the game did not answer in time), 'not_here' (not in this game or mode), 'no_such_cutscene' (no cutscene with that id on this map), 'no_such_dialogue' (no dialogue with that id), 'no_dialogue' (no dialogue is on screen), 'no_choices' (the line on screen has no choices), 'no_such_choice' (no choice with that number), 'not_multiplayer' (only in a multiplayer match), 'not_dead' (the player is alive), 'too_soon' (the player cannot come back yet), 'cannot_save' (the game cannot be saved now (the player is dead, the map is finished, or a cutscene or conversation is on)), 'no_quick_save' (there is no quick save to go back to), 'nothing_to_skip' (no story screen, document or artifact view is showing), 'busy' (the owner is drawing on the map with the mouse (painting, or dragging out a room, corridor, selection or object), or using the map's right-click menu or a slider or number in Properties: every call that changes something does nothing until they are done), 'failed' (any other refusal; the message says why), 'bad_input' (wrong input: the call threw), 'error' (something else went wrong: the call threw).
+Calls that cannot work here answer false or null and set this. Wrong input (an unknown texture, type, colour or option) throws an Error instead, and sets this too. The codes: 'off_map' (the place is not on the map), 'too_small' (a room smaller than the smallest one), 'empty_space' (nothing is built there), 'not_in_wall' (it must go in a wall), 'not_open_floor' (it must go on open floor), 'door_cell' (an enemy in a doorway), 'no_wall_beside' (no wall next to it to go on), 'no_wall_that_side' (no wall on the side asked), 'not_from_a_room' (a corridor between two points of empty space), 'same_point' (from a place to itself), 'exit_in_the_way' (the exit is on that cell), 'no_floor_above' (there is no floor above), 'no_such_floor' (no floor with that id), 'cannot_add_floor' (no more floors fit on this map), 'no_window_here' (a window needs open floor on two opposite sides), 'wrong_cell' (the cell is not the kind the call starts from), 'no_such_thing' (no object with that id on this map), 'not_a_switch' (the object is not a switch), 'not_a_door' (the cell is not a door or lift), 'nothing_selected' (no cells are selected), 'nothing_copied' (nothing was copied to paste), 'nothing_there' (only empty space there), 'nothing_given' (an empty list was given), 'no_such_problem' (no problem with that id), 'no_fix' (that problem has no one-click fix), 'cannot_fix' (the fix could not be made here), 'no_project' (no project is open), 'saving' (a save is still going on), 'import_failed' (the file could not be read), 'no_such_objective' (no objective with that id), 'not_ready' (the game cannot start yet; the message says what to fix), 'cannot_play' (the game cannot start now), 'already_playing' (a game is running already), 'timeout' (the game did not answer in time), 'not_here' (not in this game or mode), 'no_such_cutscene' (no cutscene with that id on this map), 'no_such_dialogue' (no dialogue with that id), 'no_dialogue' (no dialogue is on screen), 'no_choices' (the line on screen has no choices), 'no_such_choice' (no choice with that number), 'not_multiplayer' (only in a multiplayer match), 'not_dead' (the player is alive), 'too_soon' (the player cannot come back yet), 'cannot_save' (the game cannot be saved now (the player is dead, the map is finished, or a cutscene or conversation is on)), 'no_quick_save' (there is no quick save to go back to), 'nothing_to_skip' (no story screen, document or artifact view is showing), 'busy' (the owner is drawing on the map with the mouse (painting, or dragging out a room, corridor, selection or object), or using the map's right-click menu or a slider or number in Properties, or is being asked whether to recover unsaved changes: every call that changes something does nothing until they are done), 'project_changed' (a batch was still running when the project it began on was replaced (opened again, another copy, recovered changes, another project): every change is refused until its function ends), 'failed' (any other refusal; the message says why), 'bad_input' (wrong input: the call threw), 'error' (something else went wrong: the call threw).
 
 ```js
 if (!sfm.placeDoor(9, 4)) console.log(sfm.lastError().message)
@@ -435,7 +442,7 @@ Run fn; every change it makes becomes ONE undo step called label. If fn throws, 
 
 Returns: What fn returns (a Promise of it when fn is async). If fn throws, the error is passed on after the undo.
 
-One batch at a time: while an async batch waits, another batch that waits too (an async fn, or one returning a promise) is refused; wait for the first, or start it with the sfm fn is given (await s.batch(…)) to make it part of the first. One that does not wait, started meanwhile by other code (not with that sfm), is an undo step of its own, kept if the waiting batch fails. A batch inside a batch is part of the outer one's undo step; if it fails, only its own changes are undone. While an async batch waits, the owner can keep working: their changes get undo steps of their own and stay if the batch fails. The owner's Ctrl+Z ends a batch that is still waiting: what it changed so far becomes one undo step, and what it does after that gets undo steps of its own. undo() and redo() cannot be used inside a batch. sfm.changes() then tells what the batch changed.
+One batch at a time: while an async batch waits, another batch that waits too (an async fn, or one returning a promise) is refused; wait for the first, or start it with the sfm fn is given (await s.batch(…)) to make it part of the first. One that does not wait, started meanwhile by other code (not with that sfm), is an undo step of its own, kept if the waiting batch fails. A batch inside a batch is part of the outer one's undo step; if it fails, only its own changes are undone. While an async batch waits, the owner can keep working: their changes get undo steps of their own and stay if the batch fails. The owner's Ctrl+Z ends a batch that is still waiting: what it changed so far becomes one undo step, and what it does after that gets undo steps of its own. A batch is bound to the project open when it began: if that project is replaced while it runs (opened again, another copy of it, recovered changes, another project, or closed), the batch ends there, nothing of it is in the project open now, and every change asked for is refused (lastError 'project_changed') until its function ends. So open or create the project before the batch, not inside it. undo() and redo() cannot be used inside a batch. sfm.changes() then tells what the batch changed.
 
 ```js
 sfm.batch('AI: two rooms', () => {
@@ -826,8 +833,8 @@ A whole map from a short plan: named rooms, links between them (corridors, doors
 | --- | --- | --- | --- |
 | `plan` | `{ … }` | required | What to build. |
 | `plan.name` | `string` | `'Map 1'` | The map name. |
-| `plan.width` | `integer` | `48` | Map width in cells, 8 to 256. |
-| `plan.height` | `integer` | `48` | Map height in cells, 8 to 256. |
+| `plan.width` | `integer` | `48` | Map width in cells, 8 to 512. |
+| `plan.height` | `integer` | `48` | Map height in cells, 8 to 512. |
 | `plan.environment` | `{ … }` | optional | Sky, fog, darkness, rain, as setEnvironment takes (and checked the same way). |
 | `plan.rooms` | `{ … }[]` | required | Rooms: { id, x, y, w, h, preset?, wall?, floor?, ceiling?, light?, floorHeight?, ceilingHeight? }. x, y, w, h include the walls. Rooms may share a wall but not overlap. A preset (see sfm.roomPresets()) gives a room its look and furniture. light is 0 to 100; floorHeight -64 to 122 and ceilingHeight up to 128, at least 6 above the floor (in steps; 8 = one wall). |
 | `plan.links` | `{ … }[]` | optional | Links: { from, to, door?, key?, width?, wall?, floor?, ceiling? }. A corridor from room `from` to room `to`, 1 to 3 cells wide; door: true (or a door texture id) puts a door where it meets `to`; key: 'red' \| 'blue' \| 'yellow' locks it and puts the key in `from`. |
@@ -1930,10 +1937,11 @@ A choice the player can pick after a line (up to 6 per line).
 | `opts.goto` | `string \| null` | optional | The line it leads to (add that line first). null: the dialogue ends. |
 | `opts.when` | `{ … } \| null` | optional | Show it only when this condition is met. |
 | `opts.set` | `{ … } \| { flag, on }[]` | optional | Flags to turn on or off when picked. |
+| `opts.actions` | `{ … }[]` | optional | Event actions done when it is picked (after its flags), as story.addEvent takes them; [{ do: 'goto', episode }] goes on to another episode. |
 
 Returns: string: the choice id.
 
-Text up to 200 letters and up to 20 flags in set; more throws.
+Text up to 200 letters, up to 20 flags in set and 20 actions; more throws. A choice that goes to another episode or map: { actions: [{ do: 'goto', episode: docks }] } (the dialogue ends there; see story.addEvent for goto).
 
 ```js
 sfm.addChoice(d, ask, 'Open it', { goto: yes })
@@ -2015,12 +2023,12 @@ An event on the current map: when its trigger happens, its actions run.
 | --- | --- | --- | --- |
 | `name` | `string` | required | Its name. |
 | `trigger` | `{ … } \| string` | required | { kind: 'start' \| 'enter' \| 'use' \| 'door' \| 'kill' \| 'all_killed' \| 'pickup' \| 'read' \| 'artifact' \| 'time' \| 'finish' \| 'flag', area?, thing?, door?, seconds?, flag? }, or the short forms triggerDialogue takes ('start', { enter: { x, y, w, h } }…). |
-| `actions` | `{ … }[]` | required | [{ do: 'message', text } \| { do: 'door', floor, x, y, open } \| { do: 'show' \| 'hide', thing } \| { do: 'sequence' \| 'cutscene' \| 'document' \| 'dialogue', id } \| { do: 'sound', sound } \| { do: 'music', asset } \| { do: 'light', level } \| { do: 'give', item } \| { do: 'flag', flag, on } \| { do: 'end' }] |
+| `actions` | `{ … }[]` | required | [{ do: 'message', text } \| { do: 'door', floor, x, y, open } \| { do: 'show' \| 'hide', thing } \| { do: 'sequence' \| 'cutscene' \| 'document' \| 'dialogue', id } \| { do: 'sound', sound } \| { do: 'music', asset } \| { do: 'light', level } \| { do: 'give', item } \| { do: 'flag', flag, on } \| { do: 'end' } \| { do: 'goto', episode?, level?, transition? }] |
 | `once` | `boolean` | `true` | Only the first time. |
 
 Returns: string: its id.
 
-An area or door needs the floor id (sfm.floors()[i].id); the short forms fill it in from the floor being edited. Every part a trigger needs must be given (an area with x, y, w and h on the map; seconds from 0 to 3600), and each action takes only its own fields: anything else throws. So does anything the game would change when the project is opened again (a message over 600 letters, a light level over 100, a name over 80 letters, an id of nothing, an object that is not on this map).
+An area or door needs the floor id (sfm.floors()[i].id); the short forms fill it in from the floor being edited. Every part a trigger needs must be given (an area with x, y, w and h on the map; seconds from 0 to 3600), and each action takes only its own fields: anything else throws. So does anything the game would change when the project is opened again (a message over 600 letters, a light level over 100, a name over 80 letters, an id of nothing, an object that is not on this map). { do: 'goto' } leaves the map for another episode (episode: its id; it starts at its first map, or at level when that map is in it) or another map (level: a map id), with an optional story sequence in between (transition). The map ends as at its exit; when the episode changes, its ending, then transition, then the new episode's card and intro play. It works in events, cutscene steps, dialogue lines and choices (sfm.addChoice opts.actions, sfm.story.setChoiceActions); in co-op it takes every player, in deathmatch modes it does nothing.
 
 ```js
 sfm.story.addEvent('Lights out', { kind: 'enter', area: { floor, x: 15, y: 5, w: 2, h: 8 } }, [{ do: 'light', level: 5 }, { do: 'message', text: 'The lights die.' }])
@@ -2146,6 +2154,25 @@ Returns: string: its id.
 sfm.story.addCampaign('Relay Station', [ep], { description: 'A short story.' })
 ```
 
+#### `story.setChoiceActions(dialogueId, choiceId, actions)`
+
+What a dialogue choice does when it is picked (its actions, replaced): e.g. go on to another episode with { do: 'goto', episode }.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `dialogueId` | `string` | required | The dialogue. |
+| `choiceId` | `string` | required | The choice (the id sfm.addChoice returned). |
+| `actions` | `{ … }[]` | required | Event actions, as story.addEvent takes them; [] for none. |
+
+Returns: void
+
+A goto needs episode (an episode id) or level (a map id), or both when that map is in that episode; transition is an optional story sequence shown in between. Ids that are not there throw, with the nearest ones (or the id, when a name was given). Leave the choice's goto (a line) out, so the dialogue ends there and the map is left.
+
+```js
+const docks = sfm.addChoice(d, ask, 'Go to the docks')
+sfm.story.setChoiceActions(d, docks, [{ do: 'goto', episode: ep }])
+```
+
 ### Editor view
 
 #### `getView()`
@@ -2193,13 +2220,15 @@ sfm.setTool('select')
 
 #### `play.start(timeoutMs?)`
 
-Play the current map. Resolves once the game is running.
+Play the current map, as the Play button does. Resolves once the game is running.
 
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |
 | `timeoutMs` | `number` | `10000` | How long to wait. |
 
 Returns: Promise<boolean>: false if it cannot start (the map is not ready, or it took too long); sfm.lastError() says why.
+
+At the map's end the game goes on as players get it: through the campaign the map is in (else its episode), with episode endings, cards and intros, else every map in order. To play this map only, sfm.play.startGame('map:<id>').
 
 ```js
 await sfm.play.start(); sfm.play.holdTime(true)

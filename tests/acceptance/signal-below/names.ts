@@ -1,0 +1,4 @@
+/** Names used by every spec of THE SIGNAL BELOW. */
+export const PROJECT = 'THE SIGNAL BELOW';
+export const MAPS = ['M01 THE ARRIVAL', 'M02 CONTAINMENT', 'M03 THE SOURCE'];
+export const EPISODES = ['MISSION 01 — THE ARRIVAL', 'MISSION 02 — CONTAINMENT', 'MISSION 03 — THE SOURCE'];

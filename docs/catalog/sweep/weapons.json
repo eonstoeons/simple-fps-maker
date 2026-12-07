@@ -18,7 +18,7 @@
  {
   "id": "experimental_rifle",
   "problems": [],
-  "hurt": 98,
+  "hurt": 104,
   "frame": "experimental_rifle/fire1",
   "pack": "arms-energy.json",
   "ok": true
@@ -34,7 +34,7 @@
  {
   "id": "shock_gun",
   "problems": [],
-  "hurt": 14,
+  "hurt": 15,
   "frame": "shock_gun/fire1",
   "pack": "arms-energy.json",
   "ok": true
@@ -50,7 +50,7 @@
  {
   "id": "gravity_gun",
   "problems": [],
-  "hurt": 35,
+  "hurt": 34,
   "frame": "gravity_gun/fire1",
   "pack": "arms-energy.json",
   "ok": true
@@ -66,7 +66,7 @@
  {
   "id": "nail_gun",
   "problems": [],
-  "hurt": 8,
+  "hurt": 9,
   "frame": "nail_gun/fire1",
   "pack": "arms-energy.json",
   "ok": true
@@ -98,7 +98,7 @@
  {
   "id": "lightning_staff",
   "problems": [],
-  "hurt": 16,
+  "hurt": 13,
   "frame": "lightning_staff/fire1",
   "pack": "arms-magic.json",
   "ok": true
@@ -106,7 +106,7 @@
  {
   "id": "soul_staff",
   "problems": [],
-  "hurt": 30,
+  "hurt": 29,
   "frame": "soul_staff/fire1",
   "pack": "arms-magic.json",
   "ok": true
@@ -114,7 +114,7 @@
  {
   "id": "elemental_staff",
   "problems": [],
-  "hurt": 39,
+  "hurt": 41,
   "frame": "elemental_staff/fire1",
   "pack": "arms-magic.json",
   "ok": true
@@ -130,7 +130,7 @@
  {
   "id": "blood_scepter",
   "problems": [],
-  "hurt": 34,
+  "hurt": 38,
   "frame": "blood_scepter/fire1",
   "pack": "arms-magic.json",
   "ok": true
@@ -962,7 +962,7 @@
  {
   "id": "long_tactical_shotgun",
   "problems": [],
-  "hurt": 56,
+  "hurt": 70,
   "frame": "long_tactical_shotgun/fire1",
   "pack": "firearms-shotguns.json",
   "ok": true
@@ -978,7 +978,7 @@
  {
   "id": "combat_shotgun",
   "problems": [],
-  "hurt": 37,
+  "hurt": 41,
   "frame": "combat_shotgun/fire1",
   "pack": "firearms-shotguns.json",
   "ok": true
@@ -986,7 +986,7 @@
  {
   "id": "semi_shotgun",
   "problems": [],
-  "hurt": 44,
+  "hurt": 53,
   "frame": "semi_shotgun/fire1",
   "pack": "firearms-shotguns.json",
   "ok": true
@@ -994,7 +994,7 @@
  {
   "id": "heavy_shotgun",
   "problems": [],
-  "hurt": 72,
+  "hurt": 65,
   "frame": "heavy_shotgun/fire1",
   "pack": "firearms-shotguns.json",
   "ok": true
@@ -1002,7 +1002,7 @@
  {
   "id": "drum_shotgun",
   "problems": [],
-  "hurt": 35,
+  "hurt": 64,
   "frame": "drum_shotgun/fire1",
   "pack": "firearms-shotguns.json",
   "ok": true
@@ -1010,7 +1010,7 @@
  {
   "id": "slug_shotgun",
   "problems": [],
-  "hurt": 33,
+  "hurt": 34,
   "frame": "slug_shotgun/fire1",
   "pack": "firearms-shotguns.json",
   "ok": true
@@ -1018,7 +1018,7 @@
  {
   "id": "lever_shotgun",
   "problems": [],
-  "hurt": 81,
+  "hurt": 68,
   "frame": "lever_shotgun/fire1",
   "pack": "firearms-shotguns.json",
   "ok": true
@@ -1026,7 +1026,7 @@
  {
   "id": "sawed_off",
   "problems": [],
-  "hurt": 69,
+  "hurt": 88,
   "frame": "sawed_off/fire1",
   "pack": "firearms-shotguns.json",
   "ok": true
@@ -1034,7 +1034,7 @@
  {
   "id": "over_under",
   "problems": [],
-  "hurt": 90,
+  "hurt": 97,
   "frame": "over_under/fire1",
   "pack": "firearms-shotguns.json",
   "ok": true
@@ -1042,7 +1042,7 @@
  {
   "id": "hammer_double",
   "problems": [],
-  "hurt": 84,
+  "hurt": 64,
   "frame": "hammer_double/fire1",
   "pack": "firearms-shotguns.json",
   "ok": true
@@ -1050,7 +1050,7 @@
  {
   "id": "military_smg",
   "problems": [],
-  "hurt": 9,
+  "hurt": 8,
   "frame": "military_smg/fire1",
   "pack": "firearms-smgs.json",
   "ok": true
@@ -1058,7 +1058,7 @@
  {
   "id": "tactical_smg",
   "problems": [],
-  "hurt": 25,
+  "hurt": 26,
   "frame": "tactical_smg/fire1",
   "pack": "firearms-smgs.json",
   "ok": true
@@ -1066,7 +1066,7 @@
  {
   "id": "heavy_smg",
   "problems": [],
-  "hurt": 10,
+  "hurt": 11,
   "frame": "heavy_smg/fire1",
   "pack": "firearms-smgs.json",
   "ok": true
@@ -1074,7 +1074,7 @@
  {
   "id": "suppressed_smg",
   "problems": [],
-  "hurt": 6,
+  "hurt": 8,
   "frame": "suppressed_smg/fire1",
   "pack": "firearms-smgs.json",
   "ok": true
@@ -1114,7 +1114,7 @@
  {
   "id": "war_axe",
   "problems": [],
-  "hurt": 35,
+  "hurt": 37,
   "frame": "war_axe/light1",
   "pack": "melee-axes.json",
   "ok": true
@@ -1122,7 +1122,7 @@
  {
   "id": "bearded_axe",
   "problems": [],
-  "hurt": 36,
+  "hurt": 31,
   "frame": "bearded_axe/light1",
   "pack": "melee-axes.json",
   "ok": true
@@ -1146,7 +1146,7 @@
  {
   "id": "woodcutter_axe",
   "problems": [],
-  "hurt": 54,
+  "hurt": 46,
   "frame": "woodcutter_axe/light1",
   "pack": "melee-axes.json",
   "ok": true
@@ -1154,7 +1154,7 @@
  {
   "id": "great_axe",
   "problems": [],
-  "hurt": 80,
+  "hurt": 73,
   "frame": "great_axe/light1",
   "pack": "melee-axes.json",
   "ok": true
@@ -1170,7 +1170,7 @@
  {
   "id": "fantasy_battle_axe",
   "problems": [],
-  "hurt": 80,
+  "hurt": 73,
   "frame": "fantasy_battle_axe/light1",
   "pack": "melee-axes.json",
   "ok": true
@@ -1178,7 +1178,7 @@
  {
   "id": "spiked_club",
   "problems": [],
-  "hurt": 37,
+  "hurt": 35,
   "frame": "spiked_club/light1",
   "pack": "melee-blunt.json",
   "ok": true
@@ -1186,7 +1186,7 @@
  {
   "id": "maul",
   "problems": [],
-  "hurt": 67,
+  "hurt": 69,
   "frame": "maul/light1",
   "pack": "melee-blunt.json",
   "ok": true
@@ -1194,7 +1194,7 @@
  {
   "id": "great_hammer",
   "problems": [],
-  "hurt": 68,
+  "hurt": 65,
   "frame": "great_hammer/light1",
   "pack": "melee-blunt.json",
   "ok": true
@@ -1202,7 +1202,7 @@
  {
   "id": "metal_bat",
   "problems": [],
-  "hurt": 34,
+  "hurt": 31,
   "frame": "metal_bat/light1",
   "pack": "melee-blunt.json",
   "ok": true
@@ -1210,7 +1210,7 @@
  {
   "id": "tire_iron",
   "problems": [],
-  "hurt": 23,
+  "hurt": 30,
   "frame": "tire_iron/light1",
   "pack": "melee-blunt.json",
   "ok": true
@@ -1218,7 +1218,7 @@
  {
   "id": "lead_pipe",
   "problems": [],
-  "hurt": 28,
+  "hurt": 31,
   "frame": "lead_pipe/light1",
   "pack": "melee-blunt.json",
   "ok": true
@@ -1242,7 +1242,7 @@
  {
   "id": "blackjack",
   "problems": [],
-  "hurt": 21,
+  "hurt": 20,
   "frame": "blackjack/light1",
   "pack": "melee-blunt.json",
   "ok": true
@@ -1250,15 +1250,223 @@
  {
   "id": "flail",
   "problems": [],
-  "hurt": 36,
+  "hurt": 38,
   "frame": "flail/light1",
   "pack": "melee-blunt.json",
   "ok": true
  },
  {
+  "id": "dual_knives",
+  "problems": [],
+  "hurt": 38,
+  "frame": "dual_knives/light1",
+  "pack": "melee-dual.json",
+  "ok": true
+ },
+ {
+  "id": "dual_daggers",
+  "problems": [],
+  "hurt": 37,
+  "frame": "dual_daggers/light1",
+  "pack": "melee-dual.json",
+  "ok": true
+ },
+ {
+  "id": "dual_swords",
+  "problems": [],
+  "hurt": 63,
+  "frame": "dual_swords/light1",
+  "pack": "melee-dual.json",
+  "ok": true
+ },
+ {
+  "id": "dual_hatchets",
+  "problems": [],
+  "hurt": 46,
+  "frame": "dual_hatchets/light1",
+  "pack": "melee-dual.json",
+  "ok": true
+ },
+ {
+  "id": "dual_tomahawks",
+  "problems": [],
+  "hurt": 55,
+  "frame": "dual_tomahawks/light1",
+  "pack": "melee-dual.json",
+  "ok": true
+ },
+ {
+  "id": "dual_clubs",
+  "problems": [],
+  "hurt": 46,
+  "frame": "dual_clubs/light1",
+  "pack": "melee-dual.json",
+  "ok": true
+ },
+ {
+  "id": "dual_batons",
+  "problems": [],
+  "hurt": 38,
+  "frame": "dual_batons/light1",
+  "pack": "melee-dual.json",
+  "ok": true
+ },
+ {
+  "id": "dual_karambits",
+  "problems": [],
+  "hurt": 34,
+  "frame": "dual_karambits/light1",
+  "pack": "melee-dual.json",
+  "ok": true
+ },
+ {
+  "id": "dual_short_swords",
+  "problems": [],
+  "hurt": 52,
+  "frame": "dual_short_swords/light1",
+  "pack": "melee-dual.json",
+  "ok": true
+ },
+ {
+  "id": "knife_and_axe",
+  "problems": [],
+  "hurt": 50,
+  "frame": "knife_and_axe/light1",
+  "pack": "melee-dual.json",
+  "ok": true
+ },
+ {
+  "id": "magic_dagger",
+  "problems": [],
+  "hurt": 26,
+  "frame": "magic_dagger/light1",
+  "pack": "melee-fantasy.json",
+  "ok": true
+ },
+ {
+  "id": "wizard_staff",
+  "problems": [],
+  "hurt": 29,
+  "frame": "wizard_staff/light1",
+  "pack": "melee-fantasy.json",
+  "ok": true
+ },
+ {
+  "id": "enchanted_sword",
+  "problems": [],
+  "hurt": 40,
+  "frame": "enchanted_sword/light1",
+  "pack": "melee-fantasy.json",
+  "ok": true
+ },
+ {
+  "id": "cursed_sword",
+  "problems": [],
+  "hurt": 43,
+  "frame": "cursed_sword/light1",
+  "pack": "melee-fantasy.json",
+  "ok": true
+ },
+ {
+  "id": "dragonbone_sword",
+  "problems": [],
+  "hurt": 75,
+  "frame": "dragonbone_sword/light1",
+  "pack": "melee-fantasy.json",
+  "ok": true
+ },
+ {
+  "id": "crystal_sword",
+  "problems": [],
+  "hurt": 41,
+  "frame": "crystal_sword/light1",
+  "pack": "melee-fantasy.json",
+  "ok": true
+ },
+ {
+  "id": "rune_blade",
+  "problems": [],
+  "hurt": 47,
+  "frame": "rune_blade/light1",
+  "pack": "melee-fantasy.json",
+  "ok": true
+ },
+ {
+  "id": "demon_blade",
+  "problems": [],
+  "hurt": 58,
+  "frame": "demon_blade/light1",
+  "pack": "melee-fantasy.json",
+  "ok": true
+ },
+ {
+  "id": "holy_sword",
+  "problems": [],
+  "hurt": 48,
+  "frame": "holy_sword/light1",
+  "pack": "melee-fantasy.json",
+  "ok": true
+ },
+ {
+  "id": "shadow_blade",
+  "problems": [],
+  "hurt": 39,
+  "frame": "shadow_blade/light1",
+  "pack": "melee-fantasy.json",
+  "ok": true
+ },
+ {
+  "id": "giant_club",
+  "problems": [],
+  "hurt": 73,
+  "frame": "giant_club/light1",
+  "pack": "melee-fantasy.json",
+  "ok": true
+ },
+ {
+  "id": "death_scythe",
+  "problems": [],
+  "hurt": 67,
+  "frame": "death_scythe/light1",
+  "pack": "melee-fantasy.json",
+  "ok": true
+ },
+ {
+  "id": "bone_axe",
+  "problems": [],
+  "hurt": 38,
+  "frame": "bone_axe/light1",
+  "pack": "melee-fantasy.json",
+  "ok": true
+ },
+ {
+  "id": "living_blade",
+  "problems": [],
+  "hurt": 41,
+  "frame": "living_blade/light1",
+  "pack": "melee-fantasy.json",
+  "ok": true
+ },
+ {
+  "id": "tentacle_whip",
+  "problems": [],
+  "hurt": 30,
+  "frame": "tentacle_whip/light1",
+  "pack": "melee-fantasy.json",
+  "ok": true
+ },
+ {
+  "id": "relic_axe",
+  "problems": [],
+  "hurt": 43,
+  "frame": "relic_axe/light1",
+  "pack": "melee-fantasy.json",
+  "ok": true
+ },
+ {
   "id": "seax",
   "problems": [],
-  "hurt": 25,
+  "hurt": 27,
   "frame": "seax/light1",
   "pack": "melee-historical.json",
   "ok": true
@@ -1266,7 +1474,7 @@
  {
   "id": "kris",
   "problems": [],
-  "hurt": 22,
+  "hurt": 25,
   "frame": "kris/light1",
   "pack": "melee-historical.json",
   "ok": true
@@ -1274,7 +1482,7 @@
  {
   "id": "tepoztopilli",
   "problems": [],
-  "hurt": 40,
+  "hurt": 51,
   "frame": "tepoztopilli/light1",
   "pack": "melee-historical.json",
   "ok": true
@@ -1282,7 +1490,7 @@
  {
   "id": "throwing_spear",
   "problems": [],
-  "hurt": 38,
+  "hurt": 40,
   "frame": "throwing_spear/light1",
   "pack": "melee-historical.json",
   "ok": true
@@ -1298,7 +1506,7 @@
  {
   "id": "kopis",
   "problems": [],
-  "hurt": 39,
+  "hurt": 42,
   "frame": "kopis/light1",
   "pack": "melee-historical.json",
   "ok": true
@@ -1306,7 +1514,7 @@
  {
   "id": "viking_sword",
   "problems": [],
-  "hurt": 36,
+  "hurt": 40,
   "frame": "viking_sword/light1",
   "pack": "melee-historical.json",
   "ok": true
@@ -1314,7 +1522,7 @@
  {
   "id": "khopesh",
   "problems": [],
-  "hurt": 35,
+  "hurt": 44,
   "frame": "khopesh/light1",
   "pack": "melee-historical.json",
   "ok": true
@@ -1322,7 +1530,7 @@
  {
   "id": "shamshir",
   "problems": [],
-  "hurt": 43,
+  "hurt": 39,
   "frame": "shamshir/light1",
   "pack": "melee-historical.json",
   "ok": true
@@ -1330,7 +1538,7 @@
  {
   "id": "kanabo",
   "problems": [],
-  "hurt": 62,
+  "hurt": 69,
   "frame": "kanabo/light1",
   "pack": "melee-historical.json",
   "ok": true
@@ -1338,7 +1546,7 @@
  {
   "id": "hwando",
   "problems": [],
-  "hurt": 33,
+  "hurt": 40,
   "frame": "hwando/light1",
   "pack": "melee-historical.json",
   "ok": true
@@ -1346,7 +1554,7 @@
  {
   "id": "talwar",
   "problems": [],
-  "hurt": 35,
+  "hurt": 43,
   "frame": "talwar/light1",
   "pack": "melee-historical.json",
   "ok": true
@@ -1362,7 +1570,7 @@
  {
   "id": "kampilan",
   "problems": [],
-  "hurt": 60,
+  "hurt": 57,
   "frame": "kampilan/light1",
   "pack": "melee-historical.json",
   "ok": true
@@ -1370,7 +1578,7 @@
  {
   "id": "macuahuitl",
   "problems": [],
-  "hurt": 36,
+  "hurt": 35,
   "frame": "macuahuitl/light1",
   "pack": "melee-historical.json",
   "ok": true
@@ -1378,7 +1586,7 @@
  {
   "id": "kitchen_knife",
   "problems": [],
-  "hurt": 19,
+  "hurt": 18,
   "frame": "kitchen_knife/light1",
   "pack": "melee-improvised.json",
   "ok": true
@@ -1402,7 +1610,7 @@
  {
   "id": "screwdriver",
   "problems": [],
-  "hurt": 13,
+  "hurt": 16,
   "frame": "screwdriver/light1",
   "pack": "melee-improvised.json",
   "ok": true
@@ -1410,7 +1618,7 @@
  {
   "id": "frying_pan",
   "problems": [],
-  "hurt": 22,
+  "hurt": 23,
   "frame": "frying_pan/light1",
   "pack": "melee-improvised.json",
   "ok": true
@@ -1418,7 +1626,7 @@
  {
   "id": "pitchfork",
   "problems": [],
-  "hurt": 34,
+  "hurt": 31,
   "frame": "pitchfork/light1",
   "pack": "melee-improvised.json",
   "ok": true
@@ -1426,7 +1634,7 @@
  {
   "id": "wooden_plank",
   "problems": [],
-  "hurt": 23,
+  "hurt": 25,
   "frame": "wooden_plank/light1",
   "pack": "melee-improvised.json",
   "ok": true
@@ -1434,7 +1642,7 @@
  {
   "id": "fire_extinguisher",
   "problems": [],
-  "hurt": 48,
+  "hurt": 46,
   "frame": "fire_extinguisher/light1",
   "pack": "melee-improvised.json",
   "ok": true
@@ -1450,7 +1658,7 @@
  {
   "id": "chair",
   "problems": [],
-  "hurt": 40,
+  "hurt": 39,
   "frame": "chair/light1",
   "pack": "melee-improvised.json",
   "ok": true
@@ -1458,7 +1666,7 @@
  {
   "id": "road_sign",
   "problems": [],
-  "hurt": 41,
+  "hurt": 48,
   "frame": "road_sign/light1",
   "pack": "melee-improvised.json",
   "ok": true
@@ -1466,7 +1674,7 @@
  {
   "id": "rebar",
   "problems": [],
-  "hurt": 29,
+  "hurt": 27,
   "frame": "rebar/light1",
   "pack": "melee-improvised.json",
   "ok": true
@@ -1474,7 +1682,7 @@
  {
   "id": "garden_hoe",
   "problems": [],
-  "hurt": 38,
+  "hurt": 34,
   "frame": "garden_hoe/light1",
   "pack": "melee-improvised.json",
   "ok": true
@@ -1482,7 +1690,7 @@
  {
   "id": "survival_knife",
   "problems": [],
-  "hurt": 20,
+  "hurt": 21,
   "frame": "survival_knife/light1",
   "pack": "melee-knives.json",
   "ok": true
@@ -1490,7 +1698,7 @@
  {
   "id": "bowie_knife",
   "problems": [],
-  "hurt": 25,
+  "hurt": 27,
   "frame": "bowie_knife/light1",
   "pack": "melee-knives.json",
   "ok": true
@@ -1498,7 +1706,7 @@
  {
   "id": "kukri",
   "problems": [],
-  "hurt": 31,
+  "hurt": 30,
   "frame": "kukri/light1",
   "pack": "melee-knives.json",
   "ok": true
@@ -1506,7 +1714,7 @@
  {
   "id": "karambit",
   "problems": [],
-  "hurt": 20,
+  "hurt": 18,
   "frame": "karambit/light1",
   "pack": "melee-knives.json",
   "ok": true
@@ -1514,7 +1722,7 @@
  {
   "id": "butterfly_knife",
   "problems": [],
-  "hurt": 16,
+  "hurt": 19,
   "frame": "butterfly_knife/light1",
   "pack": "melee-knives.json",
   "ok": true
@@ -1522,7 +1730,7 @@
  {
   "id": "switchblade",
   "problems": [],
-  "hurt": 18,
+  "hurt": 16,
   "frame": "switchblade/light1",
   "pack": "melee-knives.json",
   "ok": true
@@ -1530,7 +1738,7 @@
  {
   "id": "stiletto",
   "problems": [],
-  "hurt": 18,
+  "hurt": 21,
   "frame": "stiletto/light1",
   "pack": "melee-knives.json",
   "ok": true
@@ -1538,7 +1746,7 @@
  {
   "id": "boot_knife",
   "problems": [],
-  "hurt": 15,
+  "hurt": 17,
   "frame": "boot_knife/light1",
   "pack": "melee-knives.json",
   "ok": true
@@ -1554,7 +1762,7 @@
  {
   "id": "cleaver",
   "problems": [],
-  "hurt": 29,
+  "hurt": 27,
   "frame": "cleaver/light1",
   "pack": "melee-knives.json",
   "ok": true
@@ -1562,7 +1770,7 @@
  {
   "id": "bayonet",
   "problems": [],
-  "hurt": 24,
+  "hurt": 25,
   "frame": "bayonet/light1",
   "pack": "melee-knives.json",
   "ok": true
@@ -1570,7 +1778,7 @@
  {
   "id": "trench_knife",
   "problems": [],
-  "hurt": 26,
+  "hurt": 23,
   "frame": "trench_knife/light1",
   "pack": "melee-knives.json",
   "ok": true
@@ -1578,7 +1786,7 @@
  {
   "id": "throwing_knife",
   "problems": [],
-  "hurt": 16,
+  "hurt": 17,
   "frame": "throwing_knife/light1",
   "pack": "melee-knives.json",
   "ok": true
@@ -1586,15 +1794,79 @@
  {
   "id": "serrated_knife",
   "problems": [],
-  "hurt": 26,
+  "hurt": 24,
   "frame": "serrated_knife/light1",
   "pack": "melee-knives.json",
   "ok": true
  },
  {
+  "id": "giant_greatsword",
+  "problems": [],
+  "hurt": 97,
+  "frame": "giant_greatsword/light1",
+  "pack": "melee-oversized.json",
+  "ok": true
+ },
+ {
+  "id": "giant_battle_axe",
+  "problems": [],
+  "hurt": 97,
+  "frame": "giant_battle_axe/light1",
+  "pack": "melee-oversized.json",
+  "ok": true
+ },
+ {
+  "id": "oversized_hammer",
+  "problems": [],
+  "hurt": 108,
+  "frame": "oversized_hammer/light1",
+  "pack": "melee-oversized.json",
+  "ok": true
+ },
+ {
+  "id": "executioner_blade",
+  "problems": [],
+  "hurt": 80,
+  "frame": "executioner_blade/light1",
+  "pack": "melee-oversized.json",
+  "ok": true
+ },
+ {
+  "id": "massive_cleaver",
+  "problems": [],
+  "hurt": 100,
+  "frame": "massive_cleaver/light1",
+  "pack": "melee-oversized.json",
+  "ok": true
+ },
+ {
+  "id": "giant_bone_club",
+  "problems": [],
+  "hurt": 78,
+  "frame": "giant_bone_club/light1",
+  "pack": "melee-oversized.json",
+  "ok": true
+ },
+ {
+  "id": "giant_spiked_mace",
+  "problems": [],
+  "hurt": 116,
+  "frame": "giant_spiked_mace/light1",
+  "pack": "melee-oversized.json",
+  "ok": true
+ },
+ {
+  "id": "giant_scythe",
+  "problems": [],
+  "hurt": 93,
+  "frame": "giant_scythe/light1",
+  "pack": "melee-oversized.json",
+  "ok": true
+ },
+ {
   "id": "short_spear",
   "problems": [],
-  "hurt": 33,
+  "hurt": 38,
   "frame": "short_spear/light1",
   "pack": "melee-polearms.json",
   "ok": true
@@ -1602,7 +1874,7 @@
  {
   "id": "boar_spear",
   "problems": [],
-  "hurt": 41,
+  "hurt": 43,
   "frame": "boar_spear/light1",
   "pack": "melee-polearms.json",
   "ok": true
@@ -1610,7 +1882,7 @@
  {
   "id": "war_spear",
   "problems": [],
-  "hurt": 52,
+  "hurt": 46,
   "frame": "war_spear/light1",
   "pack": "melee-polearms.json",
   "ok": true
@@ -1618,7 +1890,7 @@
  {
   "id": "pike",
   "problems": [],
-  "hurt": 49,
+  "hurt": 39,
   "frame": "pike/light1",
   "pack": "melee-polearms.json",
   "ok": true
@@ -1626,7 +1898,7 @@
  {
   "id": "lance",
   "problems": [],
-  "hurt": 41,
+  "hurt": 44,
   "frame": "lance/light1",
   "pack": "melee-polearms.json",
   "ok": true
@@ -1650,7 +1922,7 @@
  {
   "id": "naginata",
   "problems": [],
-  "hurt": 52,
+  "hurt": 46,
   "frame": "naginata/light1",
   "pack": "melee-polearms.json",
   "ok": true
@@ -1658,7 +1930,7 @@
  {
   "id": "poleaxe",
   "problems": [],
-  "hurt": 57,
+  "hurt": 59,
   "frame": "poleaxe/light1",
   "pack": "melee-polearms.json",
   "ok": true
@@ -1666,7 +1938,7 @@
  {
   "id": "fantasy_polearm",
   "problems": [],
-  "hurt": 53,
+  "hurt": 61,
   "frame": "fantasy_polearm/light1",
   "pack": "melee-polearms.json",
   "ok": true
@@ -1674,7 +1946,7 @@
  {
   "id": "shock_baton",
   "problems": [],
-  "hurt": 29,
+  "hurt": 22,
   "frame": "shock_baton/light1",
   "pack": "melee-powered.json",
   "ok": true
@@ -1682,7 +1954,7 @@
  {
   "id": "powered_hammer",
   "problems": [],
-  "hurt": 67,
+  "hurt": 73,
   "frame": "powered_hammer/light1",
   "pack": "melee-powered.json",
   "ok": true
@@ -1690,15 +1962,111 @@
  {
   "id": "mechanical_claw",
   "problems": [],
-  "hurt": 31,
+  "hurt": 25,
   "frame": "mechanical_claw/light1",
   "pack": "melee-powered.json",
   "ok": true
  },
  {
+  "id": "shock_staff",
+  "problems": [],
+  "hurt": 39,
+  "frame": "shock_staff/light1",
+  "pack": "melee-scifi.json",
+  "ok": true
+ },
+ {
+  "id": "laser_blade",
+  "problems": [],
+  "hurt": 50,
+  "frame": "laser_blade/light1",
+  "pack": "melee-scifi.json",
+  "ok": true
+ },
+ {
+  "id": "vibro_blade",
+  "problems": [],
+  "hurt": 46,
+  "frame": "vibro_blade/light1",
+  "pack": "melee-scifi.json",
+  "ok": true
+ },
+ {
+  "id": "mono_blade",
+  "problems": [],
+  "hurt": 50,
+  "frame": "mono_blade/light1",
+  "pack": "melee-scifi.json",
+  "ok": true
+ },
+ {
+  "id": "electric_sword",
+  "problems": [],
+  "hurt": 51,
+  "frame": "electric_sword/light1",
+  "pack": "melee-scifi.json",
+  "ok": true
+ },
+ {
+  "id": "energy_axe",
+  "problems": [],
+  "hurt": 48,
+  "frame": "energy_axe/light1",
+  "pack": "melee-scifi.json",
+  "ok": true
+ },
+ {
+  "id": "plasma_axe",
+  "problems": [],
+  "hurt": 52,
+  "frame": "plasma_axe/light1",
+  "pack": "melee-scifi.json",
+  "ok": true
+ },
+ {
+  "id": "power_fist",
+  "problems": [],
+  "hurt": 30,
+  "frame": "power_fist/light1",
+  "pack": "melee-scifi.json",
+  "ok": true
+ },
+ {
+  "id": "wrist_blade",
+  "problems": [],
+  "hurt": 26,
+  "frame": "wrist_blade/light1",
+  "pack": "melee-scifi.json",
+  "ok": true
+ },
+ {
+  "id": "energy_scythe",
+  "problems": [],
+  "hurt": 68,
+  "frame": "energy_scythe/light1",
+  "pack": "melee-scifi.json",
+  "ok": true
+ },
+ {
+  "id": "alien_blade",
+  "problems": [],
+  "hurt": 48,
+  "frame": "alien_blade/light1",
+  "pack": "melee-scifi.json",
+  "ok": true
+ },
+ {
+  "id": "gravity_maul",
+  "problems": [],
+  "hurt": 84,
+  "frame": "gravity_maul/light1",
+  "pack": "melee-scifi.json",
+  "ok": true
+ },
+ {
   "id": "claymore",
   "problems": [],
-  "hurt": 56,
+  "hurt": 52,
   "frame": "claymore/light1",
   "pack": "melee-swords.json",
   "ok": true
@@ -1706,7 +2074,7 @@
  {
   "id": "wakizashi",
   "problems": [],
-  "hurt": 39,
+  "hurt": 38,
   "frame": "wakizashi/light1",
   "pack": "melee-swords.json",
   "ok": true
@@ -1722,7 +2090,7 @@
  {
   "id": "rapier",
   "problems": [],
-  "hurt": 35,
+  "hurt": 36,
   "frame": "rapier/light1",
   "pack": "melee-swords.json",
   "ok": true
@@ -1730,7 +2098,7 @@
  {
   "id": "scimitar",
   "problems": [],
-  "hurt": 41,
+  "hurt": 37,
   "frame": "scimitar/light1",
   "pack": "melee-swords.json",
   "ok": true
@@ -1738,7 +2106,7 @@
  {
   "id": "cutlass",
   "problems": [],
-  "hurt": 34,
+  "hurt": 40,
   "frame": "cutlass/light1",
   "pack": "melee-swords.json",
   "ok": true
@@ -1746,7 +2114,7 @@
  {
   "id": "falchion",
   "problems": [],
-  "hurt": 48,
+  "hurt": 38,
   "frame": "falchion/light1",
   "pack": "melee-swords.json",
   "ok": true
@@ -1754,7 +2122,7 @@
  {
   "id": "gladius",
   "problems": [],
-  "hurt": 38,
+  "hurt": 39,
   "frame": "gladius/light1",
   "pack": "melee-swords.json",
   "ok": true
@@ -1770,7 +2138,7 @@
  {
   "id": "dao",
   "problems": [],
-  "hurt": 45,
+  "hurt": 35,
   "frame": "dao/light1",
   "pack": "melee-swords.json",
   "ok": true
@@ -1778,7 +2146,7 @@
  {
   "id": "kukri_sword",
   "problems": [],
-  "hurt": 41,
+  "hurt": 38,
   "frame": "kukri_sword/light1",
   "pack": "melee-swords.json",
   "ok": true
@@ -1786,7 +2154,7 @@
  {
   "id": "fantasy_sword",
   "problems": [],
-  "hurt": 37,
+  "hurt": 39,
   "frame": "fantasy_sword/light1",
   "pack": "melee-swords.json",
   "ok": true
@@ -1794,7 +2162,7 @@
  {
   "id": "energy_sword",
   "problems": [],
-  "hurt": 50,
+  "hurt": 53,
   "frame": "energy_sword/light1",
   "pack": "melee-swords.json",
   "ok": true
@@ -1802,7 +2170,7 @@
  {
   "id": "plasma_blade",
   "problems": [],
-  "hurt": 56,
+  "hurt": 58,
   "frame": "plasma_blade/light1",
   "pack": "melee-swords.json",
   "ok": true

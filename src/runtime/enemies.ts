@@ -518,6 +518,10 @@ export interface Enemy {
   hoverMax: number;
   /** Seconds left that it fires even with the player inside its attacks' least range (backed into a corner it could not leave). */
   cornered: number;
+  /** It sees the player and could walk straight at them (no wall in the way at knee height); looked at with its sight. */
+  straight: boolean;
+  /** The side it steps round others to (1 or -1; 0: its own, see sideOf): the way it last slid along something. */
+  side: number;
   /** Seconds left of walking straight at the player (or along the map after being stuck). */
   detour: number;
   /** Seconds until its next idle noise. */
@@ -620,6 +624,8 @@ export function makeEnemy(id: string, enemy: EnemyId, stats: EnemySettings, x: n
     jam: 0,
     hoverMax: HOVER_FREE,
     cornered: 0,
+    straight: false,
+    side: 0,
     detour: 0,
     // Spread the first growls out by position, not Math.random, so a game replays the same way.
     noiseIn: 2 + ((Math.floor(x) * 7 + Math.floor(y) * 13) % 16) / 4,
@@ -826,6 +832,9 @@ export class EnemyBrain {
       e.seesPlayer = !t.dead && this.canSee(e, p, dist);
       if (e.seesPlayer && !e.awake) this.wake(e);
       if (e.def.moves === 'fly') this.hover(e, p, dist);
+      // Seen through a gap or a window, with a wall between: it goes by the map, not straight into the wall.
+      const knee = MAX_STEP_UP + 0.5;
+      e.straight = e.seesPlayer && (e.def.moves === 'fly' || h.lineClear(e.x, e.y, e.z + knee, p.x, p.y, p.z + knee));
     }
     if (e.awake && e.mode !== 'attack') {
       e.noiseIn -= dt;
@@ -1221,7 +1230,8 @@ export class EnemyBrain {
       if (Math.hypot(e.x - x0, e.y - y0) > speed * 0.25) break;
     }
     // Backed into a corner: for a while it fires anyway (see inRange).
-    if (Math.hypot(e.x - x0, e.y - y0) <= speed * 0.25) e.cornered = 2;
+    // (Shuffling along the wall it is backed against gets it no further from them.)
+    if (Math.hypot(e.x - p.x, e.y - p.y) - dist <= speed * 0.25) e.cornered = 2;
     e.walk += Math.hypot(e.x - x0, e.y - y0) / e.def.stride;
   }
 
@@ -1239,7 +1249,7 @@ export class EnemyBrain {
     const flies = e.def.moves === 'fly';
     const sameLevel = Math.abs(p.z - (flies ? e.ground : e.z)) <= MAX_STEP_UP;
     // Fliers go straight at a player they can see, over gaps and water.
-    const direct = e.seesPlayer && (sameLevel || flies) && e.detour <= 0;
+    const direct = e.seesPlayer && e.straight && (sameLevel || flies) && e.detour <= 0;
     if (direct) {
       const fits = this.attackFits(e, p, dist);
       // Ranged enemies keep their distance while they can shoot from there.
@@ -1316,12 +1326,26 @@ export class EnemyBrain {
     const squeeze = e.jam > JAM_SQUEEZE;
     h.moveEnemy(e, mx, my, dt, squeeze);
     const moved = Math.hypot(e.x - x0, e.y - y0);
+    // Sliding sideways along something: it steps round others the same way, never back against the slide.
+    const slid = mx * (e.y - y0) - my * (e.x - x0);
+    if (Math.abs(slid) > stepLen * stepLen * 0.1) e.side = slid > 0 ? 1 : -1;
     if (moved < stepLen * 0.25 && h.crowded?.(e, mx, my)) {
       // Held up by the one in front (or a prop): step round it, to its own side (two meeting do not mirror each other).
       // Only for a moment, and not when the map is in the way too (queued at a gap): stepping aside cannot help
       // there, and it would only shuffle to and fro; it waits its turn (squeezing past once jammed a while).
-      const side = sideOf(e.id);
-      if (e.jam < JAM_SIDESTEP && h.walkable?.(e, mx, my) !== false) h.moveEnemy(e, -my * side, mx * side, 0, squeeze);
+      const side = e.side || sideOf(e.id);
+      if (e.jam < JAM_SIDESTEP && h.walkable?.(e, mx, my) !== false) {
+        const sx = e.x;
+        const sy = e.y;
+        const sz = e.z;
+        h.moveEnemy(e, -my * side, mx * side, 0, squeeze);
+        // Never a step back (half a sidestep, sliding along a wall or another body, can be): then it stays.
+        if ((e.x - sx) * mx + (e.y - sy) * my < -1e-6) {
+          e.x = sx;
+          e.y = sy;
+          e.z = sz;
+        }
+      }
       e.jam += dt;
       // Only walking freely again ends the jam (not a little sliding along in a queue).
     } else if (moved >= stepLen * 0.75) e.jam = Math.max(0, e.jam - dt * 2);

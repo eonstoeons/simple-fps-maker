@@ -7,7 +7,7 @@
 import { textureExists } from '../assets/builtin';
 import type { Story } from '../project/story';
 import type { Level, Project } from '../project/types';
-import { validateLevel, validateStory, type Problem, type Severity } from '../project/validate';
+import { validateGame, validateLevel, validateStory, type Problem, type Severity } from '../project/validate';
 // The store imports this file too; the store is only read inside functions, never while the files load.
 import { store } from './store';
 
@@ -29,15 +29,23 @@ function dialogueDoors(story: Story | undefined): string {
     const doors: string[] = [];
     for (const d of story.dialogues)
       for (const l of d.lines)
-        for (const a of l.actions)
+        for (const a of [...l.actions, ...l.choices.flatMap((c) => c.actions ?? [])])
           if (a.do === 'door' && a.open) doors.push(`${d.id}>${a.floor}:${a.x}:${a.y}`);
           else if (a.do === 'dialogue') doors.push(`${d.id}>${a.id}`);
     dialogueDoorKeys.set(story, (key = doors.sort().join('|')));
   }
   return key;
 }
-/** Everything for one map, with the map-check result and the story it was made from. */
-const full = new WeakMap<Level, { base: Problem[]; story: Story | undefined; entry: Entry }>();
+/** Everything for one map, with the map-check result and the story, episodes, campaigns and map ids it was made from. */
+const full = new WeakMap<Level, { base: Problem[]; story: Story | undefined; game: readonly unknown[]; entry: Entry }>();
+
+/** The maps' ids, as a key (the whole-game checks only look at which maps there are). */
+const mapIdKeys = new WeakMap<readonly Level[], string>();
+function mapIds(levels: readonly Level[]): string {
+  let key = mapIdKeys.get(levels);
+  if (key === undefined) mapIdKeys.set(levels, (key = levels.map((l) => l.id).join('|')));
+  return key;
+}
 
 /** Forget every cached result (the project's own textures changed). */
 export function resetProblems(): void {
@@ -58,9 +66,14 @@ function compute(level: Level): Entry {
   let checked = cache.get(level);
   if (!checked || checked.doors !== doors) cache.set(level, (checked = { doors, problems: validateLevel(level, textureExists, story) }));
   const base = checked.problems;
+  const p = store.getState().project;
+  const project = p && p.levels.includes(level) ? p : null;
+  const game = project ? [project.episodes, project.campaigns, mapIds(project.levels)] : [];
   const hit = full.get(level);
-  if (hit && hit.base === base && hit.story === story) return hit.entry;
-  const problems = [...base, ...validateStory(level, story)].sort((a, b) => ORDER[a.severity] - ORDER[b.severity]);
+  if (hit && hit.base === base && hit.story === story && hit.game.length === game.length && hit.game.every((x, i) => x === game[i])) return hit.entry;
+  const problems = [...base, ...validateStory(level, story), ...(project ? validateGame(level, project) : [])].sort(
+    (a, b) => ORDER[a.severity] - ORDER[b.severity],
+  );
   const cells = new Map<string, Uint8Array>();
   for (const p of problems) {
     if (p.severity === 'info' || !p.cells || !p.floorId) continue;
@@ -69,7 +82,7 @@ function compute(level: Level): Entry {
     for (const i of p.cells) set[i] = 1;
   }
   const entry: Entry = { problems, cells };
-  full.set(level, { base, story, entry });
+  full.set(level, { base, story, game, entry });
   return entry;
 }
 

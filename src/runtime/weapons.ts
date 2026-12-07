@@ -58,8 +58,10 @@ export interface WeaponDef {
   burst?: number;
   /** Melee weapons: seconds from the start of the swing to when it lands (at once when absent). */
   hitAt?: number;
+  /** Melee weapons that strike more than once a swing (a dual weapon's other hand): when, in seconds from its start. */
+  moreHits?: number[];
   /** Melee weapons: a heavy attack on the aim control (right mouse button). */
-  heavy?: { frames: readonly [string, number][]; damage: number; hitAt: number; rate: number };
+  heavy?: { frames: readonly [string, number][]; damage: number; hitAt: number; moreHits?: number[]; rate: number };
   /** Thrown weapons: what flies, lies on the floor or sticks in a wall (sprite ids; see packSpriteUrl). */
   thrown?: { flying: string[]; rest?: string; stuck?: string; size: number; shaft: boolean };
   /** Makes no noise that wakes enemies (a blowgun). */
@@ -232,11 +234,16 @@ export function packWeaponDef(p: PackWeapon, base: WeaponDef): WeaponDef {
   if (!scope) delete def.scope;
   if (!def.spinUp) delete def.spinUp;
   if (st.burst && st.burst > 1) def.burst = Math.round(st.burst);
-  if (p.hits?.light) def.hitAt = timeTo(def.frames, p.hits.light);
+  // When each strike of a swing lands: the first, then any more (a dual weapon's other hand).
+  const strikes = (frames: readonly [string, number][], names: string[] | undefined) => {
+    const at = [...new Set((names?.length ? names : [undefined]).map((n) => timeTo(frames, n)))].sort((a, b) => a - b);
+    return { hitAt: at[0], ...(at.length > 1 ? { moreHits: at.slice(1) } : {}) };
+  };
+  if (p.hits?.light) Object.assign(def, strikes(def.frames, p.hits.light));
   const heavy = p.anims?.heavy;
   if (heavy) {
     const rate = heavy.reduce((t, [, d]) => t + d, 0);
-    def.heavy = { frames: heavy, damage: st.heavyDamage ?? Math.round(st.damage * 2), hitAt: timeTo(heavy, p.hits?.heavy ?? p.hits?.light), rate: Math.max(rate, def.rate) };
+    def.heavy = { frames: heavy, damage: st.heavyDamage ?? Math.round(st.damage * 2), ...strikes(heavy, p.hits?.heavy ?? p.hits?.light), rate: Math.max(rate, def.rate) };
   }
   if (p.projectile) {
     def.thrown = {

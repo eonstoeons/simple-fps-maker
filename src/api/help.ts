@@ -146,7 +146,11 @@ export const ERROR_CODES: readonly (readonly [string, string])[] = [
   ['nothing_to_skip', 'no story screen, document or artifact view is showing'],
   [
     'busy',
-    "the owner is drawing on the map with the mouse (painting, or dragging out a room, corridor, selection or object), or using the map's right-click menu or a slider or number in Properties: every call that changes something does nothing until they are done",
+    "the owner is drawing on the map with the mouse (painting, or dragging out a room, corridor, selection or object), or using the map's right-click menu or a slider or number in Properties, or is being asked whether to recover unsaved changes: every call that changes something does nothing until they are done",
+  ],
+  [
+    'project_changed',
+    'a batch was still running when the project it began on was replaced (opened again, another copy, recovered changes, another project): every change is refused until its function ends',
   ],
   ['failed', 'any other refusal; the message says why'],
   ['bad_input', 'wrong input: the call threw'],
@@ -183,7 +187,7 @@ export const HELP: Record<string, HelpEntry> = {
     example:
       "sfm.batch('AI: two rooms', () => {\n  sfm.createRoom(2, 2, 10, 8);\n  sfm.createRoom(14, 2, 10, 8);\n  sfm.connect({ x: 10, y: 5 }, { x: 15, y: 5 });\n});",
     notes:
-      "One batch at a time: while an async batch waits, another batch that waits too (an async fn, or one returning a promise) is refused; wait for the first, or start it with the sfm fn is given (await s.batch(…)) to make it part of the first. One that does not wait, started meanwhile by other code (not with that sfm), is an undo step of its own, kept if the waiting batch fails. A batch inside a batch is part of the outer one's undo step; if it fails, only its own changes are undone. While an async batch waits, the owner can keep working: their changes get undo steps of their own and stay if the batch fails. The owner's Ctrl+Z ends a batch that is still waiting: what it changed so far becomes one undo step, and what it does after that gets undo steps of its own. undo() and redo() cannot be used inside a batch. sfm.changes() then tells what the batch changed.",
+      "One batch at a time: while an async batch waits, another batch that waits too (an async fn, or one returning a promise) is refused; wait for the first, or start it with the sfm fn is given (await s.batch(…)) to make it part of the first. One that does not wait, started meanwhile by other code (not with that sfm), is an undo step of its own, kept if the waiting batch fails. A batch inside a batch is part of the outer one's undo step; if it fails, only its own changes are undone. While an async batch waits, the owner can keep working: their changes get undo steps of their own and stay if the batch fails. The owner's Ctrl+Z ends a batch that is still waiting: what it changed so far becomes one undo step, and what it does after that gets undo steps of its own. A batch is bound to the project open when it began: if that project is replaced while it runs (opened again, another copy of it, recovered changes, another project, or closed), the batch ends there, nothing of it is in the project open now, and every change asked for is refused (lastError 'project_changed') until its function ends. So open or create the project before the batch, not inside it. undo() and redo() cannot be used inside a batch. sfm.changes() then tells what the batch changed.",
   },
   changes: {
     group: 'Help and undo',
@@ -1365,11 +1369,17 @@ export const HELP: Record<string, HelpEntry> = {
         opt('goto', 'string | null', 'The line it leads to (add that line first). null: the dialogue ends.'),
         opt('when', '{ … } | null', 'Show it only when this condition is met.'),
         opt('set', '{ … } | { flag, on }[]', 'Flags to turn on or off when picked.'),
+        opt(
+          'actions',
+          '{ … }[]',
+          "Event actions done when it is picked (after its flags), as story.addEvent takes them; [{ do: 'goto', episode }] goes on to another episode.",
+        ),
       ]),
     ],
     returns: 'string: the choice id.',
     example: "sfm.addChoice(d, ask, 'Open it', { goto: yes })",
-    notes: 'Text up to 200 letters and up to 20 flags in set; more throws.',
+    notes:
+      "Text up to 200 letters, up to 20 flags in set and 20 actions; more throws. A choice that goes to another episode or map: { actions: [{ do: 'goto', episode: docks }] } (the dialogue ends there; see story.addEvent for goto).",
   },
   triggerDialogue: {
     group: 'Dialogue',
@@ -1440,7 +1450,7 @@ export const HELP: Record<string, HelpEntry> = {
       arg(
         'actions',
         '{ … }[]',
-        "[{ do: 'message', text } | { do: 'door', floor, x, y, open } | { do: 'show' | 'hide', thing } | { do: 'sequence' | 'cutscene' | 'document' | 'dialogue', id } | { do: 'sound', sound } | { do: 'music', asset } | { do: 'light', level } | { do: 'give', item } | { do: 'flag', flag, on } | { do: 'end' }]",
+        "[{ do: 'message', text } | { do: 'door', floor, x, y, open } | { do: 'show' | 'hide', thing } | { do: 'sequence' | 'cutscene' | 'document' | 'dialogue', id } | { do: 'sound', sound } | { do: 'music', asset } | { do: 'light', level } | { do: 'give', item } | { do: 'flag', flag, on } | { do: 'end' } | { do: 'goto', episode?, level?, transition? }]",
       ),
       opt('once', 'boolean', 'Only the first time.', 'true'),
     ],
@@ -1448,7 +1458,7 @@ export const HELP: Record<string, HelpEntry> = {
     example:
       "sfm.story.addEvent('Lights out', { kind: 'enter', area: { floor, x: 15, y: 5, w: 2, h: 8 } }, [{ do: 'light', level: 5 }, { do: 'message', text: 'The lights die.' }])",
     notes:
-      'An area or door needs the floor id (sfm.floors()[i].id); the short forms fill it in from the floor being edited. Every part a trigger needs must be given (an area with x, y, w and h on the map; seconds from 0 to 3600), and each action takes only its own fields: anything else throws. So does anything the game would change when the project is opened again (a message over 600 letters, a light level over 100, a name over 80 letters, an id of nothing, an object that is not on this map).',
+      "An area or door needs the floor id (sfm.floors()[i].id); the short forms fill it in from the floor being edited. Every part a trigger needs must be given (an area with x, y, w and h on the map; seconds from 0 to 3600), and each action takes only its own fields: anything else throws. So does anything the game would change when the project is opened again (a message over 600 letters, a light level over 100, a name over 80 letters, an id of nothing, an object that is not on this map). { do: 'goto' } leaves the map for another episode (episode: its id; it starts at its first map, or at level when that map is in it) or another map (level: a map id), with an optional story sequence in between (transition). The map ends as at its exit; when the episode changes, its ending, then transition, then the new episode's card and intro play. It works in events, cutscene steps, dialogue lines and choices (sfm.addChoice opts.actions, sfm.story.setChoiceActions); in co-op it takes every player, in deathmatch modes it does nothing.",
   },
   'story.addCutscene': {
     group: 'Story (sfm.story)',
@@ -1539,6 +1549,19 @@ export const HELP: Record<string, HelpEntry> = {
     returns: 'string: its id.',
     example: "sfm.story.addCampaign('Relay Station', [ep], { description: 'A short story.' })",
   },
+  'story.setChoiceActions': {
+    group: 'Story (sfm.story)',
+    about: "What a dialogue choice does when it is picked (its actions, replaced): e.g. go on to another episode with { do: 'goto', episode }.",
+    args: [
+      arg('dialogueId', 'string', 'The dialogue.'),
+      arg('choiceId', 'string', 'The choice (the id sfm.addChoice returned).'),
+      arg('actions', '{ … }[]', 'Event actions, as story.addEvent takes them; [] for none.'),
+    ],
+    returns: 'void',
+    example: "const docks = sfm.addChoice(d, ask, 'Go to the docks')\nsfm.story.setChoiceActions(d, docks, [{ do: 'goto', episode: ep }])",
+    notes:
+      "A goto needs episode (an episode id) or level (a map id), or both when that map is in that episode; transition is an optional story sequence shown in between. Ids that are not there throw, with the nearest ones (or the id, when a name was given). Leave the choice's goto (a line) out, so the dialogue ends there and the map is left.",
+  },
 
   // ------------------------------------------------------------ editor view
   getView: {
@@ -1580,10 +1603,12 @@ export const HELP: Record<string, HelpEntry> = {
   // ------------------------------------------------------------ play
   'play.start': {
     group: 'Play-testing (sfm.play)',
-    about: 'Play the current map. Resolves once the game is running.',
+    about: 'Play the current map, as the Play button does. Resolves once the game is running.',
     args: [opt('timeoutMs', 'number', 'How long to wait.', '10000')],
     returns: 'Promise<boolean>: false if it cannot start (the map is not ready, or it took too long); sfm.lastError() says why.',
     example: 'await sfm.play.start(); sfm.play.holdTime(true)',
+    notes:
+      "At the map's end the game goes on as players get it: through the campaign the map is in (else its episode), with episode endings, cards and intros, else every map in order. To play this map only, sfm.play.startGame('map:<id>').",
     fails: 'false',
   },
   'play.startGame': {

@@ -28,7 +28,7 @@ async function arena(page: Page, settings: Record<string, unknown> = {}): Promis
     sfm.createRoom(4, 4, 20, 10, { roomHeight: 32 });
     sfm.placePlayerStart(6, 8, 0);
     sfm.placeThing(20, 11, 'enemy_soldier', { angle: 180, props: { ambush: true } });
-    sfm.setGameSettings({ enemies: { soldier: { health: 100000, damage: 0 } }, aim: { mode: 'hold' }, ...(settings as object) } as never);
+    sfm.setGameSettings({ enemies: { soldier: { health: 10000, damage: 0 } }, aim: { mode: 'hold' }, ...(settings as object) } as never);
   }, settings);
   await expect(page.getByTestId('editor')).toBeVisible();
 }
@@ -40,64 +40,63 @@ async function play(page: Page): Promise<void> {
 const AMMO = { bullets: 300, shells: 60, heavy: 60, cells: 300, rockets: 30, grenades: 30, arrows: 60, bolts: 40 };
 
 test('M1 WPN-16: every single-round weapon (game’s own and pack) fires at the rate Game settings shows', async ({ page }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(900_000);
   await arena(page, { player: { startAmmo: AMMO } });
-  const ids = await page.evaluate(() => {
+  // The Game settings Weapons tab, every weapon: the "with reloads" rate of each.
+  await page.getByTestId('open-game-settings').click();
+  await page.getByTestId('game-settings-tabs').getByText('Weapons', { exact: true }).click();
+  const sel = page.locator('select').filter({ has: page.locator('option[value="all"]') }).first();
+  if (await sel.count()) await sel.selectOption('all');
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${SHOTS}/wpn16-game-settings-all.png` });
+  const labels = await page.evaluate(() =>
+    Object.fromEntries(
+      [...document.querySelectorAll('[data-testid^="gs-weapon-"][data-testid$="-real-rate"]')].map((e) => [
+        e.getAttribute('data-testid')!.replace(/^gs-weapon-/, '').replace(/-real-rate$/, ''),
+        Number(/≈ ([\d.]+)\/s/.exec(e.textContent ?? '')?.[1]),
+      ]),
+    ),
+  );
+  await page.getByTestId('game-settings-done').click();
+  const single = await page.evaluate(() => {
     const set = window.sfm.gameSettings().weapons as Record<string, { magazine: number; archery?: { draw: number } }>;
-    const all = Object.keys(set);
     const melee = new Set(window.sfm.weapons({ kind: 'melee' }).map((w) => w.id).concat(['knife', 'axe']));
-    return all.filter((w) => !melee.has(w) && (set[w].magazine <= 1 || (set[w].archery?.draw ?? 0) > 0));
+    const pack = window.sfm.weapons().filter((w) => !melee.has(w.id) && ((w.numbers as { magazine: number }).magazine <= 1 || ['bow'].includes(w.kind) || (w.kind === 'thrown' && ['shortbow', 'longbow'].includes(w.base))));
+    const own = Object.keys(set).filter((w) => !melee.has(w) && (set[w].magazine <= 1 || (set[w].archery?.draw ?? 0) > 0));
+    return [...own, ...pack.map((w) => w.id)];
   });
+  const missingLabel = single.filter((w) => !(w in labels));
   await play(page);
   const rows = await page.evaluate(async (ids) => {
     const p = window.sfm.play;
-    const set = window.sfm.gameSettings().weapons as Record<string, { shotsPerSecond: number; reload: number; magazine: number; archery?: { draw: number } }>;
-    const out: { id: string; expected: number; real: number; draw: number }[] = [];
+    const out: { id: string; real: number; shots: number }[] = [];
     for (const w of ids) {
       p.give(w as never);
-      p.setReserve?.('rocks' as never, 0);
-      p.simulate({ weapon: w as never }, 0.6);
+      const s0 = p.simulate({ weapon: w as never }, 0.6);
+      const before = s0.reserve as Record<string, number>;
+      for (const k of Object.keys(before)) if (before[k] < 30) p.setReserve(k as never, 30);
       p.teleport(6.5, 8.5);
       p.face(0, 0.05);
-      const s = set[w];
-      const draw = s.archery?.draw ?? 0;
-      const expected = 1 / (1 / s.shotsPerSecond + s.reload + draw);
       const times: number[] = [];
       let shots = p.state()!.shots;
       for (let t = 1; t <= 60 * 40 && times.length < 6; t++) {
-        // Keep the spare ammunition up (thrown weapons).
-        if (t % 60 === 0) p.give(w as never);
         const st = p.state()!;
-        const release = draw > 0 && st.draw >= 0.999;
+        const release = st.draw >= 0.999;
         const s2 = release ? p.simulate({ fire: false }, 1 / 60) : p.fire(1 / 60);
         if (s2.shots > shots) {
           times.push(t / 60);
           shots = s2.shots;
         }
       }
-      const real = times.length < 6 ? 0 : 5 / (times[5] - times[0]);
-      out.push({ id: w, expected: Math.round(expected * 1000) / 1000, real: Math.round(real * 1000) / 1000, draw });
+      out.push({ id: w, real: times.length < 6 ? 0 : Math.round((5 / (times[5] - times[0])) * 1000) / 1000, shots: times.length });
       p.simulate({}, 0.5);
     }
     return out;
-  }, ids);
-  const bad = rows.filter((r) => !(Math.abs(r.real / r.expected - 1) < 0.05));
-  console.log('M1 rows', JSON.stringify(rows));
-  console.log('M1 off by more than 5%', JSON.stringify(bad));
-  // The Game settings Weapons tab: is the "with reloads" rate shown for the pack ones?
-  await page.evaluate(() => window.sfm.play.stop());
-  await page.getByTestId('open-game-settings').click();
-  await page.getByTestId('game-settings-tabs').getByText('Weapons', { exact: true }).click();
-  const sel = page.locator('select').filter({ has: page.locator('option[value="all"]') }).first();
-  if (await sel.count()) await sel.selectOption('all');
-  await page.waitForTimeout(500);
-  const labels: Record<string, string | null> = {};
-  for (const r of rows) {
-    const l = page.getByTestId(`gs-weapon-${r.id}-real-rate`);
-    labels[r.id] = (await l.count()) ? await l.first().textContent() : null;
-  }
-  await page.screenshot({ path: `${SHOTS}/wpn16-game-settings-all.png` });
-  console.log('M1 labels', JSON.stringify(labels));
+  }, single);
+  const table = rows.map((r) => ({ ...r, label: labels[r.id] ?? null, off: labels[r.id] ? Math.round((r.real / labels[r.id] - 1) * 1000) / 10 : null }));
+  console.log('M1 rows', JSON.stringify(table));
+  console.log('M1 off by more than 5%', JSON.stringify(table.filter((r) => r.off === null || Math.abs(r.off) > 5)));
+  console.log('M1 single-round weapons with no "with reloads" label', JSON.stringify(missingLabel));
 });
 
 test('M2 numbers against the base, real automatic rates, burst and spin-up', async ({ page }) => {
@@ -106,7 +105,7 @@ test('M2 numbers against the base, real automatic rates, burst and spin-up', asy
   const table = await page.evaluate(() => {
     const set = window.sfm.gameSettings().weapons as Record<string, { damage: number; shotsPerSecond: number; magazine: number; reload: number; range: number }>;
     return window.sfm.weapons().map((w) => {
-      const b = set[w.base];
+      const b = set[w.base] ?? { damage: NaN, shotsPerSecond: NaN, magazine: NaN, reload: NaN, range: NaN };
       const n = w.numbers as { damage: number; shotsPerSecond: number; magazine: number; reload: number; range: number };
       const pel = (w.pellets ?? 1) as number;
       const dps = n.damage * n.shotsPerSecond;
@@ -121,7 +120,6 @@ test('M2 numbers against the base, real automatic rates, burst and spin-up', asy
   const rates = await page.evaluate(() => {
     const p = window.sfm.play;
     const out: Record<string, unknown> = {};
-    const set = window.sfm.gameSettings().weapons as Record<string, { shotsPerSecond: number }>;
     for (const w of ['military_rifle', 'gpmg', 'tactical_smg', 'burst_rifle', 'rotary_cannon', 'gatling', 'compact_pistol', 'nail_gun', 'freeze_gun']) {
       p.give(w as never);
       p.simulate({ weapon: w as never }, 0.6);
@@ -145,7 +143,7 @@ test('M2 numbers against the base, real automatic rates, burst and spin-up', asy
       const s2 = p.state()!.shots;
       p.fire(1 / 60);
       p.simulate({}, 1);
-      out[w] = { set: set[w].shotsPerSecond, first, perSecond, tap: p.state()!.shots - s2 };
+      out[w] = { set: (window.sfm.weapons().find((x) => x.id === w)?.numbers as { shotsPerSecond: number } | undefined)?.shotsPerSecond, first, perSecond, tap: p.state()!.shots - s2 };
       p.simulate({ reload: true }, 3);
     }
     return out;
@@ -216,7 +214,8 @@ test('M4 thrown weapons fly, land or stick, and are picked up again; running out
       for (let i = 0; i < 100 && p.state()!.picturesLoading > 0; i++) await new Promise((r) => setTimeout(r, 50));
       p.teleport(6.5, 6.5);
       p.face(0, 0.02);
-      const ammo = window.sfm.weapons().find((w) => w.id === id)!.ammo as string;
+      const AM: Record<string, string> = { Rocks: 'rocks', Javelins: 'javelins', 'Throwing stars': 'stars', Darts: 'darts', 'Blowgun darts': 'blowdarts', Harpoons: 'harpoons' };
+      const ammo = AM[window.sfm.weapons().find((w) => w.id === id)!.ammo as string] ?? String(window.sfm.weapons().find((w) => w.id === id)!.ammo).toLowerCase();
       const before = p.state()!.reserve[ammo as never] as number;
       const mag0 = p.state()!.ammo;
       const pk0 = p.state()!.pickups.length;
@@ -270,7 +269,8 @@ test('M4 thrown weapons fly, land or stick, and are picked up again; running out
       const p = window.sfm.play;
       p.give(id as never);
       p.simulate({ weapon: id as never }, 0.6);
-      const ammo = window.sfm.weapons().find((w) => w.id === id)!.ammo as string;
+      const AM: Record<string, string> = { Rocks: 'rocks', Javelins: 'javelins', 'Throwing stars': 'stars', Darts: 'darts', 'Blowgun darts': 'blowdarts', Harpoons: 'harpoons' };
+      const ammo = AM[window.sfm.weapons().find((w) => w.id === id)!.ammo as string] ?? String(window.sfm.weapons().find((w) => w.id === id)!.ammo).toLowerCase();
       p.setReserve(ammo as never, 0);
       p.teleport(6.5, 6.5);
       p.face(180, 0);
@@ -353,4 +353,106 @@ test('M6 quick save in the middle of a reload, then quick load', async ({ page }
     return out;
   });
   console.log('M6', JSON.stringify(r));
+});
+
+test('M7 a web export with three pack weapons (a thrown one at the start, two pickups), opened offline', async ({ page, browser }) => {
+  test.setTimeout(600_000);
+  const { mkdtempSync, rmSync, statSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { pathToFileURL } = await import('node:url');
+  const out = mkdtempSync(join(tmpdir(), 'sfm-c5-'));
+  const sizes: Record<string, number> = {};
+  const pageErrors: string[] = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && pageErrors.push(m.text()));
+  const exportNow = async (name: string): Promise<string> => {
+    await page.getByTestId('export-button').click();
+    await expect(page.getByTestId('export-dialog')).toBeVisible();
+    await page.getByTestId('export-platform-html').click();
+    const sized = await page.getByTestId('export-size').waitFor({ timeout: 30_000 }).then(() => true, () => false);
+    console.log('M7 export-size shown', name, sized, sized ? await page.getByTestId('export-size').textContent() : JSON.stringify(pageErrors));
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 300_000 }), page.getByTestId('export-go').click()]);
+    const file = join(out, `${name}.html`);
+    await download.saveAs(file);
+    sizes[name] = statSync(file).size;
+    await page.keyboard.press('Escape');
+    return file;
+  };
+  try {
+    await page.addInitScript(() => localStorage.setItem('sfm.play.touch', 'off'));
+    await page.goto('/');
+    await expect(page.getByTestId('home')).toBeVisible();
+    await page.evaluate(async () => {
+      const sfm = window.sfm;
+      await sfm.newProject('Three pack weapons', 'empty');
+      sfm.createRoom(4, 4, 20, 10, { roomHeight: 24 });
+      sfm.placePlayerStart(6, 8, 0);
+      sfm.placeThing(22, 11, 'exit');
+    });
+    const plain = await exportNow('none');
+    await page.evaluate(() => {
+      const sfm = window.sfm;
+      sfm.placeThing(8, 8, 'weapon_precision_rifle' as never);
+      sfm.placeThing(9, 8, 'weapon_rotary_cannon' as never);
+      sfm.setGameSettings({ weapons: { flint_javelin: { start: true, archery: { recover: 100 } } } } as never);
+    });
+    const file = await exportNow('three');
+    void plain;
+    const ctx = await browser.newContext();
+    await ctx.setOffline(true);
+    const net: string[] = [];
+    await ctx.route(/^(https?|wss?|ftp):/, (r) => {
+      net.push(r.request().url());
+      return r.abort();
+    });
+    const game = await ctx.newPage();
+    const errors: string[] = [];
+    game.on('pageerror', (e) => errors.push(String(e)));
+    game.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    await game.addInitScript(() => localStorage.setItem('sfm.play.touch', 'off'));
+    await game.goto(pathToFileURL(file).href);
+    await expect(game.getByTestId('title-screen')).toBeVisible({ timeout: 120_000 });
+    await game.getByTestId('title-new').click();
+    await expect.poll(() => game.evaluate(() => window.sfm.play.state()?.frames ?? 0), { timeout: 60_000 }).toBeGreaterThan(2);
+    const r = await game.evaluate(async () => {
+      const p = window.sfm.play;
+      p.holdTime(true);
+      const s0 = p.state()!;
+      const res: Record<string, unknown> = { start: s0.owned, weapon: s0.weapon };
+      p.teleport(8.5, 8.5);
+      p.simulate({}, 0.5);
+      p.teleport(9.5, 8.5);
+      p.simulate({}, 0.5);
+      res.owned = p.state()!.owned;
+      for (const w of ['flint_javelin', 'precision_rifle', 'rotary_cannon']) {
+        p.simulate({ weapon: w as never }, 0.6);
+        for (let i = 0; i < 50 && p.state()!.picturesLoading > 0; i++) await new Promise((ok) => setTimeout(ok, 100));
+        const idle = p.simulate({}, 0.3);
+        const aim = p.simulate({ aim: true }, 1);
+        p.simulate({ aim: false }, 0.5);
+        res[w] = { idle: idle.viewFrame, idleLoaded: idle.viewFrameLoaded, aim: aim.viewFrame, zoom: aim.aim.zoom };
+      }
+      // Throw a javelin at the east wall: what flies, and what it leaves.
+      p.simulate({ weapon: 'flint_javelin' as never }, 0.6);
+      p.teleport(10.5, 8.5);
+      p.face(0, 0.05);
+      const pk0 = p.state()!.pickups.length;
+      p.simulate({ fire: true }, 1.2);
+      p.simulate({ fire: false }, 1 / 60);
+      const pics = new Set<string>();
+      for (let i = 0; i < 60; i++) for (const f of p.simulate({}, 1 / 30).shotsFlying) if (f.picture) pics.add(f.picture);
+      res.thrown = { pics: [...pics], left: p.state()!.pickups.slice(pk0).map((k) => k.type) };
+      return res;
+    });
+    await game.evaluate(() => {
+      window.sfm.play.teleport(19.5, 8.5);
+      window.sfm.play.face(0, -0.1);
+      window.sfm.play.simulate({}, 0);
+    });
+    await game.screenshot({ path: `${SHOTS}/export-offline-javelin.png` });
+    console.log('M7', JSON.stringify({ sizes, r, net, errors }));
+    await ctx.close();
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
 });

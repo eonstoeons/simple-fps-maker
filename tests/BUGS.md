@@ -45,7 +45,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | WPN-14 | HIGH | regression from the WPN-6 fix: plasma, arrows and bolts hit enemies upstairs through a 1-step floor (combat critic) | critic approved | gauntlet-combat.spec.ts |
 | WPN-15 | MEDIUM | switching weapons skips the wait: shotgun, switch away and back, the next shot comes after 0.37 s instead of 0.95 s (old) | critic approved | gauntlet-combat.spec.ts |
 | WPN-16 | LOW | single-round weapons fire slower than their set rate because the reload is added after the shot wait (rocket 0.5/s, crossbow 0.375/s vs 1) (old) | fixed again, awaiting a fresh critic | gauntlet-combat.spec.ts |
-| WPN-17 | LOW | spare-ammo list now shows thrown-weapon ammo kinds (darts, rocks…) the player has no weapon for; gameplay.spec "ammunition runs out" fails | open | gameplay.spec.ts |
+| WPN-17 | LOW | spare-ammo list now shows thrown-weapon ammo kinds (darts, rocks…) the player has no weapon for; gameplay.spec "ammunition runs out" fails | fixed, awaiting critic | gameplay.spec.ts |
 
 ### WLD: movement, lifts, doors, water, map flow
 
@@ -78,7 +78,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 |---|---|---|---|---|
 | SAV-1 | CRITICAL | an edit made while a save is being written is thrown away and marked saved | critic approved | saving-safety.test.ts, gauntlet-saving.spec.ts |
 | SAV-2 | CRITICAL | unsaved changes outside the maps (name, settings, story, art, episodes) are never offered after a crash | critic approved | saving-safety.test.ts |
-| SAV-3 | CRITICAL | a failed async AI batch wipes the owner's own edits made during it | fixed again (round 5: Recover joins owner steps), awaiting a fresh critic | gauntlet-saving.spec.ts |
+| SAV-3 | CRITICAL | a failed async AI batch wipes the owner's own edits made during it | REJECTED by critic 5: 5 data-loss paths (recovered room wiped when retried request fails; owner room overlapping a failed request loses walls; undo after Recover cuts a hole; failed request room stays after replace; request lands in another project). Cause: content-compare takeOut + batches continuing into the next project | gauntlet-saving.spec.ts |
 | SAV-4 | CRITICAL | two tabs on one project: the last save silently wins and deletes the other's recovery copy and art | critic approved (critic 4) | saving-safety.test.ts |
 | SAV-5 | CRITICAL | `sfm.newProject`/`openProject`/`importBackup` throw away unsaved changes | critic approved | gauntlet-saving.spec.ts |
 | SAV-6 | CRITICAL | bringing in a map loses its dialogues, silently | critic approved | saving-safety.test.ts |
@@ -107,9 +107,10 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | SAV-29 | LOW | the studio's sheet-PNG path refuses a too-big picture with "could not be read. Use a PNG" (wrong reason) | critic approved | needs a test |
 | SAV-30 | LOW | AI_GUIDE.md "What to expect" doesn't say the owner can keep working during a request, or that Ctrl+Z ends a waiting one | critic approved | docs |
 | SAV-31 | CRITICAL | "Copy from another project" (and likely Import parts) closes whatever window is open when it finishes: an unsaved pixel-art drawing opened meanwhile is lost (CopyAssetsDialog.tsx:47 closeDialog after await) | critic approved (critic 4) | critic3-ss |
-| SAV-32 | MEDIUM | false "saved in another tab or window" with ONE tab: sfm.save/Ctrl+S while the new signing key's save waits (Android export) is refused and offers "Open the other copy (drop mine)" (saveNow reads storedAt before keepSigningKey writes) | fixed, awaiting critic | critic4-ss-heldout 2 |
-| SAV-33 | LOW | an old-style (OS/2, 12-byte header) BMP that is too big is refused with a wrong size ("532481 × 1572865") | fixed, awaiting critic | critic4-ss-probe-sav20 |
-| SAV-34 | LOW | a slow picture Import that finishes after New texture is opened is dropped silently (both windows share React key 'new') | fixed, awaiting critic | critic4-ss probe |
+| SAV-32 | MEDIUM | false "saved in another tab or window" with ONE tab: sfm.save/Ctrl+S while the new signing key's save waits (Android export) is refused and offers "Open the other copy (drop mine)" (saveNow reads storedAt before keepSigningKey writes) | critic approved (critic 5) | critic4-ss-heldout 2 |
+| SAV-33 | LOW | an old-style (OS/2, 12-byte header) BMP that is too big is refused with a wrong size ("532481 × 1572865") | critic approved (critic 5) | critic4-ss-probe-sav20 |
+| SAV-34 | LOW | a slow picture Import that finishes after New texture is opened is dropped silently (both windows share React key 'new') | REJECTED by critic 5: slow Import still silently replaces a Story document being typed (text lost), the sprite sheet window (name lost) and Adjust texture | critic4-ss probe |
+| SAV-35 | LOW | after an Android export's key write and a save both finish, the project stays marked unsaved (keepSigningKey swap() doesn't replace the project object) | open | critic5-ss-heldout 8 |
 
 ### MP: multiplayer
 
@@ -297,9 +298,10 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | SH-23 | MEDIUM | one A on the score screen also skips the first slide of the next map's intro (each map's new Gamepads doesn't know A is held) | critic approved | critic2-shell-heldout.spec.ts 2 |
 | SH-24 | MEDIUM | Back/Esc on a story screen that can't be skipped opens the pause menu hidden behind it; the game is paused when the story ends | critic approved | critic2-shell probe2 |
 | SH-25 | LOW | in a skippable cutscene, one A skips the whole cutscene including its conversation; keyboard Enter goes one line | critic approved | needs a test |
-| SH-26 | MEDIUM | Esc or Android Back on a conversation that can't be skipped opens the pause menu under the dialogue box; on a phone the menu's buttons are covered and answers can be tapped while paused (controller Start is ignored there) | fixed again (one pause gate; buttons hidden while a holding conversation shows), awaiting a fresh critic | critic3-ss shots/b1-Back-at-window.png |
+| SH-26 | MEDIUM | Esc or Android Back on a conversation that can't be skipped opens the pause menu under the dialogue box; on a phone the menu's buttons are covered and answers can be tapped while paused (controller Start is ignored there) | critic approved (critic 5) | critic3-ss shots/b1-Back-at-window.png |
 | SH-27 | LOW | key repeat runs through story screens that can't be skipped (SequencePlayer ignores e.repeat): holding Enter from the score screen skips the next map's intro | critic approved (critic 4) | critic3-ss B3 |
 | SH-28 | LOW | while paused, an over-the-action conversation box (one that does not stop the game) shows above the pause menu (menu z-index 3, box 5) | critic approved (critic 4) | shell builder |
+| SH-29 | LOW | the map stays open (dimmed) behind a conversation that holds the game; M/Tab can't close it until answered | open | critic5-ss probe S2 |
 
 (Shell hunter's SH-4, SH-7, SH-9 and SH-11 are STY-6, STY-13, SAV-7 and STY-12.)
 
@@ -405,16 +407,16 @@ Found by the story audit (docs/qa/STORY_AUDIT.md). Each test fails now, for the 
 
 | id | sev | bug | status | test |
 |---|---|---|---|---|
-| STY-30 | HIGH | the editor's Play button plays "every map in order": at the end of episode 1's last map, "Next" goes to the next map in the project list (even one in no episode), with no episode ending, intro or card | open | hunt-story-transitions.spec.ts STY-30 |
-| STY-31 | HIGH | a dialogue choice cannot send the player to another episode or map: "goes to" offers only lines and the end, and no action loads an episode (so branching to episode 2 or 3 is impossible) | open | hunt-story-transitions.spec.ts STY-31 |
-| STY-32 | HIGH | a camera step added in the cutscene editor is placed at 0.5, 0.5, outside the map, so the cutscene shows empty sky ("cutscenes don't display") | open | hunt-story-editor.spec.ts STY-32 |
-| STY-33 | HIGH | saving or exporting silently deletes a dialogue line's "play a cutscene" and a cutscene step that starts another cutscene; the API accepts both and the Playtest plays them, the export does not | open | hunt-story-export.spec.ts STY-33, hunt-story-audit.test.ts STY-33 |
+| STY-30 | HIGH | the editor's Play button plays "every map in order": at the end of episode 1's last map, "Next" goes to the next map in the project list (even one in no episode), with no episode ending, intro or card | fixed, awaiting critic | hunt-story-transitions.spec.ts STY-30, story-goto.spec.ts, story-goto.test.ts |
+| STY-31 | HIGH | a dialogue choice cannot send the player to another episode or map: "goes to" offers only lines and the end, and no action loads an episode (so branching to episode 2 or 3 is impossible) | fixed, awaiting critic | hunt-story-transitions.spec.ts STY-31, story-goto.spec.ts, story-goto.test.ts |
+| STY-32 | HIGH | a camera step added in the cutscene editor is placed at 0.5, 0.5, outside the map, so the cutscene shows empty sky ("cutscenes don't display") | fixed, awaiting critic | hunt-story-editor.spec.ts STY-32 |
+| STY-33 | HIGH | saving or exporting silently deletes a dialogue line's "play a cutscene" and a cutscene step that starts another cutscene; the API accepts both and the Playtest plays them, the export does not | fixed, awaiting critic | hunt-story-export.spec.ts STY-33, hunt-story-audit.test.ts STY-33, story-goto.test.ts |
 | STY-34 | CRITICAL | story flags from episode 1 are carried into episode 2 whatever the carry rules say; an episode 2 event that waits for a flag of the same name never runs (softlock when it opens the way on); it does run when the episode is picked from the episode select | open | hunt-story-transitions.spec.ts STY-34 |
 | STY-35 | HIGH | "Copy episode" keeps the same maps, so the copy and the original share every event, cutscene and objective: story added to the copy appears in the original | open | hunt-story-editor.spec.ts STY-35 |
-| STY-36 | MEDIUM | the export plays "every map" by default even when the project has a campaign, with no warning: no episode select, cards, intros or endings in the exported game | open | hunt-story-editor.spec.ts STY-36 |
-| STY-37 | MEDIUM | Continue loses the journal: documents read before quitting are gone (the save keeps no journal) | open | hunt-story-export.spec.ts STY-37 |
-| STY-38 | MEDIUM | nothing warns when one map is in two episodes of a campaign (the first new episode takes every map); the map is played twice and its story is shared | open | hunt-story-audit.test.ts STY-38 |
-| STY-39 | MEDIUM | nothing warns about a cutscene that no event, cutscene or dialogue starts; it is saved but never plays | open | hunt-story-audit.test.ts STY-39 |
+| STY-36 | MEDIUM | the export plays "every map" by default even when the project has a campaign, with no warning: no episode select, cards, intros or endings in the exported game | fixed, awaiting critic | hunt-story-editor.spec.ts STY-36, story-goto.test.ts |
+| STY-37 | MEDIUM | Continue loses the journal: documents read before quitting are gone (the save keeps no journal) | fixed, awaiting critic | hunt-story-export.spec.ts STY-37, story-goto.spec.ts (export Continue) |
+| STY-38 | MEDIUM | nothing warns when one map is in two episodes of a campaign (the first new episode takes every map); the map is played twice and its story is shared | fixed, awaiting critic | hunt-story-audit.test.ts STY-38, story-goto.test.ts |
+| STY-39 | MEDIUM | nothing warns about a cutscene that no event, cutscene or dialogue starts; it is saved but never plays | fixed, awaiting critic | hunt-story-audit.test.ts STY-39 |
 | STY-40 | MEDIUM | the on-screen Skip button at a cutscene question relocks the mouse (relock() in Session.tsx ~1457), so clicking an answer does nothing; keys still work | open | critic4-es-heldout "STY-25, by mouse" |
 | STY-41 | LOW | the map check ignores keys given by story "give" actions (dialogue gives a key → still warns locked-no-key and exit-unreachable) | open | critic4-es probe |
 | STY-42 | LOW | at 640x360 with large text, the over-the-action question box covers the cutscene Skip button | open | c3copy-phone-caption-question.png |

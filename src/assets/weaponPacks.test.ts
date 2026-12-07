@@ -73,7 +73,7 @@ describe('the weapon packs', () => {
     for (const k of ['firearm', 'shotgun', 'launcher', 'energy', 'magic', 'melee', 'bow', 'thrown'] as const) expect(kinds, k).toContain(k);
     expect(getPackWeapon('compact_pistol')?.kind).toBe('firearm');
     expect(getPackWeapon('tactical_shotgun')?.kind).toBe('shotgun');
-    expect(getPackWeapon('survival_knife')).toMatchObject({ kind: 'melee', profile: 'knife', hits: { light: 'light2', heavy: 'heavy3' } });
+    expect(getPackWeapon('survival_knife')).toMatchObject({ kind: 'melee', profile: 'knife', hits: { light: ['light2'], heavy: ['heavy3'] } });
     expect(getPackWeapon('throwing_star')).toMatchObject({ kind: 'thrown', ammo: 'stars' });
     expect(getPackWeapon('throwing_star')!.projectile!.flying).toHaveLength(2);
     expect(getPackWeapon('militarybow')?.kind).toBe('bow');

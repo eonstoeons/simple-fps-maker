@@ -46,6 +46,7 @@ import {
   type AssetCheck,
   type Cutscene,
   type DocKind,
+  type EventAction,
   type SignStyle,
   type GameEvent,
   type Slide,
@@ -278,6 +279,7 @@ const ACTION_KINDS = [
   'dialogue',
   'flag',
   'end',
+  'goto',
 ] as const;
 const STEP_KINDS = [...ACTION_KINDS, 'camera', 'wait', 'fade', 'text', 'walk'] as const;
 const TRIGGER_KINDS = ['start', 'enter', 'use', 'door', 'kill', 'all_killed', 'pickup', 'read', 'artifact', 'time', 'finish', 'flag'] as const;
@@ -1887,7 +1889,7 @@ const api = {
       voiced?: boolean;
       when?: Condition | null;
       set?: FlagSet[] | Record<string, boolean>;
-      actions?: DialogueLine['actions'];
+      actions?: ActionInput[];
       next?: 'next' | 'end' | string;
       after?: string;
     } = {},
@@ -1948,13 +1950,14 @@ const api = {
   },
   /**
    * A choice the player can pick after a line; returns its id. `goto`: the line it leads to
-   * (absent or null: the dialogue ends). `when` and `set` as in addLine.
+   * (absent or null: the dialogue ends). `when` and `set` as in addLine. `actions`: event actions
+   * done when it is picked, e.g. [{ do: 'goto', episode: docks }] to go on to another episode.
    */
   addChoice(
     dialogueId: string,
     lineId: string,
     text: string,
-    opts: { goto?: string | null; when?: Condition | null; set?: FlagSet[] | Record<string, boolean> } = {},
+    opts: { goto?: string | null; when?: Condition | null; set?: FlagSet[] | Record<string, boolean>; actions?: ActionInput[] } = {},
   ): string {
     const d = needDialogue(dialogueId);
     const line = d.lines.find((l) => l.id === lineId);
@@ -1962,7 +1965,9 @@ const api = {
     if (line.choices.length >= 6) bad('A line can have at most 6 choices.');
     if (opts.goto && !d.lines.some((l) => l.id === opts.goto))
       bad(`"${opts.goto}" is not a line of "${d.name}". Add the line it leads to first, then the choice.`);
-    const c = newChoice(String(text), { goto: opts.goto ?? null, when: conditionOf(opts.when), set: flagSets(opts.set) });
+    onlyKeys(opts as Record<string, unknown>, ['goto', 'when', 'set', 'actions'], 'addChoice: opts');
+    const actions = opts.actions ? checkActions<EventAction>(opts.actions, 'addChoice: opts.actions', ACTION_KINDS) : [];
+    const c = newChoice(String(text), { goto: opts.goto ?? null, when: conditionOf(opts.when), set: flagSets(opts.set), actions });
     const kept = keptLine('addChoice', d, { ...line, choices: [...line.choices, c] });
     editDialogue(d.id, 'New choice', (x) => ({ ...x, lines: x.lines.map((l) => (l.id === lineId ? kept : l)) }));
     return c.id;
@@ -2039,7 +2044,7 @@ const api = {
       return d.id;
     },
     /** An event on the current map: when `trigger` happens, `actions` run. */
-    addEvent(name: string, trigger: GameEvent['trigger'] | TriggerSpec, actions: GameEvent['actions'], once = true): string {
+    addEvent(name: string, trigger: GameEvent['trigger'] | TriggerSpec, actions: ActionInput[], once = true): string {
       const t = isObject(trigger) && 'kind' in trigger ? checkTrigger(trigger as GameEvent['trigger']) : triggerOf(trigger as TriggerSpec);
       const list = checkActions<GameEvent['actions'][number]>(actions, 'story.addEvent: actions', ACTION_KINDS);
       const e = keptStory('story.addEvent', 'events', { ...newEvent(name, t.kind), trigger: t, actions: list, once });
@@ -2047,7 +2052,7 @@ const api = {
       return e.id;
     },
     /** A cutscene on the current map. */
-    addCutscene(name: string, steps: Cutscene['steps'], skippable = true): string {
+    addCutscene(name: string, steps: (Exclude<Step, { do: 'goto' }> | GotoInput)[], skippable = true): string {
       const list = checkActions<Cutscene['steps'][number]>(steps, 'story.addCutscene: steps', STEP_KINDS);
       const c = keptStory('story.addCutscene', 'cutscenes', { ...newCutscene(name), steps: list, skippable });
       store.editLevelStory('New cutscene', (s) => ({ ...s, cutscenes: [...s.cutscenes, c] }));
@@ -2155,6 +2160,24 @@ const api = {
       store.editCampaigns('New campaign', (list) => [...list, c]);
       return c.id;
     },
+    /**
+     * What a dialogue choice does when it is picked (its actions, replaced): event actions, e.g.
+     * [{ do: 'goto', episode: docks }] to leave for another episode, or [] for none.
+     */
+    setChoiceActions(dialogueId: string, choiceId: string, actions: ActionInput[]): void {
+      const d = needDialogue(dialogueId);
+      const line = d.lines.find((l) => l.choices.some((c) => c.id === choiceId));
+      if (!line)
+        bad(
+          `story.setChoiceActions: "${choiceId}" is not a choice of "${d.name}".${didYouMean(
+            String(choiceId),
+            d.lines.flatMap((l) => l.choices.map((c) => c.id)),
+          )} Use the id sfm.addChoice returned.`,
+        );
+      const list = checkActions<EventAction>(actions, 'story.setChoiceActions: actions', ACTION_KINDS);
+      const kept = keptLine('story.setChoiceActions', d, { ...line, choices: line.choices.map((c) => (c.id === choiceId ? { ...c, actions: list } : c)) });
+      editDialogue(d.id, 'Change what a choice does', (x) => ({ ...x, lines: x.lines.map((l) => (l.id === line.id ? kept : l)) }));
+    },
   },
   /** The game's own screens (title, story, episode cards) while playing from the title screen. */
   shell: {
@@ -2180,10 +2203,13 @@ const api = {
   },
   /** The playtest: start it, drive it and read it. */
   play: {
-    /** Start playing the current map. Resolves once the game is running (false if it cannot start). */
+    /**
+     * Start playing the current map, as the Play button does (at its exit the game goes on through the campaign or
+     * episode the map is in, else every map in order). Resolves once the game is running (false if it cannot start).
+     */
     async start(timeoutMs = 10_000): Promise<boolean> {
       needLevel();
-      if (!store.getState().play && !startPlaying(parseTarget('maps'), false)) return false;
+      if (!store.getState().play && !startPlaying(undefined, false)) return false;
       const until = Date.now() + timeoutMs;
       while (Date.now() < until) {
         const g = getActiveGame();
@@ -2744,6 +2770,11 @@ function currentFloorId(): string {
 
 type Step = Cutscene['steps'][number];
 
+/** A "go to" action as calls take it: an episode and/or a map (level), and a story sequence in between, each may be left out. */
+type GotoInput = { do: 'goto'; episode?: string | null; level?: string | null; transition?: string | null };
+/** An event action as calls take it. */
+type ActionInput = Exclude<EventAction, { do: 'goto' }> | GotoInput;
+
 /** The fields each event action and cutscene step has besides `do` (EventAction and CutsceneStep in src/project/story.ts). */
 const STEP_FIELDS: { [K in Step['do']]: readonly Exclude<keyof Extract<Step, { do: K }>, 'do'>[] } = {
   sequence: ['id'],
@@ -2774,7 +2805,10 @@ function checkActions<T extends { do: string }>(list: unknown, what: string, kin
   return list.map((a, i) => {
     if (!isObject(a)) bad(`${what}[${i}] must be an object like { do: 'message', text: 'Hello' }, not ${shown(a)}.`);
     if (typeof a.do !== 'string' || !kinds.includes(a.do)) bad(`${what}[${i}].do must be one of ${quoteList(kinds)}, not ${shown(a.do)}.`);
+    if (a.do === 'goto' && 'map' in a)
+      bad(`${what}[${i}] ({ do: 'goto' }) has no "map". Did you mean "level"? A map is given by its id as level, e.g. { do: 'goto', level: mapId }.`);
     onlyKeys(a, ['do', ...(STEP_FIELDS[a.do as Step['do']] ?? [])], `${what}[${i}] ({ do: '${a.do}' })`);
+    if (a.do === 'goto') return gotoAction(a, `${what}[${i}]`) as unknown as T;
     // A step that starts something which is not there would be dropped when the project is loaded again.
     const story = needProject().story;
     const starts: Partial<Record<string, { id: string }[]>> = {
@@ -2793,6 +2827,39 @@ function checkActions<T extends { do: string }>(list: unknown, what: string, kin
     const needsFloor = a.do === 'door' || a.do === 'camera';
     return (needsFloor && a.floor === undefined ? { ...a, floor: currentFloorId() } : a) as unknown as T;
   });
+}
+
+/**
+ * A "go to" action as the game keeps it: an episode (its first map) and/or a map of this project, and a story sequence
+ * shown in between (each may be left out, but not both the episode and the map).
+ */
+function gotoAction(a: Record<string, unknown>, what: string): Extract<EventAction, { do: 'goto' }> {
+  const p = needProject();
+  const given = (v: unknown) => (v === undefined || v === null ? null : v);
+  const [episode, level, transition] = [given(a.episode), given(a.level), given(a.transition)];
+  if (episode === null && level === null)
+    bad(`${what} ({ do: 'goto' }) needs where to go: episode (an episode id: its first map) or level (a map id), e.g. { do: 'goto', episode: docks }.`);
+  /** An id of `list`; a name instead of an id is pointed out. */
+  const idOf = (v: unknown, list: readonly { id: string; name: string }[], field: string, kind: string, make: string): string => {
+    if (typeof v === 'string' && list.some((x) => x.id === v)) return v;
+    const byName = typeof v === 'string' ? list.find((x) => x.name.toLowerCase() === v.trim().toLowerCase()) : undefined;
+    const ids = list.map((x) => x.id);
+    const hint = byName ? ` That is the name of one: use its id "${byName.id}".` : didYouMean(String(v), ids);
+    bad(`${what}.${field} ${shown(v)} is not ${kind} of this project.${hint} ${make}`);
+  };
+  const epId = episode === null ? null : idOf(episode, p.episodes, 'episode', 'an episode', 'sfm.story.addEpisode makes one and returns its id.');
+  const ep = p.episodes.find((e) => e.id === epId) ?? null;
+  const map = level === null ? null : idOf(level, p.levels, 'level', 'a map', `Maps: ${p.levels.map((l) => `"${l.id}"`).join(', ')}.`);
+  if (ep && map && !ep.levels.includes(map))
+    bad(
+      `${what}.level "${map}" is not in the episode "${ep.name}" (its maps: ${ep.levels.map((id) => `"${id}"`).join(', ') || 'none'}). Leave level out to start at the episode's first map.`,
+    );
+  if (ep && !ep.levels.length) bad(`${what}.episode: "${ep.name}" has no maps yet, so there is nothing to go to. Add maps to it first.`);
+  const seq =
+    transition === null
+      ? null
+      : idOf(transition, p.story.sequences, 'transition', 'a story sequence', 'sfm.story.addSequence makes one; leave transition out for none.');
+  return { do: 'goto', episode: ep?.id ?? null, level: map, transition: seq };
 }
 
 /** An object of this map (on any floor), by id: a trigger or step naming one that is not there could never happen. */
@@ -3128,6 +3195,8 @@ const listening = new Set<string[]>();
 let unhush: (() => void) | null = null;
 /** Changes the editor refused while calls ran, because the owner was drawing with the mouse (a stroke). */
 let refusedWhileDrawing = 0;
+/** Changes the editor refused while calls ran, because a batch whose project was replaced still runs (store.replacedBatch). */
+let refusedReplaced = 0;
 
 /**
  * Keep the editor's hints out of sight while `heard` listens, and count changes refused because
@@ -3147,8 +3216,10 @@ function hush(heard: string[]): () => void {
     store.edit = (...a: Parameters<typeof store.edit>) => {
       // Only a change that did not happen counts (a paint stroke refuses every other change).
       const drawing = store.inStroke;
+      const replaced = store.replacedBatch !== null;
       const done = prevEdit.apply(store, a);
       if (drawing && !done) refusedWhileDrawing++;
+      else if (replaced && !done) refusedReplaced++;
       return done;
     };
     unhush = () => {
@@ -3213,11 +3284,36 @@ function noted(name: string, e: unknown): unknown {
  * here (false, null or the reason), or throws when it has no such answer.
  */
 function whileDrawing(name: string): unknown {
-  const e = {
+  return refuse(name, {
     code: 'busy',
     message: `The owner is drawing on the map with the mouse right now (painting, or dragging out a room, a corridor, a selection or an object; or using the map's right-click menu, or a slider or number in Properties), so sfm.${name} changed nothing.`,
     hint: 'Call it again once they are done (the mouse button let go, the menu closed).',
-  };
+  });
+}
+
+/** The owner is asked whether to recover unsaved changes: the version open now may be replaced by them, so nothing changes it meanwhile. */
+function whileAsked(name: string): unknown {
+  return refuse(name, {
+    code: 'busy',
+    message: `The owner is being asked whether to recover unsaved changes of this project, so sfm.${name} changed nothing: the version open now may be replaced by them.`,
+    hint: 'Call it again once they have answered: then the project open is the one to change.',
+  });
+}
+
+/**
+ * A batch was still running when the project it began on was replaced (store.dropBatch): it is
+ * bound to that project, so no change goes into the one open now until its function ends.
+ */
+function whenReplaced(name: string, label: string | null): unknown {
+  return refuse(name, {
+    code: 'project_changed',
+    message: `The batch "${label ?? '…'}" was still running when the project it began on was replaced (opened again, another copy of it, recovered changes, or another project), so sfm.${name} changed nothing: nothing of that batch goes into the project open now.`,
+    hint: "Changes are refused until that batch's function ends (returns or throws). Then look at the project open now (sfm.getProject()) and start a new sfm.batch on it.",
+  });
+}
+
+/** A call that did not happen: it answers as it does when it cannot work here (false, null or the reason), or throws when it has no such answer. */
+function refuse(name: string, e: { code: string; message: string; hint: string }): unknown {
   setError(e);
   const fails = HELP[name]?.fails;
   if (fails === 'false') return false;
@@ -3234,7 +3330,7 @@ const gameSeconds = (v: unknown, call: string) => num(v, `${call}: seconds`, [0,
  * Start the playtest (store.startPlay). When the map is not ready the owner is shown why; a call
  * gets the same reasons in lastError() instead, and no notice is left open in front of the owner.
  */
-function startPlaying(target: PlayTarget, fromTitle: boolean): boolean {
+function startPlaying(target: PlayTarget | undefined, fromTitle: boolean): boolean {
   const before = store.getState().dialog;
   if (store.startPlay(target, fromTitle)) return true;
   const d = store.getState().dialog;
@@ -3326,9 +3422,15 @@ function guarded(name: string, fn: (...args: unknown[]) => unknown) {
     // The owner is drawing with the mouse: a call that would change the project, map, floor,
     // selection or view does nothing and says so (one guard for them all; only reading goes on).
     if (changes && store.inStroke) return waits ? Promise.resolve().then(() => whileDrawing(name)) : whileDrawing(name);
+    // The owner is asked whether to recover unsaved changes: nothing changes the version that may be replaced.
+    if (changes && name !== 'batch' && store.getState().dialog?.kind === 'recover')
+      return waits ? Promise.resolve().then(() => whileAsked(name)) : whileAsked(name);
     const heard: string[] = [];
     const refused = refusedWhileDrawing;
-    const busy = () => edits && refusedWhileDrawing > refused;
+    const replaced = refusedReplaced;
+    const label = store.replacedBatch;
+    const busy = () => edits && (refusedWhileDrawing > refused || refusedReplaced > replaced);
+    const no = () => (refusedReplaced > replaced ? whenReplaced(name, label ?? store.replacedBatch) : whileDrawing(name));
     let out: unknown;
     try {
       checkArgs(name, args);
@@ -3340,18 +3442,18 @@ function guarded(name: string, fn: (...args: unknown[]) => unknown) {
       const whole = name !== 'batch';
       out = store.asScript(() => quietly(heard, () => fn(...args), whole), false);
     } catch (e) {
-      if (busy()) return whileDrawing(name);
+      if (busy()) return no();
       throw noted(name, e);
     }
     if (out instanceof Promise)
       return out.then(
-        (v) => (busy() ? whileDrawing(name) : settle(name, v, heard)),
+        (v) => (busy() ? no() : settle(name, v, heard)),
         (e) => {
-          if (busy()) return whileDrawing(name);
+          if (busy()) return no();
           throw noted(name, e);
         },
       );
-    return busy() ? whileDrawing(name) : settle(name, out, heard);
+    return busy() ? no() : settle(name, out, heard);
   };
   Object.defineProperty(call, 'name', { value: name.split('.').pop() });
   return call;
@@ -3403,15 +3505,17 @@ function batch<R>(label: string, fn: (sfm: Automation) => R, given = false): R {
     // The outermost batch keeps the record, once it and every batch inside it have ended.
     if (root.open.length || root.recorded || !root.finished) return;
     root.recorded = true;
-    const fine = root.closed ? !root.error : !!root.ok;
+    // Its project replaced while it ran (store.dropBatch): it did not finish, whatever its function returned.
+    const gone = root.gone ? 'The project it began on was replaced while it ran: nothing it did after that went into the project open now.' : null;
+    const fine = !gone && (root.closed ? !root.error : !!root.ok);
     const rec = fine && before ? describeChanges(root.label, before, store.getState().project) : describeChanges(root.label, null, null);
-    if (!fine) Object.assign(rec, { ok: false, error: root.error ?? 'It did not finish.' });
+    if (!fine) Object.assign(rec, { ok: false, error: gone ?? root.error ?? 'It did not finish.' });
     else if (before) {
       // Say in the Activity list what the script changed, with a Show button; one note on screen too.
       const { text, area } = plainChanges(rec);
       store.announce('info', `${root.label}: ${text}. Ctrl+Z undoes all of it.`, area ?? undefined);
     }
-    if (root.closed && !fine)
+    if (root.closed && !fine && !gone)
       store.announce('warning', `"${root.label}" stopped with an error after it was ended early. What it changed is kept: Ctrl+Z undoes it.`);
     batches.push(rec);
     if (batches.length > 10) batches.shift();

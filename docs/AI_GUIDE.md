@@ -127,6 +127,16 @@ Backup), and make a Backup again when you are done.
   `notes` (what it could not do, in plain words) and `problems` (the map checker).
   Example: [tools/examples/build-level.js](../tools/examples/build-level.js).
   `sfm.addRoomPreset(x, y, w, h, 'lab')` adds one furnished room.
+- Two texture ids are not pictures: `'sky'` (open to the sky) goes only on a
+  ceiling, and `'open'` (a hole to the floor below) only in a floor. A call that
+  puts either anywhere else throws. So does a name or text longer than the game
+  keeps (the error gives the limit), rather than being cut when the project is
+  opened again.
+- Map size: 8 to 512 cells a side (`plan.width` and `plan.height` in buildLevel).
+  What a map costs follows what is built on it, not its size: a big map that is
+  mostly open ground is cheap. A whole 512 × 512 floor packed with furnished rooms
+  takes about a second to save and open; several such floors take much longer.
+  A 512 × 512 map can have up to 4 floors.
 - Music needs no files: `sfm.setMapMusic('hospital-ward')` uses a built-in tune
   (`sfm.musicLibrary()` lists them), and `sfm.makeMusic({ genre, mood, energy })`
   makes a new one. In the game it follows the action by itself.
@@ -136,6 +146,14 @@ Backup), and make a Backup again when you are done.
   in plain words what you did.
 - Notes, diaries and computer messages: `sfm.story.addDocument(name, { text })`.
   Left without text it starts as one empty page, as in the editor.
+- Branching stories across episodes: an action `{ do: 'goto', episode }` (or
+  `level: mapId`, with an optional `transition` story sequence) leaves the map for
+  that episode or map, with the episode ending and the next intro in between. Use
+  it in events, cutscene steps, dialogue lines and choices:
+  `sfm.addChoice(d, line, 'Go to the docks', { actions: [{ do: 'goto', episode: docks }] })`
+  or `sfm.story.setChoiceActions(d, choice, [...])`. Try it with the Play button
+  (`sfm.play.start()`), which follows the map's campaign, and from the title screen
+  with `sfm.play.startGame('campaign:' + id)`.
 - More weapons: `sfm.weapons('revolver')` or `sfm.weapons({ group: 'Swords' })` lists
   the weapon library (firearms, bows, melee, thrown, energy and magic weapons).
   Put one on the map with `sfm.placeThing(x, y, 'weapon_' + id)`, start the game

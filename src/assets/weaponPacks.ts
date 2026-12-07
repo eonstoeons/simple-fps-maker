@@ -77,8 +77,8 @@ export interface PackWeapon {
   anim?: PackAnim;
   /** Melee weapons with a profile: their animations (light, heavy, block, inspect). */
   anims?: Record<string, PackAnim>;
-  /** Melee weapons with a profile: the picture each attack lands on (light, heavy). */
-  hits?: { light?: string; heavy?: string };
+  /** Melee weapons with a profile: the pictures each attack lands on (light, heavy; two for a dual weapon's two hands). */
+  hits?: { light?: string[]; heavy?: string[] };
   /** Melee weapons: how they swing ("knife", "sword"…). */
   profile?: string;
   /** The 64 × 64 pickup picture. */
@@ -273,12 +273,15 @@ export function parseWeaponPack(
       for (const k of ['light', 'heavy'] as const) {
         const h = raw.hits[k];
         if (h === undefined) continue;
-        // Weapons with one attack use the same swing for both: the hit picture must be one of its own.
-        if (typeof h !== 'string' || !frames[h]) {
-          frameProblem = `its hits.${k} "${String(h)}" is not one of its pictures`;
+        // One picture, or a list (a dual weapon strikes with each hand). Weapons with one attack use the same swing for
+        // both: the hit pictures must be its own.
+        const list = typeof h === 'string' ? [h] : Array.isArray(h) ? h : [];
+        const wrong = list.find((n) => typeof n !== 'string' || !frames[n]);
+        if (!list.length || wrong !== undefined) {
+          frameProblem = `its hits.${k} "${String(wrong ?? h)}" is not one of its pictures`;
           break;
         }
-        hits[k] = h;
+        hits[k] = list as string[];
       }
       if (frameProblem) {
         bad(frameProblem);

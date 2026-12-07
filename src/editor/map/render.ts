@@ -281,7 +281,11 @@ export function drawMap(ctx: CanvasRenderingContext2D, p: DrawParams): void {
 
   // 7. Things, and the lines from switches to the doors they work.
   drawLinks(ctx, p);
-  for (const t of level.things) drawThing(ctx, p, t, p.selection.things.includes(t.id));
+  // Only the things on screen: a big map can have thousands. (A picture is at least 10 pixels, so it can
+  // stick out of its cell into the next ones when zoomed out.)
+  const m = 1 + Math.ceil(12 / z);
+  for (const t of level.things)
+    if (t.x >= x0 - m && t.x <= x1 + 1 + m && t.y >= y0 - m && t.y <= y1 + 1 + m) drawThing(ctx, p, t, p.selection.things.includes(t.id));
 
   // 8. Tool preview and hover.
   if (p.ghost) drawGhost(ctx, p, p.ghost);

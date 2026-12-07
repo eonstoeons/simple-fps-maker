@@ -46,7 +46,13 @@ export const MIN_HEIGHT = -64;
 export const MAX_HEIGHT = 128;
 
 export const MIN_MAP_SIZE = 8;
-export const MAX_MAP_SIZE = 256;
+/**
+ * The biggest map side, in cells. Measured (2026-12): a fully built 512 × 512 floor still saves and
+ * opens in about a second, plays smoothly and pans smoothly up close in the editor; at 768 a full floor
+ * takes 4 to 10 seconds to save and open and the game and editor slow down. What a map costs follows
+ * what is built on it, not its size: empty space is stored as runs and costs little.
+ */
+export const MAX_MAP_SIZE = 512;
 
 /** A map can stack up to this many floors (storeys). */
 export const MAX_FLOORS = 64;
@@ -54,7 +60,7 @@ export const MAX_FLOORS = 64;
 export const FLOOR_SPACING = 10;
 /**
  * Safeguard for memory and speed on phones: width × height × floors may not
- * exceed this. 64 floors fit at 128 × 128; a 256 × 256 map can have 16 floors.
+ * exceed this. 64 floors fit at 128 × 128; a 256 × 256 map can have 16 floors, a 512 × 512 map 4.
  */
 export const MAX_TOTAL_CELLS = 1 << 20;
 /** Floors can be placed between these heights (in height steps). */

@@ -1007,7 +1007,8 @@ export class Game {
   /** Shots left in the burst being fired (weapon library weapons that fire bursts). */
   private burstLeft = 0;
   /** A melee swing on its way (weapon library weapons): seconds until it lands. */
-  private swing: { left: number; def: WeaponDef } | null = null;
+  /** A melee swing on its way: seconds to its next strike, and the gaps between any after it (a dual weapon's other hand). */
+  private swing: { left: number; def: WeaponDef; more: number[] } | null = null;
   /** The last few weapon sound presets played for shots (for tests). */
   private shotSounds: string[] = [];
   /** Weapon library weapons whose pictures are loaded (or loading), and how many loads are under way. */
@@ -3414,8 +3415,8 @@ export class Game {
   }
 
   /** Keep the enemies' distance map up to date with where the player is. */
-  private updateNav(dt: number): void {
-    if (!this.enemies.length) return;
+  private updateNav(dt: number, always = false): void {
+    if (!this.enemies.length && !always) return;
     this.navTimer -= dt;
     const spanOf = (p: PlayerState) => spanAt(this.space, Math.floor(p.x), Math.floor(p.y), p.z + 0.01);
     let src: number | number[];
@@ -4061,8 +4062,8 @@ export class Game {
     if (this.swing) {
       this.swing.left -= dt;
       if (this.swing.left <= 1e-9) {
-        const d = this.swing.def;
-        this.swing = null;
+        const { def: d, more } = this.swing;
+        this.swing = more.length ? { left: more[0], def: d, more: more.slice(1) } : null;
         if (d.id === this.weapon && !this.switchTo && !this.dead) this.strike(d);
       }
     }
@@ -4160,7 +4161,7 @@ export class Game {
     // A melee weapon's heavy attack (weapon library): the aim control (right mouse button).
     const hv = def.heavy;
     if (hv && c.aim && this.cooldown <= 1e-9 && !this.swing) {
-      this.fire({ ...def, frames: hv.frames, damage: hv.damage, rate: hv.rate, hitAt: hv.hitAt });
+      this.fire({ ...def, frames: hv.frames, damage: hv.damage, rate: hv.rate, hitAt: hv.hitAt, moreHits: hv.moreHits });
       return;
     }
     if (def.spinUp) {
@@ -4220,8 +4221,9 @@ export class Game {
     this.playShot(def.id);
     if (!isMelee(def.id) && !def.quiet) this.noise = true;
     // A pack melee weapon's swing lands on its hit picture, a moment later.
-    if (def.hitAt && isMelee(def.id)) {
-      this.swing = { left: def.hitAt, def };
+    if ((def.hitAt || def.moreHits) && isMelee(def.id)) {
+      const at = def.moreHits ?? [];
+      this.swing = { left: def.hitAt ?? 0, def, more: at.map((t, i) => t - (i ? at[i - 1] : (def.hitAt ?? 0))) };
       return;
     }
     const p = this.player;
@@ -8753,7 +8755,8 @@ export class Game {
 
   /** Is the player's span reachable for enemies (tests)? Works straight after the start: the map is made first if it is not yet. */
   navDistance(x: number, y: number, z: number): number {
-    this.updateNav(0);
+    // Made even on a map with no enemies (the game itself only keeps it up for them).
+    this.updateNav(0, true);
     const s = spanAt(this.space, Math.floor(x), Math.floor(y), z + 0.01);
     const d = s >= 0 ? this.nav.dist[s] : FAR;
     return d === FAR ? -1 : d;

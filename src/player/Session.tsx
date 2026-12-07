@@ -569,6 +569,12 @@ export function Session(props: SessionProps) {
           if (v?.holds) {
             // The player may click a choice: let go of the mouse (not taken for Esc, a pause).
             heldRef.current = true;
+            // Starting: the map, inventory or journal close, rather than stay behind the conversation (M can't close
+            // the map while the game waits for an answer).
+            if (!talkHeld) {
+              setMapOpen(false);
+              setPanel(null);
+            }
             talkHeld = true;
             if (document.pointerLockElement) document.exitPointerLock();
           } else if (talkHeld) {

@@ -373,6 +373,19 @@ describe('very tall creatures in low rooms (the map check)', () => {
     expect(check(8, 'enemy_zombie')).not.toContain('info enemy-too-tall:big');
   });
 
+  it('says how tall to one decimal, "a" or "an", and a boss by its name', () => {
+    const say = (type: Exclude<ThingType, 'player_start'>) => {
+      let level = createLevel('t', 16, 16);
+      level = editFloor(level, level.floors[0].id, (f) =>
+        placeThing(createRoom(f, { x: 1, y: 1, w: 12, h: 12 }, { ...tex, ceilingHeight: 8 }), type, { x: 6, y: 6 }, 0, 'big'),
+      );
+      return validateLevel(level, () => true).find((p) => p.id === 'enemy-too-tall:big')?.message ?? '';
+    };
+    expect(say('enemy_boss')).toBe('A Warlord is 13 steps tall, but its room is only 8 steps high.');
+    expect(say('enemy_fantasy_troll')).toMatch(/is 8\.4 steps tall, but its room is only 8 steps high/);
+    expect(say('enemy_elephant')).toMatch(/^An elephant is/);
+  });
+
   it('knows how tall every classic enemy is', () => {
     for (const [id, d] of Object.entries(ENEMY_DEFS)) expect(CLASSIC_HEIGHTS[`enemy_${id}`], id).toBe(d.height);
   });

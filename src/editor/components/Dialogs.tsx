@@ -433,10 +433,11 @@ function NewMapDialog() {
   const project = useEditor((s) => s.project);
   const [name, setName] = useState(`Map ${(project?.levels.length ?? 0) + 1}`);
   const [template, setTemplate] = useState<TemplateId>('starter-room');
+  const [size, setSize] = useState(0);
   const go = () => {
     if (!name.trim()) return;
     close();
-    store.addLevel(template, name);
+    store.addLevel(template, name, size || undefined);
   };
   return (
     <Modal
@@ -468,9 +469,21 @@ function NewMapDialog() {
       </label>
       <span className="field-label">Start from</span>
       <TemplatePicker value={template} onChange={setTemplate} />
+      <span className="field-label">Size</span>
+      <Segmented
+        value={size}
+        options={[0, ...MAP_SIZES].map((n) => ({ value: n, label: n ? `${n} × ${n}` : 'As the template', tip: n ? undefined : 'The size the template has' }))}
+        onChange={setSize}
+        testId="new-map-size"
+      />
+      <p className="muted">{BIG_MAP_NOTE}</p>
     </Modal>
   );
 }
+
+/** Sizes the New map dialog offers (the template's own size comes first). */
+const MAP_SIZES = [64, 128, 256, MAX_MAP_SIZE];
+const BIG_MAP_NOTE = `Maps can be ${MIN_MAP_SIZE} to ${MAX_MAP_SIZE} cells on each side. Big maps take longer to save, open and export, and a big map can have fewer floors.`;
 
 const ANCHORS = [0, 0.5, 1];
 
@@ -535,9 +548,7 @@ function ResizeDialog() {
       {cuts ? (
         <p className="warn-text">The new size cuts off part of what you have built. You can undo it afterwards.</p>
       ) : (
-        <p className="muted">
-          Maps can be {MIN_MAP_SIZE} to {MAX_MAP_SIZE} cells on each side.
-        </p>
+        <p className="muted">{BIG_MAP_NOTE}</p>
       )}
     </Modal>
   );

@@ -259,7 +259,7 @@ test('an event or cutscene made by a script is stored as reopening keeps it, or 
   expect(r.bright).toMatch(/actions\[0\]\.level must be from 0 to 100, not 250/);
   expect(r.name).toMatch(/name is 81 letters long; the game keeps up to 80/);
   expect(r.nothing).toMatch(/"seq_nope" is not a sequence/);
-  expect(r.far).toMatch(/steps\[0\]\.x must be from 0 to 256/);
+  expect(r.far).toMatch(/steps\[0\]\.x must be from 0 to 512/);
   expect(r.tune).toMatch(/asset cannot be "snd_nope"/);
   expect(r.level).toEqual({ do: 'light', level: 10 });
   expect(JSON.parse(r.after)).toEqual(JSON.parse(r.before));
@@ -347,7 +347,7 @@ test('areas, lists and plans: huge areas cost nothing, nulls and out-of-range va
       link: threw(() => sfm.buildLevel({ rooms: [room], start: 'a', links: [null as never] })),
       thing: threw(() => sfm.buildLevel({ rooms: [room], start: 'a', things: [null as never] })),
       select: threw(() => sfm.select([null as never])),
-      wide: threw(() => sfm.buildLevel({ rooms: [room], start: 'a', width: 300 })),
+      wide: threw(() => sfm.buildLevel({ rooms: [room], start: 'a', width: 600 })),
       sky: threw(() => sfm.buildLevel({ rooms: [room], start: 'a', environment: { sky: 'purple' as never } })),
       fog: threw(() => sfm.buildLevel({ rooms: [room], start: 'a', environment: { fogDensity: 900 } })),
       music: threw(() => sfm.setEnvironment({ music: 'snd_nope' })),
@@ -364,7 +364,7 @@ test('areas, lists and plans: huge areas cost nothing, nulls and out-of-range va
   expect(r.link).toMatch(/every link must be an object/);
   expect(r.thing).toMatch(/every thing must be an object/);
   expect(r.select).toMatch(/select: cells\[0\] must be a cell/);
-  expect(r.wide).toMatch(/plan\.width must be from 8 to 256 cells, not 300/);
+  expect(r.wide).toMatch(/plan\.width must be from 8 to 512 cells, not 600/);
   expect(r.sky).toMatch(/sky/);
   expect(r.fog).toMatch(/fogDensity must be from 0 to 100, not 900/);
   expect(r.music).toMatch(/not one of the project's sounds or tunes/);
@@ -494,6 +494,63 @@ test('while the owner draws, every call that changes the project, a map, a floor
   expect(after).toMatchObject({ id: before.id, maps: before.maps, floors: before.floors, things: before.things, projects: before.projects, saved: true });
   expect(after.walls).toEqual(['wall', 'wall', 'wall', 'wall']);
   expect(after.undo).toMatch(/wall/i);
+});
+
+test('a release the browser never reported (the window lost focus) ends the hold: a newProject waiting for it goes on, and moving the mouse paints nothing', async ({
+  page,
+}) => {
+  await open(page, 'Lost release');
+  await page.evaluate(() => {
+    window.sfm.createRoom(2, 2, 12, 10); // unsaved: leaving writes its recovery copy first
+    window.sfm.setTool('wall');
+  });
+  // Slow storage, so newProject is still writing that copy when the owner presses the mouse.
+  await page.evaluate(() => {
+    const was = Object.getOwnPropertyDescriptor(IDBTransaction.prototype, 'oncomplete')!;
+    Object.defineProperty(IDBTransaction.prototype, 'oncomplete', {
+      configurable: true,
+      get() {
+        return was.get!.call(this);
+      },
+      set(fn: ((ev: Event) => void) | null) {
+        was.set!.call(this, fn && ((ev: Event) => setTimeout(() => fn.call(this, ev), 1500)));
+      },
+    });
+  });
+  const cdp = await page.context().newCDPSession(page);
+  const mouse = (type: string, x: number, y: number, held: boolean) =>
+    cdp.send('Input.dispatchMouseEvent', {
+      type,
+      x,
+      y,
+      button: held || type !== 'mouseMoved' ? 'left' : 'none',
+      buttons: held ? 1 : 0,
+      clickCount: 1,
+    } as never);
+  const a = await cellPoint(page, 20, 20);
+  await mouse('mouseMoved', a.x, a.y, false);
+  await page.evaluate(() => {
+    const w = window as unknown as { made: Promise<string> };
+    w.made = window.sfm.newProject('After the hold', 'empty').then(() => 'done');
+  });
+  await mouse('mousePressed', a.x, a.y, true);
+  await page.waitForTimeout(2500);
+  const waiting = await page.evaluate(() => window.sfm.getProject()!.name);
+  // Alt+Tab while the button is held: the release never comes.
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  const made = await page.evaluate(() => (window as unknown as { made: Promise<string> }).made);
+  const now = await page.evaluate(() => {
+    window.sfm.select([{ x: 1, y: 1 }]);
+    return { name: window.sfm.getProject()!.name, code: window.sfm.lastError()?.code ?? null };
+  });
+  expect(waiting, 'newProject waits while the owner holds the mouse').toBe('Lost release');
+  expect(made).toBe('done');
+  expect(now).toEqual({ name: 'After the hold', code: null });
+  // Moving the mouse with no button held draws nothing.
+  await page.evaluate(() => window.sfm.setTool('wall'));
+  const b = await cellPoint(page, 24, 20);
+  await mouse('mouseMoved', b.x, b.y, false);
+  expect(await page.evaluate(() => window.sfm.getCell(24, 20)?.kind)).not.toBe('wall');
 });
 
 test('a room, corridor or select drag holds the API off too: no map or project swap, and the owner’s shape lands where they drew it', async ({ page }) => {

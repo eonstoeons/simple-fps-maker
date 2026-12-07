@@ -225,6 +225,21 @@ test('a melee weapon’s swing lands on its hit picture, and its heavy attack on
   expect(r.heavyFrame).toBe('survival_knife/heavy1');
   // 46 against 22 (±10%).
   expect(r.heavy).toBeGreaterThan(r.light * 1.5);
+  // Dual knives strike with each hand: once on light2 (0.05 s), again on light4 (0.15 s).
+  await give(page, 'dual_knives');
+  const dual = await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.simulate({}, 1);
+    const hp = () => p.state()!.enemies[0].health;
+    const h0 = hp();
+    p.fire(1 / 60);
+    p.simulate({}, 0.06);
+    const first = h0 - hp();
+    p.simulate({}, 0.12);
+    return { first, both: h0 - hp() };
+  });
+  expect(dual.first).toBeGreaterThan(0);
+  expect(dual.both).toBeGreaterThan(dual.first);
 });
 
 test('a thrown weapon throws its own picture, uses its own ammunition, and what it threw can be picked up again', async ({ page }) => {

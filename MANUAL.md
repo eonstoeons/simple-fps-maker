@@ -482,7 +482,8 @@ Events make things happen while the game is played: **when** something happens, 
 - show a hidden object or enemy (it appears with a flash), or hide one;
 - play a sound; change the music; change how dark the map is;
 - give the player something (health, armour, a key, a weapon, ammunition);
-- end the map.
+- end the map;
+- **go to another episode or map** (see [Going to another episode](#going-to-another-episode-or-map)).
 
 **How often:** only the first time, or every time.
 
@@ -496,13 +497,13 @@ Buttons like **Drag an area on the map**, **Pick the door** and **Pick on the ma
 
 ## 13. Cutscenes
 
-A cutscene plays inside the map: the player stops, black bars appear, the camera moves and things happen one after another. Start one from an event (**Play a cutscene**). Find them under **Cutscenes on this map**.
+A cutscene plays inside the map: the player stops, black bars appear, the camera moves and things happen one after another. Start one from an event (**Play a cutscene**). Find them under **Cutscenes on this map**. A cutscene nothing starts never plays: the map checker says so.
 
 ![The cutscene editor](docs/manual/images/cutscene-editor.jpg)
 
 Steps:
 
-- **Camera:** pick a place on the map, which way it looks, up or down, and how many seconds the move takes;
+- **Camera:** pick a place on the map, which way it looks, up or down, and how many seconds the move takes. A new camera step starts where the player begins, looking their way (or where the last camera step is);
 - **Wait**; **Fade** to black and back;
 - **Caption:** words across the bottom;
 - **Walk:** an enemy walks to a place in a straight line. Give it several **Walk** steps to go round a wall: it walks them one after another, each once it gets to the last (a walk does not cut a corner, however short the wait between them). When the cutscene ends, an enemy still walking finishes its walk at once;
@@ -534,13 +535,21 @@ A campaign sets:
 - **Screens:** each episode's title card, the score after each map, and what comes next;
 - **Pictures and music:** the title screen picture and music, music between maps, and the opening and ending stories.
 
-The ▶ button beside an episode or campaign plays it from its title screen.
+The ▶ button beside an episode or campaign plays it from its title screen. **Play** in the toolbar starts on the map you are editing and goes on as players get it: through the campaign the map is in (or else its episode), with the episode's ending, the next title card and intro. The small button beside it (or **Shift+F5**) plays that map only. Export plays your first campaign, unless you choose otherwise.
+
+A map in two episodes of one campaign is played twice, and both episodes share its story: the map checker points it out. To give the second episode its own story, copy the map.
+
+### Going to another episode or map
+
+The action **Go to another episode or map** leaves the map for another episode (it starts at its first map) or another map, for example to branch the story: "Go to the docks" goes on to episode 3, "Go to the lab" to episode 2. Use it in an event, a cutscene step, a dialogue line, or on a dialogue choice: there **goes to** offers **Go to episode…** and **Go to map…** beside the lines.
+
+The map ends as at its exit (its "reaches the exit" events run first). When the episode changes, its ending plays, then the score and what comes next, then the **story in between** (if you pick one), then the new episode's title card and opening; the progress is saved before that, so Continue starts there. What the player keeps follows the campaign's rules. In co-op every player goes there together; deathmatch games ignore it.
 
 ![The title screen](docs/manual/images/title-screen.jpg)
 
 ![An episode's title card](docs/manual/images/episode-card.jpg)
 
-In exported games the progress is saved: the title screen offers **Continue** from the last map reached.
+In exported games the progress is saved: the title screen offers **Continue** from the last map reached, with what the player had and the journal of documents read.
 
 ---
 
@@ -762,7 +771,7 @@ A speaker is someone who talks. **New speaker** opens their window:
 
 **New dialogue** opens its window. Each **line** has a speaker (or **Narrator**, with no name) and the words they say. Below a line:
 
-- **Choice** adds an answer for the player (up to 6). Pick where each one **goes to**: another line, or the end.
+- **Choice** adds an answer for the player (up to 6). Pick where each one **goes to**: another line, the end, or **Go to episode…** / **Go to map…** (the dialogue ends and the game goes on there: see [Going to another episode or map](#going-to-another-episode-or-map)). A choice can also **do** things when picked (**Also does**), as a line can.
 - **then** says what comes after a line without choices: the next line, the end, or any line.
 - **Spoken** reads the line aloud (turn it off for a line that is only text).
 - **More…** has the rest: a **Recording** to play instead of the device voice, **Only said if** (a condition), **Sets flags**, and **Also does** (any event action: open a door, play a sound…).

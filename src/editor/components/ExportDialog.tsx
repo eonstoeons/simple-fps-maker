@@ -118,9 +118,11 @@ export function ExportDialog() {
     try {
       const files = await store.projectFiles();
       // The signing key stays in the project; it never goes inside the game.
-      const pkg = await buildPackage(forGame(project), files);
+      const game = forGame(project);
+      const pkg = await buildPackage(game, files);
       const icon = await iconPng(ex.icon);
-      const html = await buildGameHtml(pkg, { title, play: targetKey(target), description: ex.description, iconPng: icon });
+      // Only the built-in pictures this game shows go in (src/export/builtins.ts).
+      const html = await buildGameHtml(pkg, { title, play: targetKey(target), description: ex.description, iconPng: icon, project: game });
       const name = safeFileName(title);
       const desktop = { title, gameId: `${name}-${project.id.slice(-6)}`, version: ex.version, fullscreen: ex.fullscreen, iconPng: icon ?? undefined };
       let out: Uint8Array;

@@ -505,10 +505,10 @@ Steps:
 - **Camera:** pick a place on the map, which way it looks, up or down, and how many seconds the move takes;
 - **Wait**; **Fade** to black and back;
 - **Caption:** words across the bottom;
-- **Walk:** an enemy walks to a place;
+- **Walk:** an enemy walks to a place in a straight line. Give it several **Walk** steps to go round a wall: it walks them one after another, each once it gets to the last (a walk does not cut a corner, however short the wait between them). When the cutscene ends, an enemy still walking finishes its walk at once;
 - and any event action (open a door, show an enemy, play a sound…).
 
-Players can skip a cutscene (unless you turn that off); skipping still does its actions, so doors that should open do open. **Try it in the game** starts the map and plays it.
+Players can skip a cutscene (unless you turn that off); skipping still does its actions, so doors that should open do open, and enemies end their walks where they would have. A question in a skipped cutscene's dialogue is still asked: what comes after it waits for the answer. **Try it in the game** starts the map and plays it.
 
 ![A cutscene in the game](docs/manual/images/game-cutscene.jpg)
 

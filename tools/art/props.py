@@ -11764,6 +11764,7 @@ _LATER = {'vehicle_headlight', 'shrub_flowering'}  # fixed once more after pass 
 for _p in PROPS:
     if _p not in _LATER:
         REVIEWED[_p] = 4
+_seen(5, 'vehicle_headlight shrub_flowering')
 EXISTING = {
     # (sub code, catalog entry): refs to assets that already exist and cover it
 }

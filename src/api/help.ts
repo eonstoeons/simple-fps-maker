@@ -14,7 +14,7 @@
  * function, and quoted values ('top' | 'bottom'). Others (CellPos, Area…)
  * are described here and checked by the call itself.
  */
-import { bad, didYouMean, isObject, shown } from './errors';
+import { bad, didYouMean, isObject, shown, similar } from './errors';
 import { TEMPLATES } from '../project/templates';
 import { ROOM_PRESETS } from '../project/presets';
 import { MOODS, MUSIC_GENRES } from '../music';
@@ -587,11 +587,108 @@ export const HELP: Record<string, HelpEntry> = {
   },
   textures: {
     group: 'Building',
-    about: 'Every built-in texture: id, name and category.',
-    args: [],
-    returns: '{ id, name, category }[]',
-    example: "sfm.textures().filter((t) => t.category === 'wall').map((t) => t.id)",
-    notes: "'sky' (a ceiling open to the sky) and 'open' (a floor with a hole) are allowed too, and your own from sfm.art().",
+    about: 'The built-in textures, searchable: by words (name, tags such as cracked, rust or hospital, packs), category, the surface they suit, or pack.',
+    args: [
+      arg('filter', 'string | { … }', 'Words to search for (name, tags, packs), or the options below. Left out: every texture.', {
+        optional: true,
+        fields: [
+          opt('search', 'string', "Words that must all appear in its id, name, category, tags or packs, e.g. 'cracked concrete'."),
+          opt('category', "'wall' | 'floor' | 'ceiling' | 'door' | 'trim'", 'Its category.'),
+          opt(
+            'surface',
+            "'wall' | 'floor' | 'ceiling' | 'step' | 'door'",
+            "A surface it suits (as the editor's lists offer them): walls take wall, trim and door textures; steps (the faces of raised floors) take trim and wall ones.",
+          ),
+          opt(
+            'pack',
+            'string',
+            "A genre pack: 'urban', 'industrial', 'military', 'classic', 'horror', 'scifi', 'nature', 'postapoc', 'medieval', 'fantasy', 'ancient', 'hunting', 'prehistoric'.",
+          ),
+        ],
+      }),
+    ],
+    returns: '{ id, name, category, surfaces, packs, tags, avg }[]: surfaces are the ones it suits; avg is its average colour',
+    example: "sfm.textures({ surface: 'floor', search: 'cracked concrete' }).map((t) => t.id)",
+    notes:
+      "'sky' (a ceiling open to the sky) and 'open' (a floor with a hole) are allowed too, and your own from sfm.art(). Condition words (cracked, damaged, rust, worn, stained, broken, abandoned, clean…) are tags: search for them.",
+  },
+  replaceTexture: {
+    group: 'Building',
+    about:
+      'Replace a texture wherever it is used: on one surface or all, in some rooms or everywhere, on this map or every map. With from null: every missing texture (a broken reference). One undo step.',
+    args: [
+      arg('from', 'string | null', 'The texture to replace, or null for every texture that does not exist.'),
+      opt(
+        'to',
+        'string',
+        'The texture to put in its place. Left out with from null: the default of each surface (wall_concrete, floor_concrete, ceil_panels, door_metal, trim_step).',
+      ),
+      optsArg('Where.', [
+        opt(
+          'surface',
+          "'wall' | 'floor' | 'ceiling' | 'step' | 'door'",
+          'Only this surface (step: the faces of raised floors and window frames). Left out: all.',
+        ),
+        opt(
+          'rooms',
+          "'selection' | { … } | { … }[]",
+          "Only these rooms on the floor being edited: a cell in the room { x, y }, a rectangle { x, y, w, h } (walls on its edge), a list of them, or 'selection'. Their walls, doors and windows count too.",
+        ),
+        opt('map', 'string', "A map id, or 'all' for every map. Left out: the open map (all its floors)."),
+      ]),
+    ],
+    returns:
+      '{ replaced, surfaces: { wall, floor, ceiling, step, door }, maps: [{ id, name, replaced }] } (counts of uses changed; 0 when nothing used it), or null when the rooms are not there (sfm.lastError() says why).',
+    example:
+      "sfm.replaceTexture('floor_concrete', 'floor_tile_cracked', { surface: 'floor' })\nsfm.replaceTexture(null) // every missing texture back to the default",
+    notes: "'sky' only goes on ceilings and 'open' only on floors (give surface). A from that is no texture and is used nowhere throws (a typo).",
+    fails: 'null',
+  },
+  applyRoomStyle: {
+    group: 'Building',
+    about:
+      "Give existing rooms a room style's look (sfm.roomPresets()): floor, ceiling, walls and light, and its furniture only when asked; or a look of your own ({ floor, ceiling, wall, light }). One undo step.",
+    args: [
+      arg(
+        'rooms',
+        "'selection' | { … } | { … }[]",
+        "A cell in the room { x, y } (the open floor round it, up to doors and windows), a rectangle { x, y, w, h } (walls on its edge, like createRoom: good for one corridor), a list of them, or 'selection'.",
+      ),
+      arg('style', 'string | { … }', 'A room style id from sfm.roomPresets(), or a look of your own from the library (sfm.textures()).', {
+        fields: [
+          opt('floor', 'string', 'Floor texture id.'),
+          opt('ceiling', 'string', "Ceiling texture id ('sky': open to the sky)."),
+          opt('wall', 'string', 'Wall texture id.'),
+          opt('light', 'number', 'Light level, 0 (dark) to 100.'),
+          opt('lightFx', "'flicker' | 'pulse' | 'strobe' | 'fire' | null", 'A light effect, or null for steady light.'),
+        ],
+      }),
+      optsArg('What to change.', [
+        opt('surfaces', "('floor' | 'ceiling' | 'walls')[]", 'Which surfaces.', "['floor', 'ceiling', 'walls']"),
+        opt('light', 'boolean', "The style's light level and light effect (flicker…; steady when it has none).", 'true'),
+        opt('furniture', 'boolean', "Add the style's furniture where it fits (corners and walls, wall middles kept clear).", 'false'),
+      ]),
+    ],
+    returns:
+      '{ style, rooms, cells, walls, furniture }: the style id (null for a look of your own), open floor cells and wall cells changed, objects added; or null when a room is not there (sfm.lastError() says why).',
+    example: "sfm.applyRoomStyle({ x: 13, y: 2, w: 3, h: 10 }, 'abandoned_hospital') // a corridor, its walls on the rectangle's edge",
+    notes:
+      "A wall between two rooms is one cell: its other side changes too. Doors, windows, holes in the floor, heights, water and objects stay; a style's raised or sunken centre is only made by addRoomPreset.",
+    fails: 'null',
+  },
+  resetRoomTextures: {
+    group: 'Building',
+    about:
+      "Put rooms' floor, ceiling and walls back to the default textures: the ones a new room gets (floor_concrete, ceil_panels, wall_concrete). One undo step.",
+    args: [
+      arg('rooms', "'selection' | { … } | { … }[]", 'The rooms, as applyRoomStyle takes them.'),
+      optsArg('What to change.', [opt('surfaces', "('floor' | 'ceiling' | 'walls')[]", 'Which surfaces.', "['floor', 'ceiling', 'walls']")]),
+    ],
+    returns: '{ rooms, cells, walls }: cells changed; or null when a room is not there (sfm.lastError() says why).',
+    example: 'sfm.resetRoomTextures({ x: 6, y: 6 })',
+    notes:
+      'Maps and templates have no textures of their own to go back to: the default is the built-in one every new room starts with. Light, doors, objects and holes in the floor stay.',
+    fails: 'null',
   },
 
   // ------------------------------------------------------------ selection
@@ -822,8 +919,8 @@ export const HELP: Record<string, HelpEntry> = {
           opt('pack', 'string', "A genre pack, e.g. 'horror', 'scifi', 'military'."),
           opt(
             'mount',
-            "'stand' | 'wall' | 'floor' | 'ceiling'",
-            'Where it goes: standing up, flat on the wall beside it, flat on the floor, or hanging from the ceiling.',
+            "'stand' | 'wall' | 'floor' | 'ceiling' | 'ceiling_flat'",
+            'Where it goes: standing up, flat on the wall beside it, flat on the floor, hanging from the ceiling, or flat on the ceiling.',
           ),
         ],
       }),
@@ -1267,7 +1364,7 @@ export const HELP: Record<string, HelpEntry> = {
       opt(
         'patch',
         '{ … }',
-        "{ title, text (one page), pages: [{ text, image }] or ['page 1', 'page 2'], kind: 'note' | 'journal' | 'diary' | 'letter' | 'medical' | 'research' | 'classified' | 'audio' | 'newspaper' | 'computer', style, author, date, background, audio }.",
+        "{ title, text (one page; left out with pages too: one empty page), pages: [{ text, image }] or ['page 1', 'page 2'], kind: 'note' | 'journal' | 'diary' | 'letter' | 'medical' | 'research' | 'classified' | 'audio' | 'newspaper' | 'computer', style, author, date, background, audio }.",
         '{}',
       ),
     ],
@@ -1923,7 +2020,10 @@ function checkValue(where: string, a: HelpArg, v: unknown, call: string): void {
   if (checks.some((c) => c.test(v))) return;
   const labels = checks.map((c) => c.label);
   const want = labels.length > 1 ? `${labels.slice(0, -1).join(', ')} or ${labels.at(-1)}` : labels[0];
-  bad(`sfm.${call}: ${where} must be ${want}, not ${shown(v)}. See sfm.help('${call}').`);
+  // A word from a fixed list, slightly wrong ('flor'): name the nearest.
+  const words = labels.filter((l) => /^'[^']*'$/.test(l)).map((l) => l.slice(1, -1));
+  const near = typeof v === 'string' && words.length ? didYouMean(v, words) : '';
+  bad(`sfm.${call}: ${where} must be ${want}, not ${shown(v)}.${near} See sfm.help('${call}').`);
 }
 
 /** Check a call's arguments against its help entry; throws a clear error when one is wrong. */
@@ -1943,6 +2043,7 @@ export function checkArgs(call: string, args: readonly unknown[]): void {
         const f = a.fields.find((x) => x.name === k);
         if (!f) {
           const near = names.filter((n) => n.toLowerCase() === k.toLowerCase());
+          if (!near.length) near.push(...similar(k, names, 1));
           bad(`sfm.${call}: ${a.name} has no option "${k}".${near.length ? ` Did you mean "${near[0]}"?` : ''} Options: ${names.join(', ')}.`);
         }
         if (fv !== undefined) checkValue(`${a.name}.${k}`, f, fv, call);

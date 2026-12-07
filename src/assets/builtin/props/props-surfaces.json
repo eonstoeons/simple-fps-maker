@@ -817,6 +817,191 @@
    "solid": false,
    "light": null,
    "notes": ""
+  },
+  "water_stain_ceiling": {
+   "name": "Water stain (ceiling)",
+   "group": "Ceiling details",
+   "tags": [
+    "water",
+    "stain",
+    "ceiling",
+    "leak",
+    "damp",
+    "tide",
+    "ring",
+    "brown",
+    "flat",
+    "mark",
+    "abandoned"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "postapoc",
+    "survival"
+   ],
+   "file": "water_stain_ceiling.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling_flat",
+   "size": 1.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "crack_ceiling": {
+   "name": "Ceiling cracks",
+   "group": "Ceiling details",
+   "tags": [
+    "crack",
+    "cracks",
+    "ceiling",
+    "plaster",
+    "concrete",
+    "split",
+    "fracture",
+    "damage",
+    "flat",
+    "mark"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "postapoc",
+    "military",
+    "survival"
+   ],
+   "file": "crack_ceiling.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling_flat",
+   "size": 2,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "scorch_ceiling": {
+   "name": "Scorch mark (ceiling)",
+   "group": "Ceiling details",
+   "tags": [
+    "scorch",
+    "soot",
+    "burn",
+    "smoke",
+    "fire",
+    "blast",
+    "black",
+    "ceiling",
+    "flat",
+    "mark",
+    "explosion"
+   ],
+   "packs": [
+    "horror",
+    "postapoc",
+    "military",
+    "urban",
+    "survival"
+   ],
+   "file": "scorch_ceiling.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling_flat",
+   "size": 2,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "mold_ceiling": {
+   "name": "Mould patch (ceiling)",
+   "group": "Ceiling details",
+   "tags": [
+    "mold",
+    "mould",
+    "mildew",
+    "damp",
+    "black",
+    "green",
+    "ceiling",
+    "spots",
+    "flat",
+    "mark",
+    "abandoned",
+    "rot"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "postapoc",
+    "survival"
+   ],
+   "file": "mold_ceiling.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling_flat",
+   "size": 1.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "blood_ceiling": {
+   "name": "Blood splatter (ceiling)",
+   "group": "Ceiling details",
+   "tags": [
+    "blood",
+    "splatter",
+    "spray",
+    "ceiling",
+    "gore",
+    "horror",
+    "flat",
+    "mark",
+    "arterial"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "file": "blood_ceiling.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling_flat",
+   "size": 1.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "inscription_ceiling": {
+   "name": "Ancient inscription (ceiling)",
+   "group": "Ceiling details",
+   "tags": [
+    "inscription",
+    "ancient",
+    "glyphs",
+    "painted",
+    "ochre",
+    "ring",
+    "sun",
+    "ceiling",
+    "temple",
+    "tomb",
+    "ritual",
+    "flat",
+    "mark"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy",
+    "horror"
+   ],
+   "file": "inscription_ceiling.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling_flat",
+   "size": 2,
+   "solid": false,
+   "light": null,
+   "notes": ""
   }
  }
 }

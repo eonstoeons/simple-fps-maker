@@ -26,7 +26,7 @@ export interface StoryHost {
   camera(): Cam;
   /** Eye height (world units) for a camera standing at (x, y) on a floor. */
   eyeAt(floor: number, x: number, y: number): number;
-  /** Start an enemy walking somewhere (cutscene "walk"). */
+  /** Start an enemy walking somewhere (cutscene "walk"); one still walking goes there next (a walk in legs). */
   walk(thing: string, x: number, y: number): void;
   /** Is a dialogue being said (a cutscene's dialogue step waits for it)? */
   talking(): boolean;
@@ -410,8 +410,7 @@ export class StoryRunner {
           return;
         }
       } else if (s.do === 'walk') {
-        // A walk in legs (round a wall) goes leg by leg: each earlier walk first ends where it leads.
-        this.host.walksDone?.(true);
+        // A walk in legs (round a wall) goes leg by leg, as when watched: the host walks them in turn when it ends.
         this.host.walk(s.thing, s.x, s.y);
       } else this.host.act(s as EventAction);
     }

@@ -123,10 +123,10 @@ KN, SW, AX, BL, PW, PO, IM, HI, FA, SF, DU, OV = ('melee-knives', 'melee-swords'
 # the bottom right, the fist well away from the eye, so the gauntlet reads and does not fill the view.
 GAUNTLET = {
     'idle': ((0.12, 0.4, -0.16), (-0.95, 0.05, 0.3), (-0.1, 0.94, 0.3), (0.21, 0.12, -0.31)),
-    'light1': ((0.16, 0.32, -0.2), (-0.95, 0.05, 0.3), (-0.05, 0.94, 0.3), (0.25, 0.04, -0.34)),
+    'light1': ((0.16, 0.32, -0.17), (-0.95, 0.05, 0.3), (-0.05, 0.94, 0.3), (0.25, 0.04, -0.31)),
     'light2': ((0.04, 0.55, -0.08), (-0.95, 0.0, 0.3), (-0.1, 0.99, 0.05), (0.12, 0.27, -0.17)),
     'light3': ((0.08, 0.47, -0.12), (-0.95, 0.0, 0.3), (-0.1, 0.97, 0.2), (0.16, 0.19, -0.25)),
-    'heavy1': ((0.2, 0.28, -0.22), (-0.8, 0.0, 0.6), (-0.05, 0.95, 0.3), (0.28, 0.0, -0.34)),
+    'heavy1': ((0.22, 0.3, -0.12), (-0.8, 0.0, 0.6), (-0.05, 0.95, 0.3), (0.3, 0.02, -0.26)),
     'heavy2': ((0.2, 0.3, -0.08), (-0.85, 0.2, 0.5), (-0.2, 0.85, 0.5), (0.3, 0.05, -0.22)),
     'heavy3': ((0.0, 0.58, -0.03), (-0.95, 0.0, 0.3), (-0.15, 0.98, 0.1), (0.1, 0.3, -0.15)),
     'heavy4': ((-0.04, 0.54, -0.07), (-0.95, 0.0, 0.3), (-0.25, 0.96, 0.05), (0.07, 0.27, -0.19)),
@@ -2689,7 +2689,9 @@ if IN_BLENDER:
         prism(root, spine[:12] + [(y, z - 0.008) for y, z in spine[:12]][::-1], 0.01, m=SCI_MID(), bev=0.001, name='spine')
         edge = [(y, z - 0.08 * (1 - i / 16) - 0.012) for i, (y, z) in enumerate(cs)]
         field = cs + [(cs[-1][0] + 0.05, cs[-1][1] - 0.05)] + edge[::-1]
-        prism(root, field, 0.004, m=glow('violet', 8.0 * g, core=True), bev=0.0, name='field')
+        prism(root, field, 0.004, m=glow('violet', 2.6 * g), bev=0.0, name='field')
+        prism(root, [(y, z - 0.004) for y, z in edge[:-1]] + [(y, z + 0.004) for y, z in edge[:-1][::-1]], 0.0046, m=glow('violet', 7.0 * g, core=True), bev=0.0,
+              name='field_edge')
         prism(root, [(y, z + (0.006 if i <= 16 else -0.008)) for i, (y, z) in enumerate(field)], 0.014, m=halo_mat('violet', 0.5, 3.5 * g), bev=0.0,
               name='fx_field_halo')
         return {'muzzle': (0, cs[-1][0] + 0.05, cs[-1][1] - 0.05)}
@@ -3928,6 +3930,24 @@ def grid_main(args):
         print('grid', out)
 
 
+def todo_main(args):
+    """The weapons (of the given ids|packs|profiles) still lacking full-size renders: python
+    tools/art/melee.py todo [only] prints them comma-separated, ready for the Blender run."""
+    import struct
+    renders = os.path.join(ROOT, 'tools', 'art', 'out', 'melee')
+
+    def full(p):
+        if not os.path.exists(p):
+            return False
+        with open(p, 'rb') as fh:
+            h = fh.read(24)
+        return struct.unpack('>II', h[16:24]) == (1280, 800)
+    todo = [w for w in wanted_ids(args[0].split(',') if args else [])
+            if not all(full(os.path.join(renders, f'view_{w}_{f}.png')) for f in frames_of(w))
+            or not os.path.exists(os.path.join(renders, f'pickup_{w}.png'))]
+    print(','.join(todo))
+
+
 if not IN_BLENDER and __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1] == 'finish':
         finish_main(sys.argv[2:])
@@ -3937,5 +3957,7 @@ if not IN_BLENDER and __name__ == '__main__':
         grid_main(sys.argv[2:])
     elif len(sys.argv) > 1 and sys.argv[1] == 'docs':
         docs_main(sys.argv[2:])
+    elif len(sys.argv) > 1 and sys.argv[1] == 'todo':
+        todo_main(sys.argv[2:])
     else:
         print(__doc__)

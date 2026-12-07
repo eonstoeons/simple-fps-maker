@@ -132,7 +132,7 @@
   "covers": [
    "creature:compsognathus"
   ],
-  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Oviraptor",
@@ -141,7 +141,7 @@
   "covers": [
    "creature:oviraptor"
   ],
-  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Gallimimus",
@@ -150,7 +150,7 @@
   "covers": [
    "creature:gallimimus"
   ],
-  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Therizinosaurus",
@@ -159,7 +159,7 @@
   "covers": [
    "creature:therizinosaurus"
   ],
-  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Megalosaurus",
@@ -209,7 +209,7 @@
   "covers": [
    "creature:triceratops"
   ],
-  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Stegosaurus",
@@ -218,7 +218,7 @@
   "covers": [
    "creature:stegosaurus"
   ],
-  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Ankylosaurus",
@@ -227,7 +227,7 @@
   "covers": [
    "creature:ankylosaurus"
   ],
-  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Brachiosaurus",
@@ -299,7 +299,7 @@
   "covers": [
    "creature:styracosaurus"
   ],
-  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Corythosaurus",
@@ -326,7 +326,7 @@
   "covers": [
    "creature:centrosaurus"
   ],
-  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Kentrosaurus",
@@ -335,7 +335,7 @@
   "covers": [
    "creature:kentrosaurus"
   ],
-  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Euoplocephalus",
@@ -344,7 +344,7 @@
   "covers": [
    "creature:ankylosaurus"
   ],
-  "notes": "Euoplocephalus is a close ankylosaurid relative of the same build (armour, tail club); the Ankylosaurus stands in. dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "Euoplocephalus is a close ankylosaurid relative of the same build (armour, tail club); the Ankylosaurus stands in. dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Maiasaura",
@@ -398,7 +398,7 @@
    "creature:camarasaurus",
    "creature:argentinosaurus"
   ],
-  "notes": "The rest of the herbivore set. dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "The rest of the herbivore set. dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1, 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Pteranodon",
@@ -464,7 +464,7 @@
   "covers": [
    "creature:terror_bird"
   ],
-  "notes": "dinos-megafauna pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-megafauna pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Other prehistoric megafauna",
@@ -473,6 +473,6 @@
   "covers": [
    "creature:terror_bird"
   ],
-  "notes": "The rest of the megafauna set. dinos-megafauna pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "The rest of the megafauna set. dinos-megafauna pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  }
 ]

@@ -9331,5 +9331,31 @@
       "palace",
       "hotel"
     ]
+  },
+  {
+    "id": "floor_epoxy_white",
+    "name": "Sterile White Epoxy",
+    "category": "floor",
+    "avg": "#d0d7d9",
+    "packs": [
+      "scifi",
+      "industrial",
+      "urban"
+    ],
+    "tags": [
+      "epoxy",
+      "resin",
+      "white",
+      "sterile",
+      "seamless",
+      "glossy",
+      "poured",
+      "clean",
+      "cleanroom",
+      "lab",
+      "laboratory",
+      "hospital",
+      "pharmaceutical"
+    ]
   }
 ]

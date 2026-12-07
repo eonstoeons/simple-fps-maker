@@ -7,6 +7,8 @@
  * bosses left out on Easy, gunfire from a ledge waking nobody…).
  */
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync, readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { ThingType } from '../../src/project/types';
 import { collectErrors } from './helpers';
 
@@ -547,6 +549,49 @@ test.describe('bodies and events', () => {
     expect(r.closest, `it came through the door to the player (it ended at ${r.x}, ${r.y})`).toBeLessThan(1.2);
     expect(errors).toEqual([]);
   });
+
+  test('an enemy a door was put on steps out on the side it faces, and never through a wall', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto('/');
+    await expect(page.getByTestId('home')).toBeVisible();
+    const r = await page.evaluate(async () => {
+      const sfm = window.sfm;
+      const out: Record<string, { x: number; y: number }> = {};
+      const first = async () => {
+        await sfm.play.start();
+        sfm.play.holdTime(true);
+        const e = sfm.play.simulate({}, 0.05).enemies[0];
+        sfm.play.stop();
+        return { x: e.x, y: e.y };
+      };
+      for (const [side, angle] of [
+        ['east', 0],
+        ['west', 180],
+      ] as const) {
+        await sfm.newProject('Doorway', 'empty');
+        sfm.createRoom(0, 0, 8, 12);
+        sfm.createRoom(13, 0, 10, 12);
+        sfm.connect({ x: 7, y: 6 }, { x: 13, y: 6 }, { width: 1 });
+        sfm.placePlayerStart(3, 3, 0);
+        sfm.placeThing(10, 6, 'enemy_zombie', { angle });
+        sfm.placeDoor(10, 6);
+        out[side] = await first();
+      }
+      // A door put on a soldier in a sealed pocket beside the player's room (the wall x = 10 between them).
+      await sfm.newProject('Pocket', 'empty');
+      sfm.createRoom(1, 6, 10, 10);
+      sfm.createRoom(10, 10, 3, 3);
+      sfm.placePlayerStart(4, 8, 0);
+      sfm.placeThing(11, 11, 'enemy_soldier', { angle: 180 });
+      sfm.placeDoor(11, 11);
+      out.pocket = await first();
+      return out;
+    });
+    expect(Math.floor(r.east.x), `facing east, it starts east of the door (at ${r.east.x}, ${r.east.y})`).toBe(11);
+    expect(Math.floor(r.west.x), `facing west, it starts west of the door (at ${r.west.x}, ${r.west.y})`).toBe(9);
+    expect([Math.floor(r.pocket.x), Math.floor(r.pocket.y)], 'with no way out of the doorway it stays, rather than pass through the wall').toEqual([11, 11]);
+    expect(errors).toEqual([]);
+  });
 });
 
 test.describe('difficulty and cutscenes', () => {
@@ -771,6 +816,63 @@ test.describe('hearing', () => {
   });
 });
 
+/** Every creature with an attack from afar: the classic ones, and those in the creature packs (read from the pack files). */
+function rangedKinds(): Placeable[] {
+  const out: Placeable[] = ['enemy_soldier', 'enemy_demon', 'enemy_boss', 'enemy_alien', 'enemy_gunner'];
+  const dir = resolve('src/assets/builtin/creatures');
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
+    const pack = JSON.parse(readFileSync(resolve(dir, file), 'utf8')) as { creatures?: Record<string, { def?: { attacks?: { kind: string }[] } }> };
+    for (const [id, c] of Object.entries(pack.creatures ?? {}))
+      if ((c.def?.attacks ?? []).some((a) => a.kind === 'burst' || a.kind === 'fireball' || a.kind === 'volley')) out.push(`enemy_${id}` as Placeable);
+  }
+  return out;
+}
+
+test('every creature with an attack from afar fights back through a large window, with no way round', async ({ page }) => {
+  test.setTimeout(20 * 60_000);
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  const kinds = rangedKinds();
+  expect(kinds.length).toBeGreaterThan(50);
+  const quiet: string[] = [];
+  for (const type of kinds) {
+    const r = await page.evaluate(async (type) => {
+      const sfm = window.sfm;
+      sfm.play.stop();
+      await sfm.newProject('Window', 'empty');
+      // Two rooms 24 high with the wall at x 12 between them, and a large window in it (sill 3, top 7).
+      sfm.createRoom(1, 2, 12, 12, { roomHeight: 24 });
+      sfm.createRoom(12, 2, 12, 12, { roomHeight: 24 });
+      if (sfm.placeWindow(12, 8, 'large') !== true) return { error: 'no window' };
+      sfm.placePlayerStart(9, 8, 0);
+      sfm.placeThing(17, 8, type, { angle: 180 });
+      if (!(await sfm.play.start())) return { error: 'did not start' };
+      const p = sfm.play;
+      p.holdTime(true);
+      p.wakeAll();
+      let s = p.simulate({}, 0.1);
+      let attacks = 0;
+      let was = false;
+      let hurt = false;
+      for (let t = 0; t < 30 && !hurt; t += 0.1) {
+        p.setCondition(100);
+        s = p.simulate({}, 0.1);
+        hurt = s.health < 100;
+        const now = s.enemies[0].mode === 'attack';
+        if (now && !was) attacks++;
+        was = now;
+      }
+      const e = s.enemies[0];
+      return { attacks, hurt, at: `${e.x.toFixed(2)}, ${e.y.toFixed(2)}, height ${e.z.toFixed(1)}, ${e.mode}, sees ${e.sees}` };
+    }, type);
+    if ('error' in r) quiet.push(`${type}: ${r.error}`);
+    else if (!r.hurt) quiet.push(`${type} (${r.attacks} attack${r.attacks === 1 ? '' : 's'}; ended at ${r.at})`);
+  }
+  expect(quiet, 'every one of them hurt the player through the window').toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test.describe('crowds and props', () => {
   for (const door of [false, true])
     test(`six zombies all get through a one-cell corridor${door ? ' with a door' : ''}, not jammed at its mouth`, async ({ page }) => {
@@ -862,6 +964,54 @@ test.describe('crowds and props', () => {
     expect(r.most, `three or more reached the player at once (they ended at ${r.at.join(' / ')})`).toBeGreaterThanOrEqual(3);
     expect(errors).toEqual([]);
   });
+
+  for (const crowd of ['eight Warlords', 'forty of all kinds'] as const)
+    test(`${crowd} round the player: none comes closer than it walks up alone (none ends up inside the player)`, async ({ page }) => {
+      test.setTimeout(120_000);
+      const errors = collectErrors(page);
+      await page.goto('/');
+      await expect(page.getByTestId('home')).toBeVisible();
+      await page.evaluate(async (crowd) => {
+        const sfm = window.sfm;
+        await sfm.newProject('Crowd', 'empty');
+        sfm.createRoom(2, 2, 32, 32, { roomHeight: 24 });
+        sfm.placePlayerStart(18, 18, 0);
+        const kinds: Placeable[] =
+          crowd === 'eight Warlords'
+            ? ['enemy_boss']
+            : ['enemy_trex', 'enemy_demon', 'enemy_hound', 'enemy_zombie', 'enemy_soldier', 'enemy_boss', 'enemy_bloater', 'enemy_skitter'];
+        const n = crowd === 'eight Warlords' ? 8 : 40;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2;
+          const d = 6 + (i % 3) * 2.5;
+          sfm.placeThing(Math.round(18 + Math.cos(a) * d), Math.round(18 + Math.sin(a) * d), kinds[i % kinds.length], {
+            angle: ((a * 180) / Math.PI + 180) % 360,
+          });
+        }
+      }, crowd);
+      expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+      const r = await page.evaluate(() => {
+        // How close each walks up alone: its walking width (at most 0.45; the T-rex's 0.95 body walks as 0.45) and the player's 0.24.
+        const radius: Record<string, number> = { boss: 0.62, trex: 0.95, demon: 0.36, hound: 0.32, zombie: 0.3, soldier: 0.28, bloater: 0.38, skitter: 0.3 };
+        const p = window.sfm.play;
+        p.holdTime(true);
+        p.wakeAll();
+        const worst: Record<string, { by: number; at: string }> = {};
+        for (let t = 0; t < 20; t += 0.05) {
+          p.setCondition(100000);
+          const s = p.simulate({}, 0.05);
+          for (const e of s.enemies) {
+            if (e.mode === 'dead') continue;
+            const by = Math.min(radius[e.type] ?? 0.45, 0.45) + 0.24 - Math.hypot(e.x - s.x, e.y - s.y);
+            if (by > (worst[e.type]?.by ?? 0.02))
+              worst[e.type] = { by: Math.round(by * 100) / 100, at: `${t.toFixed(2)} s, ${e.mode}, ${Math.hypot(e.x - s.x, e.y - s.y).toFixed(2)} away` };
+          }
+        }
+        return worst;
+      });
+      expect(r, 'how far each kind came inside the distance it keeps alone').toEqual({});
+      expect(errors).toEqual([]);
+    });
 });
 
 test('many awake enemies: a game step stays quick', async ({ page }) => {

@@ -1,10 +1,12 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { builtinWebp } from './tools/vite-webp.mjs';
 
 // Everything the editor needs is bundled locally (fonts, textures) so the app
 // works offline and can be inlined into one HTML file by tools/single-file.mjs.
+// Built-in pictures go in as lossless WebP (the same pixels, much smaller): tools/vite-webp.mjs.
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), builtinWebp()],
   base: './',
   build: {
     outDir: 'dist',

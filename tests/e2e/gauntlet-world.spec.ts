@@ -506,6 +506,128 @@ test('what an enemy drops on a raised lift rides it down, and can be picked up t
   expect(errors).toEqual([]);
 });
 
+/**
+ * A lift at (8, 6) going up 8 (it goes when stepped on, or a button in a closed room near by calls it), with the
+ * Warlord at its edge pinned by a wall behind it (made unable to move or hurt, so it stays). The lift is called
+ * (the player steps on it and stays, or presses the button) and ten seconds go by: the lift sounds in that time,
+ * and where the lift and the player are. Then the Warlord goes away and the lift is called again (the player is
+ * still on it, or presses the button again): the lift sounds until it is up.
+ */
+async function warlordAtLift(page: Page, how: 'step' | 'button', wait: number) {
+  // From the second time round, the page may open on the editor (with its recovery copy) instead of the home screen.
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  await page.evaluate(async () => window.sfm.newProject('Warlord at a lift', 'empty'));
+  const boss = await page.evaluate(
+    ([how, wait]) => {
+      const sfm = window.sfm;
+      sfm.createRoom(2, 2, 12, 10, { roomHeight: 24 });
+      sfm.setLift([{ x: 8, y: 6 }], { to: 8, wait, touch: how === 'step' });
+      sfm.paint(
+        [4, 5, 6, 7, 8].map((y) => ({ x: 10, y })),
+        'wall',
+      );
+      const boss = sfm.placeThing(5, 9, 'enemy_boss', { props: { speed: 0, damage: 0 } })!;
+      sfm.createRoom(20, 2, 6, 6);
+      const button = sfm.placeThing(21, 4, 'button', { angle: 180 })!;
+      if (how === 'button' && !sfm.linkSwitch(button, 8, 6)) throw new Error(JSON.stringify(sfm.lastError()));
+      sfm.placePlayerStart(22, 4, 0);
+      sfm.placeThing(24, 6, 'exit');
+      return boss;
+    },
+    [how, wait] as const,
+  );
+  await play(page);
+  return page.evaluate(
+    ([boss, how]) => {
+      const p = window.sfm.play;
+      let played = p.state()!.audio.played;
+      let sounds = 0;
+      const count = (s: ReturnType<typeof p.simulate>) => {
+        const n = s.audio.played - played;
+        played = s.audio.played;
+        if (n > 0) sounds += s.audio.recent.slice(-Math.min(n, s.audio.recent.length)).filter((id) => id === 'lift').length;
+      };
+      const call = () => {
+        if (how === 'step') return count(p.simulate({}, 1 / 60));
+        p.teleport(21.5, 4.5);
+        p.face(180);
+        count(p.use(0.05));
+      };
+      p.moveEnemy(boss, 9.379, 6.5);
+      if (how === 'step') p.teleport(8.5, 6.5);
+      call();
+      for (let i = 0; i < 100; i++) count(p.simulate({}, 0.1));
+      const s = p.state()!;
+      const stuck = { sounds, pos: s.lifts[0].pos, boss: s.enemies[0], player: { x: s.x, z: s.z, health: s.health } };
+      // The Warlord goes away. Called again: the sounds until the lift is up.
+      p.moveEnemy(boss, 4.5, 9.5);
+      sounds = 0;
+      call();
+      for (let i = 0; i < 90 && p.state()!.lifts[0].pos < 8; i++) count(p.simulate({}, 1 / 60));
+      return { stuck, sounds, pos: p.state()!.lifts[0].pos };
+    },
+    [boss, how] as const,
+  );
+}
+
+for (const how of ['step', 'button'] as const) {
+  const kind = how === 'step' ? 'that goes when stepped on' : 'called by a button';
+  test(`a lift ${kind}, kept down by the Warlord at its edge, does not start or sound until it can go (wait 0 and 1)`, async ({ page }) => {
+    const errors = collectErrors(page);
+    for (const wait of [0, 1]) {
+      const r = await warlordAtLift(page, how, wait);
+      // Pinned there the whole time, and the lift never went: not a single start sound.
+      expect(r.stuck.boss.x).toBeCloseTo(9.379, 2);
+      expect(r.stuck.boss.z).toBe(0);
+      expect(r.stuck.pos).toBe(0);
+      expect(r.stuck.sounds).toBe(0);
+      if (how === 'step') expect(Math.floor(r.stuck.player.x)).toBe(8);
+      expect(r.stuck.player.z).toBe(0);
+      // Once it can go, it goes, with one start sound.
+      expect(r.pos).toBe(8);
+      expect(r.sounds).toBe(1);
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+test('a lift that goes when stepped on, with no room for the player at the top, stays down instead of bobbing', async ({ page }) => {
+  const errors = collectErrors(page);
+  await fresh(page, 'Low lift');
+  await page.evaluate(() => {
+    const sfm = window.sfm;
+    // The room's ceiling is 8: on a lift going up 4, the player (6 tall) has room only up to 2.
+    sfm.createRoom(2, 2, 12, 10);
+    sfm.setLift([{ x: 8, y: 6 }], { to: 4, wait: 0, touch: true });
+    sfm.placePlayerStart(4, 6, 0);
+    sfm.placeThing(11, 9, 'exit');
+  });
+  await play(page);
+  const r = await page.evaluate(() => {
+    const p = window.sfm.play;
+    let played = p.state()!.audio.played;
+    let sounds = 0;
+    let highest = 0;
+    p.teleport(8.5, 6.5);
+    for (let i = 0; i < 100; i++) {
+      const s = p.simulate({}, 0.1);
+      const n = s.audio.played - played;
+      played = s.audio.played;
+      if (n > 0) sounds += s.audio.recent.slice(-Math.min(n, s.audio.recent.length)).filter((id) => id === 'lift').length;
+      highest = Math.max(highest, s.lifts[0].pos);
+    }
+    const s = p.state()!;
+    return { sounds, highest, x: s.x, z: s.z, health: s.health };
+  });
+  expect(r.highest).toBe(0);
+  expect(r.sounds).toBe(0);
+  expect(Math.floor(r.x)).toBe(8);
+  expect(r.z).toBe(0);
+  expect(r.health).toBe(100);
+  expect(errors).toEqual([]);
+});
+
 test('a floor that hurts does not hurt an enemy standing on a lift, as it does not hurt the player there', async ({ page }) => {
   const errors = collectErrors(page);
   await fresh(page, 'Lava lift');

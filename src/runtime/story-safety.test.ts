@@ -195,7 +195,7 @@ describe('StoryRunner: actions in order after cutscenes', () => {
     expect(walks).toEqual(['walk:z', 'skipped', 'ended']);
   });
 
-  it('skipping a walk in legs: each leg ends where it leads before the next one starts', () => {
+  it('skipping a walk in legs: every leg goes to the host in order, and it walks them in turn when the cutscene ends', () => {
     const legs: Cutscene = {
       id: 'L',
       name: 'Round the wall',
@@ -213,7 +213,7 @@ describe('StoryRunner: actions in order after cutscenes', () => {
     r.playById('L');
     r.tickCutscene(0.1);
     r.skip();
-    expect(walks).toEqual(['walk:z', 'skipped', 'walk:z', 'skipped', 'walk:z', 'skipped']);
+    expect(walks).toEqual(['walk:z', 'walk:z', 'walk:z', 'skipped']);
   });
 });
 
@@ -657,6 +657,106 @@ describe('Skipping a cutscene at a question: what comes after waits for the answ
     // Nothing of the skipped dialogue was shown.
     expect(talk.log.map((l) => l.text)).toEqual(['Be careful.']);
   });
+});
+
+describe('Skipping a cutscene whose dialogue starts another with a question (a chain)', () => {
+  /**
+   * The cutscene says "Intro", then turns on after_answer. Intro's line starts "Middle" (depth 2) or "Question"
+   * (depth 1); Middle's line starts Question. Question asks yes or no; yes turns on said_yes.
+   */
+  function chain(depth: 1 | 2) {
+    const story = emptyStory();
+    const q = newLine({ text: 'Yes or no?' });
+    q.choices = [newChoice('Yes', { set: [{ flag: 'said_yes', on: true }] }), newChoice('No')];
+    const question = newDialogue('Question', { lines: [q] });
+    const middle = newDialogue('Middle', {
+      lines: [newLine({ text: 'Hold on.', set: [{ flag: 'heard_middle', on: true }], actions: [{ do: 'dialogue', id: question.id }] })],
+    });
+    const intro = newDialogue('Intro', {
+      lines: [newLine({ text: 'Hello.', actions: [{ do: 'dialogue', id: depth === 2 ? middle.id : question.id }] }), newLine({ text: 'Listen.' })],
+    });
+    story.dialogues = [intro, middle, question];
+    const flags = new Set<string>();
+    const order: string[] = [];
+    // eslint-disable-next-line prefer-const
+    let talk: Talk;
+    const act = (a: EventAction) => {
+      if (a.do === 'dialogue') talk.start(a.id);
+      else if (a.do === 'flag') {
+        flags.add(a.flag);
+        order.push(`flag:${a.flag}:${[...flags].includes('said_yes') ? 'after yes' : 'before'}`);
+      }
+    };
+    talk = new Talk(
+      () => story,
+      { flag: (f) => flags.has(f), hasKey: () => false, killed: () => false, setFlag: (f, on) => (on ? flags.add(f) : flags.delete(f)), act },
+      () => {},
+    );
+    const cut: Cutscene = {
+      ...newCutscene('Talk'),
+      steps: [
+        { do: 'dialogue', id: intro.id },
+        { do: 'flag', flag: 'after_answer', on: true },
+        { do: 'wait', seconds: 1 },
+      ],
+    };
+    const host: StoryHost = {
+      playerAt: () => ({ x: 0, y: 0, floor: 0 }),
+      floorIndex: () => 0,
+      enemiesLeft: () => 1,
+      act,
+      camera: () => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }),
+      eyeAt: () => 0,
+      walk: () => {},
+      talking: () => talk.active,
+      stopTalk: (id, started) => talk.hurry(id, started),
+    };
+    const r = new StoryRunner(host, [], [cut]);
+    return { r, talk, flags, order, cut };
+  }
+
+  for (const depth of [1, 2] as const) {
+    it(`a chain of ${depth}: the steps after the dialogue wait for the answer, skipped or watched`, () => {
+      // Watched.
+      const w = chain(depth);
+      w.r.playById(w.cut.id);
+      for (let i = 0; i < 10 && !w.talk.view()?.choices.length; i++) {
+        w.talk.next();
+        w.r.tickCutscene(0.1);
+      }
+      expect(w.talk.view()?.line.text).toBe('Yes or no?');
+      expect(w.flags.has('after_answer')).toBe(false);
+      w.talk.choose(0);
+      w.r.tickCutscene(0.1);
+      expect(w.order).toEqual(['flag:after_answer:after yes']);
+      // Skipped while Intro is said: the chain goes through quietly, up to the question.
+      const s = chain(depth);
+      s.r.playById(s.cut.id);
+      expect(s.talk.view()?.line.text).toBe('Hello.');
+      s.r.skip();
+      expect(s.r.cutscene).toBeNull();
+      expect(s.talk.view()?.line.text).toBe('Yes or no?');
+      expect(s.flags.has('after_answer')).toBe(false);
+      expect(s.flags.has('heard_middle')).toBe(depth === 2);
+      s.r.tick(1 / 60);
+      expect(s.flags.has('after_answer')).toBe(false);
+      s.talk.choose(0);
+      s.r.tick(1 / 60);
+      expect(s.order).toEqual(['flag:after_answer:after yes']);
+      expect(s.r.busy).toBe(false);
+      // Only the first line and the question were shown.
+      expect(s.talk.log.map((l) => l.text)).toEqual(['Hello.', 'Yes or no?']);
+      // Skipped once the question is up (Intro is over, the cutscene still waits for it): the same.
+      const q = chain(depth);
+      q.r.playById(q.cut.id);
+      for (let i = 0; i < 10 && !q.talk.view()?.choices.length; i++) q.talk.next();
+      q.r.skip();
+      expect(q.flags.has('after_answer')).toBe(false);
+      q.talk.choose(1);
+      q.r.tick(1 / 60);
+      expect(q.order).toEqual(['flag:after_answer:before']);
+    });
+  }
 });
 
 describe('The map checker and doors that dialogues open', () => {

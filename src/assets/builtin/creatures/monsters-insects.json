@@ -2619,6 +2619,148 @@
    },
    "boss": false,
    "notes": "A crawling mass of swollen red-brown ticks that latch on and feed."
+  },
+  "bug_centipede": {
+   "name": "Cave centipede",
+   "group": "insects",
+   "family": "Centipedes",
+   "tags": [
+    "centipede",
+    "cave",
+    "many legs",
+    "venom",
+    "insect"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "bug_centipede.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.25,
+    "height": 0.14,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.35,
+    "height": 1.8,
+    "stride": 0.3,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.09,
+      "cooldown": 0.7
+     }
+    ]
+   },
+   "stats": {
+    "health": 90,
+    "damage": 14,
+    "speed": 3.4,
+    "aggression": 80,
+    "sight": 14
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "insect",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "A rust-brown centipede as long as a man, plated on top, with a pair of yellow legs on every segment, long feelers, small amber eyes and poison claws under its head. Very fast; rears and bites."
   }
  }
 }

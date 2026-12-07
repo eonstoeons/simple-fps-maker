@@ -1479,6 +1479,15 @@
   "notes": "monsters pack; checked on review robot_platform: pass 5 (final renders, 2026-12-06). It flies (the game has flying creatures now)."
  },
  {
+  "name": "Experimental war machine",
+  "cat": "Enemies and monsters",
+  "sub": "Robots and machines",
+  "covers": [
+   "creature:robot_heavy"
+  ],
+  "notes": "monsters pack; checked on review robot_heavy: pass 4 (final renders, 2026-12-06). The heavy combat robot (a hulking robot with a rotary cannon and a missile box) serves as the experimental war machine."
+ },
+ {
   "name": "Orc",
   "cat": "Enemies and monsters",
   "sub": "Fantasy creatures",
@@ -1740,6 +1749,15 @@
    "creature:boss_cult_leader"
   ],
   "notes": "monsters pack; checked on review boss_cult_leader: pass 5 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Experimental super-organism",
+  "cat": "Enemies and monsters",
+  "sub": "Bosses",
+  "covers": [
+   "creature:boss_mutant_titan"
+  ],
+  "notes": "monsters pack; checked on review boss_mutant_titan: pass 4 (final renders, 2026-12-06). The mutant titan boss (a lab-grown giant with a second head) serves as the experimental super-organism."
  },
  {
   "name": "Regenerating zombie",

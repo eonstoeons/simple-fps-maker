@@ -10,6 +10,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readZip } from '../../src/project/zip';
 import { cell, clickCell, collectErrors, dragCells, openTab } from './helpers';
+import { builtinDataUrl } from '../../tools/vite-webp.mjs';
 
 const OUT = resolve('test-results/exports');
 const FLOOR = 'floor_terrazzo';
@@ -78,8 +79,9 @@ test('a new floor and ceiling from the library are painted, kept after a reload,
   // Saved and opened again after a reload.
   expect(await page.evaluate(() => window.sfm.save())).toBe(true);
   await page.reload();
-  await expect(page.getByTestId('home')).toBeVisible({ timeout: 120_000 });
-  await page.evaluate((pid) => window.sfm.openProject(pid), id);
+  // The app may open the start page or go straight back into the last project.
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible({ timeout: 120_000 });
+  if ((await page.evaluate(() => window.sfm.getProject()?.id)) !== id) await page.evaluate((pid) => window.sfm.openProject(pid), id);
   await expect(page.getByTestId('editor')).toBeVisible();
   expect((await cell(page, 5, 5))!.floor).toBe(FLOOR);
   expect((await cell(page, 14, 7))!.ceiling).toBe(CEILING);
@@ -109,9 +111,10 @@ test('a new floor and ceiling from the library are painted, kept after a reload,
   expect(at(5, 5).floor).toBe(FLOOR);
   expect(at(14, 10).floor).toBe(FLOOR);
   expect(at(9, 7).ceiling).toBe(CEILING);
+  // As the build puts each picture in: lossless WebP when that is smaller (tools/vite-webp.mjs), else the PNG.
   for (const t of [FLOOR, CEILING]) {
-    const png = readFileSync(resolve('src/assets/builtin/textures', `${t}.png`)).toString('base64');
-    expect(html.includes(png), `${t}.png inside the exported page`).toBe(true);
+    const { url } = builtinDataUrl(readFileSync(resolve('src/assets/builtin/textures', `${t}.png`)), resolve('node_modules/.cache/sfm-webp'));
+    expect(html.includes(url), `${t}.png inside the exported page`).toBe(true);
   }
 
   // The exported page plays on its own.
@@ -228,10 +231,9 @@ test('the six example instructions of the list can be done with sfm calls and li
     restyle(5, 12, 'floor_concrete_cracked', 'ceil_panels');
     check('cracked concrete room', 5, 12, 'floor_concrete_cracked', 'ceil_panels');
     // 3. "Make the laboratory floor sterile white epoxy and use illuminated modular ceiling panels."
-    //    (There is no white epoxy: the white lab floor is the nearest.)
     sfm.addRoomPreset(12, 9, 9, 7, 'lab');
-    restyle(14, 10, 'floor_lab', 'ceil_light_panel');
-    check('laboratory', 14, 10, 'floor_lab', 'ceil_light_panel');
+    restyle(14, 10, 'floor_epoxy_white', 'ceil_light_panel');
+    check('laboratory', 14, 10, 'floor_epoxy_white', 'ceil_light_panel');
     // 4. "Make the basement dark, damp and abandoned with a damaged concrete floor and exposed concrete ceiling."
     sfm.createRoom(23, 9, 9, 7);
     restyle(27, 12, 'floor_concrete_damp', 'ceil_concrete', 25);
@@ -257,5 +259,61 @@ test('the six example instructions of the list can be done with sfm calls and li
   });
   expect(r.bad).toEqual([]);
   expect(r.problems).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+// Marks laid flat on the ceiling (mount ceiling_flat): looking up, they are drawn on the
+// ceiling over the room and change the picture; under the open sky they are left out.
+test('stains, cracks and other marks lie flat on the ceiling', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible({ timeout: 120_000 });
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Ceiling marks', 'empty');
+    sfm.createRoom(4, 2, 14, 13);
+    sfm.select(Array.from({ length: 12 * 11 }, (_, i) => ({ x: 5 + (i % 12), y: 3 + Math.floor(i / 12) })));
+    sfm.setTexture('ceiling', 'ceil_plaster');
+    // A ceiling two walls up, so looking up shows the ceiling over the room ahead.
+    sfm.setHeights({ ceilingHeight: 16 });
+    sfm.setLight(90);
+    sfm.placePlayerStart(5, 8, 0);
+  });
+  const MARKS = ['water_stain_ceiling', 'crack_ceiling', 'scorch_ceiling', 'mold_ceiling', 'blood_ceiling', 'inscription_ceiling'];
+  const lookUp = async (shot: string) => {
+    expect(await page.evaluate(() => window.sfm.play.start(30_000))).toBe(true);
+    const r = await page.evaluate(() => {
+      window.sfm.play.holdTime(true);
+      window.sfm.play.face(0, 0.6);
+      window.sfm.play.simulate({}, 0.1);
+      return { brightness: window.sfm.play.sample().brightness, props: window.sfm.play.state()!.props };
+    });
+    await page.screenshot({ path: `.agents/textures/pw-out/${shot}.png` });
+    await page.evaluate(() => window.sfm.play.stop());
+    return r;
+  };
+  const plain = await lookUp('ceiling-plain');
+  await page.evaluate((marks) => {
+    // Two rows ahead of the player, kept clear of the gun at the bottom of the picture.
+    const at = [
+      [7, 6],
+      [7, 8],
+      [7, 10],
+      [9, 5],
+      [9, 7],
+      [9, 11],
+    ];
+    marks.forEach((art, i) => window.sfm.placeThing(at[i][0], at[i][1], 'decoration', { props: { art } }));
+  }, MARKS);
+  const marked = await lookUp('ceiling-marks');
+  const drawn = marked.props.filter((p) => MARKS.includes(p.art));
+  expect(drawn.map((p) => p.art).sort()).toEqual([...MARKS].sort());
+  for (const p of drawn) {
+    expect(p.mount, p.art).toBe('ceiling_flat');
+    expect(p.loaded, p.art).toBe(true);
+  }
+  // The stains are darker than the white plaster they are on.
+  expect(marked.brightness).toBeLessThan(plain.brightness - 0.01);
   expect(errors).toEqual([]);
 });

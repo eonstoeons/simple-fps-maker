@@ -480,7 +480,8 @@ const callerSrc = srcFiles
 /** Whether the game and the editor load each kind of pack (docs/ASSET_PIPELINE.md). */
 const engine = {
   creatures: /builtin\/creatures\//.test(allSrc) && /assets\/creatures['"]/.test(editorSrc + gameSrc),
-  props: /builtin\/props\//.test(allSrc) && /assets\/props['"]/.test(editorSrc + gameSrc),
+  // Props load through assets/library.ts (PROP_LIST, getProp), which the editor and the game use.
+  props: /builtin\/props\//.test(allSrc) && /assets\/(props|library)['"]/.test(editorSrc + gameSrc) && /\b(PROP_LIST|getProp)\b/.test(editorSrc + gameSrc),
   weapons: /builtin\/weapons\/packs\//.test(allSrc),
 };
 /** Sound and voice presets made in code (case labels and preset ids in the sound files). */
@@ -526,7 +527,7 @@ const quoted = (id) => new RegExp(`['"\`]${esc(id)}['"\`]`);
 const LEVEL = { missing: 0, created: 1, integrated: 2 };
 const CREATURE_TEMPERS = ['hostile', 'defensive', 'skittish', 'passive', 'friendly'];
 const CREATURE_MOVES = ['walk', 'fly', 'swim', 'static'];
-const PROP_MOUNTS = ['stand', 'wall', 'floor', 'ceiling'];
+const PROP_MOUNTS = ['stand', 'wall', 'floor', 'ceiling', 'ceiling_flat'];
 const TAB_LABEL = {
   weapons: 'weapon',
   objects: 'object',

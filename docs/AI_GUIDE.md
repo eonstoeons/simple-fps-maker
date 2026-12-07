@@ -133,3 +133,60 @@ Backup), and make a Backup again when you are done.
   start to exit): [AGENTS.md](../AGENTS.md).
 - `sfm.changes()` says what the last requests changed; use it to tell the owner
   in plain words what you did.
+- Notes, diaries and computer messages: `sfm.story.addDocument(name, { text })`.
+  Left without text it starts as one empty page, as in the editor.
+
+## Floors, ceilings and room looks
+
+Everything comes from the built-in library: search it, never make up an id.
+
+- `sfm.textures({ surface: 'floor', search: 'cracked concrete' })` finds textures
+  by words (names and tags: materials, colours, condition words such as cracked,
+  rust, damp, worn, abandoned), by the surface they suit (`floor`, `ceiling`,
+  `wall`, `step`, `door`), by category or by pack (`horror`, `medieval`, `scifi`…).
+- `sfm.applyRoomStyle(rooms, style)` gives existing rooms a look in one undo step:
+  a room style from `sfm.roomPresets()` (floor, ceiling, walls and light;
+  `{ furniture: true }` adds its furniture), or a look of your own such as
+  `{ floor, ceiling, wall, light }`. A room is a cell in it `{ x, y }`, a
+  rectangle `{ x, y, w, h }` (good for one corridor), a list, or `'selection'`.
+  `{ surfaces: ['floor'] }` changes only the floor.
+- `sfm.replaceTexture(from, to, { surface, rooms, map })` swaps a texture
+  everywhere it is used, on one surface, in some rooms or on every map
+  (`map: 'all'`). `sfm.replaceTexture(null)` repairs every missing texture
+  (a broken reference), with the default of each surface.
+- `sfm.resetRoomTextures(rooms)` puts a room's floor, ceiling and walls back to
+  the defaults a new room gets (floor_concrete, ceil_panels, wall_concrete).
+
+The owner's six examples, one call each (after finding the room's cell or rectangle):
+
+```js
+const find = (surface, words) => sfm.textures({ surface, search: words })[0].id;
+
+// "Make this corridor look like an abandoned hospital."
+sfm.applyRoomStyle({ x: 2, y: 2, w: 16, h: 5 }, 'abandoned_hospital');
+
+// "Give this room cracked concrete floors and a stained suspended ceiling."
+sfm.applyRoomStyle({ x: 5, y: 12 }, { floor: find('floor', 'cracked concrete'), ceiling: find('ceiling', 'suspended') });
+
+// "Make the laboratory floor sterile white epoxy and use illuminated modular ceiling panels."
+sfm.applyRoomStyle({ x: 14, y: 10 }, { floor: find('floor', 'white epoxy'), ceiling: find('ceiling', 'light panel') });
+
+// "Make the basement dark, damp and abandoned with a damaged concrete floor and exposed concrete ceiling."
+sfm.applyRoomStyle({ x: 27, y: 12 }, {
+  floor: find('floor', 'damp concrete'),
+  ceiling: find('ceiling', 'concrete'),
+  wall: find('wall', 'cracked concrete'),
+  light: 25,
+});
+
+// "Create a medieval dungeon using stone flooring and vaulted stone ceilings."
+// The dungeon_cell style is stone flagstones (floor_dungeon) under a vault (ceil_vault), lit by torches.
+sfm.createRoom(2, 18, 10, 8);
+sfm.applyRoomStyle({ x: 4, y: 20 }, 'dungeon_cell', { furniture: true });
+
+// "Use metal grating floors and industrial steel ceiling panels for this factory."
+sfm.applyRoomStyle({ x: 16, y: 20 }, { floor: find('floor', 'metal grating'), ceiling: find('ceiling', 'industrial steel') });
+```
+
+Each answers what it changed (`cells`, `walls`, `furniture`), or `null` with
+the reason in `sfm.lastError()` when the cell is not inside a room.

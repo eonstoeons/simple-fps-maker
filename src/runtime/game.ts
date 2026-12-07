@@ -27,11 +27,11 @@ import {
   keptByCount,
   thinnedEnemies,
 } from '../project/rules';
-import { SPAN_ROOF, SPAN_SKY, bandAt, buildSpace, columnIndex, spanAt, standHeight, type Space } from '../project/space';
+import { SPAN_ROOF, SPAN_SKY, bandAt, buildSpace, canStepSpans, columnIndex, spanAt, standHeight, type Space } from '../project/space';
 import { WEAPON_IDS, angleDir, isEnemy, isItem, isMarker, isPower, isThingType, npcCreature, thingInfo, type WeaponId } from '../project/things';
 import { POWERS, floorHazard, powerInfo, powerOfThing } from '../project/powers';
 import { isScope, type AimStyle } from '../project/aiming';
-import { callLift, collectLifts, liftAt, stepLifts, type LiftState } from './lifts';
+import { collectLifts, liftAt, startLift, stepLifts, type LiftState } from './lifts';
 import {
   MAX_STEP_UP,
   PLAYER_HEIGHT,
@@ -321,6 +321,8 @@ interface PropLook {
   wall: { x: number; y: number; dx: number; dy: number } | null;
   /** A ceiling prop: the ceiling's height (height steps). */
   ceil: number;
+  /** A ceiling prop under the open sky (no ceiling): a flat ceiling picture is then not drawn. */
+  open?: boolean;
 }
 
 /** A sign or a computer screen on a wall. */
@@ -1107,6 +1109,8 @@ export class Game {
   private envCache: { from: Level['environment']; ambient: number; env: Level['environment'] } | null = null;
   /** Enemies walking somewhere in a cutscene. */
   private walkers = new Map<string, { x: number; y: number }>();
+  /** A walk in legs: the points an enemy walks to next, in turn, once it is where it is walking to now (`walkers`). */
+  private walkLegs = new Map<string, { x: number; y: number }[]>();
   /** Documents read and artifacts taken on this map (object ids). */
   readonly readThings = new Set<string>();
   readonly collected = new Set<string>();
@@ -1904,6 +1908,7 @@ export class Game {
     this.finishNotified = false;
     this.finishWaiting = false;
     this.walkers.clear();
+    this.walkLegs.clear();
     this.ambient = null;
     this.storyStarted = false;
     this.storyRunner?.reset();
@@ -2385,6 +2390,8 @@ export class Game {
       const dx = e ? to.x - e.x : 0;
       const dy = e ? to.y - e.y : 0;
       const d = Math.hypot(dx, dy);
+      // There, with more of the walk to go (a walk in legs): on to its next point.
+      if (e && d < 0.08 && this.nextLeg(id)) continue;
       if (!e || d < 0.08) {
         this.walkers.delete(id);
         // There: back to standing, unless it was already after the player (walking shows as chasing).
@@ -2424,8 +2431,12 @@ export class Game {
       act: (a) => game.act(a),
       camera: (): Cam => ({ x: game.player.x, y: game.player.y, z: game.player.eyeZ * UNIT, yaw: game.player.yaw, pitch: game.player.pitch }),
       eyeAt: (f, x, y) => (standHeight(game.space, f, x, y) + EYE_HEIGHT) * UNIT,
+      // A walk in legs: an enemy still walking goes on to this point once it gets where it is going, so it ends in the
+      // same place whether the cutscene is watched or skipped (a walk never cuts a corner the creator went round).
       walk: (thing, x, y) => {
-        if (game.enemies.some((e) => e.id === thing)) game.walkers.set(thing, { x, y });
+        if (!game.enemies.some((e) => e.id === thing)) return;
+        if (!game.walkers.has(thing)) game.walkers.set(thing, { x, y });
+        else game.walkLegs.set(thing, [...(game.walkLegs.get(thing) ?? []), { x, y }]);
       },
       talking: () => game.talk.active,
       // (Where dialogues never play, a match other than co-op, a cutscene's dialogue is never said, skipped or not.)
@@ -2439,7 +2450,8 @@ export class Game {
    * (walls still stop it), so the enemy is where the walk leads. Then no walk goes on into the game or a later cutscene.
    */
   private endWalks(_skipped: boolean): void {
-    const at = () => [...this.walkers.keys()].flatMap((id) => this.enemies.filter((e) => e.id === id).flatMap((e) => [e.x, e.y]));
+    // (Where each walker is and where it is going: a new leg is not "stuck".)
+    const at = () => [...this.walkers].flatMap(([id, to]) => this.enemies.filter((e) => e.id === id).flatMap((e) => [e.x, e.y, to.x, to.y]));
     for (let i = 0; this.walkers.size && i < 60 * 60; i++) {
       const before = at();
       this.tickWalkers(TICK);
@@ -2448,6 +2460,17 @@ export class Game {
       if (after.length === before.length && after.every((v, k) => Math.abs(v - before[k]) < 1e-6)) break;
     }
     this.walkers.clear();
+    this.walkLegs.clear();
+  }
+
+  /** A walker got where it was going: on to the next leg of its walk, if it has one. */
+  private nextLeg(id: string): boolean {
+    const legs = this.walkLegs.get(id);
+    const to = legs?.shift();
+    if (!legs?.length) this.walkLegs.delete(id);
+    if (!to) return false;
+    this.walkers.set(id, to);
+    return true;
   }
 
   /** Turn a flag on or off; turning one on runs the events waiting for it. */
@@ -2786,7 +2809,7 @@ export class Game {
   private useLift(p: PlayerState = this.player): boolean {
     const l = this.liftNear(p);
     if (!l) return false;
-    if (callLift(l)) this.playAt('lift', l.cells[0].x + 0.5, l.cells[0].y + 0.5);
+    if (startLift(l, (q, next) => this.liftSqueezes(q, next))) this.playAt('lift', l.cells[0].x + 0.5, l.cells[0].y + 0.5);
     return true;
   }
 
@@ -2909,35 +2932,56 @@ export class Game {
     return s >= 0 && !Number.isNaN(this.space.swimTop[s]);
   }
 
-  /** An enemy standing still: it falls, a flier hovers, or a swimmer treads water. */
   /**
    * An enemy placed in a doorway (an old map, or a door put on it afterwards)
    * would be shut in by the closed door until the player opened it: it starts
-   * on the open floor beside the door instead (the nearest spot on its level).
+   * on the open floor beside the door instead. It goes the way it could walk
+   * (never through a wall) to the nearest such spot, on the side it faces when
+   * both are as near; with no way out of the doorway it stays (the map check warns).
    */
   private outOfDoorway(e: Enemy): void {
     if (e.def.moves === 'fly' || e.def.moves === 'static') return;
-    const cx = Math.floor(e.x);
-    const cy = Math.floor(e.y);
-    const inDoor = (column: number) => this.doorsByColumn.get(column)?.some((d) => d.bottom <= e.z + MAX_STEP_UP && d.top > e.z);
-    if (!inDoor(columnIndex(this.space, cx, cy))) return;
+    const sp = this.space;
+    const doorIn = (t: number) => this.doorsByColumn.get(sp.column[t])?.some((d) => d.bottom < sp.top[t] && d.top > sp.bottom[t]);
+    const start = spanAt(sp, Math.floor(e.x), Math.floor(e.y), e.z + 0.01);
+    if (start < 0 || !doorIn(start)) return;
     const r = Math.min(e.body.r, WALK_RADIUS);
-    let best: { x: number; y: number; z: number; d: number } | null = null;
-    for (let dy = -3; dy <= 3; dy++)
-      for (let dx = -3; dx <= 3; dx++) {
-        const d = Math.hypot(dx, dy);
-        if (!d || (best && d >= best.d)) continue;
-        const column = columnIndex(this.space, cx + dx, cy + dy);
-        if (column < 0 || inDoor(column)) continue;
-        const pr = this.mover.probe(cx + dx + 0.5, cy + dy + 0.5, e.z, r);
-        if (pr && Math.abs(pr.floor - e.z) <= MAX_STEP_UP) best = { x: cx + dx + 0.5, y: cy + dy + 0.5, z: pr.floor, d };
+    const ahead = { x: e.x + Math.cos(e.yaw), y: e.y + Math.sin(e.yaw) };
+    const seen = new Set([start]);
+    let ring = [start];
+    for (let step = 0; step < 8 && ring.length; step++) {
+      const next: number[] = [];
+      let best: { x: number; y: number; z: number; d: number } | null = null;
+      for (const s of ring) {
+        const x = sp.column[s] % sp.width;
+        const y = (sp.column[s] - x) / sp.width;
+        for (let k = 0; k < 4; k++) {
+          const dx = k < 2 ? 1 - 2 * k : 0;
+          const dy = k < 2 ? 0 : 5 - 2 * k;
+          const c = columnIndex(sp, x + dx, y + dy);
+          if (c < 0) continue;
+          for (let t = sp.first[c]; t < sp.first[c] + sp.count[c]; t++) {
+            if (seen.has(t) || !canStepSpans(sp, s, t)) continue;
+            seen.add(t);
+            next.push(t);
+            if (doorIn(t)) continue;
+            const pr = this.mover.probe(x + dx + 0.5, y + dy + 0.5, sp.bottom[t], r);
+            const d = Math.hypot(x + dx + 0.5 - ahead.x, y + dy + 0.5 - ahead.y);
+            if (pr && (!best || d < best.d)) best = { x: x + dx + 0.5, y: y + dy + 0.5, z: pr.floor, d };
+          }
+        }
       }
-    if (!best) return;
-    e.x = e.homeX = e.body.x = best.x;
-    e.y = e.homeY = e.body.y = best.y;
-    e.z = e.homeZ = e.ground = e.body.z = best.z;
+      if (best) {
+        e.x = e.homeX = e.body.x = best.x;
+        e.y = e.homeY = e.body.y = best.y;
+        e.z = e.homeZ = e.ground = e.body.z = best.z;
+        return;
+      }
+      ring = next;
+    }
   }
 
+  /** An enemy standing still: it falls, a flier hovers, or a swimmer treads water. */
   private settleEnemy(e: Enemy, dt: number): void {
     if (e.def.moves === 'fly' && e.mode !== 'dead') {
       this.flyEnemy(e, 0, 0, dt);
@@ -3085,7 +3129,8 @@ export class Game {
     // A lift that goes when someone steps on it (online, the host runs the lifts: it sees guests step on them).
     if (under && p.onGround && this.runsWorld) {
       const l = liftAt(this.lifts, under.f, Math.floor(p.x), Math.floor(p.y));
-      if (l && l.touch && l.pos === l.rest && l.target === l.rest && callLift(l)) this.playAt('lift', p.x, p.y);
+      // Not when it cannot get up (someone in the way, or no room for the player at the top): it stays down, quietly.
+      if (l && l.touch && l.pos === l.rest && l.target === l.rest && startLift(l, (q, next) => this.liftSqueezes(q, next))) this.playAt('lift', p.x, p.y);
     }
   }
 
@@ -3733,7 +3778,7 @@ export class Game {
         d.target = 1;
         d.wait = Math.max(d.wait, BUTTON_WAIT);
       }
-      for (const l of s.lifts) callLift(l);
+      for (const l of s.lifts) startLift(l, (q, next) => this.liftSqueezes(q, next));
     } else {
       s.on = !s.on;
       this.play('lever');
@@ -3748,13 +3793,14 @@ export class Game {
       }
       for (const l of s.lifts) {
         l.held = s.on || this.switches.some((o) => o.on && o.lifts.includes(l));
-        if (s.on) callLift(l);
+        if (s.on) startLift(l, (q, next) => this.liftSqueezes(q, next));
         else if (!l.held) l.wait = 0;
       }
     }
     // Online: the lever shows on (the button pressed) for everyone.
     if (this.net?.role === 'host') this.net.event({ k: 'sw', id: s.id, on: s.on, pressed: s.pressed });
-    if (s.lifts.length) this.playAt('lift', s.lifts[0].cells[0].x + 0.5, s.lifts[0].cells[0].y + 0.5);
+    // The lift sound only for a lift that goes (one kept down by someone in the way stays quiet; one let go sounds as it starts).
+    if (s.lifts.some((l) => l.pos !== l.target)) this.playAt('lift', s.lifts[0].cells[0].x + 0.5, s.lifts[0].cells[0].y + 0.5);
     if (s.exit && (this.mode === 'single' || this.mode === 'coop')) {
       this.finish();
       return;
@@ -4599,7 +4645,8 @@ export class Game {
   /** A soldier fires one bullet: it hits, or kicks up a puff near the player. */
   private enemyBullet(e: Enemy, p: PlayerState, hit: boolean): void {
     if (hit) return;
-    const from = { x: e.x, y: e.y, z: this.enemyEyeZ(e, 0.75) };
+    // From as low as it saw the player from (a tall one behind a window shoots through it).
+    const from = { x: e.x, y: e.y, z: this.enemyEyeZ(e, Math.min(0.75, e.aimK)) };
     const tz = p.z + PLAYER_HEIGHT * (0.2 + this.rand() * 0.8);
     const yaw = Math.atan2(p.y - e.y, p.x - e.x) + (this.rand() * 2 - 1) * 0.12;
     const flat = Math.hypot(p.x - e.x, p.y - e.y);
@@ -4612,7 +4659,7 @@ export class Game {
   private throwFireball(e: Enemy, p: PlayerState, spread = 0, missile: 'fire' | 'rocket' | 'bolt' = 'fire'): void {
     const rocket = missile === 'rocket';
     const bolt = missile === 'bolt';
-    const from = { x: e.x, y: e.y, z: this.enemyEyeZ(e, 0.7) };
+    const from = { x: e.x, y: e.y, z: this.enemyEyeZ(e, Math.min(0.7, e.aimK)) };
     const to = { x: p.x, y: p.y, z: p.z + PLAYER_HEIGHT * 0.55 };
     const flat = Math.max(0.01, Math.hypot(to.x - from.x, to.y - from.y));
     const yaw = Math.atan2(to.y - from.y, to.x - from.x) + spread;
@@ -6093,11 +6140,12 @@ export class Game {
         .sort((a, b) => gap(a) - gap(b))
         .find((s) => this.pointAt(cx + 0.5 + s.dx, cy + 0.5 + s.dy, z + Math.min(4, Math.max(1, def.size * 4))) === 'solid');
       if (wall) look.wall = { x: cx, y: cy, dx: wall.dx, dy: wall.dy };
-    } else if (def.mount === 'ceiling') {
+    } else if (def.mount === 'ceiling' || def.mount === 'ceiling_flat') {
       const k = spanAt(this.space, cx, cy, z + 0.01);
       const top = k >= 0 ? this.space.top[k] : Infinity;
       // Under the open sky it hangs one wall high.
       look.ceil = Number.isFinite(top) ? top : z + 8;
+      if (!Number.isFinite(top)) look.open = true;
     }
     void f;
     return look;
@@ -6124,6 +6172,7 @@ export class Game {
       return { x: look.wall.x + 0.5 + look.wall.dx * 0.35, y: look.wall.y + 0.5 + look.wall.dy * 0.35, z: s.z * UNIT + this.wallPropBase(s) + s.size * 0.6 };
     if (look.def.mount === 'ceiling') return { x: s.x, y: s.y, z: look.ceil * UNIT - s.size * 0.7 };
     if (look.def.mount === 'floor') return { x: s.x, y: s.y, z: s.z * UNIT + 0.15 };
+    if (look.def.mount === 'ceiling_flat') return { x: s.x, y: s.y, z: look.ceil * UNIT - 0.15 };
     return { x: s.x, y: s.y, z: s.z * UNIT + s.size * 0.8 };
   }
 
@@ -6149,6 +6198,12 @@ export class Game {
     }
     if (def.mount === 'floor') {
       this.floorQuad(s.x, s.y, s.z * UNIT + 0.01 + (s.id ? (s.id.charCodeAt(s.id.length - 1) % 7) * 0.0004 : 0), look.yaw, s.size, tex, n, lit);
+      return;
+    }
+    if (def.mount === 'ceiling_flat') {
+      // Flat on the ceiling, face down; nothing to stick to under the open sky.
+      if (!look.open)
+        this.floorQuad(s.x, s.y, look.ceil * UNIT - 0.01 - (s.id ? (s.id.charCodeAt(s.id.length - 1) % 7) * 0.0004 : 0), look.yaw, s.size, tex, n, lit, true);
       return;
     }
     const y0 = def.mount === 'ceiling' ? look.ceil * UNIT - s.size : s.z * UNIT;
@@ -6193,16 +6248,19 @@ export class Game {
       }
   }
 
-  /** A picture lying flat on the floor at height h, turned to `yaw` (the top of the picture points the way it faces). */
-  private floorQuad(x: number, y: number, h: number, yaw: number, size: number, tex: string, n: number, light: number): void {
+  /**
+   * A picture lying flat on the floor at height h, turned to `yaw` (the top of the picture points the way it faces).
+   * `below`: flat on a ceiling instead, mirrored so it reads the right way round from underneath.
+   */
+  private floorQuad(x: number, y: number, h: number, yaw: number, size: number, tex: string, n: number, light: number, below = false): void {
     const fx = Math.cos(yaw);
     const fy = Math.sin(yaw);
     // Picture up is the facing; picture right is the facing turned a quarter clockwise (seen from above).
-    const rx = -fy;
-    const ry = fx;
+    const rx = below ? fy : -fy;
+    const ry = below ? -fx : fx;
     const half = size / 2;
     const part = size / n;
-    const outdoor = this.outdoorAt(x, y, h / UNIT + 1);
+    const outdoor = this.outdoorAt(x, y, h / UNIT + (below ? -1 : 1));
     for (let row = 0; row < n; row++)
       for (let col = 0; col < n; col++) {
         const l = -half + col * part;
@@ -6472,7 +6530,7 @@ export class Game {
     for (const f of this.fighters) {
       if (f.dead || f.left) continue;
       const d = Math.hypot(f.p.x - e.x, f.p.y - e.y);
-      const seen = d < e.stats.sight && this.lineClear(e.x, e.y, this.enemyEyeZ(e, 0.85), f.p.x, f.p.y, f.p.eyeZ);
+      const seen = d < e.stats.sight && this.brain.sightFrom(e, f.p) !== null;
       if ((seen && !bestSeen) || (seen === bestSeen && d < bestD)) {
         best = f;
         bestD = d;
@@ -6905,7 +6963,8 @@ export class Game {
     const under = this.cellUnder(x, y, z);
     if (!under) return;
     const l = liftAt(this.lifts, under.f, Math.floor(x), Math.floor(y));
-    if (l && l.touch && l.pos === l.rest && l.target === l.rest && Math.abs(z - l.pos) < 0.4 && callLift(l)) this.playAt('lift', x, y);
+    if (!l || !l.touch || l.pos !== l.rest || l.target !== l.rest || Math.abs(z - l.pos) >= 0.4) return;
+    if (startLift(l, (q, next) => this.liftSqueezes(q, next))) this.playAt('lift', x, y);
   }
 
   /**

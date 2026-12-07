@@ -1,6 +1,186 @@
 {
  "pack": "animals-cats",
  "creatures": {
+  "lion": {
+   "name": "Lion",
+   "group": "animals",
+   "family": "Big cats",
+   "tags": [
+    "cat",
+    "savanna",
+    "predator",
+    "mane"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "lion.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.9829,
+    "height": 0.5333,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.29,
+    "height": 4.1,
+    "stride": 0.184,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.2
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.22
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.93,
+      "cooldown": 0.6
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.4,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.53,
+      "maxRange": 3.53,
+      "cooldown": 1.5
+     }
+    ]
+   },
+   "stats": {
+    "health": 160,
+    "damage": 24,
+    "speed": 4.2,
+    "aggression": 60,
+    "sight": 22
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "big-cat",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "Male lion with a dark mane and tufted tail. Bounds in a gallop, pounces."
+  },
   "tiger": {
    "name": "Tiger",
    "group": "animals",
@@ -199,7 +379,7 @@
     "file": "leopard.png",
     "cols": 8,
     "tiles": 1,
-    "size": 0.7124,
+    "size": 0.7188,
     "height": 0.3467,
     "frames": [
      "idle_r0",
@@ -297,7 +477,7 @@
    "def": {
     "radius": 0.21,
     "height": 2.6,
-    "stride": 0.125,
+    "stride": 0.126,
     "painChance": 0.4,
     "keepAway": 0,
     "blood": "blood",
@@ -561,7 +741,7 @@
     "file": "cheetah.png",
     "cols": 8,
     "tiles": 1,
-    "size": 0.9083,
+    "size": 0.9175,
     "height": 0.4222,
     "frames": [
      "idle_r0",
@@ -657,9 +837,9 @@
     ]
    },
    "def": {
-    "radius": 0.26,
+    "radius": 0.27,
     "height": 3.2,
-    "stride": 0.212,
+    "stride": 0.215,
     "painChance": 0.4,
     "keepAway": 0,
     "blood": "blood",
@@ -682,7 +862,7 @@
        }
       ],
       "minRange": 0,
-      "maxRange": 0.9,
+      "maxRange": 0.91,
       "cooldown": 0.6
      },
      {
@@ -702,8 +882,8 @@
         "time": 0.3
        }
       ],
-      "minRange": 1.5,
-      "maxRange": 3.5,
+      "minRange": 1.51,
+      "maxRange": 3.51,
       "cooldown": 1.5
      }
     ]

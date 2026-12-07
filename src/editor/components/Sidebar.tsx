@@ -868,7 +868,7 @@ function PropsSection({ props, pick, on, searching }: { props: readonly Prop[]; 
                   key={p.id}
                   className={`tex-card${on(p.id) ? ' on' : ''}`}
                   data-testid={`deco-${p.id}`}
-                  data-tip={`${p.name}${p.mount === 'wall' ? ' (goes on a wall)' : p.mount === 'ceiling' ? ' (hangs from the ceiling)' : p.mount === 'floor' ? ' (lies on the floor)' : p.solid ? '' : ' (players walk through it)'}: click, then click the map`}
+                  data-tip={`${p.name}${p.mount === 'wall' ? ' (goes on a wall)' : p.mount === 'ceiling' ? ' (hangs from the ceiling)' : p.mount === 'ceiling_flat' ? ' (lies flat on the ceiling)' : p.mount === 'floor' ? ' (lies on the floor)' : p.solid ? '' : ' (players walk through it)'}: click, then click the map`}
                   data-tip-side="right"
                   onClick={() => pick(p.id)}
                 >

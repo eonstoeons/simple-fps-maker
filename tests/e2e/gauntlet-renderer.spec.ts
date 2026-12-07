@@ -205,12 +205,13 @@ test('a graphics card reset during a cutscene, and on the death screen, gives th
   expect(dead.mean).toBeGreaterThan(4);
   await resetGpu(page);
   same(dead, await picture(page), 'on the death screen');
-  // Playing again after dying: the weapon is in hand.
+  // Playing again after dying: the weapon is in hand (once it has swung back into place: about three seconds).
   await page.evaluate(() => {
     window.sfm.play.restart();
     window.sfm.play.simulate({}, 1);
     window.sfm.play.teleport(4.5, 4.5);
     window.sfm.play.face(0);
+    window.sfm.play.simulate({}, 4);
   });
   weaponSame(normal, await picture(page), 'after dying and starting again');
   expect(errors).toEqual([]);

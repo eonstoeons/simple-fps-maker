@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { callLift, stepLifts, type LiftState } from './lifts';
+import { callLift, startLift, stepLifts, type LiftState } from './lifts';
 
 function lift(patch: Partial<LiftState> = {}): LiftState {
   return {
@@ -104,4 +104,71 @@ describe('lifts', () => {
       expect(played).toBe(1);
     });
   }
+
+  /**
+   * One game step, as the game does it, counting the lift's start sounds: someone standing on a lift that goes when
+   * stepped on calls it while it rests, then the lifts move (a sound for each that changed and is now moving).
+   */
+  function step(l: LiftState, standing: boolean, blocked: (l: LiftState, next: number) => boolean): number {
+    const called = standing && l.touch && l.pos === l.rest && l.target === l.rest && startLift(l, blocked) ? 1 : 0;
+    return called + stepLifts([l], 1 / 60, blocked).filter((q) => q.pos !== q.target).length;
+  }
+
+  for (const waitTime of [0, 1]) {
+    it(`a lift that goes when stepped on (wait ${waitTime}), a creature in the way, stays down and quiet until it can go`, () => {
+      const l = lift({ touch: true, waitTime });
+      let inTheWay = true;
+      const blocked = (_: LiftState, next: number) => inTheWay && next > 0;
+      let played = 0;
+      for (let t = 0; t < 10; t += 1 / 60) played += step(l, true, blocked);
+      expect(l.pos).toBe(0);
+      expect(played).toBe(0);
+      // The creature goes: the lift starts once, and goes up.
+      inTheWay = false;
+      played = 0;
+      for (let i = 0; i < 60 && l.pos < 8; i++) played += step(l, true, blocked);
+      expect(l.pos).toBe(8);
+      expect(played).toBe(1);
+    });
+
+    it(`a button lift (wait ${waitTime}), a creature in the way, does not start or sound; pressed again once clear, it goes`, () => {
+      const l = lift({ waitTime });
+      let inTheWay = true;
+      const blocked = (_: LiftState, next: number) => inTheWay && next > 0;
+      let played = startLift(l, blocked) ? 1 : 0;
+      for (let t = 0; t < 10; t += 1 / 60) played += step(l, false, blocked);
+      expect(l.pos).toBe(0);
+      expect(played).toBe(0);
+      inTheWay = false;
+      played = startLift(l, blocked) ? 1 : 0;
+      for (let i = 0; i < 60 && l.pos < 8; i++) played += step(l, false, blocked);
+      expect(l.pos).toBe(8);
+      expect(played).toBe(1);
+    });
+  }
+
+  it('a lift that goes when stepped on, with no room for its rider at the top, stays down instead of bobbing', () => {
+    // The ceiling leaves the rider room only up to 2.
+    const l = lift({ touch: true, waitTime: 0 });
+    const blocked = (_: LiftState, next: number) => next > 2;
+    let played = 0;
+    for (let t = 0; t < 10; t += 1 / 60) played += step(l, true, blocked);
+    expect(l.pos).toBe(0);
+    expect(played).toBe(0);
+  });
+
+  it('a switch that holds a lift up, turned on while someone is in the way, sends it up by itself once they go', () => {
+    const l = lift({ held: true });
+    let inTheWay = true;
+    const blocked = (_: LiftState, next: number) => inTheWay && next > 0;
+    expect(startLift(l, blocked)).toBe(false);
+    let played = 0;
+    for (let t = 0; t < 5; t += 1 / 60) played += step(l, false, blocked);
+    expect(l.pos).toBe(0);
+    expect(played).toBe(0);
+    inTheWay = false;
+    for (let t = 0; t < 2.5; t += 1 / 60) played += step(l, false, blocked);
+    expect(l.pos).toBe(8);
+    expect(played).toBe(1);
+  });
 });

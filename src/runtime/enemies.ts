@@ -514,6 +514,8 @@ export interface Enemy {
   stuck: number;
   /** Seconds it has been held up on its way (by others in a crowd, mostly): it steps round them, then squeezes past. */
   jam: number;
+  /** The height it last saw the player from, as a share of its height (0.75 from its eyes): it shoots from no higher. */
+  aimK: number;
   /** Seconds left of walking straight at the player (or along the map after being stuck). */
   detour: number;
   /** Seconds until its next idle noise. */
@@ -612,6 +614,7 @@ export function makeEnemy(id: string, enemy: EnemyId, stats: EnemySettings, x: n
     span: -1,
     stuck: 0,
     jam: 0,
+    aimK: 0.75,
     detour: 0,
     // Spread the first growls out by position, not Math.random, so a game replays the same way.
     noiseIn: 2 + ((Math.floor(x) * 7 + Math.floor(y) * 13) % 16) / 4,
@@ -638,6 +641,13 @@ export const isHostile = (e: Enemy): boolean => !e.def.temper || e.def.temper ==
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const agg = (e: Enemy) => e.stats.aggression / 100;
+/** Where an enemy looks from (a share of its height) and at (the player's eyes, or chest), in order: its eyes first. */
+const SIGHT_LINES: readonly (readonly [number, boolean])[] = [
+  [0.85, true],
+  [0.5, true],
+  [0.5, false],
+  [0.2, false],
+];
 /** Seconds held up in a crowd before an enemy squeezes past the others. */
 const JAM_SQUEEZE = 1;
 /** Which way an enemy steps round one in its way: left (1) or right (−1), fixed by its id. */
@@ -993,7 +1003,23 @@ export class EnemyBrain {
       const rel = wrap(Math.atan2(p.y - e.y, p.x - e.x) - e.yaw);
       if (Math.abs(rel) > (110 * Math.PI) / 180) return false;
     }
-    return this.host.lineClear(e.x, e.y, this.eye(e, 0.85), p.x, p.y, p.eyeZ);
+    const k = this.sightFrom(e, p);
+    if (k === null) return false;
+    e.aimK = k;
+    return true;
+  }
+
+  /**
+   * Can it see the player from its eyes, or failing that from lower down its body
+   * (a tall one behind a window, under a low lintel: any part of it the player
+   * could shoot)? Returns the height it sees from, as a share of its height
+   * (it shoots from no higher than that), or null.
+   */
+  sightFrom(e: Enemy, p: PlayerState): number | null {
+    const h = this.host;
+    const chest = p.z + PLAYER_HEIGHT * 0.45;
+    for (const [k, eyes] of SIGHT_LINES) if (h.lineClear(e.x, e.y, this.eye(e, k), p.x, p.y, eyes ? p.eyeZ : chest)) return Math.min(k, 0.75);
+    return null;
   }
 
   /** Where it looks (0.85) or shoots (0.75) from: under the ceiling over it (see enemyEye). */
@@ -1061,7 +1087,7 @@ export class EnemyBrain {
     switch (a.kind) {
       case 'burst': {
         this.say(e, 'attack');
-        const sees = h.lineClear(e.x, e.y, this.eye(e, 0.75), p.x, p.y, p.z + PLAYER_HEIGHT * 0.6);
+        const sees = h.lineClear(e.x, e.y, this.eye(e, Math.min(0.75, e.aimK)), p.x, p.y, p.z + PLAYER_HEIGHT * 0.6);
         // Harder to hit from far away.
         const chance = sees ? Math.max(0.2, Math.min(0.8, 0.85 - dist * 0.035)) : 0;
         const hit = !t.dead && h.rand() < chance * (1 - h.missChance(t));

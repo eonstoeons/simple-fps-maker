@@ -3,8 +3,10 @@
 
 Paints original 64x64 pixel-art props in code, with the palettes and helpers of
 tools/art/textures.py: flat floor markings and damage (mount "floor", drawn flat
-on the floor) and things that hang from the ceiling (mount "ceiling": the top of
-the picture touches the ceiling). Nothing is imported from outside the project.
+on the floor), things that hang from the ceiling (mount "ceiling": the top of
+the picture touches the ceiling) and marks flat on the ceiling (mount "ceiling_flat":
+stains, cracks, scorch, mould, blood, an inscription). Nothing is imported from
+outside the project.
 
 Outputs (paths relative to the project root):
   src/assets/builtin/props/props-surfaces.json
@@ -543,6 +545,113 @@ def hanging_roots():
     c.shade = 0.5 + (T.fbm(8, 2, 402601) - 0.5) * 0.25
     c.shade[a & ~T.shift(a, 0, 1)] += 0.12
     return finish(c, a, 402602)
+
+
+
+# ------------------------------------------------------------------ flat on the ceiling
+# Mount "ceiling_flat": drawn face down on the ceiling, so these are marks seen from below.
+
+def spot(cx, cy, r, seed, rough=0.45, cells=6):
+    """A rounded, ragged patch around (cx, cy) that stays inside the picture; returns (mask, d) with d < 1 inside."""
+    d = np.hypot(XX + 0.5 - cx, YY + 0.5 - cy) / r + (T.fbm(cells, 3, seed) - 0.5) * rough
+    return (d < 1) & box(1, 1, 63, 63), d
+
+
+@prop("water_stain_ceiling", "Water stain (ceiling)", "Ceiling details", "ceiling_flat", 1.5,
+      "water stain ceiling leak damp tide ring brown flat mark abandoned", "urban horror postapoc survival")
+def water_stain_ceiling():
+    c = T.Canvas("ceil_stain")
+    a, d = spot(32, 32, 27, 403001, rough=0.6, cells=4)
+    c.shade = 0.5 - (1 - np.clip(d, 0, 1)) * 0.08 + (T.fbm(8, 2, 403002) - 0.5) * 0.06
+    # tide lines where the water stopped, each time a little further out
+    lines = a & ~T.erode(a)
+    for ring in (0.45, 0.72, 0.93):
+        lines |= a & (np.abs(d - ring) < 0.04)
+    c.shade[lines] -= 0.2
+    # between the lines only a thin wash: every other pixel, so the ceiling shows through
+    a = lines | (a & (T.BAYER + (1 - np.clip(d, 0, 1)) * 0.25 > 0.55))
+    return finish(c, a, 403003, dither=0.25, grain=0.1)
+
+
+@prop("crack_ceiling", "Ceiling cracks", "Ceiling details", "ceiling_flat", 2,
+      "crack cracks ceiling plaster concrete split fracture damage flat mark", "urban horror postapoc military survival")
+def crack_ceiling():
+    r = T.rng(403100)
+    c = T.Canvas("concrete")
+    m = np.zeros((S, S), bool)
+    for k in range(5):
+        T.crack(r, 32, 32, int(r.integers(22, 29)), k * 2 * math.pi / 5 + r.uniform(-0.3, 0.3), wiggle=0.25, _m=m)
+    m &= np.hypot(XX + 0.5 - 32, YY + 0.5 - 32) < 29  # drops any part that wrapped round
+    chips = np.zeros((S, S), bool)
+    for _ in range(5):
+        x, y = r.uniform(24, 40, 2)
+        chips |= spot(x, y, r.uniform(1.5, 3.2), int(r.integers(1, 9999)), rough=0.5)[0]
+    lip = T.shift(m, 1, 0) & ~m
+    a = m | lip | chips
+    c.shade = np.where(m, 0.1, 0.5)
+    c.shade[lip] = 0.62
+    c.shade[chips & ~m] = (0.36 + (T.white(403101) - 0.5) * 0.1)[chips & ~m]
+    return finish(c, a, 403102, dither=0.15, grain=0.1)
+
+
+@prop("scorch_ceiling", "Scorch mark (ceiling)", "Ceiling details", "ceiling_flat", 2,
+      "scorch soot burn smoke fire blast black ceiling flat mark explosion", "horror postapoc military urban survival")
+def scorch_ceiling():
+    c = T.Canvas("soot")
+    _, d = spot(32, 32, 29, 403201, rough=0.7, cells=5)
+    # smoke thins out towards the edge: a dithered edge, as the picture is either on or off
+    a = (d + (T.BAYER - 0.5) * 0.35 < 0.95) & box(1, 1, 63, 63)
+    c.shade = 0.2 + np.clip(d, 0, 1) * 0.5 + (T.fbm(8, 2, 403202) - 0.5) * 0.12
+    return finish(c, a, 403203, dither=0.2, grain=0.15)
+
+
+@prop("mold_ceiling", "Mould patch (ceiling)", "Ceiling details", "ceiling_flat", 1.5,
+      "mold mould mildew damp black green ceiling spots flat mark abandoned rot", "horror urban postapoc survival")
+def mold_ceiling():
+    c = T.Canvas("mold_black")
+    _, d = spot(32, 32, 28, 403301, rough=0.7, cells=4)
+    dense = np.clip(1 - d, 0, 1)
+    colonies = (T.fbm(12, 2, 403302) > 0.42) & (T.white(403303) < 0.25 + dense * 0.9)
+    a = colonies & (d < 1) & box(1, 1, 63, 63)
+    a = a | (T.erode(T.dilate(a)) & (d < 0.6))
+    c.shade = 0.3 + (T.white(403304) - 0.5) * 0.3 + (1 - dense) * 0.15
+    return finish(c, a, 403305, dither=0.2, grain=0.2)
+
+
+@prop("blood_ceiling", "Blood splatter (ceiling)", "Ceiling details", "ceiling_flat", 1.5,
+      "blood splatter spray ceiling gore horror flat mark arterial", "horror survival")
+def blood_ceiling():
+    r = T.rng(403400)
+    c = T.Canvas("blood")
+    c.shade = 0.5 + (T.fbm(8, 2, 403401) - 0.5) * 0.3
+    a = T.blood_splat(c, r, 30, 34, 15, 403402, drips=0, toward=r.uniform(0, 2 * math.pi))
+    a &= box(1, 1, 63, 63)
+    c.paint(a, "blood")
+    return finish(c, a, 403403, dither=0.2, grain=0.15)
+
+
+@prop("inscription_ceiling", "Ancient inscription (ceiling)", "Ceiling details", "ceiling_flat", 2,
+      "inscription ancient glyphs painted ochre ring sun ceiling temple tomb ritual flat mark", "ancient fantasy horror")
+def inscription_ceiling():
+    r = T.rng(403500)
+    c = T.Canvas("fresco_ochre")
+    pen = T.Pen()
+    pen.ellipse(26, 26, 38, 38)
+    ring = np.hypot(XX + 0.5 - 32, YY + 0.5 - 32)
+    band = (np.abs(ring - 14.5) < 0.8) | (np.abs(ring - 27) < 0.8)
+    for k in range(10):
+        t = k * 2 * math.pi / 10
+        T.glyph(pen, int(r.integers(0, 12)), 32 + math.cos(t) * 21 - 3, 32 + math.sin(t) * 21 - 3, 6)
+    rays = np.zeros((S, S), bool)
+    for k in range(8):
+        t = k * math.pi / 4 + math.pi / 8
+        for q in np.linspace(8, 12, 9):
+            rays[int(32 + math.sin(t) * q), int(32 + math.cos(t) * q)] = True
+    a = (pen.mask() | band | rays) & box(1, 1, 63, 63)
+    # old paint, flaked away in places
+    a &= ~((T.fbm(10, 2, 403501) > 0.62) & (T.white(403502) < 0.5))
+    c.shade = 0.55 + (T.fbm(6, 2, 403503) - 0.5) * 0.25
+    return finish(c, a, 403504, dither=0.2, grain=0.2)
 
 
 def main():

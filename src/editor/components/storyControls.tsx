@@ -1,11 +1,11 @@
 /** Small controls shared by the story, episode and export editors. */
 import { MousePointerClick } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { SignStyle } from '../../project/story';
 import { GAME_SOUNDS } from '../../project/media';
 import { drawSign } from '../../runtime/signs';
 import { store, useEditor, type PickKind, type PickResult } from '../store';
-import { escPutsBack } from './controls';
+import { escPutsBack, useBoxText } from './controls';
 
 /** Text that is saved when you leave the box (or press Enter in a one-line box), so typing is one undo step. */
 export function CommitText({
@@ -27,14 +27,14 @@ export function CommitText({
   maxLength?: number;
   className?: string;
 }) {
-  const [text, setText] = useState(value);
-  useEffect(() => setText(value), [value]);
+  const [text, setText, ref] = useBoxText(value);
   const commit = () => {
     if (text !== value) onCommit(text);
   };
   if (multiline)
     return (
       <textarea
+        ref={ref as RefObject<HTMLTextAreaElement>}
         className={`text-input${className ? ` ${className}` : ''}`}
         rows={rows}
         value={text}
@@ -48,6 +48,7 @@ export function CommitText({
     );
   return (
     <input
+      ref={ref as RefObject<HTMLInputElement>}
       className={`text-input${className ? ` ${className}` : ''}`}
       value={text}
       maxLength={maxLength}

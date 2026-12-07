@@ -4,7 +4,7 @@
  */
 import { BUILTIN_DECORATIONS, decorationSize } from '../../assets/builtin';
 import { Crosshair, Link2, Settings2, Trash2, Unlink, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { DIFFICULTIES, LIMITS } from '../../project/rules';
 import { PLAY_MODES, modesValue, type PlayMode } from '../../project/multiplayer';
 import { isEnemy, isStoryThing, isWallThing, thingInfo } from '../../project/things';
@@ -14,7 +14,7 @@ import type { EnemySettings, Thing } from '../../project/types';
 import { wallSides } from '../../project/ops';
 import { commands } from '../commands';
 import { store, useEditor } from '../store';
-import { Field, Segmented, Stepper, Toggle, escPutsBack } from './controls';
+import { Field, Segmented, Stepper, Toggle, escPutsBack, useBoxText } from './controls';
 import { ArtThumb } from './ArtThumb';
 import { SpriteThumb } from './SpriteThumb';
 
@@ -373,8 +373,7 @@ function BossFields({ thing }: { thing: Thing }) {
   const always = thing.type === 'enemy_boss';
   const on = always || thing.props.boss === true;
   const name = typeof thing.props.name === 'string' ? thing.props.name : '';
-  const [text, setText] = useState(name);
-  useEffect(() => setText(name), [name]);
+  const [text, setText, ref] = useBoxText(name);
   const commit = () => {
     const v = text.trim().slice(0, 40);
     if (v !== name) commands.setThingProps(thing.id, { name: v || undefined }, v ? 'Name boss' : 'Clear boss name');
@@ -396,6 +395,7 @@ function BossFields({ thing }: { thing: Thing }) {
             value={text}
             placeholder={thingInfo(thing.type).name.replace(/ \(boss\)$/, '')}
             maxLength={40}
+            ref={ref as RefObject<HTMLInputElement>}
             data-testid="prop-enemy-name"
             onChange={(e) => setText(e.target.value)}
             onBlur={commit}
@@ -514,8 +514,7 @@ function DestProps({ thing }: { thing: Thing }) {
   const map = project?.levels.find((l) => l.id === levelId);
   const from = map ? map.floors.flatMap((f) => f.things.filter((t) => t.type === 'teleporter' && t.props.to === thing.id).map((t) => ({ t, f }))) : [];
   const name = typeof thing.props.name === 'string' ? thing.props.name : '';
-  const [text, setText] = useState(name);
-  useEffect(() => setText(name), [name]);
+  const [text, setText, ref] = useBoxText(name);
   return (
     <div className="prop-sections">
       <section className="prop-section">
@@ -526,6 +525,7 @@ function DestProps({ thing }: { thing: Thing }) {
             className="text-input"
             value={text}
             maxLength={40}
+            ref={ref as RefObject<HTMLInputElement>}
             data-testid="prop-dest-name"
             onChange={(e) => setText(e.target.value)}
             onBlur={() => text.trim() !== name && commands.setThingProps(thing.id, { name: text.trim() || undefined }, 'Name destination')}

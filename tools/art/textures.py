@@ -15158,6 +15158,47 @@ def trim_marble():
     return c.render(dither=0.25, grain=0.1, seed=314502)
 
 
+# ===========================================================================
+# Floor and ceiling library, part D: a sterile white epoxy floor (the owner's
+# example "sterile white epoxy" for a laboratory).
+# ===========================================================================
+
+PAL.update({
+    "epoxy_white": ramp("7c868c 98a2a8 b2bcc0 c8d0d4 dae2e4 e8eeee f2f6f6", 8),
+    "epoxy_fleck": ramp("4a565e 5e6a72 74808a 8a96a0", 4),
+})
+
+
+@tex("floor_epoxy_white", "Sterile White Epoxy", "floor", "scifi industrial urban",
+     "epoxy resin white sterile seamless glossy poured clean cleanroom lab laboratory hospital pharmaceutical",
+     "fc_floors")
+def floor_epoxy_white():
+    """A poured white resin floor with no joints: faint cloudiness, a fine anti-slip quartz fleck, the long
+    soft reflection of a ceiling light panel and a few grey cart-wheel scuffs."""
+    r = rng(306001)
+    c = Canvas("epoxy_white")
+    c.shade = 0.6 + (fbm(2, 4, 306002) - 0.5) * 0.07 + (fbm(16, 2, 306003) - 0.5) * 0.02
+    # the reflection of a light panel: a long soft oval, a little broken by the surface
+    dx = wrapd(XX + 0.5, 22) / 15.0
+    dy = wrapd(YY + 0.5, 42) / 4.5
+    glow = np.exp(-(dx ** 2 + dy ** 2) ** 1.5)
+    c.shade += glow * (0.14 + (fbm(8, 2, 306004) - 0.5) * 0.06)
+    # anti-slip quartz: sparse dark-grey flecks, a few blue-grey
+    fl = white(306005)
+    dark = fl < 0.009
+    c.paint(dark, "epoxy_fleck")
+    c.shade[dark] = 0.62
+    c.shade[(fl > 0.996)] -= 0.1
+    # cart-wheel scuffs: faint grey arcs
+    for _ in range(3):
+        cx, cy = r.integers(0, S, 2)
+        rad, a0 = r.uniform(10, 22), r.uniform(0, 2 * math.pi)
+        for t in np.linspace(a0, a0 + r.uniform(0.6, 1.1), 40):
+            x, y = int(cx + math.cos(t) * rad) % S, int(cy + math.sin(t) * rad) % S
+            c.shade[y, x] -= 0.05
+    return c.render(dither=0.15, grain=0.06, seed=306006)
+
+
 # ==== registration of the expansion library (keep this block last) ====
 
 TEXTURES += [(t[0], t[1], t[2], t[3]) for t in LIB]

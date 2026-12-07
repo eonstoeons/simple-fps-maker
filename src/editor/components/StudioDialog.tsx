@@ -260,16 +260,22 @@ function FrameThumb({ doc, frame, stamp, size }: { doc: D.StudioDoc; frame: numb
 
 // ---------------------------------------------------------------- the studio
 
+/** What waits on the "not saved" question: closing the studio, or opening another drawing (`open`: its name) in its place. */
+type Ask = { open?: string; go: () => void };
+
 export function StudioDialog() {
   const s = useSession();
   const d = s.doc;
-  const [closing, setClosing] = useState(false);
-  // Esc, a click outside and Close never close with unsaved work: they (keep) ask. Only "Close without saving"
-  // throws it away. The session is read live, so "Save and close" closes once the save is done.
-  const close = () => {
-    if (studio.doc && studio.dirty) return setClosing(true);
+  const [asking, setAsking] = useState<Ask | null>(null);
+  const reallyClose = () => {
     studio.close();
     store.closeDialog();
+  };
+  // Esc, a click outside and Close never close with unsaved work: they ask, and while the question shows they
+  // leave it showing. Only "Close without saving" throws the drawing away. The session is read live.
+  const close = () => {
+    if (studio.doc && studio.dirty) return setAsking((a) => a ?? { go: reallyClose });
+    reallyClose();
   };
   return (
     <Modal
@@ -277,14 +283,14 @@ export function StudioDialog() {
       onClose={close}
       wide
       testId="studio"
-      footer={d ? <Footer closing={closing} setClosing={setClosing} close={close} /> : undefined}
+      footer={d ? <Footer asking={asking} setAsking={setAsking} close={close} /> : undefined}
     >
       {d ? <Workbench /> : <StartPage />}
     </Modal>
   );
 }
 
-function Footer({ closing, setClosing, close }: { closing: boolean; setClosing: (v: boolean) => void; close: () => void }) {
+function Footer({ asking, setAsking, close }: { asking: Ask | null; setAsking: (v: Ask | null) => void; close: () => void }) {
   const s = useSession();
   const d = s.doc!;
   const [busy, setBusy] = useState(false);
@@ -302,33 +308,43 @@ function Footer({ closing, setClosing, close }: { closing: boolean; setClosing: 
       if (!id) return;
       studio.saved(id);
       if (useFor && looks?.[useFor] !== id) store.setLook(useFor, id);
-      if (closing) close();
+      // Saved from the question: now close, or open the other drawing.
+      if (asking) {
+        setAsking(null);
+        asking.go();
+      }
     } finally {
       setBusy(false);
     }
   };
   const base = fileBase(d.name);
+  /** Do `o.go` now, or, with unsaved changes, ask first (Save / Don't save / Keep drawing). */
+  const ask = (o: Ask) => (studio.doc && studio.dirty ? setAsking(o) : o.go());
 
-  if (closing)
+  if (asking)
     return (
       <div className="st-closing" data-testid="st-closing">
-        <span>Your drawing has changes that are not saved to the project.</span>
+        <span>
+          {asking.open
+            ? `Open "${asking.open}" in place of this drawing? Its changes are not saved to the project.`
+            : 'Your drawing has changes that are not saved to the project.'}
+        </span>
         <span className="grow" />
-        <button className="btn" onClick={() => setClosing(false)} data-testid="st-keep">
+        <button className="btn" onClick={() => setAsking(null)} data-testid="st-keep">
           Keep drawing
         </button>
         <button
           className="btn btn-danger"
           data-testid="st-discard"
           onClick={() => {
-            studio.close();
-            store.closeDialog();
+            setAsking(null);
+            asking.go();
           }}
         >
-          Close without saving
+          {asking.open ? 'Open without saving' : 'Close without saving'}
         </button>
         <button className="btn btn-primary" data-testid="st-save-close" disabled={busy || problems.length > 0} onClick={() => void save()}>
-          Save and close
+          {asking.open ? 'Save, then open' : 'Save and close'}
         </button>
       </div>
     );
@@ -381,10 +397,8 @@ function Footer({ closing, setClosing, close }: { closing: boolean; setClosing: 
               '.sfmsprite,.json,image/png,image/webp,image/gif',
               true,
               (f) =>
-                void readChosen(f).then((doc) => {
-                  if (studio.dirty) store.log('info', `Opened "${doc.name}". The drawing before it was not saved.`, true);
-                  openStudio(doc);
-                }, fail),
+                // Never in place of unsaved changes without asking.
+                void readChosen(f).then((doc) => ask({ open: doc.name, go: () => openStudio(doc) }), fail),
             )
           }
         >

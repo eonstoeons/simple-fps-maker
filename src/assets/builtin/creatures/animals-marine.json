@@ -18,7 +18,7 @@
     "cols": 8,
     "tiles": 3,
     "size": 5.4756,
-    "height": 0.958,
+    "height": 0.9025,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -94,7 +94,7 @@
    },
    "def": {
     "radius": 1.1,
-    "height": 7.3,
+    "height": 6.9,
     "stride": 0.472,
     "painChance": 0.1,
     "keepAway": 0,
@@ -139,6 +139,145 @@
    },
    "boss": false,
    "notes": "Dark grey whale with a huge square head and a narrow lower jaw (a sperm-whale type). Drawn about two thirds of real size so it fits a map. Rams."
+  },
+  "dolphin": {
+   "name": "Dolphin",
+   "group": "animals",
+   "family": "Marine mammals",
+   "tags": [
+    "dolphin",
+    "ocean",
+    "friendly"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "dolphin.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.2444,
+    "height": 0.3531,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.4,
+    "height": 2.7,
+    "stride": 0.107,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.2
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.22
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.04,
+      "cooldown": 0.6
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 120,
+    "damage": 12,
+    "speed": 6.0,
+    "aggression": 20,
+    "sight": 22
+   },
+   "temper": "friendly",
+   "moves": "swim",
+   "voice": {
+    "preset": "dolphin",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "Grey bottlenose-type dolphin with a short beak, curved dorsal fin and pale belly. Friendly."
   },
   "sea_lion": {
    "name": "Sea lion",

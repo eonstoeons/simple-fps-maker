@@ -75,6 +75,16 @@ describe('argument checks', () => {
     expect(() => checkArgs('addFloor', ['left'])).toThrow(/'top' or 'bottom'/);
   });
 
+  test('a slightly wrong option name or word names the nearest one', () => {
+    expect(() => checkArgs('textures', [{ surface: 'flor' }])).toThrow(/not "flor"\. Did you mean 'floor'\?/);
+    expect(() => checkArgs('textures', [{ serch: 'rust' }])).toThrow(/no option "serch"\. Did you mean "search"\?/);
+    expect(() => checkArgs('replaceTexture', ['floor_concrete', 'floor_grate', { surfce: 'floor' }])).toThrow(/Did you mean "surface"\?/);
+    expect(() => checkArgs('applyRoomStyle', [{ x: 5, y: 5 }, { floar: 'floor_grate' }])).toThrow(/style has no option "floar"\. Did you mean "floor"\?/);
+    expect(() => checkArgs('applyRoomStyle', [{ x: 5, y: 5 }, 'lab', { furnture: true }])).toThrow(/Did you mean "furniture"\?/);
+    expect(() => checkArgs('resetRoomTextures', [{ x: 5, y: 5 }, { surface: ['floor'] }])).toThrow(/Did you mean "surfaces"\?/);
+    expect(() => checkArgs('applyRoomStyle', [{ x: 5, y: 5 }, 'lab', { surfaces: ['floor'], furniture: true }])).not.toThrow();
+  });
+
   test('right input passes', () => {
     expect(() => checkArgs('createRoom', [1, 2, 5, 5, { roomHeight: 24, wall: 'wall_brick' }])).not.toThrow();
     expect(() => checkArgs('setLift', [[{ x: 1, y: 1 }], null])).not.toThrow();

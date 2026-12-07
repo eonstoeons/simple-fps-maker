@@ -818,8 +818,8 @@
     "file": "ankylosaurus.png",
     "cols": 8,
     "tiles": 2,
-    "size": 3.17,
-    "height": 0.312,
+    "size": 3.2,
+    "height": 0.313,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -915,7 +915,7 @@
    },
    "def": {
     "radius": 0.85,
-    "height": 7.9,
+    "height": 8.0,
     "stride": 0.154,
     "painChance": 0.3,
     "keepAway": 0,
@@ -979,7 +979,7 @@
     "cols": 8,
     "tiles": 3,
     "size": 7.82,
-    "height": 0.543,
+    "height": 0.55,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -1074,9 +1074,9 @@
     ]
    },
    "def": {
-    "radius": 1.02,
-    "height": 34.0,
-    "stride": 0.342,
+    "radius": 1.03,
+    "height": 34.4,
+    "stride": 0.346,
     "painChance": 0.3,
     "keepAway": 0,
     "blood": "blood",
@@ -1099,7 +1099,7 @@
        }
       ],
       "minRange": 0,
-      "maxRange": 1.66,
+      "maxRange": 1.67,
       "cooldown": 1.6
      }
     ]
@@ -1140,7 +1140,7 @@
     "cols": 8,
     "tiles": 3,
     "size": 7.82,
-    "height": 0.167,
+    "height": 0.2,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -1236,8 +1236,8 @@
    },
    "def": {
     "radius": 0.79,
-    "height": 10.4,
-    "stride": 0.197,
+    "height": 12.5,
+    "stride": 0.199,
     "painChance": 0.3,
     "keepAway": 0,
     "blood": "blood",

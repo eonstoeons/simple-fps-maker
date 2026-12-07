@@ -982,16 +982,90 @@ Returns: { kind: 'empty' | 'wall' | 'floor', wall, floor, ceiling, floorHeight, 
 sfm.getCell(4, 4).kind
 ```
 
-#### `textures()`
+#### `textures(filter?)`
 
-Every built-in texture: id, name and category.
+The built-in textures, searchable: by words (name, tags such as cracked, rust or hospital, packs), category, the surface they suit, or pack.
 
-Returns: { id, name, category }[]
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `filter` | `string \| { … }` | optional | Words to search for (name, tags, packs), or the options below. Left out: every texture. |
+| `filter.search` | `string` | optional | Words that must all appear in its id, name, category, tags or packs, e.g. 'cracked concrete'. |
+| `filter.category` | `'wall' \| 'floor' \| 'ceiling' \| 'door' \| 'trim'` | optional | Its category. |
+| `filter.surface` | `'wall' \| 'floor' \| 'ceiling' \| 'step' \| 'door'` | optional | A surface it suits (as the editor's lists offer them): walls take wall, trim and door textures; steps (the faces of raised floors) take trim and wall ones. |
+| `filter.pack` | `string` | optional | A genre pack: 'urban', 'industrial', 'military', 'classic', 'horror', 'scifi', 'nature', 'postapoc', 'medieval', 'fantasy', 'ancient', 'hunting', 'prehistoric'. |
 
-'sky' (a ceiling open to the sky) and 'open' (a floor with a hole) are allowed too, and your own from sfm.art().
+Returns: { id, name, category, surfaces, packs, tags, avg }[]: surfaces are the ones it suits; avg is its average colour
+
+'sky' (a ceiling open to the sky) and 'open' (a floor with a hole) are allowed too, and your own from sfm.art(). Condition words (cracked, damaged, rust, worn, stained, broken, abandoned, clean…) are tags: search for them.
 
 ```js
-sfm.textures().filter((t) => t.category === 'wall').map((t) => t.id)
+sfm.textures({ surface: 'floor', search: 'cracked concrete' }).map((t) => t.id)
+```
+
+#### `replaceTexture(from, to?, opts?)`
+
+Replace a texture wherever it is used: on one surface or all, in some rooms or everywhere, on this map or every map. With from null: every missing texture (a broken reference). One undo step.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `from` | `string \| null` | required | The texture to replace, or null for every texture that does not exist. |
+| `to` | `string` | optional | The texture to put in its place. Left out with from null: the default of each surface (wall_concrete, floor_concrete, ceil_panels, door_metal, trim_step). |
+| `opts` | `{ … }` | `{}` | Where. |
+| `opts.surface` | `'wall' \| 'floor' \| 'ceiling' \| 'step' \| 'door'` | optional | Only this surface (step: the faces of raised floors and window frames). Left out: all. |
+| `opts.rooms` | `'selection' \| { … } \| { … }[]` | optional | Only these rooms on the floor being edited: a cell in the room { x, y }, a rectangle { x, y, w, h } (walls on its edge), a list of them, or 'selection'. Their walls, doors and windows count too. |
+| `opts.map` | `string` | optional | A map id, or 'all' for every map. Left out: the open map (all its floors). |
+
+Returns: { replaced, surfaces: { wall, floor, ceiling, step, door }, maps: [{ id, name, replaced }] } (counts of uses changed; 0 when nothing used it), or null when the rooms are not there (sfm.lastError() says why).
+
+'sky' only goes on ceilings and 'open' only on floors (give surface). A from that is no texture and is used nowhere throws (a typo).
+
+```js
+sfm.replaceTexture('floor_concrete', 'floor_tile_cracked', { surface: 'floor' })
+sfm.replaceTexture(null) // every missing texture back to the default
+```
+
+#### `applyRoomStyle(rooms, style, opts?)`
+
+Give existing rooms a room style's look (sfm.roomPresets()): floor, ceiling, walls and light, and its furniture only when asked; or a look of your own ({ floor, ceiling, wall, light }). One undo step.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `rooms` | `'selection' \| { … } \| { … }[]` | required | A cell in the room { x, y } (the open floor round it, up to doors and windows), a rectangle { x, y, w, h } (walls on its edge, like createRoom: good for one corridor), a list of them, or 'selection'. |
+| `style` | `string \| { … }` | required | A room style id from sfm.roomPresets(), or a look of your own from the library (sfm.textures()). |
+| `style.floor` | `string` | optional | Floor texture id. |
+| `style.ceiling` | `string` | optional | Ceiling texture id ('sky': open to the sky). |
+| `style.wall` | `string` | optional | Wall texture id. |
+| `style.light` | `number` | optional | Light level, 0 (dark) to 100. |
+| `style.lightFx` | `'flicker' \| 'pulse' \| 'strobe' \| 'fire' \| null` | optional | A light effect, or null for steady light. |
+| `opts` | `{ … }` | `{}` | What to change. |
+| `opts.surfaces` | `('floor' \| 'ceiling' \| 'walls')[]` | `['floor', 'ceiling', 'walls']` | Which surfaces. |
+| `opts.light` | `boolean` | `true` | The style's light level and light effect (flicker…; steady when it has none). |
+| `opts.furniture` | `boolean` | `false` | Add the style's furniture where it fits (corners and walls, wall middles kept clear). |
+
+Returns: { style, rooms, cells, walls, furniture }: the style id (null for a look of your own), open floor cells and wall cells changed, objects added; or null when a room is not there (sfm.lastError() says why).
+
+A wall between two rooms is one cell: its other side changes too. Doors, windows, holes in the floor, heights, water and objects stay; a style's raised or sunken centre is only made by addRoomPreset.
+
+```js
+sfm.applyRoomStyle({ x: 13, y: 2, w: 3, h: 10 }, 'abandoned_hospital') // a corridor, its walls on the rectangle's edge
+```
+
+#### `resetRoomTextures(rooms, opts?)`
+
+Put rooms' floor, ceiling and walls back to the default textures: the ones a new room gets (floor_concrete, ceil_panels, wall_concrete). One undo step.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `rooms` | `'selection' \| { … } \| { … }[]` | required | The rooms, as applyRoomStyle takes them. |
+| `opts` | `{ … }` | `{}` | What to change. |
+| `opts.surfaces` | `('floor' \| 'ceiling' \| 'walls')[]` | `['floor', 'ceiling', 'walls']` | Which surfaces. |
+
+Returns: { rooms, cells, walls }: cells changed; or null when a room is not there (sfm.lastError() says why).
+
+Maps and templates have no textures of their own to go back to: the default is the built-in one every new room starts with. Light, doors, objects and holes in the floor stay.
+
+```js
+sfm.resetRoomTextures({ x: 6, y: 6 })
 ```
 
 ### Selected cells
@@ -1313,7 +1387,7 @@ The prop library (furniture, machines, plants, lamps… from the prop packs). Pl
 | `filter.search` | `string` | optional | Words that must all appear in its name, group, tags or packs. |
 | `filter.group` | `string` | optional | Its group's name, e.g. 'Furniture'. |
 | `filter.pack` | `string` | optional | A genre pack, e.g. 'horror', 'scifi', 'military'. |
-| `filter.mount` | `'stand' \| 'wall' \| 'floor' \| 'ceiling'` | optional | Where it goes: standing up, flat on the wall beside it, flat on the floor, or hanging from the ceiling. |
+| `filter.mount` | `'stand' \| 'wall' \| 'floor' \| 'ceiling' \| 'ceiling_flat'` | optional | Where it goes: standing up, flat on the wall beside it, flat on the floor, hanging from the ceiling, or flat on the ceiling. |
 
 Returns: { id, name, group, mount, views, solid, size, light, packs, tags }[]: views is 5 when it looks different from each side; light is { color, radius, flicker } or null
 
@@ -1896,7 +1970,7 @@ A document the player can read: a note, diary, letter, computer message… Show 
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |
 | `name` | `string` | required | Its name in the editor (also its title unless title is given). |
-| `patch` | `{ … }` | `{}` | { title, text (one page), pages: [{ text, image }] or ['page 1', 'page 2'], kind: 'note' \| 'journal' \| 'diary' \| 'letter' \| 'medical' \| 'research' \| 'classified' \| 'audio' \| 'newspaper' \| 'computer', style, author, date, background, audio }. |
+| `patch` | `{ … }` | `{}` | { title, text (one page; left out with pages too: one empty page), pages: [{ text, image }] or ['page 1', 'page 2'], kind: 'note' \| 'journal' \| 'diary' \| 'letter' \| 'medical' \| 'research' \| 'classified' \| 'audio' \| 'newspaper' \| 'computer', style, author, date, background, audio }. |
 
 Returns: string: its id.
 

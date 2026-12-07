@@ -130,6 +130,16 @@ export function callLift(l: LiftState): boolean {
   return true;
 }
 
+/**
+ * Call a lift (a button, a switch, E, stepping on it), but only if it can get there: when it would go up and someone
+ * would be squeezed on the way (`blocked`, as for stepLifts), it stays where it is, without starting or a sound.
+ * A switch that holds it tries again by itself (see stepLifts). Returns whether it started.
+ */
+export function startLift(l: LiftState, blocked: (l: LiftState, next: number) => boolean): boolean {
+  if (l.target !== l.to && l.to > l.pos && blocked(l, l.to)) return false;
+  return callLift(l);
+}
+
 /** The lift whose cell this is on floor f, if any. */
 export function liftAt(lifts: readonly LiftState[], f: number, x: number, y: number): LiftState | null {
   for (const l of lifts) if (l.floor === f && l.cells.some((c) => c.x === x && c.y === y)) return l;

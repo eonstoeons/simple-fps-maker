@@ -320,6 +320,165 @@
    "boss": false,
    "notes": "Big bull elk: tan body, dark brown neck mane and legs, pale rump, huge swept-back antlers."
   },
+  "moose": {
+   "name": "Moose",
+   "group": "animals",
+   "family": "Deer family",
+   "tags": [
+    "deer",
+    "forest",
+    "swamp",
+    "antlers"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "moose.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 1.8791,
+    "height": 1.0444,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.55,
+    "height": 7.9,
+    "stride": 0.267,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.34,
+      "cooldown": 1.2
+     }
+    ]
+   },
+   "stats": {
+    "health": 320,
+    "damage": 32,
+    "speed": 4.4,
+    "aggression": 55,
+    "sight": 16
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "deer",
+    "pitch": 0.75
+   },
+   "boss": false,
+   "notes": "Towering dark moose: shoulder hump, hanging dewlap, long drooping nose, broad palmate antlers. Kicks and stomps."
+  },
   "reindeer": {
    "name": "Reindeer",
    "group": "animals",

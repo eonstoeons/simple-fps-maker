@@ -74,6 +74,8 @@ const NEW_FLOORS = [
   'floor_alien_metal',
   'floor_neon',
   'floor_cryo',
+  // Part 11, example 3: "sterile white epoxy" for a laboratory.
+  'floor_epoxy_white',
 ];
 
 const NEW_CEILINGS = [
@@ -152,6 +154,8 @@ const CEILING_DETAILS = [
   'beacon_ceiling',
   'hanging_roots',
 ];
+/** Marks laid flat on the ceiling, face down (mount ceiling_flat). */
+const CEILING_MARKS = ['water_stain_ceiling', 'crack_ceiling', 'scorch_ceiling', 'mold_ceiling', 'blood_ceiling', 'inscription_ceiling'];
 
 /** The beginner presets the list asks for, and the room style that is each one. */
 const BEGINNER_PRESETS: [string, string][] = [
@@ -261,9 +265,9 @@ function seam(px: number[][][], across: boolean): number {
 }
 
 describe('floor and ceiling library', () => {
-  it('adds 60 floors, 38 ceilings, a wall and 5 stair steps, each new and named', () => {
+  it('adds 61 floors, 38 ceilings, a wall and 5 stair steps, each new and named', () => {
     const all = [...NEW_FLOORS, ...NEW_CEILINGS, ...NEW_WALLS, ...NEW_TRIMS];
-    expect(all).toHaveLength(104);
+    expect(all).toHaveLength(105);
     expect(new Set(all).size).toBe(all.length);
     const names = new Set(BUILTIN_TEXTURES.map((t) => t.name));
     expect(names.size, 'every built-in texture has its own name').toBe(BUILTIN_TEXTURES.length);
@@ -322,10 +326,11 @@ describe('floor and ceiling library', () => {
     expect(seam(ramp, true)).toBeLessThanOrEqual(3);
   });
 
-  it('floor details lie flat on the floor and ceiling details hang from the ceiling, none in the way', () => {
+  it('floor details lie flat on the floor, ceiling details hang from the ceiling or lie flat on it, none in the way', () => {
     for (const [ids, mount, group] of [
       [FLOOR_DETAILS, 'floor', 'Floor details'],
       [CEILING_DETAILS, 'ceiling', 'Ceiling details'],
+      [CEILING_MARKS, 'ceiling_flat', 'Ceiling details'],
     ] as const)
       for (const id of ids) {
         const p = getProp(id);

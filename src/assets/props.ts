@@ -38,9 +38,12 @@ class Checker {
   }
 }
 
-/** stand: on the floor, facing you. wall: flat on a wall. floor: flat on the floor. ceiling: hangs from the ceiling. */
-export type PropMount = 'stand' | 'wall' | 'floor' | 'ceiling';
-export const PROP_MOUNTS: readonly PropMount[] = ['stand', 'wall', 'floor', 'ceiling'];
+/**
+ * stand: on the floor, facing you. wall: flat on a wall. floor: flat on the floor. ceiling: hangs from the ceiling.
+ * ceiling_flat: flat on the ceiling, face down (stains, cracks, marks).
+ */
+export type PropMount = 'stand' | 'wall' | 'floor' | 'ceiling' | 'ceiling_flat';
+export const PROP_MOUNTS: readonly PropMount[] = ['stand', 'wall', 'floor', 'ceiling', 'ceiling_flat'];
 
 export interface PropLight {
   color: string;

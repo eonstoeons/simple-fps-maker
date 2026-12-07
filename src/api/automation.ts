@@ -15,7 +15,7 @@
  * - The editor's mouse hints never pop up during a call.
  * - sfm.batch(label, fn) makes everything fn does one undo step.
  */
-import { BUILTIN_TEXTURES, decorationProps } from '../assets/builtin';
+import { BUILTIN_TEXTURES, decorationProps, textureExists } from '../assets/builtin';
 import { CREATURE_GROUPS, MOVES, TEMPERS } from '../assets/creatures';
 import { PROP_MOUNTS } from '../assets/props';
 import { CREATURE_LIST, PROP_LIST, getCreature, getProp, type Creature, type Prop } from '../assets/library';
@@ -91,13 +91,30 @@ import { TEMPLATES, type TemplateId } from '../project/templates';
 import { buildLevel, type LevelPlan } from '../project/build';
 import { createPresetRoom, getRoomPreset, ROOM_PRESETS } from '../project/presets';
 import {
+  replaceTextures,
+  restyleRooms,
+  roomCells,
+  searchTextures,
+  selectionCells,
+  SURFACE_DEFAULTS,
+  SURFACES,
+  texturePacks,
+  textureSurfaces,
+  type RoomCells,
+  type RoomLook,
+  type Surface,
+  type TextureFilter,
+} from '../project/surfaces';
+import {
   DEFAULT_FLOOR_HEIGHT,
+  LIGHT_FX,
   MAX_HEIGHT,
   MAX_MAP_SIZE,
   MIN_HEIGHT,
   MIN_MAP_SIZE,
   OPEN,
   PLAYER_HEIGHT,
+  SKY,
   type AmmoType,
   type Cell,
   type CellPos,
@@ -497,8 +514,152 @@ const api = {
     if (!did) return failNull('cannot_fix', heard.at(-1) ?? `"${p.message}" could not be fixed here.`, p.hint ?? 'Fix it by hand.');
     return { problem: p.id, did };
   },
-  textures() {
-    return BUILTIN_TEXTURES.map(({ id, name, category }) => ({ id, name, category }));
+  /** The built-in textures, searchable like sfm.props(): by words (name, tags, packs), category, the surface they suit, or pack. */
+  textures(filter?: string | { search?: string; category?: string; surface?: string; pack?: string }) {
+    const f = typeof filter === 'string' ? { search: filter } : (filter ?? {});
+    if (f.category !== undefined) oneOfNear(f.category, TEXTURE_CATEGORIES, 'textures: filter.category');
+    if (f.surface !== undefined) oneOfNear(f.surface, SURFACES, 'textures: filter.surface');
+    if (f.pack !== undefined) oneOfNear(f.pack, texturePacks(), 'textures: filter.pack');
+    libraryWords(f.search);
+    return searchTextures(f as TextureFilter).map((t) => ({
+      id: t.id,
+      name: t.name,
+      category: t.category,
+      surfaces: textureSurfaces(t.id),
+      packs: [...(t.packs ?? [])],
+      tags: [...(t.tags ?? [])],
+      avg: t.avg,
+    }));
+  },
+  /**
+   * Replace a texture wherever it is used: on one surface or all, in some rooms or everywhere, on
+   * this map or every map. `from` null: every texture that does not exist (a broken reference),
+   * with `to` or, left out, the default of each surface. One undo step; returns what changed.
+   */
+  replaceTexture(
+    from: string | null,
+    to?: string,
+    opts: { surface?: Surface; rooms?: RoomSpec; map?: string } = {},
+  ): { replaced: number; surfaces: Record<Surface, number>; maps: { id: string; name: string; replaced: number }[] } | null {
+    const project = needProject();
+    const current = needLevel();
+    if (opts.surface !== undefined) oneOfNear(opts.surface, SURFACES, 'replaceTexture: opts.surface');
+    const surfaces = opts.surface ? [opts.surface] : SURFACES;
+    if (opts.map !== undefined && opts.map !== 'all' && !project.levels.some((l) => l.id === opts.map))
+      bad(
+        `replaceTexture: opts.map "${opts.map}" is not a map of this project.${didYouMean(
+          opts.map,
+          project.levels.map((l) => l.id),
+        )} Use a map id from sfm.getProject().levels, or 'all'.`,
+      );
+    if (opts.rooms !== undefined && opts.map !== undefined && opts.map !== current.id)
+      bad('replaceTexture: rooms are on the floor being edited, so opts.map must be left out with them (or be the open map).');
+    const used = (id: string) =>
+      project.levels.some((l) =>
+        l.floors.some((f) => f.cells.some((c) => c.kind !== 'empty' && (c.wall === id || c.floor === id || c.ceiling === id || c.door?.texture === id))),
+      );
+    if (from !== null && !textureExists(from) && !used(from))
+      bad(
+        `replaceTexture: "${from}" is not a texture, and nothing uses it.${didYouMean(from, [...textureIds(), ...project.assets.filter((x) => x.kind === 'texture').map((x) => x.id)])} sfm.textures() lists them.`,
+      );
+    if (from !== null && to === undefined)
+      bad(`replaceTexture: give the texture to put in place of "${from}", e.g. sfm.replaceTexture('${from}', 'wall_brick').`);
+    if (to !== undefined) {
+      tex(to, 'replaceTexture: to');
+      if (to === SKY && !(surfaces.length === 1 && surfaces[0] === 'ceiling')) bad("replaceTexture: 'sky' is only for ceilings: add { surface: 'ceiling' }.");
+      if (to === OPEN && !(surfaces.length === 1 && surfaces[0] === 'floor'))
+        bad("replaceTexture: 'open' (a hole) is only for floors: add { surface: 'floor' }.");
+    }
+    let cells: Set<number> | null = null;
+    if (opts.rooms !== undefined) {
+      const rooms = roomsOf(opts.rooms, 'replaceTexture: opts.rooms');
+      if (!rooms) return null;
+      cells = new Set(rooms.flatMap((r) => [...r.area, ...r.walls, ...r.doors]));
+    }
+    const floorId = store.floor?.id;
+    const maps = opts.rooms !== undefined || opts.map === undefined ? [current.id] : opts.map === 'all' ? project.levels.map((l) => l.id) : [opts.map];
+    const surfacesCount: Record<Surface, number> = { wall: 0, floor: 0, ceiling: 0, step: 0, door: 0 };
+    const perMap = new Map<string, number>();
+    const target = to ?? ((s: Surface) => SURFACE_DEFAULTS[s]);
+    const next = {
+      ...project,
+      levels: project.levels.map((l) => {
+        if (!maps.includes(l.id)) return l;
+        let n = 0;
+        const floors = l.floors.map((f) => {
+          if (cells && f.id !== floorId) return f;
+          const r = replaceTextures(f, from, target, textureExists, { surfaces, cells: cells ?? undefined });
+          for (const s of SURFACES) {
+            surfacesCount[s] += r.counts[s];
+            n += r.counts[s];
+          }
+          return r.floor;
+        });
+        perMap.set(l.id, n);
+        return n ? { ...l, floors } : l;
+      }),
+    };
+    const replaced = [...perMap.values()].reduce((a, b) => a + b, 0);
+    if (replaced) store.edit(from === null ? 'Replace missing textures' : `Replace ${from}`, () => next, current.id);
+    return {
+      replaced,
+      surfaces: surfacesCount,
+      maps: project.levels.filter((l) => perMap.has(l.id)).map((l) => ({ id: l.id, name: l.name, replaced: perMap.get(l.id)! })),
+    };
+  },
+  /**
+   * Give existing rooms a room style's look (sfm.roomPresets()): floor, ceiling, walls and light,
+   * and its furniture only when asked. One undo step; returns what changed.
+   */
+  applyRoomStyle(
+    rooms: RoomSpec,
+    style: string | { wall?: string; floor?: string; ceiling?: string; light?: number; lightFx?: LightFx | null },
+    opts: { surfaces?: ('floor' | 'ceiling' | 'walls')[]; light?: boolean; furniture?: boolean } = {},
+  ): { style: string | null; rooms: number; cells: number; walls: number; furniture: number } | null {
+    const parts = roomParts(opts.surfaces, 'applyRoomStyle: opts.surfaces');
+    // A room style by id, or a look of your own made from library textures.
+    const p = typeof style === 'string' ? getRoomPreset(style) : null;
+    if (typeof style === 'string' && !p)
+      bad(
+        `applyRoomStyle: there is no room style "${style}".${didYouMean(
+          style,
+          ROOM_PRESETS.map((q) => q.id),
+        )} sfm.roomPresets() lists them.`,
+      );
+    const own = p ? null : ownLook(style, 'applyRoomStyle: style');
+    if (own && opts.furniture) bad("applyRoomStyle: furniture comes with a room style: give a style id such as 'lab', or add objects with placeThing.");
+    const from: RoomLook = p
+      ? { wall: p.wall, floor: p.floor, ceiling: p.ceiling, ...(opts.light !== false ? { light: p.light, lightFx: p.lightFx ?? null } : {}) }
+      : own!;
+    const look: RoomLook = {
+      ...(parts.includes('floor') && from.floor !== undefined ? { floor: from.floor } : {}),
+      ...(parts.includes('ceiling') && from.ceiling !== undefined ? { ceiling: from.ceiling } : {}),
+      ...(parts.includes('walls') && from.wall !== undefined ? { wall: from.wall } : {}),
+      ...(opts.light !== false && from.light !== undefined ? { light: from.light } : {}),
+      ...(opts.light !== false && from.lightFx !== undefined ? { lightFx: from.lightFx } : {}),
+    };
+    const list = roomsOf(rooms, 'applyRoomStyle: rooms');
+    if (!list) return null;
+    const r = restyleRooms(needFloor(), list, look, opts.furniture && p ? p.id : undefined);
+    store.editFloor(p ? `Room style: ${p.name.toLowerCase()}` : 'Room look', () => r.floor);
+    return { style: p?.id ?? null, rooms: list.length, cells: r.cells, walls: r.walls, furniture: r.furniture };
+  },
+  /**
+   * Put rooms' floor, ceiling and walls back to the default textures, the ones a new room gets
+   * (wall_concrete, floor_concrete, ceil_panels). Light, doors and objects stay. One undo step.
+   */
+  resetRoomTextures(rooms: RoomSpec, opts: { surfaces?: ('floor' | 'ceiling' | 'walls')[] } = {}): { rooms: number; cells: number; walls: number } | null {
+    const parts = roomParts(opts.surfaces, 'resetRoomTextures: opts.surfaces');
+    const look: RoomLook = {
+      ...(parts.includes('floor') ? { floor: SURFACE_DEFAULTS.floor } : {}),
+      ...(parts.includes('ceiling') ? { ceiling: SURFACE_DEFAULTS.ceiling } : {}),
+      ...(parts.includes('walls') ? { wall: SURFACE_DEFAULTS.wall } : {}),
+    };
+    const list = roomsOf(rooms, 'resetRoomTextures: rooms');
+    if (!list) return null;
+    const r = restyleRooms(needFloor(), list, look);
+    store.editFloor('Reset room textures', () => r.floor);
+    return { rooms: list.length, cells: r.cells, walls: r.walls };
   },
   templates() {
     return TEMPLATES.map(({ id, name, description, group }) => ({ id, name, description, group }));
@@ -1783,7 +1944,8 @@ const api = {
         bad(`story.addDocument: pages must be a list like [{ text: '…', image: null }] or ['page 1', 'page 2'], not ${shown(pages)}.`);
       const pageList = text !== undefined ? [{ text, image: null }] : pages?.map((p, i) => pageOf(p, i));
       const d = keptStoryPiece('story.addDocument', 'documents', {
-        ...newDocument(name, (kind as DocKind | undefined) ?? 'note'),
+        // No text given: one empty page, as the editor starts a new one (its "Write the text here." is only a hint).
+        ...newDocument(name, (kind as DocKind | undefined) ?? 'note', ''),
         ...rest,
         ...(pageList ? { pages: pageList } : {}),
       } as StoryDocument);
@@ -2317,6 +2479,100 @@ function selected(): boolean {
   if (store.getState().selection.cells.length) return true;
   return fail('nothing_selected', 'No cells are selected.', 'Select some first with sfm.select(cells) or sfm.selectRoom(x, y).');
 }
+
+/** Rooms for the room calls: a cell in a room, a rectangle, a list of them, or 'selection'. */
+type RoomSpec = 'selection' | CellPos | { x: number; y: number; w: number; h: number } | (CellPos | { x: number; y: number; w: number; h: number })[];
+
+/** The rooms a RoomSpec names on the floor being edited (each with the doors and windows round it), or false with the reason. */
+function roomsOf(spec: unknown, what: string): (RoomCells & { doors: number[] })[] | false {
+  const floor = needFloor();
+  const withDoors = (r: RoomCells) => {
+    const doors = new Set<number>();
+    for (const i of r.area)
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ]) {
+        const x = (i % floor.width) + dx;
+        const y = Math.floor(i / floor.width) + dy;
+        const c = cellAt(floor, x, y);
+        if (c && (c.door || c.window)) doors.add(cellIndex(floor, x, y));
+      }
+    return { ...r, doors: [...doors] };
+  };
+  if (spec === 'selection') {
+    const sel = store.getState().selection.cells;
+    if (!sel.length) return fail('nothing_selected', 'No cells are selected.', 'Select a room first with sfm.selectRoom(x, y), or name it: { x, y }.');
+    const r = selectionCells(floor, sel);
+    return r ? [withDoors(r)] : fail('not_open_floor', 'None of the selected cells is open floor or wall.', 'Select the room with sfm.selectRoom(x, y).');
+  }
+  const list = Array.isArray(spec) ? spec : [spec];
+  if (!list.length) return fail('nothing_given', `${what} is an empty list.`, 'Give a cell { x, y } in each room.');
+  const out: (RoomCells & { doors: number[] })[] = [];
+  for (const [i, v] of list.entries()) {
+    const at = Array.isArray(spec) ? `${what}[${i}]` : what;
+    if (!isObject(v)) bad(`${at} must be a cell in the room { x, y }, a rectangle { x, y, w, h } or 'selection', not ${shown(v)}.`);
+    const rect = 'w' in v || 'h' in v;
+    onlyKeys(v, rect ? ['x', 'y', 'w', 'h'] : ['x', 'y'], at);
+    const x = int(v.x, `${at}.x`);
+    const y = int(v.y, `${at}.y`);
+    if (rect) {
+      const w = int(v.w, `${at}.w`);
+      const h = int(v.h, `${at}.h`);
+      if (w < 1 || h < 1) bad(`${at}.w and ${at}.h must be 1 or more, not ${w} × ${h}.`);
+      const r = roomCells(floor, { x, y, w, h });
+      if (!r) return fail('not_open_floor', `${at} (${x}, ${y}, ${w} × ${h}) holds no open floor.`, 'Give the rectangle of a room, its walls included.');
+      out.push(withDoors(r));
+      continue;
+    }
+    if (!inBounds(floor, x, y)) return offMap(floor, `${at}`, [{ x, y }]);
+    const r = roomCells(floor, { x, y });
+    if (!r)
+      return fail(
+        'not_open_floor',
+        `${at} (${x}, ${y}) is ${whatIs(cellAt(floor, x, y))}, not inside a room.`,
+        'Name a cell of open floor in the room (not a wall, door or window).',
+      );
+    out.push(withDoors(r));
+  }
+  return out;
+}
+
+/** A look of one's own for applyRoomStyle: library textures (checked), a light level, a light effect. */
+function ownLook(v: unknown, what: string): RoomLook {
+  if (!isObject(v)) bad(`${what} must be a room style id (sfm.roomPresets()) or a look like { floor: 'floor_grate', ceiling: 'ceil_metal' }, not ${shown(v)}.`);
+  onlyKeys(v, ['wall', 'floor', 'ceiling', 'light', 'lightFx'], what);
+  const look: RoomLook = {};
+  for (const k of ['wall', 'floor', 'ceiling'] as const) if (v[k] !== undefined) look[k] = tex(v[k], `${what}.${k}`);
+  if (look.floor === OPEN) bad(`${what}.floor cannot be 'open': that makes holes. Paint them with sfm.paint(cells, 'floor', 'open').`);
+  if (look.wall === SKY || look.floor === SKY) bad(`${what}: 'sky' is only for the ceiling.`);
+  if (v.light !== undefined) look.light = Math.round(num(v.light, `${what}.light`, [0, 100]));
+  if (v.lightFx !== undefined) {
+    if (v.lightFx !== null) oneOfNear(v.lightFx, LIGHT_FX, `${what}.lightFx`);
+    look.lightFx = v.lightFx as LightFx | null;
+  }
+  if (!Object.keys(look).length) bad(`${what} is empty: give floor, ceiling, wall, light or lightFx.`);
+  return look;
+}
+
+/** Which parts of a room a room call changes: floor, ceiling, walls (all when left out). */
+function roomParts(v: unknown, what: string): ('floor' | 'ceiling' | 'walls')[] {
+  if (v === undefined) return ['floor', 'ceiling', 'walls'];
+  const parts = ['floor', 'ceiling', 'walls'] as const;
+  if (!Array.isArray(v) || !v.length) bad(`${what} must be a list of ${quoteList(parts)}, e.g. ['floor', 'ceiling'], not ${shown(v)}.`);
+  v.forEach((p, i) => oneOfNear(p, parts, `${what}[${i}]`));
+  return v as ('floor' | 'ceiling' | 'walls')[];
+}
+
+/** A string from a list, or throw listing it (and the nearest, for a slip). */
+function oneOfNear(value: unknown, allowed: readonly string[], what: string): void {
+  if (typeof value !== 'string' || !allowed.includes(value))
+    bad(`${what} must be one of ${quoteList(allowed)}, not ${shown(value)}.${typeof value === 'string' ? didYouMean(value, allowed) : ''}`);
+}
+
+const TEXTURE_CATEGORIES = ['wall', 'floor', 'ceiling', 'door', 'trim'] as const;
 
 /** A string from a list, or throw listing it. */
 function oneOfOr(value: unknown, allowed: readonly string[], what: string): void {

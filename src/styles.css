@@ -473,8 +473,8 @@ kbd {
   padding: 0;
   font: 700 15px var(--ui);
   cursor: pointer;
-  /* In a narrow window the project name gets shorter (…), not the buttons beside it. */
-  max-width: min(280px, 100%);
+  /* In a narrow window the project name gets shorter (…), not the buttons beside it; with room it shows whole. */
+  max-width: min(360px, 100%);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -482,6 +482,23 @@ kbd {
 .toolbar > .tb-btn,
 .toolbar > .tb-group {
   flex-shrink: 0;
+}
+/* The narrowest full layout (1100–1279 px): tighter buttons, so the project name has room to show whole. */
+@media (max-width: 1279px) {
+  .editor:not(.compact) .toolbar {
+    gap: 3px;
+  }
+  .editor:not(.compact) .brand {
+    min-width: max-content;
+    padding-right: 6px;
+  }
+  .editor:not(.compact) .tb-group {
+    padding: 0 4px;
+  }
+  .editor:not(.compact) .tb-btn:not(.icon) {
+    gap: 5px;
+    padding: 0 6px;
+  }
 }
 .tb-project-name:hover {
   color: var(--accent-2);
@@ -6440,7 +6457,13 @@ body.sfm-player {
 }
 .dlg-body {
   flex: 1;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  /* The box is never taller than the room on screen (DialogueBox): the line, then the choices, scroll. */
+  overflow: hidden;
 }
 .dlg-name {
   display: flex;
@@ -6462,8 +6485,10 @@ body.sfm-player {
   }
 }
 .dlg-text {
+  flex: 0 10 auto;
   margin: 0;
   min-height: calc(var(--dlg-size) * 1.5);
+  overflow-y: auto;
   font: 500 var(--dlg-size) / 1.5 var(--ui);
   white-space: pre-wrap;
   text-shadow: 0 1px 2px #000;
@@ -6482,6 +6507,10 @@ body.sfm-player {
   animation: dlg-pulse 0.6s steps(2) infinite;
 }
 .dlg-choices {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: calc(var(--dlg-size) * 2.2);
+  overflow-y: auto;
   display: grid;
   gap: 4px;
   margin: 10px 0 0;
@@ -6618,13 +6647,32 @@ body.sfm-player {
   text-shadow: 0 2px 4px #000;
   pointer-events: none;
 }
-/* A small screen (a phone on its side): a smaller caption, so it fits above the box. */
+/* A small screen (a phone on its side): a smaller caption, so it fits above the box, and less room around the words. */
 @media (max-height: 480px) {
   .dlg-caption {
     bottom: calc(100% + 4px);
     padding: 3px 10px;
     font-size: 13px;
     line-height: 1.3;
+  }
+  .dlg {
+    gap: 10px;
+    padding: 8px 10px 6px;
+  }
+  .dlg-portrait {
+    width: 56px;
+    height: 56px;
+  }
+  .dlg-choices {
+    gap: 2px;
+    margin-top: 6px;
+  }
+  .dlg-choice {
+    padding: 3px 8px;
+  }
+  /* Touch play: while the game waits for the dialogue (a question to answer), the box comes down over the touch buttons. */
+  .touch .dlg.holds {
+    bottom: 8px;
   }
 }
 

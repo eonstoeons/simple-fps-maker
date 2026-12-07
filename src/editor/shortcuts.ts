@@ -1,4 +1,5 @@
 /** Keyboard shortcuts for the editor. Ignored while typing in a text box. */
+import { flushSync } from 'react-dom';
 import { clipboard } from './clipboard';
 import { commands } from './commands';
 import { keyState } from './keys';
@@ -37,8 +38,17 @@ function commitTypingInPlace(): void {
     /* a number box has no cursor position */
   }
   const top = el.scrollTop;
-  el.blur();
+  const typed = el.value;
+  // The box keeps its text (and shows what it kept) before the cursor goes back.
+  flushSync(() => el.blur());
   if (!el.isConnected) return;
+  // A name is kept tidied (without the space just typed after it): the box goes on with exactly what was
+  // typed, so "Castle " Ctrl+S "Gate" is "Castle Gate". It is tidied again when the box is left.
+  if (el.value !== typed && el.value === typed.trim()) {
+    const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(el, typed);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
   el.focus({ preventScroll: true });
   try {
     if (range) el.setSelectionRange(...range);
@@ -91,6 +101,8 @@ export function installShortcuts(): () => void {
       return;
     }
     if (typing(e) || s.dialog || s.play) return;
+    // Letters on a closed drop-down are editor keys: they never also change it ("n" set Weather to None).
+    if ((e.target as HTMLElement | null)?.tagName === 'SELECT' && e.key.length === 1 && !ctrl && !e.altKey) e.preventDefault();
     if (e.key === '?' && s.project) {
       e.preventDefault();
       store.openDialog({ kind: 'settings', tab: 'keys' });
@@ -162,8 +174,6 @@ export function installShortcuts(): () => void {
 
     const tool = TOOL_BY_KEY.get(key);
     if (tool) {
-      // A drop-down just used (its list closed) does not also change to the choice starting with that letter.
-      if ((e.target as HTMLElement | null)?.tagName === 'SELECT') e.preventDefault();
       store.setTool(tool);
       return;
     }

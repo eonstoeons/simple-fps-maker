@@ -395,7 +395,7 @@ quad('ankylosaurus', dict(u=1.5, front=(0.34, 0.3, 0.13), hind=(0.4, 0.36, 0.15)
      col={'main': (0.17, 0.14, 0.09), 'belly': (0.36, 0.3, 0.22), 'back': (0.11, 0.09, 0.06), 'scute': (0.36, 0.32, 0.24)},
      attack='tail', temper='defensive', graze='ground', stats={'health': 800, 'damage': 40, 'speed': 1.9, 'aggression': 45, 'sight': 14},
      radius=0.85, voice='ceratopsian', pitch=0.75, notes='A living tank: armour studs and spikes all over, and a bony club on its tail.')
-SAURO = dict(front_base=0, hind_base=0, ext=0.97, foot='pad', stride=0.42, lift=0.1, muscle=1.4)
+SAURO = dict(front_base=0, hind_base=0, ext=0.97, foot='pad', stride=0.42, lift=0.1, muscle=1.4, lie_yaw=24)
 
 
 def tail_curl(n, total, first=2):
@@ -1980,9 +1980,11 @@ def quad_frames(S, info, rig):
     F['death1'] = add(legs_at(info, ('HR', 'HL')), {'legFR': (60, 0, 0), 'kneeFR': (-120, 0, 0), 'wristFR': (80, 0, 0), 'legFL': (55, 0, 0), 'kneeFL': (-110, 0, 0),
                                                     'wristFL': (70, 0, 0), 'body': (14, 0, 0), '@body': (0, 0, -0.18 * u), 'head': (10, 0, 0), 'jaw': (jaw_open * 0.6, 0, 0)},
                       necks_down(6), chain_pose('tail', nt, (-2, 0, 2)), P.get('pose', {}))
-    F['death2'] = add({'root': (0, 50, 35), '@body': (0, 0, -0.15 * u), 'head': (10, 0, 0), 'jaw': (jaw_open * 0.6, 0, 0)}, fold_all, necks_down(4),
+    F['death2'] = add({'root': (0, 50, min(35, P.get('lie_yaw', 72))), '@body': (0, 0, -0.15 * u), 'head': (10, 0, 0), 'jaw': (jaw_open * 0.6, 0, 0)}, fold_all, necks_down(4),
                       chain_pose('tail', nt, (-2, 0, -1)), P.get('pose', {}))
-    lie = add({'root': (0, 88, 72), 'head': (8, 0, 0), 'show': ('pool',)}, fold_all, {f'neck{i}': (4, 0, 6) for i in range(nn)}, chain_pose('tail', nt, (0, 0, -2)),
+    # 'lie_yaw': how far round the body lies; the longest animals lie more end-on, so the dead body
+    # is not what makes their picture wide.
+    lie = add({'root': (0, 88, P.get('lie_yaw', 72)), 'head': (8, 0, 0), 'show': ('pool',)}, fold_all, {f'neck{i}': (4, 0, 6) for i in range(nn)}, chain_pose('tail', nt, (0, 0, -2)),
               P.get('pose', {}))
     F['death3'] = add(lie, {'jaw': (jaw_open * 0.6, 0, 0)})
     F['death4'] = add(lie, {'jaw': (jaw_open * 0.3, 0, 0), 'head': (4, 0, 4)})
@@ -2361,10 +2363,11 @@ class Geo:
 PLANS = {}
 
 
-def centre(rig, info):
+def centre(rig, info, pose=None):
     """Move the body so the middle of its length (head to tail) is on the spot it stands on: the
-    game's collision circle and the picture both centre there."""
-    rig.apply({})  # builds the skin (it is made by the pose hooks)
+    game's collision circle and the picture both centre there. Measured in the creature's own
+    standing pose (a curled tail makes it shorter)."""
+    rig.apply(pose or {})  # builds the skin (it is made by the pose hooks)
     pts = Geo(rig).points()
     dy = -(pts[:, 1].min() + pts[:, 1].max()) / 2
     shift = empty('shift', rig.turn, (0, dy, 0))
@@ -2387,9 +2390,14 @@ def place(rig, geo, fname, pose, angle, fixed=None):
     else:
         rig.turn.location.z = -pts[:, 2].min()
     if fname.startswith('death'):
-        # A body on the ground is centred on its spot, across and in depth.
+        # A falling body is centred on its spot, across and in depth. One lying on the ground, seen
+        # from higher up, has its nearest point on the spot, so none of it drops below the
+        # picture's ground line (a long body lying end-on reaches back up the picture instead).
         rig.turn.location.x = -(pts[:, 0].min() + pts[:, 0].max()) / 2
-        rig.turn.location.y = -(pts[:, 1].min() + pts[:, 1].max()) / 2
+        if DEATH_ELEV.get(fname, ELEV) > ELEV:
+            rig.turn.location.y = -pts[:, 1].min()
+        else:
+            rig.turn.location.y = -(pts[:, 1].min() + pts[:, 1].max()) / 2
     bpy.context.view_layer.update()
     return geo.points()
 
@@ -2405,7 +2413,7 @@ def render_creature(cid):
     C = materials(cid, S['col'])
     plan = PLANS[S['plan']]
     info = plan['build'](rig, S, C)
-    centre(rig, info)
+    centre(rig, info, S['shape'].get('pose'))
     frames = plan['frames'](S, info, rig)
     s = info['scale']
     geo = Geo(rig)
@@ -2462,7 +2470,7 @@ def render_creature(cid):
     cams = {}
     pool = empty('pool')
     pr = info.get('pool', 0.3 * s)
-    cyl(pool, pr, 0.004 * s, (0, 0, 0.002 * s), m=mat(f'pool_{cid}', S.get('pool_col', (0.14, 0.012, 0.01)), 0.0, 0.15), seg=24, name='pool_disc', axis='Z')
+    cyl(pool, pr, 0.004 * s, (0, 0, 0.002 * s), m=mat(f'pool_{cid}', S.get('pool_col', (0.14, 0.012, 0.01)), 0.0, 0.45), seg=24, name='pool_disc', axis='Z')
     pool.scale = (1.3, 0.65, 1)
     names = []
     for fname, pose in frames.items():

@@ -2,7 +2,9 @@
  * Built-in asset library, all original and made by this project's own scripts
  * (see ASSET_LICENSES.md): 64×64 textures from tools/art/textures.py, and
  * weapons, pickups and effects from tools/art/models.py and sprites.py.
- * Vite inlines each PNG.
+ * Vite inlines each PNG; a build inlines it as lossless WebP when that is smaller
+ * (tools/vite-webp.mjs), so a picture's url may be either. Load it as a picture
+ * (an <img>, createImageBitmap), never as PNG bytes.
  */
 import manifest from './builtin/textures/textures.json';
 import spriteManifest from './builtin/sprites/sprites.json';

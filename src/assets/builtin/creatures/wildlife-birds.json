@@ -1,4 +1,4351 @@
 {
  "pack": "wildlife-birds",
- "creatures": {}
+ "creatures": {
+  "crow": {
+   "name": "Crow",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "crow",
+    "corvid",
+    "black",
+    "scavenger"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "survival"
+   ],
+   "sheet": {
+    "file": "crow.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.26,
+    "height": 0.157,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.07,
+    "height": 1.3,
+    "stride": 0.071,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.43,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 10,
+    "damage": 3,
+    "speed": 2.2,
+    "aggression": 30,
+    "sight": 16
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "crow",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "Walks and pecks at the ground; caws and hops away from you."
+  },
+  "eagle": {
+   "name": "Eagle",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "eagle",
+    "raptor",
+    "predator"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "ancient",
+    "military"
+   ],
+   "sheet": {
+    "file": "eagle.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.98,
+    "height": 0.382,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.96,
+     4.29,
+     4.46,
+     2.37,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 3.1,
+    "stride": 0.327,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.82,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 30,
+    "damage": 8,
+    "speed": 4.5,
+    "aggression": 55,
+    "sight": 30
+   },
+   "temper": "defensive",
+   "moves": "fly",
+   "voice": {
+    "preset": "bird-of-prey",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "White head and tail, dark brown body, yellow hooked beak; soars, swoops with its talons forward.",
+   "fly": {
+    "height": 10
+   }
+  },
+  "pigeon": {
+   "name": "Pigeon",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "pigeon",
+    "city"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "sheet": {
+    "file": "pigeon.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.23,
+    "height": 0.136,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.05,
+    "height": 1.1,
+    "stride": 0.059,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.41,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 6,
+    "damage": 1,
+    "speed": 2.0,
+    "aggression": 10,
+    "sight": 12
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "dove",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "Grey city pigeon with a green-purple sheen on its neck; walks with a bobbing head and pecks at the ground."
+  },
+  "raven": {
+   "name": "Raven",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "raven",
+    "corvid",
+    "black",
+    "omen"
+   ],
+   "packs": [
+    "horror",
+    "fantasy",
+    "survival"
+   ],
+   "sheet": {
+    "file": "raven.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.48,
+    "height": 0.218,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.95,
+     3.85,
+     3.84,
+     1.94,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     6.71,
+     7.02
+    ]
+   },
+   "def": {
+    "radius": 0.09,
+    "height": 1.7,
+    "stride": 0.099,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.45,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 14,
+    "damage": 4,
+    "speed": 3.6,
+    "aggression": 45,
+    "sight": 20
+   },
+   "temper": "defensive",
+   "moves": "fly",
+   "voice": {
+    "preset": "crow",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "Bigger than the crow, with a heavy beak and a wedge tail; circles overhead and pecks if you come close.",
+   "fly": {
+    "height": 6
+   }
+  },
+  "vulture": {
+   "name": "Vulture",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "vulture",
+    "scavenger",
+    "desert"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "vulture.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.07,
+    "height": 0.35,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     2.0,
+     4.52,
+     4.79,
+     2.6,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     6.34,
+     6.51
+    ]
+   },
+   "def": {
+    "radius": 0.33,
+    "height": 2.8,
+    "stride": 0.358,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.88,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 26,
+    "damage": 5,
+    "speed": 3.0,
+    "aggression": 25,
+    "sight": 30
+   },
+   "temper": "skittish",
+   "moves": "fly",
+   "voice": {
+    "preset": "bird-of-prey",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "Bare pink head on a thin neck, a pale ruff, broad fingered wings; circles high and lands on the dead.",
+   "fly": {
+    "height": 9
+   }
+  },
+  "penguin": {
+   "name": "Penguin",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "penguin",
+    "arctic",
+    "cold",
+    "ice"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "penguin.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.38,
+    "height": 0.341,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.92,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.92,
+     2.86,
+     2.48,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.11,
+    "height": 2.7,
+    "stride": 0.117,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.47,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 14,
+    "damage": 2,
+    "speed": 1.2,
+    "aggression": 15,
+    "sight": 10
+   },
+   "temper": "passive",
+   "moves": "walk",
+   "voice": {
+    "preset": "donkey",
+    "pitch": 1.6
+   },
+   "boss": false,
+   "notes": "Black and white, upright, waddles on webbed feet with its flippers at its sides."
+  },
+  "hawk": {
+   "name": "Hawk",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "hawk",
+    "raptor",
+    "predator"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "military"
+   ],
+   "sheet": {
+    "file": "hawk.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.58,
+    "height": 0.235,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     2.04,
+     4.28,
+     4.37,
+     2.25,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     6.12,
+     6.38
+    ]
+   },
+   "def": {
+    "radius": 0.18,
+    "height": 1.9,
+    "stride": 0.195,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.59,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 18,
+    "damage": 6,
+    "speed": 4.2,
+    "aggression": 50,
+    "sight": 28
+   },
+   "temper": "defensive",
+   "moves": "fly",
+   "voice": {
+    "preset": "bird-of-prey",
+    "pitch": 1.15
+   },
+   "boss": false,
+   "notes": "A brown hawk with a pale belly and a rust-red tail; circles, then drops on you talons first.",
+   "fly": {
+    "height": 9
+   }
+  },
+  "falcon": {
+   "name": "Falcon",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "falcon",
+    "raptor",
+    "fast"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "military"
+   ],
+   "sheet": {
+    "file": "falcon.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.49,
+    "height": 0.21,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.51,
+     3.5,
+     4.11,
+     3.05,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.87,
+     6.11
+    ]
+   },
+   "def": {
+    "radius": 0.14,
+    "height": 1.7,
+    "stride": 0.155,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.51,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 14,
+    "damage": 6,
+    "speed": 5.5,
+    "aggression": 55,
+    "sight": 30
+   },
+   "temper": "defensive",
+   "moves": "fly",
+   "voice": {
+    "preset": "bird-of-prey",
+    "pitch": 1.3
+   },
+   "boss": false,
+   "notes": "A slate-grey falcon with a dark moustache and pointed wings; very fast, dives at you.",
+   "fly": {
+    "height": 10
+   }
+  },
+  "kestrel": {
+   "name": "Kestrel",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "kestrel",
+    "falcon",
+    "raptor",
+    "small"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "kestrel.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.43,
+    "height": 0.193,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.24,
+     3.8,
+     2.84,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     6.05,
+     6.32
+    ]
+   },
+   "def": {
+    "radius": 0.12,
+    "height": 1.5,
+    "stride": 0.134,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.48,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 8,
+    "damage": 3,
+    "speed": 4.0,
+    "aggression": 30,
+    "sight": 24
+   },
+   "temper": "skittish",
+   "moves": "fly",
+   "voice": {
+    "preset": "bird-of-prey",
+    "pitch": 1.4
+   },
+   "boss": false,
+   "notes": "A small rust-brown falcon with a grey head and tail; hovers in place, hunting.",
+   "fly": {
+    "height": 6
+   }
+  },
+  "condor": {
+   "name": "Condor",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "condor",
+    "vulture",
+    "scavenger",
+    "mountain",
+    "giant"
+   ],
+   "packs": [
+    "survival",
+    "ancient",
+    "horror"
+   ],
+   "sheet": {
+    "file": "condor.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.39,
+    "height": 0.409,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.96,
+     4.62,
+     4.97,
+     2.77,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.43,
+    "height": 3.3,
+    "stride": 0.467,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.07,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 40,
+    "damage": 6,
+    "speed": 3.0,
+    "aggression": 25,
+    "sight": 32
+   },
+   "temper": "skittish",
+   "moves": "fly",
+   "voice": {
+    "preset": "bird-of-prey",
+    "pitch": 0.75
+   },
+   "boss": false,
+   "notes": "A huge black vulture with white wing patches, a white ruff and a bare reddish head; soars for hours.",
+   "fly": {
+    "height": 12
+   }
+  },
+  "owl": {
+   "name": "Owl",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "owl",
+    "night",
+    "raptor",
+    "horned owl"
+   ],
+   "packs": [
+    "horror",
+    "fantasy",
+    "survival"
+   ],
+   "sheet": {
+    "file": "owl.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.59,
+    "height": 0.214,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.28,
+     4.03,
+     2.99,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     6.52,
+     6.91
+    ]
+   },
+   "def": {
+    "radius": 0.17,
+    "height": 1.7,
+    "stride": 0.187,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.57,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 16,
+    "damage": 6,
+    "speed": 3.2,
+    "aggression": 45,
+    "sight": 30
+   },
+   "temper": "defensive",
+   "moves": "fly",
+   "voice": {
+    "preset": "owl",
+    "pitch": 0.9
+   },
+   "boss": false,
+   "notes": "A big brown horned owl with ear tufts, a round face and glaring yellow eyes; swoops silently at night.",
+   "fly": {
+    "height": 6
+   }
+  },
+  "magpie": {
+   "name": "Magpie",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "magpie",
+    "corvid",
+    "black",
+    "white"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "horror"
+   ],
+   "sheet": {
+    "file": "magpie.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.3,
+    "height": 0.161,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.06,
+    "height": 1.3,
+    "stride": 0.07,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.42,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 8,
+    "damage": 2,
+    "speed": 2.2,
+    "aggression": 30,
+    "sight": 16
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "crow",
+    "pitch": 1.2
+   },
+   "boss": false,
+   "notes": "A black-and-white magpie with a long blue-black tail; struts and pecks."
+  },
+  "parrot": {
+   "name": "Parrot",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "parrot",
+    "jungle",
+    "green",
+    "pet"
+   ],
+   "packs": [
+    "survival",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "parrot.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.36,
+    "height": 0.151,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     2.44,
+     3.07,
+     2.07,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     6.32,
+     6.64
+    ]
+   },
+   "def": {
+    "radius": 0.06,
+    "height": 1.2,
+    "stride": 0.071,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.42,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 8,
+    "damage": 2,
+    "speed": 3.0,
+    "aggression": 20,
+    "sight": 14
+   },
+   "temper": "skittish",
+   "moves": "fly",
+   "voice": {
+    "preset": "parrot",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A bright green parrot with blue wing tips, a red tail and a hooked beak; squawks and flies off.",
+   "fly": {
+    "height": 4
+   }
+  },
+  "macaw": {
+   "name": "Macaw",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "macaw",
+    "parrot",
+    "jungle",
+    "red"
+   ],
+   "packs": [
+    "survival",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "macaw.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.55,
+    "height": 0.318,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.12,
+    "height": 2.5,
+    "stride": 0.132,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.48,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 12,
+    "damage": 3,
+    "speed": 3.2,
+    "aggression": 20,
+    "sight": 14
+   },
+   "temper": "skittish",
+   "moves": "fly",
+   "voice": {
+    "preset": "parrot",
+    "pitch": 0.85
+   },
+   "boss": false,
+   "notes": "A big scarlet macaw with yellow and blue wings and a long tail.",
+   "fly": {
+    "height": 5
+   }
+  },
+  "cockatoo": {
+   "name": "Cockatoo",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "cockatoo",
+    "parrot",
+    "white",
+    "crest"
+   ],
+   "packs": [
+    "survival",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "cockatoo.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.44,
+    "height": 0.187,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.26,
+     3.89,
+     2.87,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     7.71,
+     7.87
+    ]
+   },
+   "def": {
+    "radius": 0.08,
+    "height": 1.5,
+    "stride": 0.082,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.44,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 10,
+    "damage": 3,
+    "speed": 3.0,
+    "aggression": 25,
+    "sight": 14
+   },
+   "temper": "skittish",
+   "moves": "fly",
+   "voice": {
+    "preset": "parrot",
+    "pitch": 0.95
+   },
+   "boss": false,
+   "notes": "A white cockatoo with a raised yellow crest and a black beak; loud.",
+   "fly": {
+    "height": 4
+   }
+  },
+  "toucan": {
+   "name": "Toucan",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "toucan",
+    "jungle",
+    "beak"
+   ],
+   "packs": [
+    "survival",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "toucan.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.33,
+    "height": 0.159,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     6.86,
+     7.2
+    ]
+   },
+   "def": {
+    "radius": 0.09,
+    "height": 1.3,
+    "stride": 0.093,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.45,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 8,
+    "damage": 2,
+    "speed": 2.8,
+    "aggression": 15,
+    "sight": 12
+   },
+   "temper": "skittish",
+   "moves": "fly",
+   "voice": {
+    "preset": "parrot",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "A black toucan with a white throat and a huge orange beak.",
+   "fly": {
+    "height": 4
+   }
+  },
+  "pheasant": {
+   "name": "Pheasant",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "pheasant",
+    "game bird",
+    "field"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "pheasant.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.6,
+    "height": 0.24,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.12,
+    "height": 1.9,
+    "stride": 0.132,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.48,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 8,
+    "damage": 1,
+    "speed": 2.6,
+    "aggression": 5,
+    "sight": 12
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "chicken",
+    "pitch": 1.3
+   },
+   "boss": false,
+   "notes": "A copper-red cock pheasant with a dark green head, red face and a long barred tail."
+  },
+  "woodpecker": {
+   "name": "Woodpecker",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "woodpecker",
+    "forest",
+    "tree"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "woodpecker.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.27,
+    "height": 0.12,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.87,
+     2.46,
+     1.54,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     7.01,
+     7.35
+    ]
+   },
+   "def": {
+    "radius": 0.05,
+    "height": 1.0,
+    "stride": 0.06,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.41,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 4,
+    "damage": 1,
+    "speed": 3.2,
+    "aggression": 5,
+    "sight": 12
+   },
+   "temper": "skittish",
+   "moves": "fly",
+   "voice": {
+    "preset": "songbird",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "A black-and-white woodpecker with a red crown.",
+   "fly": {
+    "height": 4
+   }
+  },
+  "seagull": {
+   "name": "Seagull",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "seagull",
+    "gull",
+    "coast",
+    "beach"
+   ],
+   "packs": [
+    "survival",
+    "urban"
+   ],
+   "sheet": {
+    "file": "seagull.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.63,
+    "height": 0.201,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.6,
+     4.12,
+     4.79,
+     3.39,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.18,
+    "height": 1.6,
+    "stride": 0.202,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.59,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 8,
+    "damage": 2,
+    "speed": 3.8,
+    "aggression": 25,
+    "sight": 18
+   },
+   "temper": "skittish",
+   "moves": "fly",
+   "voice": {
+    "preset": "gull",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A white gull with grey wings and black wing tips; glides over the shore and squawks.",
+   "fly": {
+    "height": 7
+   }
+  },
+  "albatross": {
+   "name": "Albatross",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "albatross",
+    "ocean",
+    "big"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "albatross.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.42,
+    "height": 0.355,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.52,
+     4.39,
+     5.13,
+     3.43,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.43,
+    "height": 2.8,
+    "stride": 0.467,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.07,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 20,
+    "damage": 3,
+    "speed": 3.6,
+    "aggression": 10,
+    "sight": 20
+   },
+   "temper": "passive",
+   "moves": "fly",
+   "voice": {
+    "preset": "gull",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "A huge white seabird with long, narrow dark wings; glides without flapping.",
+   "fly": {
+    "height": 10
+   }
+  },
+  "swan": {
+   "name": "Swan",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "swan",
+    "lake",
+    "white"
+   ],
+   "packs": [
+    "fantasy",
+    "survival"
+   ],
+   "sheet": {
+    "file": "swan.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 1.49,
+    "height": 0.559,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.54,
+     1.85,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.21,
+    "height": 4.5,
+    "stride": 0.233,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.65,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 24,
+    "damage": 5,
+    "speed": 1.6,
+    "aggression": 50,
+    "sight": 14
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "goose",
+    "pitch": 0.9
+   },
+   "boss": false,
+   "notes": "A big white swan with an S-shaped neck and an orange beak; hisses and spreads its wings at you."
+  },
+  "heron": {
+   "name": "Heron",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "heron",
+    "wader",
+    "river",
+    "swamp"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "heron.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.54,
+    "height": 0.444,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     2.6,
+     1.83,
+     1.5,
+     1.81,
+     1.93,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     2.6,
+     2.32,
+     1.5,
+     1.5,
+     1.93,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.96,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.14,
+    "height": 3.6,
+    "stride": 0.155,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.51,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 12,
+    "damage": 4,
+    "speed": 1.6,
+    "aggression": 20,
+    "sight": 16
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "goose",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "A tall grey heron with an S-shaped neck, a dagger beak and a black head plume; stalks and spears fish."
+  },
+  "crane": {
+   "name": "Crane",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "crane",
+    "wader",
+    "marsh"
+   ],
+   "packs": [
+    "survival",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "crane.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.65,
+    "height": 0.533,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     2.55,
+     1.81,
+     1.5,
+     1.78,
+     1.91,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     2.55,
+     2.26,
+     1.5,
+     1.5,
+     1.91,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.96,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.17,
+    "height": 4.3,
+    "stride": 0.187,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.57,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 16,
+    "damage": 4,
+    "speed": 1.8,
+    "aggression": 20,
+    "sight": 16
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "goose",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "A tall white crane with a black neck, a red crown and a black bustle of tail feathers."
+  },
+  "stork": {
+   "name": "Stork",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "stork",
+    "wader",
+    "white"
+   ],
+   "packs": [
+    "survival",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "stork.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.65,
+    "height": 0.489,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     2.53,
+     1.78,
+     1.5,
+     1.76,
+     1.85,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     2.53,
+     2.26,
+     1.5,
+     1.5,
+     1.85,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.91,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.16,
+    "height": 3.9,
+    "stride": 0.171,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.55,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 14,
+    "damage": 4,
+    "speed": 1.6,
+    "aggression": 15,
+    "sight": 16
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "goose",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "A white stork with black wing feathers and a long red beak and legs."
+  },
+  "flamingo": {
+   "name": "Flamingo",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "flamingo",
+    "pink",
+    "wader",
+    "lake"
+   ],
+   "packs": [
+    "survival",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "flamingo.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.65,
+    "height": 0.578,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     2.66,
+     1.86,
+     1.5,
+     1.77,
+     1.9,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     2.66,
+     2.34,
+     1.5,
+     1.5,
+     1.9,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     2.18,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.18,
+    "height": 4.6,
+    "stride": 0.202,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.59,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 10,
+    "damage": 2,
+    "speed": 1.8,
+    "aggression": 5,
+    "sight": 14
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "goose",
+    "pitch": 1.2
+   },
+   "boss": false,
+   "notes": "A bright pink flamingo on long thin legs, with an S-shaped neck and a bent black-tipped beak."
+  },
+  "pelican": {
+   "name": "Pelican",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "pelican",
+    "coast",
+    "pouch"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "pelican.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.91,
+    "height": 0.486,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.21,
+    "height": 3.9,
+    "stride": 0.233,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.65,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 18,
+    "damage": 3,
+    "speed": 1.4,
+    "aggression": 10,
+    "sight": 14
+   },
+   "temper": "passive",
+   "moves": "walk",
+   "voice": {
+    "preset": "goose",
+    "pitch": 0.85
+   },
+   "boss": false,
+   "notes": "A big white pelican with a long bill and a deep pouch under it; waddles on the shore."
+  },
+  "peacock": {
+   "name": "Peacock",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "peacock",
+    "peafowl",
+    "blue",
+    "display"
+   ],
+   "packs": [
+    "fantasy",
+    "survival",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "peacock.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 1.65,
+    "height": 0.756,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.28,
+    "height": 6.0,
+    "stride": 0.311,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.79,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 14,
+    "damage": 2,
+    "speed": 1.8,
+    "aggression": 20,
+    "sight": 14
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "gull",
+    "pitch": 0.85
+   },
+   "boss": false,
+   "notes": "A blue peacock with a long green train; raises a great fan of eye-spotted feathers when it threatens you."
+  },
+  "ostrich": {
+   "name": "Ostrich",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "ostrich",
+    "savanna",
+    "big",
+    "runner"
+   ],
+   "packs": [
+    "survival",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "ostrich.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.22,
+    "height": 1.111,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     2.56,
+     1.61,
+     1.5,
+     1.79,
+     1.77,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     2.56,
+     2.46,
+     1.5,
+     1.5,
+     1.77,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.36,
+    "height": 8.9,
+    "stride": 0.389,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.93,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 60,
+    "damage": 14,
+    "speed": 4.5,
+    "aggression": 40,
+    "sight": 24
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "big-bird",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A huge black ostrich with white wing and tail plumes, a long bare pink neck and powerful legs; kicks hard."
+  },
+  "emu": {
+   "name": "Emu",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "emu",
+    "australia",
+    "big",
+    "runner"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "emu.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.88,
+    "height": 0.8,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     2.57,
+     1.69,
+     1.5,
+     1.87,
+     1.78,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     2.57,
+     2.46,
+     1.5,
+     1.5,
+     1.78,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.26,
+    "height": 6.4,
+    "stride": 0.28,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.74,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 45,
+    "damage": 10,
+    "speed": 4.2,
+    "aggression": 25,
+    "sight": 20
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "big-bird",
+    "pitch": 1.05
+   },
+   "boss": false,
+   "notes": "A big shaggy brown emu with a blue-grey neck; runs fast and kicks if cornered."
+  }
+ }
 }

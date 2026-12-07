@@ -408,49 +408,51 @@ test.describe('events and cutscenes', () => {
     await captionAndDialogue(page);
   });
 
-  test('a walk in three legs round a wall: skipped, the enemy ends where the watched walk ends', async ({ page }) => {
-    await arena(page, 'Walk round a wall');
-    const ids = await page.evaluate(() => {
-      const sfm = window.sfm;
-      // A wall down from the top, open at the bottom (y 11 and 12).
-      const wall: { x: number; y: number }[] = [];
-      for (let y = 5; y <= 10; y++) wall.push({ x: 14, y });
-      sfm.paint(wall, 'wall');
-      const zombie = sfm.placeThing(18, 6, 'enemy_zombie')!;
-      const walk = sfm.story.addCutscene('Round the wall', [
-        { do: 'walk', thing: zombie, x: 18.5, y: 11.5 },
-        { do: 'wait', seconds: 6 },
-        { do: 'walk', thing: zombie, x: 10.5, y: 11.5 },
-        { do: 'wait', seconds: 8 },
-        { do: 'walk', thing: zombie, x: 10.5, y: 6.5 },
-        { do: 'wait', seconds: 6 },
-      ]);
-      return { zombie, walk };
+  for (const pause of [0.5, 6])
+    test(`a walk in three legs round a wall, ${pause} s between legs: skipped, the enemy ends where the watched walk ends`, async ({ page }) => {
+      await arena(page, 'Walk round a wall');
+      const ids = await page.evaluate((pause) => {
+        const sfm = window.sfm;
+        // A wall down from the top, open at the bottom (y 11 and 12).
+        const wall: { x: number; y: number }[] = [];
+        for (let y = 5; y <= 10; y++) wall.push({ x: 14, y });
+        sfm.paint(wall, 'wall');
+        const zombie = sfm.placeThing(18, 6, 'enemy_zombie')!;
+        const walk = sfm.story.addCutscene('Round the wall', [
+          { do: 'walk', thing: zombie, x: 18.5, y: 11.5 },
+          { do: 'wait', seconds: pause },
+          { do: 'walk', thing: zombie, x: 10.5, y: 11.5 },
+          { do: 'wait', seconds: pause },
+          { do: 'walk', thing: zombie, x: 10.5, y: 6.5 },
+          { do: 'wait', seconds: pause },
+        ]);
+        return { zombie, walk };
+      }, pause);
+      const endOf = async (skip: boolean) => {
+        expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+        const z = await page.evaluate(
+          ({ walk, zombie, skip }) => {
+            const p = window.sfm.play;
+            p.holdTime(true);
+            p.playCutscene(walk);
+            p.simulate({}, 0.1);
+            if (skip) p.skipCutscene();
+            for (let i = 0; i < 30 * 30 && p.state()!.story.cutscene; i++) p.simulate({}, 1 / 30);
+            return p.state()!.enemies.find((e) => e.id === zombie)!;
+          },
+          { ...ids, skip },
+        );
+        await page.evaluate(() => window.sfm.play.stop());
+        await expect(page.getByTestId('editor')).toBeVisible();
+        return z;
+      };
+      const watched = await endOf(false);
+      const skipped = await endOf(true);
+      // Watched or skipped, it goes round the wall leg by leg and ends at the last point.
+      expect(Math.hypot(watched.x - 10.5, watched.y - 6.5)).toBeLessThan(0.3);
+      expect(skipped.x).toBeLessThan(14); // past the wall, not stuck behind it
+      expect(Math.hypot(skipped.x - watched.x, skipped.y - watched.y)).toBeLessThan(0.3);
     });
-    const endOf = async (skip: boolean) => {
-      expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
-      const z = await page.evaluate(
-        ({ walk, zombie, skip }) => {
-          const p = window.sfm.play;
-          p.holdTime(true);
-          p.playCutscene(walk);
-          p.simulate({}, 0.1);
-          if (skip) p.skipCutscene();
-          for (let i = 0; i < 30 * 30 && p.state()!.story.cutscene; i++) p.simulate({}, 1 / 30);
-          return p.state()!.enemies.find((e) => e.id === zombie)!;
-        },
-        { ...ids, skip },
-      );
-      await page.evaluate(() => window.sfm.play.stop());
-      await expect(page.getByTestId('editor')).toBeVisible();
-      return z;
-    };
-    const watched = await endOf(false);
-    const skipped = await endOf(true);
-    expect(Math.hypot(watched.x - 10.5, watched.y - 6.5)).toBeLessThan(0.3);
-    expect(skipped.x).toBeLessThan(14); // past the wall, not stuck behind it
-    expect(Math.hypot(skipped.x - watched.x, skipped.y - watched.y)).toBeLessThan(0.3);
-  });
 });
 
 /** A cutscene caption and an over-the-action dialogue at once: both on screen, and neither covers the other. */
@@ -483,19 +485,90 @@ async function captionAndDialogue(page: Page): Promise<void> {
   expect(box.y + box.height).toBeLessThanOrEqual(view.height);
 }
 
-test.describe('on a phone on its side, touch on, Large text', () => {
+test.describe('on a phone on its side, touch on', () => {
   test.use({ viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true });
 
-  test("a cutscene's caption and an over-the-action dialogue do not cover each other", async ({ page }) => {
-    await page.addInitScript(() => {
+  const prefs = (page: Page, size: 'medium' | 'large') =>
+    page.addInitScript((size) => {
       localStorage.setItem('sfm.play.touch', 'on');
-      localStorage.setItem('sfm.play.text', JSON.stringify({ subtitles: true, size: 'large', speed: 'normal' }));
-    });
+      localStorage.setItem('sfm.play.text', JSON.stringify({ subtitles: true, size, speed: 'fast' }));
+    }, size);
+
+  test("Large text: a cutscene's caption and an over-the-action dialogue do not cover each other", async ({ page }) => {
+    await prefs(page, 'large');
     await captionAndDialogue(page);
-    // Touch play is on (the box sits higher, over the touch buttons) and the text is Large.
+    // Touch play is on and the text is Large.
     await expect(page.locator('.touch .dlg')).toHaveCount(1);
     await expect(page.getByTestId('dialogue')).toHaveClass(/size-large/);
   });
+
+  for (const size of ['medium', 'large'] as const)
+    test(`${size} text: a long question with 3 choices during a cutscene caption stays on screen, answered by touch or keys`, async ({ page }) => {
+      await prefs(page, size);
+      await arena(page, 'Phone question');
+      const ids = await page.evaluate(() => {
+        const sfm = window.sfm;
+        const cut = sfm.story.addCutscene('Later', [{ do: 'text', text: 'Three days later, at the old mill by the river, after the storm.', seconds: 60 }]);
+        const d = sfm.addDialogue('Radio', { pause: false });
+        const q = sfm.addLine(
+          d,
+          'Control here. The bridge is out, the road is flooded and the mill is the only way across. Which way do you want to go from here, and how fast?',
+          { voiced: false },
+        );
+        sfm.addChoice(d, q, 'Over the bridge, carefully', { set: { bridge: true } });
+        sfm.addChoice(d, q, 'Through the old mill', { set: { mill: true } });
+        sfm.addChoice(d, q, 'Wait here for help', { set: { wait: true } });
+        return { cut, d };
+      });
+      const onScreen = async () => {
+        const view = page.viewportSize()!;
+        const box = (await page.getByTestId('dialogue').boundingBox())!;
+        const text = (await page.getByTestId('dialogue-text').boundingBox())!;
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.y + box.height).toBeLessThanOrEqual(view.height);
+        expect(text.y).toBeGreaterThanOrEqual(0);
+        for (const i of [0, 1, 2]) await expect(page.getByTestId(`dialogue-choice-${i}`)).toBeAttached();
+        return box;
+      };
+      for (const how of ['touch', 'keys'] as const) {
+        expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+        await page.evaluate(({ cut, d }) => {
+          window.sfm.play.holdTime(true);
+          window.sfm.play.playCutscene(cut);
+          window.sfm.play.talk(d);
+          window.sfm.play.simulate({}, 0.1);
+        }, ids);
+        await expect(page.getByTestId('dialogue-text')).toHaveAttribute('data-full', 'yes', { timeout: 20_000 });
+        await expect(page.getByTestId('dialogue-choice-2')).toBeAttached();
+        await page.waitForTimeout(400);
+        const box = await onScreen();
+        const cap = (await page.getByTestId('cutscene-caption').boundingBox())!;
+        expect(cap.y).toBeGreaterThanOrEqual(0);
+        expect(cap.y + cap.height).toBeLessThanOrEqual(box.y);
+        if (how === 'touch') {
+          await page.getByTestId('dialogue-choice-2').tap();
+        } else {
+          await page.keyboard.press('ArrowDown');
+          await page.keyboard.press('ArrowDown');
+          // The picked choice is in sight in the box.
+          const on = (await page.locator('.dlg-choice.on').boundingBox())!;
+          const list = (await page.getByTestId('dialogue-choices').boundingBox())!;
+          expect(await page.locator('.dlg-choice.on').getAttribute('data-testid')).toBe('dialogue-choice-2');
+          expect(on.y).toBeGreaterThanOrEqual(list.y - 1);
+          expect(on.y + on.height).toBeLessThanOrEqual(list.y + list.height + 1);
+          await page.keyboard.press('Enter');
+        }
+        await expect.poll(() => page.evaluate(() => window.sfm.play.state()!.story.flags)).toEqual(['wait']);
+        await page.evaluate(() => window.sfm.play.stop());
+        await expect(page.getByTestId('editor')).toBeVisible();
+      }
+      // The same question with no cutscene: its first line is on screen too.
+      expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+      await page.evaluate((d) => window.sfm.play.talk(d), ids.d);
+      await expect(page.getByTestId('dialogue-text')).toHaveAttribute('data-full', 'yes', { timeout: 20_000 });
+      await page.waitForTimeout(400);
+      await onScreen();
+    });
 });
 
 test.describe('questions are never skipped', () => {
@@ -612,6 +685,50 @@ test.describe('questions are never skipped', () => {
       expect(st.keys).toEqual([...keys]);
       // The skipped dialogue's lines were not shown.
       expect(await page.evaluate(() => window.sfm.play.said().map((l) => l.text))).toEqual(['Will you help us?']);
+      await page.evaluate(() => window.sfm.play.stop());
+      await expect(page.getByTestId('editor')).toBeVisible();
+    }
+  });
+
+  test('skipped: a question in a dialogue another one starts (a chain of 1 or 2) still holds back what comes after it', async ({ page }) => {
+    await arena(page, 'Chained question');
+    const cuts = await page.evaluate(() => {
+      const sfm = window.sfm;
+      const question = sfm.addDialogue('Question');
+      const q = sfm.addLine(question, 'Yes or no?', { voiced: false });
+      sfm.addChoice(question, q, 'Yes', { set: { said_yes: true } });
+      sfm.addChoice(question, q, 'No');
+      const middle = sfm.addDialogue('Middle');
+      sfm.addLine(middle, 'Hold on.', { voiced: false, actions: [{ do: 'dialogue', id: question }] });
+      const make = (name: string, next: string) => {
+        const intro = sfm.addDialogue(name);
+        sfm.addLine(intro, 'Hello.', { voiced: false, actions: [{ do: 'dialogue', id: next }] });
+        sfm.addLine(intro, 'Listen.', { voiced: false });
+        return sfm.story.addCutscene(name, [
+          { do: 'dialogue', id: intro },
+          { do: 'flag', flag: 'after_answer', on: true },
+          { do: 'wait', seconds: 1 },
+        ]);
+      };
+      return [make('Chain of 1', question), make('Chain of 2', middle)];
+    });
+    for (const cut of cuts) {
+      expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+      const at = await page.evaluate((cut) => {
+        const p = window.sfm.play;
+        p.holdTime(true);
+        p.playCutscene(cut);
+        p.simulate({}, 0.1);
+        p.skipCutscene();
+        return p.simulate({}, 0.5);
+      }, cut);
+      expect(at.story.cutscene).toBeNull();
+      expect(at.story.dialogue?.line.text).toBe('Yes or no?');
+      expect(at.story.flags).not.toContain('after_answer');
+      await page.getByTestId('dialogue-choice-0').click();
+      const st = await page.evaluate(() => window.sfm.play.simulate({}, 0.2));
+      expect([...st.story.flags].sort()).toEqual(['after_answer', 'said_yes']);
+      expect(await page.evaluate(() => window.sfm.play.said().map((l) => l.text))).toEqual(['Hello.', 'Yes or no?']);
       await page.evaluate(() => window.sfm.play.stop());
       await expect(page.getByTestId('editor')).toBeVisible();
     }

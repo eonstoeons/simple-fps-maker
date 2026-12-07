@@ -6,6 +6,7 @@
  * and the layout at in-between window sizes.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { cell, cellPoint, clickCell, collectErrors, dragCells, newProject, openTab } from './helpers';
 
 async function start(page: Page, name = 'Editor Gauntlet') {
@@ -864,4 +865,126 @@ test('in a small window the "Created project" message is all on screen', async (
   const b = (await t.boundingBox())!;
   expect(b.x).toBeGreaterThanOrEqual(0);
   expect(b.x + b.width).toBeLessThanOrEqual(900);
+});
+
+// ---------------------------------------------------------------- the studio's Open… asks first
+
+test('Animation studio: Open… in place of an unsaved drawing asks; Keep drawing keeps it and its undo', async ({ page }) => {
+  const errors = collectErrors(page);
+  await start(page);
+  await drawInStudio(page);
+  // A studio file to open: this drawing, downloaded.
+  const download = page.waitForEvent('download');
+  await page.getByTestId('st-dl-studio').click();
+  const buffer = readFileSync(await (await download).path());
+  const openFile = async () => {
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByTestId('st-open-file').click();
+    await (await chooser).setFiles({ name: 'Other drawing.sfmsprite', mimeType: 'application/json', buffer });
+  };
+  await openFile();
+  const question = page.getByTestId('st-closing');
+  await expect(question).toContainText('in place of this drawing');
+  await expect(page.getByTestId('st-discard')).toHaveText('Open without saving');
+  // Esc and a click outside leave the question showing.
+  await page.keyboard.press('Escape');
+  await page.mouse.click(5, 5);
+  await expect(question).toBeVisible();
+  await page.getByTestId('st-keep').click();
+  await expect(question).toBeHidden();
+  await expect(page.getByTestId('st-undo')).toBeEnabled(); // the drawing and its undo are still there
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('st-discard')).toHaveText('Close without saving'); // still unsaved: it asks
+  await page.getByTestId('st-keep').click();
+  // "Open without saving" opens the file in its place.
+  await openFile();
+  await page.getByTestId('st-discard').click();
+  await expect(question).toBeHidden();
+  await expect(page.getByTestId('st-undo')).toBeDisabled();
+  await expect(page.getByTestId('studio')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+// ---------------------------------------------------------------- Ctrl+S keeps a space just typed
+
+test('a space typed just before Ctrl+S stays: every name box goes on with exactly what was typed', async ({ page }) => {
+  const errors = collectErrors(page);
+  await start(page);
+  await page.evaluate(() => {
+    const s = window.sfm;
+    s.setThingProps(s.placeThing(20, 20, 'enemy_zombie')!, { boss: true });
+    s.placeThing(22, 20, 'npc');
+    s.placeThing(24, 20, 'artifact');
+    s.placeThing(22, 22, 'teleport_dest');
+  });
+  const prop = (x: number, y: number) =>
+    page.evaluate(([px, py]) => window.sfm.getLevel()!.floors[0].things.find((t) => Math.floor(t.x) === px && Math.floor(t.y) === py)!.props.name, [
+      x,
+      y,
+    ] as const);
+  const boxes: [string, [number, number] | null, () => Promise<unknown>][] = [
+    ['prop-map-name', null, () => page.evaluate(() => window.sfm.getLevel()!.name)],
+    ['prop-floor-name', null, () => page.evaluate(() => window.sfm.getLevel()!.floors[0].name)],
+    ['prop-game-title', null, () => page.evaluate(() => window.sfm.getProject()!.settings.title)],
+    ['prop-enemy-name', [20, 20], () => prop(20, 20)],
+    ['prop-npc-name', [22, 20], () => prop(22, 20)],
+    ['prop-artifact-name', [24, 20], () => prop(24, 20)],
+    ['prop-dest-name', [22, 22], () => prop(22, 22)],
+  ];
+  await page.keyboard.press('v');
+  for (const [id, at, read] of boxes) {
+    if (at) await clickCell(page, ...at);
+    else await page.keyboard.press('Escape'); // nothing selected: the map's own boxes
+    const box = page.getByTestId(id);
+    await box.click();
+    await box.fill('Old ');
+    await page.keyboard.press('Control+s');
+    await expect.poll(() => page.evaluate(() => window.sfm.isDirty()), { message: id }).toBe(false);
+    await page.keyboard.type('Gate');
+    await expect(box, id).toHaveValue('Old Gate');
+    await expect(box, id).toBeFocused();
+    await page.keyboard.press('Enter');
+    expect(await read(), id).toBe('Old Gate');
+  }
+  // A name box in a story window.
+  await openTab(page, 'story');
+  await page.getByTestId('story-docs-new').click();
+  const name = page.getByTestId('doc-name');
+  await name.click();
+  await name.fill('Diary ');
+  await page.keyboard.press('Control+s');
+  await expect.poll(() => page.evaluate(() => window.sfm.isDirty())).toBe(false);
+  await page.keyboard.type('Two');
+  await expect(name).toHaveValue('Diary Two');
+  await page.keyboard.press('Enter');
+  expect(await page.evaluate(() => window.sfm.getProject()!.story.documents.at(-1)!.name)).toBe('Diary Two');
+  expect(errors).toEqual([]);
+});
+
+test('letters on a drop-down that are not tool keys do not change it', async ({ page }) => {
+  await start(page);
+  const weather = page.getByTestId('prop-weather');
+  await weather.selectOption('storm');
+  await weather.focus();
+  for (const k of ['n', 's', 'h', 'x']) await page.keyboard.press(k);
+  expect((await env(page)).weather).toBe('storm');
+});
+
+test('the project name shows whole on the top bar when there is room, and never over the buttons', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 760 });
+  await start(page, 'Layout Check With A Long Project Name');
+  const name = page.locator('.tb-project-name');
+  const check = () =>
+    name.evaluate((b) => ({
+      cut: b.scrollWidth > b.clientWidth + 1,
+      clear: b.getBoundingClientRect().left >= document.querySelector('[data-testid=export-button]')!.getBoundingClientRect().right,
+    }));
+  expect(await check()).toEqual({ cut: false, clear: true });
+  await name.click();
+  await page.locator('.modal input').fill('A Rather Long Project Name For The Top Bar');
+  await page.keyboard.press('Enter');
+  await expect(name).toHaveText('A Rather Long Project Name For The Top Bar');
+  expect((await check()).clear).toBe(true); // at 1100 it is shortened (…), not drawn over Export
+  await page.setViewportSize({ width: 1280, height: 800 });
+  expect(await check()).toEqual({ cut: false, clear: true });
 });

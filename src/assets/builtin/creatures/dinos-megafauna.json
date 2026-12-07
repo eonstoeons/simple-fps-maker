@@ -18,8 +18,8 @@
     "file": "terror_bird.png",
     "cols": 8,
     "tiles": 1,
-    "size": 1.23,
-    "height": 0.751,
+    "size": 1.22,
+    "height": 0.757,
     "frames": [
      "idle_r0",
      "idle_r1",

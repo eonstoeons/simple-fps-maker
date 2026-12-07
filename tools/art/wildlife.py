@@ -288,8 +288,8 @@ def bird_build(rig, P, c):
     hc = V(0, -hr * 0.2, hr * 0.5)
     ball(head, hr, tuple(hc), scale=P['head_scale'], m=c('head', 'body'), name='head')
     P['_hc'] = hc
-    # Eyes (and a ring round them).
-    er = P['eye']
+    # Eyes (and a ring round them); never more than about a quarter of the head across.
+    er = min(P['eye'], P['head'] * 0.27)
     for sx in (-1, 1):
         if P.get('owl'):
             ep = hc + V(sx * hr * 0.4, -hr * 0.92, hr * 0.12)
@@ -3302,7 +3302,7 @@ species('albatross', 'birds', 'bird', 'Albatross', 'Birds', ['bird', 'albatross'
 species('puffin', 'birds', 'bird', 'Puffin', 'Birds', ['bird', 'puffin', 'sea', 'cliff', 'arctic'], ['survival'],
         ('h', 0.3, 1.3), bird_behave('passive', 'walk', health=5, damage=1, speed=1.6, aggression=5, sight=10, voice='gull', pitch=1.4),
         dict(moves='walk', body=(0.07, 0.12, 0.075), tilt=55, legs=(0.025, 0.025), leg_r=0.007, toe=0.03, web=True, stance=0.03, crouch=0.8,
-             neck=[(0.015, 0.05, 0)], neck_y=0.75, head=0.05, beak=('puffin', 0.05, 0.035), wing=(0.08, 0.06, 0.09), tip='point', tail=('stub', 0.03, 0.05),
+             neck=[(0.015, 0.05, 0)], neck_y=0.75, head=0.05, eye=0.0065, beak=('puffin', 0.05, 0.035), wing=(0.08, 0.06, 0.09), tip='point', tail=('stub', 0.03, 0.05),
              wing_t=0.008, waddle=7, death='side', graze_pitch=35,
              extras_head=[lambda rig, P, c, head, hc, hr: ball(head, hr * 0.9, tuple(hc + V(0, -hr * 0.28, -hr * 0.05)), scale=(1.06, 0.7, 0.75), m=c('face'), name='face')],
              col=dict(body='#16161a', belly='#f2f0ea', breast='#f2f0ea', head='#16161a', face='#e8e6e0', wing='#16161a', tip='#121216', tail='#121216',
@@ -4190,6 +4190,11 @@ CHECKED = {
     'stingray': 1, 'electric_ray': 1, 'manta_ray': 1,
     'worm': 1, 'centipede': 1, 'millipede': 1, 'horseshoe_crab': 1, 'beetle': 1, 'stag_beetle': 1, 'rhinoceros_beetle': 1, 'ladybug': 1, 'cockroach': 1,
     'praying_mantis': 1, 'stick_insect': 1, 'leaf_insect': 1, 'grasshopper': 1, 'cricket': 1,
+    'cicada': 1, 'butterfly': 1, 'moth': 1, 'dragonfly': 1, 'damselfly': 1, 'bumblebee': 1, 'wasp': 1, 'hornet': 1, 'spider': 1, 'tarantula': 1,
+    'black_widow': 1, 'scorpion': 1, 'tick': 1, 'mite': 1, 'bee_swarm': 1, 'fly_swarm': 1, 'mosquito_swarm': 1, 'firefly_swarm': 1, 'locust_swarm': 1,
+    'ant_swarm': 1, 'termite_swarm': 1, 'slug': 1, 'caterpillar': 1, 'crow': 2, 'raven': 2, 'eagle': 2, 'vulture': 2, 'pigeon': 2, 'penguin': 2, 'hawk':
+    1, 'falcon': 1, 'kestrel': 1, 'condor': 1, 'owl': 1, 'magpie': 1, 'parrot': 1, 'macaw': 1, 'cockatoo': 1, 'toucan': 1, 'pheasant': 1, 'woodpecker': 1,
+    'seagull': 1, 'albatross': 1, 'swan': 1, 'heron': 1, 'crane': 1, 'stork': 1, 'flamingo': 1, 'pelican': 1, 'peacock': 1, 'ostrich': 1, 'emu': 1,
 }
 for _sid, _p in CHECKED.items():
     SPECIES[_sid]['checked'] = _p

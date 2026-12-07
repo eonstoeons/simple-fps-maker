@@ -1,7 +1,7 @@
 /** Right panel: settings for whatever is selected, or for the map when nothing is. */
 import { SKIES, SKY_IDS, skyGradient } from '../../project/skies';
 import { ChevronRight, Flag, Music, Pause, Play, Settings2, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   HAZARD_KINDS,
   KEY_COLORS,
@@ -31,7 +31,7 @@ import { LibThumb } from './Sidebar';
 import { elevationRange, findPlayerStart } from '../../project/maps';
 import { commands } from '../commands';
 import { store, useEditor } from '../store';
-import { Field, Segmented, Slider, Stepper, Toggle, escPutsBack } from './controls';
+import { Field, Segmented, Slider, Stepper, Toggle, escPutsBack, useBoxText } from './controls';
 import { TexturePicker } from './TexturePicker';
 
 /** The shared value of a property across cells, or null when they differ. */
@@ -494,12 +494,12 @@ function WaterProps({ floors }: { floors: Cell[] }) {
 // ---------------------------------------------------------------- map
 
 function TextInput({ value, onCommit, testId }: { value: string; onCommit: (v: string) => void; testId?: string }) {
-  const [text, setText] = useState(value);
-  useEffect(() => setText(value), [value]);
+  const [text, setText, ref] = useBoxText(value);
   // Esc puts the old name back: the blur it causes must not keep what was typed.
   const cancelled = useRef(false);
   return (
     <input
+      ref={ref as RefObject<HTMLInputElement>}
       className="text-input"
       value={text}
       data-testid={testId}
@@ -848,8 +848,7 @@ function CreatureNumber({
 function CreatureProps({ thing, creature: c }: { thing: Thing; creature: Creature }) {
   const settings = useEditor((s) => s.project?.settings);
   const name = typeof thing.props.name === 'string' ? thing.props.name : '';
-  const [bossName, setBossName] = useState(name);
-  useEffect(() => setBossName(name), [name]);
+  const [bossName, setBossName, bossRef] = useBoxText(name);
   if (!settings) return null;
   const base = enemySettingsOf(settings, c.id);
   const boss = c.boss || thing.props.boss === true;
@@ -885,6 +884,7 @@ function CreatureProps({ thing, creature: c }: { thing: Thing; creature: Creatur
                   value={bossName}
                   placeholder={c.name}
                   maxLength={40}
+                  ref={bossRef as RefObject<HTMLInputElement>}
                   data-testid="prop-enemy-name"
                   onChange={(e) => setBossName(e.target.value)}
                   onBlur={() => {
@@ -954,12 +954,13 @@ const MOUNT_TEXT: Record<Prop['mount'], string> = {
   wall: 'hangs flat on the wall beside it',
   floor: 'lies flat on the floor',
   ceiling: 'hangs from the ceiling',
+  ceiling_flat: 'lies flat on the ceiling',
 };
 
 /** A placed prop from the library: its picture, size, facing and whether it is in the way. */
 function PropProps({ thing, prop: p }: { thing: Thing; prop: Prop }) {
   const size = typeof thing.props.size === 'number' ? thing.props.size : p.size;
-  const faces = p.views === 5 || p.mount === 'floor' || p.mount === 'wall';
+  const faces = p.views === 5 || p.mount === 'floor' || p.mount === 'ceiling_flat' || p.mount === 'wall';
   const groups = [...new Set(PROP_LIST.map((x) => x.group))];
   return (
     <div className="prop-sections" data-testid="prop-libprop">

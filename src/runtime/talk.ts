@@ -31,6 +31,10 @@ export interface DialogueView {
 export class Talk {
   private run: DialogueRun | null = null;
   private queue: string[] = [];
+  /** A dialogue started while a line of another was said (by the line, or an event it set off): that one's id. */
+  private origin = new Map<string, string>();
+  /** The dialogue whose line is being said (its flags set, its actions done) right now. */
+  private saying: string | null = null;
   private n = 0;
   /** Lines said in this map (dialogue id / line id), for tests and the log. */
   readonly log: { dialogue: string; line: string; text: string; speaker: string | null }[] = [];
@@ -58,26 +62,51 @@ export class Talk {
     const d = this.story().dialogues.find((x) => x.id === id);
     if (!d) return false;
     if (this.run) {
-      if (this.run.dialogue.id !== id && !this.queue.includes(id)) this.queue.push(id);
+      if (this.run.dialogue.id !== id && !this.queue.includes(id)) {
+        this.queue.push(id);
+        if (this.saying && this.saying !== id) this.origin.set(id, this.saying);
+        else this.origin.delete(id);
+      }
       return true;
     }
+    this.origin.delete(id);
     // Kept before its first line is said: a dialogue that line starts waits behind it, and "end the map" waits for it.
     const run = new DialogueRun(d, this.world, false);
     this.run = run;
-    run.begin();
+    this.say(run, () => run.begin());
     this.shown();
     return true;
   }
 
+  /** Say lines of a dialogue (a dialogue they start is known to come from it). */
+  private say<T>(run: DialogueRun, fn: () => T): T {
+    const was = this.saying;
+    this.saying = run.dialogue.id;
+    try {
+      return fn();
+    } finally {
+      this.saying = was;
+    }
+  }
+
+  /** Is dialogue `x` the dialogue `id`, or one it led to (its line started it, or a line of one it led to)? */
+  private ledFrom(x: string, id: string): boolean {
+    let y: string | undefined = x;
+    for (let n = 0; y && n < 100; n++, y = this.origin.get(y)) if (y === id) return true;
+    return false;
+  }
+
   /** Go on to the next line (nothing happens while choices wait for the player). */
   next(): void {
-    if (!this.run || this.run.choices.length) return;
-    this.run.next();
+    const r = this.run;
+    if (!r || r.choices.length) return;
+    this.say(r, () => r.next());
     this.shown();
   }
 
   choose(i: number): boolean {
-    if (!this.run || !this.run.choose(i)) return false;
+    const r = this.run;
+    if (!r || !this.say(r, () => r.choose(i))) return false;
     this.shown();
     return true;
   }
@@ -89,47 +118,66 @@ export class Talk {
   skip(): boolean {
     const r = this.run;
     if (!r || !r.dialogue.skippable || r.choices.length) return false;
-    r.rest();
+    this.say(r, () => r.rest());
     this.shown();
     return true;
   }
 
   /**
-   * A skipped cutscene's dialogue: it is not shown, but its lines still set their flags and do their actions.
-   * - 'done': it has gone through (or was already over).
-   * - 'question': it stopped at a line with choices, now on screen: only the player answers it, and what comes after
-   *   it in the cutscene waits for the answer.
+   * A skipped cutscene's dialogue: it is not shown, but its lines still set their flags and do their actions, and so
+   * do the lines of the dialogues they start (however deep the chain).
+   * - 'done': it has gone through (or was already over), and nothing is being said now.
+   * - 'question': something is still being said: a line with choices (its own, or a chained dialogue's), now on
+   *   screen, which only the player answers, or a dialogue that was waiting already. What comes after it in the
+   *   cutscene waits until nothing is being said, as when watched.
    * - 'behind': another dialogue is being said first (its answers may change this one): nothing is done yet; it is
    *   hurried once that one is over.
    * `started`: the cutscene was waiting for it (it is being said, or waits behind another dialogue).
    */
   hurry(id: string, started: boolean): 'done' | 'question' | 'behind' {
     const current = this.run;
-    if (current?.dialogue.id === id) {
+    if (current && this.ledFrom(current.dialogue.id, id)) {
+      // It is being said, or a dialogue it led to is: on from there.
       if (current.choices.length) return 'question';
-      const over = current.rest();
-      this.shown();
-      return over ? 'done' : 'question';
+      this.say(current, () => current.rest());
+    } else {
+      const waiting = this.queue.indexOf(id);
+      if (started && waiting < 0) return this.run ? 'question' : 'done'; // already over
+      if (waiting >= 0) this.queue.splice(waiting, 1);
+      if (current) return 'behind';
+      const d = this.story().dialogues.find((x) => x.id === id);
+      if (!d) return 'done';
+      // As in start: kept before its first line, so a dialogue its lines start waits behind it.
+      const run = new DialogueRun(d, this.world, false);
+      this.run = run;
+      this.say(run, () => {
+        run.begin();
+        run.rest();
+      });
     }
-    const waiting = this.queue.indexOf(id);
-    if (started && waiting < 0) return 'done'; // already over
-    if (waiting >= 0) this.queue.splice(waiting, 1);
-    if (current) return 'behind';
-    const d = this.story().dialogues.find((x) => x.id === id);
-    if (!d) return 'done';
-    // As in start: kept before its first line, so a dialogue its lines start waits behind it.
-    const run = new DialogueRun(d, this.world, false);
-    this.run = run;
-    run.begin();
-    run.rest();
-    // Over: on to a dialogue its lines started, if any. At a question: shown.
+    // The dialogues it led to (however deep) go through too, up to a line with choices; others are said in their turn.
+    for (let n = 0; this.run && this.run.done && n < 100; n++) {
+      const next = this.queue[0];
+      if (next === undefined || !this.ledFrom(next, id)) break;
+      this.queue.shift();
+      const d = this.story().dialogues.find((x) => x.id === next);
+      if (!d) continue;
+      const run = new DialogueRun(d, this.world, false);
+      this.run = run;
+      this.say(run, () => {
+        run.begin();
+        run.rest();
+      });
+    }
+    // Shown: a question, or what was waiting already.
     this.shown();
-    return run.done ? 'done' : 'question';
+    return this.run ? 'question' : 'done';
   }
 
   /** Stop everything (the map restarts). */
   stopAll(): void {
     this.queue = [];
+    this.origin.clear();
     if (this.run) {
       this.run = null;
       this.changed(null);
@@ -167,7 +215,7 @@ export class Talk {
       // As in start: kept before its first line is said.
       const run = new DialogueRun(d, this.world, false);
       this.run = run;
-      run.begin();
+      this.say(run, () => run.begin());
     }
     if (this.run) this.n++;
     const v = this.view();

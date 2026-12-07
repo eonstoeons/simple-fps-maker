@@ -10,7 +10,7 @@
  * voice, and it does not go on. Online the game never stops, so neither does it.
  */
 import { ChevronRight, FastForward, Radio, Volume2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { DialogueView } from '../runtime/talk';
 import { isPixelArt, pictureUrl, soundUrl, type GameBundle } from './bundle';
 import { pressesFocused, screenKeys } from './focusKeys';
@@ -65,6 +65,39 @@ export function DialogueBox({
   };
 
   const holding = hold ?? !active;
+
+  // The box (and the caption above it) always stays on the screen, however small the screen and big the text: it is
+  // never taller than the room above its bottom. Then the line scrolls (it follows the typing), and so do the choices.
+  const boxRef = useRef<HTMLDivElement>(null);
+  const capRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<HTMLParagraphElement>(null);
+  const choicesRef = useRef<HTMLOListElement>(null);
+  const [room, setRoom] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const box = boxRef.current;
+      const parent = box?.offsetParent as HTMLElement | null | undefined;
+      if (!box || !parent) return;
+      const bottom = parseFloat(getComputedStyle(box).bottom) || 0;
+      const cap = capRef.current ? capRef.current.offsetHeight + 8 : 0;
+      setRoom(Math.max(60, Math.floor(parent.clientHeight - bottom - cap - 6)));
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [caption, view.n, view.holds, view.choices.length, full, prefs.textSize]);
+  useEffect(() => {
+    const p = textRef.current;
+    if (p && p.scrollHeight > p.clientHeight + 1) p.scrollTop = p.scrollHeight;
+  }, [typed]);
+  // The choice picked with the keys stays in sight.
+  useEffect(() => {
+    const list = choicesRef.current;
+    const on = list?.children[pick] as HTMLElement | undefined;
+    if (!list || !on) return;
+    if (on.offsetTop < list.scrollTop) list.scrollTop = on.offsetTop;
+    else if (on.offsetTop + on.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = on.offsetTop + on.offsetHeight - list.clientHeight;
+  }, [pick, full]);
 
   // A new line: type it out from the start, and say it. The typing waits while the game is stopped.
   useEffect(() => {
@@ -177,7 +210,9 @@ export function DialogueBox({
   const hideWords = !prefs.subtitles && heard;
   return (
     <div
+      ref={boxRef}
       className={`dlg ${radio ? 'radio' : 'box'}${view.holds ? ' holds' : ' over'} size-${prefs.textSize}`}
+      style={room !== null ? { maxHeight: room } : undefined}
       data-testid="dialogue"
       role="dialog"
       aria-label={speaker ? `${speaker.name} says` : 'Dialogue'}
@@ -187,7 +222,7 @@ export function DialogueBox({
       }}
     >
       {caption && (
-        <div className="dlg-caption" data-testid="cutscene-caption">
+        <div className="dlg-caption" ref={capRef} data-testid="cutscene-caption">
           {caption}
         </div>
       )}
@@ -211,12 +246,12 @@ export function DialogueBox({
             {speaking && <Volume2 size={13} className="dlg-speaking" aria-label="speaking" />}
           </div>
         )}
-        <p className={`dlg-text${hideWords ? ' hidden' : ''}`} data-testid="dialogue-text" data-full={full ? 'yes' : 'no'}>
+        <p ref={textRef} className={`dlg-text${hideWords ? ' hidden' : ''}`} data-testid="dialogue-text" data-full={full ? 'yes' : 'no'}>
           {hideWords ? '…' : text.slice(0, typed)}
           {!full && !hideWords && <span className="dlg-caret" aria-hidden />}
         </p>
         {full && view.choices.length > 0 && (
-          <ol className="dlg-choices" data-testid="dialogue-choices">
+          <ol className="dlg-choices" ref={choicesRef} data-testid="dialogue-choices">
             {view.choices.map((c, i) => (
               <li key={i}>
                 <button

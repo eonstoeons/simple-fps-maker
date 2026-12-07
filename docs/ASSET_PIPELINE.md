@@ -133,7 +133,8 @@ Files: `src/assets/builtin/props/<pack>.json` and `src/assets/builtin/props/<pac
       "mount": "stand",                // stand (on the floor, facing you) | wall (flat on the wall it is
                                        // placed against: signs, posters, wall lamps, decals) | floor
                                        // (flat on the floor: rugs, blood, footprints, grates) | ceiling
-                                       // (hangs from the ceiling: lamps, chains, vines)
+                                       // (hangs from the ceiling: lamps, chains, vines) | ceiling_flat
+                                       // (flat on the ceiling, face down: stains, cracks, scorch marks)
       "size": 1.0,                     // width in map cells
       "solid": true,                   // blocks the player
       "light": null,                   // or { "color": "#ffd9a0", "radius": 4, "flicker": false }

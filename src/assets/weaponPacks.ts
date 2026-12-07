@@ -119,6 +119,8 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 const ID = /^[a-z][a-z0-9_]*$/;
+/** Pictures and animations the packs have that the game does not use (it has no block or inspect). */
+const UNUSED_FRAME = /^(block|inspect)\d*$/;
 
 /** The kind of a weapon, from its base and its pack. */
 function kindOf(base: string, pack: string, thrown: boolean): PackWeaponKind {
@@ -195,10 +197,11 @@ export function parseWeaponPack(
       bad('its shotsPerSecond must be more than 0');
       continue;
     }
-    // Pictures: every one named must be in the pack's folder.
+    // Pictures: every one named must be in the pack's folder (block and inspect pictures are not used, nor loaded).
     const frames: Record<string, WeaponFrame> = {};
     let frameProblem = '';
     for (const [fname, f] of Object.entries(isObj(raw.frames) ? raw.frames : {})) {
+      if (UNUSED_FRAME.test(fname)) continue;
       if (!isObj(f) || typeof f.file !== 'string' || ![f.x, f.y, f.w, f.h].every(num) || !Array.isArray(f.muzzle) || !f.muzzle.every(num)) {
         frameProblem = `its picture "${fname}" needs file, x, y, w, h and muzzle`;
         break;
@@ -209,7 +212,15 @@ export function parseWeaponPack(
         break;
       }
       const aim = Array.isArray(f.aim) && f.aim.length === 2 && f.aim.every(num) ? { aim: [f.aim[0], f.aim[1]] as [number, number] } : {};
-      frames[fname] = { url: u, x: f.x as number, y: f.y as number, w: f.w as number, h: f.h as number, muzzle: [f.muzzle[0] as number, f.muzzle[1] as number], ...aim };
+      frames[fname] = {
+        url: u,
+        x: f.x as number,
+        y: f.y as number,
+        w: f.w as number,
+        h: f.h as number,
+        muzzle: [f.muzzle[0] as number, f.muzzle[1] as number],
+        ...aim,
+      };
     }
     if (frameProblem) {
       bad(frameProblem);
@@ -243,6 +254,7 @@ export function parseWeaponPack(
     if (isObj(raw.anims)) {
       anims = {};
       for (const [k, v] of Object.entries(raw.anims)) {
+        if (UNUSED_FRAME.test(k)) continue;
         const a = readAnim(v, `anims.${k}`);
         if (!a) {
           frameProblem ||= `its anims.${k} must be a list of [picture, seconds]`;
@@ -355,7 +367,15 @@ export function parseWeaponPack(
 }
 
 const packJson = import.meta.glob('./builtin/weapons/packs/*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
-const packPng = import.meta.glob('./builtin/weapons/packs/**/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+// Not the block and inspect pictures: the game has no block or inspect (they would add 2.7 MB to every app and export).
+const packPng = import.meta.glob(
+  ['./builtin/weapons/packs/**/*.png', '!./builtin/weapons/packs/**/*_block.png', '!./builtin/weapons/packs/**/*_inspect[0-9].png'],
+  {
+    eager: true,
+    query: '?url',
+    import: 'default',
+  },
+) as Record<string, string>;
 
 const testPacks = (globalThis as { __SFM_TEST_PACKS__?: { weapons?: TestPack[] } }).__SFM_TEST_PACKS__ ?? {};
 
@@ -422,7 +442,9 @@ export function packWeaponUrls(w: PackWeapon): string[] {
 }
 
 /** Pack weapons matching a search (name, id, group, tags, notes), a group, a theme (packs) and tags. */
-export function findPackWeapons(filter: { search?: string; group?: string; pack?: string; tags?: readonly string[]; kind?: PackWeaponKind; base?: string } = {}): PackWeapon[] {
+export function findPackWeapons(
+  filter: { search?: string; group?: string; pack?: string; tags?: readonly string[]; kind?: PackWeaponKind; base?: string } = {},
+): PackWeapon[] {
   const q = (filter.search ?? '').trim().toLowerCase();
   const words = q ? q.split(/\s+/) : [];
   return PACK_WEAPON_LIST.filter((w) => {

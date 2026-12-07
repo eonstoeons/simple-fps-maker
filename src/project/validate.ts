@@ -316,6 +316,30 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
     }
   }
 
+  // Deathmatch with fewer than 6 starts: the game makes up the rest on open floor players can walk to from the starts
+  // (not behind a locked door or one only a switch opens); with too little of it, some may be shut in.
+  const dmStarts = level.floors.flatMap((fl, f) => fl.things.filter((t) => t.type === 'start_dm').map((t) => ({ f, t })));
+  if (startOk && dmStarts.length > 0 && dmStarts.length < 6) {
+    const shut = new Uint8Array(space.spanCount);
+    const each = (fn: (c: Cell, k: number) => void) =>
+      level.floors.forEach((fl, f) => fl.cells.forEach((c, i) => c.kind === 'floor' && fn(c, cellSpan(space, f, i % fl.width, Math.floor(i / fl.width)))));
+    each((c, k) => {
+      if (k >= 0 && c.door && (c.door.key || c.door.remote)) shut[k] = 1;
+    });
+    const reach = reachableSpans(space, [startSpan(level, space), ...dmStarts.map(({ f, t }) => cellSpan(space, f, Math.floor(t.x), Math.floor(t.y)))], shut);
+    let room = 0;
+    each((c, k) => {
+      if (k >= 0 && reach[k] && !c.door && !c.window) room++;
+    });
+    if (room < 6 + dmStarts.length)
+      add({
+        id: 'dm-starts-shut',
+        severity: 'warning',
+        message: `Deathmatch needs 6 starts and this map has ${dmStarts.length}: the game adds the rest where players can walk from them, but there is too little room there, so some may be behind a locked door or one only a switch opens.`,
+        hint: 'Place more Deathmatch start markers where everyone can walk.',
+      });
+  }
+
   // Weapon library weapons left out of this version's library (a missing picture, a bad base…): the game leaves them out.
   for (const floor of level.floors)
     for (const t of floor.things) {

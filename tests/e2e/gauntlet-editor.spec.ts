@@ -1309,39 +1309,69 @@ test('room looks are kept after save, reload and export to web', async ({ page }
   expect(errors).toEqual([]);
 });
 
-test('picking a creature genre shows every creature of it, none hidden behind "Show all"', async ({ page }) => {
+test('every creature genre shows all its creatures at once, quickly; the last can be scrolled to and searched', async ({ page }) => {
+  test.setTimeout(180_000);
   const errors = collectErrors(page);
   await start(page);
   await openTab(page, 'enemies');
-  const scifi = await page.evaluate(() =>
-    window.sfm
-      .creatures({ pack: 'scifi' })
-      .map((c) => c.type)
-      .sort(),
-  );
-  expect(scifi.length).toBeGreaterThan(12);
-  await page.getByTestId('creature-pack-scifi').click();
-  await expect(page.getByTestId('creature-pack-scifi')).toHaveAttribute('aria-pressed', 'true');
+  const genres = await page
+    .getByTestId('creature-packs')
+    .locator('button')
+    .evaluateAll((b) => b.map((x) => x.getAttribute('data-testid')!.slice('creature-pack-'.length)));
+  expect(genres.length).toBeGreaterThan(5);
   const grid = page.getByTestId('creature-grid');
-  // Each group shows all its sci-fi creatures (a group of more than 60 would still offer "Show all").
-  for (const section of await grid.locator('section').all()) {
-    const n = Number(/\((\d+)\)/.exec((await section.locator('h3').textContent()) ?? '')?.[1]);
-    expect(await section.locator('.thing-card').count()).toBe(n <= 60 ? n : 12);
-    if (n <= 60) await expect(section.getByRole('button', { name: /^Show all/ })).toHaveCount(0);
+  const timings: string[] = [];
+  for (const g of genres.filter((x) => x !== 'all')) {
+    const want = await page.evaluate(
+      (p) =>
+        window.sfm
+          .creatures({ pack: p })
+          .map((c) => c.type)
+          .sort(),
+      g,
+    );
+    // From pressing the genre to every card on screen.
+    const ms = await page.evaluate(async (p) => {
+      const t0 = performance.now();
+      (document.querySelector(`[data-testid="creature-pack-${p}"]`) as HTMLButtonElement).click();
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+      return performance.now() - t0;
+    }, g);
+    timings.push(`${g} ${want.length}: ${Math.round(ms)} ms`);
+    await expect(page.getByTestId(`creature-pack-${g}`)).toHaveAttribute('aria-pressed', 'true');
+    await expect(grid.getByRole('button', { name: /^Show all/ }), g).toHaveCount(0);
+    const shown = (await grid.locator('.thing-card').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.slice(6)))).sort();
+    expect(shown, g).toEqual(want);
+    expect(ms, `${g}: ${want.length} cards`).toBeLessThan(2500);
   }
-  const shown = (await grid.locator('.thing-card').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.slice(6)))).sort();
-  expect(shown).toEqual(scifi);
-  // The last of them can be scrolled to, and a search within the genre narrows it further.
-  const last = page.getByTestId(`thing-${scifi.at(-1)}`);
+  test.info().annotations.push({ type: 'genre timings', description: timings.join('; ') });
+  // The biggest genre: its last creature can be scrolled to (its picture loads then), and found by search.
+  const counts = await page.evaluate(
+    (gs) => gs.map((p) => window.sfm.creatures({ pack: p }).length),
+    genres.filter((x) => x !== 'all'),
+  );
+  const big = genres.filter((x) => x !== 'all')[counts.indexOf(Math.max(...counts))];
+  await page.getByTestId(`creature-pack-${big}`).click();
+  const last = grid.locator('.thing-card').last();
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport();
-  const name = await page.evaluate((t) => window.sfm.creatures({ pack: 'scifi' }).find((c) => c.type === t)!.name, scifi.at(-1)!);
+  await expect(last.locator('img')).toHaveAttribute('data-loaded', 'yes');
+  const type = (await last.getAttribute('data-testid'))!.slice(6);
+  const name = await page.evaluate((t) => window.sfm.creatures().find((c) => c.type === t)!.name, type);
   await page.getByTestId('things-enemies-search').fill(name);
-  await expect(page.getByTestId(`thing-${scifi.at(-1)}`)).toBeVisible();
-  // All genres again: big groups show their first dozen.
+  await expect(page.getByTestId(`thing-${type}`)).toBeVisible();
+  // All genres again: big groups show their first dozen, and "Show all" really shows all.
   await page.getByTestId('things-enemies-search').fill('');
   await page.getByTestId('creature-pack-all').click();
-  const robots = page.getByTestId('creature-group-robots');
-  if (await robots.getByRole('button', { name: /^Show all/ }).count()) expect(await robots.locator('.thing-card').count()).toBe(12);
+  await expect(page.getByTestId('thing-grid-enemies').locator('.thing-card')).toHaveCount(9);
+  const section = grid
+    .locator('section')
+    .filter({ has: page.getByRole('button', { name: /^Show all/ }) })
+    .first();
+  const more = section.getByRole('button', { name: /^Show all/ });
+  const n = Number(/Show all (\d+)/.exec((await more.textContent()) ?? '')?.[1]);
+  expect(await section.locator('.thing-card').count()).toBe(12);
+  await more.click();
+  await expect(section.locator('.thing-card')).toHaveCount(n);
   expect(errors).toEqual([]);
 });

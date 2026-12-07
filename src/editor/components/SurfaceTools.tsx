@@ -11,7 +11,7 @@ import type { Level } from '../../project/types';
 import { OPEN } from '../../project/types';
 import { commands, roomsInSelection } from '../commands';
 import { store, useEditor } from '../store';
-import { CONDITIONS, STRUCTURES, inGroup } from '../textureFilters';
+import { CONDITIONS, STRUCTURES, inGroup, kindsOf, type TextureGroup } from '../textureFilters';
 import { Field, Toggle } from './controls';
 import { Modal } from './Dialogs';
 import { TexturePicker, TextureThumb, textureName, type TextureItem } from './TexturePicker';
@@ -26,11 +26,14 @@ export interface KindFilter {
   structure: string;
 }
 
-/** Keeps the textures the condition and kind filters let through (none chosen: all). Textures without tags (sky, a hole, your own) only show unfiltered. */
+/**
+ * Keeps the textures the condition and kind filters let through (none chosen: all): a condition by
+ * a word of the name or tags, a kind by what the name says it is made of (textureFilters.ts).
+ */
 export function kindTest(category: 'floor' | 'ceiling', f: KindFilter): (t: TextureItem) => boolean {
   const c = CONDITIONS.find((g) => g.id === f.condition);
   const k = STRUCTURES[category].find((g) => g.id === f.structure);
-  return (t) => (!c || inGroup(t, c)) && (!k || inGroup(t, k));
+  return (t) => (!c || inGroup(t, c)) && (!k || kindsOf(t, category).has(k.id));
 }
 
 /** The condition and kind buttons above the Floors and Ceilings tabs' textures. */
@@ -46,26 +49,27 @@ export function KindFilters({
   value: KindFilter;
   onChange: (f: KindFilter) => void;
 }) {
-  const rows: { key: keyof KindFilter; label: string; groups: typeof CONDITIONS }[] = [
-    { key: 'condition', label: 'Condition', groups: CONDITIONS },
-    { key: 'structure', label: category === 'floor' ? 'Kind of floor' : 'Kind of ceiling', groups: STRUCTURES[category] },
+  const what = category === 'floor' ? 'floors' : 'ceilings';
+  const rows: { key: keyof KindFilter; label: string; groups: readonly TextureGroup[]; has: (t: TextureItem, g: TextureGroup) => boolean }[] = [
+    { key: 'condition', label: 'Condition', groups: CONDITIONS, has: inGroup },
+    { key: 'structure', label: 'Kind', groups: STRUCTURES[category], has: (t, g) => kindsOf(t, category).has(g.id) },
   ];
   return (
     <div className="lib-kinds">
       {rows.map((r) => (
-        <div key={r.key} className="lib-packs" role="group" aria-label={r.label} data-testid={`tex-${r.key}`}>
+        <div key={r.key} className="lib-packs" role="group" aria-label={`${r.label} of ${what}`} data-testid={`tex-${r.key}`}>
           <span className="lib-kind-label" aria-hidden>
             {r.label}
           </span>
           {r.groups
-            .filter((g) => items.some((t) => inGroup(t, g)))
+            .filter((g) => items.some((t) => r.has(t, g)))
             .map((g) => (
               <button
                 key={g.id}
                 className={`lib-pack${value[r.key] === g.id ? ' on' : ''}`}
                 aria-pressed={value[r.key] === g.id}
                 data-testid={`tex-${r.key}-${g.id}`}
-                data-tip={`Show ${category === 'floor' ? 'floors' : 'ceilings'} tagged ${g.tags.slice(0, 6).join(', ')}`}
+                data-tip={r.key === 'condition' ? `Show only ${g.name.toLowerCase()} ${what}` : `Show only ${what} of this kind: ${g.name.toLowerCase()}`}
                 onClick={() => onChange({ ...value, [r.key]: value[r.key] === g.id ? '' : g.id })}
               >
                 {g.name}

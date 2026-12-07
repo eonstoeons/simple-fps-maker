@@ -38,7 +38,7 @@ export interface NetState {
   z: number;
   yaw: number;
   pitch: number;
-  /** Weapon (index into WEAPON_IDS). */
+  /** Weapon (index into ALL_WEAPON_IDS: pack weapons too). */
   w: number;
   hp: number;
   ar: number;
@@ -187,12 +187,12 @@ export function guestEvent(raw: unknown): NetEvent | null {
   switch (e.k) {
     case 'hit':
       if ((e.what !== 'enemy' && e.what !== 'barrel' && e.what !== 'fighter') || !text(e.id, ID_MAX) || !num(e.a)) return null;
-      if (!text(e.w, 40) || !int(e.s, 0, Number.MAX_SAFE_INTEGER)) return null;
+      if (!text(e.w, 80) || !int(e.s, 0, Number.MAX_SAFE_INTEGER)) return null;
       return { k: 'hit', what: e.what, id: e.id, a: clamp(e.a, 0, MAX_HIT), how: text(e.how, 40) ? e.how : '', w: e.w, s: e.s };
     case 'rocket': {
       const { x, y, z, vx, vy, vz, w, p, b } = e;
       if (!num(x) || !num(y) || !num(z) || !num(vx) || !num(vy) || !num(vz)) return null;
-      if ((w !== undefined && !text(w, 40)) || (p !== undefined && !num(p)) || (b !== undefined && !num(b))) return null;
+      if ((w !== undefined && !text(w, 80)) || (p !== undefined && !num(p)) || (b !== undefined && !num(b))) return null;
       const v = (n: number) => clamp(n, -MAX_SPEED, MAX_SPEED);
       return {
         k: 'rocket',

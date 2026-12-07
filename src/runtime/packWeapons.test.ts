@@ -127,7 +127,14 @@ describe('pack weapons in the game', () => {
     expect(def('flint_javelin').thrown).toMatchObject({ stuck: 'thrown_flint_javelin_stuck', shaft: true });
     expect(def('throwing_star').thrown!.flying).toEqual(['thrown_throwing_star_0', 'thrown_throwing_star_1']);
     expect(def('blowgun').quiet).toBe(true);
-    for (const id of ['thrown_throwing_rock_0', 'thrown_throwing_rock_rest', 'thrown_flint_javelin_stuck', 'thrown_throwing_star_1', 'ammo_rocks', 'ammo_blowdarts'])
+    for (const id of [
+      'thrown_throwing_rock_0',
+      'thrown_throwing_rock_rest',
+      'thrown_flint_javelin_stuck',
+      'thrown_throwing_star_1',
+      'ammo_rocks',
+      'ammo_blowdarts',
+    ])
       expect(getSprite(id)?.url, id).toBeTruthy();
     // Picked up again where it fell (a rock); a slingshot's shot is gone.
     expect(weaponSettingsOf(settings, 'throwing_rock').archery!.recover).toBeGreaterThan(0);
@@ -178,13 +185,17 @@ describe('pack weapons in the game', () => {
     const u = usedBuiltins(project);
     expect([...u.weapons].filter((w) => getPackWeapon(w)).sort()).toEqual(['kukri', 'throwing_star']);
     const unused = unusedPictures(project);
-    for (const id of ['throwing_star', 'kukri']) for (const url of packWeaponUrls(getPackWeapon(id)!)) expect(unused.has(url), `${id} ${url.slice(0, 40)}`).toBe(false);
+    for (const id of ['throwing_star', 'kukri'])
+      for (const url of packWeaponUrls(getPackWeapon(id)!)) expect(unused.has(url), `${id} ${url.slice(0, 40)}`).toBe(false);
     expect(unused.has(PACK_AMMO.get('ammo_revolver')!.url)).toBe(false);
     for (const p of PACK_WEAPON_LIST) {
       if (p.id === 'throwing_star' || p.id === 'kukri') continue;
       // Pictures shared with a used weapon (the same file twice) stay; every other is left out.
       const own = Object.values(p.frames).map((f) => f.url);
-      expect(own.some((url) => unused.has(url)), p.id).toBe(true);
+      expect(
+        own.some((url) => unused.has(url)),
+        p.id,
+      ).toBe(true);
     }
   });
 });

@@ -13,6 +13,8 @@ import { ctx2d } from '../art';
 import { store, useEditor } from '../store';
 import { Modal } from './Dialogs';
 import { Field, Segmented, Toggle } from './controls';
+import { CloseQuestion } from './CloseQuestion';
+import { useCloseGuard } from '../unsavedWork';
 
 type Use = 'wall' | 'floor' | 'ceiling';
 
@@ -82,6 +84,12 @@ export function AdjustTextureDialog({ assetId, from: startFrom }: { assetId?: st
   const [use, setUse] = useState<Use>(editing?.category ?? fromCategory(firstFrom));
   const [name, setName] = useState(editing?.name ?? `${fromName(firstFrom)} (adjusted)`);
   const [saving, setSaving] = useState(false);
+  // The settings as the window opened: with anything changed, Esc, Cancel, a click outside and closing the tab ask first.
+  const settings = JSON.stringify({ adj, scale, use, name });
+  const [firstSettings] = useState(settings);
+  const me = useEditor((s) => (s.dialog?.kind === 'adjust-texture' ? s.dialog : s.dialogBehind?.kind === 'adjust-texture' ? s.dialogBehind : null));
+  const closeMe = () => (me ? store.closeDialogIf(me) : store.closeDialog());
+  const guard = useCloseGuard(settings !== firstSettings, closeMe);
   const src = useSourceImage(adj.from);
   const result = useMemo(() => (src ? adjustTexture(src, adj) : null), [src, adj]);
   const beforeRef = useRef<HTMLCanvasElement>(null);
@@ -141,17 +149,29 @@ export function AdjustTextureDialog({ assetId, from: startFrom }: { assetId?: st
     <Modal
       title={editing ? `Adjust texture: ${editing.name}` : 'Adjust a texture'}
       wide
-      onClose={() => store.closeDialog()}
+      onClose={guard.request}
       testId="adjust-texture"
       footer={
-        <>
-          <button className="btn" onClick={() => store.closeDialog()}>
-            Cancel
-          </button>
-          <button className="btn btn-primary" data-testid="adjust-save" disabled={!result || saving} onClick={() => void save()}>
-            {editing ? 'Save changes' : 'Save as a new texture'}
-          </button>
-        </>
+        guard.asking ? (
+          <CloseQuestion
+            message="This adjusted texture is not saved to the project."
+            keepLabel="Keep adjusting"
+            testId="adjust"
+            canSave={!!result && !saving}
+            onKeep={guard.keep}
+            onDiscard={closeMe}
+            onSave={() => void save()}
+          />
+        ) : (
+          <>
+            <button className="btn" onClick={guard.request} data-testid="adjust-cancel">
+              Cancel
+            </button>
+            <button className="btn btn-primary" data-testid="adjust-save" disabled={!result || saving} onClick={() => void save()}>
+              {editing ? 'Save changes' : 'Save as a new texture'}
+            </button>
+          </>
+        )
       }
     >
       <div className="adj-layout">

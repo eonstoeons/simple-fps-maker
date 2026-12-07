@@ -375,6 +375,30 @@ test('sfm.story.addDocument without text starts with one empty page, as the edit
   expect(r.given).toEqual([{ text: 'Run.', image: null }]);
 });
 
+test('unsaved changes left when a script opened another project are offered back with that reason, and after a reload with the page as the reason', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.waitForFunction(() => !!window.sfm);
+  const first = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Left here', 'empty');
+    const id = sfm.getProject()!.id;
+    await sfm.save();
+    sfm.createRoom(2, 2, 8, 8);
+    await sfm.newProject('Elsewhere', 'empty');
+    await sfm.openProject(id);
+    return id;
+  });
+  const dialog = page.getByTestId('recover-dialog');
+  await expect(dialog).toContainText('because another project was opened here before they were saved');
+  await expect(dialog).not.toContainText('closed or refreshed');
+  await page.reload();
+  await page.waitForFunction(() => !!window.sfm);
+  await page.evaluate((id) => window.sfm.openProject(id), first);
+  await expect(dialog).toContainText('probably because the page was closed or refreshed');
+});
+
 test('a restyle with surfaces changes only those; furniture keeps off lifts, water, holes and stairs; open and sky stay where they belong', async ({
   page,
 }) => {

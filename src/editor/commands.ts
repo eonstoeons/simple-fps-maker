@@ -46,7 +46,6 @@ import {
   placeWindow,
   removeWindow,
   removeThings,
-  roomRegion,
   setThingProps,
   toggleLink,
   wallSides,
@@ -457,11 +456,15 @@ export const commands = {
     store.setBrush({ floor: c.floor, ceiling: c.ceiling, ...(c.door ? { door: c.door.texture } : {}) });
     store.log('info', `Picked floor ${texName(c.floor)} and ceiling ${texName(c.ceiling)}.`, true);
   },
-  /** Select the room at pos; `add`: add it to what is selected (Shift+double-click). */
+  /**
+   * Select the room at pos: all its open floor up to the walls, doors and windows round it, rugs,
+   * pools, steps and a room style's centre included (roomArea, as window.sfm's rooms: surfaces.ts).
+   * `add`: add it to what is selected (Shift+double-click).
+   */
   selectRoom(pos: CellPos, add = false): void {
     const level = store.floor;
     if (!level) return;
-    const cells = roomRegion(level, pos);
+    const cells = roomArea(level, pos);
     const had = store.getState().selection.cells;
     store.setSelection({ cells: add ? [...new Set([...had, ...cells])] : cells });
   },

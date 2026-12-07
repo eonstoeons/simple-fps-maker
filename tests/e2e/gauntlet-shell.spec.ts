@@ -1205,6 +1205,8 @@ test('export from the served app: the app is fetched once, past the browser cach
 const BAD = `"><img src=x onerror="window.__pwned=1"></title><script>window.__pwned=2</script>'&amp;`;
 /** The title field takes 80 characters. */
 const BAD_TITLE = `</title><script>window.__pwned=3</script>"'&amp;<img src=x onerror=alert(1)>`;
+/** The second map's name: a map's name takes up to 80 letters (the hostile part still in it). */
+const MAP_TWO = `Map two ${BAD}`.slice(0, 80);
 
 async function exportHtml(page: Page, title: string, target: string | null, description = ''): Promise<string> {
   const out = test.info().outputPath('exports');
@@ -1242,7 +1244,7 @@ async function makeGame(page: Page): Promise<void> {
     sfm.placeThing(8, 5, 'document', { props: { doc } });
     const intro = sfm.story.addSequence(name, [{ title: bad, text: bad, subtext: bad }]);
     sfm.story.setMapStory({ intro });
-    sfm.addMap('empty', `Map two ${bad}`);
+    sfm.addMap('empty', `Map two ${bad}`.slice(0, 80));
     sfm.createRoom(4, 4, 20, 10, { roomHeight: 32 });
     sfm.placePlayerStart(6, 8, 0);
     sfm.placeThing(16, 8, 'exit');
@@ -1295,17 +1297,17 @@ test('export: creator text stays text; home-screen tags; play, next map, Continu
     p.teleport(16.5, 8.5);
     p.simulate({}, 0.3);
   });
-  await expect(game.getByTestId('play-next')).toContainText(`Map two ${BAD}`);
+  await expect(game.getByTestId('play-next')).toContainText(MAP_TWO);
   await game.getByTestId('play-next').click();
   await expect.poll(() => pos(game)).toMatchObject({ episode: 0, level: 1 });
-  await expect(game.locator('.play-map')).toHaveText(`Map two ${BAD}`);
+  await expect(game.locator('.play-map')).toHaveText(MAP_TWO);
   // Quit to the title screen: Continue offers map two.
   await game.keyboard.press('Escape');
   await game.getByTestId('play-exit').click();
-  await expect(game.getByTestId('title-continue')).toContainText(`Map two ${BAD}`);
+  await expect(game.getByTestId('title-continue')).toContainText(MAP_TWO);
   // Opened again later: still there.
   await game.reload();
-  await expect(game.getByTestId('title-continue')).toContainText(`Map two ${BAD}`);
+  await expect(game.getByTestId('title-continue')).toContainText(MAP_TWO);
   expect(await game.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
   expect(gameErrors).toEqual([]);
   // A keyboard player: Tab to Continue, press Enter. It continues; the save is not overwritten by a new game.
@@ -1348,7 +1350,7 @@ test('export of one map: the title screen offers Continue after quitting', async
   );
   expect(saved.join(), 'a save was written').toContain(`map:${second}`);
   await expect(game.getByTestId('title-continue'), 'Continue on the title screen').toBeVisible({ timeout: 2000 });
-  await expect(game.getByTestId('title-continue')).toContainText(`Map two ${BAD}`);
+  await expect(game.getByTestId('title-continue')).toContainText(MAP_TWO);
   expect(gameErrors).toEqual([]);
   await ctx.close();
 });

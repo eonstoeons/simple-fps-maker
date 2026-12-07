@@ -260,3 +260,22 @@ describe('keys, switches and exits', () => {
     expect(ids(l)).not.toContain('thing-no-difficulty');
   });
 });
+
+describe('deathmatch starts', () => {
+  /** A small room with the start and one deathmatch start, and a big room behind a door at (4, 2). */
+  const rooms = (door: { remote?: boolean }) => {
+    const l = on(createLevel('t', 16, 10), 0, (f) => {
+      f = createRoom(f, { x: 0, y: 0, w: 4, h: 4 }, tex);
+      f = createRoom(f, { x: 5, y: 0, w: 8, h: 8 }, tex);
+      f = createCorridor(f, { x: 3, y: 2 }, { x: 5, y: 2 }, { width: 1, bend: 'horizontal-first', ...tex });
+      f = placeDoor(f, { x: 4, y: 2 }, { texture: 'door_metal', key: null, remote: door.remote });
+      return placeThing(f, 'start_dm', { x: 1, y: 1 });
+    });
+    return start(l, 0, 2, 2);
+  };
+
+  it('warns when the starts the game adds would be shut behind a door only a switch opens', () => {
+    expect(ids(rooms({ remote: true }))).toContain('dm-starts-shut');
+    expect(ids(rooms({}))).not.toContain('dm-starts-shut');
+  });
+});

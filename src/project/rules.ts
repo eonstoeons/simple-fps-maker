@@ -543,7 +543,22 @@ export const DEFAULT_ENEMIES: Readonly<Record<ClassicEnemyId, EnemySettings>> & 
 };
 
 export const DEFAULT_PLAYER: PlayerSettings = {
-  startAmmo: { bullets: 50, shells: 0, rockets: 0, heavy: 0, grenades: 0, cells: 0, arrows: 0, bolts: 0, rocks: 0, javelins: 0, stars: 0, darts: 0, blowdarts: 0, harpoons: 0 },
+  startAmmo: {
+    bullets: 50,
+    shells: 0,
+    rockets: 0,
+    heavy: 0,
+    grenades: 0,
+    cells: 0,
+    arrows: 0,
+    bolts: 0,
+    rocks: 0,
+    javelins: 0,
+    stars: 0,
+    darts: 0,
+    blowdarts: 0,
+    harpoons: 0,
+  },
   walkSpeed: 4.4,
   runSpeed: 7.2,
   viewBob: 35,

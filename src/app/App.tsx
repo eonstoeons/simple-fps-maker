@@ -5,6 +5,7 @@ import { DialogHost } from '../editor/components/Dialogs';
 import { FloorBar } from '../editor/components/FloorBar';
 import { HomeScreen } from '../editor/components/HomeScreen';
 import { pixelArtUnsaved } from '../editor/components/PixelArtDialog';
+import { windowsUnsaved } from '../editor/unsavedWork';
 import { PlayView } from '../editor/components/PlayView';
 import { PropertiesPanel } from '../editor/components/PropertiesPanel';
 import { Sidebar } from '../editor/components/Sidebar';
@@ -89,7 +90,8 @@ export function App() {
     };
     const leave = (e: BeforeUnloadEvent) => {
       // A drawing open in the pixel art maker or the Animation studio is not in the project yet.
-      const drawing = pixelArtUnsaved() || (!!studio.doc && studio.dirty);
+      // So is a sprite sheet being set up or a texture being adjusted (unsavedWork.ts).
+      const drawing = pixelArtUnsaved() || (!!studio.doc && studio.dirty) || windowsUnsaved();
       if (!store.dirty && !drawing) return;
       if (store.dirty) void store.flushAutosave();
       e.preventDefault();

@@ -116,6 +116,11 @@ describe('what a guest may tell the host', () => {
     });
     const r = guestEvent({ k: 'rocket', x: 1, y: 2, z: 0, vx: 1e6, vy: 0, vz: 0, w: 'rocket', p: 9, b: 4 });
     expect(r).toMatchObject({ k: 'rocket', vx: 100, p: 1, b: 4 });
+    // A weapon library weapon's long id comes through; a page of text does not.
+    const long = 'pack_' + 'x'.repeat(60);
+    expect(guestEvent({ k: 'hit', what: 'enemy', id: 'z1', a: 5, w: long, s: 1 })).toMatchObject({ w: long });
+    expect(guestEvent({ k: 'rocket', x: 1, y: 2, z: 0, vx: 1, vy: 0, vz: 0, w: long })).toMatchObject({ w: long });
+    expect(guestEvent({ k: 'hit', what: 'enemy', id: 'z1', a: 5, w: 'x'.repeat(500), s: 1 })).toBeNull();
   });
 
   it('a state with a text coordinate is dropped; health and armor are kept in range', () => {

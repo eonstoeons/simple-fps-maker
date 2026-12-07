@@ -106,10 +106,11 @@ test('GEN-14: the standalone holds each built-in picture as WebP (when smaller) 
   // The owner's budget: under 50 MB, never over 95 MB.
   expect(size).toBeLessThan(50 * MB);
   expect(webp.length).toBeGreaterThan(1000);
-  // The built-in pictures the app holds: every folder the app reads them from (weapon packs only once the app reads them).
+  // The built-in pictures the app holds: every folder the app reads them from (the weapon packs too, but not their
+  // block and inspect pictures, which the game does not use: src/assets/weaponPacks.ts).
   const dir = resolve('src/assets/builtin');
   const sources = listPngs(dir).sort();
-  const needed = sources.filter((f) => !/^weapons[\\/]packs[\\/]/.test(relative(dir, f)));
+  const needed = sources.filter((f) => !/^weapons[\\/]packs[\\/].*_(block|inspect\d)\.png$/.test(relative(dir, f)));
   const ctx = await browser.newContext();
   const net: string[] = [];
   await offline(ctx, net);

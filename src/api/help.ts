@@ -713,7 +713,7 @@ export const HELP: Record<string, HelpEntry> = {
   },
   selectRoom: {
     group: 'Selected cells',
-    about: 'Select the room around a cell: the connected floor with the same height and texture.',
+    about: 'Select the room around a cell: its open floor up to the walls, doors and windows round it, rugs, pools and steps in it included.',
     args: [X, Y],
     returns: 'number: how many cells were selected.',
     example: 'sfm.selectRoom(6, 6)',

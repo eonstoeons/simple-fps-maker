@@ -1,0 +1,3679 @@
+{
+ "pack": "melee-historical",
+ "weapons": {
+  "seax": {
+   "name": "Viking seax",
+   "base": "knife",
+   "profile": "knife",
+   "group": "Historical and cultural weapons",
+   "packs": [
+    "viking",
+    "historical"
+   ],
+   "tags": [
+    "knife",
+    "seax",
+    "broken back",
+    "inlay"
+   ],
+   "stats": {
+    "damage": 26,
+    "heavyDamage": 50,
+    "speed": 2.4,
+    "reach": 1.3,
+    "shotsPerSecond": 2.4,
+    "range": 1.3,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "seax_idle.png",
+     "x": 358,
+     "y": 109,
+     "w": 282,
+     "h": 291,
+     "muzzle": [
+      363,
+      110
+     ]
+    },
+    "light1": {
+     "file": "seax_light1.png",
+     "x": 501,
+     "y": 0,
+     "w": 139,
+     "h": 400,
+     "muzzle": [
+      514,
+      -30
+     ]
+    },
+    "light2": {
+     "file": "seax_light2.png",
+     "x": 311,
+     "y": 193,
+     "w": 254,
+     "h": 207,
+     "muzzle": [
+      315,
+      194
+     ]
+    },
+    "light3": {
+     "file": "seax_light3.png",
+     "x": 334,
+     "y": 155,
+     "w": 275,
+     "h": 245,
+     "muzzle": [
+      338,
+      155
+     ]
+    },
+    "heavy1": {
+     "file": "seax_heavy1.png",
+     "x": 549,
+     "y": 32,
+     "w": 91,
+     "h": 368,
+     "muzzle": [
+      695,
+      -80
+     ]
+    },
+    "heavy2": {
+     "file": "seax_heavy2.png",
+     "x": 519,
+     "y": 120,
+     "w": 121,
+     "h": 220,
+     "muzzle": [
+      1005,
+      -240
+     ]
+    },
+    "heavy3": {
+     "file": "seax_heavy3.png",
+     "x": 178,
+     "y": 185,
+     "w": 436,
+     "h": 215,
+     "muzzle": [
+      179,
+      293
+     ]
+    },
+    "heavy4": {
+     "file": "seax_heavy4.png",
+     "x": 198,
+     "y": 275,
+     "w": 232,
+     "h": 125,
+     "muzzle": [
+      61,
+      481
+     ]
+    },
+    "recover": {
+     "file": "seax_recover.png",
+     "x": 325,
+     "y": 154,
+     "w": 313,
+     "h": 246,
+     "muzzle": [
+      329,
+      154
+     ]
+    },
+    "block": {
+     "file": "seax_block.png",
+     "x": 377,
+     "y": 0,
+     "w": 263,
+     "h": 400,
+     "muzzle": [
+      381,
+      -72
+     ]
+    },
+    "inspect1": {
+     "file": "seax_inspect1.png",
+     "x": 300,
+     "y": 0,
+     "w": 211,
+     "h": 400,
+     "muzzle": [
+      319,
+      -19
+     ]
+    },
+    "inspect2": {
+     "file": "seax_inspect2.png",
+     "x": 376,
+     "y": 0,
+     "w": 195,
+     "h": 400,
+     "muzzle": [
+      516,
+      -1
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.054
+     ],
+     [
+      "light2",
+      0.065
+     ],
+     [
+      "light3",
+      0.087
+     ],
+     [
+      "recover",
+      0.076
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.152
+     ],
+     [
+      "heavy2",
+      0.108
+     ],
+     [
+      "heavy3",
+      0.065
+     ],
+     [
+      "heavy4",
+      0.108
+     ],
+     [
+      "recover",
+      0.108
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.054
+    ],
+    [
+     "light2",
+     0.065
+    ],
+    [
+     "light3",
+     0.087
+    ],
+    [
+     "recover",
+     0.076
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "seax",
+   "sound": {
+    "preset": "knife",
+    "pitch": 0.9
+   },
+   "notes": ""
+  },
+  "kris": {
+   "name": "Indonesian kris",
+   "base": "knife",
+   "profile": "knife",
+   "group": "Historical and cultural weapons",
+   "packs": [
+    "historical",
+    "asian"
+   ],
+   "tags": [
+    "dagger",
+    "kris",
+    "wavy",
+    "asymmetric guard"
+   ],
+   "stats": {
+    "damage": 24,
+    "heavyDamage": 48,
+    "speed": 2.5,
+    "reach": 1.25,
+    "shotsPerSecond": 2.5,
+    "range": 1.25,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "kris_idle.png",
+     "x": 354,
+     "y": 100,
+     "w": 286,
+     "h": 300,
+     "muzzle": [
+      354,
+      100
+     ]
+    },
+    "light1": {
+     "file": "kris_light1.png",
+     "x": 474,
+     "y": 0,
+     "w": 166,
+     "h": 400,
+     "muzzle": [
+      505,
+      -46
+     ]
+    },
+    "light2": {
+     "file": "kris_light2.png",
+     "x": 305,
+     "y": 190,
+     "w": 237,
+     "h": 210,
+     "muzzle": [
+      311,
+      190
+     ]
+    },
+    "light3": {
+     "file": "kris_light3.png",
+     "x": 331,
+     "y": 149,
+     "w": 258,
+     "h": 251,
+     "muzzle": [
+      331,
+      149
+     ]
+    },
+    "heavy1": {
+     "file": "kris_heavy1.png",
+     "x": 531,
+     "y": 70,
+     "w": 109,
+     "h": 321,
+     "muzzle": [
+      691,
+      -95
+     ]
+    },
+    "heavy2": {
+     "file": "kris_heavy2.png",
+     "x": 535,
+     "y": 110,
+     "w": 105,
+     "h": 183,
+     "muzzle": [
+      1015,
+      -264
+     ]
+    },
+    "heavy3": {
+     "file": "kris_heavy3.png",
+     "x": 170,
+     "y": 190,
+     "w": 449,
+     "h": 210,
+     "muzzle": [
+      170,
+      297
+     ]
+    },
+    "heavy4": {
+     "file": "kris_heavy4.png",
+     "x": 187,
+     "y": 280,
+     "w": 251,
+     "h": 120,
+     "muzzle": [
+      50,
+      491
+     ]
+    },
+    "recover": {
+     "file": "kris_recover.png",
+     "x": 320,
+     "y": 147,
+     "w": 313,
+     "h": 253,
+     "muzzle": [
+      320,
+      146
+     ]
+    },
+    "block": {
+     "file": "kris_block.png",
+     "x": 386,
+     "y": 0,
+     "w": 254,
+     "h": 400,
+     "muzzle": [
+      374,
+      -84
+     ]
+    },
+    "inspect1": {
+     "file": "kris_inspect1.png",
+     "x": 307,
+     "y": 0,
+     "w": 226,
+     "h": 400,
+     "muzzle": [
+      319,
+      -36
+     ]
+    },
+    "inspect2": {
+     "file": "kris_inspect2.png",
+     "x": 365,
+     "y": 0,
+     "w": 190,
+     "h": 400,
+     "muzzle": [
+      514,
+      -16
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.052
+     ],
+     [
+      "light2",
+      0.062
+     ],
+     [
+      "light3",
+      0.083
+     ],
+     [
+      "recover",
+      0.073
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.146
+     ],
+     [
+      "heavy2",
+      0.104
+     ],
+     [
+      "heavy3",
+      0.062
+     ],
+     [
+      "heavy4",
+      0.104
+     ],
+     [
+      "recover",
+      0.104
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.052
+    ],
+    [
+     "light2",
+     0.062
+    ],
+    [
+     "light3",
+     0.083
+    ],
+    [
+     "recover",
+     0.073
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "kris",
+   "sound": {
+    "preset": "knife-stab",
+    "pitch": 0.95
+   },
+   "notes": ""
+  },
+  "tepoztopilli": {
+   "name": "Aztec tepoztopilli",
+   "base": "axe",
+   "profile": "polearm",
+   "group": "Historical and cultural weapons",
+   "packs": [
+    "aztec",
+    "historical"
+   ],
+   "tags": [
+    "spear",
+    "obsidian",
+    "wooden head",
+    "aztec"
+   ],
+   "stats": {
+    "damage": 46,
+    "heavyDamage": 92,
+    "speed": 1.15,
+    "reach": 2.1,
+    "shotsPerSecond": 1.15,
+    "range": 2.1,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "tepoztopilli_idle.png",
+     "x": 259,
+     "y": 130,
+     "w": 283,
+     "h": 270,
+     "muzzle": [
+      274,
+      133
+     ]
+    },
+    "light1": {
+     "file": "tepoztopilli_light1.png",
+     "x": 267,
+     "y": 119,
+     "w": 373,
+     "h": 281,
+     "muzzle": [
+      281,
+      122
+     ]
+    },
+    "light2": {
+     "file": "tepoztopilli_light2.png",
+     "x": 210,
+     "y": 146,
+     "w": 344,
+     "h": 254,
+     "muzzle": [
+      293,
+      149
+     ]
+    },
+    "light3": {
+     "file": "tepoztopilli_light3.png",
+     "x": 253,
+     "y": 134,
+     "w": 283,
+     "h": 266,
+     "muzzle": [
+      279,
+      137
+     ]
+    },
+    "heavy1": {
+     "file": "tepoztopilli_heavy1.png",
+     "x": 338,
+     "y": 155,
+     "w": 244,
+     "h": 245,
+     "muzzle": [
+      559,
+      159
+     ]
+    },
+    "heavy2": {
+     "file": "tepoztopilli_heavy2.png",
+     "x": 285,
+     "y": 157,
+     "w": 226,
+     "h": 243,
+     "muzzle": [
+      372,
+      160
+     ]
+    },
+    "heavy3": {
+     "file": "tepoztopilli_heavy3.png",
+     "x": 164,
+     "y": 183,
+     "w": 476,
+     "h": 217,
+     "muzzle": [
+      176,
+      187
+     ]
+    },
+    "heavy4": {
+     "file": "tepoztopilli_heavy4.png",
+     "x": 0,
+     "y": 268,
+     "w": 640,
+     "h": 132,
+     "muzzle": [
+      -65,
+      269
+     ]
+    },
+    "recover": {
+     "file": "tepoztopilli_recover.png",
+     "x": 226,
+     "y": 141,
+     "w": 334,
+     "h": 259,
+     "muzzle": [
+      239,
+      144
+     ]
+    },
+    "block": {
+     "file": "tepoztopilli_block.png",
+     "x": 0,
+     "y": 158,
+     "w": 640,
+     "h": 242,
+     "muzzle": [
+      -488,
+      111
+     ]
+    },
+    "inspect1": {
+     "file": "tepoztopilli_inspect1.png",
+     "x": 160,
+     "y": 0,
+     "w": 415,
+     "h": 400,
+     "muzzle": [
+      288,
+      -154
+     ]
+    },
+    "inspect2": {
+     "file": "tepoztopilli_inspect2.png",
+     "x": 315,
+     "y": 0,
+     "w": 265,
+     "h": 400,
+     "muzzle": [
+      418,
+      -200
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.125
+     ],
+     [
+      "light2",
+      0.073
+     ],
+     [
+      "light3",
+      0.125
+     ],
+     [
+      "recover",
+      0.125
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.23
+     ],
+     [
+      "heavy2",
+      0.094
+     ],
+     [
+      "heavy3",
+      0.073
+     ],
+     [
+      "heavy4",
+      0.146
+     ],
+     [
+      "recover",
+      0.209
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.125
+    ],
+    [
+     "light2",
+     0.073
+    ],
+    [
+     "light3",
+     0.125
+    ],
+    [
+     "recover",
+     0.125
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "tepoztopilli",
+   "sound": {
+    "preset": "spear",
+    "pitch": 0.9
+   },
+   "notes": ""
+  },
+  "throwing_spear": {
+   "name": "African throwing spear",
+   "base": "axe",
+   "profile": "polearm",
+   "group": "Historical and cultural weapons",
+   "packs": [
+    "african",
+    "historical",
+    "tribal"
+   ],
+   "tags": [
+    "spear",
+    "throwing",
+    "iron head",
+    "light"
+   ],
+   "stats": {
+    "damage": 38,
+    "heavyDamage": 78,
+    "speed": 1.35,
+    "reach": 2.0,
+    "shotsPerSecond": 1.35,
+    "range": 2.0,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "throwing_spear_idle.png",
+     "x": 272,
+     "y": 132,
+     "w": 270,
+     "h": 268,
+     "muzzle": [
+      273,
+      132
+     ]
+    },
+    "light1": {
+     "file": "throwing_spear_light1.png",
+     "x": 279,
+     "y": 121,
+     "w": 361,
+     "h": 279,
+     "muzzle": [
+      280,
+      121
+     ]
+    },
+    "light2": {
+     "file": "throwing_spear_light2.png",
+     "x": 217,
+     "y": 148,
+     "w": 338,
+     "h": 252,
+     "muzzle": [
+      293,
+      148
+     ]
+    },
+    "light3": {
+     "file": "throwing_spear_light3.png",
+     "x": 270,
+     "y": 136,
+     "w": 274,
+     "h": 264,
+     "muzzle": [
+      278,
+      136
+     ]
+    },
+    "heavy1": {
+     "file": "throwing_spear_heavy1.png",
+     "x": 336,
+     "y": 157,
+     "w": 236,
+     "h": 243,
+     "muzzle": [
+      560,
+      158
+     ]
+    },
+    "heavy2": {
+     "file": "throwing_spear_heavy2.png",
+     "x": 300,
+     "y": 159,
+     "w": 212,
+     "h": 241,
+     "muzzle": [
+      372,
+      159
+     ]
+    },
+    "heavy3": {
+     "file": "throwing_spear_heavy3.png",
+     "x": 174,
+     "y": 186,
+     "w": 466,
+     "h": 214,
+     "muzzle": [
+      174,
+      186
+     ]
+    },
+    "heavy4": {
+     "file": "throwing_spear_heavy4.png",
+     "x": 0,
+     "y": 279,
+     "w": 640,
+     "h": 121,
+     "muzzle": [
+      -69,
+      269
+     ]
+    },
+    "recover": {
+     "file": "throwing_spear_recover.png",
+     "x": 238,
+     "y": 143,
+     "w": 320,
+     "h": 257,
+     "muzzle": [
+      239,
+      143
+     ]
+    },
+    "block": {
+     "file": "throwing_spear_block.png",
+     "x": 0,
+     "y": 172,
+     "w": 640,
+     "h": 228,
+     "muzzle": [
+      -497,
+      109
+     ]
+    },
+    "inspect1": {
+     "file": "throwing_spear_inspect1.png",
+     "x": 179,
+     "y": 0,
+     "w": 394,
+     "h": 400,
+     "muzzle": [
+      287,
+      -156
+     ]
+    },
+    "inspect2": {
+     "file": "throwing_spear_inspect2.png",
+     "x": 334,
+     "y": 0,
+     "w": 247,
+     "h": 400,
+     "muzzle": [
+      417,
+      -203
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.107
+     ],
+     [
+      "light2",
+      0.062
+     ],
+     [
+      "light3",
+      0.107
+     ],
+     [
+      "recover",
+      0.107
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.196
+     ],
+     [
+      "heavy2",
+      0.08
+     ],
+     [
+      "heavy3",
+      0.062
+     ],
+     [
+      "heavy4",
+      0.124
+     ],
+     [
+      "recover",
+      0.178
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.107
+    ],
+    [
+     "light2",
+     0.062
+    ],
+    [
+     "light3",
+     0.107
+    ],
+    [
+     "recover",
+     0.107
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "throwing_spear",
+   "sound": {
+    "preset": "spear",
+    "pitch": 1.05
+   },
+   "notes": ""
+  },
+  "spatha": {
+   "name": "Roman spatha",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Historical and cultural weapons",
+   "packs": [
+    "roman",
+    "historical"
+   ],
+   "tags": [
+    "sword",
+    "roman",
+    "long",
+    "cavalry"
+   ],
+   "stats": {
+    "damage": 40,
+    "heavyDamage": 78,
+    "speed": 1.65,
+    "reach": 1.55,
+    "shotsPerSecond": 1.65,
+    "range": 1.55,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "spatha_idle.png",
+     "x": 350,
+     "y": 0,
+     "w": 290,
+     "h": 400,
+     "muzzle": [
+      351,
+      -4
+     ]
+    },
+    "light1": {
+     "file": "spatha_light1.png",
+     "x": 540,
+     "y": 120,
+     "w": 100,
+     "h": 280,
+     "muzzle": [
+      753,
+      -145
+     ]
+    },
+    "light2": {
+     "file": "spatha_light2.png",
+     "x": 90,
+     "y": 188,
+     "w": 486,
+     "h": 212,
+     "muzzle": [
+      90,
+      188
+     ]
+    },
+    "light3": {
+     "file": "spatha_light3.png",
+     "x": 0,
+     "y": 317,
+     "w": 436,
+     "h": 83,
+     "muzzle": [
+      -299,
+      424
+     ]
+    },
+    "heavy1": {
+     "file": "spatha_heavy1.png",
+     "x": 528,
+     "y": 15,
+     "w": 112,
+     "h": 321,
+     "muzzle": [
+      862,
+      -520
+     ]
+    },
+    "heavy2": {
+     "file": "spatha_heavy2.png",
+     "x": 537,
+     "y": 31,
+     "w": 103,
+     "h": 220,
+     "muzzle": [
+      -10429,
+      10452
+     ]
+    },
+    "heavy3": {
+     "file": "spatha_heavy3.png",
+     "x": 160,
+     "y": 183,
+     "w": 478,
+     "h": 217,
+     "muzzle": [
+      160,
+      389
+     ]
+    },
+    "heavy4": {
+     "file": "spatha_heavy4.png",
+     "x": 224,
+     "y": 287,
+     "w": 195,
+     "h": 113,
+     "muzzle": [
+      -83,
+      634
+     ]
+    },
+    "recover": {
+     "file": "spatha_recover.png",
+     "x": 227,
+     "y": 162,
+     "w": 413,
+     "h": 238,
+     "muzzle": [
+      227,
+      162
+     ]
+    },
+    "block": {
+     "file": "spatha_block.png",
+     "x": 0,
+     "y": 173,
+     "w": 616,
+     "h": 227,
+     "muzzle": [
+      -129,
+      172
+     ]
+    },
+    "inspect1": {
+     "file": "spatha_inspect1.png",
+     "x": 299,
+     "y": 0,
+     "w": 219,
+     "h": 400,
+     "muzzle": [
+      253,
+      -188
+     ]
+    },
+    "inspect2": {
+     "file": "spatha_inspect2.png",
+     "x": 421,
+     "y": 0,
+     "w": 177,
+     "h": 400,
+     "muzzle": [
+      566,
+      -148
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.082
+     ],
+     [
+      "light2",
+      0.062
+     ],
+     [
+      "light3",
+      0.103
+     ],
+     [
+      "recover",
+      0.103
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.185
+     ],
+     [
+      "heavy2",
+      0.144
+     ],
+     [
+      "heavy3",
+      0.072
+     ],
+     [
+      "heavy4",
+      0.124
+     ],
+     [
+      "recover",
+      0.165
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.082
+    ],
+    [
+     "light2",
+     0.062
+    ],
+    [
+     "light3",
+     0.103
+    ],
+    [
+     "recover",
+     0.103
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "spatha",
+   "sound": {
+    "preset": "sword",
+    "pitch": 0.95
+   },
+   "notes": ""
+  },
+  "kopis": {
+   "name": "Greek kopis",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Historical and cultural weapons",
+   "packs": [
+    "greek",
+    "historical"
+   ],
+   "tags": [
+    "sword",
+    "forward curve",
+    "bronze",
+    "chopper"
+   ],
+   "stats": {
+    "damage": 42,
+    "heavyDamage": 82,
+    "speed": 1.6,
+    "reach": 1.4,
+    "shotsPerSecond": 1.6,
+    "range": 1.4,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "kopis_idle.png",
+     "x": 345,
+     "y": 43,
+     "w": 295,
+     "h": 357,
+     "muzzle": [
+      351,
+      44
+     ]
+    },
+    "light1": {
+     "file": "kopis_light1.png",
+     "x": 545,
+     "y": 93,
+     "w": 95,
+     "h": 307,
+     "muzzle": [
+      687,
+      -64
+     ]
+    },
+    "light2": {
+     "file": "kopis_light2.png",
+     "x": 116,
+     "y": 199,
+     "w": 460,
+     "h": 201,
+     "muzzle": [
+      116,
+      200
+     ]
+    },
+    "light3": {
+     "file": "kopis_light3.png",
+     "x": 0,
+     "y": 322,
+     "w": 431,
+     "h": 78,
+     "muzzle": [
+      -226,
+      433
+     ]
+    },
+    "heavy1": {
+     "file": "kopis_heavy1.png",
+     "x": 537,
+     "y": 3,
+     "w": 103,
+     "h": 315,
+     "muzzle": [
+      738,
+      -316
+     ]
+    },
+    "heavy2": {
+     "file": "kopis_heavy2.png",
+     "x": 578,
+     "y": 63,
+     "w": 62,
+     "h": 202,
+     "muzzle": [
+      2814,
+      -2154
+     ]
+    },
+    "heavy3": {
+     "file": "kopis_heavy3.png",
+     "x": 187,
+     "y": 179,
+     "w": 451,
+     "h": 221,
+     "muzzle": [
+      187,
+      392
+     ]
+    },
+    "heavy4": {
+     "file": "kopis_heavy4.png",
+     "x": 238,
+     "y": 286,
+     "w": 180,
+     "h": 114,
+     "muzzle": [
+      -23,
+      633
+     ]
+    },
+    "recover": {
+     "file": "kopis_recover.png",
+     "x": 242,
+     "y": 202,
+     "w": 398,
+     "h": 198,
+     "muzzle": [
+      242,
+      202
+     ]
+    },
+    "block": {
+     "file": "kopis_block.png",
+     "x": 0,
+     "y": 143,
+     "w": 604,
+     "h": 257,
+     "muzzle": [
+      -2,
+      156
+     ]
+    },
+    "inspect1": {
+     "file": "kopis_inspect1.png",
+     "x": 314,
+     "y": 0,
+     "w": 202,
+     "h": 400,
+     "muzzle": [
+      312,
+      -105
+     ]
+    },
+    "inspect2": {
+     "file": "kopis_inspect2.png",
+     "x": 423,
+     "y": 0,
+     "w": 176,
+     "h": 400,
+     "muzzle": [
+      528,
+      -94
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.085
+     ],
+     [
+      "light2",
+      0.064
+     ],
+     [
+      "light3",
+      0.106
+     ],
+     [
+      "recover",
+      0.106
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.191
+     ],
+     [
+      "heavy2",
+      0.149
+     ],
+     [
+      "heavy3",
+      0.074
+     ],
+     [
+      "heavy4",
+      0.128
+     ],
+     [
+      "recover",
+      0.17
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.085
+    ],
+    [
+     "light2",
+     0.064
+    ],
+    [
+     "light3",
+     0.106
+    ],
+    [
+     "recover",
+     0.106
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "kopis",
+   "sound": {
+    "preset": "sword",
+    "pitch": 0.9
+   },
+   "notes": ""
+  },
+  "viking_sword": {
+   "name": "Viking sword",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Historical and cultural weapons",
+   "packs": [
+    "viking",
+    "historical"
+   ],
+   "tags": [
+    "sword",
+    "lobed pommel",
+    "fuller",
+    "pattern steel"
+   ],
+   "stats": {
+    "damage": 40,
+    "heavyDamage": 80,
+    "speed": 1.65,
+    "reach": 1.5,
+    "shotsPerSecond": 1.65,
+    "range": 1.5,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "viking_sword_idle.png",
+     "x": 352,
+     "y": 7,
+     "w": 288,
+     "h": 393,
+     "muzzle": [
+      356,
+      7
+     ]
+    },
+    "light1": {
+     "file": "viking_sword_light1.png",
+     "x": 513,
+     "y": 107,
+     "w": 127,
+     "h": 293,
+     "muzzle": [
+      747,
+      -129
+     ]
+    },
+    "light2": {
+     "file": "viking_sword_light2.png",
+     "x": 102,
+     "y": 191,
+     "w": 496,
+     "h": 209,
+     "muzzle": [
+      102,
+      192
+     ]
+    },
+    "light3": {
+     "file": "viking_sword_light3.png",
+     "x": 0,
+     "y": 316,
+     "w": 466,
+     "h": 84,
+     "muzzle": [
+      -263,
+      420
+     ]
+    },
+    "heavy1": {
+     "file": "viking_sword_heavy1.png",
+     "x": 504,
+     "y": 1,
+     "w": 136,
+     "h": 369,
+     "muzzle": [
+      847,
+      -478
+     ]
+    },
+    "heavy2": {
+     "file": "viking_sword_heavy2.png",
+     "x": 506,
+     "y": 13,
+     "w": 134,
+     "h": 270,
+     "muzzle": [
+      -97416,
+      91337
+     ]
+    },
+    "heavy3": {
+     "file": "viking_sword_heavy3.png",
+     "x": 168,
+     "y": 166,
+     "w": 470,
+     "h": 234,
+     "muzzle": [
+      169,
+      384
+     ]
+    },
+    "heavy4": {
+     "file": "viking_sword_heavy4.png",
+     "x": 218,
+     "y": 283,
+     "w": 200,
+     "h": 117,
+     "muzzle": [
+      -65,
+      622
+     ]
+    },
+    "recover": {
+     "file": "viking_sword_recover.png",
+     "x": 234,
+     "y": 168,
+     "w": 406,
+     "h": 232,
+     "muzzle": [
+      235,
+      169
+     ]
+    },
+    "block": {
+     "file": "viking_sword_block.png",
+     "x": 0,
+     "y": 168,
+     "w": 640,
+     "h": 232,
+     "muzzle": [
+      -98,
+      176
+     ]
+    },
+    "inspect1": {
+     "file": "viking_sword_inspect1.png",
+     "x": 297,
+     "y": 0,
+     "w": 220,
+     "h": 400,
+     "muzzle": [
+      260,
+      -167
+     ]
+    },
+    "inspect2": {
+     "file": "viking_sword_inspect2.png",
+     "x": 408,
+     "y": 0,
+     "w": 191,
+     "h": 400,
+     "muzzle": [
+      563,
+      -131
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.082
+     ],
+     [
+      "light2",
+      0.062
+     ],
+     [
+      "light3",
+      0.103
+     ],
+     [
+      "recover",
+      0.103
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.185
+     ],
+     [
+      "heavy2",
+      0.144
+     ],
+     [
+      "heavy3",
+      0.072
+     ],
+     [
+      "heavy4",
+      0.124
+     ],
+     [
+      "recover",
+      0.165
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.082
+    ],
+    [
+     "light2",
+     0.062
+    ],
+    [
+     "light3",
+     0.103
+    ],
+    [
+     "recover",
+     0.103
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "viking_sword",
+   "sound": {
+    "preset": "sword",
+    "pitch": 0.95
+   },
+   "notes": ""
+  },
+  "khopesh": {
+   "name": "Egyptian khopesh",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Historical and cultural weapons",
+   "packs": [
+    "egyptian",
+    "historical"
+   ],
+   "tags": [
+    "sword",
+    "sickle",
+    "bronze",
+    "hook"
+   ],
+   "stats": {
+    "damage": 40,
+    "heavyDamage": 80,
+    "speed": 1.6,
+    "reach": 1.35,
+    "shotsPerSecond": 1.6,
+    "range": 1.35,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "khopesh_idle.png",
+     "x": 267,
+     "y": 94,
+     "w": 373,
+     "h": 306,
+     "muzzle": [
+      332,
+      95
+     ]
+    },
+    "light1": {
+     "file": "khopesh_light1.png",
+     "x": 494,
+     "y": 11,
+     "w": 146,
+     "h": 369,
+     "muzzle": [
+      605,
+      12
+     ]
+    },
+    "light2": {
+     "file": "khopesh_light2.png",
+     "x": 66,
+     "y": 208,
+     "w": 510,
+     "h": 192,
+     "muzzle": [
+      125,
+      211
+     ]
+    },
+    "light3": {
+     "file": "khopesh_light3.png",
+     "x": 66,
+     "y": 324,
+     "w": 365,
+     "h": 76,
+     "muzzle": [
+      -204,
+      466
+     ]
+    },
+    "heavy1": {
+     "file": "khopesh_heavy1.png",
+     "x": 491,
+     "y": 0,
+     "w": 149,
+     "h": 292,
+     "muzzle": [
+      618,
+      -157
+     ]
+    },
+    "heavy2": {
+     "file": "khopesh_heavy2.png",
+     "x": 568,
+     "y": 64,
+     "w": 72,
+     "h": 158,
+     "muzzle": [
+      1225,
+      -706
+     ]
+    },
+    "heavy3": {
+     "file": "khopesh_heavy3.png",
+     "x": 261,
+     "y": 183,
+     "w": 377,
+     "h": 217,
+     "muzzle": [
+      210,
+      416
+     ]
+    },
+    "heavy4": {
+     "file": "khopesh_heavy4.png",
+     "x": 227,
+     "y": 287,
+     "w": 192,
+     "h": 113,
+     "muzzle": [
+      30,
+      672
+     ]
+    },
+    "recover": {
+     "file": "khopesh_recover.png",
+     "x": 209,
+     "y": 256,
+     "w": 431,
+     "h": 144,
+     "muzzle": [
+      245,
+      257
+     ]
+    },
+    "block": {
+     "file": "khopesh_block.png",
+     "x": 110,
+     "y": 36,
+     "w": 494,
+     "h": 364,
+     "muzzle": [
+      111,
+      119
+     ]
+    },
+    "inspect1": {
+     "file": "khopesh_inspect1.png",
+     "x": 336,
+     "y": 0,
+     "w": 182,
+     "h": 400,
+     "muzzle": [
+      387,
+      -29
+     ]
+    },
+    "inspect2": {
+     "file": "khopesh_inspect2.png",
+     "x": 358,
+     "y": 0,
+     "w": 240,
+     "h": 400,
+     "muzzle": [
+      469,
+      -52
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.085
+     ],
+     [
+      "light2",
+      0.064
+     ],
+     [
+      "light3",
+      0.106
+     ],
+     [
+      "recover",
+      0.106
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.191
+     ],
+     [
+      "heavy2",
+      0.149
+     ],
+     [
+      "heavy3",
+      0.074
+     ],
+     [
+      "heavy4",
+      0.128
+     ],
+     [
+      "recover",
+      0.17
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.085
+    ],
+    [
+     "light2",
+     0.064
+    ],
+    [
+     "light3",
+     0.106
+    ],
+    [
+     "recover",
+     0.106
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "khopesh",
+   "sound": {
+    "preset": "sword",
+    "pitch": 0.9
+   },
+   "notes": ""
+  },
+  "shamshir": {
+   "name": "Persian shamshir",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Historical and cultural weapons",
+   "packs": [
+    "persian",
+    "historical"
+   ],
+   "tags": [
+    "sword",
+    "deep curve",
+    "slender",
+    "sabre"
+   ],
+   "stats": {
+    "damage": 38,
+    "heavyDamage": 76,
+    "speed": 1.8,
+    "reach": 1.5,
+    "shotsPerSecond": 1.8,
+    "range": 1.5,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "shamshir_idle.png",
+     "x": 406,
+     "y": 0,
+     "w": 234,
+     "h": 400,
+     "muzzle": [
+      443,
+      -7
+     ]
+    },
+    "light1": {
+     "file": "shamshir_light1.png",
+     "x": 527,
+     "y": 155,
+     "w": 113,
+     "h": 233,
+     "muzzle": [
+      1046,
+      -265
+     ]
+    },
+    "light2": {
+     "file": "shamshir_light2.png",
+     "x": 167,
+     "y": 199,
+     "w": 409,
+     "h": 201,
+     "muzzle": [
+      176,
+      200
+     ]
+    },
+    "light3": {
+     "file": "shamshir_light3.png",
+     "x": 0,
+     "y": 326,
+     "w": 431,
+     "h": 74,
+     "muzzle": [
+      -80,
+      352
+     ]
+    },
+    "heavy1": {
+     "file": "shamshir_heavy1.png",
+     "x": 518,
+     "y": 50,
+     "w": 122,
+     "h": 249,
+     "muzzle": [
+      1544,
+      -1067
+     ]
+    },
+    "heavy2": {
+     "file": "shamshir_heavy2.png",
+     "x": 537,
+     "y": 0,
+     "w": 103,
+     "h": 228,
+     "muzzle": [
+      -1462,
+      1395
+     ]
+    },
+    "heavy3": {
+     "file": "shamshir_heavy3.png",
+     "x": 191,
+     "y": 183,
+     "w": 447,
+     "h": 217,
+     "muzzle": [
+      193,
+      307
+     ]
+    },
+    "heavy4": {
+     "file": "shamshir_heavy4.png",
+     "x": 237,
+     "y": 286,
+     "w": 181,
+     "h": 114,
+     "muzzle": [
+      -29,
+      471
+     ]
+    },
+    "recover": {
+     "file": "shamshir_recover.png",
+     "x": 281,
+     "y": 117,
+     "w": 359,
+     "h": 283,
+     "muzzle": [
+      292,
+      117
+     ]
+    },
+    "block": {
+     "file": "shamshir_block.png",
+     "x": 0,
+     "y": 166,
+     "w": 604,
+     "h": 234,
+     "muzzle": [
+      -161,
+      328
+     ]
+    },
+    "inspect1": {
+     "file": "shamshir_inspect1.png",
+     "x": 290,
+     "y": 0,
+     "w": 227,
+     "h": 400,
+     "muzzle": [
+      108,
+      -195
+     ]
+    },
+    "inspect2": {
+     "file": "shamshir_inspect2.png",
+     "x": 411,
+     "y": 0,
+     "w": 188,
+     "h": 400,
+     "muzzle": [
+      675,
+      -86
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.076
+     ],
+     [
+      "light2",
+      0.057
+     ],
+     [
+      "light3",
+      0.094
+     ],
+     [
+      "recover",
+      0.094
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.17
+     ],
+     [
+      "heavy2",
+      0.132
+     ],
+     [
+      "heavy3",
+      0.066
+     ],
+     [
+      "heavy4",
+      0.113
+     ],
+     [
+      "recover",
+      0.151
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.076
+    ],
+    [
+     "light2",
+     0.057
+    ],
+    [
+     "light3",
+     0.094
+    ],
+    [
+     "recover",
+     0.094
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "shamshir",
+   "sound": {
+    "preset": "swing-sword",
+    "pitch": 1.05
+   },
+   "notes": ""
+  },
+  "kanabo": {
+   "name": "Japanese kanabo",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Historical and cultural weapons",
+   "packs": [
+    "japanese",
+    "historical",
+    "fantasy"
+   ],
+   "tags": [
+    "club",
+    "iron studs",
+    "octagonal",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 66,
+    "heavyDamage": 140,
+    "speed": 0.8,
+    "reach": 1.75,
+    "shotsPerSecond": 0.8,
+    "range": 1.75,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "kanabo_idle.png",
+     "x": 205,
+     "y": 16,
+     "w": 316,
+     "h": 384,
+     "muzzle": [
+      230,
+      39
+     ]
+    },
+    "light1": {
+     "file": "kanabo_light1.png",
+     "x": 473,
+     "y": 0,
+     "w": 167,
+     "h": 400,
+     "muzzle": [
+      663,
+      -17
+     ]
+    },
+    "light2": {
+     "file": "kanabo_light2.png",
+     "x": 63,
+     "y": 189,
+     "w": 480,
+     "h": 211,
+     "muzzle": [
+      86,
+      213
+     ]
+    },
+    "light3": {
+     "file": "kanabo_light3.png",
+     "x": 0,
+     "y": 207,
+     "w": 459,
+     "h": 193,
+     "muzzle": [
+      -69,
+      216
+     ]
+    },
+    "heavy1": {
+     "file": "kanabo_heavy1.png",
+     "x": 504,
+     "y": 0,
+     "w": 136,
+     "h": 400,
+     "muzzle": [
+      621,
+      -346
+     ]
+    },
+    "heavy2": {
+     "file": "kanabo_heavy2.png",
+     "x": 442,
+     "y": 0,
+     "w": 198,
+     "h": 400,
+     "muzzle": [
+      -1388,
+      3717
+     ]
+    },
+    "heavy3": {
+     "file": "kanabo_heavy3.png",
+     "x": 195,
+     "y": 106,
+     "w": 375,
+     "h": 294,
+     "muzzle": [
+      220,
+      127
+     ]
+    },
+    "heavy4": {
+     "file": "kanabo_heavy4.png",
+     "x": 155,
+     "y": 279,
+     "w": 304,
+     "h": 121,
+     "muzzle": [
+      179,
+      302
+     ]
+    },
+    "recover": {
+     "file": "kanabo_recover.png",
+     "x": 249,
+     "y": 81,
+     "w": 292,
+     "h": 319,
+     "muzzle": [
+      274,
+      101
+     ]
+    },
+    "block": {
+     "file": "kanabo_block.png",
+     "x": 115,
+     "y": 0,
+     "w": 525,
+     "h": 400,
+     "muzzle": [
+      76,
+      -105
+     ]
+    },
+    "inspect1": {
+     "file": "kanabo_inspect1.png",
+     "x": 204,
+     "y": 19,
+     "w": 309,
+     "h": 381,
+     "muzzle": [
+      231,
+      43
+     ]
+    },
+    "inspect2": {
+     "file": "kanabo_inspect2.png",
+     "x": 281,
+     "y": 0,
+     "w": 233,
+     "h": 400,
+     "muzzle": [
+      309,
+      15
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.18
+     ],
+     [
+      "light2",
+      0.09
+     ],
+     [
+      "light3",
+      0.158
+     ],
+     [
+      "recover",
+      0.202
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.337
+     ],
+     [
+      "heavy2",
+      0.27
+     ],
+     [
+      "heavy3",
+      0.09
+     ],
+     [
+      "heavy4",
+      0.202
+     ],
+     [
+      "recover",
+      0.315
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.18
+    ],
+    [
+     "light2",
+     0.09
+    ],
+    [
+     "light3",
+     0.158
+    ],
+    [
+     "recover",
+     0.202
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "kanabo",
+   "sound": {
+    "preset": "swing-heavy",
+    "pitch": 0.8
+   },
+   "notes": ""
+  },
+  "hwando": {
+   "name": "Korean hwando",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Historical and cultural weapons",
+   "packs": [
+    "korean",
+    "historical"
+   ],
+   "tags": [
+    "sword",
+    "korean",
+    "curved",
+    "red wrap"
+   ],
+   "stats": {
+    "damage": 38,
+    "heavyDamage": 76,
+    "speed": 1.75,
+    "reach": 1.5,
+    "shotsPerSecond": 1.75,
+    "range": 1.5,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "hwando_idle.png",
+     "x": 365,
+     "y": 0,
+     "w": 275,
+     "h": 400,
+     "muzzle": [
+      374,
+      0
+     ]
+    },
+    "light1": {
+     "file": "hwando_light1.png",
+     "x": 545,
+     "y": 153,
+     "w": 95,
+     "h": 247,
+     "muzzle": [
+      799,
+      -158
+     ]
+    },
+    "light2": {
+     "file": "hwando_light2.png",
+     "x": 111,
+     "y": 192,
+     "w": 472,
+     "h": 208,
+     "muzzle": [
+      117,
+      193
+     ]
+    },
+    "light3": {
+     "file": "hwando_light3.png",
+     "x": 0,
+     "y": 316,
+     "w": 454,
+     "h": 84,
+     "muzzle": [
+      -221,
+      401
+     ]
+    },
+    "heavy1": {
+     "file": "hwando_heavy1.png",
+     "x": 531,
+     "y": 48,
+     "w": 109,
+     "h": 312,
+     "muzzle": [
+      944,
+      -572
+     ]
+    },
+    "heavy2": {
+     "file": "hwando_heavy2.png",
+     "x": 518,
+     "y": 63,
+     "w": 122,
+     "h": 208,
+     "muzzle": [
+      -5449,
+      5254
+     ]
+    },
+    "heavy3": {
+     "file": "hwando_heavy3.png",
+     "x": 171,
+     "y": 179,
+     "w": 467,
+     "h": 221,
+     "muzzle": [
+      172,
+      366
+     ]
+    },
+    "heavy4": {
+     "file": "hwando_heavy4.png",
+     "x": 224,
+     "y": 286,
+     "w": 194,
+     "h": 114,
+     "muzzle": [
+      -62,
+      586
+     ]
+    },
+    "recover": {
+     "file": "hwando_recover.png",
+     "x": 241,
+     "y": 154,
+     "w": 399,
+     "h": 246,
+     "muzzle": [
+      245,
+      154
+     ]
+    },
+    "block": {
+     "file": "hwando_block.png",
+     "x": 0,
+     "y": 194,
+     "w": 639,
+     "h": 206,
+     "muzzle": [
+      -122,
+      207
+     ]
+    },
+    "inspect1": {
+     "file": "hwando_inspect1.png",
+     "x": 300,
+     "y": 0,
+     "w": 216,
+     "h": 400,
+     "muzzle": [
+      226,
+      -180
+     ]
+    },
+    "inspect2": {
+     "file": "hwando_inspect2.png",
+     "x": 421,
+     "y": 0,
+     "w": 179,
+     "h": 400,
+     "muzzle": [
+      589,
+      -127
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.078
+     ],
+     [
+      "light2",
+      0.058
+     ],
+     [
+      "light3",
+      0.097
+     ],
+     [
+      "recover",
+      0.097
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.175
+     ],
+     [
+      "heavy2",
+      0.136
+     ],
+     [
+      "heavy3",
+      0.068
+     ],
+     [
+      "heavy4",
+      0.117
+     ],
+     [
+      "recover",
+      0.155
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.078
+    ],
+    [
+     "light2",
+     0.058
+    ],
+    [
+     "light3",
+     0.097
+    ],
+    [
+     "recover",
+     0.097
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "hwando",
+   "sound": {
+    "preset": "sword",
+    "pitch": 1.0
+   },
+   "notes": ""
+  },
+  "talwar": {
+   "name": "Indian talwar",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Historical and cultural weapons",
+   "packs": [
+    "indian",
+    "historical"
+   ],
+   "tags": [
+    "sword",
+    "disc pommel",
+    "curved",
+    "knuckle bow"
+   ],
+   "stats": {
+    "damage": 40,
+    "heavyDamage": 78,
+    "speed": 1.7,
+    "reach": 1.5,
+    "shotsPerSecond": 1.7,
+    "range": 1.5,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "talwar_idle.png",
+     "x": 387,
+     "y": 0,
+     "w": 250,
+     "h": 400,
+     "muzzle": [
+      407,
+      -7
+     ]
+    },
+    "light1": {
+     "file": "talwar_light1.png",
+     "x": 526,
+     "y": 142,
+     "w": 114,
+     "h": 258,
+     "muzzle": [
+      910,
+      -213
+     ]
+    },
+    "light2": {
+     "file": "talwar_light2.png",
+     "x": 133,
+     "y": 190,
+     "w": 428,
+     "h": 210,
+     "muzzle": [
+      145,
+      195
+     ]
+    },
+    "light3": {
+     "file": "talwar_light3.png",
+     "x": 0,
+     "y": 301,
+     "w": 430,
+     "h": 99,
+     "muzzle": [
+      -149,
+      374
+     ]
+    },
+    "heavy1": {
+     "file": "talwar_heavy1.png",
+     "x": 518,
+     "y": 37,
+     "w": 122,
+     "h": 290,
+     "muzzle": [
+      1184,
+      -785
+     ]
+    },
+    "heavy2": {
+     "file": "talwar_heavy2.png",
+     "x": 534,
+     "y": 15,
+     "w": 106,
+     "h": 237,
+     "muzzle": [
+      -2137,
+      2103
+     ]
+    },
+    "heavy3": {
+     "file": "talwar_heavy3.png",
+     "x": 172,
+     "y": 182,
+     "w": 468,
+     "h": 218,
+     "muzzle": [
+      180,
+      336
+     ]
+    },
+    "heavy4": {
+     "file": "talwar_heavy4.png",
+     "x": 232,
+     "y": 289,
+     "w": 192,
+     "h": 111,
+     "muzzle": [
+      -50,
+      526
+     ]
+    },
+    "recover": {
+     "file": "talwar_recover.png",
+     "x": 256,
+     "y": 116,
+     "w": 383,
+     "h": 284,
+     "muzzle": [
+      267,
+      133
+     ]
+    },
+    "block": {
+     "file": "talwar_block.png",
+     "x": 0,
+     "y": 169,
+     "w": 607,
+     "h": 231,
+     "muzzle": [
+      -154,
+      266
+     ]
+    },
+    "inspect1": {
+     "file": "talwar_inspect1.png",
+     "x": 293,
+     "y": 0,
+     "w": 243,
+     "h": 400,
+     "muzzle": [
+      165,
+      -195
+     ]
+    },
+    "inspect2": {
+     "file": "talwar_inspect2.png",
+     "x": 406,
+     "y": 0,
+     "w": 177,
+     "h": 400,
+     "muzzle": [
+      634,
+      -112
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.08
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.1
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.18
+     ],
+     [
+      "heavy2",
+      0.14
+     ],
+     [
+      "heavy3",
+      0.07
+     ],
+     [
+      "heavy4",
+      0.12
+     ],
+     [
+      "recover",
+      0.16
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.08
+    ],
+    [
+     "light2",
+     0.06
+    ],
+    [
+     "light3",
+     0.1
+    ],
+    [
+     "recover",
+     0.1
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "talwar",
+   "sound": {
+    "preset": "sword",
+    "pitch": 0.95
+   },
+   "notes": ""
+  },
+  "pata": {
+   "name": "Indian pata",
+   "base": "knife",
+   "profile": "fist",
+   "group": "Historical and cultural weapons",
+   "packs": [
+    "indian",
+    "historical"
+   ],
+   "tags": [
+    "gauntlet sword",
+    "pata",
+    "thrusting"
+   ],
+   "stats": {
+    "damage": 40,
+    "heavyDamage": 82,
+    "speed": 1.7,
+    "reach": 1.6,
+    "shotsPerSecond": 1.7,
+    "range": 1.6,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "pata_idle.png",
+     "x": 285,
+     "y": 65,
+     "w": 355,
+     "h": 335,
+     "muzzle": [
+      288,
+      65
+     ]
+    },
+    "light1": {
+     "file": "pata_light1.png",
+     "x": 296,
+     "y": 70,
+     "w": 344,
+     "h": 330,
+     "muzzle": [
+      298,
+      70
+     ]
+    },
+    "light2": {
+     "file": "pata_light2.png",
+     "x": 286,
+     "y": 94,
+     "w": 331,
+     "h": 306,
+     "muzzle": [
+      290,
+      94
+     ]
+    },
+    "light3": {
+     "file": "pata_light3.png",
+     "x": 293,
+     "y": 71,
+     "w": 331,
+     "h": 329,
+     "muzzle": [
+      297,
+      71
+     ]
+    },
+    "heavy1": {
+     "file": "pata_heavy1.png",
+     "x": 344,
+     "y": 57,
+     "w": 296,
+     "h": 343,
+     "muzzle": [
+      345,
+      57
+     ]
+    },
+    "heavy2": {
+     "file": "pata_heavy2.png",
+     "x": 251,
+     "y": 16,
+     "w": 389,
+     "h": 384,
+     "muzzle": [
+      251,
+      16
+     ]
+    },
+    "heavy3": {
+     "file": "pata_heavy3.png",
+     "x": 255,
+     "y": 57,
+     "w": 286,
+     "h": 343,
+     "muzzle": [
+      259,
+      57
+     ]
+    },
+    "heavy4": {
+     "file": "pata_heavy4.png",
+     "x": 229,
+     "y": 53,
+     "w": 295,
+     "h": 347,
+     "muzzle": [
+      234,
+      53
+     ]
+    },
+    "recover": {
+     "file": "pata_recover.png",
+     "x": 278,
+     "y": 73,
+     "w": 348,
+     "h": 327,
+     "muzzle": [
+      281,
+      73
+     ]
+    },
+    "inspect1": {
+     "file": "pata_inspect1.png",
+     "x": 315,
+     "y": 0,
+     "w": 225,
+     "h": 400,
+     "muzzle": [
+      312,
+      -360
+     ]
+    },
+    "inspect2": {
+     "file": "pata_inspect2.png",
+     "x": 344,
+     "y": 0,
+     "w": 246,
+     "h": 400,
+     "muzzle": [
+      383,
+      -240
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.066
+     ],
+     [
+      "light2",
+      0.082
+     ],
+     [
+      "light3",
+      0.115
+     ],
+     [
+      "recover",
+      0.099
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.231
+     ],
+     [
+      "heavy2",
+      0.165
+     ],
+     [
+      "heavy3",
+      0.099
+     ],
+     [
+      "heavy4",
+      0.165
+     ],
+     [
+      "recover",
+      0.198
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.066
+    ],
+    [
+     "light2",
+     0.082
+    ],
+    [
+     "light3",
+     0.115
+    ],
+    [
+     "recover",
+     0.099
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "pata",
+   "sound": {
+    "preset": "sword",
+    "pitch": 0.9
+   },
+   "notes": ""
+  },
+  "kampilan": {
+   "name": "Filipino kampilan",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Historical and cultural weapons",
+   "packs": [
+    "filipino",
+    "historical"
+   ],
+   "tags": [
+    "sword",
+    "long",
+    "forked pommel",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 56,
+    "heavyDamage": 118,
+    "speed": 0.95,
+    "reach": 1.8,
+    "shotsPerSecond": 0.95,
+    "range": 1.8,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "kampilan_idle.png",
+     "x": 191,
+     "y": 0,
+     "w": 340,
+     "h": 400,
+     "muzzle": [
+      191,
+      6
+     ]
+    },
+    "light1": {
+     "file": "kampilan_light1.png",
+     "x": 458,
+     "y": 0,
+     "w": 182,
+     "h": 400,
+     "muzzle": [
+      642,
+      -36
+     ]
+    },
+    "light2": {
+     "file": "kampilan_light2.png",
+     "x": 40,
+     "y": 195,
+     "w": 505,
+     "h": 205,
+     "muzzle": [
+      40,
+      198
+     ]
+    },
+    "light3": {
+     "file": "kampilan_light3.png",
+     "x": 0,
+     "y": 240,
+     "w": 463,
+     "h": 160,
+     "muzzle": [
+      -143,
+      195
+     ]
+    },
+    "heavy1": {
+     "file": "kampilan_heavy1.png",
+     "x": 516,
+     "y": 0,
+     "w": 124,
+     "h": 400,
+     "muzzle": [
+      588,
+      -420
+     ]
+    },
+    "heavy2": {
+     "file": "kampilan_heavy2.png",
+     "x": 435,
+     "y": 66,
+     "w": 205,
+     "h": 334,
+     "muzzle": [
+      -1007,
+      3348
+     ]
+    },
+    "heavy3": {
+     "file": "kampilan_heavy3.png",
+     "x": 198,
+     "y": 100,
+     "w": 366,
+     "h": 300,
+     "muzzle": [
+      198,
+      124
+     ]
+    },
+    "heavy4": {
+     "file": "kampilan_heavy4.png",
+     "x": 163,
+     "y": 284,
+     "w": 287,
+     "h": 116,
+     "muzzle": [
+      164,
+      308
+     ]
+    },
+    "recover": {
+     "file": "kampilan_recover.png",
+     "x": 248,
+     "y": 71,
+     "w": 295,
+     "h": 329,
+     "muzzle": [
+      249,
+      87
+     ]
+    },
+    "block": {
+     "file": "kampilan_block.png",
+     "x": 169,
+     "y": 0,
+     "w": 471,
+     "h": 400,
+     "muzzle": [
+      57,
+      -121
+     ]
+    },
+    "inspect1": {
+     "file": "kampilan_inspect1.png",
+     "x": 205,
+     "y": 7,
+     "w": 296,
+     "h": 393,
+     "muzzle": [
+      234,
+      16
+     ]
+    },
+    "inspect2": {
+     "file": "kampilan_inspect2.png",
+     "x": 286,
+     "y": 0,
+     "w": 236,
+     "h": 400,
+     "muzzle": [
+      279,
+      -19
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.152
+     ],
+     [
+      "light2",
+      0.076
+     ],
+     [
+      "light3",
+      0.133
+     ],
+     [
+      "recover",
+      0.171
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.284
+     ],
+     [
+      "heavy2",
+      0.227
+     ],
+     [
+      "heavy3",
+      0.076
+     ],
+     [
+      "heavy4",
+      0.171
+     ],
+     [
+      "recover",
+      0.265
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.152
+    ],
+    [
+     "light2",
+     0.076
+    ],
+    [
+     "light3",
+     0.133
+    ],
+    [
+     "recover",
+     0.171
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "kampilan",
+   "sound": {
+    "preset": "swing-heavy",
+    "pitch": 1.0
+   },
+   "notes": ""
+  },
+  "macuahuitl": {
+   "name": "Macuahuitl",
+   "base": "axe",
+   "profile": "blunt",
+   "group": "Historical and cultural weapons",
+   "packs": [
+    "aztec",
+    "historical"
+   ],
+   "tags": [
+    "club",
+    "obsidian",
+    "wooden",
+    "aztec"
+   ],
+   "stats": {
+    "damage": 40,
+    "heavyDamage": 82,
+    "speed": 1.45,
+    "reach": 1.45,
+    "shotsPerSecond": 1.45,
+    "range": 1.45,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "macuahuitl_idle.png",
+     "x": 332,
+     "y": 15,
+     "w": 308,
+     "h": 385,
+     "muzzle": [
+      345,
+      70
+     ]
+    },
+    "light1": {
+     "file": "macuahuitl_light1.png",
+     "x": 502,
+     "y": 0,
+     "w": 138,
+     "h": 400,
+     "muzzle": [
+      521,
+      -13
+     ]
+    },
+    "light2": {
+     "file": "macuahuitl_light2.png",
+     "x": 159,
+     "y": 135,
+     "w": 481,
+     "h": 265,
+     "muzzle": [
+      192,
+      213
+     ]
+    },
+    "light3": {
+     "file": "macuahuitl_light3.png",
+     "x": 51,
+     "y": 273,
+     "w": 444,
+     "h": 127,
+     "muzzle": [
+      105,
+      371
+     ]
+    },
+    "heavy1": {
+     "file": "macuahuitl_heavy1.png",
+     "x": 544,
+     "y": 60,
+     "w": 96,
+     "h": 313,
+     "muzzle": [
+      905,
+      -466
+     ]
+    },
+    "heavy2": {
+     "file": "macuahuitl_heavy2.png",
+     "x": 481,
+     "y": 0,
+     "w": 159,
+     "h": 281,
+     "muzzle": [
+      1445,
+      -2950
+     ]
+    },
+    "heavy3": {
+     "file": "macuahuitl_heavy3.png",
+     "x": 292,
+     "y": 135,
+     "w": 340,
+     "h": 265,
+     "muzzle": [
+      306,
+      320
+     ]
+    },
+    "heavy4": {
+     "file": "macuahuitl_heavy4.png",
+     "x": 320,
+     "y": 258,
+     "w": 190,
+     "h": 142,
+     "muzzle": [
+      305,
+      572
+     ]
+    },
+    "recover": {
+     "file": "macuahuitl_recover.png",
+     "x": 223,
+     "y": 157,
+     "w": 417,
+     "h": 243,
+     "muzzle": [
+      243,
+      219
+     ]
+    },
+    "block": {
+     "file": "macuahuitl_block.png",
+     "x": 0,
+     "y": 113,
+     "w": 626,
+     "h": 287,
+     "muzzle": [
+      36,
+      119
+     ]
+    },
+    "inspect1": {
+     "file": "macuahuitl_inspect1.png",
+     "x": 232,
+     "y": 0,
+     "w": 287,
+     "h": 400,
+     "muzzle": [
+      319,
+      -42
+     ]
+    },
+    "inspect2": {
+     "file": "macuahuitl_inspect2.png",
+     "x": 395,
+     "y": 0,
+     "w": 155,
+     "h": 400,
+     "muzzle": [
+      422,
+      -29
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.117
+     ],
+     [
+      "light2",
+      0.082
+     ],
+     [
+      "light3",
+      0.117
+     ],
+     [
+      "recover",
+      0.141
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.234
+     ],
+     [
+      "heavy2",
+      0.188
+     ],
+     [
+      "heavy3",
+      0.082
+     ],
+     [
+      "heavy4",
+      0.164
+     ],
+     [
+      "recover",
+      0.211
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.117
+    ],
+    [
+     "light2",
+     0.082
+    ],
+    [
+     "light3",
+     0.117
+    ],
+    [
+     "recover",
+     0.141
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "macuahuitl",
+   "sound": {
+    "preset": "blunt",
+    "pitch": 0.9
+   },
+   "notes": ""
+  }
+ }
+}

@@ -215,7 +215,8 @@ export type EnemyId = ClassicEnemyId | (string & {});
  */
 export type WeaponRef = WeaponId | (string & {});
 /** Kinds of ammunition: the game's own eight, then what thrown weapons use up (rocks, javelins…). */
-export type AmmoType = 'bullets' | 'shells' | 'rockets' | 'heavy' | 'grenades' | 'cells' | 'arrows' | 'bolts' | 'rocks' | 'javelins' | 'stars' | 'darts' | 'blowdarts' | 'harpoons';
+export type AmmoType =
+  'bullets' | 'shells' | 'rockets' | 'heavy' | 'grenades' | 'cells' | 'arrows' | 'bolts' | 'rocks' | 'javelins' | 'stars' | 'darts' | 'blowdarts' | 'harpoons';
 
 export type ThingType =
   | 'player_start'

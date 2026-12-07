@@ -1877,7 +1877,7 @@ Add a line to a dialogue.
 | `opts.speaker` | `string \| null` | optional | A speaker id or name (null: a narrator). |
 | `opts.audio` | `string \| null` | optional | One of your sounds, played instead of the device voice. |
 | `opts.voiced` | `boolean` | optional | false: never read aloud. |
-| `opts.when` | `{ … } \| null` | optional | A condition: { if: 'flag', flag } \| { if: 'no_flag', flag } \| { if: 'key', key } \| { if: 'killed', thing }. |
+| `opts.when` | `{ … } \| null` | optional | A condition: { if: 'flag', flag } \| { if: 'no_flag', flag } \| { if: 'key', key } \| { if: 'killed', thing } (thing: the id placeThing gave an enemy on one of the project's maps). |
 | `opts.set` | `{ … } \| { flag, on }[]` | optional | Flags to turn on or off, e.g. { met_guard: true }. |
 | `opts.actions` | `{ … }[]` | optional | Event actions, e.g. [{ do: 'door', floor, x, y, open: true }]. |
 | `opts.next` | `string` | optional | 'next' (default), 'end' or a line id. |

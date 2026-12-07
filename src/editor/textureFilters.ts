@@ -1,37 +1,44 @@
 /**
  * Quick filters for the Floors and Ceilings tabs: a texture's condition (clean, worn, damaged…)
- * and what it is made of or how it is built (tiles, wood, beams…). Each filter is a list of the
- * built-in textures' own tags (textures.json), so a filter only finds what the tags say.
+ * and what it is made of or how it is built (tiles, wood, beams…), and the short sentence a
+ * texture card shows on hover. All of it is read from the texture's own name and tags
+ * (textures.json): nothing is said that the name or tags do not say.
  */
-import { PACKS } from './search';
 
 export interface TextureGroup {
   id: string;
   name: string;
-  /** Tags of the built-in textures: a texture with any of them is in the group. */
-  tags: readonly string[];
+  /** Words of a texture's name or tags that put it in the group. */
+  words: readonly string[];
 }
 
-/** How worn the surface is: the same choices on floors and ceilings. */
+/** What filters and sentences read: a texture's name and tags. */
+export interface Described {
+  name?: string;
+  tags?: readonly string[];
+}
+
+/** How worn the surface is: the same choices on floors and ceilings. A word in the name or the tags counts. */
 export const CONDITIONS: readonly TextureGroup[] = [
-  { id: 'clean', name: 'Clean', tags: ['clean', 'polished', 'glossy', 'sterile', 'new', 'waxed', 'cleanroom'] },
-  { id: 'worn', name: 'Worn', tags: ['worn', 'old', 'weathered', 'chipped', 'peeling', 'sagging', 'abandoned', 'eroded', 'trampled'] },
+  { id: 'clean', name: 'Clean', words: ['clean', 'polished', 'glossy', 'sterile', 'new', 'waxed', 'cleanroom'] },
+  { id: 'worn', name: 'Worn', words: ['worn', 'weathered', 'chipped', 'peeling', 'sagging', 'abandoned', 'decay'] },
   {
     id: 'damaged',
     name: 'Damaged',
-    tags: [
+    // Not "crack" (a hairline crack in plain concrete or rock) or "holes" (perforated panels are made with them).
+    words: [
       'damaged',
       'damage',
       'broken',
       'cracked',
-      'crack',
+      'ruined',
       'collapsed',
       'rubble',
       'spalled',
       'pothole',
       'hole',
-      'holes',
       'missing',
+      'torn',
       'scorched',
       'burned',
       'burnt',
@@ -40,18 +47,19 @@ export const CONDITIONS: readonly TextureGroup[] = [
       'debris',
       'explosion',
       'blast',
+      'bullet',
     ],
   },
   {
     id: 'dirty',
     name: 'Dirty',
-    tags: [
+    // Not "dust": ash and wasteland are dusty by nature.
+    words: [
       'dirty',
       'stain',
       'stained',
       'stains',
       'grime',
-      'dust',
       'dusty',
       'mold',
       'moldy',
@@ -65,31 +73,51 @@ export const CONDITIONS: readonly TextureGroup[] = [
       'soot',
       'contaminated',
       'leak',
+      'oily',
     ],
   },
-  { id: 'bloody', name: 'Bloody', tags: ['blood', 'bloodstained', 'gore', 'splatter', 'arterial', 'massacre', 'murder', 'slaughterhouse'] },
-  { id: 'overgrown', name: 'Overgrown', tags: ['overgrown', 'moss', 'weeds', 'lichen', 'roots', 'reclaimed', 'algae'] },
+  { id: 'bloody', name: 'Bloody', words: ['blood', 'bloodstained', 'gore', 'splatter', 'arterial', 'massacre', 'murder', 'slaughterhouse'] },
+  // Built surfaces taken back by plants: moss on a forest floor is not "overgrown".
+  { id: 'overgrown', name: 'Overgrown', words: ['overgrown', 'weeds', 'reclaimed', 'vines'] },
 ];
 
-/** What a floor or ceiling is made of, or how it is built. */
+/**
+ * What a floor or ceiling is made of, or how it is built. A texture's kind comes from the words of
+ * its name ("Cathedral Marble Lozenges" is stone, "Alien Soil" alien and earth); a name without
+ * any, from the first of its tags that names one ("Dungeon Floor": wet flagstones, so stone).
+ */
 export const STRUCTURES: Readonly<Record<'floor' | 'ceiling', readonly TextureGroup[]>> = {
   floor: [
     {
       id: 'tiles',
       name: 'Tiles',
-      tags: ['tile', 'tiles', 'mosaic', 'checker', 'terracotta', 'ceramic', 'porcelain', 'linoleum', 'vinyl', 'vct', 'tesserae', 'encaustic', 'terrazzo'],
+      words: ['tile', 'tiles', 'mosaic', 'checker', 'terracotta', 'ceramic', 'porcelain', 'linoleum', 'vinyl', 'vct', 'tesserae', 'encaustic', 'terrazzo'],
     },
     {
       id: 'wood',
       name: 'Wood',
-      tags: ['wood', 'planks', 'plank', 'floorboards', 'boards', 'parquet', 'hardwood', 'decking', 'laminate', 'bamboo', 'boardwalk'],
+      words: [
+        'wood',
+        'wooden',
+        'planks',
+        'plank',
+        'floorboards',
+        'boards',
+        'parquet',
+        'hardwood',
+        'decking',
+        'laminate',
+        'bamboo',
+        'boardwalk',
+        'slats',
+        'timber',
+      ],
     },
     {
       id: 'stone',
       name: 'Stone',
-      tags: [
+      words: [
         'stone',
-        'stones',
         'flagstone',
         'flagstones',
         'marble',
@@ -98,57 +126,641 @@ export const STRUCTURES: Readonly<Record<'floor' | 'ceiling', readonly TextureGr
         'cobble',
         'slab',
         'slabs',
-        'paving',
         'limestone',
         'sandstone',
         'slate',
         'travertine',
-        'basalt',
+        'brick',
       ],
     },
-    { id: 'concrete', name: 'Concrete', tags: ['concrete', 'asphalt', 'tarmac', 'cement', 'epoxy', 'pavement'] },
+    { id: 'concrete', name: 'Concrete', words: ['concrete', 'asphalt', 'tarmac', 'cement', 'epoxy', 'pavement'] },
     {
       id: 'metal',
       name: 'Metal',
-      tags: ['metal', 'steel', 'grate', 'grating', 'mesh', 'plate', 'plates', 'diamond', 'tread', 'catwalk', 'perforated', 'aluminium'],
+      words: ['metal', 'steel', 'iron', 'grate', 'grating', 'mesh', 'plate', 'plates', 'plating', 'tread', 'catwalk', 'perforated', 'aluminium'],
     },
-    { id: 'soft', name: 'Carpet & mats', tags: ['carpet', 'straw', 'rush', 'woven', 'tatami', 'mat', 'rubber', 'hay'] },
+    { id: 'soft', name: 'Carpet & mats', words: ['carpet', 'mat', 'mats', 'matting', 'tatami', 'rubber', 'rushes', 'reed', 'woven'] },
     {
       id: 'ground',
       name: 'Earth & nature',
-      tags: ['soil', 'dirt', 'earth', 'mud', 'sand', 'gravel', 'grass', 'leaves', 'snow', 'ground', 'ice', 'rock', 'pebbles'],
+      words: [
+        'soil',
+        'dirt',
+        'earth',
+        'mud',
+        'sand',
+        'gravel',
+        'grass',
+        'leaves',
+        'snow',
+        'ground',
+        'ice',
+        'rock',
+        'rocks',
+        'pebbles',
+        'moss',
+        'scree',
+        'clay',
+        'salt',
+        'ash',
+        'coral',
+        'ferns',
+        'fern',
+        'field',
+        'meadow',
+        'tundra',
+        'permafrost',
+        'seabed',
+        'riverbed',
+        'forest',
+        'swamp',
+        'jungle',
+        'desert',
+        'wasteland',
+        'beach',
+        'roots',
+        'needles',
+        'savanna',
+        'fossil',
+      ],
     },
-    { id: 'liquid', name: 'Liquids', tags: ['water', 'lava', 'slime', 'acid', 'tar'] },
-    { id: 'organic', name: 'Organic & alien', tags: ['organic', 'flesh', 'alien', 'hive', 'resin', 'meat'] },
+    { id: 'liquid', name: 'Liquids', words: ['lava', 'slime', 'acid', 'tar', 'water', 'ooze'] },
+    { id: 'organic', name: 'Organic & alien', words: ['organic', 'flesh', 'meat', 'alien', 'hive', 'bone', 'bones', 'chitin', 'infested'] },
   ],
   ceiling: [
-    { id: 'panels', name: 'Panels & tiles', tags: ['panels', 'panel', 'tiles', 'tile', 'acoustic', 't-bar', 'suspended', 'drop', 'tin', 'pressed'] },
+    {
+      id: 'panels',
+      name: 'Panels & tiles',
+      words: ['panels', 'panel', 'tiles', 'tile', 'acoustic', 't-bar', 'suspended', 'drop', 'pressed', 'grid'],
+    },
     {
       id: 'beams',
       name: 'Beams & wood',
-      tags: ['beams', 'beam', 'timber', 'rafters', 'joists', 'wood', 'wooden', 'boards', 'logs', 'trusses', 'truss', 'planks'],
+      words: [
+        'beams',
+        'beam',
+        'timber',
+        'rafters',
+        'joists',
+        'wood',
+        'wooden',
+        'boards',
+        'logs',
+        'log',
+        'trusses',
+        'truss',
+        'planks',
+        'plank',
+        'batten',
+        'battens',
+        'beadboard',
+      ],
     },
-    { id: 'plaster', name: 'Plaster & ornate', tags: ['plaster', 'drywall', 'stipple', 'fresco', 'mural', 'ornate', 'coffered', 'vault', 'dome'] },
-    { id: 'concrete', name: 'Concrete', tags: ['concrete', 'slab', 'rebar', 'brutalist', 'waffle'] },
+    {
+      id: 'plaster',
+      name: 'Plaster & painted',
+      words: ['plaster', 'drywall', 'stipple', 'popcorn', 'fresco', 'mural', 'ornate', 'coffered', 'mosaic', 'star', 'stars'],
+    },
+    { id: 'stone', name: 'Stone & vaults', words: ['stone', 'vault', 'vaulted', 'granite', 'sandstone', 'masonry', 'arch', 'arches'] },
+    { id: 'concrete', name: 'Concrete', words: ['concrete', 'slab', 'rebar', 'brutalist', 'waffle'] },
     {
       id: 'metal',
       name: 'Metal & pipes',
-      tags: ['metal', 'steel', 'pipes', 'pipe', 'ducts', 'duct', 'vents', 'vent', 'cables', 'girders', 'i-beam', 'corrugated', 'grate', 'grille', 'machinery'],
+      words: [
+        'metal',
+        'steel',
+        'iron',
+        'tin',
+        'pipes',
+        'pipe',
+        'ducts',
+        'duct',
+        'vents',
+        'vent',
+        'ventilation',
+        'cables',
+        'cable',
+        'conduit',
+        'conduits',
+        'girders',
+        'i-beam',
+        'corrugated',
+        'grate',
+        'grille',
+        'machinery',
+        'catwalk',
+      ],
     },
-    { id: 'rock', name: 'Rock & cave', tags: ['rock', 'cave', 'stalactites', 'cavern', 'earth', 'soil', 'stone'] },
-    { id: 'open', name: 'Glass & sky', tags: ['sky', 'glass', 'skylight', 'skylights', 'canopy', 'stars', 'tent', 'canvas'] },
-    { id: 'organic', name: 'Organic', tags: ['organic', 'membrane', 'hive', 'resin', 'ribs', 'roots', 'webs', 'cobwebs'] },
+    { id: 'rock', name: 'Rock & cave', words: ['rock', 'cave', 'cavern', 'stalactites', 'earth', 'soil', 'roots', 'root'] },
+    { id: 'open', name: 'Sky, glass & canvas', words: ['sky', 'glass', 'skylight', 'skylights', 'canopy', 'tent', 'canvas'] },
+    { id: 'organic', name: 'Organic & alien', words: ['organic', 'membrane', 'hive', 'alien', 'infested', 'infestation', 'flesh'] },
   ],
 };
 
-/** Is a texture in the group (by its own tags)? */
-export function inGroup(t: { tags?: readonly string[] }, g: TextureGroup): boolean {
-  return !!t.tags?.some((tag) => g.tags.includes(tag));
+/** The words of a texture's name, as filters read them: "Rune-Carved Stone" → rune, carved, stone ("Sci-Fi" stays sci-fi). */
+export function nameWords(name = ''): string[] {
+  return name
+    .toLowerCase()
+    .replace(/sci-fi/g, 'scifi')
+    .split(/[^a-z]+/)
+    .filter(Boolean)
+    .map((w) => (w === 'scifi' ? 'sci-fi' : w));
 }
 
-/** One line saying what a built-in texture is, from its own tags and theme packs ("concrete, grey, crack, stain · Industrial, Urban"). */
-export function textureBlurb(t: { tags?: readonly string[]; packs?: readonly string[] }): string {
-  const tags = (t.tags ?? []).filter((tag) => tag !== 'floor' && tag !== 'ceiling').slice(0, 6);
-  const packs = (t.packs ?? []).map((p) => PACKS.find((x) => x.id === p)?.name ?? p).slice(0, 3);
-  return [tags.join(', '), packs.join(', ')].filter(Boolean).join(' · ');
+/** Is a texture in a condition group (a word of its name or tags says so)? */
+export function inGroup(t: Described, g: TextureGroup): boolean {
+  return nameWords(t.name).some((w) => g.words.includes(w)) || !!t.tags?.some((tag) => g.words.includes(tag));
+}
+
+/** The kinds of floor or ceiling a texture is (ids of STRUCTURES): from its name, else its first tag that names a kind. */
+export function kindsOf(t: Described, category: 'floor' | 'ceiling'): Set<string> {
+  const groups = STRUCTURES[category];
+  const fromName = new Set(groups.filter((g) => nameWords(t.name).some((w) => g.words.includes(w))).map((g) => g.id));
+  if (fromName.size) return fromName;
+  for (const tag of t.tags ?? []) {
+    const g = groups.find((x) => x.words.includes(tag));
+    if (g) return new Set([g.id]);
+  }
+  return new Set();
+}
+
+// ---------------------------------------------------------------- the hover sentence
+
+const COLOURS = new Set([
+  'white',
+  'grey',
+  'gray',
+  'black',
+  'red',
+  'blue',
+  'green',
+  'yellow',
+  'brown',
+  'orange',
+  'cyan',
+  'pink',
+  'purple',
+  'cream',
+  'beige',
+  'navy',
+  'teal',
+  'violet',
+  'turquoise',
+  'cobalt',
+  'amber',
+  'khaki',
+  'ochre',
+  'olive',
+  'gold',
+  'golden',
+  'silver',
+  'bronze',
+]);
+const SHADES = new Set(['pale', 'dark']);
+
+/** Tags that say how a surface looks or feels, as the word the sentence uses. */
+const LOOKS: Record<string, string> = {
+  abandoned: 'abandoned',
+  ancient: 'ancient',
+  antique: 'antique',
+  arcane: 'arcane',
+  armored: 'armoured',
+  armoured: 'armoured',
+  bare: 'bare',
+  blood: 'bloodstained',
+  bloodied: 'bloodstained',
+  bloodstained: 'bloodstained',
+  bolted: 'bolted',
+  bright: 'bright',
+  broken: 'broken',
+  brushed: 'brushed',
+  burned: 'burned',
+  burnt: 'burned',
+  byzantine: 'Byzantine',
+  carved: 'carved',
+  charred: 'charred',
+  checker: 'checkered',
+  chipped: 'chipped',
+  classical: 'classical',
+  clean: 'clean',
+  coated: 'coated',
+  cold: 'cold',
+  collapsed: 'collapsed',
+  compacted: 'compacted',
+  corroded: 'corroded',
+  crack: 'cracked',
+  cracked: 'cracked',
+  cracks: 'cracked',
+  curved: 'curved',
+  cyberpunk: 'cyberpunk',
+  damage: 'damaged',
+  damaged: 'damaged',
+  damp: 'damp',
+  decorative: 'decorative',
+  diamond: 'diamond-patterned',
+  dirt: 'dirty',
+  dirty: 'dirty',
+  dripping: 'dripping',
+  dry: 'dry',
+  dusty: 'dusty',
+  dwarven: 'dwarven',
+  egypt: 'Egyptian',
+  embossed: 'embossed',
+  enchanted: 'enchanted',
+  engraved: 'engraved',
+  eroded: 'eroded',
+  etched: 'etched',
+  exposed: 'exposed',
+  faceted: 'faceted',
+  fissured: 'fissured',
+  flecked: 'flecked',
+  fluted: 'fluted',
+  frosted: 'frosted',
+  frozen: 'frozen',
+  futuristic: 'futuristic',
+  galvanised: 'galvanised',
+  galvanized: 'galvanised',
+  geometric: 'geometric',
+  gilded: 'gilded',
+  glazed: 'glazed',
+  glistening: 'glistening',
+  glittering: 'glittering',
+  glossy: 'glossy',
+  glow: 'glowing',
+  glowing: 'glowing',
+  gnarled: 'gnarled',
+  gore: 'gory',
+  gothic: 'Gothic',
+  grime: 'grimy',
+  hazardous: 'hazardous',
+  heavy: 'heavy',
+  herringbone: 'herringbone',
+  hex: 'hexagonal',
+  hexagon: 'hexagonal',
+  hexagonal: 'hexagonal',
+  honed: 'honed',
+  hot: 'hot',
+  huge: 'huge',
+  illuminated: 'lit',
+  industrial: 'industrial',
+  inlaid: 'inlaid',
+  insulated: 'insulated',
+  iridescent: 'iridescent',
+  islamic: 'Islamic',
+  large: 'large',
+  lit: 'lit',
+  luxury: 'luxurious',
+  magic: 'magical',
+  matte: 'matte',
+  medieval: 'medieval',
+  melted: 'melted',
+  military: 'military',
+  modern: 'modern',
+  modular: 'modular',
+  mold: 'mouldy',
+  moldy: 'mouldy',
+  moss: 'mossy',
+  mossy: 'mossy',
+  mould: 'mouldy',
+  narrow: 'narrow',
+  old: 'old',
+  organic: 'organic',
+  ornate: 'ornate',
+  otherworldly: 'otherworldly',
+  overgrown: 'overgrown',
+  packed: 'packed',
+  padded: 'padded',
+  painted: 'painted',
+  pattern: 'patterned',
+  patterned: 'patterned',
+  peeling: 'peeling',
+  perforated: 'perforated',
+  persian: 'Persian',
+  pitted: 'pitted',
+  plain: 'plain',
+  polished: 'polished',
+  poured: 'poured',
+  prehistoric: 'prehistoric',
+  primitive: 'primitive',
+  pulsing: 'pulsing',
+  reinforced: 'reinforced',
+  renaissance: 'Renaissance',
+  retro: 'retro',
+  ribbed: 'ribbed',
+  ridged: 'ridged',
+  rivet: 'riveted',
+  rivets: 'riveted',
+  roman: 'Roman',
+  rot: 'rotten',
+  rotten: 'rotten',
+  rotting: 'rotten',
+  rough: 'rough',
+  round: 'round',
+  ruined: 'ruined',
+  rust: 'rusty',
+  rusted: 'rusty',
+  rustic: 'rustic',
+  sacred: 'sacred',
+  sagging: 'sagging',
+  scorched: 'scorched',
+  sealed: 'sealed',
+  seamless: 'seamless',
+  smashed: 'smashed',
+  smooth: 'smooth',
+  soaked: 'soaked',
+  soft: 'soft',
+  spalled: 'spalled',
+  speckle: 'speckled',
+  speckled: 'speckled',
+  square: 'square',
+  stain: 'stained',
+  stained: 'stained',
+  stains: 'stained',
+  sterile: 'sterile',
+  sticky: 'sticky',
+  stripe: 'striped',
+  stripes: 'striped',
+  studded: 'studded',
+  supernatural: 'supernatural',
+  tall: 'tall',
+  textured: 'textured',
+  thick: 'thick',
+  thin: 'thin',
+  torn: 'torn',
+  toxic: 'toxic',
+  traditional: 'traditional',
+  trampled: 'trampled',
+  transparent: 'transparent',
+  tudor: 'Tudor',
+  tumbled: 'tumbled',
+  unfinished: 'unfinished',
+  unglazed: 'unglazed',
+  victorian: 'Victorian',
+  viking: 'Viking',
+  waxed: 'waxed',
+  weathered: 'weathered',
+  weld: 'welded',
+  welded: 'welded',
+  wet: 'wet',
+  wide: 'wide',
+  worn: 'worn',
+  woven: 'woven',
+};
+
+/** Tags for things to be seen on the surface: "with weeds and puddles". */
+const FEATURES: Record<string, string> = {
+  algae: 'algae',
+  bark: 'bark',
+  bolt: 'bolts',
+  bolts: 'bolts',
+  bone: 'bones',
+  bones: 'bones',
+  cable: 'cables',
+  cables: 'cables',
+  chain: 'chains',
+  chains: 'chains',
+  circuits: 'circuits',
+  clouds: 'clouds',
+  cobwebs: 'cobwebs',
+  coins: 'coins',
+  cones: 'cones',
+  crystals: 'crystals',
+  debris: 'debris',
+  drain: 'a drain',
+  duct: 'ducts',
+  ducts: 'ducts',
+  eggs: 'eggs',
+  ferns: 'ferns',
+  flowers: 'flowers',
+  frost: 'frost',
+  fungi: 'fungus',
+  fungus: 'fungus',
+  furrows: 'furrows',
+  gaps: 'gaps',
+  gears: 'gears',
+  gems: 'gems',
+  glyphs: 'glyphs',
+  graffiti: 'graffiti',
+  grout: 'grout lines',
+  handholds: 'handholds',
+  hay: 'hay',
+  hieroglyphs: 'hieroglyphs',
+  hole: 'holes',
+  holes: 'holes',
+  icicles: 'icicles',
+  inlay: 'inlay',
+  inscription: 'inscriptions',
+  inscriptions: 'inscriptions',
+  junk: 'junk',
+  knots: 'knots',
+  lamp: 'lamps',
+  lamps: 'lamps',
+  leaves: 'leaves',
+  lichen: 'lichen',
+  markings: 'markings',
+  mushrooms: 'mushrooms',
+  nails: 'nails',
+  ooze: 'ooze',
+  pipe: 'pipes',
+  pipes: 'pipes',
+  pistons: 'pistons',
+  pod: 'pods',
+  pods: 'pods',
+  puddle: 'puddles',
+  puddles: 'puddles',
+  rails: 'rails',
+  rebar: 'rebar',
+  reflection: 'reflections',
+  ripples: 'ripples',
+  roots: 'roots',
+  rosette: 'rosettes',
+  rosettes: 'rosettes',
+  rubble: 'rubble',
+  runes: 'runes',
+  ruts: 'ruts',
+  sandbag: 'sandbags',
+  sandbags: 'sandbags',
+  seams: 'seams',
+  shells: 'shells',
+  sigils: 'sigils',
+  skulls: 'skulls',
+  slime: 'slime',
+  soot: 'soot',
+  spikes: 'spikes',
+  spores: 'spores',
+  sprouts: 'sprouts',
+  stalactites: 'stalactites',
+  stars: 'stars',
+  stencil: 'stencilling',
+  straw: 'straw',
+  studs: 'studs',
+  symbol: 'symbols',
+  symbols: 'symbols',
+  tracks: 'tracks',
+  twigs: 'twigs',
+  vein: 'veins',
+  veins: 'veins',
+  vent: 'vents',
+  vents: 'vents',
+  vines: 'vines',
+  webs: 'cobwebs',
+  weed: 'weeds',
+  weeds: 'weeds',
+  wires: 'wires',
+  wiring: 'wiring',
+};
+
+/** Tags for places the surface belongs in: "For hospitals and offices." */
+const PLACES: Record<string, string> = {
+  abbey: 'abbeys',
+  airport: 'airports',
+  apartment: 'apartments',
+  arena: 'arenas',
+  attic: 'attics',
+  bank: 'banks',
+  barn: 'barns',
+  barracks: 'barracks',
+  basement: 'basements',
+  bathroom: 'bathrooms',
+  beach: 'beaches',
+  bedroom: 'bedrooms',
+  boat: 'boats',
+  bunker: 'bunkers',
+  cabin: 'cabins',
+  castle: 'castles',
+  catacomb: 'catacombs',
+  cathedral: 'cathedrals',
+  cave: 'caves',
+  cellar: 'cellars',
+  church: 'churches',
+  citadel: 'citadels',
+  city: 'cities',
+  classroom: 'classrooms',
+  club: 'clubs',
+  corridor: 'corridors',
+  cottage: 'cottages',
+  courtyard: 'courtyards',
+  crypt: 'crypts',
+  desert: 'deserts',
+  diner: 'diners',
+  dock: 'docks',
+  dojo: 'dojos',
+  dungeon: 'dungeons',
+  factory: 'factories',
+  farm: 'farms',
+  farmhouse: 'farmhouses',
+  forest: 'forests',
+  forge: 'forges',
+  fortress: 'fortresses',
+  freezer: 'freezers',
+  garage: 'garages',
+  garden: 'gardens',
+  gym: 'gyms',
+  hall: 'halls',
+  hallway: 'hallways',
+  hangar: 'hangars',
+  harbour: 'harbours',
+  hospital: 'hospitals',
+  hotel: 'hotels',
+  house: 'houses',
+  hut: 'huts',
+  inn: 'inns',
+  jail: 'jails',
+  jungle: 'jungles',
+  kitchen: 'kitchens',
+  lab: 'labs',
+  laboratory: 'labs',
+  lair: 'lairs',
+  library: 'libraries',
+  lobby: 'lobbies',
+  lodge: 'lodges',
+  loft: 'lofts',
+  manor: 'manors',
+  mansion: 'mansions',
+  mine: 'mines',
+  morgue: 'morgues',
+  mortuary: 'morgues',
+  office: 'offices',
+  palace: 'palaces',
+  park: 'parks',
+  porch: 'porches',
+  prison: 'prisons',
+  restaurant: 'restaurants',
+  restroom: 'restrooms',
+  road: 'roads',
+  saloon: 'saloons',
+  school: 'schools',
+  server: 'server rooms',
+  sewer: 'sewers',
+  ship: 'ships',
+  shop: 'shops',
+  shower: 'showers',
+  showroom: 'showrooms',
+  spaceship: 'spaceships',
+  stable: 'stables',
+  station: 'stations',
+  store: 'shops',
+  street: 'streets',
+  studio: 'studios',
+  subway: 'subways',
+  supermarket: 'supermarkets',
+  swamp: 'swamps',
+  temple: 'temples',
+  theatre: 'theatres',
+  toilet: 'toilets',
+  tomb: 'tombs',
+  town: 'towns',
+  tunnel: 'tunnels',
+  villa: 'villas',
+  ward: 'wards',
+  warehouse: 'warehouses',
+  wharf: 'wharves',
+  workshop: 'workshops',
+  yacht: 'yachts',
+};
+
+const PROPER = new Set(['victorian', 'japanese', 'persian', 'roman', 'gothic', 'byzantine', 'tudor', 'islamic', 'asian', 'egyptian', 'viking', 'renaissance']);
+
+const and = (list: readonly string[]): string => (list.length < 2 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
+const firstUp = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * One short sentence saying what a built-in texture looks like, from its name and tags:
+ * "Grey polished concrete, smooth, glossy and sealed. For showrooms and warehouses."
+ * Empty when the tags add nothing to the name.
+ */
+export function textureSentence(t: Described): string {
+  const name = t.name ?? '';
+  const inName = new Set(nameWords(name));
+  const tags = [...new Set(t.tags ?? [])].filter((x) => !inName.has(x));
+  const said = new Set([...inName].map((w) => LOOKS[w] ?? FEATURES[w] ?? PLACES[w] ?? w));
+  const pick = (map: Record<string, string>, most: number) => {
+    const out: string[] = [];
+    for (const tag of tags) {
+      const w = map[tag];
+      if (w && !said.has(w) && !out.includes(w) && out.length < most) out.push(w);
+    }
+    return out;
+  };
+  // Colours only when the name does not already say one ("Black Ceramic Tiles" is not also "dark").
+  const nameHasColour = [...inName].some((w) => COLOURS.has(w) || SHADES.has(w));
+  const colours = nameHasColour ? [] : tags.filter((x) => COLOURS.has(x)).slice(0, 2);
+  const shade = nameHasColour || colours.length ? undefined : tags.find((x) => SHADES.has(x));
+  const looks = pick(LOOKS, 3);
+  const features = pick(FEATURES, 2);
+  const places = pick(PLACES, 2);
+  if (!colours.length && !shade && !looks.length && !features.length && !places.length) return '';
+  const noun = nameWords(name).length
+    ? name
+        .split(' ')
+        .map((w) => (PROPER.has(w.toLowerCase()) ? w : w.toLowerCase()))
+        .join(' ')
+    : 'texture';
+  const lead = [shade, colours.length ? colours.join(' and ') : undefined, noun].filter(Boolean).join(' ');
+  let s = firstUp(lead);
+  if (looks.length) s += `, ${and(looks)}`;
+  if (features.length) s += `, with ${and(features)}`;
+  s += '.';
+  if (places.length) s += ` For ${and(places)}.`;
+  return s;
 }

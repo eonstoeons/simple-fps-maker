@@ -416,10 +416,7 @@ test('critic3 held-out 1: a cheating guest speaking protocol 3: forged weapons, 
     [ids.armorTele]: [29, 7],
   };
   const taken = (id: string) =>
-    page.evaluate(
-      ([x, y]) => window.sfm.play.state()!.pickups.find((p) => Math.floor(p.x) === x && Math.floor(p.y) === y)?.taken ?? null,
-      at[id],
-    );
+    page.evaluate(([x, y]) => window.sfm.play.state()!.pickups.find((p) => Math.floor(p.x) === x && Math.floor(p.y) === y)?.taken ?? null, at[id]);
   const onHost = async () => (await match(page)).fighters.find((f) => f.slot === me)!;
 
   // ---- 0. Honestly: the guest picks up the double-barrel (its own game walks there).
@@ -516,7 +513,12 @@ test('critic3 held-out 1: a cheating guest speaking protocol 3: forged weapons, 
   await raw(guest, [rocket({}), rocket({ w: 'nonsense' }), rocket({ w: 'pistol' }), rocket({ w: 'plasma' }), rocket({ w: 'grenade' })]);
   await page.waitForTimeout(1200);
   report.rocketsWithoutLauncher = (await flew(page)) - flew0;
-  expect.soft((await flew(page)) - flew0, '2a. rockets with no launcher, an unknown weapon, a pistol, a plasma rifle and grenade launcher it has not got (it has their ammunition)').toBe(0);
+  expect
+    .soft(
+      (await flew(page)) - flew0,
+      '2a. rockets with no launcher, an unknown weapon, a pistol, a plasma rifle and grenade launcher it has not got (it has their ammunition)',
+    )
+    .toBe(0);
   // The launcher, honestly.
   await guestTo(guest, 13.5, 6.5, 1500);
   await expect.poll(async () => (await st(guest)).owned, { timeout: 8000 }).toContain('rocket');
@@ -812,7 +814,22 @@ test('critic3 held-out 2: a cheating guest that forges only its height cannot go
 });
 
 /** Every weapon a pickup gives, in the order the guest walks over them (row y 6, x 6 onwards). */
-const ALL_WEAPONS = ['axe', 'magnum', 'shotgun', 'double', 'rifle', 'smg', 'minigun', 'rocket', 'grenade', 'sniper', 'plasma', 'longbow', 'crossbow', 'repeater'];
+const ALL_WEAPONS = [
+  'axe',
+  'magnum',
+  'shotgun',
+  'double',
+  'rifle',
+  'smg',
+  'minigun',
+  'rocket',
+  'grenade',
+  'sniper',
+  'plasma',
+  'longbow',
+  'crossbow',
+  'repeater',
+];
 const FLYING = new Set(['rocket', 'grenade', 'plasma', 'longbow', 'crossbow', 'repeater']);
 
 test('critic3 held-out 3: an honest co-op guest at 0, 50 and 150 ms each way (jitter, 5% loss) picks up every weapon, switches straight to each and fires, with damage and speed power-ups: refused damage and rubber-banding', async ({
@@ -929,9 +946,10 @@ test('critic3 held-out 3: an honest co-op guest at 0, 50 and 150 ms each way (ji
     console.log(`lag ${lag}: ${JSON.stringify(r)}`);
     expect.soft(r.hitscanRefusedPct as number, `lag ${lag}: % of honest hit damage refused`).toBeLessThan(3);
     expect.soft(rockets - flewN, `lag ${lag}: honest flying shots refused, of ${rockets}`).toBeLessThanOrEqual(Math.ceil(rockets * 0.03));
-    for (const [w, v] of Object.entries(per))
-      if (!FLYING.has(w)) expect.soft(v.sent, `lag ${lag}: the ${w} hit on the guest's screen`).toBeGreaterThan(0);
-    expect.soft((r.speedRun as { p95: number }).p95, `lag ${lag}: rubber-banding: 95% of the host's view within this many cells of the guest's path`).toBeLessThan(1);
+    for (const [w, v] of Object.entries(per)) if (!FLYING.has(w)) expect.soft(v.sent, `lag ${lag}: the ${w} hit on the guest's screen`).toBeGreaterThan(0);
+    expect
+      .soft((r.speedRun as { p95: number }).p95, `lag ${lag}: rubber-banding: 95% of the host's view within this many cells of the guest's path`)
+      .toBeLessThan(1);
   }
   report.lines = all;
   console.log(JSON.stringify(report));
@@ -1169,7 +1187,11 @@ test('critic3 held-out 5: co-op on a 150 ms line: the host on its pause menu, co
     }
     await page.waitForTimeout(2500);
     const s1 = await sentCounts(guest);
-    return { sent: (s1[`hitSum:${w}`] ?? 0) - (s0[`hitSum:${w}`] ?? 0), rockets: (s1[`rocket:${w}`] ?? 0) - (s0[`rocket:${w}`] ?? 0), done: hp0 - (await demonHp(page)) };
+    return {
+      sent: (s1[`hitSum:${w}`] ?? 0) - (s0[`hitSum:${w}`] ?? 0),
+      rockets: (s1[`rocket:${w}`] ?? 0) - (s0[`rocket:${w}`] ?? 0),
+      done: hp0 - (await demonHp(page)),
+    };
   };
 
   // 1. The host opens its pause menu (online games run on); the guest takes the double-barrel and the launcher, and fires both.
@@ -1201,7 +1223,13 @@ test('critic3 held-out 5: co-op on a 150 ms line: the host on its pause menu, co
   await guest.evaluate(() => ((window as unknown as { __track: unknown }).__track = null));
   const late = seen.filter(([t]) => t > seen[0][0] + 1500);
   const worst = Math.max(0, ...late.map(([, x, y]) => Math.hypot(x - back.x, y - back.y)));
-  report.respawn0 = { back: [+back.x.toFixed(1), +back.y.toFixed(1)], dead: back.dead, hostSamples: seen.length, worstOffAfter1500ms: +worst.toFixed(2), path: offPath(seen, track, 600) };
+  report.respawn0 = {
+    back: [+back.x.toFixed(1), +back.y.toFixed(1)],
+    dead: back.dead,
+    hostSamples: seen.length,
+    worstOffAfter1500ms: +worst.toFixed(2),
+    path: offPath(seen, track, 600),
+  };
   expect(back.dead, '2. the guest is back').toBe(false);
   expect.soft(worst, '2. the host draws the guest where it came back (1.5 s on), cells off').toBeLessThan(0.6);
   // At once: the armour beside the start, and a double-barrel shot.
@@ -1215,7 +1243,8 @@ test('critic3 held-out 5: co-op on a 150 ms line: the host on its pause menu, co
   const gb = await st(guest);
   const shotsBefore = gb.shots;
   report.backAmmo = { shells: gb.reserve.shells, weapon: gb.weapon, dead: gb.dead };
-  report.backDouble = await volley('double', 1);
+  // (Two bursts: the double-barrel it kept is empty, so it reloads first.)
+  report.backDouble = await volley('double', 2);
   const ga = await st(guest);
   report.backAfter = { shots: ga.shots - shotsBefore, weapon: ga.weapon, shells: ga.reserve.shells };
   const bd = report.backDouble as { sent: number; done: number };
@@ -1326,7 +1355,12 @@ test('critic3 held-out 6: horde on a 150 ms line (jitter, 5% loss): an honest gu
   const [lost1] = await Promise.all([tally(16.5), fight(15)]);
   const s1 = await sentCounts(guest);
   const arrived1 = (await hostTook()) - a0;
-  report.fight = { sent: (s1.hitSum ?? 0) - (s0.hitSum ?? 0), arrived: arrived1, enemiesLost: lost1, notCountedPct: Math.round((1000 * (arrived1 - lost1)) / Math.max(1, arrived1)) / 10 };
+  report.fight = {
+    sent: (s1.hitSum ?? 0) - (s0.hitSum ?? 0),
+    arrived: arrived1,
+    enemiesLost: lost1,
+    notCountedPct: Math.round((1000 * (arrived1 - lost1)) / Math.max(1, arrived1)) / 10,
+  };
 
   // 2. The guest dies; the host ends the wave; the guest is revived and fires at once.
   await guest.evaluate(() => window.sfm.play.damage(1000));
@@ -1693,7 +1727,9 @@ test('critic3 held-out 9: deathmatch on a map with four start markers in the fir
     starts.push(await own());
   }
   const inB = starts.filter(([x]) => x > 25);
-  console.log(`host started at ${hostStart.x.toFixed(1)}, ${hostStart.y.toFixed(1)}; the guest started and came back at ${JSON.stringify(starts)}; in the closed room: ${inB.length}`);
+  console.log(
+    `host started at ${hostStart.x.toFixed(1)}, ${hostStart.y.toFixed(1)}; the guest started and came back at ${JSON.stringify(starts)}; in the closed room: ${inB.length}`,
+  );
   expect.soft(inB, 'guest starts in the closed room B (it cannot leave: the lever is in A)').toEqual([]);
 
   // In room A, the host follows the guest's own moves. (The host opens the lever door first, so a guest in B is

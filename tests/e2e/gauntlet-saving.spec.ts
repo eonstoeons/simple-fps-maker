@@ -492,6 +492,119 @@ test.describe('the open project replaced by another version while an AI request 
   });
 });
 
+test('Recover while an AI request waits; the request fails: undo and redo never bring its room back, and Ctrl+S keeps the recovered room', async ({
+  page,
+  context,
+}) => {
+  await home(page);
+  const id = await page.evaluate(async () => {
+    await window.sfm.newProject('Recover while waiting', 'empty');
+    return window.sfm.getProject()!.id;
+  });
+  // Another tab draws a room and crashes before saving: its recovery copy is left.
+  const other = await secondTab(context, id);
+  await other.evaluate(() => window.sfm.createRoom(20, 2, 6, 6));
+  await expect.poll(() => copies(other, id), { timeout: 30_000 }).toBe(1);
+  await other.close();
+  await page.reload();
+  await expect(page.getByTestId('recover-dialog')).toBeVisible();
+  await waitingRequest(page); // a room at (2, 2), then it waits
+  await page.getByTestId('recover-accept').click();
+  await expect.poll(() => twoRooms(page)).toEqual({ ai: 'empty', other: 'wall' });
+  await finishRequest(page, false);
+  await page.waitForTimeout(300);
+  const seen = [await twoRooms(page)];
+  for (const key of ['Control+z', 'Control+y', 'Control+z', 'Control+y']) {
+    await page.keyboard.press(key);
+    seen.push(await twoRooms(page));
+  }
+  await page.keyboard.press('Control+s');
+  await expect.poll(() => page.evaluate(() => window.sfm.isDirty())).toBe(false);
+  const stored = await page.evaluate(async (id) => {
+    await window.sfm.newProject('Look', 'empty');
+    await window.sfm.openProject(id);
+    return { ai: window.sfm.getCell(2, 2)?.kind, other: window.sfm.getCell(20, 2)?.kind };
+  }, id);
+  const recovered = { ai: 'empty', other: 'wall' };
+  const before = { ai: 'empty', other: 'empty' };
+  expect({ seen, stored }).toEqual({ seen: [recovered, before, recovered, before, recovered], stored: recovered });
+});
+
+test('one tab: a save asked for while the new signing key is being written (slow disk) is not taken for another tab’s save', async ({ page }) => {
+  test.setTimeout(150_000);
+  await home(page);
+  const id = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('One tab', 'empty');
+    sfm.createRoom(4, 4, 12, 8, { roomHeight: 32 });
+    sfm.placePlayerStart(6, 7, 0);
+    sfm.placeThing(13, 7, 'exit');
+    await sfm.save();
+    sfm.createRoom(30, 2, 6, 6); // unsaved
+    return sfm.getProject()!.id;
+  });
+  await page.getByTestId('export-button').click();
+  await page.getByTestId('export-platform-android').click();
+  // A slow disk: the list of projects is busy until released.
+  await page.evaluate(
+    () =>
+      new Promise<void>((started) => {
+        const w = window as unknown as { busy: boolean };
+        w.busy = true;
+        const r = indexedDB.open('simple-fps-maker');
+        r.onsuccess = () => {
+          const store = r.result.transaction('meta', 'readwrite').objectStore('meta');
+          const spin = () => {
+            if (w.busy) store.count().onsuccess = spin;
+          };
+          spin();
+          started();
+        };
+      }),
+  );
+  await page.getByTestId('export-go').click();
+  const hasKey = () => page.evaluate(() => !!(window.sfm.getProject()!.settings as { export: { signingKey?: unknown } }).export.signingKey);
+  await expect.poll(hasKey, { timeout: 60_000 }).toBe(true);
+  await page.evaluate(() => {
+    (window as unknown as { saved: Promise<boolean> }).saved = window.sfm.save();
+  });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => ((window as unknown as { busy: boolean }).busy = false));
+  const saved = await page.evaluate(() => (window as unknown as { saved: Promise<boolean> }).saved);
+  await page.waitForTimeout(500);
+  const asked = await page.getByText('Saved somewhere else meanwhile').isVisible();
+  const stored = await page.evaluate(async (id) => {
+    await window.sfm.newProject('Look', 'empty');
+    await window.sfm.openProject(id);
+    return { room: window.sfm.getCell(30, 2)?.kind, key: !!(window.sfm.getProject()!.settings as { export: { signingKey?: unknown } }).export.signingKey };
+  }, id);
+  expect({ saved, asked, stored }).toEqual({ saved: true, asked: false, stored: { room: 'wall', key: true } });
+});
+
+test('a picture still being read when the owner starts a new drawing does not replace it, and the owner is told', async ({ page }) => {
+  await home(page);
+  await page.evaluate(async () => {
+    await window.sfm.newProject('Slow picture', 'empty');
+    // Reading a picture takes three seconds.
+    const was = window.createImageBitmap.bind(window);
+    window.createImageBitmap = ((...args: Parameters<typeof createImageBitmap>) =>
+      new Promise((res) => setTimeout(() => res(was(...args)), 3000))) as typeof createImageBitmap;
+  });
+  await openTab(page, 'library');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('lib-import').click();
+  await (await chooser).setFiles([{ name: 'Slow.png', mimeType: 'image/png', buffer: pngOf(16, 16) }]);
+  await page.getByTestId('lib-new-texture').click();
+  const canvas = page.getByTestId('pa-canvas');
+  await expect(canvas).toBeVisible();
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); // the owner draws
+  await expect(page.getByTestId('notice-dialog')).toContainText('"Slow" was not opened', { timeout: 15_000 });
+  await page.getByTestId('notice-dialog').getByRole('button', { name: 'OK' }).click();
+  await expect(page.getByTestId('notice-dialog')).toBeHidden();
+  await expect(canvas).toBeVisible(); // the drawing is still there
+});
+
 test('two tabs saving at the same moment: one is saved, the other is asked, and nothing is lost (20 times)', async ({ page, context }) => {
   test.setTimeout(300_000);
   await home(page);

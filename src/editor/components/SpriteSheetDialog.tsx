@@ -11,6 +11,8 @@ import { ctx2d } from '../art';
 import { store, useEditor } from '../store';
 import { Modal } from './Dialogs';
 import { Field, Stepper, Toggle } from './controls';
+import { CloseQuestion } from './CloseQuestion';
+import { useCloseGuard } from '../unsavedWork';
 
 const VIEW_W = 520;
 const VIEW_H = 380;
@@ -68,6 +70,11 @@ export function SpriteSheetDialog({
   const [active, setActive] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [saving, setSaving] = useState(false);
+  // The setup as the window opened: with anything changed, Esc, Cancel, a click outside and closing the tab ask first.
+  const setup = JSON.stringify({ name, frameW, frameH, anims });
+  const [firstSetup] = useState(setup);
+  const me = useEditor((s) => (s.dialog?.kind === 'sprite-sheet' ? s.dialog : s.dialogBehind?.kind === 'sprite-sheet' ? s.dialogBehind : null));
+  const guard = useCloseGuard(setup !== firstSetup, () => (me ? store.closeDialogIf(me) : store.closeDialog()));
   const gridRef = useRef<HTMLCanvasElement>(null);
   const previewRef = useRef<HTMLCanvasElement>(null);
 
@@ -211,17 +218,29 @@ export function SpriteSheetDialog({
     <Modal
       title={assetId ? `Sprite sheet: ${asset?.name ?? ''}` : 'New sprite sheet'}
       wide
-      onClose={() => store.closeDialog()}
+      onClose={guard.request}
       testId="sprite-sheet"
       footer={
-        <>
-          <button className="btn" onClick={() => store.closeDialog()}>
-            Cancel
-          </button>
-          <button className="btn btn-primary" data-testid="sheet-save" disabled={errors.length > 0 || saving} onClick={() => void save()}>
-            Save sprite sheet
-          </button>
-        </>
+        guard.asking ? (
+          <CloseQuestion
+            message={errors.length ? `This sprite sheet is not saved, and cannot be yet: ${errors[0]}` : 'This sprite sheet is not saved to the project.'}
+            keepLabel="Keep setting up"
+            testId="sheet"
+            canSave={!errors.length && !saving}
+            onKeep={guard.keep}
+            onDiscard={() => (me ? store.closeDialogIf(me) : store.closeDialog())}
+            onSave={() => void save()}
+          />
+        ) : (
+          <>
+            <button className="btn" onClick={guard.request} data-testid="sheet-cancel">
+              Cancel
+            </button>
+            <button className="btn btn-primary" data-testid="sheet-save" disabled={errors.length > 0 || saving} onClick={() => void save()}>
+              Save sprite sheet
+            </button>
+          </>
+        )
       }
     >
       <div className="sheet-layout">

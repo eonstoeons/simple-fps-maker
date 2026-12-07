@@ -48,7 +48,7 @@ import { StoryPanel } from './StoryPanel';
 import { CampaignsPanel } from './CampaignDialogs';
 import { ImportPartsButton } from './ImportPartsDialog';
 import { KindFilters, kindTest, RoomTextureActions, type KindFilter } from './SurfaceTools';
-import { textureBlurb } from '../textureFilters';
+import { textureSentence } from '../textureFilters';
 import { commands } from '../commands';
 
 interface TabInfo {
@@ -301,6 +301,21 @@ function TexturesPanel({ tab }: { tab: 'walls' | 'floors' | 'ceilings' }) {
   const recent = useRecent();
   const [kinds, setKinds] = useState<KindFilter>({ condition: '', structure: '' });
   const kindOk = category === 'wall' ? () => true : kindTest(category, kinds);
+  // The filter rows are one line each, scrolled sideways: the mouse wheel over one scrolls it.
+  const filtersRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = filtersRef.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      const row = (e.target as HTMLElement).closest<HTMLElement>('.lib-packs');
+      if (!row || row.scrollWidth <= row.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+      const before = row.scrollLeft;
+      row.scrollLeft += e.deltaY;
+      if (row.scrollLeft !== before) e.preventDefault();
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  }, []);
   const q = filter.q || kinds.condition || kinds.structure;
   const of = (c: string) => BUILTIN_TEXTURES.filter((t) => t.category === c);
   const lists: { title?: string; items: readonly TextureItem[]; slot: 'wall' | 'floor' | 'ceiling' | 'door' | 'step'; tool: ToolId }[] =
@@ -327,15 +342,17 @@ function TexturesPanel({ tab }: { tab: 'walls' | 'floors' | 'ceilings' }) {
   return (
     <>
       <p className="panel-note">{INTROS[tab]}</p>
-      <FilterBar
-        value={filter}
-        onChange={setFilter}
-        testId="tex"
-        label="textures"
-        packs={packsOf(BUILTIN_TEXTURES.filter((t) => t.category === tabCategory(tab)))}
-      />
-      {category !== 'wall' && <KindFilters category={category} items={of(category)} value={kinds} onChange={setKinds} />}
-      <RoomTextureActions part={category} />
+      <div className="tex-filters" ref={filtersRef}>
+        <FilterBar
+          value={filter}
+          onChange={setFilter}
+          testId="tex"
+          label="textures"
+          packs={packsOf(BUILTIN_TEXTURES.filter((t) => t.category === tabCategory(tab)))}
+        />
+        {category !== 'wall' && <KindFilters category={category} items={of(category)} value={kinds} onChange={setKinds} />}
+        <RoomTextureActions part={category} />
+      </div>
       {!q && !filter.show && !filter.pack && (
         <RecentRow
           ids={recent.filter((id) => BUILTIN_TEXTURES.some((t) => t.id === id && t.category === tabCategory(tab)) || own.some((t) => t.id === id))}
@@ -422,7 +439,8 @@ function TextureGrid({
       { label: 'Make an adjusted copy…', action: () => store.openDialog({ kind: 'adjust-texture', from: t.id }) },
     ];
   };
-  const blurb = (t: TextureItem) => (special(t.id) ? '' : textureBlurb(t));
+  // What a built-in texture looks like, in a sentence from its name and tags; the name alone when they add nothing.
+  const blurb = (t: TextureItem) => (special(t.id) ? '' : textureSentence(t));
   return (
     <>
       <div className="tex-grid" data-testid={`tex-grid-${slot}`}>
@@ -436,7 +454,7 @@ function TextureGrid({
             }}
             className={`tex-card${current === t.id ? ' on' : ''}${favs.has(t.id) ? ' fav' : ''}`}
             data-testid={slot === 'door' && !getTexture(t.id) ? `door-tex-${t.id}` : `tex-${t.id}`}
-            data-tip={`${t.name}${blurb(t) ? `: ${blurb(t)}` : ''}${dragUse ? '. Click to paint, or drag onto the map' : ''}`}
+            data-tip={`${blurb(t) || `${t.name}.`}${dragUse ? ' Click to paint, or drag onto the map.' : ''}`}
             aria-description={blurb(t) || undefined}
             data-tip-pic={special(t.id) ? undefined : `tex:${t.id}`}
             data-tip-side="right"
@@ -786,8 +804,7 @@ function CreaturesPanel() {
   const { test, close } = libraryMatcher(filter, favs, collections, pool);
   const classicList = pack ? [] : classic.filter((t) => test(THING_SEARCH.get(t.type)!));
   const creatures = CREATURE_LIST.filter((c) => (!pack || c.packs.includes(pack)) && test(CREATURE_SEARCH.get(c.id)!));
-  // A genre narrows the list like a search: each group shows all it has (up to SEARCH_SHOWS), as in Decorations.
-  const searching = !!(filter.q || filter.show || pack);
+  const searching = !!(filter.q || filter.show);
   const placing = (type: string) => tool === 'thing' && current === type;
   const card = (t: (typeof PLACEABLE)[number]) => (
     <button
@@ -842,7 +859,8 @@ function CreaturesPanel() {
           {CREATURE_GROUPS.map((g) => {
             const list = creatures.filter((c) => c.group === g.id);
             if (!list.length) return null;
-            const all = opened.has(g.id) || (searching && list.length <= SEARCH_SHOWS);
+            // A genre shows every creature in it (pictures load as their cards scroll into view: LibThumb).
+            const all = opened.has(g.id) || !!pack || (searching && list.length <= SEARCH_SHOWS);
             const shown = all ? list : list.slice(0, GROUP_PREVIEW);
             return (
               <section key={g.id} data-testid={`creature-group-${g.id}`}>

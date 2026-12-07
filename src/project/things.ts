@@ -510,7 +510,16 @@ export const PACK_AMMO_THINGS: readonly ThingInfo[] = [
   ...[...new Set(PACK_WEAPON_LIST.flatMap((p) => (p.ammo ? [WEAPON_AMMO[p.id as WeaponId]] : [])))].flatMap((a) => {
     if (!a) return [];
     const users = PACK_WEAPON_LIST.filter((p) => WEAPON_AMMO[p.id as WeaponId] === a).map((p) => p.name.toLowerCase());
-    return [{ type: `ammo_${a}` as ThingType, name: AMMO_NAMES[a], tab: 'objects' as const, sprite: `ammo_${a}`, ammo: a, hint: `${AMMO_NAMES[a]}, for the ${users.slice(0, 3).join(', ')}${users.length > 3 ? '…' : ''}.` }];
+    return [
+      {
+        type: `ammo_${a}` as ThingType,
+        name: AMMO_NAMES[a],
+        tab: 'objects' as const,
+        sprite: `ammo_${a}`,
+        ammo: a,
+        hint: `${AMMO_NAMES[a]}, for the ${users.slice(0, 3).join(', ')}${users.length > 3 ? '…' : ''}.`,
+      },
+    ];
   }),
 ].filter((t, i, all) => all.findIndex((x) => x.type === t.type) === i && !THINGS.some((x) => x.type === t.type));
 

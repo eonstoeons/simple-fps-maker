@@ -5975,6 +5975,30 @@ body.sfm-player {
 .lib-kinds {
   margin: -4px 0 8px;
 }
+/* In the texture tabs each filter row (theme, condition, kind) is one line that scrolls sideways, so the textures show without scrolling. */
+.tex-filters .lib-packs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  padding-bottom: 2px;
+}
+.tex-filters .lib-pack {
+  flex: none;
+  white-space: nowrap;
+}
+.tex-filters .lib-kind-label {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex: none;
+  padding-right: 4px;
+  background: var(--bg-1);
+}
+.tex-filters .lib-packs + .lib-packs,
+.tex-filters .lib-filter .lib-packs {
+  margin-top: 2px;
+}
 .lib-kinds .lib-packs {
   align-items: center;
   margin-top: 4px;

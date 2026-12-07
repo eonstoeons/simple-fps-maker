@@ -31,7 +31,7 @@ import {
   keptByCount,
   thinnedEnemies,
 } from '../project/rules';
-import { SPAN_ROOF, SPAN_SKY, bandAt, buildSpace, canStepSpans, columnIndex, spanAt, standHeight, type Space } from '../project/space';
+import { SPAN_ROOF, SPAN_SKY, bandAt, buildSpace, canStepSpans, columnIndex, reachableSpans, spanAt, standHeight, type Space } from '../project/space';
 import { WEAPON_IDS, angleDir, isEnemy, isItem, isMarker, isPower, isThingType, npcCreature, thingInfo, type WeaponId } from '../project/things';
 import { POWERS, floorHazard, powerInfo, powerOfThing } from '../project/powers';
 import { isScope, type AimStyle } from '../project/aiming';
@@ -80,7 +80,7 @@ import { MeshBuilder, UNIT, buildMapMesh } from './mesh';
 import { Effects, FX_LOOKS, SURFACE_IMPACTS, countKinds, impactKind, surfaceHit, type FxHost, type FxLight } from './effects';
 import { Weather, type WeatherHost } from './weather';
 import { FAR, Nav } from './nav';
-import { EYE_HEIGHT, JUMP_SPEED, Mover, PLAYER_RADIUS, type Blocker, type Body, type Moving, type PlayerState } from './player';
+import { EYE_HEIGHT, JUMP_HEIGHT, JUMP_SPEED, Mover, PLAYER_RADIUS, type Blocker, type Body, type Moving, type PlayerState } from './player';
 import {
   AIR_TIME,
   DROWN_DAMAGE,
@@ -219,6 +219,8 @@ const NET_TRAIL = 18;
 const NET_HOLD = 3;
 const NET_HELD_MAX = 40;
 const NET_ROCKETS_MAX = 12;
+/** Online: seconds a door counts as still as open as it was, for guests' moves (their states come late). */
+const NET_DOOR_LATE = 1;
 const DROP_LIFE = 60;
 const MAX_DROPS = 40;
 
@@ -448,6 +450,10 @@ interface NetTrust {
   shotOf: Map<WeaponId, { at: number; early: number }>;
   /** Where its latest state said it was. */
   said: { x: number; y: number };
+  /** Falling or on a jump: how fast it goes up (height steps a second; 0 on the ground). */
+  vz: number;
+  /** How many times more ammunition it may carry (a backpack the host saw it take). */
+  backpack: number;
 }
 
 interface Teleporter {
@@ -605,7 +611,7 @@ export interface PlayerCarry {
   /** Flags turned on by dialogues and events (they last for the whole game). */
   flags?: string[];
   /** Online co-op host: what each guest (by slot) had to shoot with at the end of the map, as the host counted it. */
-  guests?: Record<number, { owned: WeaponId[]; ammo: Record<AmmoType, number> }>;
+  guests?: Record<number, { owned: WeaponId[]; ammo: Record<AmmoType, number>; backpack?: number }>;
 }
 
 /** A quick save (F5): everything that changes while playing one map. Kept in memory; F9 goes back to it. */
@@ -843,8 +849,10 @@ export interface GameState {
   draw: number;
   /** Aiming down the sights: how far raised (0 to 1) and how many times closer the view is. */
   aim: { t: number; zoom: number };
-  /** Shots flying now: rockets, grenades, plasma, arrows and crossbow bolts. */
-  /** `weapon`: the weapon that fired it (when not the rocket launcher); `picture`: a thrown weapon's picture drawn for it. */
+  /**
+   * Shots flying now: rockets, grenades, plasma, arrows and crossbow bolts. `weapon`: the weapon that fired it
+   * (when not the rocket launcher); `picture`: a thrown weapon's picture drawn for it.
+   */
   shotsFlying: { kind: string; x: number; y: number; z: number; weapon?: WeaponId; picture?: string }[];
   /** The last arrow or bolt of the player's that hit the head ('head') or critically ('crit'). */
   lastShotNote: 'head' | 'crit' | null;
@@ -930,6 +938,8 @@ export class Game {
   readonly rules: DifficultyRules;
   readonly defs: Record<WeaponId, WeaponDef>;
   private mover: Mover;
+  /** Online, a guest: walks with no doors while one the host shut late is on it (see walkMover). */
+  private doorFreeMover: Mover | null = null;
   private nav: Nav;
   private brain: EnemyBrain;
   private doors: DoorState[] = [];
@@ -1243,6 +1253,11 @@ export class Game {
   private trail = new WeakMap<object, { x: number; y: number; z: number }[]>();
   private trailAt = 0;
   private guestNav: Nav | null = null;
+  private guestNavAt = -Infinity;
+  /** Host: guests' moves (see guestMover): doors as open as they were lately, and how open each was then (newest first). */
+  private guestMovers: { doors: Mover; free: Mover } | null = null;
+  private guestBlockers: Blocker[] = [];
+  private doorWas = new Map<DoorState, { at: number; open: number }[]>();
   private netClock = { game: 0, real: 0, now: 0 };
   /** Guest: the weapon of its latest shot (its hits name it). */
   private firedWith: WeaponId = 'pistol';
@@ -1886,7 +1901,11 @@ export class Game {
       ...(this.backpack > 1 ? { backpack: this.backpack } : {}),
       ...(this.flags.size ? { flags: [...this.flags] } : {}),
       ...(this.net?.role === 'host' && this.netTrust.size
-        ? { guests: Object.fromEntries([...this.netTrust].map(([f, t]) => [f.slot, { owned: [...t.owned], ammo: { ...t.ammo } }])) }
+        ? {
+            guests: Object.fromEntries(
+              [...this.netTrust].map(([f, t]) => [f.slot, { owned: [...t.owned], ammo: { ...t.ammo }, ...(t.backpack > 1 ? { backpack: t.backpack } : {}) }]),
+            ),
+          }
         : {}),
     };
   }
@@ -2301,7 +2320,7 @@ export class Game {
       else p.vz += (Math.max(-SWIM_RISE * 1.4, Math.min(SWIM_RISE * 1.4, target)) - p.vz) * Math.min(1, dt * 6);
       if (p.vz > LEAP_VZ) this.mover.move(p, dx, dy, dt, this.playerBody);
       else this.mover.swim(p, dx, dy, dt, wet.swimTop, this.playerBody);
-    } else this.mover.move(p, dx, dy, dt, this.playerBody, wet ? this.climbOut(wet, p.z) : 0);
+    } else this.walkMover(p).move(p, dx, dy, dt, this.playerBody, wet ? this.climbOut(wet, p.z) : 0);
     this.mover.settleEye(p, dt);
     if (this.dead) p.eyeZ = Math.max(p.z + 1.5, p.eyeZ - dt * 12);
     this.syncPlayerBody();
@@ -6783,7 +6802,7 @@ export class Game {
   /** Open floor to stand on: near `around` (closest first), or spread as far apart as possible. */
   private openSpots(n: number, around: { x: number; y: number } | null, floorIndex: number) {
     const floor = this.level.floors[floorIndex];
-    const cells: { x: number; y: number; z: number }[] = [];
+    let cells: { x: number; y: number; z: number }[] = [];
     for (let y = 0; y < floor.height; y++)
       for (let x = 0; x < floor.width; x++) {
         const c = floor.cells[y * floor.width + x];
@@ -6792,8 +6811,13 @@ export class Game {
         if (!Number.isFinite(z)) continue;
         cells.push({ x: x + 0.5, y: y + 0.5, z });
       }
-    const out: { x: number; y: number; z: number; floor: number; angle: number; team: number }[] = [];
     const used = this.starts.map((s) => ({ x: s.x, y: s.y }));
+    // Only where players can walk from the map's starts (not behind a locked door or one only a lever opens), unless
+    // there is too little room there (the map check warns of it).
+    const reach = this.walkableFromStarts();
+    const walkable = cells.filter((c) => reach[spanAt(this.space, Math.floor(c.x), Math.floor(c.y), c.z + 0.01)] === 1);
+    if (walkable.filter((c) => used.every((u) => Math.hypot(u.x - c.x, u.y - c.y) >= 0.9)).length >= n) cells = walkable;
+    const out: { x: number; y: number; z: number; floor: number; angle: number; team: number }[] = [];
     for (let i = 0; i < n && cells.length; i++) {
       let best = cells[0];
       let bestScore = around ? Infinity : -Infinity;
@@ -6816,6 +6840,23 @@ export class Game {
       out.push({ ...best, floor: floorIndex, angle: around ? 0 : Math.round(this.rand() * 3) * 90, team: -1 });
     }
     return out;
+  }
+
+  /** Spans players can walk to from the map's starts, opening doors by hand: not past a locked door or one a switch works. */
+  private walkableFromStarts(): Uint8Array {
+    const shut = new Uint8Array(this.space.spanCount);
+    for (const d of this.doors)
+      if (d.key || d.remote) {
+        const k = spanAt(this.space, d.x, d.y, d.bottom + 0.01);
+        if (k >= 0) shut[k] = 1;
+      }
+    const found = findPlayerStart(this.level);
+    const from = this.starts.map((s) => spanAt(this.space, Math.floor(s.x), Math.floor(s.y), s.z + 0.01));
+    if (found) {
+      const f = this.level.floors.indexOf(found.floor);
+      from.push(spanAt(this.space, Math.floor(found.thing.x), Math.floor(found.thing.y), standHeight(this.space, f, found.thing.x, found.thing.y) + 0.01));
+    }
+    return reachableSpans(this.space, from, shut);
   }
 
   /** Where a fighter comes in: its team's starts, away from its foes. */
@@ -7165,13 +7206,14 @@ export class Game {
    * What a guest starts this map with, as far as shooting goes: a fresh kit, or (the next map of a campaign) what the
    * host saw it carry at the end of the last one. Ammunition: all of a kind, spare and in its weapons.
    */
-  private guestKit(slot: number, fresh = false): { owned: WeaponId[]; ammo: Record<AmmoType, number> } {
+  private guestKit(slot: number, fresh = false): { owned: WeaponId[]; ammo: Record<AmmoType, number>; backpack: number } {
     const kit = this.freshKit();
     const ammo = {} as Record<AmmoType, number>;
     for (const a of AMMO_TYPES) ammo[a] = kit.reserve[a] + kit.owned.filter((w) => WEAPON_AMMO[w] === a).reduce((n, w) => n + kit.mags[w], 0);
     const c = fresh ? undefined : this.carry?.guests?.[slot];
-    if (!c) return { owned: kit.owned, ammo };
-    return { owned: this.keep && !this.keep.weapons ? kit.owned : c.owned, ammo: this.keep && !this.keep.ammo ? ammo : { ...ammo, ...c.ammo } };
+    if (!c) return { owned: kit.owned, ammo, backpack: 1 };
+    const keepAmmo = !this.keep || this.keep.ammo;
+    return { owned: this.keep && !this.keep.weapons ? kit.owned : c.owned, ammo: keepAmmo ? { ...ammo, ...c.ammo } : ammo, backpack: (keepAmmo && c.backpack) || 1 };
   }
 
   /** Host: what it believes of a guest, from where the host put it and what it starts with. */
@@ -7196,6 +7238,8 @@ export class Game {
         shot: { w: null, at: this.netNow(), early: NET_FIRE_SLACK },
         shotOf: new Map(),
         said: { x: f.p.x, y: f.p.y },
+        vz: 0,
+        backpack: kit.backpack,
       };
       this.netTrust.set(f, t);
     }
@@ -7215,10 +7259,22 @@ export class Game {
     return c.now;
   }
 
-  /** Near a place players start or come back at. */
-  private nearStart(x: number, y: number): boolean {
+  /** The place players start or come back at within 3 cells of (x, y), if any (the one nearest height z). */
+  private startNear(x: number, y: number, z: number): { x: number; y: number; z: number } | null {
     const found = findPlayerStart(this.level);
-    return [...this.starts, ...(found ? [found.thing] : [])].some((s) => Math.hypot(s.x - x, s.y - y) <= 3);
+    const main = found ? { x: found.thing.x, y: found.thing.y, z: standHeight(this.space, this.level.floors.indexOf(found.floor), found.thing.x, found.thing.y) } : null;
+    let best: { x: number; y: number; z: number } | null = null;
+    let bestD = Infinity;
+    for (const s of [...this.starts, ...(main ? [main] : [])]) {
+      const d = Math.hypot(s.x - x, s.y - y);
+      // (One over another: the one at its height.)
+      const score = d + Math.abs(s.z - z) / 8;
+      if (d <= 3 && score < bestD) {
+        bestD = score;
+        best = s;
+      }
+    }
+    return best;
   }
 
   /** Host: is this guest's power-up (one the host saw it take) still on? */
@@ -7228,8 +7284,9 @@ export class Game {
 
   /**
    * Host: a guest's state moves the host's idea of it no faster than a run (a speed power-up it took: faster), with a
-   * little room for late states, and round walls (never through them). It jumps only by a teleporter pad it stood on,
-   * or to a start when it comes back after a death the host counted (once its wait is over), or when first seen.
+   * little room for late states, walking as players walk (see walkTrust). It jumps only by a teleporter pad it stood
+   * on, or to a start when it comes back after a death the host counted (once its wait is over), or when first seen;
+   * its height is always the map's.
    */
   private moveTrust(f: Fighter, x: number, y: number, z: number, dead: boolean): void {
     const fresh = !this.netTrust.has(f);
@@ -7238,12 +7295,17 @@ export class Game {
     const fast = this.guestHas(t, 'speed') ? Math.max(1, this.settings.powerups.speed.amount) : 1;
     const speed = this.settings.player.runSpeed * fast * NET_SPEED_SLACK;
     const now = this.netNow();
-    t.room = Math.min(speed * NET_LAG + NET_STEP_SLACK, t.room + (now - t.at) * speed);
+    const dt = Math.min(1, Math.max(0, now - t.at));
+    t.room = Math.min(speed * NET_LAG + NET_STEP_SLACK, t.room + dt * speed);
     t.at = now;
-    const snap = () => {
-      t.x = x;
-      t.y = y;
-      t.z = z;
+    // To a place the map gives (a start, a pad's landing), on its floor; then on towards where it says, as far as `near`.
+    const jump = (at: { x: number; y: number; z: number }, near: number) => {
+      t.x = at.x;
+      t.y = at.y;
+      t.z = this.guestFloor(at.x, at.y, at.z);
+      t.vz = 0;
+      t.room = near;
+      this.walkTrust(t, x, y, z, 0);
       t.room = 0;
     };
     if (dead) {
@@ -7252,10 +7314,11 @@ export class Game {
       t.dead = true;
       return;
     }
+    const start = this.startNear(x, y, z);
     if (t.dead) {
       // Back only at a start, once its wait is over (or the host brought it back, in horde).
       const wait = this.match ? this.match.respawnDelay(f) : 0;
-      if (!this.nearStart(x, y) || (!t.revived && now - t.deadAt < wait - NET_LAG)) return;
+      if (!start || (!t.revived && now - t.deadAt < wait - NET_LAG)) return;
       t.dead = false;
       t.revived = false;
       t.powers.clear();
@@ -7263,49 +7326,143 @@ export class Game {
       if (!(this.mode === 'coop' && this.match?.settings.coop.keepWeapons)) {
         t.owned = new Set(kit.owned);
         t.ammo = kit.ammo;
+        t.backpack = 1;
       } else for (const a of AMMO_TYPES) t.ammo[a] = Math.max(t.ammo[a], kit.ammo[a]);
-      return snap();
+      return jump(start, 3);
     }
-    if (fresh && this.nearStart(x, y)) return snap();
+    if (fresh && start) return jump(start, 3);
     for (const p of this.teleporters) {
       const to = p.to ? this.dests.get(p.to) : undefined;
-      if (to && Math.hypot(p.x - t.x, p.y - t.y) <= 1.5 && Math.hypot(to.x - x, to.y - y) <= 1.5) return snap();
+      // Standing on the pad (on its floor, not over or under it), and now where it leads.
+      if (!to || Math.hypot(p.x - t.x, p.y - t.y) > 1.5 || Math.abs(p.z - t.z) > MAX_STEP_UP + 1 || Math.hypot(to.x - x, to.y - y) > 1.5) continue;
+      return jump({ x: to.x, y: to.y, z: standHeight(this.space, to.floor, to.x, to.y) }, 1.5);
     }
-    this.walkTrust(t, x, y, z);
+    this.walkTrust(t, x, y, z, dt);
   }
 
-  /** Host: move the host's idea of a guest towards where it says it is, as far as it may go now: straight when the way is clear, else cell by cell round what is in the way. */
-  private walkTrust(t: NetTrust, x: number, y: number, z: number): void {
-    const to = { x, y, z };
-    for (let i = 0; i < 16 && t.room > 1e-3; i++) {
-      if (Math.hypot(x - t.x, y - t.y) < 1e-3) break;
-      const clear = this.lineClear(t.x, t.y, t.z + 2, x, y, z + 2) && this.lineClear(t.x, t.y, t.z + EYE_HEIGHT, x, y, z + EYE_HEIGHT);
-      const step = clear ? to : this.trustStep(t, to);
-      if (!step) break;
-      const d = Math.hypot(step.x - t.x, step.y - t.y);
-      const k = d > t.room ? t.room / d : 1;
-      t.x += (step.x - t.x) * k;
-      t.y += (step.y - t.y) * k;
-      t.room -= d * k;
-      if (clear) break;
+  /**
+   * The mover for the player's walk: the usual one, or (online, a guest) one with no doors while a door is on it: its
+   * own screen let it in under the door, and the host's door came down on it late. It walks out.
+   */
+  private walkMover(p: Moving): Mover {
+    if (!this.isGuest || this.mover.probe(p.x, p.y, p.z)) return this.mover;
+    this.doorFreeMover ??= new Mover(this.space, () => [], () => this.bodies);
+    this.doorFreeMover.liftNow = this.liftNow;
+    return this.doorFreeMover.probe(p.x, p.y, p.z) ? this.doorFreeMover : this.mover;
+  }
+
+  /** Host: how far open a door was at most over the last NET_DOOR_LATE seconds (a guest's late states may have gone by it then). */
+  private doorOpenLately(d: DoorState): number {
+    let open = d.open;
+    for (const w of this.doorWas.get(d) ?? []) open = Math.max(open, w.open);
+    return open;
+  }
+
+  /**
+   * Host: movers for guests' moves, with walls, steps and lifts as players have them: doors as far open as they were
+   * lately (`doors`, see guestBlockers), or no doors (`free`: to get out from under a door that shut on it).
+   */
+  private guestMover(): { doors: Mover; free: Mover } {
+    this.guestMovers ??= { doors: new Mover(this.space, () => this.guestBlockers), free: new Mover(this.space, () => []) };
+    this.guestMovers.doors.liftNow = this.guestMovers.free.liftNow = this.liftNow;
+    return this.guestMovers;
+  }
+
+  /** Host: the floor under a guest at (x, y) with feet at about z (on a lift: where the lift is now). */
+  private guestFloor(x: number, y: number, z: number): number {
+    const k = spanAt(this.space, Math.floor(x), Math.floor(y), z + 0.01);
+    if (k < 0) return z;
+    const floor = this.liftNow[k] > this.space.bottom[k] ? this.liftNow[k] : this.space.bottom[k];
+    const pr = this.guestMover().free.probe(x, y, floor);
+    return pr ? Math.max(floor, pr.floor) : floor;
+  }
+
+  /**
+   * Host: move the host's idea of a guest towards where it says it is, as far as it may go now (`dt`: seconds since its
+   * last state), as a player walks: sliding along walls, through doors (one open a moment ago too: its states come
+   * late), up steps (and ledges a jump reaches, when jumping is on), falling off ledges, riding lifts; cell by cell round
+   * what is in the way. Its height is the map's: where it walked to (floating in water: up to where it says).
+   */
+  private walkTrust(t: NetTrust, x: number, y: number, z: number, dt: number): void {
+    const m = this.guestMover();
+    this.guestBlockers = this.doors.map((d) => ({ column: d.column, bottom: d.bottom + this.doorOpenLately(d) * (d.top - d.bottom), top: d.top }));
+    const floor = this.guestFloor(t.x, t.y, t.z);
+    const g: Moving = { x: t.x, y: t.y, z: Math.max(t.z, floor), vz: t.vz, onGround: t.z <= floor + 1e-3 && t.vz <= 0 };
+    const climb = this.allowJump ? JUMP_HEIGHT : 0;
+    // It says it is in the air near here: a jump (when jumping is on).
+    if (this.allowJump && g.onGround && z > g.z + 1 && Math.hypot(x - g.x, y - g.y) < 3) {
+      g.vz = JUMP_SPEED;
+      g.onGround = false;
     }
-    // Its height: where it says once there; on the way, the floor under it nearest that.
-    if (Math.hypot(x - t.x, y - t.y) < 0.01) t.z = z;
-    else {
-      const k = spanAt(this.space, Math.floor(t.x), Math.floor(t.y), z + 0.01);
-      if (k >= 0) t.z = this.space.bottom[k];
+    const plan = Math.max(0.05, Math.min(t.room, Math.hypot(x - g.x, y - g.y)));
+    let used = 0;
+    const mover = () => (m.doors.probe(g.x, g.y, g.z) ? m.doors : m.free);
+    // Towards (tx, ty), at most t.room, a tenth of a cell at a time (time passing as it goes); how far it got.
+    const go = (tx: number, ty: number): number => {
+      let gone = 0;
+      for (let i = 0; i < 80 && t.room > 1e-3; i++) {
+        const d = Math.hypot(tx - g.x, ty - g.y);
+        if (d < 1e-3) break;
+        const s = Math.min(0.1, d, t.room);
+        const x0 = g.x;
+        const y0 = g.y;
+        mover().move(g, ((tx - g.x) / d) * s, ((ty - g.y) / d) * s, (dt * s) / plan, null, climb);
+        used += s;
+        const moved = Math.hypot(g.x - x0, g.y - y0);
+        if (moved < 1e-4) break;
+        gone += moved;
+        t.room -= moved;
+      }
+      return gone;
+    };
+    for (let i = 0; i < 12 && t.room > 1e-3 && Math.hypot(x - g.x, y - g.y) > 1e-3; i++) {
+      const before = Math.hypot(x - g.x, y - g.y);
+      const was = { ...g };
+      const room = t.room;
+      const usedBefore = used;
+      go(x, y);
+      // Straight there (sliding a little along a wall on the way)...
+      if (before - Math.hypot(x - g.x, y - g.y) >= 0.9 * Math.min(before, room) - 0.02) continue;
+      // ...or else round what is in the way, one cell at a time (no way: it stays).
+      Object.assign(g, was);
+      t.room = room;
+      used = usedBefore;
+      const next = this.trustStep(g, x, y, z);
+      if (!next || go(next.x, next.y) < 1e-3) break;
+    }
+    // The rest of the time: it falls, or lands.
+    if (used < plan && dt > 0) mover().move(g, 0, 0, dt * (1 - used / plan));
+    t.x = g.x;
+    t.y = g.y;
+    t.z = g.z;
+    t.vz = g.onGround ? 0 : g.vz;
+    // In deep water it floats where it says (no higher than the top of the water).
+    if (Math.hypot(x - g.x, y - g.y) < 0.05 && z > g.z) {
+      const k = spanAt(this.space, Math.floor(g.x), Math.floor(g.y), g.z + 0.01);
+      const top = k >= 0 ? this.space.swimTop[k] : NaN;
+      if (!Number.isNaN(top)) {
+        t.z = Math.max(g.z, Math.min(z, top, this.space.top[k] - PLAYER_HEIGHT));
+        t.vz = 0;
+      }
     }
   }
 
-  /** Host: the next cell on the way from the host's idea of a guest to where it says it is (a way map grown from there, round walls and locked doors), or null: no way. */
-  private trustStep(t: NetTrust, to: { x: number; y: number; z: number }): { x: number; y: number } | null {
-    const src = spanAt(this.space, Math.floor(to.x), Math.floor(to.y), to.z + 0.01);
-    const from = spanAt(this.space, Math.floor(t.x), Math.floor(t.y), t.z + 0.01);
+  /** Host: the next cell on a walker's way from `g` to where a guest says it is (a way map grown from there, round walls and doors shut a while), or null: no way. */
+  private trustStep(g: { x: number; y: number; z: number }, x: number, y: number, z: number): { x: number; y: number } | null {
+    const from = spanAt(this.space, Math.floor(g.x), Math.floor(g.y), g.z + 0.01);
+    let src = spanAt(this.space, Math.floor(x), Math.floor(y), z + 0.01);
+    if (src < 0) src = spanAt(this.space, Math.floor(x), Math.floor(y), g.z + 0.01);
     if (src < 0 || from < 0) return null;
-    const nav = (this.guestNav ??= new Nav(this.space, true));
-    if (nav.source !== src) nav.build(src, this.doorBlocked, 40);
+    const nav = (this.guestNav ??= new Nav(this.space));
+    // Grown again for another place, or when doors may have moved since.
+    const now = this.netNow();
+    if (nav.source !== src || now - this.guestNavAt > 0.25) {
+      const lately = (c: number) => (this.doorsByColumn.get(c) ?? []).some((d) => this.doorOpenLately(d) > 0.5);
+      nav.build(src, (c, k) => this.doorBlocked(c, k) && !lately(c), 60);
+      this.guestNavAt = now;
+    }
     if (nav.dist[from] === FAR) return null;
-    return nav.next(from, t);
+    return nav.next(from, g);
   }
 
   /** Host: how hard each hit of this weapon may be for this guest (with the power-ups the host saw it take). */
@@ -7408,6 +7565,14 @@ export class Game {
     };
     for (const f of this.fighters) if (!f.left) f === this.me ? add(f, this.player.x, this.player.y, this.player.z) : add(f, f.p.x, f.p.y, f.p.z);
     for (const e of this.enemies) if (e.mode !== 'dead') add(e, e.x, e.y, e.z);
+    // How open each door was lately (for guests' moves).
+    const now = this.netNow();
+    for (const d of this.doors) {
+      const l = this.doorWas.get(d) ?? [];
+      l.unshift({ at: now, open: d.open });
+      while (l.length > 1 && now - l[l.length - 1].at > NET_DOOR_LATE) l.pop();
+      this.doorWas.set(d, l);
+    }
   }
 
   /** Host: what a guest's pickup gives it, as far as shooting and running go (weapons, ammunition, power-ups): never less than it really gets. */
@@ -7418,11 +7583,21 @@ export class Game {
     if (info.weapon) {
       const w = info.weapon;
       const a = WEAPON_AMMO[w];
-      if (a) t.ammo[a] += (t.owned.has(w) ? 0 : this.defs[w].magazine) + Math.ceil(WEAPON_PICKUP_AMMO[w] * scale);
+      if (a) t.ammo[a] += (t.owned.has(w) ? 0 : this.defs[w].magazine) + Math.ceil((WEAPON_PICKUP_AMMO[w] ?? 0) * scale);
       t.owned.add(w);
     } else if (info.ammo) t.ammo[info.ammo] += pk.amount ?? Math.ceil(AMMO_PICKUP[info.ammo] * scale);
     const pw = powerOfThing(pk.type)?.id;
-    if (pk.type === 'ammo_all' || pw === 'backpack') for (const a of AMMO_TYPES) t.ammo[a] = Math.max(t.ammo[a], AMMO_MAX[a] * 3);
+    if (pw === 'backpack') {
+      // It may carry more, and gets a box of each kind.
+      t.backpack = Math.max(t.backpack, this.settings.powerups.backpack.amount);
+      for (const a of AMMO_TYPES) t.ammo[a] += Math.ceil(AMMO_PICKUP[a] * scale);
+    }
+    if (pk.type === 'ammo_all')
+      // Each kind as much as it may carry, and every weapon it has loaded.
+      for (const a of AMMO_TYPES) {
+        const mags = [...t.owned].filter((w) => WEAPON_AMMO[w] === a).reduce((n, w) => n + this.defs[w].magazine, 0);
+        t.ammo[a] = Math.max(t.ammo[a], Math.round(AMMO_MAX[a] * t.backpack) + mags);
+      }
     if (pw === 'damage' || pw === 'berserk' || pw === 'speed') {
       const secs = this.settings.powerups[pw].seconds;
       t.powers.set(pw, this.time + (secs > 0 ? secs + 2 : Infinity));
@@ -7863,7 +8038,7 @@ export class Game {
     if (!this.guest) {
       // At the host: from a guest's own fighter, still in the game, doing things where it is (not across the map).
       if (!f || f.kind !== 'remote' || f.left) return;
-      if (ev.k === 'use' && !this.guestNear(f, ev, heldAt, ev.x, ev.y, NET_REACH - 1, ev.z + EYE_HEIGHT)) return;
+      if (ev.k === 'use' && !this.guestNear(f, ev, heldAt, ev.x, ev.y, NET_REACH - 1, (this.netTrust.get(f)?.z ?? ev.z) + EYE_HEIGHT)) return;
     }
     switch (ev.k) {
       // ---- at the host, from a guest
@@ -7914,7 +8089,8 @@ export class Game {
         return;
       case 'use':
         if (!f) return;
-        this.tryUse({ ...f.p, x: ev.x, y: ev.y, z: ev.z, yaw: ev.yaw }, (text) => this.net?.event({ k: 'msg', text }, from), false);
+        // At the height the host believes it is (not the one it says).
+        this.tryUse({ ...f.p, x: ev.x, y: ev.y, z: this.netTrust.get(f)?.z ?? f.p.z, yaw: ev.yaw }, (text) => this.net?.event({ k: 'msg', text }, from), false);
         return;
       case 'take': {
         const pk = this.pickups.find((x) => x.id === ev.id);

@@ -2,11 +2,21 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CLASSIC_WEAPON_IDS, LEFT_OUT_WEAPONS, PACK_AMMO, PACK_WEAPON_LIST, WEAPON_PACK_PROBLEMS, findPackWeapons, getPackWeapon, parseWeaponPack } from './weaponPacks';
+import {
+  CLASSIC_WEAPON_IDS,
+  LEFT_OUT_WEAPONS,
+  PACK_AMMO,
+  PACK_WEAPON_LIST,
+  WEAPON_PACK_PROBLEMS,
+  findPackWeapons,
+  getPackWeapon,
+  parseWeaponPack,
+} from './weaponPacks';
 
 const DIR = join(__dirname, 'builtin', 'weapons', 'packs');
 const packFiles = readdirSync(DIR).filter((f) => f.endsWith('.json'));
-const read = (f: string) => JSON.parse(readFileSync(join(DIR, f), 'utf8')) as { pack?: string; weapons?: Record<string, Record<string, unknown>>; ammo?: Record<string, unknown> };
+const read = (f: string) =>
+  JSON.parse(readFileSync(join(DIR, f), 'utf8')) as { pack?: string; weapons?: Record<string, Record<string, unknown>>; ammo?: Record<string, unknown> };
 
 /** A weapon that passes every check, to change one thing at a time. */
 function goodWeapon(): Record<string, unknown> {
@@ -35,6 +45,8 @@ describe('the weapon packs', () => {
     expect(PACK_WEAPON_LIST.length).toBe(inFiles);
     expect(PACK_WEAPON_LIST.length).toBeGreaterThan(150);
     expect(PACK_AMMO.size).toBe(packFiles.reduce((n, f) => n + Object.keys(read(f).ammo ?? {}).length, 0));
+    // The block and inspect pictures are not loaded (the game has no block or inspect).
+    expect(PACK_WEAPON_LIST.flatMap((w) => Object.keys(w.frames)).filter((f) => /^(block|inspect)/.test(f))).toEqual([]);
   });
 
   it('every picture a pack names is in its folder; every base is one of the game’s own weapons', () => {
@@ -44,10 +56,13 @@ describe('the weapon packs', () => {
       for (const [id, w] of Object.entries(j.weapons ?? {})) {
         expect(CLASSIC_WEAPON_IDS, `${f} ${id} base`).toContain(w.base);
         expect(CLASSIC_WEAPON_IDS, `${f} ${id} id`).not.toContain(id);
-        for (const [name, fr] of Object.entries(w.frames as Record<string, { file: string }>)) expect(existsSync(join(folder, fr.file)), `${f} ${id} ${name}`).toBe(true);
+        for (const [name, fr] of Object.entries(w.frames as Record<string, { file: string }>))
+          expect(existsSync(join(folder, fr.file)), `${f} ${id} ${name}`).toBe(true);
         expect(existsSync(join(folder, `${w.pickup as string}.png`)), `${f} ${id} pickup`).toBe(true);
         const pr = w.projectile as { flying: string | string[]; rest?: string; stuck?: string } | undefined;
-        if (pr) for (const file of [pr.flying, pr.rest, pr.stuck].flat().filter(Boolean) as string[]) expect(existsSync(join(folder, file)), `${f} ${id} ${file}`).toBe(true);
+        if (pr)
+          for (const file of [pr.flying, pr.rest, pr.stuck].flat().filter(Boolean) as string[])
+            expect(existsSync(join(folder, file)), `${f} ${id} ${file}`).toBe(true);
       }
       for (const [id, a] of Object.entries(j.ammo ?? {})) expect(existsSync(join(folder, (a as { file: string }).file)), `${f} ${id}`).toBe(true);
     }
@@ -84,7 +99,10 @@ describe('the weapon packs', () => {
     const badBase = pack({ ...goodWeapon(), base: 'laser' });
     expect(badBase.weapons).toEqual([]);
     expect(badBase.leftOut[0].message).toMatch(/base "laser" is not one of the game’s own weapons/);
-    const missing = pack({ ...goodWeapon(), frames: { ...(goodWeapon().frames as object), fire2: { file: 'gone.png', x: 0, y: 0, w: 1, h: 1, muzzle: [0, 0] } } });
+    const missing = pack({
+      ...goodWeapon(),
+      frames: { ...(goodWeapon().frames as object), fire2: { file: 'gone.png', x: 0, y: 0, w: 1, h: 1, muzzle: [0, 0] } },
+    });
     expect(missing.leftOut[0].message).toMatch(/"fire2" \(gone\.png\) is not in the pack’s folder/);
     expect(pack({ ...goodWeapon(), anim: [['fire9', 0.1]] }).leftOut[0].message).toMatch(/shows "fire9"/);
     expect(pack({ ...goodWeapon(), stats: { damage: 1 } }).leftOut[0].message).toMatch(/no shotsPerSecond, magazine, reload, range/);

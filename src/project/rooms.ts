@@ -6,8 +6,8 @@
  * round a cell (stairs, water, holes, rugs, raised and sunken centres are all inside it), bounded by
  * walls, doors, windows and narrow openings. A corridor or a gap one or two cells wide between two
  * rooms is not part of either: it is an area of its own (a passage). An opening three or more cells
- * wide joins the two sides into one room. Small leftovers that lead nowhere (a niche, the cell
- * between a pillar and the wall) belong to the room round them. A space with no part three cells
+ * wide joins the two sides into one room. Small leftovers that lead nowhere and lie within two cells
+ * of the room (a niche, the corner behind a pillar) belong to it. A space with no part three cells
  * across (a passage, a small room) is one area, as far as it goes.
  *
  * The meaning is settled here (surfaces.ts re-exports it; ops.ts too, for the editor's older
@@ -51,10 +51,10 @@ function areaLabels(floor: Floor): Int32Array {
       visit?.(i);
       const x = i % W;
       const y = (i - x) / W;
-      if (x > 0 && label[i - 1] === -1 && ok(i - 1)) (label[i - 1] = id), stack.push(i - 1);
-      if (x < W - 1 && label[i + 1] === -1 && ok(i + 1)) (label[i + 1] = id), stack.push(i + 1);
-      if (y > 0 && label[i - W] === -1 && ok(i - W)) (label[i - W] = id), stack.push(i - W);
-      if (y < H - 1 && label[i + W] === -1 && ok(i + W)) (label[i + W] = id), stack.push(i + W);
+      if (x > 0 && label[i - 1] === -1 && ok(i - 1)) ((label[i - 1] = id), stack.push(i - 1));
+      if (x < W - 1 && label[i + 1] === -1 && ok(i + 1)) ((label[i + 1] = id), stack.push(i + 1));
+      if (y > 0 && label[i - W] === -1 && ok(i - W)) ((label[i - W] = id), stack.push(i - W));
+      if (y < H - 1 && label[i + W] === -1 && ok(i + W)) ((label[i + W] = id), stack.push(i + W));
     }
   };
   // 1. Each joined core is a room.
@@ -81,7 +81,12 @@ function areaLabels(floor: Floor): Int32Array {
     if (!open[i] || label[i] !== -1) continue;
     const id = next++;
     const part: number[] = [];
-    flood(i, (j) => open[j] === 1 && label[j] === -1, id, (j) => part.push(j));
+    flood(
+      i,
+      (j) => open[j] === 1 && label[j] === -1,
+      id,
+      (j) => part.push(j),
+    );
     const touched = new Set<number>();
     let leads = false;
     let fringe = true;
@@ -101,10 +106,10 @@ function areaLabels(floor: Floor): Int32Array {
         if (doorish(k)) leads = true;
         else if (open[k] && label[k] !== id) touched.add(label[k]);
       }
-      // Every cell of a leftover touches the room (all eight sides count).
+      // Every cell of a leftover is at most two cells from the room (a corner behind a pillar, a niche).
       let near = false;
-      for (let dy = -1; dy <= 1 && !near; dy++)
-        for (let dx = -1; dx <= 1 && !near; dx++) {
+      for (let dy = -2; dy <= 2 && !near; dy++)
+        for (let dx = -2; dx <= 2 && !near; dx++) {
           const nx = x + dx;
           const ny = y + dy;
           if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;

@@ -1688,3 +1688,114 @@ test('every creature genre shows all its creatures at once, quickly; the last ca
   await expect(section.locator('.thing-card')).toHaveCount(n);
   expect(errors).toEqual([]);
 });
+
+// ---------------------------------------------------------------- the weapon library in the editor
+
+test('a library weapon: found by search, placed, picked up in a playtest, started with, its damage changed, kept after saving and reloading', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const errors = collectErrors(page);
+  await start(page);
+  const all = await page.evaluate(() => window.sfm.weapons().length);
+  const w = await page.evaluate(() => {
+    const list = window.sfm.weapons({ kind: 'firearm' });
+    const x = list.find((p) => p.group === 'Pistols') ?? list[0];
+    return { id: x.id, type: x.type, name: x.name, group: x.group, damage: x.numbers.damage };
+  });
+  // The Weapons tab: the game's own weapons, then the whole weapon library.
+  await openTab(page, 'weapons');
+  await expect(page.getByTestId('weapon-library-grid').locator('.thing-card')).toHaveCount(all);
+  await expect(page.getByTestId('thing-weapon_pistol')).toBeVisible();
+  // Search by name: the card is there, with its picture.
+  await page.getByTestId('things-weapons-search').fill(w.name.toLowerCase());
+  const card = page.getByTestId(`thing-${w.type}`);
+  await expect(card).toBeVisible();
+  await expect.poll(() => card.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  // Kind and group narrow the library; a kind it is not hides it.
+  await page.getByTestId('weapon-kind-melee').click();
+  await expect(card).toHaveCount(0);
+  await page.getByTestId('weapon-kind-melee').click();
+  await page.getByTestId('things-weapons-search').fill('');
+  await page.getByTestId('weapon-group').selectOption(w.group);
+  await expect(card).toBeVisible();
+  const inGroup = await page.evaluate((g) => window.sfm.weapons({ group: g }).length, w.group);
+  await expect(page.getByTestId('weapon-library-grid').locator('.thing-card')).toHaveCount(inGroup);
+  await expect(page.getByTestId('thing-weapon_pistol'), 'a library group shows only library weapons').toHaveCount(0);
+  await page.getByTestId('weapon-group').selectOption('');
+  // Place its pickup two cells from the player start.
+  const spot = await page.evaluate(() => {
+    const ps = window.sfm.getLevel()!.floors[0].things.find((t) => t.type === 'player_start')!;
+    const [sx, sy] = [Math.floor(ps.x), Math.floor(ps.y)];
+    for (const [dx, dy] of [
+      [2, 0],
+      [0, 2],
+      [-2, 0],
+      [0, -2],
+    ])
+      if (window.sfm.getCell(sx + dx, sy + dy)?.kind === 'floor') return { x: sx + dx, y: sy + dy };
+    return null;
+  });
+  expect(spot).not.toBeNull();
+  await card.click();
+  await clickCell(page, spot!.x, spot!.y);
+  await expect.poll(() => page.evaluate((t) => window.sfm.getLevel()!.floors[0].things.filter((x) => x.type === t).length, w.type)).toBe(1);
+  // Playtest: not held at the start; walking onto the pickup gives it.
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect(page.getByTestId('play-view')).toBeVisible();
+  expect(await page.evaluate(() => window.sfm.play.state()!.owned as string[])).not.toContain(w.id);
+  await page.evaluate((s) => {
+    window.sfm.play.teleport(s.x + 0.5, s.y + 0.5);
+    window.sfm.play.simulate({}, 0.3);
+  }, spot!);
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()!.owned as string[])).toContain(w.id);
+  await page.evaluate(() => window.sfm.play.stop());
+  await expect(page.getByTestId('play-view')).toBeHidden();
+  // Game settings → Weapons: search every weapon, tick Start with, change the damage.
+  await page.getByTestId('sidebar').getByRole('button', { name: 'Game settings' }).click();
+  await expect(page.getByTestId('gs-weapons')).toBeVisible();
+  await expect(page.getByTestId(`gs-weapon-${w.id}`), "the game's own weapons are shown first").toHaveCount(0);
+  await page.getByTestId('gs-weapons-search').fill(w.name);
+  const row = page.getByTestId(`gs-weapon-${w.id}`);
+  await expect(row).toBeVisible();
+  await expect(page.getByTestId(`gs-weapon-${w.id}-damage`)).toHaveValue(String(w.damage));
+  await page.getByTestId(`gs-weapon-${w.id}-start`).check();
+  await page.getByTestId(`gs-weapon-${w.id}-damage`).fill('77');
+  await page.getByTestId(`gs-weapon-${w.id}-damage`).press('Enter');
+  await expect(page.getByTestId('gs-start-weapons')).toContainText(w.name);
+  const mine = () =>
+    page.evaluate((id) => (window.sfm.gameSettings().weapons as Record<string, { damage: number; start: boolean } | undefined>)[id] ?? null, w.id);
+  expect(await mine()).toMatchObject({ damage: 77, start: true });
+  // "Library weapons in use" lists it without a search.
+  await page.getByTestId('gs-weapons-search').fill('');
+  await page.getByTestId('gs-weapons-show').selectOption('used');
+  await expect(row).toBeVisible();
+  // Back to its own numbers: nothing is stored for it.
+  await page.getByTestId(`gs-weapon-${w.id}-damage`).fill(String(w.damage));
+  await page.getByTestId(`gs-weapon-${w.id}-damage`).press('Enter');
+  await page.getByTestId(`gs-weapon-${w.id}-start`).uncheck();
+  await expect.poll(mine).toBeNull();
+  await page.getByTestId(`gs-weapon-${w.id}-start`).check();
+  await page.getByTestId(`gs-weapon-${w.id}-damage`).fill('77');
+  await page.getByTestId(`gs-weapon-${w.id}-damage`).press('Enter');
+  await expect.poll(mine).toMatchObject({ damage: 77, start: true });
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('gs-weapons')).toHaveCount(0);
+  // Playtest: held from the start.
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()!.owned as string[])).toContain(w.id);
+  await page.evaluate(() => window.sfm.play.stop());
+  // Save, reload: the pickup and the numbers are kept.
+  await page.keyboard.press('Control+s');
+  await expect.poll(() => page.evaluate(() => window.sfm.isDirty())).toBe(false);
+  await page.reload();
+  await expect(page.getByTestId('editor')).toBeVisible();
+  expect(await mine()).toMatchObject({ damage: 77, start: true });
+  expect(await page.evaluate((t) => window.sfm.getLevel()!.floors[0].things.filter((x) => x.type === t).length, w.type)).toBe(1);
+  await openTab(page, 'weapons');
+  await page.getByTestId('sidebar').getByRole('button', { name: 'Game settings' }).click();
+  await page.getByTestId('gs-weapons-show').selectOption('used');
+  await expect(page.getByTestId(`gs-weapon-${w.id}-damage`)).toHaveValue('77');
+  await expect(page.getByTestId(`gs-weapon-${w.id}-start`)).toBeChecked();
+  expect(errors).toEqual([]);
+});

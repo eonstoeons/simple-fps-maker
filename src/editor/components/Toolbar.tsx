@@ -1,4 +1,5 @@
-import { FilePlus, FolderOpen, Package, Play, Redo2, Save, Search, Settings, Undo2, FileArchive } from 'lucide-react';
+import { FilePlus, FolderOpen, Package, Play, Redo2, Save, Search, Settings, Undo2, FileArchive, SquarePlay } from 'lucide-react';
+import { playTargetFor } from '../../project/campaign';
 import { store, useEditor } from '../store';
 import { LogoMark } from './icons';
 
@@ -17,7 +18,10 @@ export function Toolbar() {
   const autosavedAt = useEditor((s) => s.autosavedAt);
   const past = useEditor((s) => s.past);
   const future = useEditor((s) => s.future);
+  const levelId = useEditor((s) => s.levelId);
   const dirty = !!project && project !== saved;
+  /** The map is in an episode: Play goes on through it (and its campaign), so playing just this map is offered too. */
+  const inGame = !!project && !!levelId && playTargetFor(project, levelId).kind !== 'maps';
   const status = savedLabel(dirty, saving, autosavedAt);
   const undoLabel = past.length ? `Undo ${past[past.length - 1].label}` : 'Nothing to undo';
   const redoLabel = future.length ? `Redo ${future[0].label}` : 'Nothing to redo';
@@ -75,7 +79,11 @@ export function Toolbar() {
       <div className="tb-group tb-play-group">
         <button
           className="tb-btn play"
-          data-tip="Play this map in the game. Esc pauses; the pause menu goes back to the editor."
+          data-tip={
+            inGame
+              ? 'Play this map in the game; at its exit the game goes on as players get it (the next map, or the episode ending and the next episode). Esc pauses; the pause menu goes back to the editor.'
+              : 'Play this map in the game. Esc pauses; the pause menu goes back to the editor.'
+          }
           data-key="F5"
           data-testid="play-button"
           onClick={() => store.startPlay()}
@@ -83,6 +91,17 @@ export function Toolbar() {
           <Play size={17} />
           <span>Play</span>
         </button>
+        {inGame && levelId && (
+          <button
+            className="tb-btn icon"
+            data-tip="Play this map only (the game ends at its exit)"
+            data-key="Shift+F5"
+            data-testid="play-map-only"
+            onClick={() => store.startPlay({ kind: 'map', id: levelId })}
+          >
+            <SquarePlay size={17} />
+          </button>
+        )}
         <button
           className="tb-btn"
           data-tip="Make your finished game: a web page, or a program for Windows, Mac, Linux or Android."

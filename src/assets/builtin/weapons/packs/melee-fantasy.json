@@ -1,0 +1,3941 @@
+{
+ "pack": "melee-fantasy",
+ "weapons": {
+  "magic_dagger": {
+   "name": "Magic dagger",
+   "base": "knife",
+   "profile": "knife",
+   "group": "Fantasy and mythical weapons",
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "dagger",
+    "magic",
+    "runes",
+    "violet",
+    "gem"
+   ],
+   "stats": {
+    "damage": 26,
+    "heavyDamage": 52,
+    "speed": 2.6,
+    "reach": 1.2,
+    "shotsPerSecond": 2.6,
+    "range": 1.2,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "magic_dagger_idle.png",
+     "x": 382,
+     "y": 151,
+     "w": 258,
+     "h": 249,
+     "muzzle": [
+      382,
+      151
+     ]
+    },
+    "light1": {
+     "file": "magic_dagger_light1.png",
+     "x": 473,
+     "y": 35,
+     "w": 167,
+     "h": 365,
+     "muzzle": [
+      527,
+      36
+     ]
+    },
+    "light2": {
+     "file": "magic_dagger_light2.png",
+     "x": 304,
+     "y": 205,
+     "w": 264,
+     "h": 195,
+     "muzzle": [
+      323,
+      205
+     ]
+    },
+    "light3": {
+     "file": "magic_dagger_light3.png",
+     "x": 353,
+     "y": 182,
+     "w": 259,
+     "h": 218,
+     "muzzle": [
+      353,
+      182
+     ]
+    },
+    "heavy1": {
+     "file": "magic_dagger_heavy1.png",
+     "x": 530,
+     "y": 105,
+     "w": 110,
+     "h": 295,
+     "muzzle": [
+      681,
+      -19
+     ]
+    },
+    "heavy2": {
+     "file": "magic_dagger_heavy2.png",
+     "x": 539,
+     "y": 98,
+     "w": 101,
+     "h": 216,
+     "muzzle": [
+      913,
+      -138
+     ]
+    },
+    "heavy3": {
+     "file": "magic_dagger_heavy3.png",
+     "x": 209,
+     "y": 185,
+     "w": 405,
+     "h": 215,
+     "muzzle": [
+      209,
+      293
+     ]
+    },
+    "heavy4": {
+     "file": "magic_dagger_heavy4.png",
+     "x": 202,
+     "y": 275,
+     "w": 227,
+     "h": 125,
+     "muzzle": [
+      99,
+      467
+     ]
+    },
+    "recover": {
+     "file": "magic_dagger_recover.png",
+     "x": 351,
+     "y": 194,
+     "w": 288,
+     "h": 206,
+     "muzzle": [
+      351,
+      194
+     ]
+    },
+    "block": {
+     "file": "magic_dagger_block.png",
+     "x": 373,
+     "y": 0,
+     "w": 267,
+     "h": 400,
+     "muzzle": [
+      393,
+      -8
+     ]
+    },
+    "inspect1": {
+     "file": "magic_dagger_inspect1.png",
+     "x": 300,
+     "y": 40,
+     "w": 211,
+     "h": 360,
+     "muzzle": [
+      340,
+      41
+     ]
+    },
+    "inspect2": {
+     "file": "magic_dagger_inspect2.png",
+     "x": 364,
+     "y": 51,
+     "w": 209,
+     "h": 349,
+     "muzzle": [
+      503,
+      51
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.05
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.08
+     ],
+     [
+      "recover",
+      0.07
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.14
+     ],
+     [
+      "heavy2",
+      0.1
+     ],
+     [
+      "heavy3",
+      0.06
+     ],
+     [
+      "heavy4",
+      0.1
+     ],
+     [
+      "recover",
+      0.1
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.05
+    ],
+    [
+     "light2",
+     0.06
+    ],
+    [
+     "light3",
+     0.08
+    ],
+    [
+     "recover",
+     0.07
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "magic_dagger",
+   "sound": {
+    "preset": "energy-blade",
+    "pitch": 1.2
+   },
+   "notes": ""
+  },
+  "wizard_staff": {
+   "name": "Wizard's staff",
+   "base": "axe",
+   "profile": "polearm",
+   "group": "Fantasy and mythical weapons",
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "staff",
+    "magic",
+    "stone",
+    "blue"
+   ],
+   "stats": {
+    "damage": 32,
+    "heavyDamage": 70,
+    "speed": 1.35,
+    "reach": 1.9,
+    "shotsPerSecond": 1.35,
+    "range": 1.9,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "wizard_staff_idle.png",
+     "x": 258,
+     "y": 124,
+     "w": 240,
+     "h": 276,
+     "muzzle": [
+      280,
+      141
+     ]
+    },
+    "light1": {
+     "file": "wizard_staff_light1.png",
+     "x": 269,
+     "y": 110,
+     "w": 329,
+     "h": 290,
+     "muzzle": [
+      288,
+      130
+     ]
+    },
+    "light2": {
+     "file": "wizard_staff_light2.png",
+     "x": 210,
+     "y": 138,
+     "w": 342,
+     "h": 262,
+     "muzzle": [
+      296,
+      154
+     ]
+    },
+    "light3": {
+     "file": "wizard_staff_light3.png",
+     "x": 253,
+     "y": 128,
+     "w": 271,
+     "h": 272,
+     "muzzle": [
+      284,
+      145
+     ]
+    },
+    "heavy1": {
+     "file": "wizard_staff_heavy1.png",
+     "x": 336,
+     "y": 147,
+     "w": 245,
+     "h": 253,
+     "muzzle": [
+      553,
+      168
+     ]
+    },
+    "heavy2": {
+     "file": "wizard_staff_heavy2.png",
+     "x": 285,
+     "y": 150,
+     "w": 222,
+     "h": 250,
+     "muzzle": [
+      374,
+      166
+     ]
+    },
+    "heavy3": {
+     "file": "wizard_staff_heavy3.png",
+     "x": 168,
+     "y": 173,
+     "w": 472,
+     "h": 227,
+     "muzzle": [
+      187,
+      193
+     ]
+    },
+    "heavy4": {
+     "file": "wizard_staff_heavy4.png",
+     "x": 0,
+     "y": 248,
+     "w": 640,
+     "h": 152,
+     "muzzle": [
+      -35,
+      276
+     ]
+    },
+    "recover": {
+     "file": "wizard_staff_recover.png",
+     "x": 229,
+     "y": 134,
+     "w": 288,
+     "h": 266,
+     "muzzle": [
+      248,
+      152
+     ]
+    },
+    "block": {
+     "file": "wizard_staff_block.png",
+     "x": 0,
+     "y": 157,
+     "w": 640,
+     "h": 243,
+     "muzzle": [
+      -403,
+      125
+     ]
+    },
+    "inspect1": {
+     "file": "wizard_staff_inspect1.png",
+     "x": 160,
+     "y": 0,
+     "w": 418,
+     "h": 400,
+     "muzzle": [
+      296,
+      -134
+     ]
+    },
+    "inspect2": {
+     "file": "wizard_staff_inspect2.png",
+     "x": 315,
+     "y": 0,
+     "w": 262,
+     "h": 400,
+     "muzzle": [
+      420,
+      -177
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.107
+     ],
+     [
+      "light2",
+      0.062
+     ],
+     [
+      "light3",
+      0.107
+     ],
+     [
+      "recover",
+      0.107
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.196
+     ],
+     [
+      "heavy2",
+      0.08
+     ],
+     [
+      "heavy3",
+      0.062
+     ],
+     [
+      "heavy4",
+      0.124
+     ],
+     [
+      "recover",
+      0.178
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.107
+    ],
+    [
+     "light2",
+     0.062
+    ],
+    [
+     "light3",
+     0.107
+    ],
+    [
+     "recover",
+     0.107
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "wizard_staff",
+   "sound": {
+    "preset": "energy-blade",
+    "pitch": 1.0
+   },
+   "notes": ""
+  },
+  "enchanted_sword": {
+   "name": "Enchanted sword",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Fantasy and mythical weapons",
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "sword",
+    "enchanted",
+    "runes",
+    "blue"
+   ],
+   "stats": {
+    "damage": 46,
+    "heavyDamage": 92,
+    "speed": 1.75,
+    "reach": 1.55,
+    "shotsPerSecond": 1.75,
+    "range": 1.55,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "enchanted_sword_idle.png",
+     "x": 350,
+     "y": 0,
+     "w": 221,
+     "h": 400,
+     "muzzle": [
+      350,
+      -6
+     ]
+    },
+    "light1": {
+     "file": "enchanted_sword_light1.png",
+     "x": 539,
+     "y": 128,
+     "w": 101,
+     "h": 272,
+     "muzzle": [
+      753,
+      -147
+     ]
+    },
+    "light2": {
+     "file": "enchanted_sword_light2.png",
+     "x": 88,
+     "y": 187,
+     "w": 484,
+     "h": 213,
+     "muzzle": [
+      89,
+      188
+     ]
+    },
+    "light3": {
+     "file": "enchanted_sword_light3.png",
+     "x": 0,
+     "y": 321,
+     "w": 445,
+     "h": 79,
+     "muzzle": [
+      -303,
+      424
+     ]
+    },
+    "heavy1": {
+     "file": "enchanted_sword_heavy1.png",
+     "x": 533,
+     "y": 23,
+     "w": 107,
+     "h": 322,
+     "muzzle": [
+      863,
+      -525
+     ]
+    },
+    "heavy2": {
+     "file": "enchanted_sword_heavy2.png",
+     "x": 530,
+     "y": 6,
+     "w": 110,
+     "h": 253,
+     "muzzle": [
+      -9508,
+      9595
+     ]
+    },
+    "heavy3": {
+     "file": "enchanted_sword_heavy3.png",
+     "x": 159,
+     "y": 186,
+     "w": 481,
+     "h": 214,
+     "muzzle": [
+      159,
+      389
+     ]
+    },
+    "heavy4": {
+     "file": "enchanted_sword_heavy4.png",
+     "x": 223,
+     "y": 299,
+     "w": 228,
+     "h": 101,
+     "muzzle": [
+      -85,
+      636
+     ]
+    },
+    "recover": {
+     "file": "enchanted_sword_recover.png",
+     "x": 226,
+     "y": 161,
+     "w": 391,
+     "h": 239,
+     "muzzle": [
+      226,
+      161
+     ]
+    },
+    "block": {
+     "file": "enchanted_sword_block.png",
+     "x": 0,
+     "y": 169,
+     "w": 640,
+     "h": 231,
+     "muzzle": [
+      -133,
+      171
+     ]
+    },
+    "inspect1": {
+     "file": "enchanted_sword_inspect1.png",
+     "x": 301,
+     "y": 0,
+     "w": 339,
+     "h": 400,
+     "muzzle": [
+      252,
+      -190
+     ]
+    },
+    "inspect2": {
+     "file": "enchanted_sword_inspect2.png",
+     "x": 389,
+     "y": 0,
+     "w": 199,
+     "h": 400,
+     "muzzle": [
+      566,
+      -150
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.078
+     ],
+     [
+      "light2",
+      0.058
+     ],
+     [
+      "light3",
+      0.097
+     ],
+     [
+      "recover",
+      0.097
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.175
+     ],
+     [
+      "heavy2",
+      0.136
+     ],
+     [
+      "heavy3",
+      0.068
+     ],
+     [
+      "heavy4",
+      0.117
+     ],
+     [
+      "recover",
+      0.155
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.078
+    ],
+    [
+     "light2",
+     0.058
+    ],
+    [
+     "light3",
+     0.097
+    ],
+    [
+     "recover",
+     0.097
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "enchanted_sword",
+   "sound": {
+    "preset": "energy-blade",
+    "pitch": 0.9
+   },
+   "notes": ""
+  },
+  "cursed_sword": {
+   "name": "Cursed sword",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Fantasy and mythical weapons",
+   "packs": [
+    "fantasy",
+    "horror"
+   ],
+   "tags": [
+    "sword",
+    "cursed",
+    "skull",
+    "jagged",
+    "green"
+   ],
+   "stats": {
+    "damage": 50,
+    "heavyDamage": 98,
+    "speed": 1.6,
+    "reach": 1.55,
+    "shotsPerSecond": 1.6,
+    "range": 1.55,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "cursed_sword_idle.png",
+     "x": 349,
+     "y": 0,
+     "w": 276,
+     "h": 400,
+     "muzzle": [
+      348,
+      -10
+     ]
+    },
+    "light1": {
+     "file": "cursed_sword_light1.png",
+     "x": 496,
+     "y": 104,
+     "w": 144,
+     "h": 296,
+     "muzzle": [
+      755,
+      -154
+     ]
+    },
+    "light2": {
+     "file": "cursed_sword_light2.png",
+     "x": 84,
+     "y": 186,
+     "w": 505,
+     "h": 214,
+     "muzzle": [
+      84,
+      186
+     ]
+    },
+    "light3": {
+     "file": "cursed_sword_light3.png",
+     "x": 0,
+     "y": 315,
+     "w": 458,
+     "h": 85,
+     "muzzle": [
+      -317,
+      425
+     ]
+    },
+    "heavy1": {
+     "file": "cursed_sword_heavy1.png",
+     "x": 490,
+     "y": 9,
+     "w": 150,
+     "h": 354,
+     "muzzle": [
+      869,
+      -541
+     ]
+    },
+    "heavy2": {
+     "file": "cursed_sword_heavy2.png",
+     "x": 516,
+     "y": 0,
+     "w": 124,
+     "h": 273,
+     "muzzle": [
+      -7201,
+      7450
+     ]
+    },
+    "heavy3": {
+     "file": "cursed_sword_heavy3.png",
+     "x": 156,
+     "y": 176,
+     "w": 484,
+     "h": 224,
+     "muzzle": [
+      156,
+      391
+     ]
+    },
+    "heavy4": {
+     "file": "cursed_sword_heavy4.png",
+     "x": 219,
+     "y": 295,
+     "w": 237,
+     "h": 105,
+     "muzzle": [
+      -92,
+      640
+     ]
+    },
+    "recover": {
+     "file": "cursed_sword_recover.png",
+     "x": 224,
+     "y": 159,
+     "w": 372,
+     "h": 241,
+     "muzzle": [
+      224,
+      159
+     ]
+    },
+    "block": {
+     "file": "cursed_sword_block.png",
+     "x": 0,
+     "y": 144,
+     "w": 640,
+     "h": 256,
+     "muzzle": [
+      -145,
+      170
+     ]
+    },
+    "inspect1": {
+     "file": "cursed_sword_inspect1.png",
+     "x": 296,
+     "y": 0,
+     "w": 344,
+     "h": 400,
+     "muzzle": [
+      249,
+      -198
+     ]
+    },
+    "inspect2": {
+     "file": "cursed_sword_inspect2.png",
+     "x": 372,
+     "y": 0,
+     "w": 249,
+     "h": 400,
+     "muzzle": [
+      568,
+      -157
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.085
+     ],
+     [
+      "light2",
+      0.064
+     ],
+     [
+      "light3",
+      0.106
+     ],
+     [
+      "recover",
+      0.106
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.191
+     ],
+     [
+      "heavy2",
+      0.149
+     ],
+     [
+      "heavy3",
+      0.074
+     ],
+     [
+      "heavy4",
+      0.128
+     ],
+     [
+      "recover",
+      0.17
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.085
+    ],
+    [
+     "light2",
+     0.064
+    ],
+    [
+     "light3",
+     0.106
+    ],
+    [
+     "recover",
+     0.106
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "cursed_sword",
+   "sound": {
+    "preset": "sword",
+    "pitch": 0.8
+   },
+   "notes": ""
+  },
+  "dragonbone_sword": {
+   "name": "Dragonbone sword",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Fantasy and mythical weapons",
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "sword",
+    "bone",
+    "teeth",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 70,
+    "heavyDamage": 150,
+    "speed": 0.8,
+    "reach": 1.95,
+    "shotsPerSecond": 0.8,
+    "range": 1.95,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "dragonbone_sword_idle.png",
+     "x": 182,
+     "y": 0,
+     "w": 350,
+     "h": 400,
+     "muzzle": [
+      187,
+      -23
+     ]
+    },
+    "light1": {
+     "file": "dragonbone_sword_light1.png",
+     "x": 457,
+     "y": 0,
+     "w": 183,
+     "h": 400,
+     "muzzle": [
+      683,
+      -87
+     ]
+    },
+    "light2": {
+     "file": "dragonbone_sword_light2.png",
+     "x": 18,
+     "y": 180,
+     "w": 528,
+     "h": 220,
+     "muzzle": [
+      29,
+      184
+     ]
+    },
+    "light3": {
+     "file": "dragonbone_sword_light3.png",
+     "x": 0,
+     "y": 227,
+     "w": 463,
+     "h": 173,
+     "muzzle": [
+      -158,
+      171
+     ]
+    },
+    "heavy1": {
+     "file": "dragonbone_sword_heavy1.png",
+     "x": 441,
+     "y": 0,
+     "w": 199,
+     "h": 400,
+     "muzzle": [
+      630,
+      -518
+     ]
+    },
+    "heavy2": {
+     "file": "dragonbone_sword_heavy2.png",
+     "x": 435,
+     "y": 0,
+     "w": 205,
+     "h": 400,
+     "muzzle": [
+      -246,
+      1695
+     ]
+    },
+    "heavy3": {
+     "file": "dragonbone_sword_heavy3.png",
+     "x": 187,
+     "y": 87,
+     "w": 377,
+     "h": 313,
+     "muzzle": [
+      192,
+      89
+     ]
+    },
+    "heavy4": {
+     "file": "dragonbone_sword_heavy4.png",
+     "x": 151,
+     "y": 278,
+     "w": 298,
+     "h": 122,
+     "muzzle": [
+      155,
+      282
+     ]
+    },
+    "recover": {
+     "file": "dragonbone_sword_recover.png",
+     "x": 237,
+     "y": 52,
+     "w": 307,
+     "h": 348,
+     "muzzle": [
+      251,
+      56
+     ]
+    },
+    "block": {
+     "file": "dragonbone_sword_block.png",
+     "x": 157,
+     "y": 0,
+     "w": 483,
+     "h": 400,
+     "muzzle": [
+      -28,
+      -215
+     ]
+    },
+    "inspect1": {
+     "file": "dragonbone_sword_inspect1.png",
+     "x": 194,
+     "y": 0,
+     "w": 307,
+     "h": 400,
+     "muzzle": [
+      197,
+      -15
+     ]
+    },
+    "inspect2": {
+     "file": "dragonbone_sword_inspect2.png",
+     "x": 275,
+     "y": 0,
+     "w": 248,
+     "h": 400,
+     "muzzle": [
+      284,
+      -47
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.18
+     ],
+     [
+      "light2",
+      0.09
+     ],
+     [
+      "light3",
+      0.158
+     ],
+     [
+      "recover",
+      0.202
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.337
+     ],
+     [
+      "heavy2",
+      0.27
+     ],
+     [
+      "heavy3",
+      0.09
+     ],
+     [
+      "heavy4",
+      0.202
+     ],
+     [
+      "recover",
+      0.315
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.18
+    ],
+    [
+     "light2",
+     0.09
+    ],
+    [
+     "light3",
+     0.158
+    ],
+    [
+     "recover",
+     0.202
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "dragonbone_sword",
+   "sound": {
+    "preset": "swing-heavy",
+    "pitch": 0.85
+   },
+   "notes": ""
+  },
+  "crystal_sword": {
+   "name": "Crystal sword",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Fantasy and mythical weapons",
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "sword",
+    "crystal",
+    "glass",
+    "cyan"
+   ],
+   "stats": {
+    "damage": 44,
+    "heavyDamage": 88,
+    "speed": 1.8,
+    "reach": 1.55,
+    "shotsPerSecond": 1.8,
+    "range": 1.55,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "crystal_sword_idle.png",
+     "x": 349,
+     "y": 0,
+     "w": 230,
+     "h": 400,
+     "muzzle": [
+      348,
+      -10
+     ]
+    },
+    "light1": {
+     "file": "crystal_sword_light1.png",
+     "x": 527,
+     "y": 75,
+     "w": 113,
+     "h": 325,
+     "muzzle": [
+      755,
+      -154
+     ]
+    },
+    "light2": {
+     "file": "crystal_sword_light2.png",
+     "x": 83,
+     "y": 182,
+     "w": 500,
+     "h": 218,
+     "muzzle": [
+      84,
+      186
+     ]
+    },
+    "light3": {
+     "file": "crystal_sword_light3.png",
+     "x": 0,
+     "y": 323,
+     "w": 452,
+     "h": 77,
+     "muzzle": [
+      -317,
+      425
+     ]
+    },
+    "heavy1": {
+     "file": "crystal_sword_heavy1.png",
+     "x": 522,
+     "y": 0,
+     "w": 118,
+     "h": 352,
+     "muzzle": [
+      869,
+      -541
+     ]
+    },
+    "heavy2": {
+     "file": "crystal_sword_heavy2.png",
+     "x": 529,
+     "y": 0,
+     "w": 111,
+     "h": 261,
+     "muzzle": [
+      -7201,
+      7450
+     ]
+    },
+    "heavy3": {
+     "file": "crystal_sword_heavy3.png",
+     "x": 152,
+     "y": 186,
+     "w": 488,
+     "h": 214,
+     "muzzle": [
+      156,
+      391
+     ]
+    },
+    "heavy4": {
+     "file": "crystal_sword_heavy4.png",
+     "x": 216,
+     "y": 300,
+     "w": 237,
+     "h": 100,
+     "muzzle": [
+      -92,
+      640
+     ]
+    },
+    "recover": {
+     "file": "crystal_sword_recover.png",
+     "x": 222,
+     "y": 156,
+     "w": 392,
+     "h": 244,
+     "muzzle": [
+      224,
+      159
+     ]
+    },
+    "block": {
+     "file": "crystal_sword_block.png",
+     "x": 0,
+     "y": 150,
+     "w": 640,
+     "h": 250,
+     "muzzle": [
+      -145,
+      170
+     ]
+    },
+    "inspect1": {
+     "file": "crystal_sword_inspect1.png",
+     "x": 275,
+     "y": 0,
+     "w": 365,
+     "h": 400,
+     "muzzle": [
+      249,
+      -198
+     ]
+    },
+    "inspect2": {
+     "file": "crystal_sword_inspect2.png",
+     "x": 387,
+     "y": 0,
+     "w": 213,
+     "h": 400,
+     "muzzle": [
+      568,
+      -157
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.076
+     ],
+     [
+      "light2",
+      0.057
+     ],
+     [
+      "light3",
+      0.094
+     ],
+     [
+      "recover",
+      0.094
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.17
+     ],
+     [
+      "heavy2",
+      0.132
+     ],
+     [
+      "heavy3",
+      0.066
+     ],
+     [
+      "heavy4",
+      0.113
+     ],
+     [
+      "recover",
+      0.151
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.076
+    ],
+    [
+     "light2",
+     0.057
+    ],
+    [
+     "light3",
+     0.094
+    ],
+    [
+     "recover",
+     0.094
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "crystal_sword",
+   "sound": {
+    "preset": "energy-blade",
+    "pitch": 1.2
+   },
+   "notes": ""
+  },
+  "rune_blade": {
+   "name": "Rune blade",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Fantasy and mythical weapons",
+   "packs": [
+    "fantasy",
+    "viking"
+   ],
+   "tags": [
+    "sword",
+    "runes",
+    "bronze",
+    "orange"
+   ],
+   "stats": {
+    "damage": 46,
+    "heavyDamage": 90,
+    "speed": 1.7,
+    "reach": 1.5,
+    "shotsPerSecond": 1.7,
+    "range": 1.5,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "rune_blade_idle.png",
+     "x": 344,
+     "y": 0,
+     "w": 296,
+     "h": 400,
+     "muzzle": [
+      352,
+      -2
+     ]
+    },
+    "light1": {
+     "file": "rune_blade_light1.png",
+     "x": 522,
+     "y": 79,
+     "w": 118,
+     "h": 321,
+     "muzzle": [
+      751,
+      -142
+     ]
+    },
+    "light2": {
+     "file": "rune_blade_light2.png",
+     "x": 92,
+     "y": 188,
+     "w": 485,
+     "h": 212,
+     "muzzle": [
+      93,
+      189
+     ]
+    },
+    "light3": {
+     "file": "rune_blade_light3.png",
+     "x": 0,
+     "y": 320,
+     "w": 450,
+     "h": 80,
+     "muzzle": [
+      -291,
+      423
+     ]
+    },
+    "heavy1": {
+     "file": "rune_blade_heavy1.png",
+     "x": 517,
+     "y": 0,
+     "w": 123,
+     "h": 353,
+     "muzzle": [
+      859,
+      -511
+     ]
+    },
+    "heavy2": {
+     "file": "rune_blade_heavy2.png",
+     "x": 523,
+     "y": 0,
+     "w": 117,
+     "h": 263,
+     "muzzle": [
+      -12958,
+      12803
+     ]
+    },
+    "heavy3": {
+     "file": "rune_blade_heavy3.png",
+     "x": 162,
+     "y": 180,
+     "w": 476,
+     "h": 220,
+     "muzzle": [
+      162,
+      387
+     ]
+    },
+    "heavy4": {
+     "file": "rune_blade_heavy4.png",
+     "x": 211,
+     "y": 287,
+     "w": 208,
+     "h": 113,
+     "muzzle": [
+      -79,
+      632
+     ]
+    },
+    "recover": {
+     "file": "rune_blade_recover.png",
+     "x": 228,
+     "y": 163,
+     "w": 412,
+     "h": 237,
+     "muzzle": [
+      229,
+      163
+     ]
+    },
+    "block": {
+     "file": "rune_blade_block.png",
+     "x": 0,
+     "y": 145,
+     "w": 635,
+     "h": 255,
+     "muzzle": [
+      -122,
+      173
+     ]
+    },
+    "inspect1": {
+     "file": "rune_blade_inspect1.png",
+     "x": 286,
+     "y": 0,
+     "w": 234,
+     "h": 400,
+     "muzzle": [
+      254,
+      -183
+     ]
+    },
+    "inspect2": {
+     "file": "rune_blade_inspect2.png",
+     "x": 388,
+     "y": 0,
+     "w": 213,
+     "h": 400,
+     "muzzle": [
+      566,
+      -145
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.08
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.1
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.18
+     ],
+     [
+      "heavy2",
+      0.14
+     ],
+     [
+      "heavy3",
+      0.07
+     ],
+     [
+      "heavy4",
+      0.12
+     ],
+     [
+      "recover",
+      0.16
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.08
+    ],
+    [
+     "light2",
+     0.06
+    ],
+    [
+     "light3",
+     0.1
+    ],
+    [
+     "recover",
+     0.1
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "rune_blade",
+   "sound": {
+    "preset": "sword",
+    "pitch": 0.9
+   },
+   "notes": ""
+  },
+  "demon_blade": {
+   "name": "Demon blade",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Fantasy and mythical weapons",
+   "packs": [
+    "fantasy",
+    "horror",
+    "hell"
+   ],
+   "tags": [
+    "sword",
+    "demon",
+    "horns",
+    "red"
+   ],
+   "stats": {
+    "damage": 52,
+    "heavyDamage": 102,
+    "speed": 1.6,
+    "reach": 1.55,
+    "shotsPerSecond": 1.6,
+    "range": 1.55,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "demon_blade_idle.png",
+     "x": 336,
+     "y": 0,
+     "w": 304,
+     "h": 400,
+     "muzzle": [
+      344,
+      -7
+     ]
+    },
+    "light1": {
+     "file": "demon_blade_light1.png",
+     "x": 510,
+     "y": 43,
+     "w": 130,
+     "h": 357,
+     "muzzle": [
+      741,
+      -144
+     ]
+    },
+    "light2": {
+     "file": "demon_blade_light2.png",
+     "x": 79,
+     "y": 186,
+     "w": 561,
+     "h": 214,
+     "muzzle": [
+      81,
+      186
+     ]
+    },
+    "light3": {
+     "file": "demon_blade_light3.png",
+     "x": 0,
+     "y": 317,
+     "w": 515,
+     "h": 83,
+     "muzzle": [
+      -328,
+      431
+     ]
+    },
+    "heavy1": {
+     "file": "demon_blade_heavy1.png",
+     "x": 488,
+     "y": 0,
+     "w": 152,
+     "h": 400,
+     "muzzle": [
+      843,
+      -512
+     ]
+    },
+    "heavy2": {
+     "file": "demon_blade_heavy2.png",
+     "x": 469,
+     "y": 0,
+     "w": 171,
+     "h": 325,
+     "muzzle": [
+      -12322,
+      12567
+     ]
+    },
+    "heavy3": {
+     "file": "demon_blade_heavy3.png",
+     "x": 155,
+     "y": 139,
+     "w": 483,
+     "h": 261,
+     "muzzle": [
+      156,
+      396
+     ]
+    },
+    "heavy4": {
+     "file": "demon_blade_heavy4.png",
+     "x": 190,
+     "y": 257,
+     "w": 262,
+     "h": 143,
+     "muzzle": [
+      -92,
+      650
+     ]
+    },
+    "recover": {
+     "file": "demon_blade_recover.png",
+     "x": 219,
+     "y": 163,
+     "w": 421,
+     "h": 237,
+     "muzzle": [
+      221,
+      163
+     ]
+    },
+    "block": {
+     "file": "demon_blade_block.png",
+     "x": 0,
+     "y": 135,
+     "w": 640,
+     "h": 265,
+     "muzzle": [
+      -135,
+      162
+     ]
+    },
+    "inspect1": {
+     "file": "demon_blade_inspect1.png",
+     "x": 270,
+     "y": 0,
+     "w": 247,
+     "h": 400,
+     "muzzle": [
+      259,
+      -192
+     ]
+    },
+    "inspect2": {
+     "file": "demon_blade_inspect2.png",
+     "x": 391,
+     "y": 0,
+     "w": 232,
+     "h": 400,
+     "muzzle": [
+      560,
+      -156
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.085
+     ],
+     [
+      "light2",
+      0.064
+     ],
+     [
+      "light3",
+      0.106
+     ],
+     [
+      "recover",
+      0.106
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.191
+     ],
+     [
+      "heavy2",
+      0.149
+     ],
+     [
+      "heavy3",
+      0.074
+     ],
+     [
+      "heavy4",
+      0.128
+     ],
+     [
+      "recover",
+      0.17
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.085
+    ],
+    [
+     "light2",
+     0.064
+    ],
+    [
+     "light3",
+     0.106
+    ],
+    [
+     "recover",
+     0.106
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "demon_blade",
+   "sound": {
+    "preset": "sword",
+    "pitch": 0.75
+   },
+   "notes": ""
+  },
+  "holy_sword": {
+   "name": "Holy sword",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Fantasy and mythical weapons",
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "sword",
+    "holy",
+    "gold",
+    "cross guard"
+   ],
+   "stats": {
+    "damage": 50,
+    "heavyDamage": 100,
+    "speed": 1.65,
+    "reach": 1.6,
+    "shotsPerSecond": 1.65,
+    "range": 1.6,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "holy_sword_idle.png",
+     "x": 333,
+     "y": 0,
+     "w": 307,
+     "h": 400,
+     "muzzle": [
+      340,
+      -26
+     ]
+    },
+    "light1": {
+     "file": "holy_sword_light1.png",
+     "x": 457,
+     "y": 109,
+     "w": 183,
+     "h": 291,
+     "muzzle": [
+      763,
+      -178
+     ]
+    },
+    "light2": {
+     "file": "holy_sword_light2.png",
+     "x": 66,
+     "y": 180,
+     "w": 528,
+     "h": 220,
+     "muzzle": [
+      66,
+      181
+     ]
+    },
+    "light3": {
+     "file": "holy_sword_light3.png",
+     "x": 0,
+     "y": 303,
+     "w": 462,
+     "h": 97,
+     "muzzle": [
+      -375,
+      432
+     ]
+    },
+    "heavy1": {
+     "file": "holy_sword_heavy1.png",
+     "x": 452,
+     "y": 3,
+     "w": 188,
+     "h": 362,
+     "muzzle": [
+      893,
+      -609
+     ]
+    },
+    "heavy2": {
+     "file": "holy_sword_heavy2.png",
+     "x": 516,
+     "y": 0,
+     "w": 124,
+     "h": 273,
+     "muzzle": [
+      -3653,
+      4151
+     ]
+    },
+    "heavy3": {
+     "file": "holy_sword_heavy3.png",
+     "x": 143,
+     "y": 177,
+     "w": 495,
+     "h": 223,
+     "muzzle": [
+      144,
+      398
+     ]
+    },
+    "heavy4": {
+     "file": "holy_sword_heavy4.png",
+     "x": 207,
+     "y": 278,
+     "w": 212,
+     "h": 122,
+     "muzzle": [
+      -120,
+      660
+     ]
+    },
+    "recover": {
+     "file": "holy_sword_recover.png",
+     "x": 212,
+     "y": 149,
+     "w": 428,
+     "h": 251,
+     "muzzle": [
+      213,
+      149
+     ]
+    },
+    "block": {
+     "file": "holy_sword_block.png",
+     "x": 0,
+     "y": 83,
+     "w": 640,
+     "h": 317,
+     "muzzle": [
+      -194,
+      162
+     ]
+    },
+    "inspect1": {
+     "file": "holy_sword_inspect1.png",
+     "x": 206,
+     "y": 0,
+     "w": 368,
+     "h": 400,
+     "muzzle": [
+      238,
+      -228
+     ]
+    },
+    "inspect2": {
+     "file": "holy_sword_inspect2.png",
+     "x": 319,
+     "y": 0,
+     "w": 321,
+     "h": 400,
+     "muzzle": [
+      572,
+      -182
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.082
+     ],
+     [
+      "light2",
+      0.062
+     ],
+     [
+      "light3",
+      0.103
+     ],
+     [
+      "recover",
+      0.103
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.185
+     ],
+     [
+      "heavy2",
+      0.144
+     ],
+     [
+      "heavy3",
+      0.072
+     ],
+     [
+      "heavy4",
+      0.124
+     ],
+     [
+      "recover",
+      0.165
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.082
+    ],
+    [
+     "light2",
+     0.062
+    ],
+    [
+     "light3",
+     0.103
+    ],
+    [
+     "recover",
+     0.103
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "holy_sword",
+   "sound": {
+    "preset": "energy-blade",
+    "pitch": 0.8
+   },
+   "notes": ""
+  },
+  "shadow_blade": {
+   "name": "Shadow blade",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Fantasy and mythical weapons",
+   "packs": [
+    "fantasy",
+    "horror"
+   ],
+   "tags": [
+    "sword",
+    "shadow",
+    "black",
+    "violet"
+   ],
+   "stats": {
+    "damage": 44,
+    "heavyDamage": 90,
+    "speed": 1.95,
+    "reach": 1.5,
+    "shotsPerSecond": 1.95,
+    "range": 1.5,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "shadow_blade_idle.png",
+     "x": 385,
+     "y": 0,
+     "w": 255,
+     "h": 400,
+     "muzzle": [
+      404,
+      3
+     ]
+    },
+    "light1": {
+     "file": "shadow_blade_light1.png",
+     "x": 545,
+     "y": 97,
+     "w": 95,
+     "h": 303,
+     "muzzle": [
+      877,
+      -183
+     ]
+    },
+    "light2": {
+     "file": "shadow_blade_light2.png",
+     "x": 139,
+     "y": 193,
+     "w": 438,
+     "h": 207,
+     "muzzle": [
+      148,
+      197
+     ]
+    },
+    "light3": {
+     "file": "shadow_blade_light3.png",
+     "x": 0,
+     "y": 326,
+     "w": 435,
+     "h": 74,
+     "muzzle": [
+      -142,
+      377
+     ]
+    },
+    "heavy1": {
+     "file": "shadow_blade_heavy1.png",
+     "x": 536,
+     "y": 0,
+     "w": 104,
+     "h": 334,
+     "muzzle": [
+      1096,
+      -677
+     ]
+    },
+    "heavy2": {
+     "file": "shadow_blade_heavy2.png",
+     "x": 545,
+     "y": 63,
+     "w": 95,
+     "h": 184,
+     "muzzle": [
+      -3057,
+      2834
+     ]
+    },
+    "heavy3": {
+     "file": "shadow_blade_heavy3.png",
+     "x": 180,
+     "y": 183,
+     "w": 458,
+     "h": 217,
+     "muzzle": [
+      185,
+      339
+     ]
+    },
+    "heavy4": {
+     "file": "shadow_blade_heavy4.png",
+     "x": 224,
+     "y": 286,
+     "w": 194,
+     "h": 114,
+     "muzzle": [
+      -40,
+      531
+     ]
+    },
+    "recover": {
+     "file": "shadow_blade_recover.png",
+     "x": 259,
+     "y": 142,
+     "w": 381,
+     "h": 258,
+     "muzzle": [
+      268,
+      143
+     ]
+    },
+    "block": {
+     "file": "shadow_blade_block.png",
+     "x": 0,
+     "y": 193,
+     "w": 614,
+     "h": 207,
+     "muzzle": [
+      -121,
+      255
+     ]
+    },
+    "inspect1": {
+     "file": "shadow_blade_inspect1.png",
+     "x": 285,
+     "y": 0,
+     "w": 231,
+     "h": 400,
+     "muzzle": [
+      186,
+      -175
+     ]
+    },
+    "inspect2": {
+     "file": "shadow_blade_inspect2.png",
+     "x": 423,
+     "y": 0,
+     "w": 177,
+     "h": 400,
+     "muzzle": [
+      622,
+      -102
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.07
+     ],
+     [
+      "light2",
+      0.052
+     ],
+     [
+      "light3",
+      0.087
+     ],
+     [
+      "recover",
+      0.087
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.157
+     ],
+     [
+      "heavy2",
+      0.122
+     ],
+     [
+      "heavy3",
+      0.061
+     ],
+     [
+      "heavy4",
+      0.105
+     ],
+     [
+      "recover",
+      0.139
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.07
+    ],
+    [
+     "light2",
+     0.052
+    ],
+    [
+     "light3",
+     0.087
+    ],
+    [
+     "recover",
+     0.087
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "shadow_blade",
+   "sound": {
+    "preset": "swing-sword",
+    "pitch": 0.8
+   },
+   "notes": ""
+  },
+  "giant_club": {
+   "name": "Giant club",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Fantasy and mythical weapons",
+   "packs": [
+    "fantasy",
+    "ogre"
+   ],
+   "tags": [
+    "club",
+    "huge",
+    "knotted",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 68,
+    "heavyDamage": 145,
+    "speed": 0.75,
+    "reach": 1.75,
+    "shotsPerSecond": 0.75,
+    "range": 1.75,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "giant_club_idle.png",
+     "x": 180,
+     "y": 0,
+     "w": 338,
+     "h": 400,
+     "muzzle": [
+      221,
+      27
+     ]
+    },
+    "light1": {
+     "file": "giant_club_light1.png",
+     "x": 463,
+     "y": 0,
+     "w": 177,
+     "h": 400,
+     "muzzle": [
+      667,
+      -31
+     ]
+    },
+    "light2": {
+     "file": "giant_club_light2.png",
+     "x": 33,
+     "y": 170,
+     "w": 522,
+     "h": 230,
+     "muzzle": [
+      75,
+      207
+     ]
+    },
+    "light3": {
+     "file": "giant_club_light3.png",
+     "x": 0,
+     "y": 187,
+     "w": 470,
+     "h": 213,
+     "muzzle": [
+      -86,
+      207
+     ]
+    },
+    "heavy1": {
+     "file": "giant_club_heavy1.png",
+     "x": 500,
+     "y": 0,
+     "w": 140,
+     "h": 400,
+     "muzzle": [
+      623,
+      -378
+     ]
+    },
+    "heavy2": {
+     "file": "giant_club_heavy2.png",
+     "x": 435,
+     "y": 0,
+     "w": 205,
+     "h": 400,
+     "muzzle": [
+      -913,
+      2876
+     ]
+    },
+    "heavy3": {
+     "file": "giant_club_heavy3.png",
+     "x": 176,
+     "y": 84,
+     "w": 396,
+     "h": 316,
+     "muzzle": [
+      214,
+      119
+     ]
+    },
+    "heavy4": {
+     "file": "giant_club_heavy4.png",
+     "x": 139,
+     "y": 259,
+     "w": 323,
+     "h": 141,
+     "muzzle": [
+      174,
+      298
+     ]
+    },
+    "recover": {
+     "file": "giant_club_recover.png",
+     "x": 229,
+     "y": 58,
+     "w": 311,
+     "h": 342,
+     "muzzle": [
+      269,
+      92
+     ]
+    },
+    "block": {
+     "file": "giant_club_block.png",
+     "x": 84,
+     "y": 0,
+     "w": 556,
+     "h": 400,
+     "muzzle": [
+      56,
+      -125
+     ]
+    },
+    "inspect1": {
+     "file": "giant_club_inspect1.png",
+     "x": 168,
+     "y": 0,
+     "w": 349,
+     "h": 400,
+     "muzzle": [
+      224,
+      31
+     ]
+    },
+    "inspect2": {
+     "file": "giant_club_inspect2.png",
+     "x": 258,
+     "y": 0,
+     "w": 253,
+     "h": 400,
+     "muzzle": [
+      304,
+      2
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.192
+     ],
+     [
+      "light2",
+      0.096
+     ],
+     [
+      "light3",
+      0.168
+     ],
+     [
+      "recover",
+      0.216
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.36
+     ],
+     [
+      "heavy2",
+      0.288
+     ],
+     [
+      "heavy3",
+      0.096
+     ],
+     [
+      "heavy4",
+      0.216
+     ],
+     [
+      "recover",
+      0.336
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.192
+    ],
+    [
+     "light2",
+     0.096
+    ],
+    [
+     "light3",
+     0.168
+    ],
+    [
+     "recover",
+     0.216
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "giant_club",
+   "sound": {
+    "preset": "swing-heavy",
+    "pitch": 0.7
+   },
+   "notes": ""
+  },
+  "death_scythe": {
+   "name": "Scythe of death",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Fantasy and mythical weapons",
+   "packs": [
+    "fantasy",
+    "horror"
+   ],
+   "tags": [
+    "scythe",
+    "skull",
+    "green",
+    "reaper"
+   ],
+   "stats": {
+    "damage": 72,
+    "heavyDamage": 150,
+    "speed": 0.8,
+    "reach": 2.1,
+    "shotsPerSecond": 0.8,
+    "range": 2.1,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "death_scythe_idle.png",
+     "x": 0,
+     "y": 1,
+     "w": 544,
+     "h": 399,
+     "muzzle": [
+      -1873,
+      -98
+     ]
+    },
+    "light1": {
+     "file": "death_scythe_light1.png",
+     "x": 305,
+     "y": 0,
+     "w": 335,
+     "h": 400,
+     "muzzle": [
+      304,
+      148
+     ]
+    },
+    "light2": {
+     "file": "death_scythe_light2.png",
+     "x": 0,
+     "y": 197,
+     "w": 490,
+     "h": 203,
+     "muzzle": [
+      -23642,
+      239
+     ]
+    },
+    "light3": {
+     "file": "death_scythe_light3.png",
+     "x": 0,
+     "y": 253,
+     "w": 359,
+     "h": 147,
+     "muzzle": [
+      1604,
+      81
+     ]
+    },
+    "heavy1": {
+     "file": "death_scythe_heavy1.png",
+     "x": 437,
+     "y": 0,
+     "w": 203,
+     "h": 400,
+     "muzzle": [
+      -58,
+      -195
+     ]
+    },
+    "heavy2": {
+     "file": "death_scythe_heavy2.png",
+     "x": 466,
+     "y": 33,
+     "w": 174,
+     "h": 367,
+     "muzzle": [
+      439,
+      -125
+     ]
+    },
+    "heavy3": {
+     "file": "death_scythe_heavy3.png",
+     "x": 85,
+     "y": 136,
+     "w": 472,
+     "h": 264,
+     "muzzle": [
+      57,
+      487
+     ]
+    },
+    "heavy4": {
+     "file": "death_scythe_heavy4.png",
+     "x": 160,
+     "y": 311,
+     "w": 278,
+     "h": 89,
+     "muzzle": [
+      99,
+      868
+     ]
+    },
+    "recover": {
+     "file": "death_scythe_recover.png",
+     "x": 0,
+     "y": 101,
+     "w": 546,
+     "h": 299,
+     "muzzle": [
+      -96,
+      360
+     ]
+    },
+    "block": {
+     "file": "death_scythe_block.png",
+     "x": 154,
+     "y": 0,
+     "w": 466,
+     "h": 400,
+     "muzzle": [
+      316,
+      181
+     ]
+    },
+    "inspect1": {
+     "file": "death_scythe_inspect1.png",
+     "x": 243,
+     "y": 27,
+     "w": 362,
+     "h": 373,
+     "muzzle": [
+      605,
+      72
+     ]
+    },
+    "inspect2": {
+     "file": "death_scythe_inspect2.png",
+     "x": 84,
+     "y": 0,
+     "w": 449,
+     "h": 400,
+     "muzzle": [
+      -573,
+      -43
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.18
+     ],
+     [
+      "light2",
+      0.09
+     ],
+     [
+      "light3",
+      0.158
+     ],
+     [
+      "recover",
+      0.202
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.337
+     ],
+     [
+      "heavy2",
+      0.27
+     ],
+     [
+      "heavy3",
+      0.09
+     ],
+     [
+      "heavy4",
+      0.202
+     ],
+     [
+      "recover",
+      0.315
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.18
+    ],
+    [
+     "light2",
+     0.09
+    ],
+    [
+     "light3",
+     0.158
+    ],
+    [
+     "recover",
+     0.202
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "death_scythe",
+   "sound": {
+    "preset": "swing-heavy",
+    "pitch": 0.75
+   },
+   "notes": ""
+  },
+  "bone_axe": {
+   "name": "Bone weapon",
+   "base": "axe",
+   "profile": "blunt",
+   "group": "Fantasy and mythical weapons",
+   "packs": [
+    "fantasy",
+    "prehistoric",
+    "horror"
+   ],
+   "tags": [
+    "bone",
+    "jawbone",
+    "teeth",
+    "axe"
+   ],
+   "stats": {
+    "damage": 36,
+    "heavyDamage": 74,
+    "speed": 1.55,
+    "reach": 1.35,
+    "shotsPerSecond": 1.55,
+    "range": 1.35,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "bone_axe_idle.png",
+     "x": 235,
+     "y": 63,
+     "w": 403,
+     "h": 337,
+     "muzzle": [
+      249,
+      117
+     ]
+    },
+    "light1": {
+     "file": "bone_axe_light1.png",
+     "x": 419,
+     "y": 0,
+     "w": 221,
+     "h": 400,
+     "muzzle": [
+      429,
+      84
+     ]
+    },
+    "light2": {
+     "file": "bone_axe_light2.png",
+     "x": 171,
+     "y": 171,
+     "w": 469,
+     "h": 229,
+     "muzzle": [
+      187,
+      320
+     ]
+    },
+    "light3": {
+     "file": "bone_axe_light3.png",
+     "x": 95,
+     "y": 271,
+     "w": 450,
+     "h": 129,
+     "muzzle": [
+      148,
+      487
+     ]
+    },
+    "heavy1": {
+     "file": "bone_axe_heavy1.png",
+     "x": 501,
+     "y": 153,
+     "w": 139,
+     "h": 247,
+     "muzzle": [
+      626,
+      -129
+     ]
+    },
+    "heavy2": {
+     "file": "bone_axe_heavy2.png",
+     "x": 448,
+     "y": 0,
+     "w": 192,
+     "h": 303,
+     "muzzle": [
+      574,
+      -527
+     ]
+    },
+    "heavy3": {
+     "file": "bone_axe_heavy3.png",
+     "x": 296,
+     "y": 135,
+     "w": 338,
+     "h": 265,
+     "muzzle": [
+      314,
+      413
+     ]
+    },
+    "heavy4": {
+     "file": "bone_axe_heavy4.png",
+     "x": 337,
+     "y": 216,
+     "w": 176,
+     "h": 184,
+     "muzzle": [
+      312,
+      770
+     ]
+    },
+    "recover": {
+     "file": "bone_axe_recover.png",
+     "x": 171,
+     "y": 190,
+     "w": 469,
+     "h": 210,
+     "muzzle": [
+      183,
+      313
+     ]
+    },
+    "block": {
+     "file": "bone_axe_block.png",
+     "x": 22,
+     "y": 0,
+     "w": 618,
+     "h": 400,
+     "muzzle": [
+      147,
+      -1
+     ]
+    },
+    "inspect1": {
+     "file": "bone_axe_inspect1.png",
+     "x": 264,
+     "y": 0,
+     "w": 258,
+     "h": 400,
+     "muzzle": [
+      454,
+      2
+     ]
+    },
+    "inspect2": {
+     "file": "bone_axe_inspect2.png",
+     "x": 283,
+     "y": 0,
+     "w": 263,
+     "h": 400,
+     "muzzle": [
+      293,
+      -38
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.11
+     ],
+     [
+      "light2",
+      0.077
+     ],
+     [
+      "light3",
+      0.11
+     ],
+     [
+      "recover",
+      0.132
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.219
+     ],
+     [
+      "heavy2",
+      0.175
+     ],
+     [
+      "heavy3",
+      0.077
+     ],
+     [
+      "heavy4",
+      0.154
+     ],
+     [
+      "recover",
+      0.197
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.11
+    ],
+    [
+     "light2",
+     0.077
+    ],
+    [
+     "light3",
+     0.11
+    ],
+    [
+     "recover",
+     0.132
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "bone_axe",
+   "sound": {
+    "preset": "blunt",
+    "pitch": 0.9
+   },
+   "notes": ""
+  },
+  "living_blade": {
+   "name": "Living organic weapon",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Fantasy and mythical weapons",
+   "packs": [
+    "horror",
+    "fantasy",
+    "alien"
+   ],
+   "tags": [
+    "blade",
+    "flesh",
+    "chitin",
+    "living"
+   ],
+   "stats": {
+    "damage": 46,
+    "heavyDamage": 94,
+    "speed": 1.7,
+    "reach": 1.5,
+    "shotsPerSecond": 1.7,
+    "range": 1.5,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "living_blade_idle.png",
+     "x": 333,
+     "y": 14,
+     "w": 307,
+     "h": 386,
+     "muzzle": [
+      333,
+      14
+     ]
+    },
+    "light1": {
+     "file": "living_blade_light1.png",
+     "x": 545,
+     "y": 119,
+     "w": 95,
+     "h": 270,
+     "muzzle": [
+      692,
+      -100
+     ]
+    },
+    "light2": {
+     "file": "living_blade_light2.png",
+     "x": 79,
+     "y": 189,
+     "w": 495,
+     "h": 211,
+     "muzzle": [
+      79,
+      190
+     ]
+    },
+    "light3": {
+     "file": "living_blade_light3.png",
+     "x": 0,
+     "y": 317,
+     "w": 430,
+     "h": 83,
+     "muzzle": [
+      -336,
+      449
+     ]
+    },
+    "heavy1": {
+     "file": "living_blade_heavy1.png",
+     "x": 535,
+     "y": 12,
+     "w": 105,
+     "h": 289,
+     "muzzle": [
+      754,
+      -392
+     ]
+    },
+    "heavy2": {
+     "file": "living_blade_heavy2.png",
+     "x": 561,
+     "y": 64,
+     "w": 79,
+     "h": 165,
+     "muzzle": [
+      5383,
+      -4930
+     ]
+    },
+    "heavy3": {
+     "file": "living_blade_heavy3.png",
+     "x": 168,
+     "y": 184,
+     "w": 470,
+     "h": 216,
+     "muzzle": [
+      163,
+      409
+     ]
+    },
+    "heavy4": {
+     "file": "living_blade_heavy4.png",
+     "x": 226,
+     "y": 287,
+     "w": 193,
+     "h": 113,
+     "muzzle": [
+      -72,
+      675
+     ]
+    },
+    "recover": {
+     "file": "living_blade_recover.png",
+     "x": 220,
+     "y": 185,
+     "w": 420,
+     "h": 215,
+     "muzzle": [
+      220,
+      186
+     ]
+    },
+    "block": {
+     "file": "living_blade_block.png",
+     "x": 0,
+     "y": 147,
+     "w": 604,
+     "h": 253,
+     "muzzle": [
+      -73,
+      138
+     ]
+    },
+    "inspect1": {
+     "file": "living_blade_inspect1.png",
+     "x": 309,
+     "y": 0,
+     "w": 210,
+     "h": 400,
+     "muzzle": [
+      300,
+      -155
+     ]
+    },
+    "inspect2": {
+     "file": "living_blade_inspect2.png",
+     "x": 416,
+     "y": 0,
+     "w": 181,
+     "h": 400,
+     "muzzle": [
+      531,
+      -140
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.08
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.1
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.18
+     ],
+     [
+      "heavy2",
+      0.14
+     ],
+     [
+      "heavy3",
+      0.07
+     ],
+     [
+      "heavy4",
+      0.12
+     ],
+     [
+      "recover",
+      0.16
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.08
+    ],
+    [
+     "light2",
+     0.06
+    ],
+    [
+     "light3",
+     0.1
+    ],
+    [
+     "recover",
+     0.1
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "living_blade",
+   "sound": {
+    "preset": "claw",
+    "pitch": 1.0
+   },
+   "notes": ""
+  },
+  "tentacle_whip": {
+   "name": "Tentacle weapon",
+   "base": "axe",
+   "profile": "blunt",
+   "group": "Fantasy and mythical weapons",
+   "packs": [
+    "horror",
+    "alien"
+   ],
+   "tags": [
+    "tentacle",
+    "whip",
+    "suckers",
+    "living"
+   ],
+   "stats": {
+    "damage": 30,
+    "heavyDamage": 66,
+    "speed": 1.8,
+    "reach": 1.9,
+    "shotsPerSecond": 1.8,
+    "range": 1.9,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "tentacle_whip_idle.png",
+     "x": 92,
+     "y": 100,
+     "w": 547,
+     "h": 300,
+     "muzzle": [
+      104,
+      190
+     ]
+    },
+    "light1": {
+     "file": "tentacle_whip_light1.png",
+     "x": 392,
+     "y": 9,
+     "w": 248,
+     "h": 380,
+     "muzzle": [
+      397,
+      58
+     ]
+    },
+    "light2": {
+     "file": "tentacle_whip_light2.png",
+     "x": 135,
+     "y": 159,
+     "w": 505,
+     "h": 241,
+     "muzzle": [
+      141,
+      164
+     ]
+    },
+    "light3": {
+     "file": "tentacle_whip_light3.png",
+     "x": 65,
+     "y": 272,
+     "w": 430,
+     "h": 128,
+     "muzzle": [
+      53,
+      428
+     ]
+    },
+    "heavy1": {
+     "file": "tentacle_whip_heavy1.png",
+     "x": 561,
+     "y": 132,
+     "w": 79,
+     "h": 206,
+     "muzzle": [
+      590,
+      -165
+     ]
+    },
+    "heavy2": {
+     "file": "tentacle_whip_heavy2.png",
+     "x": 489,
+     "y": 0,
+     "w": 151,
+     "h": 278,
+     "muzzle": [
+      490,
+      -422
+     ]
+    },
+    "heavy3": {
+     "file": "tentacle_whip_heavy3.png",
+     "x": 286,
+     "y": 135,
+     "w": 347,
+     "h": 265,
+     "muzzle": [
+      290,
+      308
+     ]
+    },
+    "heavy4": {
+     "file": "tentacle_whip_heavy4.png",
+     "x": 323,
+     "y": 260,
+     "w": 188,
+     "h": 140,
+     "muzzle": [
+      285,
+      672
+     ]
+    },
+    "recover": {
+     "file": "tentacle_whip_recover.png",
+     "x": 101,
+     "y": 253,
+     "w": 539,
+     "h": 147,
+     "muzzle": [
+      80,
+      476
+     ]
+    },
+    "block": {
+     "file": "tentacle_whip_block.png",
+     "x": 115,
+     "y": 0,
+     "w": 511,
+     "h": 400,
+     "muzzle": [
+      268,
+      -130
+     ]
+    },
+    "inspect1": {
+     "file": "tentacle_whip_inspect1.png",
+     "x": 333,
+     "y": 0,
+     "w": 280,
+     "h": 400,
+     "muzzle": [
+      602,
+      51
+     ]
+    },
+    "inspect2": {
+     "file": "tentacle_whip_inspect2.png",
+     "x": 352,
+     "y": 0,
+     "w": 196,
+     "h": 400,
+     "muzzle": [
+      85,
+      -51
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.094
+     ],
+     [
+      "light2",
+      0.066
+     ],
+     [
+      "light3",
+      0.094
+     ],
+     [
+      "recover",
+      0.113
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.189
+     ],
+     [
+      "heavy2",
+      0.151
+     ],
+     [
+      "heavy3",
+      0.066
+     ],
+     [
+      "heavy4",
+      0.132
+     ],
+     [
+      "recover",
+      0.17
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.094
+    ],
+    [
+     "light2",
+     0.066
+    ],
+    [
+     "light3",
+     0.094
+    ],
+    [
+     "recover",
+     0.113
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "tentacle_whip",
+   "sound": {
+    "preset": "claw",
+    "pitch": 1.2
+   },
+   "notes": ""
+  },
+  "relic_axe": {
+   "name": "Ancient relic weapon",
+   "base": "axe",
+   "profile": "blunt",
+   "group": "Fantasy and mythical weapons",
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "tags": [
+    "axe",
+    "relic",
+    "bronze",
+    "rings",
+    "stone"
+   ],
+   "stats": {
+    "damage": 44,
+    "heavyDamage": 88,
+    "speed": 1.5,
+    "reach": 1.4,
+    "shotsPerSecond": 1.5,
+    "range": 1.4,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "relic_axe_idle.png",
+     "x": 267,
+     "y": 38,
+     "w": 373,
+     "h": 362,
+     "muzzle": [
+      267,
+      91
+     ]
+    },
+    "light1": {
+     "file": "relic_axe_light1.png",
+     "x": 443,
+     "y": 0,
+     "w": 197,
+     "h": 400,
+     "muzzle": [
+      448,
+      53
+     ]
+    },
+    "light2": {
+     "file": "relic_axe_light2.png",
+     "x": 156,
+     "y": 145,
+     "w": 484,
+     "h": 255,
+     "muzzle": [
+      177,
+      288
+     ]
+    },
+    "light3": {
+     "file": "relic_axe_light3.png",
+     "x": 73,
+     "y": 272,
+     "w": 433,
+     "h": 128,
+     "muzzle": [
+      125,
+      457
+     ]
+    },
+    "heavy1": {
+     "file": "relic_axe_heavy1.png",
+     "x": 535,
+     "y": 146,
+     "w": 105,
+     "h": 251,
+     "muzzle": [
+      678,
+      -210
+     ]
+    },
+    "heavy2": {
+     "file": "relic_axe_heavy2.png",
+     "x": 478,
+     "y": 0,
+     "w": 162,
+     "h": 281,
+     "muzzle": [
+      653,
+      -806
+     ]
+    },
+    "heavy3": {
+     "file": "relic_axe_heavy3.png",
+     "x": 294,
+     "y": 135,
+     "w": 338,
+     "h": 265,
+     "muzzle": [
+      308,
+      390
+     ]
+    },
+    "heavy4": {
+     "file": "relic_axe_heavy4.png",
+     "x": 323,
+     "y": 240,
+     "w": 188,
+     "h": 160,
+     "muzzle": [
+      306,
+      721
+     ]
+    },
+    "recover": {
+     "file": "relic_axe_recover.png",
+     "x": 181,
+     "y": 170,
+     "w": 459,
+     "h": 230,
+     "muzzle": [
+      190,
+      280
+     ]
+    },
+    "block": {
+     "file": "relic_axe_block.png",
+     "x": 0,
+     "y": 18,
+     "w": 640,
+     "h": 382,
+     "muzzle": [
+      97,
+      19
+     ]
+    },
+    "inspect1": {
+     "file": "relic_axe_inspect1.png",
+     "x": 227,
+     "y": 0,
+     "w": 293,
+     "h": 400,
+     "muzzle": [
+      417,
+      -25
+     ]
+    },
+    "inspect2": {
+     "file": "relic_axe_inspect2.png",
+     "x": 323,
+     "y": 0,
+     "w": 226,
+     "h": 400,
+     "muzzle": [
+      326,
+      -53
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.113
+     ],
+     [
+      "light2",
+      0.079
+     ],
+     [
+      "light3",
+      0.113
+     ],
+     [
+      "recover",
+      0.136
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.227
+     ],
+     [
+      "heavy2",
+      0.181
+     ],
+     [
+      "heavy3",
+      0.079
+     ],
+     [
+      "heavy4",
+      0.159
+     ],
+     [
+      "recover",
+      0.204
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.113
+    ],
+    [
+     "light2",
+     0.079
+    ],
+    [
+     "light3",
+     0.113
+    ],
+    [
+     "recover",
+     0.136
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "relic_axe",
+   "sound": {
+    "preset": "axe",
+    "pitch": 0.8
+   },
+   "notes": ""
+  }
+ }
+}

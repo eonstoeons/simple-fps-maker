@@ -1,0 +1,1970 @@
+{
+ "pack": "melee-oversized",
+ "weapons": {
+  "giant_greatsword": {
+   "name": "Giant greatsword",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Oversized weapons",
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "sword",
+    "huge",
+    "slab",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 95,
+    "heavyDamage": 210,
+    "speed": 0.55,
+    "reach": 2.2,
+    "shotsPerSecond": 0.55,
+    "range": 2.2,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "giant_greatsword_idle.png",
+     "x": 171,
+     "y": 0,
+     "w": 358,
+     "h": 400,
+     "muzzle": [
+      163,
+      -59
+     ]
+    },
+    "light1": {
+     "file": "giant_greatsword_light1.png",
+     "x": 423,
+     "y": 0,
+     "w": 217,
+     "h": 400,
+     "muzzle": [
+      694,
+      -127
+     ]
+    },
+    "light2": {
+     "file": "giant_greatsword_light2.png",
+     "x": 0,
+     "y": 166,
+     "w": 555,
+     "h": 234,
+     "muzzle": [
+      -4,
+      168
+     ]
+    },
+    "light3": {
+     "file": "giant_greatsword_light3.png",
+     "x": 0,
+     "y": 220,
+     "w": 471,
+     "h": 180,
+     "muzzle": [
+      -213,
+      143
+     ]
+    },
+    "heavy1": {
+     "file": "giant_greatsword_heavy1.png",
+     "x": 385,
+     "y": 0,
+     "w": 255,
+     "h": 400,
+     "muzzle": [
+      636,
+      -628
+     ]
+    },
+    "heavy2": {
+     "file": "giant_greatsword_heavy2.png",
+     "x": 433,
+     "y": 0,
+     "w": 207,
+     "h": 400,
+     "muzzle": [
+      -79,
+      1399
+     ]
+    },
+    "heavy3": {
+     "file": "giant_greatsword_heavy3.png",
+     "x": 168,
+     "y": 55,
+     "w": 398,
+     "h": 345,
+     "muzzle": [
+      177,
+      69
+     ]
+    },
+    "heavy4": {
+     "file": "giant_greatsword_heavy4.png",
+     "x": 137,
+     "y": 251,
+     "w": 315,
+     "h": 149,
+     "muzzle": [
+      143,
+      272
+     ]
+    },
+    "recover": {
+     "file": "giant_greatsword_recover.png",
+     "x": 222,
+     "y": 25,
+     "w": 321,
+     "h": 375,
+     "muzzle": [
+      238,
+      32
+     ]
+    },
+    "block": {
+     "file": "giant_greatsword_block.png",
+     "x": 159,
+     "y": 0,
+     "w": 481,
+     "h": 400,
+     "muzzle": [
+      -94,
+      -284
+     ]
+    },
+    "inspect1": {
+     "file": "giant_greatsword_inspect1.png",
+     "x": 169,
+     "y": 0,
+     "w": 360,
+     "h": 400,
+     "muzzle": [
+      178,
+      -46
+     ]
+    },
+    "inspect2": {
+     "file": "giant_greatsword_inspect2.png",
+     "x": 250,
+     "y": 0,
+     "w": 308,
+     "h": 400,
+     "muzzle": [
+      271,
+      -81
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.262
+     ],
+     [
+      "light2",
+      0.131
+     ],
+     [
+      "light3",
+      0.229
+     ],
+     [
+      "recover",
+      0.295
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.491
+     ],
+     [
+      "heavy2",
+      0.393
+     ],
+     [
+      "heavy3",
+      0.131
+     ],
+     [
+      "heavy4",
+      0.295
+     ],
+     [
+      "recover",
+      0.458
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.262
+    ],
+    [
+     "light2",
+     0.131
+    ],
+    [
+     "light3",
+     0.229
+    ],
+    [
+     "recover",
+     0.295
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "giant_greatsword",
+   "sound": {
+    "preset": "swing-heavy",
+    "pitch": 0.65
+   },
+   "notes": ""
+  },
+  "giant_battle_axe": {
+   "name": "Giant battle axe",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Oversized weapons",
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "axe",
+    "huge",
+    "double bit",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 100,
+    "heavyDamage": 220,
+    "speed": 0.52,
+    "reach": 2.1,
+    "shotsPerSecond": 0.52,
+    "range": 2.1,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "giant_battle_axe_idle.png",
+     "x": 7,
+     "y": 0,
+     "w": 522,
+     "h": 400,
+     "muzzle": [
+      7,
+      37
+     ]
+    },
+    "light1": {
+     "file": "giant_battle_axe_light1.png",
+     "x": 412,
+     "y": 0,
+     "w": 228,
+     "h": 400,
+     "muzzle": [
+      447,
+      88
+     ]
+    },
+    "light2": {
+     "file": "giant_battle_axe_light2.png",
+     "x": 0,
+     "y": 203,
+     "w": 640,
+     "h": 197,
+     "muzzle": [
+      -159,
+      219
+     ]
+    },
+    "light3": {
+     "file": "giant_battle_axe_light3.png",
+     "x": 0,
+     "y": 203,
+     "w": 571,
+     "h": 197,
+     "muzzle": [
+      -609,
+      275
+     ]
+    },
+    "heavy1": {
+     "file": "giant_battle_axe_heavy1.png",
+     "x": 517,
+     "y": 0,
+     "w": 123,
+     "h": 400,
+     "muzzle": [
+      302,
+      -256
+     ]
+    },
+    "heavy2": {
+     "file": "giant_battle_axe_heavy2.png",
+     "x": 385,
+     "y": 48,
+     "w": 255,
+     "h": 352,
+     "muzzle": [
+      621,
+      -483
+     ]
+    },
+    "heavy3": {
+     "file": "giant_battle_axe_heavy3.png",
+     "x": 148,
+     "y": 0,
+     "w": 418,
+     "h": 400,
+     "muzzle": [
+      153,
+      288
+     ]
+    },
+    "heavy4": {
+     "file": "giant_battle_axe_heavy4.png",
+     "x": 143,
+     "y": 161,
+     "w": 309,
+     "h": 239,
+     "muzzle": [
+      156,
+      495
+     ]
+    },
+    "recover": {
+     "file": "giant_battle_axe_recover.png",
+     "x": 133,
+     "y": 39,
+     "w": 410,
+     "h": 361,
+     "muzzle": [
+      136,
+      207
+     ]
+    },
+    "block": {
+     "file": "giant_battle_axe_block.png",
+     "x": 142,
+     "y": 0,
+     "w": 498,
+     "h": 400,
+     "muzzle": [
+      243,
+      93
+     ]
+    },
+    "inspect1": {
+     "file": "giant_battle_axe_inspect1.png",
+     "x": 20,
+     "y": 13,
+     "w": 485,
+     "h": 387,
+     "muzzle": [
+      417,
+      64
+     ]
+    },
+    "inspect2": {
+     "file": "giant_battle_axe_inspect2.png",
+     "x": 97,
+     "y": 0,
+     "w": 435,
+     "h": 400,
+     "muzzle": [
+      103,
+      12
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.277
+     ],
+     [
+      "light2",
+      0.138
+     ],
+     [
+      "light3",
+      0.242
+     ],
+     [
+      "recover",
+      0.312
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.519
+     ],
+     [
+      "heavy2",
+      0.415
+     ],
+     [
+      "heavy3",
+      0.138
+     ],
+     [
+      "heavy4",
+      0.312
+     ],
+     [
+      "recover",
+      0.485
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.277
+    ],
+    [
+     "light2",
+     0.138
+    ],
+    [
+     "light3",
+     0.242
+    ],
+    [
+     "recover",
+     0.312
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "giant_battle_axe",
+   "sound": {
+    "preset": "swing-heavy",
+    "pitch": 0.6
+   },
+   "notes": ""
+  },
+  "oversized_hammer": {
+   "name": "Oversized hammer",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Oversized weapons",
+   "packs": [
+    "fantasy",
+    "comedy"
+   ],
+   "tags": [
+    "hammer",
+    "huge",
+    "block",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 105,
+    "heavyDamage": 230,
+    "speed": 0.5,
+    "reach": 2.0,
+    "shotsPerSecond": 0.5,
+    "range": 2.0,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "oversized_hammer_idle.png",
+     "x": 114,
+     "y": 0,
+     "w": 414,
+     "h": 400,
+     "muzzle": [
+      114,
+      54
+     ]
+    },
+    "light1": {
+     "file": "oversized_hammer_light1.png",
+     "x": 473,
+     "y": 0,
+     "w": 167,
+     "h": 400,
+     "muzzle": [
+      499,
+      72
+     ]
+    },
+    "light2": {
+     "file": "oversized_hammer_light2.png",
+     "x": 0,
+     "y": 149,
+     "w": 640,
+     "h": 251,
+     "muzzle": [
+      -31,
+      224
+     ]
+    },
+    "light3": {
+     "file": "oversized_hammer_light3.png",
+     "x": 0,
+     "y": 172,
+     "w": 571,
+     "h": 228,
+     "muzzle": [
+      -292,
+      256
+     ]
+    },
+    "heavy1": {
+     "file": "oversized_hammer_heavy1.png",
+     "x": 515,
+     "y": 0,
+     "w": 125,
+     "h": 400,
+     "muzzle": [
+      402,
+      -256
+     ]
+    },
+    "heavy2": {
+     "file": "oversized_hammer_heavy2.png",
+     "x": 385,
+     "y": 44,
+     "w": 255,
+     "h": 356,
+     "muzzle": [
+      772,
+      -746
+     ]
+    },
+    "heavy3": {
+     "file": "oversized_hammer_heavy3.png",
+     "x": 132,
+     "y": 23,
+     "w": 434,
+     "h": 377,
+     "muzzle": [
+      180,
+      244
+     ]
+    },
+    "heavy4": {
+     "file": "oversized_hammer_heavy4.png",
+     "x": 111,
+     "y": 211,
+     "w": 341,
+     "h": 189,
+     "muzzle": [
+      170,
+      430
+     ]
+    },
+    "recover": {
+     "file": "oversized_hammer_recover.png",
+     "x": 167,
+     "y": 28,
+     "w": 376,
+     "h": 372,
+     "muzzle": [
+      188,
+      180
+     ]
+    },
+    "block": {
+     "file": "oversized_hammer_block.png",
+     "x": 49,
+     "y": 0,
+     "w": 591,
+     "h": 400,
+     "muzzle": [
+      217,
+      61
+     ]
+    },
+    "inspect1": {
+     "file": "oversized_hammer_inspect1.png",
+     "x": 102,
+     "y": 0,
+     "w": 404,
+     "h": 400,
+     "muzzle": [
+      367,
+      69
+     ]
+    },
+    "inspect2": {
+     "file": "oversized_hammer_inspect2.png",
+     "x": 197,
+     "y": 0,
+     "w": 323,
+     "h": 400,
+     "muzzle": [
+      190,
+      29
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.288
+     ],
+     [
+      "light2",
+      0.144
+     ],
+     [
+      "light3",
+      0.252
+     ],
+     [
+      "recover",
+      0.324
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.54
+     ],
+     [
+      "heavy2",
+      0.432
+     ],
+     [
+      "heavy3",
+      0.144
+     ],
+     [
+      "heavy4",
+      0.324
+     ],
+     [
+      "recover",
+      0.504
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.288
+    ],
+    [
+     "light2",
+     0.144
+    ],
+    [
+     "light3",
+     0.252
+    ],
+    [
+     "recover",
+     0.324
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "oversized_hammer",
+   "sound": {
+    "preset": "swing-heavy",
+    "pitch": 0.55
+   },
+   "notes": ""
+  },
+  "executioner_blade": {
+   "name": "Executioner's blade",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Oversized weapons",
+   "packs": [
+    "medieval",
+    "horror"
+   ],
+   "tags": [
+    "sword",
+    "square tip",
+    "executioner",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 92,
+    "heavyDamage": 205,
+    "speed": 0.58,
+    "reach": 2.0,
+    "shotsPerSecond": 0.58,
+    "range": 2.0,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "executioner_blade_idle.png",
+     "x": 173,
+     "y": 0,
+     "w": 356,
+     "h": 400,
+     "muzzle": [
+      170,
+      -7
+     ]
+    },
+    "light1": {
+     "file": "executioner_blade_light1.png",
+     "x": 465,
+     "y": 0,
+     "w": 175,
+     "h": 400,
+     "muzzle": [
+      622,
+      -35
+     ]
+    },
+    "light2": {
+     "file": "executioner_blade_light2.png",
+     "x": 12,
+     "y": 184,
+     "w": 544,
+     "h": 216,
+     "muzzle": [
+      16,
+      193
+     ]
+    },
+    "light3": {
+     "file": "executioner_blade_light3.png",
+     "x": 0,
+     "y": 223,
+     "w": 471,
+     "h": 177,
+     "muzzle": [
+      -186,
+      187
+     ]
+    },
+    "heavy1": {
+     "file": "executioner_blade_heavy1.png",
+     "x": 452,
+     "y": 0,
+     "w": 188,
+     "h": 400,
+     "muzzle": [
+      560,
+      -440
+     ]
+    },
+    "heavy2": {
+     "file": "executioner_blade_heavy2.png",
+     "x": 433,
+     "y": 0,
+     "w": 207,
+     "h": 400,
+     "muzzle": [
+      -1291,
+      4208
+     ]
+    },
+    "heavy3": {
+     "file": "executioner_blade_heavy3.png",
+     "x": 184,
+     "y": 77,
+     "w": 381,
+     "h": 323,
+     "muzzle": [
+      188,
+      130
+     ]
+    },
+    "heavy4": {
+     "file": "executioner_blade_heavy4.png",
+     "x": 153,
+     "y": 264,
+     "w": 298,
+     "h": 136,
+     "muzzle": [
+      159,
+      318
+     ]
+    },
+    "recover": {
+     "file": "executioner_blade_recover.png",
+     "x": 234,
+     "y": 54,
+     "w": 309,
+     "h": 346,
+     "muzzle": [
+      235,
+      87
+     ]
+    },
+    "block": {
+     "file": "executioner_blade_block.png",
+     "x": 163,
+     "y": 0,
+     "w": 477,
+     "h": 400,
+     "muzzle": [
+      64,
+      -111
+     ]
+    },
+    "inspect1": {
+     "file": "executioner_blade_inspect1.png",
+     "x": 176,
+     "y": 0,
+     "w": 328,
+     "h": 400,
+     "muzzle": [
+      245,
+      8
+     ]
+    },
+    "inspect2": {
+     "file": "executioner_blade_inspect2.png",
+     "x": 270,
+     "y": 0,
+     "w": 252,
+     "h": 400,
+     "muzzle": [
+      262,
+      -30
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.248
+     ],
+     [
+      "light2",
+      0.124
+     ],
+     [
+      "light3",
+      0.217
+     ],
+     [
+      "recover",
+      0.279
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.466
+     ],
+     [
+      "heavy2",
+      0.372
+     ],
+     [
+      "heavy3",
+      0.124
+     ],
+     [
+      "heavy4",
+      0.279
+     ],
+     [
+      "recover",
+      0.434
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.248
+    ],
+    [
+     "light2",
+     0.124
+    ],
+    [
+     "light3",
+     0.217
+    ],
+    [
+     "recover",
+     0.279
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "executioner_blade",
+   "sound": {
+    "preset": "swing-heavy",
+    "pitch": 0.7
+   },
+   "notes": ""
+  },
+  "massive_cleaver": {
+   "name": "Massive cleaver",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Oversized weapons",
+   "packs": [
+    "horror"
+   ],
+   "tags": [
+    "cleaver",
+    "huge",
+    "butcher",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 98,
+    "heavyDamage": 215,
+    "speed": 0.55,
+    "reach": 2.0,
+    "shotsPerSecond": 0.55,
+    "range": 2.0,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "massive_cleaver_idle.png",
+     "x": 33,
+     "y": 0,
+     "w": 496,
+     "h": 400,
+     "muzzle": [
+      32,
+      -7
+     ]
+    },
+    "light1": {
+     "file": "massive_cleaver_light1.png",
+     "x": 352,
+     "y": 0,
+     "w": 288,
+     "h": 400,
+     "muzzle": [
+      482,
+      49
+     ]
+    },
+    "light2": {
+     "file": "massive_cleaver_light2.png",
+     "x": 0,
+     "y": 182,
+     "w": 545,
+     "h": 218,
+     "muzzle": [
+      -139,
+      196
+     ]
+    },
+    "light3": {
+     "file": "massive_cleaver_light3.png",
+     "x": 0,
+     "y": 231,
+     "w": 462,
+     "h": 169,
+     "muzzle": [
+      -533,
+      214
+     ]
+    },
+    "heavy1": {
+     "file": "massive_cleaver_heavy1.png",
+     "x": 236,
+     "y": 0,
+     "w": 404,
+     "h": 400,
+     "muzzle": [
+      349,
+      -345
+     ]
+    },
+    "heavy2": {
+     "file": "massive_cleaver_heavy2.png",
+     "x": 437,
+     "y": 0,
+     "w": 203,
+     "h": 400,
+     "muzzle": [
+      782,
+      -965
+     ]
+    },
+    "heavy3": {
+     "file": "massive_cleaver_heavy3.png",
+     "x": 145,
+     "y": 83,
+     "w": 421,
+     "h": 317,
+     "muzzle": [
+      152,
+      237
+     ]
+    },
+    "heavy4": {
+     "file": "massive_cleaver_heavy4.png",
+     "x": 134,
+     "y": 273,
+     "w": 318,
+     "h": 127,
+     "muzzle": [
+      147,
+      441
+     ]
+    },
+    "recover": {
+     "file": "massive_cleaver_recover.png",
+     "x": 138,
+     "y": 56,
+     "w": 405,
+     "h": 344,
+     "muzzle": [
+      151,
+      161
+     ]
+    },
+    "block": {
+     "file": "massive_cleaver_block.png",
+     "x": 154,
+     "y": 0,
+     "w": 486,
+     "h": 400,
+     "muzzle": [
+      196,
+      42
+     ]
+    },
+    "inspect1": {
+     "file": "massive_cleaver_inspect1.png",
+     "x": 187,
+     "y": 0,
+     "w": 420,
+     "h": 400,
+     "muzzle": [
+      370,
+      33
+     ]
+    },
+    "inspect2": {
+     "file": "massive_cleaver_inspect2.png",
+     "x": 62,
+     "y": 0,
+     "w": 458,
+     "h": 400,
+     "muzzle": [
+      135,
+      -27
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.262
+     ],
+     [
+      "light2",
+      0.131
+     ],
+     [
+      "light3",
+      0.229
+     ],
+     [
+      "recover",
+      0.295
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.491
+     ],
+     [
+      "heavy2",
+      0.393
+     ],
+     [
+      "heavy3",
+      0.131
+     ],
+     [
+      "heavy4",
+      0.295
+     ],
+     [
+      "recover",
+      0.458
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.262
+    ],
+    [
+     "light2",
+     0.131
+    ],
+    [
+     "light3",
+     0.229
+    ],
+    [
+     "recover",
+     0.295
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "massive_cleaver",
+   "sound": {
+    "preset": "swing-heavy",
+    "pitch": 0.65
+   },
+   "notes": ""
+  },
+  "giant_bone_club": {
+   "name": "Giant bone club",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Oversized weapons",
+   "packs": [
+    "fantasy",
+    "prehistoric",
+    "horror"
+   ],
+   "tags": [
+    "bone",
+    "club",
+    "fangs",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 90,
+    "heavyDamage": 200,
+    "speed": 0.6,
+    "reach": 1.95,
+    "shotsPerSecond": 0.6,
+    "range": 1.95,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "giant_bone_club_idle.png",
+     "x": 184,
+     "y": 13,
+     "w": 335,
+     "h": 387,
+     "muzzle": [
+      233,
+      44
+     ]
+    },
+    "light1": {
+     "file": "giant_bone_club_light1.png",
+     "x": 463,
+     "y": 0,
+     "w": 177,
+     "h": 400,
+     "muzzle": [
+      661,
+      -12
+     ]
+    },
+    "light2": {
+     "file": "giant_bone_club_light2.png",
+     "x": 40,
+     "y": 176,
+     "w": 515,
+     "h": 224,
+     "muzzle": [
+      90,
+      215
+     ]
+    },
+    "light3": {
+     "file": "giant_bone_club_light3.png",
+     "x": 0,
+     "y": 196,
+     "w": 470,
+     "h": 204,
+     "muzzle": [
+      -63,
+      219
+     ]
+    },
+    "heavy1": {
+     "file": "giant_bone_club_heavy1.png",
+     "x": 502,
+     "y": 0,
+     "w": 138,
+     "h": 400,
+     "muzzle": [
+      621,
+      -334
+     ]
+    },
+    "heavy2": {
+     "file": "giant_bone_club_heavy2.png",
+     "x": 435,
+     "y": 19,
+     "w": 205,
+     "h": 381,
+     "muzzle": [
+      -1652,
+      4184
+     ]
+    },
+    "heavy3": {
+     "file": "giant_bone_club_heavy3.png",
+     "x": 185,
+     "y": 92,
+     "w": 386,
+     "h": 308,
+     "muzzle": [
+      222,
+      130
+     ]
+    },
+    "heavy4": {
+     "file": "giant_bone_club_heavy4.png",
+     "x": 140,
+     "y": 263,
+     "w": 321,
+     "h": 137,
+     "muzzle": [
+      181,
+      303
+     ]
+    },
+    "recover": {
+     "file": "giant_bone_club_recover.png",
+     "x": 235,
+     "y": 75,
+     "w": 305,
+     "h": 325,
+     "muzzle": [
+      276,
+      104
+     ]
+    },
+    "block": {
+     "file": "giant_bone_club_block.png",
+     "x": 78,
+     "y": 0,
+     "w": 562,
+     "h": 400,
+     "muzzle": [
+      83,
+      -97
+     ]
+    },
+    "inspect1": {
+     "file": "giant_bone_club_inspect1.png",
+     "x": 176,
+     "y": 19,
+     "w": 341,
+     "h": 381,
+     "muzzle": [
+      233,
+      48
+     ]
+    },
+    "inspect2": {
+     "file": "giant_bone_club_inspect2.png",
+     "x": 260,
+     "y": 0,
+     "w": 252,
+     "h": 400,
+     "muzzle": [
+      311,
+      20
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.24
+     ],
+     [
+      "light2",
+      0.12
+     ],
+     [
+      "light3",
+      0.21
+     ],
+     [
+      "recover",
+      0.27
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.45
+     ],
+     [
+      "heavy2",
+      0.36
+     ],
+     [
+      "heavy3",
+      0.12
+     ],
+     [
+      "heavy4",
+      0.27
+     ],
+     [
+      "recover",
+      0.42
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.24
+    ],
+    [
+     "light2",
+     0.12
+    ],
+    [
+     "light3",
+     0.21
+    ],
+    [
+     "recover",
+     0.27
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "giant_bone_club",
+   "sound": {
+    "preset": "swing-heavy",
+    "pitch": 0.6
+   },
+   "notes": ""
+  },
+  "giant_spiked_mace": {
+   "name": "Giant spiked mace",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Oversized weapons",
+   "packs": [
+    "fantasy",
+    "medieval"
+   ],
+   "tags": [
+    "mace",
+    "spikes",
+    "huge",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 102,
+    "heavyDamage": 225,
+    "speed": 0.52,
+    "reach": 2.0,
+    "shotsPerSecond": 0.52,
+    "range": 2.0,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "giant_spiked_mace_idle.png",
+     "x": 117,
+     "y": 0,
+     "w": 412,
+     "h": 400,
+     "muzzle": [
+      135,
+      52
+     ]
+    },
+    "light1": {
+     "file": "giant_spiked_mace_light1.png",
+     "x": 480,
+     "y": 0,
+     "w": 160,
+     "h": 400,
+     "muzzle": [
+      517,
+      62
+     ]
+    },
+    "light2": {
+     "file": "giant_spiked_mace_light2.png",
+     "x": 0,
+     "y": 106,
+     "w": 640,
+     "h": 294,
+     "muzzle": [
+      -8,
+      222
+     ]
+    },
+    "light3": {
+     "file": "giant_spiked_mace_light3.png",
+     "x": 0,
+     "y": 112,
+     "w": 571,
+     "h": 288,
+     "muzzle": [
+      -244,
+      249
+     ]
+    },
+    "heavy1": {
+     "file": "giant_spiked_mace_heavy1.png",
+     "x": 517,
+     "y": 0,
+     "w": 123,
+     "h": 400,
+     "muzzle": [
+      431,
+      -266
+     ]
+    },
+    "heavy2": {
+     "file": "giant_spiked_mace_heavy2.png",
+     "x": 385,
+     "y": 48,
+     "w": 255,
+     "h": 352,
+     "muzzle": [
+      867,
+      -939
+     ]
+    },
+    "heavy3": {
+     "file": "giant_spiked_mace_heavy3.png",
+     "x": 98,
+     "y": 60,
+     "w": 468,
+     "h": 340,
+     "muzzle": [
+      186,
+      228
+     ]
+    },
+    "heavy4": {
+     "file": "giant_spiked_mace_heavy4.png",
+     "x": 66,
+     "y": 248,
+     "w": 386,
+     "h": 152,
+     "muzzle": [
+      172,
+      410
+     ]
+    },
+    "recover": {
+     "file": "giant_spiked_mace_recover.png",
+     "x": 162,
+     "y": 4,
+     "w": 381,
+     "h": 396,
+     "muzzle": [
+      201,
+      169
+     ]
+    },
+    "block": {
+     "file": "giant_spiked_mace_block.png",
+     "x": 0,
+     "y": 0,
+     "w": 640,
+     "h": 400,
+     "muzzle": [
+      204,
+      45
+     ]
+    },
+    "inspect1": {
+     "file": "giant_spiked_mace_inspect1.png",
+     "x": 141,
+     "y": 0,
+     "w": 364,
+     "h": 400,
+     "muzzle": [
+      349,
+      66
+     ]
+    },
+    "inspect2": {
+     "file": "giant_spiked_mace_inspect2.png",
+     "x": 196,
+     "y": 0,
+     "w": 324,
+     "h": 400,
+     "muzzle": [
+      210,
+      27
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.277
+     ],
+     [
+      "light2",
+      0.138
+     ],
+     [
+      "light3",
+      0.242
+     ],
+     [
+      "recover",
+      0.312
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.519
+     ],
+     [
+      "heavy2",
+      0.415
+     ],
+     [
+      "heavy3",
+      0.138
+     ],
+     [
+      "heavy4",
+      0.312
+     ],
+     [
+      "recover",
+      0.485
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.277
+    ],
+    [
+     "light2",
+     0.138
+    ],
+    [
+     "light3",
+     0.242
+    ],
+    [
+     "recover",
+     0.312
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "giant_spiked_mace",
+   "sound": {
+    "preset": "swing-heavy",
+    "pitch": 0.6
+   },
+   "notes": ""
+  },
+  "giant_scythe": {
+   "name": "Oversized fantasy scythe",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Oversized weapons",
+   "packs": [
+    "fantasy",
+    "horror"
+   ],
+   "tags": [
+    "scythe",
+    "huge",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 95,
+    "heavyDamage": 215,
+    "speed": 0.55,
+    "reach": 2.3,
+    "shotsPerSecond": 0.55,
+    "range": 2.3,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "giant_scythe_idle.png",
+     "x": 36,
+     "y": 0,
+     "w": 490,
+     "h": 400,
+     "muzzle": [
+      6811,
+      948
+     ]
+    },
+    "light1": {
+     "file": "giant_scythe_light1.png",
+     "x": 263,
+     "y": 0,
+     "w": 377,
+     "h": 400,
+     "muzzle": [
+      264,
+      152
+     ]
+    },
+    "light2": {
+     "file": "giant_scythe_light2.png",
+     "x": 0,
+     "y": 186,
+     "w": 537,
+     "h": 214,
+     "muzzle": [
+      1831,
+      269
+     ]
+    },
+    "light3": {
+     "file": "giant_scythe_light3.png",
+     "x": 0,
+     "y": 226,
+     "w": 351,
+     "h": 174,
+     "muzzle": [
+      969,
+      170
+     ]
+    },
+    "heavy1": {
+     "file": "giant_scythe_heavy1.png",
+     "x": 407,
+     "y": 0,
+     "w": 233,
+     "h": 400,
+     "muzzle": [
+      -239,
+      -229
+     ]
+    },
+    "heavy2": {
+     "file": "giant_scythe_heavy2.png",
+     "x": 478,
+     "y": 0,
+     "w": 162,
+     "h": 400,
+     "muzzle": [
+      412,
+      -104
+     ]
+    },
+    "heavy3": {
+     "file": "giant_scythe_heavy3.png",
+     "x": 56,
+     "y": 89,
+     "w": 511,
+     "h": 311,
+     "muzzle": [
+      0,
+      556
+     ]
+    },
+    "heavy4": {
+     "file": "giant_scythe_heavy4.png",
+     "x": 142,
+     "y": 274,
+     "w": 313,
+     "h": 126,
+     "muzzle": [
+      40,
+      1094
+     ]
+    },
+    "recover": {
+     "file": "giant_scythe_recover.png",
+     "x": 0,
+     "y": 62,
+     "w": 542,
+     "h": 338,
+     "muzzle": [
+      -237,
+      414
+     ]
+    },
+    "block": {
+     "file": "giant_scythe_block.png",
+     "x": 151,
+     "y": 0,
+     "w": 489,
+     "h": 400,
+     "muzzle": [
+      324,
+      192
+     ]
+    },
+    "inspect1": {
+     "file": "giant_scythe_inspect1.png",
+     "x": 191,
+     "y": 0,
+     "w": 449,
+     "h": 400,
+     "muzzle": [
+      666,
+      52
+     ]
+    },
+    "inspect2": {
+     "file": "giant_scythe_inspect2.png",
+     "x": 220,
+     "y": 0,
+     "w": 298,
+     "h": 400,
+     "muzzle": [
+      -1549,
+      -244
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.262
+     ],
+     [
+      "light2",
+      0.131
+     ],
+     [
+      "light3",
+      0.229
+     ],
+     [
+      "recover",
+      0.295
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.491
+     ],
+     [
+      "heavy2",
+      0.393
+     ],
+     [
+      "heavy3",
+      0.131
+     ],
+     [
+      "heavy4",
+      0.295
+     ],
+     [
+      "recover",
+      0.458
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.262
+    ],
+    [
+     "light2",
+     0.131
+    ],
+    [
+     "light3",
+     0.229
+    ],
+    [
+     "recover",
+     0.295
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "giant_scythe",
+   "sound": {
+    "preset": "swing-heavy",
+    "pitch": 0.6
+   },
+   "notes": ""
+  }
+ }
+}

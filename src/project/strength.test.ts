@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ENEMIES, DEFAULT_WEAPONS } from './rules';
+import { DEFAULT_ENEMIES, DEFAULT_WEAPONS, packWeaponSettings } from './rules';
+import { PACK_WEAPON_LIST } from '../assets/weaponPacks';
 import { enemyAt, enemyStrength, weaponAt, weaponStrength } from './strength';
 import type { EnemyId, WeaponId } from './types';
 
@@ -40,5 +41,15 @@ describe('strength presets', () => {
     expect(weaponStrength('pistol', { ...DEFAULT_WEAPONS.pistol, damage: DEFAULT_WEAPONS.pistol.damage + 3 })).toBe('custom');
     // A weapon's magazine or reload does not make it Custom: only damage and rate of fire count.
     expect(weaponStrength('pistol', { ...DEFAULT_WEAPONS.pistol, magazine: 99 })).toBe('normal');
+  });
+
+  it("a library weapon's Normal is its own pack numbers, and Strong is stronger than them", () => {
+    for (const p of PACK_WEAPON_LIST.slice(0, 40)) {
+      const own = packWeaponSettings(p);
+      const id = p.id as WeaponId;
+      expect(weaponAt(id, 'normal', own), p.id).toEqual(own);
+      expect(weaponStrength(id, own), p.id).toBe('normal');
+      expect(weaponAt(id, 'strong', own).damage, p.id).toBeGreaterThanOrEqual(own.damage);
+    }
   });
 });

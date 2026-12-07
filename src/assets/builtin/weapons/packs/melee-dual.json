@@ -1,0 +1,3206 @@
+{
+ "pack": "melee-dual",
+ "weapons": {
+  "dual_knives": {
+   "name": "Dual knives",
+   "base": "knife",
+   "profile": "dual",
+   "group": "Dual-wielded weapons",
+   "packs": [
+    "military",
+    "urban",
+    "survival"
+   ],
+   "tags": [
+    "knife",
+    "dual",
+    "two",
+    "fighting knife"
+   ],
+   "stats": {
+    "damage": 18,
+    "heavyDamage": 40,
+    "speed": 3.2,
+    "reach": 1.15,
+    "shotsPerSecond": 3.2,
+    "range": 1.15,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "dual_knives_idle.png",
+     "x": 0,
+     "y": 177,
+     "w": 640,
+     "h": 223,
+     "muzzle": [
+      422,
+      178
+     ],
+     "muzzleL": [
+      218,
+      178
+     ]
+    },
+    "light1": {
+     "file": "dual_knives_light1.png",
+     "x": 0,
+     "y": 77,
+     "w": 640,
+     "h": 323,
+     "muzzle": [
+      538,
+      77
+     ],
+     "muzzleL": [
+      202,
+      178
+     ]
+    },
+    "light2": {
+     "file": "dual_knives_light2.png",
+     "x": 0,
+     "y": 213,
+     "w": 569,
+     "h": 187,
+     "muzzle": [
+      329,
+      213
+     ],
+     "muzzleL": [
+      217,
+      219
+     ]
+    },
+    "light3": {
+     "file": "dual_knives_light3.png",
+     "x": 0,
+     "y": 77,
+     "w": 640,
+     "h": 323,
+     "muzzle": [
+      423,
+      219
+     ],
+     "muzzleL": [
+      102,
+      77
+     ]
+    },
+    "light4": {
+     "file": "dual_knives_light4.png",
+     "x": 73,
+     "y": 177,
+     "w": 567,
+     "h": 223,
+     "muzzle": [
+      438,
+      178
+     ],
+     "muzzleL": [
+      311,
+      213
+     ]
+    },
+    "heavy1": {
+     "file": "dual_knives_heavy1.png",
+     "x": 0,
+     "y": 186,
+     "w": 640,
+     "h": 206,
+     "muzzle": [
+      697,
+      18
+     ],
+     "muzzleL": [
+      -57,
+      18
+     ]
+    },
+    "heavy2": {
+     "file": "dual_knives_heavy2.png",
+     "x": 0,
+     "y": 109,
+     "w": 640,
+     "h": 194,
+     "muzzle": [
+      897,
+      -83
+     ],
+     "muzzleL": [
+      -257,
+      -83
+     ]
+    },
+    "heavy3": {
+     "file": "dual_knives_heavy3.png",
+     "x": 0,
+     "y": 185,
+     "w": 640,
+     "h": 215,
+     "muzzle": [
+      263,
+      291
+     ],
+     "muzzleL": [
+      377,
+      291
+     ]
+    },
+    "heavy4": {
+     "file": "dual_knives_heavy4.png",
+     "x": 140,
+     "y": 277,
+     "w": 362,
+     "h": 123,
+     "muzzle": [
+      208,
+      455
+     ],
+     "muzzleL": [
+      432,
+      455
+     ]
+    },
+    "recover": {
+     "file": "dual_knives_recover.png",
+     "x": 0,
+     "y": 219,
+     "w": 640,
+     "h": 181,
+     "muzzle": [
+      399,
+      219
+     ],
+     "muzzleL": [
+      241,
+      219
+     ]
+    },
+    "block": {
+     "file": "dual_knives_block.png",
+     "x": 99,
+     "y": 106,
+     "w": 460,
+     "h": 294,
+     "muzzle": [
+      263,
+      107
+     ],
+     "muzzleL": [
+      373,
+      121
+     ]
+    },
+    "inspect1": {
+     "file": "dual_knives_inspect1.png",
+     "x": 0,
+     "y": 79,
+     "w": 580,
+     "h": 321,
+     "muzzle": [
+      403,
+      79
+     ],
+     "muzzleL": [
+      209,
+      219
+     ]
+    },
+    "inspect2": {
+     "file": "dual_knives_inspect2.png",
+     "x": 60,
+     "y": 79,
+     "w": 580,
+     "h": 321,
+     "muzzle": [
+      431,
+      219
+     ],
+     "muzzleL": [
+      237,
+      79
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.049
+     ],
+     [
+      "light2",
+      0.049
+     ],
+     [
+      "light3",
+      0.049
+     ],
+     [
+      "light4",
+      0.049
+     ],
+     [
+      "recover",
+      0.065
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.13
+     ],
+     [
+      "heavy2",
+      0.098
+     ],
+     [
+      "heavy3",
+      0.057
+     ],
+     [
+      "heavy4",
+      0.098
+     ],
+     [
+      "recover",
+      0.114
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.049
+    ],
+    [
+     "light2",
+     0.049
+    ],
+    [
+     "light3",
+     0.049
+    ],
+    [
+     "light4",
+     0.049
+    ],
+    [
+     "recover",
+     0.065
+    ]
+   ],
+   "hits": {
+    "light": [
+     "light2",
+     "light4"
+    ],
+    "heavy": "heavy3"
+   },
+   "pickup": "dual_knives",
+   "sound": {
+    "preset": "knife",
+    "pitch": 1.05
+   },
+   "notes": ""
+  },
+  "dual_daggers": {
+   "name": "Dual daggers",
+   "base": "knife",
+   "profile": "dual",
+   "group": "Dual-wielded weapons",
+   "packs": [
+    "fantasy",
+    "medieval"
+   ],
+   "tags": [
+    "dagger",
+    "dual",
+    "two",
+    "brass"
+   ],
+   "stats": {
+    "damage": 20,
+    "heavyDamage": 42,
+    "speed": 3.0,
+    "reach": 1.2,
+    "shotsPerSecond": 3.0,
+    "range": 1.2,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "dual_daggers_idle.png",
+     "x": 0,
+     "y": 156,
+     "w": 640,
+     "h": 244,
+     "muzzle": [
+      409,
+      156
+     ],
+     "muzzleL": [
+      231,
+      156
+     ]
+    },
+    "light1": {
+     "file": "dual_daggers_light1.png",
+     "x": 0,
+     "y": 43,
+     "w": 640,
+     "h": 357,
+     "muzzle": [
+      529,
+      44
+     ],
+     "muzzleL": [
+      215,
+      156
+     ]
+    },
+    "light2": {
+     "file": "dual_daggers_light2.png",
+     "x": 0,
+     "y": 199,
+     "w": 568,
+     "h": 201,
+     "muzzle": [
+      324,
+      207
+     ],
+     "muzzleL": [
+      233,
+      199
+     ]
+    },
+    "light3": {
+     "file": "dual_daggers_light3.png",
+     "x": 0,
+     "y": 43,
+     "w": 640,
+     "h": 357,
+     "muzzle": [
+      407,
+      199
+     ],
+     "muzzleL": [
+      111,
+      44
+     ]
+    },
+    "light4": {
+     "file": "dual_daggers_light4.png",
+     "x": 74,
+     "y": 156,
+     "w": 566,
+     "h": 244,
+     "muzzle": [
+      425,
+      156
+     ],
+     "muzzleL": [
+      316,
+      207
+     ]
+    },
+    "heavy1": {
+     "file": "dual_daggers_heavy1.png",
+     "x": 0,
+     "y": 166,
+     "w": 640,
+     "h": 234,
+     "muzzle": [
+      701,
+      -12
+     ],
+     "muzzleL": [
+      -61,
+      -12
+     ]
+    },
+    "heavy2": {
+     "file": "dual_daggers_heavy2.png",
+     "x": 0,
+     "y": 89,
+     "w": 640,
+     "h": 218,
+     "muzzle": [
+      932,
+      -127
+     ],
+     "muzzleL": [
+      -292,
+      -127
+     ]
+    },
+    "heavy3": {
+     "file": "dual_daggers_heavy3.png",
+     "x": 0,
+     "y": 185,
+     "w": 640,
+     "h": 215,
+     "muzzle": [
+      246,
+      293
+     ],
+     "muzzleL": [
+      394,
+      293
+     ]
+    },
+    "heavy4": {
+     "file": "dual_daggers_heavy4.png",
+     "x": 140,
+     "y": 277,
+     "w": 362,
+     "h": 123,
+     "muzzle": [
+      186,
+      465
+     ],
+     "muzzleL": [
+      454,
+      465
+     ]
+    },
+    "recover": {
+     "file": "dual_daggers_recover.png",
+     "x": 0,
+     "y": 199,
+     "w": 640,
+     "h": 201,
+     "muzzle": [
+      385,
+      199
+     ],
+     "muzzleL": [
+      255,
+      199
+     ]
+    },
+    "block": {
+     "file": "dual_daggers_block.png",
+     "x": 97,
+     "y": 82,
+     "w": 465,
+     "h": 318,
+     "muzzle": [
+      246,
+      83
+     ],
+     "muzzleL": [
+      389,
+      98
+     ]
+    },
+    "inspect1": {
+     "file": "dual_daggers_inspect1.png",
+     "x": 0,
+     "y": 48,
+     "w": 581,
+     "h": 352,
+     "muzzle": [
+      393,
+      48
+     ],
+     "muzzleL": [
+      225,
+      199
+     ]
+    },
+    "inspect2": {
+     "file": "dual_daggers_inspect2.png",
+     "x": 59,
+     "y": 48,
+     "w": 581,
+     "h": 352,
+     "muzzle": [
+      415,
+      199
+     ],
+     "muzzleL": [
+      247,
+      48
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.052
+     ],
+     [
+      "light2",
+      0.052
+     ],
+     [
+      "light3",
+      0.052
+     ],
+     [
+      "light4",
+      0.052
+     ],
+     [
+      "recover",
+      0.069
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.139
+     ],
+     [
+      "heavy2",
+      0.104
+     ],
+     [
+      "heavy3",
+      0.061
+     ],
+     [
+      "heavy4",
+      0.104
+     ],
+     [
+      "recover",
+      0.121
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.052
+    ],
+    [
+     "light2",
+     0.052
+    ],
+    [
+     "light3",
+     0.052
+    ],
+    [
+     "light4",
+     0.052
+    ],
+    [
+     "recover",
+     0.069
+    ]
+   ],
+   "hits": {
+    "light": [
+     "light2",
+     "light4"
+    ],
+    "heavy": "heavy3"
+   },
+   "pickup": "dual_daggers",
+   "sound": {
+    "preset": "knife",
+    "pitch": 1.0
+   },
+   "notes": ""
+  },
+  "dual_swords": {
+   "name": "Dual swords",
+   "base": "axe",
+   "profile": "dual",
+   "group": "Dual-wielded weapons",
+   "packs": [
+    "fantasy",
+    "martial arts"
+   ],
+   "tags": [
+    "sword",
+    "dual",
+    "two",
+    "ring pommel"
+   ],
+   "stats": {
+    "damage": 28,
+    "heavyDamage": 60,
+    "speed": 2.4,
+    "reach": 1.5,
+    "shotsPerSecond": 2.4,
+    "range": 1.5,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "dual_swords_idle.png",
+     "x": 0,
+     "y": 20,
+     "w": 640,
+     "h": 380,
+     "muzzle": [
+      397,
+      20
+     ],
+     "muzzleL": [
+      243,
+      20
+     ]
+    },
+    "light1": {
+     "file": "dual_swords_light1.png",
+     "x": 0,
+     "y": 20,
+     "w": 640,
+     "h": 380,
+     "muzzle": [
+      787,
+      -126
+     ],
+     "muzzleL": [
+      234,
+      20
+     ]
+    },
+    "light2": {
+     "file": "dual_swords_light2.png",
+     "x": 0,
+     "y": 166,
+     "w": 580,
+     "h": 234,
+     "muzzle": [
+      137,
+      199
+     ],
+     "muzzleL": [
+      354,
+      167
+     ]
+    },
+    "light3": {
+     "file": "dual_swords_light3.png",
+     "x": 0,
+     "y": 144,
+     "w": 640,
+     "h": 256,
+     "muzzle": [
+      286,
+      167
+     ],
+     "muzzleL": [
+      -147,
+      -126
+     ]
+    },
+    "light4": {
+     "file": "dual_swords_light4.png",
+     "x": 60,
+     "y": 20,
+     "w": 580,
+     "h": 380,
+     "muzzle": [
+      406,
+      20
+     ],
+     "muzzleL": [
+      503,
+      199
+     ]
+    },
+    "heavy1": {
+     "file": "dual_swords_heavy1.png",
+     "x": 0,
+     "y": 100,
+     "w": 640,
+     "h": 253,
+     "muzzle": [
+      929,
+      -486
+     ],
+     "muzzleL": [
+      -289,
+      -486
+     ]
+    },
+    "heavy2": {
+     "file": "dual_swords_heavy2.png",
+     "x": 0,
+     "y": 90,
+     "w": 640,
+     "h": 175,
+     "muzzle": [
+      -40174,
+      33303
+     ],
+     "muzzleL": [
+      40814,
+      33303
+     ]
+    },
+    "heavy3": {
+     "file": "dual_swords_heavy3.png",
+     "x": 0,
+     "y": 184,
+     "w": 640,
+     "h": 216,
+     "muzzle": [
+      206,
+      359
+     ],
+     "muzzleL": [
+      434,
+      359
+     ]
+    },
+    "heavy4": {
+     "file": "dual_swords_heavy4.png",
+     "x": 141,
+     "y": 288,
+     "w": 358,
+     "h": 112,
+     "muzzle": [
+      29,
+      569
+     ],
+     "muzzleL": [
+      611,
+      569
+     ]
+    },
+    "recover": {
+     "file": "dual_swords_recover.png",
+     "x": 0,
+     "y": 166,
+     "w": 640,
+     "h": 234,
+     "muzzle": [
+      274,
+      167
+     ],
+     "muzzleL": [
+      366,
+      167
+     ]
+    },
+    "block": {
+     "file": "dual_swords_block.png",
+     "x": 98,
+     "y": 0,
+     "w": 460,
+     "h": 400,
+     "muzzle": [
+      72,
+      -79
+     ],
+     "muzzleL": [
+      557,
+      -60
+     ]
+    },
+    "inspect1": {
+     "file": "dual_swords_inspect1.png",
+     "x": 0,
+     "y": 0,
+     "w": 590,
+     "h": 400,
+     "muzzle": [
+      274,
+      -144
+     ],
+     "muzzleL": [
+      350,
+      167
+     ]
+    },
+    "inspect2": {
+     "file": "dual_swords_inspect2.png",
+     "x": 50,
+     "y": 0,
+     "w": 590,
+     "h": 400,
+     "muzzle": [
+      290,
+      167
+     ],
+     "muzzleL": [
+      366,
+      -144
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.065
+     ],
+     [
+      "light2",
+      0.065
+     ],
+     [
+      "light3",
+      0.065
+     ],
+     [
+      "light4",
+      0.065
+     ],
+     [
+      "recover",
+      0.087
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.173
+     ],
+     [
+      "heavy2",
+      0.13
+     ],
+     [
+      "heavy3",
+      0.076
+     ],
+     [
+      "heavy4",
+      0.13
+     ],
+     [
+      "recover",
+      0.152
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.065
+    ],
+    [
+     "light2",
+     0.065
+    ],
+    [
+     "light3",
+     0.065
+    ],
+    [
+     "light4",
+     0.065
+    ],
+    [
+     "recover",
+     0.087
+    ]
+   ],
+   "hits": {
+    "light": [
+     "light2",
+     "light4"
+    ],
+    "heavy": "heavy3"
+   },
+   "pickup": "dual_swords",
+   "sound": {
+    "preset": "swing-sword",
+    "pitch": 1.0
+   },
+   "notes": ""
+  },
+  "dual_hatchets": {
+   "name": "Dual hatchets",
+   "base": "axe",
+   "profile": "dual",
+   "group": "Dual-wielded weapons",
+   "packs": [
+    "survival",
+    "horror"
+   ],
+   "tags": [
+    "hatchet",
+    "dual",
+    "two",
+    "axe"
+   ],
+   "stats": {
+    "damage": 26,
+    "heavyDamage": 54,
+    "speed": 2.4,
+    "reach": 1.25,
+    "shotsPerSecond": 2.4,
+    "range": 1.25,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "dual_hatchets_idle.png",
+     "x": 0,
+     "y": 147,
+     "w": 640,
+     "h": 253,
+     "muzzle": [
+      370,
+      182
+     ],
+     "muzzleL": [
+      270,
+      182
+     ]
+    },
+    "light1": {
+     "file": "dual_hatchets_light1.png",
+     "x": 0,
+     "y": 33,
+     "w": 640,
+     "h": 367,
+     "muzzle": [
+      480,
+      116
+     ],
+     "muzzleL": [
+      256,
+      182
+     ]
+    },
+    "light2": {
+     "file": "dual_hatchets_light2.png",
+     "x": 0,
+     "y": 193,
+     "w": 640,
+     "h": 207,
+     "muzzle": [
+      262,
+      297
+     ],
+     "muzzleL": [
+      308,
+      319
+     ]
+    },
+    "light3": {
+     "file": "dual_hatchets_light3.png",
+     "x": 0,
+     "y": 33,
+     "w": 640,
+     "h": 367,
+     "muzzle": [
+      332,
+      319
+     ],
+     "muzzleL": [
+      160,
+      116
+     ]
+    },
+    "light4": {
+     "file": "dual_hatchets_light4.png",
+     "x": 0,
+     "y": 147,
+     "w": 640,
+     "h": 253,
+     "muzzle": [
+      384,
+      182
+     ],
+     "muzzleL": [
+      378,
+      297
+     ]
+    },
+    "heavy1": {
+     "file": "dual_hatchets_heavy1.png",
+     "x": 0,
+     "y": 148,
+     "w": 640,
+     "h": 215,
+     "muzzle": [
+      679,
+      -49
+     ],
+     "muzzleL": [
+      -39,
+      -49
+     ]
+    },
+    "heavy2": {
+     "file": "dual_hatchets_heavy2.png",
+     "x": 0,
+     "y": 0,
+     "w": 640,
+     "h": 257,
+     "muzzle": [
+      623,
+      -312
+     ],
+     "muzzleL": [
+      17,
+      -312
+     ]
+    },
+    "heavy3": {
+     "file": "dual_hatchets_heavy3.png",
+     "x": 0,
+     "y": 136,
+     "w": 640,
+     "h": 264,
+     "muzzle": [
+      361,
+      342
+     ],
+     "muzzleL": [
+      279,
+      342
+     ]
+    },
+    "heavy4": {
+     "file": "dual_hatchets_heavy4.png",
+     "x": 62,
+     "y": 260,
+     "w": 515,
+     "h": 140,
+     "muzzle": [
+      413,
+      571
+     ],
+     "muzzleL": [
+      227,
+      571
+     ]
+    },
+    "recover": {
+     "file": "dual_hatchets_recover.png",
+     "x": 0,
+     "y": 231,
+     "w": 640,
+     "h": 169,
+     "muzzle": [
+      311,
+      319
+     ],
+     "muzzleL": [
+      329,
+      319
+     ]
+    },
+    "block": {
+     "file": "dual_hatchets_block.png",
+     "x": 98,
+     "y": 91,
+     "w": 460,
+     "h": 309,
+     "muzzle": [
+      293,
+      153
+     ],
+     "muzzleL": [
+      346,
+      161
+     ]
+    },
+    "inspect1": {
+     "file": "dual_hatchets_inspect1.png",
+     "x": 0,
+     "y": 64,
+     "w": 591,
+     "h": 336,
+     "muzzle": [
+      465,
+      94
+     ],
+     "muzzleL": [
+      302,
+      319
+     ]
+    },
+    "inspect2": {
+     "file": "dual_hatchets_inspect2.png",
+     "x": 49,
+     "y": 64,
+     "w": 591,
+     "h": 336,
+     "muzzle": [
+      338,
+      319
+     ],
+     "muzzleL": [
+      175,
+      94
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.065
+     ],
+     [
+      "light2",
+      0.065
+     ],
+     [
+      "light3",
+      0.065
+     ],
+     [
+      "light4",
+      0.065
+     ],
+     [
+      "recover",
+      0.087
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.173
+     ],
+     [
+      "heavy2",
+      0.13
+     ],
+     [
+      "heavy3",
+      0.076
+     ],
+     [
+      "heavy4",
+      0.13
+     ],
+     [
+      "recover",
+      0.152
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.065
+    ],
+    [
+     "light2",
+     0.065
+    ],
+    [
+     "light3",
+     0.065
+    ],
+    [
+     "light4",
+     0.065
+    ],
+    [
+     "recover",
+     0.087
+    ]
+   ],
+   "hits": {
+    "light": [
+     "light2",
+     "light4"
+    ],
+    "heavy": "heavy3"
+   },
+   "pickup": "dual_hatchets",
+   "sound": {
+    "preset": "axe",
+    "pitch": 1.05
+   },
+   "notes": ""
+  },
+  "dual_tomahawks": {
+   "name": "Dual tomahawks",
+   "base": "axe",
+   "profile": "dual",
+   "group": "Dual-wielded weapons",
+   "packs": [
+    "frontier",
+    "survival"
+   ],
+   "tags": [
+    "tomahawk",
+    "dual",
+    "two",
+    "axe"
+   ],
+   "stats": {
+    "damage": 26,
+    "heavyDamage": 54,
+    "speed": 2.5,
+    "reach": 1.25,
+    "shotsPerSecond": 2.5,
+    "range": 1.25,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "dual_tomahawks_idle.png",
+     "x": 0,
+     "y": 128,
+     "w": 640,
+     "h": 272,
+     "muzzle": [
+      360,
+      155
+     ],
+     "muzzleL": [
+      280,
+      155
+     ]
+    },
+    "light1": {
+     "file": "dual_tomahawks_light1.png",
+     "x": 0,
+     "y": 0,
+     "w": 640,
+     "h": 400,
+     "muzzle": [
+      482,
+      91
+     ],
+     "muzzleL": [
+      267,
+      155
+     ]
+    },
+    "light2": {
+     "file": "dual_tomahawks_light2.png",
+     "x": 0,
+     "y": 172,
+     "w": 640,
+     "h": 228,
+     "muzzle": [
+      243,
+      283
+     ],
+     "muzzleL": [
+      329,
+      298
+     ]
+    },
+    "light3": {
+     "file": "dual_tomahawks_light3.png",
+     "x": 0,
+     "y": 0,
+     "w": 640,
+     "h": 400,
+     "muzzle": [
+      311,
+      298
+     ],
+     "muzzleL": [
+      158,
+      91
+     ]
+    },
+    "light4": {
+     "file": "dual_tomahawks_light4.png",
+     "x": 0,
+     "y": 128,
+     "w": 640,
+     "h": 272,
+     "muzzle": [
+      373,
+      155
+     ],
+     "muzzleL": [
+      397,
+      283
+     ]
+    },
+    "heavy1": {
+     "file": "dual_tomahawks_heavy1.png",
+     "x": 0,
+     "y": 147,
+     "w": 640,
+     "h": 253,
+     "muzzle": [
+      705,
+      -106
+     ],
+     "muzzleL": [
+      -65,
+      -106
+     ]
+    },
+    "heavy2": {
+     "file": "dual_tomahawks_heavy2.png",
+     "x": 0,
+     "y": 0,
+     "w": 640,
+     "h": 296,
+     "muzzle": [
+      663,
+      -453
+     ],
+     "muzzleL": [
+      -23,
+      -453
+     ]
+    },
+    "heavy3": {
+     "file": "dual_tomahawks_heavy3.png",
+     "x": 0,
+     "y": 136,
+     "w": 640,
+     "h": 264,
+     "muzzle": [
+      352,
+      343
+     ],
+     "muzzleL": [
+      288,
+      343
+     ]
+    },
+    "heavy4": {
+     "file": "dual_tomahawks_heavy4.png",
+     "x": 61,
+     "y": 215,
+     "w": 518,
+     "h": 185,
+     "muzzle": [
+      401,
+      585
+     ],
+     "muzzleL": [
+      239,
+      585
+     ]
+    },
+    "recover": {
+     "file": "dual_tomahawks_recover.png",
+     "x": 0,
+     "y": 212,
+     "w": 640,
+     "h": 188,
+     "muzzle": [
+      293,
+      298
+     ],
+     "muzzleL": [
+      347,
+      298
+     ]
+    },
+    "block": {
+     "file": "dual_tomahawks_block.png",
+     "x": 100,
+     "y": 59,
+     "w": 456,
+     "h": 341,
+     "muzzle": [
+      272,
+      128
+     ],
+     "muzzleL": [
+      366,
+      138
+     ]
+    },
+    "inspect1": {
+     "file": "dual_tomahawks_inspect1.png",
+     "x": 0,
+     "y": 40,
+     "w": 589,
+     "h": 360,
+     "muzzle": [
+      446,
+      61
+     ],
+     "muzzleL": [
+      323,
+      298
+     ]
+    },
+    "inspect2": {
+     "file": "dual_tomahawks_inspect2.png",
+     "x": 51,
+     "y": 40,
+     "w": 589,
+     "h": 360,
+     "muzzle": [
+      317,
+      298
+     ],
+     "muzzleL": [
+      194,
+      61
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.062
+     ],
+     [
+      "light2",
+      0.062
+     ],
+     [
+      "light3",
+      0.062
+     ],
+     [
+      "light4",
+      0.062
+     ],
+     [
+      "recover",
+      0.083
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.166
+     ],
+     [
+      "heavy2",
+      0.125
+     ],
+     [
+      "heavy3",
+      0.073
+     ],
+     [
+      "heavy4",
+      0.125
+     ],
+     [
+      "recover",
+      0.146
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.062
+    ],
+    [
+     "light2",
+     0.062
+    ],
+    [
+     "light3",
+     0.062
+    ],
+    [
+     "light4",
+     0.062
+    ],
+    [
+     "recover",
+     0.083
+    ]
+   ],
+   "hits": {
+    "light": [
+     "light2",
+     "light4"
+    ],
+    "heavy": "heavy3"
+   },
+   "pickup": "dual_tomahawks",
+   "sound": {
+    "preset": "axe",
+    "pitch": 1.1
+   },
+   "notes": ""
+  },
+  "dual_clubs": {
+   "name": "Dual clubs",
+   "base": "axe",
+   "profile": "dual",
+   "group": "Dual-wielded weapons",
+   "packs": [
+    "prehistoric",
+    "fantasy"
+   ],
+   "tags": [
+    "club",
+    "dual",
+    "two",
+    "studded"
+   ],
+   "stats": {
+    "damage": 24,
+    "heavyDamage": 50,
+    "speed": 2.4,
+    "reach": 1.2,
+    "shotsPerSecond": 2.4,
+    "range": 1.2,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "dual_clubs_idle.png",
+     "x": 0,
+     "y": 111,
+     "w": 640,
+     "h": 289,
+     "muzzle": [
+      433,
+      131
+     ],
+     "muzzleL": [
+      207,
+      131
+     ]
+    },
+    "light1": {
+     "file": "dual_clubs_light1.png",
+     "x": 0,
+     "y": 3,
+     "w": 640,
+     "h": 397,
+     "muzzle": [
+      568,
+      28
+     ],
+     "muzzleL": [
+      195,
+      131
+     ]
+    },
+    "light2": {
+     "file": "dual_clubs_light2.png",
+     "x": 0,
+     "y": 192,
+     "w": 640,
+     "h": 208,
+     "muzzle": [
+      257,
+      209
+     ],
+     "muzzleL": [
+      284,
+      236
+     ]
+    },
+    "light3": {
+     "file": "dual_clubs_light3.png",
+     "x": 0,
+     "y": 3,
+     "w": 640,
+     "h": 397,
+     "muzzle": [
+      356,
+      236
+     ],
+     "muzzleL": [
+      72,
+      28
+     ]
+    },
+    "light4": {
+     "file": "dual_clubs_light4.png",
+     "x": 0,
+     "y": 111,
+     "w": 640,
+     "h": 289,
+     "muzzle": [
+      445,
+      131
+     ],
+     "muzzleL": [
+      383,
+      209
+     ]
+    },
+    "heavy1": {
+     "file": "dual_clubs_heavy1.png",
+     "x": 0,
+     "y": 150,
+     "w": 640,
+     "h": 194,
+     "muzzle": [
+      945,
+      -297
+     ],
+     "muzzleL": [
+      -305,
+      -297
+     ]
+    },
+    "heavy2": {
+     "file": "dual_clubs_heavy2.png",
+     "x": 0,
+     "y": 0,
+     "w": 640,
+     "h": 257,
+     "muzzle": [
+      1114,
+      -1170
+     ],
+     "muzzleL": [
+      -474,
+      -1170
+     ]
+    },
+    "heavy3": {
+     "file": "dual_clubs_heavy3.png",
+     "x": 0,
+     "y": 136,
+     "w": 640,
+     "h": 264,
+     "muzzle": [
+      345,
+      278
+     ],
+     "muzzleL": [
+      295,
+      278
+     ]
+    },
+    "heavy4": {
+     "file": "dual_clubs_heavy4.png",
+     "x": 61,
+     "y": 260,
+     "w": 517,
+     "h": 140,
+     "muzzle": [
+      381,
+      479
+     ],
+     "muzzleL": [
+      259,
+      479
+     ]
+    },
+    "recover": {
+     "file": "dual_clubs_recover.png",
+     "x": 0,
+     "y": 218,
+     "w": 640,
+     "h": 182,
+     "muzzle": [
+      339,
+      236
+     ],
+     "muzzleL": [
+      301,
+      236
+     ]
+    },
+    "block": {
+     "file": "dual_clubs_block.png",
+     "x": 93,
+     "y": 51,
+     "w": 470,
+     "h": 349,
+     "muzzle": [
+      212,
+      77
+     ],
+     "muzzleL": [
+      422,
+      91
+     ]
+    },
+    "inspect1": {
+     "file": "dual_clubs_inspect1.png",
+     "x": 0,
+     "y": 23,
+     "w": 593,
+     "h": 377,
+     "muzzle": [
+      348,
+      50
+     ],
+     "muzzleL": [
+      278,
+      236
+     ]
+    },
+    "inspect2": {
+     "file": "dual_clubs_inspect2.png",
+     "x": 47,
+     "y": 23,
+     "w": 593,
+     "h": 377,
+     "muzzle": [
+      362,
+      236
+     ],
+     "muzzleL": [
+      292,
+      50
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.065
+     ],
+     [
+      "light2",
+      0.065
+     ],
+     [
+      "light3",
+      0.065
+     ],
+     [
+      "light4",
+      0.065
+     ],
+     [
+      "recover",
+      0.087
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.173
+     ],
+     [
+      "heavy2",
+      0.13
+     ],
+     [
+      "heavy3",
+      0.076
+     ],
+     [
+      "heavy4",
+      0.13
+     ],
+     [
+      "recover",
+      0.152
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.065
+    ],
+    [
+     "light2",
+     0.065
+    ],
+    [
+     "light3",
+     0.065
+    ],
+    [
+     "light4",
+     0.065
+    ],
+    [
+     "recover",
+     0.087
+    ]
+   ],
+   "hits": {
+    "light": [
+     "light2",
+     "light4"
+    ],
+    "heavy": "heavy3"
+   },
+   "pickup": "dual_clubs",
+   "sound": {
+    "preset": "blunt",
+    "pitch": 1.05
+   },
+   "notes": ""
+  },
+  "dual_batons": {
+   "name": "Dual batons",
+   "base": "axe",
+   "profile": "dual",
+   "group": "Dual-wielded weapons",
+   "packs": [
+    "police",
+    "urban"
+   ],
+   "tags": [
+    "baton",
+    "dual",
+    "two",
+    "police"
+   ],
+   "stats": {
+    "damage": 20,
+    "heavyDamage": 44,
+    "speed": 2.8,
+    "reach": 1.25,
+    "shotsPerSecond": 2.8,
+    "range": 1.25,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "dual_batons_idle.png",
+     "x": 0,
+     "y": 77,
+     "w": 640,
+     "h": 323,
+     "muzzle": [
+      409,
+      86
+     ],
+     "muzzleL": [
+      231,
+      86
+     ]
+    },
+    "light1": {
+     "file": "dual_batons_light1.png",
+     "x": 0,
+     "y": 0,
+     "w": 640,
+     "h": 400,
+     "muzzle": [
+      567,
+      -23
+     ],
+     "muzzleL": [
+      220,
+      86
+     ]
+    },
+    "light2": {
+     "file": "dual_batons_light2.png",
+     "x": 0,
+     "y": 181,
+     "w": 640,
+     "h": 219,
+     "muzzle": [
+      220,
+      189
+     ],
+     "muzzleL": [
+      321,
+      208
+     ]
+    },
+    "light3": {
+     "file": "dual_batons_light3.png",
+     "x": 0,
+     "y": 0,
+     "w": 640,
+     "h": 400,
+     "muzzle": [
+      319,
+      208
+     ],
+     "muzzleL": [
+      73,
+      -23
+     ]
+    },
+    "light4": {
+     "file": "dual_batons_light4.png",
+     "x": 0,
+     "y": 77,
+     "w": 640,
+     "h": 323,
+     "muzzle": [
+      420,
+      86
+     ],
+     "muzzleL": [
+      420,
+      189
+     ]
+    },
+    "heavy1": {
+     "file": "dual_batons_heavy1.png",
+     "x": 0,
+     "y": 149,
+     "w": 640,
+     "h": 196,
+     "muzzle": [
+      1076,
+      -538
+     ],
+     "muzzleL": [
+      -436,
+      -538
+     ]
+    },
+    "heavy2": {
+     "file": "dual_batons_heavy2.png",
+     "x": 0,
+     "y": 0,
+     "w": 640,
+     "h": 257,
+     "muzzle": [
+      2579,
+      -4681
+     ],
+     "muzzleL": [
+      -1939,
+      -4681
+     ]
+    },
+    "heavy3": {
+     "file": "dual_batons_heavy3.png",
+     "x": 0,
+     "y": 135,
+     "w": 640,
+     "h": 265,
+     "muzzle": [
+      331,
+      286
+     ],
+     "muzzleL": [
+      309,
+      286
+     ]
+    },
+    "heavy4": {
+     "file": "dual_batons_heavy4.png",
+     "x": 62,
+     "y": 260,
+     "w": 515,
+     "h": 140,
+     "muzzle": [
+      365,
+      506
+     ],
+     "muzzleL": [
+      275,
+      506
+     ]
+    },
+    "recover": {
+     "file": "dual_batons_recover.png",
+     "x": 0,
+     "y": 200,
+     "w": 640,
+     "h": 200,
+     "muzzle": [
+      304,
+      208
+     ],
+     "muzzleL": [
+      336,
+      208
+     ]
+    },
+    "block": {
+     "file": "dual_batons_block.png",
+     "x": 95,
+     "y": 6,
+     "w": 466,
+     "h": 394,
+     "muzzle": [
+      163,
+      20
+     ],
+     "muzzleL": [
+      470,
+      36
+     ]
+    },
+    "inspect1": {
+     "file": "dual_batons_inspect1.png",
+     "x": 0,
+     "y": 0,
+     "w": 592,
+     "h": 400,
+     "muzzle": [
+      318,
+      -13
+     ],
+     "muzzleL": [
+      316,
+      208
+     ]
+    },
+    "inspect2": {
+     "file": "dual_batons_inspect2.png",
+     "x": 48,
+     "y": 0,
+     "w": 592,
+     "h": 400,
+     "muzzle": [
+      324,
+      208
+     ],
+     "muzzleL": [
+      322,
+      -13
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.056
+     ],
+     [
+      "light2",
+      0.056
+     ],
+     [
+      "light3",
+      0.056
+     ],
+     [
+      "light4",
+      0.056
+     ],
+     [
+      "recover",
+      0.074
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.149
+     ],
+     [
+      "heavy2",
+      0.111
+     ],
+     [
+      "heavy3",
+      0.065
+     ],
+     [
+      "heavy4",
+      0.111
+     ],
+     [
+      "recover",
+      0.13
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.056
+    ],
+    [
+     "light2",
+     0.056
+    ],
+    [
+     "light3",
+     0.056
+    ],
+    [
+     "light4",
+     0.056
+    ],
+    [
+     "recover",
+     0.074
+    ]
+   ],
+   "hits": {
+    "light": [
+     "light2",
+     "light4"
+    ],
+    "heavy": "heavy3"
+   },
+   "pickup": "dual_batons",
+   "sound": {
+    "preset": "blunt",
+    "pitch": 1.25
+   },
+   "notes": ""
+  },
+  "dual_karambits": {
+   "name": "Dual karambits",
+   "base": "knife",
+   "profile": "dual",
+   "group": "Dual-wielded weapons",
+   "packs": [
+    "urban",
+    "military"
+   ],
+   "tags": [
+    "karambit",
+    "dual",
+    "two",
+    "claw"
+   ],
+   "stats": {
+    "damage": 16,
+    "heavyDamage": 36,
+    "speed": 3.3,
+    "reach": 1.05,
+    "shotsPerSecond": 3.3,
+    "range": 1.05,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "dual_karambits_idle.png",
+     "x": 0,
+     "y": 242,
+     "w": 640,
+     "h": 158,
+     "muzzle": [
+      362,
+      250
+     ],
+     "muzzleL": [
+      278,
+      250
+     ]
+    },
+    "light1": {
+     "file": "dual_karambits_light1.png",
+     "x": 0,
+     "y": 147,
+     "w": 640,
+     "h": 253,
+     "muzzle": [
+      433,
+      149
+     ],
+     "muzzleL": [
+      260,
+      250
+     ]
+    },
+    "light2": {
+     "file": "dual_karambits_light2.png",
+     "x": 0,
+     "y": 221,
+     "w": 569,
+     "h": 179,
+     "muzzle": [
+      279,
+      221
+     ],
+     "muzzleL": [
+      261,
+      304
+     ]
+    },
+    "light3": {
+     "file": "dual_karambits_light3.png",
+     "x": 0,
+     "y": 147,
+     "w": 640,
+     "h": 253,
+     "muzzle": [
+      379,
+      304
+     ],
+     "muzzleL": [
+      207,
+      149
+     ]
+    },
+    "light4": {
+     "file": "dual_karambits_light4.png",
+     "x": 73,
+     "y": 221,
+     "w": 567,
+     "h": 179,
+     "muzzle": [
+      380,
+      250
+     ],
+     "muzzleL": [
+      361,
+      221
+     ]
+    },
+    "heavy1": {
+     "file": "dual_karambits_heavy1.png",
+     "x": 0,
+     "y": 72,
+     "w": 640,
+     "h": 328,
+     "muzzle": [
+      555,
+      73
+     ],
+     "muzzleL": [
+      85,
+      73
+     ]
+    },
+    "heavy2": {
+     "file": "dual_karambits_heavy2.png",
+     "x": 0,
+     "y": 100,
+     "w": 640,
+     "h": 215,
+     "muzzle": [
+      667,
+      4
+     ],
+     "muzzleL": [
+      -27,
+      4
+     ]
+    },
+    "heavy3": {
+     "file": "dual_karambits_heavy3.png",
+     "x": 0,
+     "y": 185,
+     "w": 640,
+     "h": 215,
+     "muzzle": [
+      294,
+      371
+     ],
+     "muzzleL": [
+      346,
+      371
+     ]
+    },
+    "heavy4": {
+     "file": "dual_karambits_heavy4.png",
+     "x": 140,
+     "y": 277,
+     "w": 362,
+     "h": 123,
+     "muzzle": [
+      257,
+      563
+     ],
+     "muzzleL": [
+      383,
+      563
+     ]
+    },
+    "recover": {
+     "file": "dual_karambits_recover.png",
+     "x": 0,
+     "y": 290,
+     "w": 640,
+     "h": 110,
+     "muzzle": [
+      353,
+      304
+     ],
+     "muzzleL": [
+      287,
+      304
+     ]
+    },
+    "block": {
+     "file": "dual_karambits_block.png",
+     "x": 99,
+     "y": 169,
+     "w": 460,
+     "h": 231,
+     "muzzle": [
+      322,
+      175
+     ],
+     "muzzleL": [
+      318,
+      184
+     ]
+    },
+    "inspect1": {
+     "file": "dual_karambits_inspect1.png",
+     "x": 0,
+     "y": 121,
+     "w": 580,
+     "h": 279,
+     "muzzle": [
+      521,
+      122
+     ],
+     "muzzleL": [
+      253,
+      304
+     ]
+    },
+    "inspect2": {
+     "file": "dual_karambits_inspect2.png",
+     "x": 60,
+     "y": 121,
+     "w": 580,
+     "h": 279,
+     "muzzle": [
+      387,
+      304
+     ],
+     "muzzleL": [
+      119,
+      122
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.047
+     ],
+     [
+      "light2",
+      0.047
+     ],
+     [
+      "light3",
+      0.047
+     ],
+     [
+      "light4",
+      0.047
+     ],
+     [
+      "recover",
+      0.063
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.126
+     ],
+     [
+      "heavy2",
+      0.095
+     ],
+     [
+      "heavy3",
+      0.055
+     ],
+     [
+      "heavy4",
+      0.095
+     ],
+     [
+      "recover",
+      0.11
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.047
+    ],
+    [
+     "light2",
+     0.047
+    ],
+    [
+     "light3",
+     0.047
+    ],
+    [
+     "light4",
+     0.047
+    ],
+    [
+     "recover",
+     0.063
+    ]
+   ],
+   "hits": {
+    "light": [
+     "light2",
+     "light4"
+    ],
+    "heavy": "heavy3"
+   },
+   "pickup": "dual_karambits",
+   "sound": {
+    "preset": "swing-knife",
+    "pitch": 1.2
+   },
+   "notes": ""
+  },
+  "dual_short_swords": {
+   "name": "Dual short swords",
+   "base": "axe",
+   "profile": "dual",
+   "group": "Dual-wielded weapons",
+   "packs": [
+    "fantasy",
+    "roman"
+   ],
+   "tags": [
+    "short sword",
+    "dual",
+    "two"
+   ],
+   "stats": {
+    "damage": 26,
+    "heavyDamage": 56,
+    "speed": 2.5,
+    "reach": 1.4,
+    "shotsPerSecond": 2.5,
+    "range": 1.4,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "dual_short_swords_idle.png",
+     "x": 0,
+     "y": 75,
+     "w": 640,
+     "h": 325,
+     "muzzle": [
+      406,
+      75
+     ],
+     "muzzleL": [
+      234,
+      75
+     ]
+    },
+    "light1": {
+     "file": "dual_short_swords_light1.png",
+     "x": 0,
+     "y": 75,
+     "w": 640,
+     "h": 325,
+     "muzzle": [
+      719,
+      -35
+     ],
+     "muzzleL": [
+      223,
+      75
+     ]
+    },
+    "light2": {
+     "file": "dual_short_swords_light2.png",
+     "x": 0,
+     "y": 209,
+     "w": 576,
+     "h": 191,
+     "muzzle": [
+      173,
+      213
+     ],
+     "muzzleL": [
+      324,
+      210
+     ]
+    },
+    "light3": {
+     "file": "dual_short_swords_light3.png",
+     "x": 0,
+     "y": 124,
+     "w": 640,
+     "h": 276,
+     "muzzle": [
+      316,
+      210
+     ],
+     "muzzleL": [
+      -79,
+      -35
+     ]
+    },
+    "light4": {
+     "file": "dual_short_swords_light4.png",
+     "x": 64,
+     "y": 75,
+     "w": 576,
+     "h": 325,
+     "muzzle": [
+      417,
+      75
+     ],
+     "muzzleL": [
+      467,
+      213
+     ]
+    },
+    "heavy1": {
+     "file": "dual_short_swords_heavy1.png",
+     "x": 0,
+     "y": 78,
+     "w": 640,
+     "h": 243,
+     "muzzle": [
+      794,
+      -269
+     ],
+     "muzzleL": [
+      -154,
+      -269
+     ]
+    },
+    "heavy2": {
+     "file": "dual_short_swords_heavy2.png",
+     "x": 0,
+     "y": 90,
+     "w": 640,
+     "h": 152,
+     "muzzle": [
+      2413,
+      -1419
+     ],
+     "muzzleL": [
+      -1773,
+      -1419
+     ]
+    },
+    "heavy3": {
+     "file": "dual_short_swords_heavy3.png",
+     "x": 0,
+     "y": 183,
+     "w": 640,
+     "h": 217,
+     "muzzle": [
+      243,
+      356
+     ],
+     "muzzleL": [
+      397,
+      356
+     ]
+    },
+    "heavy4": {
+     "file": "dual_short_swords_heavy4.png",
+     "x": 157,
+     "y": 288,
+     "w": 327,
+     "h": 112,
+     "muzzle": [
+      103,
+      556
+     ],
+     "muzzleL": [
+      537,
+      556
+     ]
+    },
+    "recover": {
+     "file": "dual_short_swords_recover.png",
+     "x": 0,
+     "y": 209,
+     "w": 640,
+     "h": 191,
+     "muzzle": [
+      301,
+      210
+     ],
+     "muzzleL": [
+      339,
+      210
+     ]
+    },
+    "block": {
+     "file": "dual_short_swords_block.png",
+     "x": 100,
+     "y": 22,
+     "w": 455,
+     "h": 378,
+     "muzzle": [
+      165,
+      23
+     ],
+     "muzzleL": [
+      467,
+      38
+     ]
+    },
+    "inspect1": {
+     "file": "dual_short_swords_inspect1.png",
+     "x": 0,
+     "y": 0,
+     "w": 588,
+     "h": 400,
+     "muzzle": [
+      339,
+      -51
+     ],
+     "muzzleL": [
+      319,
+      210
+     ]
+    },
+    "inspect2": {
+     "file": "dual_short_swords_inspect2.png",
+     "x": 52,
+     "y": 0,
+     "w": 588,
+     "h": 400,
+     "muzzle": [
+      321,
+      210
+     ],
+     "muzzleL": [
+      301,
+      -51
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.062
+     ],
+     [
+      "light2",
+      0.062
+     ],
+     [
+      "light3",
+      0.062
+     ],
+     [
+      "light4",
+      0.062
+     ],
+     [
+      "recover",
+      0.083
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.166
+     ],
+     [
+      "heavy2",
+      0.125
+     ],
+     [
+      "heavy3",
+      0.073
+     ],
+     [
+      "heavy4",
+      0.125
+     ],
+     [
+      "recover",
+      0.146
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.062
+    ],
+    [
+     "light2",
+     0.062
+    ],
+    [
+     "light3",
+     0.062
+    ],
+    [
+     "light4",
+     0.062
+    ],
+    [
+     "recover",
+     0.083
+    ]
+   ],
+   "hits": {
+    "light": [
+     "light2",
+     "light4"
+    ],
+    "heavy": "heavy3"
+   },
+   "pickup": "dual_short_swords",
+   "sound": {
+    "preset": "sword",
+    "pitch": 1.05
+   },
+   "notes": ""
+  },
+  "knife_and_axe": {
+   "name": "Knife and axe combination",
+   "base": "knife",
+   "profile": "dual",
+   "group": "Dual-wielded weapons",
+   "packs": [
+    "frontier",
+    "survival",
+    "horror"
+   ],
+   "tags": [
+    "knife",
+    "tomahawk",
+    "dual",
+    "mixed"
+   ],
+   "stats": {
+    "damage": 24,
+    "heavyDamage": 52,
+    "speed": 2.6,
+    "reach": 1.2,
+    "shotsPerSecond": 2.6,
+    "range": 1.2,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "knife_and_axe_idle.png",
+     "x": 0,
+     "y": 128,
+     "w": 640,
+     "h": 272,
+     "muzzle": [
+      422,
+      178
+     ],
+     "muzzleL": [
+      280,
+      155
+     ]
+    },
+    "light1": {
+     "file": "knife_and_axe_light1.png",
+     "x": 0,
+     "y": 77,
+     "w": 640,
+     "h": 323,
+     "muzzle": [
+      538,
+      77
+     ],
+     "muzzleL": [
+      267,
+      155
+     ]
+    },
+    "light2": {
+     "file": "knife_and_axe_light2.png",
+     "x": 0,
+     "y": 212,
+     "w": 569,
+     "h": 188,
+     "muzzle": [
+      329,
+      213
+     ],
+     "muzzleL": [
+      329,
+      298
+     ]
+    },
+    "light3": {
+     "file": "knife_and_axe_light3.png",
+     "x": 0,
+     "y": 0,
+     "w": 640,
+     "h": 400,
+     "muzzle": [
+      423,
+      219
+     ],
+     "muzzleL": [
+      158,
+      91
+     ]
+    },
+    "light4": {
+     "file": "knife_and_axe_light4.png",
+     "x": 0,
+     "y": 172,
+     "w": 640,
+     "h": 228,
+     "muzzle": [
+      438,
+      178
+     ],
+     "muzzleL": [
+      397,
+      283
+     ]
+    },
+    "heavy1": {
+     "file": "knife_and_axe_heavy1.png",
+     "x": 0,
+     "y": 147,
+     "w": 640,
+     "h": 253,
+     "muzzle": [
+      697,
+      18
+     ],
+     "muzzleL": [
+      -65,
+      -106
+     ]
+    },
+    "heavy2": {
+     "file": "knife_and_axe_heavy2.png",
+     "x": 0,
+     "y": 0,
+     "w": 640,
+     "h": 303,
+     "muzzle": [
+      897,
+      -83
+     ],
+     "muzzleL": [
+      -23,
+      -453
+     ]
+    },
+    "heavy3": {
+     "file": "knife_and_axe_heavy3.png",
+     "x": 0,
+     "y": 136,
+     "w": 640,
+     "h": 264,
+     "muzzle": [
+      263,
+      291
+     ],
+     "muzzleL": [
+      288,
+      343
+     ]
+    },
+    "heavy4": {
+     "file": "knife_and_axe_heavy4.png",
+     "x": 61,
+     "y": 215,
+     "w": 441,
+     "h": 185,
+     "muzzle": [
+      208,
+      455
+     ],
+     "muzzleL": [
+      239,
+      585
+     ]
+    },
+    "recover": {
+     "file": "knife_and_axe_recover.png",
+     "x": 0,
+     "y": 212,
+     "w": 640,
+     "h": 188,
+     "muzzle": [
+      399,
+      219
+     ],
+     "muzzleL": [
+      347,
+      298
+     ]
+    },
+    "block": {
+     "file": "knife_and_axe_block.png",
+     "x": 100,
+     "y": 77,
+     "w": 459,
+     "h": 323,
+     "muzzle": [
+      263,
+      107
+     ],
+     "muzzleL": [
+      366,
+      138
+     ]
+    },
+    "inspect1": {
+     "file": "knife_and_axe_inspect1.png",
+     "x": 0,
+     "y": 79,
+     "w": 580,
+     "h": 321,
+     "muzzle": [
+      403,
+      79
+     ],
+     "muzzleL": [
+      323,
+      298
+     ]
+    },
+    "inspect2": {
+     "file": "knife_and_axe_inspect2.png",
+     "x": 51,
+     "y": 40,
+     "w": 589,
+     "h": 360,
+     "muzzle": [
+      431,
+      219
+     ],
+     "muzzleL": [
+      194,
+      61
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.06
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.06
+     ],
+     [
+      "light4",
+      0.06
+     ],
+     [
+      "recover",
+      0.08
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.16
+     ],
+     [
+      "heavy2",
+      0.12
+     ],
+     [
+      "heavy3",
+      0.07
+     ],
+     [
+      "heavy4",
+      0.12
+     ],
+     [
+      "recover",
+      0.14
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.06
+    ],
+    [
+     "light2",
+     0.06
+    ],
+    [
+     "light3",
+     0.06
+    ],
+    [
+     "light4",
+     0.06
+    ],
+    [
+     "recover",
+     0.08
+    ]
+   ],
+   "hits": {
+    "light": [
+     "light2",
+     "light4"
+    ],
+    "heavy": "heavy3"
+   },
+   "pickup": "knife_and_axe",
+   "sound": {
+    "preset": "knife",
+    "pitch": 0.95
+   },
+   "notes": ""
+  }
+ }
+}

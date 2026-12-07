@@ -260,7 +260,7 @@ test('a thrown weapon throws its own picture, uses its own ammunition, and what 
     },
     [r.lying[0].x, r.lying[0].y] as const,
   );
-  expect(back.after).toBe(back.before + 1);
+  expect(back.after).toBe(back.before! + 1);
   // The star turns as it flies (two pictures).
   await give(page, 'throwing_star');
   const star = await page.evaluate(() => {
@@ -324,6 +324,75 @@ test('pack weapon and ammunition pickups: taken, selected with number keys and t
   await page.evaluate(() => window.sfm.play.slot(2));
   await page.evaluate(() => window.sfm.play.simulate({}, 0.4));
   await expect(page.getByTestId('play-slot-2')).toHaveAttribute('aria-label', /Compact pistol/i);
+  expect(errors).toEqual([]);
+});
+
+const CLASSIC_AMMO = ['arrows', 'bolts', 'bullets', 'cells', 'grenades', 'heavy', 'rockets', 'shells'];
+
+test('spare ammunition lists a thrown kind only when a weapon uses it or some is carried; backpacks and max ammo give only what the player can use', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await arena(page, 'Ammo kinds');
+  await page.evaluate(() => {
+    const sfm = window.sfm;
+    sfm.placeThing(8, 8, 'power_backpack' as never);
+    sfm.placeThing(10, 8, 'ammo_all');
+    sfm.placeThing(12, 8, 'ammo_javelins' as never);
+    sfm.placeThing(14, 8, 'ammo_all');
+  });
+  await play(page);
+  const r = await page.evaluate(() => {
+    const p = window.sfm.play;
+    const kinds = () => {
+      const s = p.state()!;
+      return { reserve: Object.keys(s.reserve).sort(), max: Object.keys(s.maxAmmo).sort(), javelins: s.reserve.javelins };
+    };
+    const at = (x: number) => {
+      p.teleport(x, 8.5);
+      p.simulate({}, 0.4);
+      return kinds();
+    };
+    const start = kinds();
+    const backpack = at(8.5);
+    const maxAmmo = at(10.5);
+    // A box of javelins with no weapon for them: carried, so listed.
+    const javelins = at(12.5);
+    p.give('throwing_rock' as never);
+    p.setReserve('rocks', 0);
+    const rockEmpty = kinds();
+    // Max ammo now fills the rocks (a weapon uses them), not the javelins (none does).
+    const max2 = at(14.5);
+    const s = p.state()!;
+    return {
+      start,
+      backpack,
+      maxAmmo,
+      javelins,
+      rockEmpty,
+      max2,
+      rocks: s.reserve.rocks,
+      maxRocks: s.maxAmmo.rocks,
+      taken: s.pickups.filter((k) => k.taken).length,
+    };
+  });
+  expect(r.taken).toBe(4);
+  expect(r.start.reserve).toEqual(CLASSIC_AMMO);
+  expect(r.start.max).toEqual(CLASSIC_AMMO);
+  expect(r.backpack.reserve).toEqual(CLASSIC_AMMO);
+  expect(r.maxAmmo.reserve).toEqual(CLASSIC_AMMO);
+  expect(r.javelins.reserve).toEqual([...CLASSIC_AMMO, 'javelins'].sort());
+  expect(r.javelins.javelins).toBeGreaterThan(0);
+  expect(r.rockEmpty.reserve).toEqual([...CLASSIC_AMMO, 'javelins', 'rocks'].sort());
+  expect(r.max2.javelins).toBe(r.javelins.javelins);
+  expect(r.rocks).toBe(r.maxRocks);
+  // The HUD and the inventory count the rocks.
+  const held = await page.evaluate(() => window.sfm.play.simulate({ weapon: 'throwing_rock' as never }, 1).reserve.rocks);
+  await expect(page.getByTestId('play-reserve')).toHaveText(`/ ${held}`);
+  await page.keyboard.press('Escape');
+  await page.getByTestId('play-inventory-open').click();
+  await expect(page.getByTestId('inv-weapon-throwing_rock')).toContainText(`${held} rocks`);
+  await expect(page.getByTestId('play-inventory')).not.toContainText('undefined');
   expect(errors).toEqual([]);
 });
 
@@ -483,6 +552,8 @@ test('online: a guest picks up a pack weapon and the host takes its hits', async
     sfm.placePlayerStart(6, 6, 0);
     // A compact pistol three cells south of the start, and a sturdy zombie further off.
     sfm.placeThing(6, 9, 'weapon_compact_pistol' as never);
+    // A backpack on the way: a box of each kind the guest can use, no rocks or javelins.
+    sfm.placeThing(6, 8, 'power_backpack' as never);
     sfm.placeThing(14, 12, 'enemy_zombie', { angle: 180, props: { ambush: true } });
     sfm.setGameSettings({
       multiplayer: { enabled: true, internet: false },
@@ -508,6 +579,8 @@ test('online: a guest picks up a pack weapon and the host takes its hits', async
   await expect
     .poll(async () => (await guest.evaluate(() => window.sfm.play.state()!.owned as string[])).includes('compact_pistol'), { timeout: 15_000 })
     .toBe(true);
+  await expect.poll(() => guest.evaluate(() => window.sfm.play.state()!.maxAmmo.bullets), { timeout: 15_000 }).toBeGreaterThan(400);
+  expect(Object.keys(await guest.evaluate(() => window.sfm.play.state()!.reserve)).sort()).toEqual(CLASSIC_AMMO);
   await guest.evaluate(() => window.sfm.play.simulate({ weapon: 'compact_pistol' as never }, 0.5));
   await expect.poll(() => guest.evaluate(() => window.sfm.play.simulate({}, 0.05).viewFrameLoaded), { timeout: 15_000 }).toBe(true);
 

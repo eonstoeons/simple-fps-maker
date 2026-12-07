@@ -67,6 +67,10 @@ export interface Body {
   /** Height in height steps. */
   h: number;
   solid: boolean;
+  /** A player or a bot: an enemy keeps its whole body out of it (see full). */
+  fighter?: boolean;
+  /** An enemy's whole radius, when it walks narrower than that (a big one through a doorway); players still meet all of it. */
+  full?: number;
 }
 
 export class Mover {
@@ -191,7 +195,7 @@ export class Mover {
     for (const b of this.bodies()) {
       if (b === self || !b.solid) continue;
       if (b.z >= z + PLAYER_HEIGHT || b.z + b.h <= z) continue;
-      const min = r + b.r;
+      const min = (b.fighter && self?.full ? Math.max(r, self.full) : r) + b.r;
       const d = Math.hypot(x - b.x, y - b.y);
       if (d < min && d < Math.hypot(fromX - b.x, fromY - b.y) - 1e-6) return true;
     }

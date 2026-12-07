@@ -104,9 +104,10 @@ Backup), and make a Backup again when you are done.
   (the helper may be waiting for an answer). Meanwhile you can draw, paint and
   save as usual. Each of your own changes gets its own undo step, and stays even
   if the request fails: only the helper's changes are taken back. While you hold
-  the mouse button down to draw, the helper changes nothing: its calls are
-  refused with the reason `busy`, and a project it was already opening waits
-  until you let go.
+  the mouse button down to draw, have the map's right-click menu open, or drag a
+  slider or type a number in Properties, the helper changes nothing: its calls
+  are refused with the reason `busy`, and a project it was already opening waits
+  until you are done.
 - **Ctrl+Z ends a request that is still waiting.** If a request seems stuck,
   press Ctrl+Z. What it changed so far becomes one undo step (press Ctrl+Z again
   to take it back), and anything it does after that gets undo steps of its own.
@@ -159,8 +160,14 @@ Everything comes from the built-in library: search it, never make up an id.
   `{ furniture: true }` adds its furniture), or a look of your own such as
   `{ floor, ceiling, wall, light }`. A room is a cell in it `{ x, y }`, a
   rectangle `{ x, y, w, h }` (good for one corridor), a list, or `'selection'`.
+  From a cell, the room is the open floor round it up to its walls, doors,
+  windows and any opening or corridor one or two cells wide: two rooms joined by
+  `sfm.connect` stay two rooms, and the corridor is an area of its own (a cell
+  in it names it). Stairs, pools, rugs and a raised centre are part of the room.
+  `sfm.selectRoom(x, y)` and a double-click in the editor pick the same cells.
   `{ surfaces: ['floor'] }` changes only the floor (the light too only with
-  `light: true`).
+  `light: true`). Furniture keeps every way through the room open, and floors
+  that hurt (lava, acid, slime) keep their look.
 - `sfm.replaceTexture(from, to, { surface, rooms, map })` swaps a texture
   everywhere it is used, on one surface, in some rooms or on every map
   (`map: 'all'`). `sfm.replaceTexture(null)` repairs every missing texture

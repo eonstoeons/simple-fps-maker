@@ -8,12 +8,15 @@ import { allPlayerStarts } from './maps';
 import { creatureOf, isEnemy, isSwitch, isWallThing, thingInfo } from './things';
 import { getProp } from '../assets/library';
 import { isDeep } from './water';
-import { floorHazard } from './powers';
+import { HAZARD_TEXTURES, floorHazard } from './powers';
+import { BUILTIN_TEXTURES } from '../assets/builtin';
 import { DIFFICULTIES, storyWords } from './rules';
 import { cellAt, doorAxis, inBounds, wallSides } from './ops';
 import { SPAN_PIT, buildSpace, cellSpan, reachableSpans, spanAt, type Space } from './space';
-import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT, SKY, type Cell, type CellPos, type Floor, type KeyColor, type Level } from './types';
-import type { CutsceneStep, Story } from './story';
+import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT, SKY, type Cell, type CellPos, type Floor, type KeyColor, type Level, type Thing } from './types';
+import type { CutsceneStep, EventAction, Story } from './story';
+import { mapsInTwoEpisodes } from './campaign';
+import type { Project } from './types';
 
 export type Severity = 'error' | 'warning' | 'info';
 
@@ -165,22 +168,31 @@ export function storyOpenedDoors(level: Level, story?: Story): Set<string> {
   };
   for (const e of level.story?.events ?? []) e.actions.forEach(add);
   for (const c of level.story?.cutscenes ?? []) c.steps.forEach(add);
-  // Dialogue lines open doors too, but only those of a dialogue something on this map starts: a person, an event, a
-  // cutscene, or a line of such a dialogue. A dialogue nothing starts never opens its doors.
+  // Dialogue lines (and choices) open doors too, but only those of a dialogue something on this map starts. A dialogue nothing starts never opens its doors.
+  for (const d of startedDialogues(level, story)) for (const a of talkActions(d)) add(a);
+  return out;
+}
+
+type Talk = Story['dialogues'][number];
+
+/** What a dialogue's lines and choices do. */
+function talkActions(d: Talk): EventAction[] {
+  return d.lines.flatMap((l) => [...l.actions, ...l.choices.flatMap((c) => c.actions ?? [])]);
+}
+
+/** The dialogues something on this map starts: a person, an event, a cutscene, or a line of such a dialogue. */
+export function startedDialogues(level: Level, story?: Story): Talk[] {
   const talks = new Map((story?.dialogues ?? []).map((d) => [d.id, d]));
-  const started: string[] = [];
+  const started: Talk[] = [];
   const start = (a: { do: string; id?: unknown }) => {
-    if (a.do === 'dialogue' && typeof a.id === 'string' && talks.has(a.id) && !started.includes(a.id)) started.push(a.id);
+    const d = a.do === 'dialogue' && typeof a.id === 'string' ? talks.get(a.id) : undefined;
+    if (d && !started.includes(d)) started.push(d);
   };
   for (const f of level.floors) for (const t of f.things) if (t.type === 'npc') start({ do: 'dialogue', id: t.props.dialogue });
   for (const e of level.story?.events ?? []) e.actions.forEach(start);
   for (const c of level.story?.cutscenes ?? []) c.steps.forEach(start);
-  for (let i = 0; i < started.length; i++)
-    for (const l of talks.get(started[i])!.lines) {
-      l.actions.forEach(start);
-      l.actions.forEach(add);
-    }
-  return out;
+  for (let i = 0; i < started.length; i++) talkActions(started[i]).forEach(start);
+  return started;
 }
 
 export interface Progress {
@@ -197,7 +209,7 @@ export interface Progress {
  * can reach its key, and a switch-only door only once they can reach a
  * switch linked to it. Repeats until nothing new opens up.
  */
-export function progressReach(level: Level, space: Space, start: number, story?: Story): Progress {
+export function progressReach(level: Level, space: Space, start: number, story?: Story, solid?: Uint8Array): Progress {
   const doors: { span: number; key: KeyColor | null; remote: boolean; id: string }[] = [];
   const keys: { span: number; color: KeyColor }[] = [];
   const switches: { span: number; f: number; links: CellPos[] }[] = [];
@@ -223,7 +235,8 @@ export function progressReach(level: Level, space: Space, start: number, story?:
   const opened = storyOpenedDoors(level, story);
   const tele = teleportLinks(level, space);
   for (;;) {
-    const blocked = new Uint8Array(space.spanCount);
+    // `solid`: spans solid objects stand in, as the game's own way-finding counts them.
+    const blocked = solid ? solid.slice() : new Uint8Array(space.spanCount);
     for (const d of doors) {
       // A switch opens its doors whatever key they need; by hand a door needs its key and must not be switch-only.
       const ok = opened.has(d.id) || (!d.remote && (!d.key || have.has(d.key)));
@@ -455,11 +468,17 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
       const tall = isEnemy(t.type) ? (creatureOf(t.type)?.def.height ?? CLASSIC_HEIGHTS[t.type] ?? 0) : 0;
       if (cell?.kind === 'floor' && cell.ceiling !== SKY && tall > cell.ceilingHeight - cell.floorHeight) {
         const need = Math.ceil(tall + 1);
+        const room = cell.ceilingHeight - cell.floorHeight;
+        // One decimal (8.4 steps), more if that would read as no taller than the room.
+        const height = Math.round(tall * 10) / 10 > room ? Math.round(tall * 10) / 10 : Math.ceil(tall * 100) / 100;
+        // "A Warlord", "An elephant": a boss by its name, without "(boss)".
+        const boss = t.type === 'enemy_boss' || !!creatureOf(t.type)?.boss;
+        const label = boss ? thingInfo(t.type).name.replace(/ \(boss\)$/i, '') : name;
         add({
           id: `enemy-too-tall:${t.id}`,
           floorId: floor.id,
           severity: 'info',
-          message: `A ${name}${on(floor)} is ${Math.round(tall)} steps tall, but its room is only ${cell.ceilingHeight - cell.floorHeight} steps high.`,
+          message: `${/^[aeiou]/i.test(label) ? 'An' : 'A'} ${label}${on(floor)} is ${height} steps tall, but its room is only ${Math.round(room * 10) / 10} steps high.`,
           hint: `Give it a room at least ${need} steps high (raise the ceiling in the right panel), or open it to the sky, so it fits.`,
           at: p,
           cells: [i],
@@ -472,6 +491,7 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
   const progress = startOk ? progressReach(level, space, startSpan(level, space), story) : null;
   let exits = 0;
   let exitReached = false;
+  const exitSpans: number[] = [];
   const switchedDoors = storyOpenedDoors(level, story);
   level.floors.forEach((floor, f) => {
     for (const t of floor.things) if (isSwitch(t.type)) for (const l of t.links ?? []) switchedDoors.add(`${f}:${l.x}:${l.y}`);
@@ -496,6 +516,7 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
       const exitSwitch = isSwitch(t.type) && t.props.exit === true;
       if (t.type === 'exit' || exitSwitch) {
         exits++;
+        if (span >= 0) exitSpans.push(span);
         if (!progress || (span >= 0 && progress.reach[span])) exitReached = true;
       }
       if (!isWallThing(t.type)) continue;
@@ -657,6 +678,44 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
       message: 'The player cannot get to any exit of this map.',
       hint: 'Check that keys come before their doors and that switch-only doors have a switch the player can reach.',
     });
+  } else if (exits && progress) {
+    // Solid objects (furniture, a crate, a tank) in the only way: the player cannot walk through them either.
+    const solid = new Uint8Array(space.spanCount);
+    const stand: { floor: Floor; f: number; t: Thing; span: number }[] = [];
+    level.floors.forEach((floor, f) => {
+      for (const t of floor.things) {
+        if (!standsInTheWay(t)) continue;
+        const span = cellSpan(space, f, Math.floor(t.x), Math.floor(t.y));
+        if (span < 0) continue;
+        solid[span] = 1;
+        stand.push({ floor, f, t, span });
+      }
+    });
+    const start = startSpan(level, space);
+    if (stand.length && start >= 0) {
+      solid[start] = 0;
+      const left = progressReach(level, space, start, story, solid);
+      if (!exitSpans.some((sp) => left.reach[sp])) {
+        // The ones in the way: between where the player can still go and where only they keep them from.
+        const side = (b: (typeof stand)[number], dx: number, dy: number) => {
+          const sp = cellSpan(space, b.f, Math.floor(b.t.x) + dx, Math.floor(b.t.y) + dy);
+          return sp < 0 ? 0 : left.reach[sp] ? 1 : progress.reach[sp] ? 2 : 0;
+        };
+        const edge = stand.filter((b) => N4.some(([dx, dy]) => side(b, dx, dy) === 1) && N4.some(([dx, dy]) => side(b, dx, dy) === 2));
+        const shown = (edge.length ? edge : stand).slice(0, 3);
+        const first = shown[0];
+        const named = shown.map((b) => `${propName(b.t)} at (${Math.floor(b.t.x)}, ${Math.floor(b.t.y)})`);
+        add({
+          id: `exit-blocked:${first.t.id}`,
+          floorId: first.floor.id,
+          severity: 'warning',
+          message: `Solid objects stand in the way: the player cannot get past ${andList(named)}${edge.length > 3 ? ' and more' : ''} to any exit.`,
+          hint: 'Move or remove them (or untick Solid), so a way of at least one cell stays open to the exit.',
+          at: { x: Math.floor(first.t.x), y: Math.floor(first.t.y) },
+          cells: shown.filter((b) => b.floor === first.floor).map((b) => Math.floor(b.t.y) * first.floor.width + Math.floor(b.t.x)),
+        });
+      }
+    }
   }
 
   // Per-cell checks, floor by floor.
@@ -712,6 +771,21 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
         }
       }
     });
+    // Floors that hurt (set to lava, acid or slime) but show a built-in floor that looks harmless.
+    const hidden = floor.cells.flatMap((c, i) =>
+      c.kind === 'floor' && c.hazard && c.hazard !== 'none' && c.floor !== OPEN && !c.water && looksHurting(c.floor) === false ? [i] : [],
+    );
+    if (hidden.length) {
+      add({
+        id: `hidden-hazard:${floor.id}`,
+        floorId: floor.id,
+        severity: 'warning',
+        message: `${hidden.length} floor cell${hidden.length === 1 ? ' hurts' : 's hurt'} (lava, acid or slime) but ${hidden.length === 1 ? 'looks' : 'look'} like ordinary floor${on(floor)}.`,
+        hint: 'Paint them with the floor that goes with it (floor_lava, floor_acid or floor_slime), or make them stop hurting (Floor hurts: none).',
+        at: posOf(floor, hidden[0]),
+        cells: hidden,
+      });
+    }
     if (lowCeilings.length) {
       add({
         id: `low-ceiling:${floor.id}`,
@@ -803,6 +877,27 @@ export function validateAll(level: Level, textureExists: (id: string) => boolean
   return [...validateLevel(level, textureExists, story), ...validateStory(level, story)].sort(
     (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity],
   );
+}
+
+/** A solid object the game's way-finding cannot pass: a standing decoration marked solid (as runtime/game.ts builds its body). */
+function standsInTheWay(t: Thing): boolean {
+  if (t.type !== 'decoration' || t.props.solid !== true) return false;
+  const prop = typeof t.props.art === 'string' ? getProp(t.props.art) : undefined;
+  return !prop || prop.mount === 'stand';
+}
+
+function propName(t: Thing): string {
+  const art = typeof t.props.art === 'string' ? t.props.art : '';
+  return `the ${(getProp(art)?.name ?? (art || 'object')).toLowerCase()}`;
+}
+
+const HURT_WORDS = new Set(['lava', 'magma', 'acid', 'slime', 'toxic', 'poison', 'hazard', 'contaminated', 'ooze', 'sludge', 'molten']);
+let hurtLooks: Map<string, boolean> | null = null;
+
+/** Does a built-in floor texture look like it hurts? Null for the project's own pictures (the checker cannot tell). */
+function looksHurting(id: string): boolean | null {
+  hurtLooks ??= new Map(BUILTIN_TEXTURES.map((t) => [t.id, !!HAZARD_TEXTURES[t.id] || [...t.id.split('_'), ...(t.tags ?? [])].some((w) => HURT_WORDS.has(w))]));
+  return hurtLooks.get(id) ?? null;
 }
 
 /** "an object", "an object and a door", "an object, a door and a floor". */
@@ -910,6 +1005,19 @@ export function validateStory(level: Level, story?: Story): Problem[] {
     report('event', e.id, e.name, gone, blank, triggerGone);
   }
 
+  // A line or choice that waits for an enemy no longer on this map (removed, or on another map) never shows here.
+  for (const d of startedDialogues(level, story)) {
+    const waits = [...d.lines.map((l) => l.when), ...d.lines.flatMap((l) => l.choices.map((c) => c.when))];
+    const gone = waits.filter((w) => w?.if === 'killed' && !things.has(w.thing)).length;
+    if (gone)
+      add({
+        id: `dialogue-thing-gone:${d.id}`,
+        severity: 'warning',
+        message: `The dialogue "${d.name}" has ${gone === 1 ? 'a line that waits' : `${gone} lines or choices that wait`} for an enemy that is not on this map, so ${gone === 1 ? 'it never shows' : 'they never show'}.`,
+        hint: 'Open it (Story tab) and pick an enemy on this map under "Only if", or take that condition off.',
+      });
+  }
+
   // "Every time" flag events that turn each other's flags off and on again: they go round and round.
   const flagEvents = ls.events.filter((e) => !e.once && e.trigger.kind === 'flag' && e.trigger.flag);
   const turnsOn = (e: (typeof ls.events)[number]) => e.actions.flatMap((a) => (a.do === 'flag' && a.on && a.flag ? [a.flag] : []));
@@ -983,6 +1091,26 @@ export function validateStory(level: Level, story?: Story): Problem[] {
     for (const s of c.steps) if (check(s, gone)) blank = true;
     report('cutscene', c.id, c.name, gone, blank, false);
   }
+
+  // A cutscene nothing starts (an event, another cutscene, a dialogue line or choice) is kept but never plays.
+  // (Without the story library, a dialogue might start it: not said.)
+  if (story) {
+    const started = new Set<string>();
+    const starts = (a: CutsceneStep) => {
+      if (a.do === 'cutscene' && a.id) started.add(a.id);
+    };
+    for (const e of ls.events) e.actions.forEach(starts);
+    for (const c of ls.cutscenes) for (const s of c.steps) if (!(s.do === 'cutscene' && s.id === c.id)) starts(s);
+    for (const d of story.dialogues) talkActions(d).forEach(starts);
+    for (const c of ls.cutscenes)
+      if (!started.has(c.id))
+        add({
+          id: `cutscene-never-plays:${c.id}`,
+          severity: 'warning',
+          message: `The cutscene "${c.name}" never plays: no event, cutscene or dialogue starts it.`,
+          hint: 'Make an event in the Story tab ("New event") with the action "Play a cutscene", for example when the map starts. Or delete the cutscene.',
+        });
+  }
   if (sequences)
     for (const [key, when] of [
       ['intro', 'before'],
@@ -1044,6 +1172,60 @@ export function validateStory(level: Level, story?: Story): Problem[] {
         });
     }
   }
+  return out;
+}
+
+/**
+ * Checks of one map that need the whole game: the map is in two episodes of one campaign (played once in each, and
+ * they share its story), and "go to" actions (its events and cutscenes, and the dialogues it starts) that lead
+ * nowhere, to an episode or map that was deleted, or to a map not in the episode they name.
+ */
+export function validateGame(level: Level, project: Pick<Project, 'episodes' | 'campaigns' | 'levels' | 'story'>): Problem[] {
+  const out: Problem[] = [];
+  for (const c of project.campaigns) {
+    const twice = mapsInTwoEpisodes(project as Project, c).find((x) => x.level === level.id);
+    if (twice)
+      out.push({
+        id: `map-in-two-episodes:${c.id}`,
+        levelId: level.id,
+        severity: 'warning',
+        message: `"${level.name}" is in ${twice.episodes.length} episodes of the campaign "${c.name}" (${andList(twice.episodes.map((e) => `"${e.name}"`))}): players play it once in each, and those episodes share its story (events, cutscenes, objectives).`,
+        hint: 'Take it out of all but one of them (Campaigns tab), or make a copy of the map for the other episode.',
+      });
+  }
+  const ls = level.story ?? { events: [], cutscenes: [] };
+  const gotos: { who: string; a: Extract<CutsceneStep, { do: 'goto' }> }[] = [];
+  const note = (who: string) => (a: CutsceneStep) => {
+    if (a.do === 'goto') gotos.push({ who, a });
+  };
+  for (const e of ls.events) e.actions.forEach(note(`The event "${e.name}"`));
+  for (const c of ls.cutscenes) c.steps.forEach(note(`The cutscene "${c.name}"`));
+  for (const d of startedDialogues(level, project.story)) talkActions(d).forEach(note(`The dialogue "${d.name}"`));
+  const said = new Set<string>();
+  gotos.forEach(({ who, a }, i) => {
+    const ep = a.episode ? project.episodes.find((e) => e.id === a.episode) : undefined;
+    const why =
+      !a.episode && !a.level
+        ? 'nowhere yet: no episode or map is picked'
+        : a.episode && !ep
+          ? 'an episode that was deleted'
+          : a.level && !project.levels.some((l) => l.id === a.level)
+            ? 'a map that was deleted'
+            : ep && !ep.levels.length
+              ? `the episode "${ep.name}", which has no maps`
+              : ep && a.level && !ep.levels.includes(a.level)
+                ? `a map that is not in the episode "${ep.name}" (it starts at the episode's first map instead)`
+                : null;
+    if (!why || said.has(`${who}>${why}`)) return;
+    said.add(`${who}>${why}`);
+    out.push({
+      id: `goto-nowhere:${i}`,
+      levelId: level.id,
+      severity: 'warning',
+      message: `${who} goes to ${why}.`,
+      hint: 'Open it (Story tab) and pick where its "Go to another episode or map" leads.',
+    });
+  });
   return out;
 }
 

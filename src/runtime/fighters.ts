@@ -67,7 +67,7 @@ export function makeFighter(slot: number, name: string, color: number, team: num
     team,
     kind,
     p: pos,
-    body: { x: pos.x, y: pos.y, z: pos.z, r: 0.24, h: 6, solid: kind !== 'local' },
+    body: { x: pos.x, y: pos.y, z: pos.z, r: 0.24, h: 6, solid: kind !== 'local', fighter: true },
     health: 100,
     armor: 0,
     dead: false,

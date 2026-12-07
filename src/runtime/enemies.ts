@@ -516,6 +516,8 @@ export interface Enemy {
   jam: number;
   /** A flier that could not shoot the player from higher up (over a window's top) flies no higher than this; HOVER_FREE: as usual. */
   hoverMax: number;
+  /** Seconds left that it fires even with the player inside its attacks' least range (backed into a corner it could not leave). */
+  cornered: number;
   /** Seconds left of walking straight at the player (or along the map after being stuck). */
   detour: number;
   /** Seconds until its next idle noise. */
@@ -599,7 +601,7 @@ export function makeEnemy(id: string, enemy: EnemyId, stats: EnemySettings, x: n
     vz: 0,
     onGround: true,
     yaw: (angle * Math.PI) / 180,
-    body: { x, y, z, r: def.radius, h: def.height, solid: true },
+    body: { x, y, z, r: def.radius, h: def.height, solid: true, full: def.radius },
     health: stats.health,
     mode: 'idle',
     modeTime: 0,
@@ -617,6 +619,7 @@ export function makeEnemy(id: string, enemy: EnemyId, stats: EnemySettings, x: n
     stuck: 0,
     jam: 0,
     hoverMax: HOVER_FREE,
+    cornered: 0,
     detour: 0,
     // Spread the first growls out by position, not Math.random, so a game replays the same way.
     noiseIn: 2 + ((Math.floor(x) * 7 + Math.floor(y) * 13) % 16) / 4,
@@ -1042,15 +1045,16 @@ export class EnemyBrain {
   }
 
   /**
-   * The height a shot at the player (aimed at height toZ) starts from: k of its height (its gun,
-   * its mouth), or failing that its eyes, middle or legs, whichever has a clear line (a tall one
-   * behind a window shoots through it). Null when none has.
+   * The line a shot at the player takes: from k of its height (its gun, its mouth), or failing that its eyes,
+   * middle or legs, at height toZ (their chest), or failing that their head; the first that is clear (a tall
+   * one behind a window shoots through it, a short one over the sill). Null when none is.
    */
-  shootFrom(e: Enemy, p: { x: number; y: number }, k: number, toZ: number): number | null {
-    for (const kk of [k, 0.85, 0.5, 0.2]) {
-      const z = this.eye(e, kk);
-      if (this.host.lineClear(e.x, e.y, z, p.x, p.y, toZ)) return z;
-    }
+  shootFrom(e: Enemy, p: { x: number; y: number; z: number }, k: number, toZ: number): { from: number; to: number } | null {
+    for (const to of [toZ, p.z + PLAYER_HEIGHT * 0.85])
+      for (const kk of [k, 0.85, 0.5, 0.2]) {
+        const from = this.eye(e, kk);
+        if (this.host.lineClear(e.x, e.y, from, p.x, p.y, to)) return { from, to };
+      }
     return null;
   }
 
@@ -1060,10 +1064,11 @@ export class EnemyBrain {
   }
 
   private tryAttack(e: Enemy, t: Target, dist: number, dt: number): boolean {
+    e.cornered = Math.max(0, e.cornered - dt);
     if (!e.seesPlayer || e.cooldown > 0) return false;
     const p = t.p;
     for (const a of e.def.attacks) {
-      if (dist < a.minRange || dist > Math.min(a.maxRange, e.stats.sight) || !this.usable(e, a, p)) continue;
+      if (!this.inRange(e, a, dist) || !this.usable(e, a, p)) continue;
       // Close-range attacks happen as soon as they can; ranged ones now and then.
       const rate = a.kind === 'melee' ? 100 : 0.5 + 3.5 * agg(e);
       if (this.host.rand() > rate * dt) return false;
@@ -1175,7 +1180,17 @@ export class EnemyBrain {
 
   /** Does one of its attacks work from this distance? */
   private attackFits(e: Enemy, p: PlayerState, dist: number): boolean {
-    return e.def.attacks.some((a) => dist >= a.minRange && dist <= Math.min(a.maxRange, e.stats.sight) && this.usable(e, a, p));
+    return e.def.attacks.some((a) => this.inRange(e, a, dist) && this.usable(e, a, p));
+  }
+
+  /**
+   * Is the player in reach of this attack? Something that cannot step back (a turret, or backed into a corner) also
+   * shoots inside its least range: its fireballs, rockets and bullets never hurt itself or other enemies.
+   */
+  private inRange(e: Enemy, a: AttackDef, dist: number): boolean {
+    if (dist > Math.min(a.maxRange, e.stats.sight)) return false;
+    const pointBlank = a.kind !== 'melee' && a.kind !== 'leap' && (e.def.moves === 'static' || e.stats.speed <= 0 || e.cornered > 0);
+    return dist >= a.minRange || pointBlank;
   }
 
   /** Is it too close for an attack it could use from further away (a fireball, rockets)? */
@@ -1205,6 +1220,8 @@ export class EnemyBrain {
       this.host.moveEnemy(e, ways[i][0] * speed, ways[i][1] * speed, i ? 0 : dt);
       if (Math.hypot(e.x - x0, e.y - y0) > speed * 0.25) break;
     }
+    // Backed into a corner: for a while it fires anyway (see inRange).
+    if (Math.hypot(e.x - x0, e.y - y0) <= speed * 0.25) e.cornered = 2;
     e.walk += Math.hypot(e.x - x0, e.y - y0) / e.def.stride;
   }
 
@@ -1227,6 +1244,13 @@ export class EnemyBrain {
       const fits = this.attackFits(e, p, dist);
       // Ranged enemies keep their distance while they can shoot from there.
       if (e.def.keepAway && dist <= e.def.keepAway && fits) {
+        e.yaw = Math.atan2(p.y - e.y, p.x - e.x);
+        e.walk = 0;
+        return;
+      }
+      // No way to walk up to them (behind a window): it shoots from where it sees them, rather than walk
+      // into the wall and lose sight of them.
+      if (fits && !flies && h.nav.dist[e.span] === FAR) {
         e.yaw = Math.atan2(p.y - e.y, p.x - e.x);
         e.walk = 0;
         return;

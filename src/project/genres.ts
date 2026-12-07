@@ -242,7 +242,7 @@ const SPECS: Record<GenreId, GenreSpec> = {
       ['deco_brazier', 29, 30],
       ['deco_tree', 24, 22],
       ['deco_bones', 26, 29],
-      ['deco_rusty_cage', 30, 22],
+      ['deco_rusty_cage', 30, 19], // not at 30, 22: there it stood in the only way to the exit
       ['weapon_medievalxbow', 19, 22],
       ['ammo_bolts', 21, 26],
       ['pickup_health', 28, 22],

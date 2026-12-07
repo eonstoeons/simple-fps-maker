@@ -280,6 +280,137 @@ test('desktop: a conversation that stops the game and can’t be skipped can’t
   await noPauseInTalk(page, false);
 });
 
+test('in a cutscene, the mouse stays free while something on screen wants it: the question after Skip, and Skip after a document closed with a click', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await page.addInitScript(() => localStorage.setItem('sfm.play.touch', 'off'));
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Free Mouse', 'empty');
+    sfm.createRoom(4, 4, 20, 10, { roomHeight: 32 });
+    sfm.placePlayerStart(6, 8, 0);
+    const ask = sfm.addDialogue('Ask', { skippable: false });
+    const q = sfm.addLine(ask, 'Will you help us?', { voiced: false });
+    sfm.addChoice(ask, q, 'Yes', { set: { helps: true } });
+    sfm.addChoice(ask, q, 'No', { set: { refused: true } });
+    const meet = sfm.story.addCutscene(
+      'Meet',
+      [
+        { do: 'dialogue', id: ask },
+        { do: 'wait', seconds: 30 },
+      ],
+      true,
+    );
+    sfm.story.addEvent('Meet', { enter: { x: 10, y: 4, w: 1, h: 10 } } as never, [{ do: 'cutscene', id: meet }]);
+    const doc = sfm.story.addDocument('Note', { title: 'A note', text: 'Read me.' });
+    const read = sfm.story.addCutscene(
+      'Read',
+      [
+        { do: 'document', id: doc },
+        { do: 'wait', seconds: 30 },
+      ],
+      true,
+    );
+    sfm.story.addEvent('Read', { enter: { x: 14, y: 4, w: 1, h: 10 } } as never, [{ do: 'cutscene', id: read }]);
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  const locked = () => page.evaluate(() => document.pointerLockElement !== null);
+  /** A real mouse click in the middle of it (lands on whatever is on top there). */
+  const clickMiddle = async (id: string) => {
+    const b = (await page.getByTestId(id).boundingBox())!;
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  };
+  const walkTo = (x: number) =>
+    page.evaluate((x) => {
+      const p = window.sfm.play;
+      p.holdTime(true);
+      p.teleport(x, 8.5);
+      p.simulate({}, 0.2);
+      p.holdTime(false);
+    }, x);
+
+  // The cutscene's Skip while its question is up: the question stays, the mouse stays free, a click answers it.
+  await walkTo(10.5);
+  await expect(page.getByTestId('dialogue-choice-0')).toBeVisible();
+  await clickMiddle('cutscene-skip');
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId('dialogue-choice-0')).toBeVisible();
+  expect(await locked(), 'the mouse taken for looking round, with the question still to answer').toBe(false);
+  await clickMiddle('dialogue-choice-0');
+  await expect(page.getByTestId('dialogue')).toHaveCount(0);
+  expect((await page.evaluate(() => window.sfm.play.state()!)).story.flags).toContain('helps');
+
+  // A document a cutscene opened, closed with a click: the cutscene goes on, the mouse stays free for its Skip.
+  await walkTo(14.5);
+  await expect(page.getByTestId('doc-reader')).toBeVisible();
+  await clickMiddle('doc-close');
+  await expect(page.getByTestId('doc-reader')).toHaveCount(0);
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId('cutscene')).toBeVisible();
+  expect(await locked(), 'the mouse taken for looking round, with the cutscene still on').toBe(false);
+  await clickMiddle('cutscene-skip');
+  await expect(page.getByTestId('cutscene')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test.describe('small phone, 640×360', () => {
+  test.use({ viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true });
+
+  test('a cutscene’s question in large text never covers the cutscene’s Skip button', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.addInitScript(() => {
+      localStorage.setItem('sfm.play.touch', 'on');
+      localStorage.setItem('sfm.play.text', JSON.stringify({ subtitles: true, size: 'large' }));
+    });
+    await page.goto('/');
+    await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+    await page.evaluate(async () => {
+      const sfm = window.sfm;
+      await sfm.newProject('Radio Call', 'empty');
+      sfm.createRoom(4, 4, 20, 10, { roomHeight: 32 });
+      sfm.placePlayerStart(6, 8, 0);
+      const call = sfm.addDialogue('Radio', { pause: false });
+      const q = sfm.addLine(call, 'Control here. Do you read me? Answer when you can, we are waiting for your report on the mill, the valley and the bridge.', {
+        voiced: false,
+      });
+      sfm.addChoice(call, q, 'Loud and clear, Control.', { set: { clear: true } });
+      sfm.addChoice(call, q, 'Say again, you are breaking up.', { set: { again: true } });
+      sfm.addChoice(call, q, 'Not now.', { set: { later: true } });
+      const cut = sfm.story.addCutscene(
+        'Call',
+        [
+          { do: 'dialogue', id: call },
+          { do: 'wait', seconds: 30 },
+        ],
+        true,
+      );
+      sfm.story.addEvent('Start', { kind: 'start' } as never, [{ do: 'cutscene', id: cut }]);
+    });
+    await expect(page.getByTestId('editor')).toBeVisible();
+    expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+    await expect(page.getByTestId('dialogue-choice-2')).toBeVisible();
+    await expect(page.getByTestId('dialogue')).toHaveClass(/\bsize-large\b/);
+    const onTop = await page.evaluate(() => {
+      const b = document.querySelector<HTMLElement>('[data-testid="cutscene-skip"]')!;
+      const r = b.getBoundingClientRect();
+      const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return at && b.contains(at) ? 'Skip' : ((at as HTMLElement | null)?.className ?? 'nothing');
+    });
+    expect(onTop, 'what is on top of the cutscene’s Skip button').toBe('Skip');
+    await page.getByTestId('cutscene-skip').tap();
+    await page.getByTestId('dialogue-choice-0').tap();
+    await expect(page.getByTestId('dialogue')).toHaveCount(0);
+    expect((await page.evaluate(() => window.sfm.play.state()!)).story.flags).toContain('clear');
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe('phone, 844×390', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 

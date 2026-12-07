@@ -10,7 +10,8 @@
 import { useMusicUrl } from './musicUrl';
 import { ArrowRight, Flag, Gauge, Play, RotateCcw, Settings2, Swords, Undo2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { makePlan, nextPos, KEEP_ALL, type CarryRules, type GamePlan, type PlanPos, type PlayTarget, targetKey } from '../project/campaign';
+import { gotoPos, makePlan, nextPos, KEEP_ALL, type CarryRules, type GamePlan, type PlanPos, type PlayTarget, targetKey } from '../project/campaign';
+import type { GotoTarget } from '../project/story';
 import { DIFFICULTIES } from '../project/rules';
 import type { Difficulty, Level } from '../project/types';
 import type { LevelStats, PlayerCarry } from '../runtime/game';
@@ -28,7 +29,8 @@ type Step =
   | { kind: 'sequence'; id: string }
   | { kind: 'card'; episode: number }
   | { kind: 'play' }
-  | { kind: 'episode-done'; episode: number }
+  /** `next`: the episode that comes next (absent: the one after it in the plan). */
+  | { kind: 'episode-done'; episode: number; next?: number }
   | { kind: 'the-end' }
   | { kind: 'multiplayer' };
 
@@ -66,6 +68,8 @@ interface Run {
 interface Resume {
   carry: PlayerCarry | null;
   keep: CarryRules | null;
+  /** The documents read so far (the journal), in the order read. */
+  journal?: string[];
 }
 
 interface Saved extends Partial<Resume> {
@@ -106,8 +110,9 @@ function readSave(projectId: string, target: string): Saved | null {
   try {
     const raw = JSON.parse(localStorage.getItem(saveKey(projectId)) ?? 'null') as Saved | null;
     if (!raw || raw.target !== target || !DIFFICULTIES.includes(raw.difficulty)) return null;
-    // Older saves have no carry: Continue then starts the map with a fresh kit.
-    return { ...raw, carry: savedCarry(raw.carry), keep: savedKeep(raw.keep) };
+    // Older saves have no carry: Continue then starts the map with a fresh kit (and no journal, older still).
+    const journal = Array.isArray(raw.journal) ? raw.journal.filter((d): d is string => typeof d === 'string').slice(0, 2000) : [];
+    return { ...raw, carry: savedCarry(raw.carry), keep: savedKeep(raw.keep), journal };
   } catch {
     return null;
   }
@@ -189,24 +194,44 @@ export function GameShell({ bundle, target, startLevel = null, onExit, notReady,
     out.push({ kind: 'play' });
     setEpisodeTotals(ZERO);
     setGameTotals(ZERO);
-    setJournal([]);
+    setJournal(resume?.journal ?? []);
     setRun((r) => ({ pos, carry: resume?.carry ?? null, keep: resume?.keep ?? null, n: r.n + 1 }));
     setSteps(out);
     if (!inEditor && project.settings.export.fullscreen && touchWanted(bundle, false) && document.fullscreenElement === null)
       void document.documentElement.requestFullscreen?.().catch(() => {});
   };
 
-  // Remember where the player got to, and what they brought into that map (exported games: Continue on the title screen).
+  // Remember where the player got to, what they brought into that map and the documents read (exported games: Continue on the title screen).
   useEffect(() => {
     if (inEditor || step.kind !== 'play') return;
-    writeSave(project.id, { target: targetKey(target), pos: run.pos, difficulty, carry: run.carry, keep: run.keep });
-  }, [inEditor, step.kind, run.pos, run.carry, run.keep, difficulty, project.id, target]);
+    writeSave(project.id, { target: targetKey(target), pos: run.pos, difficulty, carry: run.carry, keep: run.keep, journal });
+  }, [inEditor, step.kind, run.pos, run.carry, run.keep, difficulty, project.id, target, journal]);
 
-  /** The map at run.pos is finished. */
-  const mapDone = (carry: PlayerCarry, stats: LevelStats) => {
+  /** The map at run.pos is finished; `to`: where a story "go to" action sends the player (absent: on, in order). */
+  const mapDone = (carry: PlayerCarry, stats: LevelStats, to: GotoTarget | null = null) => {
     const ep = plan.episodes[run.pos.episode];
     setEpisodeTotals((t) => add(t, stats));
     setGameTotals((t) => add(t, stats));
+    // A "go to" (the map's own ending events have run): the episode's ending when the episode changes, the progress
+    // saved, the carry rules, then the place it leads to (it must be in this game) and that episode's intro. One that
+    // leads nowhere goes on in order, as the exit does.
+    const dest = to ? gotoPos(project, plan, run.pos, to) : null;
+    if (to && dest && levelOf(dest)) {
+      const other = dest.episode !== run.pos.episode;
+      const out: Step[] = [];
+      const epEnd = other ? seq(ep?.episode?.ending) : null;
+      if (epEnd) out.push({ kind: 'sequence', id: epEnd });
+      if (other && ep?.episode && (plan.stats || plan.preview)) out.push({ kind: 'episode-done', episode: run.pos.episode, next: dest.episode });
+      const between = seq(to.transition);
+      if (between) out.push({ kind: 'sequence', id: between });
+      if (other) out.push(...episodeIntro(dest.episode));
+      out.push({ kind: 'play' });
+      const keep = other ? plan.carryEpisodes : plan.carryMaps;
+      if (!inEditor) writeSave(project.id, { target: targetKey(target), pos: dest, difficulty, carry, keep, journal });
+      setRun((r) => ({ pos: dest, carry, keep, n: r.n + 1 }));
+      setSteps(out);
+      return;
+    }
     const n = nextPos(plan, run.pos);
     if (!n) {
       const out: Step[] = [];
@@ -272,6 +297,12 @@ export function GameShell({ bundle, target, startLevel = null, onExit, notReady,
   journalRef.current = journal;
 
   const level = levelOf(run.pos);
+  /** The map a story "go to" leads to, for the end-of-map screen (null: nowhere in this game, so on in order). */
+  const gotoInfo = (to: GotoTarget) => {
+    const dest = gotoPos(project, plan, run.pos, to);
+    const l = dest ? levelOf(dest) : null;
+    return l ? { name: l.name, problem: notReady ? notReady(l) : null } : null;
+  };
   const nextInfo = (() => {
     const n = nextPos(plan, run.pos);
     if (!n) return null;
@@ -320,7 +351,16 @@ export function GameShell({ bundle, target, startLevel = null, onExit, notReady,
       />
     );
   if (step.kind === 'episode-done')
-    return <EpisodeDone bundle={bundle} plan={plan} episode={step.episode} totals={episodeTotals} onGo={() => (setEpisodeTotals(ZERO), advance())} />;
+    return (
+      <EpisodeDone
+        bundle={bundle}
+        plan={plan}
+        episode={step.episode}
+        next={step.next}
+        totals={episodeTotals}
+        onGo={() => (setEpisodeTotals(ZERO), advance())}
+      />
+    );
   if (step.kind === 'the-end')
     return (
       <TheEnd
@@ -355,6 +395,7 @@ export function GameShell({ bundle, target, startLevel = null, onExit, notReady,
       runKey={`${run.n}-${difficulty}`}
       test={test}
       next={nextInfo}
+      nextFor={gotoInfo}
       showStats={plan.stats}
       exitLabel={inEditor ? 'Back to the editor' : 'Quit to the title screen'}
       canChooseDifficulty={plan.difficulty.choose}
@@ -546,7 +587,7 @@ function TitleScreen({
                   data-testid="title-continue"
                   onClick={() => {
                     setDifficulty(saved.difficulty);
-                    onStart(saved.pos.episode, saved.pos, { carry: saved.carry ?? null, keep: saved.keep ?? null });
+                    onStart(saved.pos.episode, saved.pos, { carry: saved.carry ?? null, keep: saved.keep ?? null, journal: saved.journal ?? [] });
                   }}
                 >
                   <Play size={15} /> Continue: {savedName}
@@ -681,9 +722,23 @@ function Stats({ totals }: { totals: Totals }) {
   );
 }
 
-function EpisodeDone({ bundle, plan, episode, totals, onGo }: { bundle: GameBundle; plan: GamePlan; episode: number; totals: Totals; onGo: () => void }) {
+function EpisodeDone({
+  bundle,
+  plan,
+  episode,
+  next: nextEpisode,
+  totals,
+  onGo,
+}: {
+  bundle: GameBundle;
+  plan: GamePlan;
+  episode: number;
+  next?: number;
+  totals: Totals;
+  onGo: () => void;
+}) {
   const e = plan.episodes[episode];
-  const next = plan.episodes[episode + 1];
+  const next = plan.episodes[nextEpisode ?? episode + 1];
   useMenuMusic(bundle, plan.campaign?.transitionMusic);
   return (
     <div className="play-view shell" data-testid="episode-done">

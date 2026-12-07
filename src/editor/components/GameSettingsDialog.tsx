@@ -551,7 +551,9 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
               aria-label="Show weapons"
             >
               <option value="own">The game's own weapons ({WEAPON_IDS.length})</option>
-              <option value="used">Library weapons in use ({weaponTable(settings, '', 'used', new Set(placed.split(',').filter(Boolean))).reduce((n, g) => n + g.ids.length, 0)})</option>
+              <option value="used">
+                Library weapons in use ({weaponTable(settings, '', 'used', new Set(placed.split(',').filter(Boolean))).reduce((n, g) => n + g.ids.length, 0)})
+              </option>
               <option value="all">Every weapon ({WEAPON_IDS.length + PACK_WEAPON_LIST.length})</option>
               <optgroup label="Weapon library">
                 {LIBRARY_GROUPS.map((g) => (

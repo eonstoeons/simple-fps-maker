@@ -30,7 +30,7 @@ import { ArtThumb } from './ArtThumb';
 import { favouritesFirst, noteRecent, useCollections, useFavourites, useRecent } from '../favourites';
 import { BOWS, CROSSBOWS, isArchery } from '../../project/rules';
 import { CloseNote, FilterBar, libraryMatcher, packsOf, useCollectionItems, useLibraryFilter, type LibraryFilter } from './LibraryFilter';
-import { PackWeaponList, WeaponFilters, ownWeaponKind, useStripWheel } from './WeaponLibrary';
+import { PackWeaponList, WeaponFilters, ownWeaponKind, packWeaponsFound, useStripWheel } from './WeaponLibrary';
 import { PACK_WEAPON_LIST, type PackWeaponKind } from '../../assets/weaponPacks';
 import { thingSearchItem, type SearchItem } from '../search';
 import { LibraryPanel, importPicture, openMaker } from './LibraryPanel';
@@ -542,8 +542,8 @@ function ThingGrid({
   filters?: ReactNode;
   /** Also keeps only the things this lets through. */
   keep?: (t: (typeof PLACEABLE)[number]) => boolean;
-  /** More below the list, with the search and theme as typed and picked (the Weapons tab's weapon library). */
-  after?: (filter: LibraryFilter) => ReactNode;
+  /** More below the list, with the search and theme as typed and picked (the Weapons tab's weapon library), and how many it finds. */
+  after?: { render: (filter: LibraryFilter) => ReactNode; found: (filter: LibraryFilter) => number };
   children?: ReactNode;
 }) {
   const stripRef = useStripWheel();
@@ -610,7 +610,7 @@ function ThingGrid({
         search && <FilterBar value={filter} onChange={setFilter} testId={`things-${tab}`} label={TAB_NAMES[tab]} showChoice={false} />
       )}
       {close && <CloseNote testId={`things-${tab}`} />}
-      {!list.length && !after && (
+      {!list.length && !after?.found(filter) && (
         <p className="panel-note side-empty" data-testid={`things-${tab}-none`}>
           Nothing here matches.
         </p>
@@ -630,7 +630,7 @@ function ThingGrid({
             })
           : list.map(card)}
       </div>
-      {after?.(filter)}
+      {after?.render(filter)}
       {children}
     </>
   );
@@ -648,7 +648,10 @@ function WeaponsPanel({ children }: { children: ReactNode }) {
       filters={<WeaponFilters kind={kind} group={group} onKind={setKind} onGroup={setGroup} />}
       // A library group or theme shows only library weapons; a kind, the game's own of that kind too.
       keep={(t) => !group && (!kind || (!!t.weapon && ownWeaponKind(t.weapon) === kind))}
-      after={(f) => <PackWeaponList filter={f} kind={kind} group={group} />}
+      after={{
+        render: (f) => <PackWeaponList filter={f} kind={kind} group={group} />,
+        found: (f) => packWeaponsFound(f, kind, group).length,
+      }}
     >
       {children}
     </ThingGrid>

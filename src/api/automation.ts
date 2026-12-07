@@ -179,7 +179,19 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 /** What a call uses when an option is left out (never the editor's brush or tool options). */
 const DEFAULTS = { ...DEFAULT_TEXTURES, floorHeight: 0, roomHeight: 8, corridorWidth: 1, stairsWidth: 1, stairsStep: 1 } as const;
 const textureIds = () => BUILTIN_TEXTURES.map((t) => t.id);
-const tex = (v: unknown, what: string) => texture(v, what, textureIds);
+const SURFACE_WORDS = new Set(['wall', 'floor', 'ceiling', 'step', 'door']);
+/**
+ * A texture id for `what`. For a surface ('wall', 'floor', 'ceiling', 'step', 'door'), 'open' (a hole)
+ * only goes in a floor and 'sky' only on a ceiling: anywhere else they show nothing. `where` names the place in a plan.
+ */
+const tex = (v: unknown, what: string, where?: string) => {
+  const t = texture(v, what, textureIds);
+  if (SURFACE_WORDS.has(what) && ((t === OPEN && what !== 'floor') || (t === SKY && what !== 'ceiling')))
+    bad(
+      `${where ? `${where}.` : ''}${what}: '${t}' ${t === OPEN ? '(a hole) is only for floors' : 'is only for ceilings'}, not for a ${what}. Give a texture from sfm.textures({ surface: '${what}' }).`,
+    );
+  return t;
+};
 
 function needLevel(): Level {
   const l = store.level;
@@ -323,6 +335,9 @@ const TYPE_PROPS: Partial<Record<ThingType, readonly string[]>> = {
 function checkProps(type: ThingType, props: Record<string, unknown>, what: string): void {
   const allowed = [...COMMON_PROPS, ...(isEnemy(type) ? ENEMY_PROPS : (TYPE_PROPS[type] ?? []))];
   onlyKeys(props, allowed, `${what} (a ${thingInfo(type).name.toLowerCase()})`);
+  // A boss's or a person's name shows over the boss bar or the words they say: the editor and the game keep 40 letters.
+  if (typeof props.name === 'string' && props.name.trim().length > 40)
+    bad(`${what}.name is ${props.name.trim().length} letters long${emojiNote(props.name)}; a name shown in the game can have up to 40.`);
 }
 
 /** A tune's recipe from a built-in tune id or one of the project's made tunes. */
@@ -880,7 +895,7 @@ const api = {
     const rooms = (each(plan.rooms, 'room', '{ id, x, y, w, h, … }') as unknown as LevelPlan['rooms']).map((r, i) => {
       const at = `sfm.buildLevel: rooms[${i}]`;
       onlyKeys(r as unknown as Record<string, unknown>, PLAN_ROOM_KEYS, at);
-      for (const k of ['wall', 'floor', 'ceiling'] as const) if (r[k] !== undefined) tex(r[k], k);
+      for (const k of ['wall', 'floor', 'ceiling'] as const) if (r[k] !== undefined) tex(r[k], k, at);
       const whole = (k: 'light' | 'floorHeight' | 'ceilingHeight', range: [number, number]) =>
         r[k] === undefined ? {} : { [k]: Math.round(num(r[k], `${at}.${k}`, range)) };
       const look = {
@@ -895,8 +910,8 @@ const api = {
     });
     for (const [i, l] of (each(plan.links, 'link', '{ from, to, door?, key?, … }') as unknown as NonNullable<LevelPlan['links']>).entries()) {
       onlyKeys(l as unknown as Record<string, unknown>, PLAN_LINK_KEYS, `sfm.buildLevel: links[${i}]`);
-      for (const k of ['wall', 'floor', 'ceiling'] as const) if (l[k] !== undefined) tex(l[k], k);
-      if (typeof l.door === 'string') tex(l.door, 'door');
+      for (const k of ['wall', 'floor', 'ceiling'] as const) if (l[k] !== undefined) tex(l[k], k, `sfm.buildLevel: links[${i}]`);
+      if (typeof l.door === 'string') tex(l.door, 'door', `sfm.buildLevel: links[${i}]`);
       if (l.width !== undefined && ![1, 2, 3].includes(int(l.width, `sfm.buildLevel: links[${i}].width`)))
         bad(`sfm.buildLevel: links[${i}].width must be 1, 2 or 3 cells, not ${l.width}.`);
     }
@@ -1015,7 +1030,7 @@ const api = {
   },
   /** A door; remote: true makes it open only with a linked switch or button. One undo step. */
   placeDoor(x: number, y: number, opts: { texture?: string; key?: 'red' | 'blue' | 'yellow' | null; remote?: boolean } = {}): boolean {
-    const doorTex = tex(opts.texture ?? DEFAULTS.door, 'texture');
+    const doorTex = onSurface(tex(opts.texture ?? DEFAULTS.door, 'texture'), 'door', 'placeDoor');
     const floor = needFloor();
     const cell = cellAt(floor, x, y);
     if (!cell) return offMap(floor, 'The door', [{ x, y }]);
@@ -1395,7 +1410,7 @@ const api = {
     const [lo, hi] = HUD_LIMITS.crosshairSize;
     if (patch.crosshairSize !== undefined && (typeof patch.crosshairSize !== 'number' || !(patch.crosshairSize >= lo && patch.crosshairSize <= hi)))
       bad(`setHud: crosshairSize must be a number from ${lo} to ${hi}, not ${shown(patch.crosshairSize)}.`);
-    if (patch.credits !== undefined && typeof patch.credits !== 'string') bad(`setHud: credits must be text, not ${shown(patch.credits)}.`);
+    if (patch.credits !== undefined) textOf(patch.credits, 'setHud: credits', 6000);
     for (const [k, v] of Object.entries(patch))
       if (typeof have[k] === 'boolean' && typeof v !== 'boolean') bad(`setHud: ${k} must be true or false, not ${shown(v)}.`);
     store.updateGameSettings('Change the HUD', (s) => ({ ...s, hud: normalizeHud({ ...hudOf(s), ...patch }) }));
@@ -1458,6 +1473,7 @@ const api = {
   makeMusic(opts: { from?: string; mood?: MoodId; genre?: GenreId; energy?: number; tempo?: number; seed?: number; name?: string } = {}): string {
     if (opts.energy !== undefined && (opts.energy < 0 || opts.energy > 100)) bad(`makeMusic: energy must be from 0 to 100, not ${opts.energy}.`);
     if (opts.tempo !== undefined && (opts.tempo < 40 || opts.tempo > 220)) bad(`makeMusic: tempo must be from 40 to 220 beats a minute, not ${opts.tempo}.`);
+    if (opts.name !== undefined) textOf(opts.name.trim(), 'makeMusic: name', 80);
     const base: MusicRecipe =
       opts.from !== undefined
         ? recipeOf(opts.from, 'makeMusic')
@@ -1783,7 +1799,7 @@ const api = {
     return true;
   },
   setTexture(slot: 'wall' | 'floor' | 'ceiling', texture: string): boolean {
-    tex(texture, 'texture');
+    onSurface(tex(texture, 'texture'), slot, 'setTexture');
     if (!selected()) return false;
     const floor = needFloor();
     if (slot !== 'wall' && !store.getState().selection.cells.some((i) => floor.cells[i]?.kind === 'floor'))
@@ -2062,6 +2078,8 @@ const api = {
     addObjective(text: string, goal: GoalKind = 'exit', patch: Partial<Omit<Objective, 'id' | 'text' | 'goal'>> = {}): string {
       const level = needLevel();
       if (typeof text !== 'string' || !text.trim()) bad(`story.addObjective: text must say what to do, like 'Find the red key', not ${shown(text)}.`);
+      textOf(text.trim(), 'story.addObjective: text', 120);
+      if ((level.story.objectives ?? []).length >= 100) bad('story.addObjective: this map already has 100 objectives, as many as the game keeps.');
       oneOfOr(
         goal,
         GOALS.map((g) => g.id),
@@ -2081,7 +2099,7 @@ const api = {
         bad(
           `story.addObjective: an 'event' objective needs patch.event, the id of an event on this map.${didYouMean(String(patch.event ?? ''), events)} Make one with sfm.story.addEvent.`,
         );
-      const o = newObjective(text.trim().slice(0, 120), goal, patch);
+      const o = newObjective(text.trim(), goal, patch);
       store.editLevelStory('New objective', (s) => ({ ...s, objectives: [...(s.objectives ?? []), o] }));
       return o.id;
     },
@@ -2110,6 +2128,9 @@ const api = {
           );
       });
       onlyKeys(patch, EPISODE_KEYS, 'story.addEpisode: patch');
+      textOf(name, 'story.addEpisode: name', 80);
+      if (patch.description !== undefined) textOf(patch.description, 'story.addEpisode: patch.description', 2000);
+      if (needProject().episodes.length >= 200) bad('story.addEpisode: the project already has 200 episodes, as many as the game keeps.');
       const e = { ...newEpisode(name, levels), ...patch };
       store.editEpisodes('New episode', (list) => [...list, e]);
       return e.id;
@@ -2127,6 +2148,9 @@ const api = {
           );
       });
       onlyKeys(patch, CAMPAIGN_KEYS, 'story.addCampaign: patch');
+      textOf(name, 'story.addCampaign: name', 80);
+      if (patch.description !== undefined) textOf(patch.description, 'story.addCampaign: patch.description', 2000);
+      if (needProject().campaigns.length >= 100) bad('story.addCampaign: the project already has 100 campaigns, as many as the game keeps.');
       const c = { ...newCampaign(name, episodes), ...patch };
       store.editCampaigns('New campaign', (list) => [...list, c]);
       return c.id;
@@ -2469,7 +2493,11 @@ type DeepPartial<T> = { [K in keyof T]?: NonNullable<T[K]> extends object ? Deep
 function libraryWords(search: unknown): string[] {
   if (search === undefined) return [];
   if (typeof search !== 'string') bad(`filter.search must be a string, not ${shown(search)}.`);
-  return search.toLowerCase().split(/\s+/).filter(Boolean);
+  // A few words find what is wanted; a page of them only takes time.
+  if (search.length > 200) bad(`filter.search is ${search.length} letters long; give a few words (up to 200 letters), like 'cracked concrete'.`);
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  if (new Set(words).size > 20) bad(`filter.search has ${new Set(words).size} different words; give up to 20.`);
+  return words;
 }
 
 function merge<T>(base: T, patch: unknown): T {
@@ -2659,7 +2687,17 @@ function ownLook(v: unknown, what: string): RoomLook {
  */
 function nameOf(v: string, what: string, max = 80): string {
   const n = v.trim().length;
-  if (n > max) bad(`${what} is ${n} letters long; a name can have up to ${max}. Give a shorter one.`);
+  if (n > max) bad(`${what} is ${n} letters long${emojiNote(v)}; a name can have up to ${max}. Give a shorter one.`);
+  return v;
+}
+
+/** The game counts text in UTF-16 units: an emoji (or another sign outside the basic set) takes two. Said when it matters. */
+const emojiNote = (v: string) => (v.length !== [...v].length ? ' (an emoji counts as 2)' : '');
+
+/** A text the game keeps at most `max` letters of: longer is refused, never cut when the project is opened again. */
+function textOf(v: unknown, what: string, max: number): string {
+  if (typeof v !== 'string') bad(`${what} must be text, not ${shown(v)}.`);
+  if (v.length > max) bad(`${what} is ${v.length} letters long${emojiNote(v)}; the game keeps up to ${max}.`);
   return v;
 }
 
@@ -2722,6 +2760,7 @@ const STEP_FIELDS: { [K in Step['do']]: readonly Exclude<keyof Extract<Step, { d
   give: ['item'],
   flag: ['flag', 'on'],
   end: [],
+  goto: ['episode', 'level', 'transition'],
   camera: ['floor', 'x', 'y', 'angle', 'pitch', 'seconds'],
   wait: ['seconds'],
   fade: ['out', 'seconds'],
@@ -2789,7 +2828,7 @@ function triggerArea(v: unknown, what: string, withFloor: boolean): { floor: str
   const { x, y } = triggerCell(v, what);
   const w = int(v.w, `${what}.w`);
   const h = int(v.h, `${what}.h`);
-  if (w < 1 || h < 1 || w > 256 || h > 256) bad(`${what}.w and ${what}.h must be from 1 to 256 cells, not ${w} × ${h}.`);
+  if (w < 1 || h < 1 || w > MAX_MAP_SIZE || h > MAX_MAP_SIZE) bad(`${what}.w and ${what}.h must be from 1 to ${MAX_MAP_SIZE} cells, not ${w} × ${h}.`);
   return { floor, x, y, w, h };
 }
 
@@ -3168,15 +3207,16 @@ function noted(name: string, e: unknown): unknown {
 }
 
 /**
- * The owner is drawing on the map with the mouse (a stroke), and the editor takes no other change
- * until the button is let go: the call changed nothing. It answers as it does when it cannot work
+ * The owner is drawing on the map with the mouse (a stroke, a drag), or has the map's right-click menu
+ * open, or is changing a slider or a number in Properties: what they do acts on what is selected or drawn,
+ * so the editor takes no other change until they are done: the call changed nothing. It answers as it does when it cannot work
  * here (false, null or the reason), or throws when it has no such answer.
  */
 function whileDrawing(name: string): unknown {
   const e = {
     code: 'busy',
-    message: `The owner is drawing on the map with the mouse right now (painting, or dragging out a room, a corridor, a selection or an object), so sfm.${name} changed nothing.`,
-    hint: 'Call it again once the mouse button is let go.',
+    message: `The owner is drawing on the map with the mouse right now (painting, or dragging out a room, a corridor, a selection or an object; or using the map's right-click menu, or a slider or number in Properties), so sfm.${name} changed nothing.`,
+    hint: 'Call it again once they are done (the mouse button let go, the menu closed).',
   };
   setError(e);
   const fails = HELP[name]?.fails;

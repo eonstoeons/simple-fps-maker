@@ -50,6 +50,7 @@ import {
   type PowerId,
   type Thing,
   type ThingType,
+  type ThrownAmmoType,
   type WaterColor,
   type WeatherKind,
 } from '../project/types';
@@ -119,6 +120,7 @@ import {
   type ArtifactInfo,
   type EventAction,
   type GiveItem,
+  type GotoTarget,
   type Story,
 } from '../project/story';
 import { StoryRunner, type Cam, type CutsceneView, type StoryHost } from './storyRunner';
@@ -175,6 +177,8 @@ const ARROW_GRAVITY = 24;
 /** Seconds between one burst and the next, holding fire (weapon library weapons that fire bursts). */
 const BURST_PAUSE = 0.25;
 /** No ammunition of any kind (for carries and saved games from before a kind existed). */
+/** An ammunition readout: the game's own kinds always, a thrown kind (rocks, javelins…) only when the player can use it or carries some. */
+export type AmmoReadout = Record<Exclude<AmmoType, ThrownAmmoType>, number> & Partial<Record<ThrownAmmoType, number>>;
 const noAmmo = (): Record<AmmoType, number> => Object.fromEntries(AMMO_TYPES.map((a) => [a, 0])) as Record<AmmoType, number>;
 const GRENADE_GRAVITY = 70;
 /** Grenades go off this many seconds after leaving the launcher, and keep this much speed when they bounce. */
@@ -759,7 +763,8 @@ export interface GameState {
   weapon: WeaponId;
   owned: WeaponId[];
   ammo: number | null;
-  reserve: Record<AmmoType, number>;
+  /** Spare ammunition: the game's own eight kinds, and a thrown kind (rocks, javelins…) only when a weapon the player has uses it or they carry some. */
+  reserve: AmmoReadout;
   reloading: boolean;
   switching: boolean;
   shots: number;
@@ -841,7 +846,8 @@ export interface GameState {
   hazard: HazardKind | null;
   /** The player and water: in it (wading or swimming), swimming, head under, breath left (seconds), its colour, sound muffled. */
   water: { in: boolean; deep: boolean; swimming: boolean; under: boolean; breath: number; color: WaterColor | null; muffled: boolean };
-  maxAmmo: Record<AmmoType, number>;
+  /** The most of each kind in `reserve` the player can carry now. */
+  maxAmmo: AmmoReadout;
   mapRevealed: boolean;
   /** The flashlight (null when the game has none): on or off, and its battery from 0 to 1. */
   torch: { on: boolean; battery: number; charging: boolean } | null;
@@ -959,7 +965,7 @@ export class Game {
   private dynamic = new MeshBuilder(64);
   private blockers: Blocker[] = [];
   private bodies: Body[] = [];
-  private playerBody: Body = { x: 0, y: 0, z: 0, r: PLAYER_RADIUS, h: PLAYER_HEIGHT, solid: true };
+  private playerBody: Body = { x: 0, y: 0, z: 0, r: PLAYER_RADIUS, h: PLAYER_HEIGHT, solid: true, fighter: true };
   readonly controls: Controls = { forward: 0, strafe: 0, turn: 0, run: false, fire: false };
   /** What is aiming down the sights right now (keyboard and mouse, controller, touch): letting go of one leaves the others aiming. */
   private aimBy = new Set<string>();
@@ -1045,6 +1051,8 @@ export class Game {
   private itemsTaken = 0;
   private playTime = 0;
   finished = false;
+  /** Where a story "go to" action sends the player when the map ends (null: on, as at the exit). The game shell goes there. */
+  leaveTo: GotoTarget | null = null;
   private raf = 0;
   private last = 0;
   /** Real time not yet turned into game steps. */
@@ -1915,6 +1923,17 @@ export class Game {
     return Math.round(AMMO_MAX[a] * this.backpack);
   }
 
+  /** The kinds of ammunition the player can use: the game's own, and the thrown kinds of thrown weapons they have. */
+  private usableAmmo(): AmmoType[] {
+    return AMMO_TYPES.filter((a) => !THROWN_AMMO.includes(a) || [...this.owned].some((w) => WEAPON_AMMO[w] === a));
+  }
+
+  /** The kinds the player's ammunition readouts show: the ones they can use, and any they carry. */
+  private shownAmmo<T>(value: (a: AmmoType) => T): Record<AmmoType, T> {
+    const usable = this.usableAmmo();
+    return Object.fromEntries(AMMO_TYPES.filter((a) => usable.includes(a) || this.reserve[a] > 0).map((a) => [a, value(a)])) as Record<AmmoType, T>;
+  }
+
   /** Back to the start of the map: player at the start, every door closed, every enemy and pickup back. */
   restart(): void {
     const found = findPlayerStart(this.level)!;
@@ -1962,6 +1981,7 @@ export class Game {
     for (const f of this.startFlags) this.flags.add(f);
     this.finishNotified = false;
     this.finishWaiting = false;
+    this.leaveTo = null;
     this.walkers.clear();
     this.walkLegs.clear();
     this.ambient = null;
@@ -2619,6 +2639,12 @@ export class Game {
       case 'end':
         this.finish();
         return;
+      case 'goto':
+        // Alone or the co-op host (whose next map every player goes to); a deathmatch's story never runs this.
+        if ((this.match && this.match.mode !== 'coop') || this.isGuest || (!a.episode && !a.level)) return;
+        this.leaveTo = { episode: a.episode, level: a.level, transition: a.transition };
+        this.finish();
+        return;
     }
   }
 
@@ -3002,9 +3028,9 @@ export class Game {
    * on the open floor beside the door instead. It goes the way it could walk
    * (never through a wall) to the nearest such spot, on the side it faces when
    * both are as near; with no way out of the doorway it stays (the map check warns).
+   * Fliers and things that never move (a turret) too: they start there, on the floor.
    */
   private outOfDoorway(e: Enemy): void {
-    if (e.def.moves === 'fly' || e.def.moves === 'static') return;
     const sp = this.space;
     const doorIn = (t: number) => this.doorsByColumn.get(sp.column[t])?.some((d) => d.bottom < sp.top[t] && d.top > sp.bottom[t]);
     const start = spanAt(sp, Math.floor(e.x), Math.floor(e.y), e.z + 0.01);
@@ -3326,7 +3352,7 @@ export class Game {
       }
       case 'backpack':
         this.backpack = Math.max(this.backpack, s.amount);
-        for (const a of AMMO_TYPES) this.reserve[a] = Math.min(this.maxAmmo(a), this.reserve[a] + Math.max(1, Math.round(AMMO_PICKUP[a] * ammoScale)));
+        for (const a of this.usableAmmo()) this.reserve[a] = Math.min(this.maxAmmo(a), this.reserve[a] + Math.max(1, Math.round(AMMO_PICKUP[a] * ammoScale)));
         this.onMessage(`Backpack: you can carry ${s.amount}× more ammunition.`);
         break;
       case 'map':
@@ -3897,6 +3923,8 @@ export class Game {
     if (!this.finishNotified) {
       this.finishNotified = true;
       this.storyRunner.notify('finish', {});
+      // One of them ended the map itself ("Finish the map", "Go to…"): it is over already.
+      if (this.finished) return;
     }
     // (A skipped cutscene's rest waiting for an answer counts as playing: `busy`.)
     if (this.talk.active || this.storyRunner.busy) {
@@ -4817,7 +4845,7 @@ export class Game {
   private enemyBullet(e: Enemy, p: PlayerState, hit: boolean): void {
     if (hit) return;
     // From its gun, or the part of it with a clear line (a tall one behind a window shoots through it).
-    const from = { x: e.x, y: e.y, z: this.brain.shootFrom(e, p, 0.75, p.z + PLAYER_HEIGHT * 0.6) ?? this.enemyEyeZ(e, 0.75) };
+    const from = { x: e.x, y: e.y, z: this.brain.shootFrom(e, p, 0.75, p.z + PLAYER_HEIGHT * 0.6)?.from ?? this.enemyEyeZ(e, 0.75) };
     const tz = p.z + PLAYER_HEIGHT * (0.2 + this.rand() * 0.8);
     const yaw = Math.atan2(p.y - e.y, p.x - e.x) + (this.rand() * 2 - 1) * 0.12;
     const flat = Math.hypot(p.x - e.x, p.y - e.y);
@@ -4830,8 +4858,10 @@ export class Game {
   private throwFireball(e: Enemy, p: PlayerState, spread = 0, missile: 'fire' | 'rocket' | 'bolt' = 'fire'): void {
     const rocket = missile === 'rocket';
     const bolt = missile === 'bolt';
-    const from = { x: e.x, y: e.y, z: this.brain.shootFrom(e, p, 0.7, p.z + PLAYER_HEIGHT * 0.55) ?? this.enemyEyeZ(e, 0.7) };
-    const to = { x: p.x, y: p.y, z: p.z + PLAYER_HEIGHT * 0.55 };
+    // Along a clear line (through a window, over its sill: see EnemyBrain.shootFrom), at the chest or else the head.
+    const line = this.brain.shootFrom(e, p, 0.7, p.z + PLAYER_HEIGHT * 0.55);
+    const from = { x: e.x, y: e.y, z: line?.from ?? this.enemyEyeZ(e, 0.7) };
+    const to = { x: p.x, y: p.y, z: line?.to ?? p.z + PLAYER_HEIGHT * 0.55 };
     const flat = Math.max(0.01, Math.hypot(to.x - from.x, to.y - from.y));
     const yaw = Math.atan2(to.y - from.y, to.x - from.x) + spread;
     const pitch = Math.atan2((to.z - from.z) * UNIT, flat);
@@ -7590,7 +7620,9 @@ export class Game {
     if (pw === 'backpack') {
       // It may carry more, and gets a box of each kind.
       t.backpack = Math.max(t.backpack, this.settings.powerups.backpack.amount);
-      for (const a of AMMO_TYPES) t.ammo[a] += Math.ceil(AMMO_PICKUP[a] * scale);
+      // (rocks, javelins… only for thrown weapons it has)
+      for (const a of AMMO_TYPES)
+        if (!THROWN_AMMO.includes(a) || [...t.owned].some((w) => WEAPON_AMMO[w] === a)) t.ammo[a] += Math.ceil(AMMO_PICKUP[a] * scale);
     }
     if (pk.type === 'ammo_all')
       // Each kind as much as it may carry (rocks, javelins… only for thrown weapons it has), and every weapon it has loaded.
@@ -8271,6 +8303,8 @@ export class Game {
         return;
       case 'revive':
         this.respawnLocal();
+        // Tell the host at once (not only at the next state, which may be a while if the game is held).
+        if (!this.dead) this.net?.state(this.ownState(this.me));
         return;
       case 'finish':
         this.finish();
@@ -8601,7 +8635,7 @@ export class Game {
       weapon: this.weapon,
       owned: ALL_WEAPON_IDS.filter((w) => this.owned.has(w)),
       ammo: this.defs[this.weapon].magazine ? this.mags[this.weapon] : null,
-      reserve: { ...this.reserve },
+      reserve: this.shownAmmo((a) => this.reserve[a]),
       reloading: this.reloadLeft > 0,
       switching: this.switchTo !== null || this.lowered > 0,
       shots: this.shots,
@@ -8684,7 +8718,7 @@ export class Game {
         color: (this.underNow ?? this.wetNow)?.water.color ?? null,
         muffled: this.muffled,
       },
-      maxAmmo: Object.fromEntries(AMMO_TYPES.map((a) => [a, this.maxAmmo(a)])) as Record<AmmoType, number>,
+      maxAmmo: this.shownAmmo((a) => this.maxAmmo(a)),
       mapRevealed: this.mapRevealed,
       torch: this.settings.flashlight.enabled ? { on: this.torch.on, battery: this.torch.battery, charging: this.charging !== null } : null,
       draw: this.drawing ? this.drawn : 0,

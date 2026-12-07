@@ -45,6 +45,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | WPN-14 | HIGH | regression from the WPN-6 fix: plasma, arrows and bolts hit enemies upstairs through a 1-step floor (combat critic) | critic approved | gauntlet-combat.spec.ts |
 | WPN-15 | MEDIUM | switching weapons skips the wait: shotgun, switch away and back, the next shot comes after 0.37 s instead of 0.95 s (old) | critic approved | gauntlet-combat.spec.ts |
 | WPN-16 | LOW | single-round weapons fire slower than their set rate because the reload is added after the shot wait (rocket 0.5/s, crossbow 0.375/s vs 1) (old) | fixed again, awaiting a fresh critic | gauntlet-combat.spec.ts |
+| WPN-17 | LOW | spare-ammo list now shows thrown-weapon ammo kinds (darts, rocks…) the player has no weapon for; gameplay.spec "ammunition runs out" fails | open | gameplay.spec.ts |
 
 ### WLD: movement, lifts, doors, water, map flow
 
@@ -137,18 +138,18 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | MP-21 | LOW | a closed lobby keeps sending notes (found real by the builder) | critic approved | net-safety.test.ts |
 | MP-22 | HIGH | one guest message can kill any player or enemy anywhere: no range, wall, damage or rate check on guest hits (cheat; MP critic) | critic approved (critic 3) | gauntlet-multiplayer.spec.ts, net-safety.test.ts |
 | MP-23 | HIGH | guest rockets are not checked: unknown weapon flies as a rocket, no ownership/ammo/rate limit; 10,000 stall the host ~5 s (MP critic) | critic approved (critic 3) | gauntlet-multiplayer.spec.ts, net-safety.test.ts |
-| MP-24 | MEDIUM | guest positions have no speed check, so every reach check can be bypassed with one forged position (MP critic) | REJECTED by critic 3: height is taken on the guest's word (walkTrust); a ground-floor guest forging height hits, takes and uses upstairs; teleporter pad check is x,y only | gauntlet-multiplayer.spec.ts, net-safety.test.ts |
+| MP-24 | MEDIUM | guest positions have no speed check, so every reach check can be bypassed with one forged position (MP critic) | fixed again (round 4), awaiting a fresh critic | gauntlet-multiplayer.spec.ts, net-safety.test.ts |
 | MP-25 | LOW | horde drops nobody takes are never cleared (50 after 3 minutes, still rising) | critic approved (critic 3) | gauntlet-multiplayer.spec.ts, net-safety.test.ts |
 | MP-26 | LOW | `placeTeleporter` with its destination on the exit silently replaces the exit; `problems()` says nothing | critic approved | gauntlet-multiplayer.spec.ts, net-safety.test.ts |
 | MP-27 | LOW | music changes and sequences from map events are not sent to co-op guests | critic approved | gauntlet-multiplayer.spec.ts, net-safety.test.ts |
 | MP-28 | LOW | the host gets no note when a player with a different version is refused | critic approved | gauntlet-multiplayer.spec.ts, net-safety.test.ts |
 | MP-29 | LOW | the held-events queue (40) is shared by all guests: one guest's flood can push out another's | critic approved | gauntlet-multiplayer.spec.ts, net-safety.test.ts |
-| MP-30 | MEDIUM | the host's own idea of a guest's place moves in a straight line and ignores walls, so a cheat could still slip through walls at run speed (MP builder) | REJECTED by critic 3: walls refused, but honest guests get stuck in a closing doorway on the host (MP-33) | needs a test |
+| MP-30 | MEDIUM | the host's own idea of a guest's place moves in a straight line and ignores walls, so a cheat could still slip through walls at run speed (MP builder) | fixed again (round 4), awaiting a fresh critic | needs a test |
 | MP-31 | MEDIUM | caused by the MP-22 fix: an honest double-barrel shot within 1 s of a weapon switch loses ~64% of its damage (allowance follows the strongest single bullet) | critic approved (critic 3) | critic2-mp-heldout.spec.ts 5 |
 | MP-32 | MEDIUM | honest hits on a target moving near cover are refused: 11% at 0 ms, 33% at 150 ms lag (line of sight checked against where the target is now) | critic approved (critic 3) | critic2-mp-heldout.spec.ts 7 |
-| MP-33 | HIGH | an honest co-op guest gets stuck in a doorway on the host when a lever/key door closes just after it passes (host's lagged position treats a part-open door as a wall); its hits, takes and triggers stay refused; caused by the MP-30 fix | open | critic3-mp-heldout 8 |
-| MP-34 | HIGH | deathmatch with fewer than 6 starts adds made-up starts on open floor without checking they can be reached; players can start sealed behind a lever door | open | critic3-mp-heldout 9 |
-| MP-35 | LOW | backpack or max ammo makes the host allow 3x the most ammo of every kind (read from code) | open | code reading |
+| MP-33 | HIGH | an honest co-op guest gets stuck in a doorway on the host when a lever/key door closes just after it passes (host's lagged position treats a part-open door as a wall); its hits, takes and triggers stay refused; caused by the MP-30 fix | fixed, awaiting critic | critic3-mp-heldout 8 |
+| MP-34 | HIGH | deathmatch with fewer than 6 starts adds made-up starts on open floor without checking they can be reached; players can start sealed behind a lever door | fixed, awaiting critic | critic3-mp-heldout 9 |
+| MP-35 | LOW | backpack or max ammo makes the host allow 3x the most ammo of every kind (read from code) | fixed, awaiting critic | code reading |
 
 ### STY: story, dialogue, sound and music
 
@@ -160,7 +161,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | STY-4 | HIGH | actions waiting on a cutscene run too early (the map ends as the next cutscene starts) | critic approved | story-safety.test.ts |
 | STY-5 | HIGH | dying during an over-the-action goodbye still completes the map | critic approved | gauntlet-story.spec.ts |
 | STY-6 | MEDIUM | over-the-action dialogue keeps going (and runs its actions) while paused (shell hunter SH-4 too) | critic approved | gauntlet-story.spec.ts |
-| STY-7 | MEDIUM | skipping a cutscene leaves walks unfinished; the enemy finishes it in a later cutscene (enemy hunter too) | fixed again, awaiting a fresh critic | gauntlet-story.spec.ts |
+| STY-7 | MEDIUM | skipping a cutscene leaves walks unfinished; the enemy finishes it in a later cutscene (enemy hunter too) | critic approved (critic 4) | gauntlet-story.spec.ts |
 | STY-8 | MEDIUM | after death and quick load the music stays on its fight layer and stays dipped | critic approved | gauntlet-story.spec.ts |
 | STY-9 | MEDIUM | race: map music overrides a start event's music change; two musics play at once | critic approved | gauntlet-story.spec.ts |
 | STY-10 | LOW | restart does not bring back the map's music after a "change the music" event | critic approved | gauntlet-story.spec.ts |
@@ -177,8 +178,8 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | STY-21 | LOW | the map checker ignores door actions on dialogue lines and wrongly says no event opens the door (story critic) | critic approved | story-safety.test.ts, gauntlet-story.spec.ts |
 | STY-22 | MEDIUM | caused by the STY-1 fix: a branching flag loop uses the whole per-step budget, so other flag events wait for ever (story critic) | critic approved | story-safety.test.ts, gauntlet-story.spec.ts |
 | STY-23 | MEDIUM | caused by the STY-6 fix: in online co-op the pause menu freezes the host's over-the-action dialogue for every player (story critic, from the code) | critic approved | story-safety.test.ts, gauntlet-story.spec.ts |
-| STY-24 | LOW | a cutscene caption sits under an over-the-action dialogue box in the same place (story critic) | fixed again, awaiting a fresh critic | story-safety.test.ts, gauntlet-story.spec.ts |
-| STY-25 | CRITICAL | softlock from the STY-16 fix: skipping a cutscene while its question shows runs the next dialogue at once, before the answer, so its "not answered yes" branch runs and the key is never given (story critic 2) | fixed again, awaiting a fresh critic | story-safety.test.ts, gauntlet-story.spec.ts |
+| STY-24 | LOW | a cutscene caption sits under an over-the-action dialogue box in the same place (story critic) | critic approved (critic 4) | story-safety.test.ts, gauntlet-story.spec.ts |
+| STY-25 | CRITICAL | softlock from the STY-16 fix: skipping a cutscene while its question shows runs the next dialogue at once, before the answer, so its "not answered yes" branch runs and the key is never given (story critic 2) | critic approved (critic 4) | story-safety.test.ts, gauntlet-story.spec.ts |
 
 ### API: automation API, tools and their docs
 
@@ -219,7 +220,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | id | sev | bug | status | test |
 |---|---|---|---|---|
 | ENM-1 | HIGH | tall enemies look from above the ceiling: the Warlord never sees or attacks in a normal room | critic approved | gauntlet-enemies.spec.ts |
-| ENM-2 | HIGH | ranged enemies have a dead zone where they neither attack nor move | fixed again, awaiting a fresh critic | gauntlet-enemies.spec.ts |
+| ENM-2 | HIGH | ranged enemies have a dead zone where they neither attack nor move | REJECTED by critic 4: cornered in a one-cell dead end (0.7-3 cells), 18 ranged kinds neither attack nor move (chase() only calls backOff); missile turret dead zone in the open | gauntlet-enemies.spec.ts |
 | ENM-3 | HIGH | non-swimmers stick at deep water even when there is a dry way round | critic approved | gauntlet-enemies.spec.ts |
 | ENM-4 | HIGH | the Warlord cannot pass any 1-cell doorway or corridor | critic approved | gauntlet-enemies.spec.ts |
 | ENM-5 | MEDIUM | an enemy killed in mid-air floats down slowly; its ammo hangs in the air | critic approved | gauntlet-enemies.spec.ts |
@@ -240,12 +241,14 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | ENM-20 | MEDIUM | a crowd jams at the mouth of a 1-cell corridor: 3 of 6 never get through in 60 s (probably old) | critic approved | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
 | ENM-21 | MEDIUM | an enemy stays stuck for good on a solid prop in its path (distance map ignores props); seen in the fantasy and survival templates (probably old) | critic approved | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
 | ENM-22 | LOW | zombies queue in single file in open rooms and never go round the front one | critic approved | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
-| ENM-23 | LOW | the Warlord's head is cut off by the ceiling in an 8-step room | advice added to MANUAL.md and an enemy-too-tall map check; awaiting a fresh critic | n/a |
+| ENM-23 | LOW | the Warlord's head is cut off by the ceiling in an 8-step room | REJECTED by critic 4 (LOW): check rounds the height ("8 steps tall, room only 8 steps high"); "A elephant", "A warlord (boss)" wording | n/a |
 | ENM-24 | LOW | `play.navDistance` answers -1 until the first game step | critic approved | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
 | ENM-25 | LOW | bots call `nav.next` without their position (bots.ts) and may stick at stair tops (untested) | critic approved | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
-| ENM-26 | LOW | in crowds, enemies end partly inside the player (8 Warlords: centre 0.52 from the player with a 0.62 body; T-rex 0.2 too close in a crowd of 40) | fixed, awaiting critic | critic3-esw |
-| ENM-27 | LOW | enemies queued at 1-cell gaps jitter (4 of 40 reverse 15-27 times in 10 s) | fixed, awaiting critic | critic3-esw |
-| ENM-28 | LOW | an enemy a door is put on is moved by distance, not connection: from a sealed pocket it can land two cells away through a wall in the player's room | fixed, awaiting critic | critic3-esw |
+| ENM-26 | LOW | in crowds, enemies end partly inside the player (8 Warlords: centre 0.52 from the player with a 0.62 body; T-rex 0.2 too close in a crowd of 40) | REJECTED by critic 4: big creatures come 0.5-0.8 closer in a crowd (T-rex 1.19 alone vs 0.69); builders' measure caps body at 0.45 | critic3-esw |
+| ENM-27 | LOW | enemies queued at 1-cell gaps jitter (4 of 40 reverse 15-27 times in 10 s) | REJECTED by critic 4: giants (Warlord, hell beast, alien queen, T-rex) still vibrate in 1-cell queues: 10-17 turns in 15 s (limit 5) | critic3-esw |
+| ENM-28 | LOW | an enemy a door is put on is moved by distance, not connection: from a sealed pocket it can land two cells away through a wall in the player's room | critic approved (critic 4) | critic3-esw |
+| ENM-29 | MEDIUM | a flier (giant bat, hive drone) with a door put on it stays shut in the doorway for good; map check wrongly says it starts beside the door (outOfDoorway skips fliers) | open | critic4-es probe |
+| ENM-30 | MEDIUM | the hell crawler (2.4 steps) can't see or fight over a 3-step window sill; gauntlet-enemies "fights back through a large window" fails on it | open | gauntlet-enemies.spec.ts |
 
 (Enemy hunter's E12 is MP-4; E13 is MP-17; the skip part of E9 is STY-7.)
 
@@ -333,12 +336,12 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | EDT-27 | CRITICAL | Animation studio "Open…" replaces an unsaved animation without asking; undo cleared, Esc then closes without asking (old code, StudioDialog.tsx st-open-file) | critic approved (editor critic 3) | critic2-editor-heldout.spec.ts 7 |
 | EDT-28 | LOW | a focused, closed drop-down still changes on letters that aren't tool keys ("n" sets Weather to None) | critic approved (editor critic 3) | critic2-editor |
 | EDT-29 | LOW | at 1100x760 the project name is cut with "…" where the old build showed it whole | critic approved (editor critic 3) | critic2-editor ab/1100 |
-| EDT-30 | MEDIUM | creatures.spec: the editor Creatures tab sci-fi genre filter does not show the test turret card (seen by the enemies builder; cause not confirmed) | REJECTED by editor critic 3: genres with groups over 60 still hide creatures (Prehistoric 14 of 70, Survival 98 of 371, Horror 197 of 267, Ancient 80 of 129) | creatures.spec.ts |
-| EDT-31 | CRITICAL | the sprite sheet maker throws away its setup without asking: Esc, Cancel or a click outside closes it (closeDialog directly); closing the tab doesn't warn | open | critic3-editor-heldout HO4 |
-| EDT-32 | MEDIUM | "this room" is only the patch with the same floor texture and height (roomRegion): double-click, Select/Restyle/Reset this room miss rugs, pools, stairs and room-style centres (44 styles) | open | critic3-editor-heldout HO3 |
-| EDT-33 | MEDIUM | floor/ceiling filter buttons show other materials (ambiguous words: ground, diamond, resin, holes, straw, ribs, water); e.g. Liquids shows 6 non-liquids; builder's filter tests are circular | open | critic3-editor-heldout HO2 |
-| EDT-34 | LOW | 29 filter pills crowd the Floors and Ceilings tabs: no texture visible at 1100×760 without scrolling; labels easy to miss | open | screenshot p1-floors-tab-1100.png |
-| EDT-35 | LOW | texture hover "descriptions" are raw tag lists, not short descriptions (Part 10) | open | screenshot p1-hover-card.png |
+| EDT-30 | MEDIUM | creatures.spec: the editor Creatures tab sci-fi genre filter does not show the test turret card (seen by the enemies builder; cause not confirmed) | fixed again (every genre shows all), awaiting a fresh critic | creatures.spec.ts |
+| EDT-31 | CRITICAL | the sprite sheet maker throws away its setup without asking: Esc, Cancel or a click outside closes it (closeDialog directly); closing the tab doesn't warn | fixed, awaiting critic | critic3-editor-heldout HO4 |
+| EDT-32 | MEDIUM | "this room" is only the patch with the same floor texture and height (roomRegion): double-click, Select/Restyle/Reset this room miss rugs, pools, stairs and room-style centres (44 styles) | fixed, awaiting critic | critic3-editor-heldout HO3 |
+| EDT-33 | MEDIUM | floor/ceiling filter buttons show other materials (ambiguous words: ground, diamond, resin, holes, straw, ribs, water); e.g. Liquids shows 6 non-liquids; builder's filter tests are circular | fixed, awaiting critic | critic3-editor-heldout HO2 |
+| EDT-34 | LOW | 29 filter pills crowd the Floors and Ceilings tabs: no texture visible at 1100×760 without scrolling; labels easy to miss | fixed, awaiting critic | screenshot p1-floors-tab-1100.png |
+| EDT-35 | LOW | texture hover "descriptions" are raw tag lists, not short descriptions (Part 10) | fixed, awaiting critic | screenshot p1-hover-card.png |
 | API-23 | LOW | sfm.story.addDocument still fills a new page with "Write the text here." (the editor now starts empty with a hint) | critic approved (critic 3) | critic2-editor |
 | API-24 | CRITICAL | `sfm.addArt` with a 100,000-letter name freezes the page for about 78 s right after the call returns | critic approved (critic 4) | critic3-api-heldout (probe) |
 | API-25 | HIGH | no busy guard during Room, Corridor or Select drags: createRoom/applyRoomStyle/select/switchMap/newProject run mid-drag; the room lands on another map or project (same cause as API-12/14) | critic approved (critic 4) | critic3-api-heldout HO5 |
@@ -381,7 +384,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | GEN-13 | LOW | 390×844 window, touch controls off: the keyboard help text overlaps the weapon and ammo panel | open | critic-render ctx/new-phone.png |
 | GEN-14 | HIGH | the standalone maker grew from 34.6 MB to 48.3 MB in one checkpoint (creature art 26 MB, weapon art 17 MB as PNG data URLs); over the 50 MB budget soon. WebP lossless is ~30% of PNG size for creatures, ~70% for weapons (same pixels) | fixed, awaiting critic (standalone 48.7 -> 18.6 MB, lossless WebP, pixel-exact) | needs a test |
 | GEN-15 | LOW | a corner sign can lose both walls when two corridors enter at the same corner (clearDoorways in build.ts should drop wall props left with no wall) | open | props agent |
-| GEN-16 | HIGH | standalone maker is 45.3 MB at df2d513 (creatures 41 MB of PNG, now WebP) and the weapon packs (26 MB of PNG) are not even loaded yet; it will pass the 50 MB budget once the weapon-pack loader lands | open | checkpoint size |
+| GEN-16 | HIGH | standalone maker is 45.3 MB at df2d513 (creatures 41 MB of PNG, now WebP) and the weapon packs (26 MB of PNG) are not even loaded yet; it will pass the 50 MB budget once the weapon-pack loader lands | fixed, awaiting critic (44.2 MB with packs; weapon colours rounded 2 bits, builder ABX at chance; load 1.6 s) | checkpoint size |
 
 ### Not yet implemented (not bugs; listed so nobody counts them as bugs)
 
@@ -395,3 +398,23 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 ### Round 1 by severity
 
 CRITICAL 29 · HIGH 34 · MEDIUM 38 · LOW 41 (142 rows, after duplicates).
+
+### Story overhaul audit (2026-12-07)
+
+Found by the story audit (docs/qa/STORY_AUDIT.md). Each test fails now, for the reason in its name.
+
+| id | sev | bug | status | test |
+|---|---|---|---|---|
+| STY-30 | HIGH | the editor's Play button plays "every map in order": at the end of episode 1's last map, "Next" goes to the next map in the project list (even one in no episode), with no episode ending, intro or card | open | hunt-story-transitions.spec.ts STY-30 |
+| STY-31 | HIGH | a dialogue choice cannot send the player to another episode or map: "goes to" offers only lines and the end, and no action loads an episode (so branching to episode 2 or 3 is impossible) | open | hunt-story-transitions.spec.ts STY-31 |
+| STY-32 | HIGH | a camera step added in the cutscene editor is placed at 0.5, 0.5, outside the map, so the cutscene shows empty sky ("cutscenes don't display") | open | hunt-story-editor.spec.ts STY-32 |
+| STY-33 | HIGH | saving or exporting silently deletes a dialogue line's "play a cutscene" and a cutscene step that starts another cutscene; the API accepts both and the Playtest plays them, the export does not | open | hunt-story-export.spec.ts STY-33, hunt-story-audit.test.ts STY-33 |
+| STY-34 | CRITICAL | story flags from episode 1 are carried into episode 2 whatever the carry rules say; an episode 2 event that waits for a flag of the same name never runs (softlock when it opens the way on); it does run when the episode is picked from the episode select | open | hunt-story-transitions.spec.ts STY-34 |
+| STY-35 | HIGH | "Copy episode" keeps the same maps, so the copy and the original share every event, cutscene and objective: story added to the copy appears in the original | open | hunt-story-editor.spec.ts STY-35 |
+| STY-36 | MEDIUM | the export plays "every map" by default even when the project has a campaign, with no warning: no episode select, cards, intros or endings in the exported game | open | hunt-story-editor.spec.ts STY-36 |
+| STY-37 | MEDIUM | Continue loses the journal: documents read before quitting are gone (the save keeps no journal) | open | hunt-story-export.spec.ts STY-37 |
+| STY-38 | MEDIUM | nothing warns when one map is in two episodes of a campaign (the first new episode takes every map); the map is played twice and its story is shared | open | hunt-story-audit.test.ts STY-38 |
+| STY-39 | MEDIUM | nothing warns about a cutscene that no event, cutscene or dialogue starts; it is saved but never plays | open | hunt-story-audit.test.ts STY-39 |
+| STY-40 | MEDIUM | the on-screen Skip button at a cutscene question relocks the mouse (relock() in Session.tsx ~1457), so clicking an answer does nothing; keys still work | open | critic4-es-heldout "STY-25, by mouse" |
+| STY-41 | LOW | the map check ignores keys given by story "give" actions (dialogue gives a key → still warns locked-no-key and exit-unreachable) | open | critic4-es probe |
+| STY-42 | LOW | at 640x360 with large text, the over-the-action question box covers the cutscene Skip button | open | c3copy-phone-caption-question.png |

@@ -16,7 +16,7 @@ import { normalizeRules } from './rules';
 import { normalizeMapModes } from './multiplayer';
 import { normalizeCampaigns, normalizeEpisodes } from './campaign';
 import { normalizeExportSettings } from './exporting';
-import { dropMissingDialogueRefs, dropMissingStoryRefs, normalizeLevelStory, normalizeStory, type AssetCheck } from './story';
+import { dropMissingDialogueRefs, dropMissingGotos, dropMissingStoryRefs, normalizeLevelStory, normalizeStory, type AssetCheck } from './story';
 import { normalizeTouchSettings } from './touch';
 import { normalizeHud } from './hud';
 import { readRecipe } from './music';
@@ -491,7 +491,8 @@ export function normalizeProject(raw: unknown): NormalizeResult {
   }
   const story = normalizeStory(raw.story, asset);
   for (const l of levels) dropMissingStoryRefs(l.story, story);
-  dropMissingDialogueRefs(story);
+  // A line can play a cutscene: one of a map's (the map it is said on plays it).
+  dropMissingDialogueRefs(story, new Set(levels.flatMap((l) => l.story.cutscenes.map((c) => c.id))));
   // People to talk to: a dialogue and an own picture that still exist.
   const talkIds = new Set(story.dialogues.map((d) => d.id));
   for (const l of levels)
@@ -508,6 +509,7 @@ export function normalizeProject(raw: unknown): NormalizeResult {
     sequence: (v: unknown) => (typeof v === 'string' && seqIds.has(v) ? v : null),
   };
   const episodes = normalizeEpisodes(raw.episodes, new Set(levels.map((l) => l.id)), refs);
+  dropMissingGotos(levels, story, new Set(episodes.map((e) => e.id)), new Set(levels.map((l) => l.id)));
   const campaigns = normalizeCampaigns(raw.campaigns, new Set(episodes.map((e) => e.id)), refs, rules.difficulty.default);
   const now = Date.now();
   const project: Project = {

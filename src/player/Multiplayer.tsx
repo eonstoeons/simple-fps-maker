@@ -8,7 +8,8 @@
  */
 import { Bot, Check, Copy, Globe, Link2, LogOut, Play, Plus, Radio, Swords, Trash2, Undo2, UserPlus, Users, Wifi } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type { GamePlan } from '../project/campaign';
+import { gotoPos, levelAt, type GamePlan } from '../project/campaign';
+import type { GotoTarget } from '../project/story';
 import {
   BOT_NAMES,
   BOT_SKILLS,
@@ -60,6 +61,15 @@ function mapsFor(project: Project, plan: GamePlan | null, mode: MatchMode): Leve
     return (ia < 0 ? 1e6 : ia) - (ib < 0 ? 1e6 : ib);
   });
   return levels.filter((l) => mapModes(l)[mode]);
+}
+
+/** Co-op: the map a story "go to" action on `levelId` leads to (in the game's plan), if it is one co-op can play. */
+function gotoMap(project: Project, plan: GamePlan | null, levelId: string, to: GotoTarget): Level | null {
+  if (!plan) return null;
+  const e = plan.episodes.findIndex((x) => x.levels.includes(levelId));
+  const dest = gotoPos(project, plan, { episode: Math.max(0, e), level: Math.max(0, plan.episodes[e]?.levels.indexOf(levelId) ?? 0) }, to);
+  const level = project.levels.find((l) => l.id === (dest ? levelAt(plan, dest) : null));
+  return level && mapModes(level).coop ? level : null;
 }
 
 /** The map after this one in the mode's order (co-op campaign, or the next arena), or null at the end. */
@@ -399,6 +409,14 @@ export function MultiplayerShell({
       onAgain: decide && !(info.mode === 'coop' && next) ? () => go(info.levelId) : null,
       onNext: decide && next ? () => go(next.id) : null,
       nextName: next?.name ?? null,
+      // The host's story sent everyone elsewhere ("Go to…"): every player goes to that map together.
+      goto:
+        decide && info.mode === 'coop'
+          ? (to) => {
+              const l = gotoMap(active.project, plan, info.levelId, to);
+              return l ? { name: l.name, go: () => go(l.id) } : null;
+            }
+          : undefined,
       waitNote: decide ? null : `Waiting for ${guest.current?.hostName ?? 'the host'} to choose what is next…`,
     };
     if (!level)

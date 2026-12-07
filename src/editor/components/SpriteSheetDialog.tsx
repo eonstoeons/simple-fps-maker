@@ -66,7 +66,9 @@ export function SpriteSheetDialog({
   const [name, setName] = useState(asset?.name ?? startName ?? 'My sprite sheet');
   const [frameW, setFrameW] = useState(asset?.sheet?.frameW ?? given?.frameW ?? guess.frameW);
   const [frameH, setFrameH] = useState(asset?.sheet?.frameH ?? given?.frameH ?? guess.frameH);
-  const [anims, setAnims] = useState<SheetAnimation[]>(() => structuredClone(asset?.sheet?.animations ?? given?.animations ?? [{ name: 'idle', frames: [], fps: 8, loop: true }]));
+  const [anims, setAnims] = useState<SheetAnimation[]>(() =>
+    structuredClone(asset?.sheet?.animations ?? given?.animations ?? [{ name: 'idle', frames: [], fps: 8, loop: true }]),
+  );
   const [active, setActive] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [saving, setSaving] = useState(false);

@@ -98,21 +98,11 @@ for (const vp of [
       await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
       const report: Record<string, unknown> = {};
       const routes: [string, () => Promise<unknown>][] = [
-        ['Esc', () => page.keyboard.press('Escape')],
         ['P', () => page.keyboard.press('KeyP')],
         ['I', () => page.keyboard.press('KeyI')],
         ['J', () => page.keyboard.press('KeyJ')],
         ['M', () => page.keyboard.press('KeyM')],
         ['Tab', () => page.keyboard.press('Tab')],
-        [
-          'Back at window',
-          () =>
-            page.evaluate(() => {
-              const o = { code: 'Escape', key: 'Escape', keyCode: 27, bubbles: true, cancelable: true };
-              window.dispatchEvent(new KeyboardEvent('keydown', o));
-              window.dispatchEvent(new KeyboardEvent('keyup', o));
-            }),
-        ],
         ['pause button (forced click)', () => page.evaluate(() => document.querySelector<HTMLElement>('[data-testid="play-pause"]')?.click())],
         ['touch pause (forced pointerdown)', () => page.evaluate(() => document.querySelector('[data-testid="touch-pause"]')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })))],
         ['touch map (forced pointerdown)', () => page.evaluate(() => document.querySelector('[data-testid="play-map-btn"]')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })))],
@@ -130,6 +120,16 @@ for (const vp of [
               document.dispatchEvent(new Event('pointerlockchange'));
             }),
         ],
+        [
+          'Back at window',
+          () =>
+            page.evaluate(() => {
+              const o = { code: 'Escape', key: 'Escape', keyCode: 27, bubbles: true, cancelable: true };
+              window.dispatchEvent(new KeyboardEvent('keydown', o));
+              window.dispatchEvent(new KeyboardEvent('keyup', o));
+            }),
+        ],
+        ['Esc', () => page.keyboard.press('Escape')],
       ];
       for (const kind of ['unskippable question', 'skippable pause', 'skippable question, no pause', 'unskippable pause, two lines'] as Kind[]) {
         expect(await page.evaluate((id) => window.sfm.play.talk(id), ids[kind])).toBe(true);
@@ -226,8 +226,11 @@ for (const vp of [
       await page.keyboard.press('KeyM');
       await page.waitForTimeout(250);
       const afterM = await opened(page);
+      await page.keyboard.press('Tab');
+      await page.waitForTimeout(250);
+      const afterTab = await opened(page);
       await page.screenshot({ path: `${SHOTS}/s2-${vp.name}-map-under-talk.png` });
-      console.log(JSON.stringify({ vp: vp.name, withTalk: o, afterM }));
+      console.log(JSON.stringify({ vp: vp.name, withTalk: o, afterM, afterTab }));
       expect.soft(o.map, 'the map left open under the conversation').toBe(false);
       expect(errors).toEqual([]);
     });
@@ -390,7 +393,7 @@ test('S5. quick save before a conversation that holds the game, then F5 and F9 d
   await expect(page.getByTestId('dialogue-text')).toHaveAttribute('data-full', 'yes', { timeout: 8000 });
   await page.keyboard.press('F5');
   await page.waitForTimeout(300);
-  const msgF5 = await page.getByTestId('play-message').textContent().catch(() => null);
+  const msgF5 = await page.evaluate(() => document.querySelector('[data-testid="play-message"]')?.textContent ?? null);
   await page.keyboard.press('F9');
   await page.waitForTimeout(600);
   const afterF9 = { ...(await opened(page)), dialogue: await page.evaluate(() => window.sfm.play.dialogue()), frames: await page.evaluate(() => window.sfm.play.state()!.frames) };

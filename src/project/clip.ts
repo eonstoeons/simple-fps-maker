@@ -34,10 +34,17 @@ export function copyArea(floor: Floor, cells: readonly number[], thingIds: reado
   const spots = [...picked].map((i) => ({ x: i % W, y: Math.floor(i / W) }));
   for (const t of things) spots.push({ x: Math.floor(t.x), y: Math.floor(t.y) });
   if (!spots.length) return null;
-  const x0 = Math.min(...spots.map((p) => p.x));
-  const y0 = Math.min(...spots.map((p) => p.y));
-  const x1 = Math.max(...spots.map((p) => p.x));
-  const y1 = Math.max(...spots.map((p) => p.y));
+  // A loop, not Math.min(...spots): a big map's whole floor is too many arguments for one call.
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const p of spots) {
+    x0 = Math.min(x0, p.x);
+    y0 = Math.min(y0, p.y);
+    x1 = Math.max(x1, p.x);
+    y1 = Math.max(y1, p.y);
+  }
   const w = x1 - x0 + 1;
   const h = y1 - y0 + 1;
   const out: (Cell | null)[] = [];

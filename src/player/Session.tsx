@@ -33,7 +33,7 @@ import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react
 import type { CarryRules } from '../project/campaign';
 import { ammoLow, hudOf, LOW_HEALTH } from '../project/hud';
 import { ALL_WEAPON_IDS, DIFFICULTIES } from '../project/rules';
-import type { ArtifactInfo } from '../project/story';
+import type { ArtifactInfo, GotoTarget } from '../project/story';
 import { defaultTouchLayout, type TouchLayout } from '../project/touch';
 import type { Difficulty, Level } from '../project/types';
 import { Game, type Hud, type LevelStats, type PlayerCarry, type QuickSave } from '../runtime/game';
@@ -197,13 +197,16 @@ export interface SessionProps {
   test: boolean;
   /** The map that comes next (and why it cannot be played yet), or null at the end of the game. */
   next: { name: string; problem: string | null } | null;
+  /** The map a story "go to" action leads to instead (null: nowhere in this game, so `next`). */
+  nextFor?: (to: GotoTarget) => { name: string; problem: string | null } | null;
   /** Show the score at the end of the map. */
   showStats: boolean;
   exitLabel: string;
   canChooseDifficulty: boolean;
   journal: readonly string[];
   onRead: (docId: string) => void;
-  onNext: (carry: PlayerCarry, stats: LevelStats) => void;
+  /** Go on: `to` is where the map's story sent the player (a "go to" action), or null for the next map. */
+  onNext: (carry: PlayerCarry, stats: LevelStats, to: GotoTarget | null) => void;
   onFromStart: () => void;
   onDifficulty: (d: Difficulty) => void;
   onExit: () => void;
@@ -220,6 +223,8 @@ export interface MatchPlay {
   onAgain: (() => void) | null;
   onNext: (() => void) | null;
   nextName: string | null;
+  /** Co-op: the map a story "go to" leads every player to instead, and going there (null: nowhere in this game). */
+  goto?: (to: GotoTarget) => { name: string; go: () => void } | null;
   /** Shown at the end on computers that wait for the host. */
   waitNote: string | null;
 }
@@ -386,12 +391,15 @@ export function Session(props: SessionProps) {
   };
   const quickRef = useRef({ quickSave, quickLoad });
   quickRef.current = { quickSave, quickLoad };
-  const nextProblem = props.next?.problem ?? null;
+  /** Where the map's story sent the player (a "go to" action), when that is somewhere in this game: shown and gone to instead of the next map. */
+  const leaving = gameRef.current?.finished ? gameRef.current.leaveTo : null;
+  const next = (leaving && props.nextFor?.(leaving)) || props.next;
+  const nextProblem = next?.problem ?? null;
   const goNext = () => {
     const g = gameRef.current;
     if (!g || !finishedStats.current) return;
-    if (props.next && nextProblem) return;
-    props.onNext(g.carryOut(), finishedStats.current);
+    if (next && nextProblem) return;
+    props.onNext(g.carryOut(), finishedStats.current, g.leaveTo);
   };
   /** Show a story screen now, or after the one that is open. */
   const overlayRef = useRef(overlay);
@@ -418,7 +426,9 @@ export function Session(props: SessionProps) {
   const goNextRef = useRef(goNext);
   goNextRef.current = goNext;
   /** The score screen's main button, which Enter presses too: the next map; after the last one Continue (a playtest: play from the start). */
-  const doneMain = !props.next && test ? props.onFromStart : goNext;
+  const doneMain = !next && test ? props.onFromStart : goNext;
+  /** Co-op: the host's "go to" takes every player to that map (deathmatch never has one: its story does not run). */
+  const away = match && leaving && match.goto ? match.goto(leaving) : null;
   const doneRef = useRef({ goNext: doneMain, restart, shown: false });
   doneRef.current = { goNext: doneMain, restart, shown: done !== null };
 
@@ -916,6 +926,11 @@ export function Session(props: SessionProps) {
   /** After closing a story screen with a click, go back to mouse-look. */
   const relock = () => {
     if (touch) return;
+    // Not while something on screen still wants the mouse: another story screen or document (queued), a cutscene (its
+    // Skip button), or a conversation the player clicks through or answers (a question left after Skip, say).
+    const g = gameRef.current;
+    const said = g?.talk.view();
+    if (overlayRef.current || g?.storyRunner.cutscene || (said && (said.holds || said.choices.length > 0))) return;
     const c = canvasRef.current;
     if (c && !pausedRef.current && !gameRef.current?.finished && document.pointerLockElement !== c)
       // The browser may want a click first (Esc is not one): then show "Click to look around".
@@ -1208,7 +1223,7 @@ export function Session(props: SessionProps) {
             <div className="play-menu-wrap">
               <div className="play-menu play-done" role="dialog" aria-label="Map complete" data-testid="play-done">
                 <Flag size={26} className="play-done-flag" />
-                <h2>{props.next ? 'Map complete' : 'You finished the game!'}</h2>
+                <h2>{next ? 'Map complete' : 'You finished the game!'}</h2>
                 <p className="play-done-map">{level.name}</p>
                 <dl className="play-stats">
                   <div>
@@ -1244,18 +1259,18 @@ export function Session(props: SessionProps) {
                     <dd data-testid="play-done-time">{formatTime(done.time)}</dd>
                   </div>
                 </dl>
-                {!props.next && hudSet.credits.trim() && <CreditsRoll text={hudSet.credits} title={bundle.project.settings.title || bundle.project.name} />}
-                {props.next && (
+                {!next && hudSet.credits.trim() && <CreditsRoll text={hudSet.credits} title={bundle.project.settings.title || bundle.project.name} />}
+                {next && (
                   <button className="btn btn-primary" data-testid="play-next" disabled={!!nextProblem} onClick={goNext}>
-                    <ArrowRight size={15} /> Next map: {props.next.name}
+                    <ArrowRight size={15} /> Next map: {next.name}
                   </button>
                 )}
-                {props.next && nextProblem && (
+                {next && nextProblem && (
                   <p className="play-option-note" data-testid="play-next-problem">
-                    "{props.next.name}" is not ready to play yet: {nextProblem}
+                    "{next.name}" is not ready to play yet: {nextProblem}
                   </p>
                 )}
-                {!props.next && (
+                {!next && (
                   <button className="btn btn-primary" data-testid="play-from-start" onClick={doneMain}>
                     {test ? <RotateCcw size={15} /> : <ArrowRight size={15} />} {test ? 'Play from the start' : 'Continue'}
                   </button>
@@ -1266,7 +1281,7 @@ export function Session(props: SessionProps) {
                 <button className="btn" data-testid="play-done-exit" onClick={props.onExit}>
                   <Undo2 size={15} /> {props.exitLabel}
                 </button>
-                {!touch && props.next && !nextProblem && (
+                {!touch && next && !nextProblem && (
                   <p className="play-option-note">
                     or press <kbd>Enter</kbd> for the next map
                   </p>
@@ -1291,9 +1306,9 @@ export function Session(props: SessionProps) {
               st={matchSt}
               slot={match.setup.localSlot}
               title={match.setup.mode === 'coop' && !matchSt?.result ? 'Map complete' : 'Match over'}
-              onAgain={match.onAgain}
-              onNext={match.onNext}
-              nextName={match.nextName}
+              onAgain={away ? null : match.onAgain}
+              onNext={away ? away.go : match.onNext}
+              nextName={away ? away.name : match.nextName}
               waitNote={match.waitNote}
               exitLabel={props.exitLabel}
               onExit={props.onExit}

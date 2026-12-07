@@ -214,9 +214,10 @@ export type EnemyId = ClassicEnemyId | (string & {});
  * WEAPON_FRAMES…) also has the pack weapons.
  */
 export type WeaponRef = WeaponId | (string & {});
+/** What thrown weapons from the weapon library use up. */
+export type ThrownAmmoType = 'rocks' | 'javelins' | 'stars' | 'darts' | 'blowdarts' | 'harpoons';
 /** Kinds of ammunition: the game's own eight, then what thrown weapons use up (rocks, javelins…). */
-export type AmmoType =
-  'bullets' | 'shells' | 'rockets' | 'heavy' | 'grenades' | 'cells' | 'arrows' | 'bolts' | 'rocks' | 'javelins' | 'stars' | 'darts' | 'blowdarts' | 'harpoons';
+export type AmmoType = 'bullets' | 'shells' | 'rockets' | 'heavy' | 'grenades' | 'cells' | 'arrows' | 'bolts' | ThrownAmmoType;
 
 export type ThingType =
   | 'player_start'

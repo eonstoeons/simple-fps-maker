@@ -80,7 +80,7 @@ TIMING = {
                  heavy=[['heavy1', 0.16], ['heavy2', 0.12], ['heavy3', 0.07], ['heavy4', 0.12], ['recover', 0.14]]),
 }
 HITS = {'light': 'light2', 'heavy': 'heavy3'}
-DUAL_HITS = {'light': ['light2', 'light4'], 'heavy': 'heavy3'}
+DUAL_HITS = {'light': 'light2', 'heavy': 'heavy3'}  # the loader reads one light hit; the left hand's blow is in secondHit
 
 # ===================================================================== the weapons
 # Plain data (both steps use it). One entry per distinct weapon; the claims (CLAIMS, at the
@@ -118,6 +118,14 @@ def W(wid, name, profile, pack, w, packs, tags, stats, sound, **kw):
 
 KN, SW, AX, BL, PW, PO, IM, HI, FA, SF, DU, OV = ('melee-knives', 'melee-swords', 'melee-axes', 'melee-blunt', 'melee-powered', 'melee-polearms',
                                                   'melee-improvised', 'melee-historical', 'melee-fantasy', 'melee-scifi', 'melee-dual', 'melee-oversized')
+
+# Tools started with a switch: no cord to pull, so the left hand stays on the tool and the start
+# frames raise it into the idle pose (the pull-start poses would swing the left arm across the view).
+SWITCH_START = {
+    'start1': ((0.12, 0.32, -0.26), (-1, 0, 0.1), (0, 0.99, 0.1), (0.34, 0.0, -0.52), (-0.15, 0.15, -0.47)),
+    'start2': ((0.12, 0.32, -0.24), (-1, 0, 0.1), (0, 0.98, 0.18), (0.34, 0.0, -0.51), (-0.15, 0.15, -0.46)),
+    'start3': ((0.122, 0.322, -0.215), (-0.99, 0.02, 0.12), (0.02, 0.96, 0.28), (0.34, 0.0, -0.5), (-0.15, 0.15, -0.45)),
+}
 
 # Gauntlets (built along the forearm) are punched palm-down with the forearm running forward from
 # the bottom right, the fist well away from the eye, so the gauntlet reads and does not fill the view.
@@ -234,19 +242,19 @@ W('military_chainsaw', 'Military-style chainsaw', 'chainsaw', PW, 0.55, ['milita
 W('twin_chainsaw', 'Double-bladed chainsaw', 'chainsaw', PW, 0.55, ['horror'], ['chainsaw', 'two bars', 'red'], (140, 0, 0, 1.45), ('chainsaw', 0.85),
   start='pull', front=(-0.08, 0.189, 0.049))
 W('chain_toothed_sword', 'Chain-toothed sword', 'chainsaw', PW, 0.55, ['scifi', 'fantasy', 'horror'], ['sword', 'chain', 'motor', 'red'],
-  (120, 0, 0, 1.55), ('chainsaw', 1.1), start='switch', hold2=dict(at=(-0.06, 0.18, -0.08), up=(0, 0, 1), back=(-1, -0.15, 0)))
+  (120, 0, 0, 1.55), ('chainsaw', 1.1), start='switch', keys=SWITCH_START, hold2=dict(at=(-0.06, 0.18, -0.08), up=(0, 0, 1), back=(-1, -0.15, 0)))
 W('electric_saw', 'Electric saw', 'chainsaw', PW, 0.42, ['urban', 'horror', 'industrial'], ['saw', 'reciprocating', 'battery', 'blue'], (80, 0, 0, 1.2),
-  ('electric-saw', 1.0), start='switch', hold2=dict(at=(0, 0.355, 0.0), up=(0, 1, 0), back=(-0.6, 0, 1)))
+  ('electric-saw', 1.0), start='switch', keys=SWITCH_START, hold2=dict(at=(0, 0.355, 0.0), up=(0, 1, 0), back=(-0.6, 0, 1)))
 W('circular_saw', 'Circular saw weapon', 'chainsaw', PW, 0.45, ['industrial', 'horror'], ['saw', 'circular', 'disc', 'yellow'], (95, 0, 0, 1.1),
-  ('electric-saw', 0.9), start='switch', hold2=dict(at=(-0.03, 0.2, -0.04), up=(0, 0, 1), back=(-1, 0.2, 0)))
+  ('electric-saw', 0.9), start='switch', keys=SWITCH_START, hold2=dict(at=(-0.03, 0.2, -0.04), up=(0, 0, 1), back=(-1, 0.2, 0)))
 W('angle_grinder', 'Powered cutting blade', 'chainsaw', PW, 0.4, ['industrial', 'urban'], ['grinder', 'cutting disc', 'sparks', 'green'], (85, 0, 0, 1.05),
-  ('electric-saw', 1.2), start='switch', hold2=dict(at=(-0.115, 0.2, 0.0), up=(1, 0, 0), back=(0, -0.3, 1)))
+  ('electric-saw', 1.2), start='switch', keys=SWITCH_START, hold2=dict(at=(-0.115, 0.2, 0.0), up=(1, 0, 0), back=(0, -0.3, 1)))
 W('rotary_cutter', 'Industrial rotary cutter', 'chainsaw', PW, 0.55, ['industrial'], ['cut-off saw', 'disc', 'engine', 'red'], (130, 0, 0, 1.4),
   ('chainsaw', 0.9), start='pull', front=(-0.078, 0.184, 0.047))
 W('plasma_cutter', 'Plasma cutter', 'chainsaw', PW, 0.4, ['scifi', 'industrial'], ['torch', 'plasma', 'arc', 'hose'], (105, 0, 0, 1.15), ('plasma', 1.0),
-  start='switch', hold2=dict(at=(0, 0.23, 0.04), up=(0, 1, 0), back=(-0.6, 0, -1)))
+  start='switch', keys=SWITCH_START, hold2=dict(at=(0, 0.23, 0.04), up=(0, 1, 0), back=(-0.6, 0, -1)))
 W('energy_chainsaw', 'Energy chainsaw', 'chainsaw', PW, 0.5, ['scifi'], ['chainsaw', 'energy', 'glowing chain', 'white'], (135, 0, 0, 1.5),
-  ('chainsaw', 1.25), start='switch')
+  ('chainsaw', 1.25), start='switch', keys=SWITCH_START)
 W('shock_baton', 'Shock baton', 'blunt', PW, 0.36, ['scifi', 'police'], ['baton', 'electric', 'stun', 'cyan'], (26, 58, 2.0, 1.3), ('shock-baton', 1.0),
   glow='cyan')
 W('powered_hammer', 'Powered hammer', 'heavy', PW, 0.5, ['scifi', 'industrial'], ['hammer', 'piston', 'powered', 'two-handed'], (70, 150, 0.8, 1.7),
@@ -2540,7 +2548,8 @@ if IN_BLENDER:
         for s in (-1, 1):
             tube_along(root, [(0, s * 0.03, 0.07), (0, s * 0.045, 0.2), (0, s * 0.035, 0.36), (0, s * 0.012, 0.46)], 0.0075, SCI_MID, name=f'prong{s}')
         pts = [(-0.026, 0.075), (0.026, 0.075), (0.04, 0.2), (0.032, 0.36), (0.0, 0.62), (-0.032, 0.36), (-0.04, 0.2)]
-        prism(root, pts, 0.005, m=glow('orange', 9.0 * g, core=True), bev=0.0, name='plasma_core')
+        prism(root, pts, 0.005, m=glow('orange', 3.0 * g), bev=0.0, name='plasma_body')  # coloured, with a hot white core down the middle
+        prism(root, [(y * 0.4, 0.075 + (z - 0.075) * 0.92) for y, z in pts], 0.006, m=glow('orange', 8.0 * g, core=True), bev=0.0, name='plasma_core')
         prism(root, [(y * 1.25, 0.075 + (z - 0.075) * 1.06) for y, z in pts], 0.016, m=halo_mat('orange', 0.55, 4.0 * g), bev=0.0, name='fx_plasma_halo')
         return {'muzzle': (0, 0.0, 0.64)}
 
@@ -2622,7 +2631,10 @@ if IN_BLENDER:
         field = [(0.035, -0.05), (0.15, -0.115), (0.19, -0.06), (0.2, 0.0), (0.19, 0.06), (0.15, 0.115), (0.035, 0.05)]
         if plasma:
             field = [(y * 1.05, z * 1.15) for y, z in field]
-        prism(head, field, 0.004, m=glow(c, 8.0 * g, core=True), bev=0.0, name='field')
+        prism(head, field, 0.004, m=glow(c, 2.6 * g), bev=0.0, name='field')  # coloured, not blown out to white
+        rim = field[1:-1]
+        prism(head, [(y + 0.003, z) for y, z in rim] + [(y - 0.007, z) for y, z in rim[::-1]], 0.0046, m=glow(c, 7.0 * g, core=True), bev=0.0,
+              name='field_edge')
         prism(head, [(y * 1.05, z * 1.06) for y, z in field], 0.014, m=halo_mat(c, 0.5, 3.5 * g), bev=0.0, name='fx_field_halo')
         flat_plate(head, [(-0.03, -0.03), (-0.1, -0.01), (-0.11, 0.0), (-0.1, 0.01), (-0.03, 0.03)], 0.02, SCI_MID, name='back_spike')
         return {'muzzle': (0, 0.2, 0.44)}
@@ -3471,12 +3483,13 @@ def finish_main(args):
             best = np.where(m, d, best)
         return code
 
-    def body_grey(lum):
+    def body_grey(lum, steps=None):
+        steps = GREY_STEPS if steps is None else steps
         g = 30 + np.clip((lum - GREY_LO) / (GREY_HI - GREY_LO), 0, None) ** GREY_GAMMA * 205
         g = np.clip(g, 6, 250)
-        return GREY_STEPS[np.abs(g[..., None] - GREY_STEPS[None, None, :].astype(np.float64)).argmin(-1)]
+        return steps[np.abs(g[..., None] - steps[None, None, :].astype(np.float64)).argmin(-1)]
 
-    def finish_view(src, id_img, colors, threshold=110):
+    def finish_view(src, id_img, colors, threshold=110, steps=None):
         rgba = np.asarray(src.convert('RGBA'), dtype=np.float64) / 255
         code = body_codes(id_img)
         H, W = rgba.shape[0] // 2, rgba.shape[1] // 2
@@ -3516,7 +3529,7 @@ def finish_main(args):
             out[weapon, 3] = 255
         body = np.isin(out_code, BODY_CODES)
         if body.any():
-            g = body_grey(blum[body])
+            g = body_grey(blum[body], steps)
             out[body, 0] = out[body, 1] = out[body, 2] = g
             out[body, 3] = out_code[body]
         return Image.fromarray(out, 'RGBA')
@@ -3633,9 +3646,13 @@ def finish_main(args):
             crop = small.crop(bb)
             fname = f'{wid}_{frame}.png'
             sizes[fname] = save_pal(crop, os.path.join(folder, fname))
-            while sizes[fname] > 12000 and colors > 16:  # keep every frame well under 15 KB: fewer colours
-                colors -= 8
-                small = finish_view(Image.open(src), Image.open(src[:-4] + '_id.png'), colors)
+            steps = None
+            while sizes[fname] > 12000 and (colors > 16 or steps is None):  # keep every frame well under 15 KB
+                if colors > 16:
+                    colors -= 8  # fewer colours on the weapon
+                else:
+                    steps = GREY_STEPS[::2]  # then every other one of the hands' grey steps (still the same steps)
+                small = finish_view(Image.open(src), Image.open(src[:-4] + '_id.png'), colors, steps=steps)
                 bb = small.getchannel('A').getbbox()
                 crop = small.crop(bb)
                 sizes[fname] = save_pal(crop, os.path.join(folder, fname))
@@ -3659,9 +3676,11 @@ def finish_main(args):
         if spec['profile'] != 'chainsaw':
             e['anim'] = anims['light']  # the light attack, for code that plays one firing animation
             e['hits'] = DUAL_HITS if spec['profile'] == 'dual' else HITS
+            if spec['profile'] == 'dual':
+                e['secondHit'] = {'light': 'light4'}  # the left weapon's blow in the same light attack
         else:
             e['anim'] = anims['cut']  # the cutting loop, for code that plays one firing animation
-            e['hits'] = {'cut': 'cut0'}  # damage each time cut0 starts: ten times a second
+            e['hits'] = {'light': 'cut0', 'cut': 'cut0'}  # damage each time cut0 starts: ten times a second
             e['start'] = spec.get('start', 'pull')
         e.update({'pickup': wid, 'sound': sound, 'notes': spec.get('notes', '')})
         docs[pack]['weapons'][wid] = e
@@ -3836,7 +3855,8 @@ def profiles_doc():
     """docs/catalog/claims/melee-profiles.md: the frames and timing of each profile, for the weapons engine."""
     L = ['# Melee animation profiles', '',
          'Written by tools/art/melee.py (`python tools/art/melee.py docs`) from its own tables, for whoever makes the game play the melee packs '
-         '(src/assets/builtin/weapons/packs/melee-*.json). The packs are not loaded by the game yet.', '',
+         '(src/assets/builtin/weapons/packs/melee-*.json). src/assets/weaponPacks.ts loads them; src/runtime/weapons.ts plays `anim` and `anims.heavy` '
+         'with `hits` (block, inspect, the chainsaw\'s start, idle, rev and stop, and dual\'s `secondHit` are here for when the game plays them).', '',
          '## The pack files', '',
          'Each `melee-<group>.json` is `{"pack": id, "weapons": {id: entry}}`. An entry has:', '',
          '- `name`, `group` (the subcategory title), `packs` and `tags` (for search and the map maker\'s pack filters).',
@@ -3849,8 +3869,9 @@ def profiles_doc():
          'view (the same canvas as weapons.json\'s frames). `muzzle` is the tip or striking point on that canvas (for hit sparks, trails and '
          'blood). Dual weapons also have `muzzleL` (the left weapon\'s tip). The player\'s hands keep alpha codes 250-254 (as all view sprites).',
          '- `anims`: `{name: [[frame, seconds], ...]}`, already scaled to the weapon\'s speed. `anim` repeats `anims.light` (chainsaws: `anims.cut`) for code that only plays one.',
-         '- `hits`: which frame of each attack lands the blow (`{"light": "light2", "heavy": "heavy3"}`; dual: `{"light": ["light2", "light4"], "heavy": '
-         '"heavy3"}`; chainsaw: `{"cut": "cut0"}`, ten times a second while cutting): deal damage when that frame starts.',
+         '- `hits`: which frame of each attack lands the blow (`{"light": "light2", "heavy": "heavy3"}`; chainsaw: `{"light": "cut0", "cut": "cut0"}`, '
+         'ten times a second while cutting): deal damage when that frame starts. Dual weapons strike twice in one light attack: `hits.light` is the right '
+         'hand\'s blow (`light2`) and `secondHit: {"light": "light4"}` the left hand\'s, each dealing `damage`.',
          '- `pickup` (the floor sprite, `<id>.png` in the pack folder) and `sound`: `{"preset", "pitch"}` (presets of src/runtime/sound.ts; chainsaw '
          'profiles add `start` and `cut`).', '',
          '## Frames of every profile but the chainsaw\'s', '',

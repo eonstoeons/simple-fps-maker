@@ -6013,6 +6013,21 @@ body.sfm-player {
 .weapon-library {
   margin-top: 12px;
 }
+/* Game settings → Weapons: search every weapon, or pick which to show. */
+.gs-weapons-find {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.gs-weapons-find .lib-search {
+  flex: 1 1 220px;
+  margin: 0;
+}
+.gs-weapons-find .select {
+  flex: 0 1 280px;
+}
 .lib-kinds .lib-packs {
   align-items: center;
   margin-top: 4px;
@@ -6750,6 +6765,11 @@ body.sfm-player {
   .touch .dlg.holds {
     bottom: 8px;
   }
+}
+/* In a cutscene (no touch buttons then) the box stays above its bottom bar at every size, so the cutscene's Skip button,
+   in that bar, is never under it. */
+.play-view.in-cutscene .dlg {
+  bottom: calc(11vh + 14px);
 }
 
 /* ================================================================ editor: dialogues */

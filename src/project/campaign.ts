@@ -216,6 +216,49 @@ export function levelAt(plan: GamePlan, pos: PlanPos): string | null {
   return plan.episodes[pos.episode]?.levels[pos.level] ?? null;
 }
 
+/**
+ * Where a story "go to" leads in a plan, from `pos`: an episode (its first map, or `level` when that map is in it), or a
+ * map (in the episode being played when it is there, else the first episode that has it). An episode the plan leaves
+ * out (a plan of every map, or of one episode) leads to its first map, if the plan has that. Null when the plan has
+ * neither: the map is then left as at its exit.
+ */
+export function gotoPos(project: Project, plan: GamePlan, pos: PlanPos, to: { episode: string | null; level: string | null }): PlanPos | null {
+  const eps = plan.episodes;
+  if (to.episode) {
+    const e = eps.findIndex((x) => x.episode?.id === to.episode);
+    if (e >= 0) return { episode: e, level: Math.max(0, to.level ? eps[e].levels.indexOf(to.level) : 0) };
+  }
+  const known = new Set(project.levels.map((l) => l.id));
+  const level = to.level ?? project.episodes.find((x) => x.id === to.episode)?.levels.find((id) => known.has(id)) ?? null;
+  if (!level || !known.has(level)) return null;
+  const here = eps[pos.episode]?.levels.indexOf(level) ?? -1;
+  if (here >= 0) return { episode: pos.episode, level: here };
+  const e = eps.findIndex((x) => x.levels.includes(level));
+  return e >= 0 ? { episode: e, level: eps[e].levels.indexOf(level) } : null;
+}
+
+/**
+ * What the editor's Play button plays for a map: the first campaign that has it, else the first episode that has it
+ * (so "Next" goes on as players will see it, with episode endings and intros), else every map in order.
+ */
+export function playTargetFor(project: Project, levelId: string): PlayTarget {
+  const inEpisode = (id: string) => project.episodes.find((e) => e.id === id)?.levels.includes(levelId) ?? false;
+  const c = project.campaigns.find((x) => x.episodes.some(inEpisode));
+  if (c) return { kind: 'campaign', id: c.id };
+  const e = project.episodes.find((x) => x.levels.includes(levelId));
+  return e ? { kind: 'episode', id: e.id } : { kind: 'maps' };
+}
+
+/** Maps that are in more than one episode of a campaign: each is played once per episode, and those episodes share its story. */
+export function mapsInTwoEpisodes(project: Project, c: Campaign): { level: string; episodes: Episode[] }[] {
+  const out = new Map<string, Episode[]>();
+  for (const id of new Set(c.episodes)) {
+    const e = project.episodes.find((x) => x.id === id);
+    for (const l of new Set(e?.levels ?? [])) out.set(l, [...(out.get(l) ?? []), e!]);
+  }
+  return [...out].filter(([, eps]) => eps.length > 1).map(([level, episodes]) => ({ level, episodes }));
+}
+
 // ---------------------------------------------------------------- reading from files
 
 type Obj = Record<string, unknown>;

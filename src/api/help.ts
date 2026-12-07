@@ -18,6 +18,7 @@ import { bad, didYouMean, isObject, shown, similar } from './errors';
 import { TEMPLATES } from '../project/templates';
 import { ROOM_PRESETS } from '../project/presets';
 import { MOODS, MUSIC_GENRES } from '../music';
+import { MAX_MAP_SIZE, MIN_MAP_SIZE } from '../project/types';
 
 export interface HelpArg {
   name: string;
@@ -53,7 +54,14 @@ const X = arg('x', 'integer', 'Cell column, from 0 at the left.');
 const Y = arg('y', 'integer', 'Cell row, from 0 at the top.');
 const CELLS = arg('cells', 'CellPos[]', 'A list of cells [{ x, y }, …] on the floor being edited.');
 const AREA = arg('area', '{ x, y, w, h } | CellPos[]', 'A rectangle { x, y, w, h } or a list of cells [{ x, y }, …].');
-const TEX = (name: string, what: string, def: string) => opt(name, 'string', `${what} texture id (sfm.textures(), or your own from sfm.art()).`, `'${def}'`);
+/** 'sky' (open to the sky) only goes on a ceiling and 'open' (a hole) only in a floor: said with each texture option. */
+const TEX_SPECIAL: Record<string, string> = {
+  floor: "; 'open' makes a hole down to the floor below, never 'sky'",
+  wall: "; never 'open' or 'sky'",
+  step: "; never 'open' or 'sky'",
+};
+const TEX = (name: string, what: string, def: string) =>
+  opt(name, 'string', `${what} texture id (sfm.textures(), or your own from sfm.art())${TEX_SPECIAL[name] ?? ''}.`, `'${def}'`);
 const HAZARD = "'slime' | 'acid' | 'lava'";
 const templateIds = (group: 'start' | 'game') =>
   TEMPLATES.filter((t) => t.group === group)
@@ -138,7 +146,7 @@ export const ERROR_CODES: readonly (readonly [string, string])[] = [
   ['nothing_to_skip', 'no story screen, document or artifact view is showing'],
   [
     'busy',
-    'the owner is drawing on the map with the mouse (painting, or dragging out a room, corridor, selection or object): every call that changes something does nothing until the button is let go',
+    "the owner is drawing on the map with the mouse (painting, or dragging out a room, corridor, selection or object), or using the map's right-click menu or a slider or number in Properties: every call that changes something does nothing until they are done",
   ],
   ['failed', 'any other refusal; the message says why'],
   ['bad_input', 'wrong input: the call threw'],
@@ -461,8 +469,8 @@ export const HELP: Record<string, HelpEntry> = {
       arg('plan', '{ … }', 'What to build.', {
         fields: [
           opt('name', 'string', 'The map name.', "'Map 1'"),
-          opt('width', 'integer', 'Map width in cells, 8 to 256.', '48'),
-          opt('height', 'integer', 'Map height in cells, 8 to 256.', '48'),
+          opt('width', 'integer', `Map width in cells, ${MIN_MAP_SIZE} to ${MAX_MAP_SIZE}.`, '48'),
+          opt('height', 'integer', `Map height in cells, ${MIN_MAP_SIZE} to ${MAX_MAP_SIZE}.`, '48'),
           opt('environment', '{ … }', 'Sky, fog, darkness, rain, as setEnvironment takes (and checked the same way).'),
           arg(
             'rooms',
@@ -635,7 +643,7 @@ export const HELP: Record<string, HelpEntry> = {
         opt(
           'surface',
           "'wall' | 'floor' | 'ceiling' | 'step' | 'door'",
-          'Only this surface (step: the faces of raised floors and window frames). Left out: all.',
+          'Only this surface (step: the faces of steps, raised or sunken floors, holes and window frames). Left out: all.',
         ),
         opt(
           'rooms',
@@ -646,10 +654,11 @@ export const HELP: Record<string, HelpEntry> = {
       ]),
     ],
     returns:
-      '{ replaced, surfaces: { wall, floor, ceiling, step, door }, maps: [{ id, name, replaced }] } (counts of uses changed; 0 when nothing used it), or null when the rooms are not there (sfm.lastError() says why).',
+      '{ replaced, surfaces: { wall, floor, ceiling, step, door }, maps: [{ id, name, replaced }] } (counts of uses changed; 0 when nothing used it; a floor cell counts as a step use only where its face shows, though flat cells take the new texture too, for steps made later), or null when the rooms are not there (sfm.lastError() says why).',
     example:
       "sfm.replaceTexture('floor_concrete', 'floor_tile_cracked', { surface: 'floor' })\nsfm.replaceTexture(null) // every missing texture back to the default",
-    notes: "'sky' only goes on ceilings and 'open' only on floors (give surface). A from that is no texture and is used nowhere throws (a typo).",
+    notes:
+      "'sky' only goes on ceilings and 'open' only on floors (give surface). A from that is no texture and is used nowhere throws (a typo). Replacing floor_lava, floor_acid or floor_slime on a floor made to hurt with it (setHazard) takes the hurt with it: the floor then hurts only if its new picture does, so it never burns without looking like it.",
     fails: 'null',
   },
   applyRoomStyle: {
@@ -660,7 +669,7 @@ export const HELP: Record<string, HelpEntry> = {
       arg(
         'rooms',
         "'selection' | { … } | { … }[]",
-        "A cell in the room { x, y } (the open floor round it, up to doors and windows), a rectangle { x, y, w, h } (walls on its edge, like createRoom: good for one corridor), a list of them, or 'selection'.",
+        "A cell in the room { x, y } (the room round it, as selectRoom picks it: up to walls, doors, windows and openings or corridors one or two cells wide), a rectangle { x, y, w, h } (walls on its edge, like createRoom: good for one corridor), a list of them, or 'selection'.",
       ),
       arg('style', 'string | { … }', 'A room style id from sfm.roomPresets(), or a look of your own from the library (sfm.textures()).', {
         fields: [
@@ -685,7 +694,7 @@ export const HELP: Record<string, HelpEntry> = {
       '{ style, rooms, cells, walls, furniture }: the style id (null for a look of your own), open floor cells and wall cells changed, objects added; or null when a room is not there (sfm.lastError() says why).',
     example: "sfm.applyRoomStyle({ x: 13, y: 2, w: 3, h: 10 }, 'abandoned_hospital') // a corridor, its walls on the rectangle's edge",
     notes:
-      "A wall between two rooms is one cell: its other side changes too. The faces of steps and raised floors take the walls' texture, as in a room just built. Doors, windows, holes in the floor, heights, water and objects stay; a style's raised or sunken centre is only made by addRoomPreset. Furniture keeps off doorways, lifts, water, hazards, holes and stairs.",
+      "A wall between two rooms is one cell: its other side changes too. The faces of steps and raised floors take the walls' texture, as in a room just built. Doors, windows, holes in the floor, floors that hurt (lava, acid, slime keep their look), heights, water and objects stay; a style's raised or sunken centre is only made by addRoomPreset. Furniture goes only inside the room (never in a corridor), keeps off doorways, lifts, water, hazards, holes and stairs, and a piece that would block a way through the room (to a door, an opening, the start, the exit or a key) is left out.",
     fails: 'null',
   },
   resetRoomTextures: {
@@ -713,7 +722,8 @@ export const HELP: Record<string, HelpEntry> = {
   },
   selectRoom: {
     group: 'Selected cells',
-    about: 'Select the room around a cell: its open floor up to the walls, doors and windows round it, rugs, pools and steps in it included.',
+    about:
+      "Select the room around a cell: its open floor up to the walls, doors, windows and openings or corridors one or two cells wide round it (a corridor is an area of its own); rugs, pools, stairs and a room style's centre in it included.",
     args: [X, Y],
     returns: 'number: how many cells were selected.',
     example: 'sfm.selectRoom(6, 6)',
@@ -741,7 +751,10 @@ export const HELP: Record<string, HelpEntry> = {
   setTexture: {
     group: 'Selected cells',
     about: 'Give the selected cells a wall, floor or ceiling texture (without changing what they are).',
-    args: [arg('slot', "'wall' | 'floor' | 'ceiling'", 'Which texture.'), arg('texture', 'string', 'A texture id.')],
+    args: [
+      arg('slot', "'wall' | 'floor' | 'ceiling'", 'Which texture.'),
+      arg('texture', 'string', "A texture id ('sky', open to the sky, only for a ceiling; 'open', a hole, only for a floor)."),
+    ],
     returns: FAILS('change them (nothing selected, or no open floor for a floor or ceiling texture)'),
     example: "sfm.selectRoom(6, 6); sfm.setTexture('floor', 'floor_tile')",
     fails: 'false',
@@ -782,7 +795,8 @@ export const HELP: Record<string, HelpEntry> = {
     args: [CELLS, arg('kind', `${HAZARD} | null`, 'What kind.'), opt('texture', 'boolean', 'Also paint the matching floor texture.', 'true')],
     returns: FAILS('change any of them (none is open floor)'),
     example: "sfm.setHazard(cells, 'lava')",
-    notes: 'A floor painted with floor_lava, floor_acid or floor_slime hurts by itself; null on one makes it harmless.',
+    notes:
+      'A floor painted with floor_lava, floor_acid or floor_slime hurts by itself; null on one makes it harmless. With texture false the floor keeps its picture: sfm.problems() points out a built-in floor that hurts but looks harmless. A restyle or reset keeps the picture of a floor that hurts.',
     fails: 'false',
   },
   setLightEffect: {
@@ -975,7 +989,7 @@ export const HELP: Record<string, HelpEntry> = {
     returns: FAILS('find that object on this floor'),
     example: "sfm.setThingProps(boss, { name: 'The Warden', boss: true })",
     notes:
-      'Any object: easy, medium, hard, insane (false leaves it out on that difficulty), modes, hidden. Enemies: ambush, health, damage, speed, aggression, sight, boss, name. Switch and button: exit. Teleporter: to. Teleport destination: name. Decoration: art, size, solid. Sign and sign post: template, text, fg, bg, border, font, icon, size, image. Document: doc, art. Terminal and computer: doc. Artifact: name, text, detail, art, image, collect, key, sequence, sound. Person (npc): name, dialogue, art, color. A setting that type does not have throws (with the ones it has); undefined removes any.',
+      'Any object: easy, medium, hard, insane (false leaves it out on that difficulty), modes, hidden. Enemies: ambush, health, damage, speed, aggression, sight, boss, name. Switch and button: exit. Teleporter: to. Teleport destination: name. Decoration: art, size, solid. Sign and sign post: template, text, fg, bg, border, font, icon, size, image. Document: doc, art. Terminal and computer: doc. Artifact: name, text, detail, art, image, collect, key, sequence, sound. Person (npc): name, dialogue, art, color. A setting that type does not have throws (with the ones it has); undefined removes any. A name over 40 letters throws (the boss bar and the words a person says show 40).',
     fails: 'false',
   },
   removeThing: {
@@ -1104,7 +1118,7 @@ export const HELP: Record<string, HelpEntry> = {
           opt('collectibles', 'boolean', 'The collectibles counter (artifacts that can be taken).'),
           opt('shake', 'boolean', 'The screen shakes a little when the player is hurt.'),
           opt('bossBar', "'auto' | 'classic' | 'segmented' | 'thin' | 'ornate'", "The boss bar's look ('auto': it follows the style)."),
-          opt('credits', 'string', 'End credits rolled when the player finishes the game, one line per line (empty: none).'),
+          opt('credits', 'string', 'End credits rolled when the player finishes the game, one line per line (empty: none). Up to 6000 letters.'),
         ],
       }),
     ],
@@ -1221,7 +1235,7 @@ export const HELP: Record<string, HelpEntry> = {
         opt('energy', 'number', 'How much is going on, from 0 (sparse) to 100 (everything playing).', '50'),
         opt('tempo', 'number', 'Beats a minute, 40 to 220 (left out: chosen from the mood and style).'),
         opt('seed', 'integer', 'Any whole number: the same seed always makes the same tune (left out: a new one each time).'),
-        opt('name', 'string', 'Its name in the project.'),
+        opt('name', 'string', 'Its name in the project (up to 80 letters).'),
       ]),
     ],
     returns: "string: the tune's id, for setMapMusic or setTitleMusic.",
@@ -1474,7 +1488,7 @@ export const HELP: Record<string, HelpEntry> = {
     group: 'Story (sfm.story)',
     about: 'An objective on the current map ("Find the red key"), shown on the HUD until it is done; it ticks itself off.',
     args: [
-      arg('text', 'string', 'What to do, in a few words.'),
+      arg('text', 'string', 'What to do, in a few words (up to 120 letters; a map keeps up to 100 objectives).'),
       opt('goal', "'take' | 'kill' | 'kill_all' | 'reach' | 'read' | 'collect_all' | 'secrets' | 'flag' | 'event' | 'exit'", 'What finishes it.', "'exit'"),
       opt('patch', '{ … }', 'More.', '{}'),
     ],
@@ -1502,9 +1516,9 @@ export const HELP: Record<string, HelpEntry> = {
     group: 'Story (sfm.story)',
     about: 'An episode: maps played in order, with a title card.',
     args: [
-      arg('name', 'string', 'Its name.'),
+      arg('name', 'string', 'Its name (up to 80 letters; a project keeps up to 200 episodes).'),
       arg('levels', 'string[]', 'Map ids in play order.'),
-      opt('patch', '{ … }', 'More: { description, cover, titleImage, intro, ending, difficulty }.', '{}'),
+      opt('patch', '{ … }', 'More: { description (up to 2000 letters), cover, titleImage, intro, ending, difficulty }.', '{}'),
     ],
     returns: 'string: its id.',
     example: "const ep = sfm.story.addEpisode('Episode 1', sfm.getProject().levels.map((l) => l.id), { description: 'The start.' })",
@@ -1513,12 +1527,12 @@ export const HELP: Record<string, HelpEntry> = {
     group: 'Story (sfm.story)',
     about: 'A campaign: episodes played in order, with its own title screen.',
     args: [
-      arg('name', 'string', 'Its name.'),
+      arg('name', 'string', 'Its name (up to 80 letters; a project keeps up to 100 campaigns).'),
       arg('episodes', 'string[]', 'Episode ids in play order.'),
       opt(
         'patch',
         '{ … }',
-        'More: { description, cover, titleImage, titleMusic, intro, ending, difficulty, carryMaps, carryEpisodes, titleCards, stats, preview, transitionMusic }.',
+        'More: { description (up to 2000 letters), cover, titleImage, titleMusic, intro, ending, difficulty, carryMaps, carryEpisodes, titleCards, stats, preview, transitionMusic }.',
         '{}',
       ),
     ],

@@ -61,7 +61,7 @@ import { ProjectLoadError, ProjectStore, type Autosave, type ProjectSummary } fr
 import { buildTemplateLevel, createProjectFromTemplate, type TemplateId } from '../project/templates';
 import type { AssetMeta, Floor, GameSettings, Level, Project, Thing } from '../project/types';
 import type { MapModes } from '../project/multiplayer';
-import { makePlan, type Campaign, type Episode, type PlayTarget } from '../project/campaign';
+import { makePlan, parseTarget, playTargetFor, type Campaign, type Episode, type PlayTarget } from '../project/campaign';
 import type { AndroidSigningKey } from '../project/exporting';
 import type { LevelStory, Story } from '../project/story';
 import { dropMissingStoryRefs } from '../project/story';
@@ -2383,16 +2383,19 @@ export class EditorStore {
   /**
    * The owner is holding the mouse (or a finger) on the map, or dragging something from a list onto
    * it: a room, corridor or selection drag, a move, a pan. What it does lands when they let go, so the
-   * automation API waits or answers busy meanwhile, as during a paint stroke (see inStroke).
+   * automation API waits or answers busy meanwhile, as during a paint stroke (see inStroke). `who`: what
+   * holds ('map', or 'menu' while the map's right-click menu is open, 'slider' or 'field' while a
+   * Properties control is being changed): each acts on what is selected, so nothing may change it meanwhile.
    */
-  private pointerHeld = false;
-  holdPointer(on: boolean): void {
-    this.pointerHeld = on;
+  private held = new Set<string>();
+  holdPointer(on: boolean, who = 'map'): void {
+    if (on) this.held.add(who);
+    else this.held.delete(who);
   }
 
-  /** A paint stroke, or any other gesture of the owner's on the map, is in progress. */
+  /** A paint stroke, or any other gesture of the owner's on the map or a control, is in progress. */
   get inStroke(): boolean {
-    return !!this.strokeBase || this.pointerHeld;
+    return !!this.strokeBase || this.held.size > 0;
   }
 
   undo(): void {
@@ -2860,14 +2863,16 @@ export class EditorStore {
   // ------------------------------------------------------------ playtest
 
   /**
-   * Play the current map in the real game (the maps after it follow in order).
-   * With a target (an episode or campaign), the game starts at its title
-   * screen, as players will see it. Errors (like no player start) are shown instead.
+   * Play the current map in the real game. What follows it is what players get: the campaign (or else the episode)
+   * the map is in, with episode endings and intros, or else every map in order. `{ kind: 'map', id }` plays this map
+   * only. `fromTitle`: start at the target's title screen, as players will see it. Errors (like no player start) are
+   * shown instead.
    */
-  startPlay(target: PlayTarget = { kind: 'maps' }, fromTitle = false): boolean {
+  startPlay(target?: PlayTarget, fromTitle = false): boolean {
     const level = this.level;
     const project = this.state.project;
     if (!level || !project || this.state.play) return false;
+    target ??= playTargetFor(project, level.id);
     const plan = makePlan(project, target);
     const ids = fromTitle ? [...new Set(plan.episodes.flatMap((e) => e.levels))] : [level.id];
     const errors: string[] = [];
@@ -2885,7 +2890,12 @@ export class EditorStore {
     void this.flushAutosave();
     this.previewSound(null);
     this.set({ play: { level, bundle: this.bundle(project), target, fromTitle } });
-    this.log('info', fromTitle ? `Playing "${plan.title}" from its title screen.` : `Playtest of "${level.name}" started.`);
+    this.log(
+      'info',
+      fromTitle
+        ? `Playing "${plan.title}" from its title screen.`
+        : `Playtest of "${level.name}" started${target.kind === 'campaign' || target.kind === 'episode' ? ` (it goes on in "${plan.title}")` : ''}.`,
+    );
     return true;
   }
 
@@ -2993,8 +3003,21 @@ export class EditorStore {
     });
   }
 
+  /**
+   * Change the campaigns. The export plays the first campaign made (as every map, it would leave out its episodes,
+   * cards, intros and endings); when the one it plays is deleted, it plays the next, or every map again.
+   */
   editCampaigns(label: string, fn: (c: Campaign[]) => Campaign[]): boolean {
-    return this.edit(label, (p) => ({ ...p, campaigns: fn(p.campaigns) }));
+    return this.edit(label, (p) => {
+      const campaigns = fn(p.campaigns);
+      const ex = p.settings.export;
+      const t = parseTarget(ex.play);
+      let play = ex.play;
+      if (t.kind === 'maps' && !p.campaigns.length && campaigns.length) play = `campaign:${campaigns[0].id}`;
+      else if (t.kind === 'campaign' && p.campaigns.some((c) => c.id === t.id) && !campaigns.some((c) => c.id === t.id))
+        play = campaigns.length ? `campaign:${campaigns[0].id}` : 'maps';
+      return { ...p, campaigns, settings: play === ex.play ? p.settings : { ...p.settings, export: { ...ex, play } } };
+    });
   }
 
   /** Start (an id) or stop (null) picking the doors a switch or button works. */

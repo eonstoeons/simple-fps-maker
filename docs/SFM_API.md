@@ -49,9 +49,10 @@ The codes are fixed words: `off_map`, `too_small`, `empty_space`,
 `no_dialogue`, `no_choices`, `no_such_choice`, `not_multiplayer`, `not_dead`, `too_soon`,
 `cannot_save` and `no_quick_save` (quick save and load), `nothing_to_skip`,
 `busy` (the owner is drawing on the map with the mouse, or dragging out a room,
-corridor, selection or object: every call that changes the project, map, floor,
-selection or view does nothing until the button is let go; calls that only read
-still work),
+corridor, selection or object, or has the map's right-click menu open, or is
+changing a slider or number in Properties: every call that changes the project,
+map, floor, selection or view does nothing until they are done; calls that only
+read still work),
 `failed` (any other refusal; the message says why), and `bad_input` (or
 `error`) after a throw. `sfm.help('lastError')` explains each one.
 A call asked for something that is already so (the same room twice, the same
@@ -417,7 +418,7 @@ Why the last call could not do what it was asked, or null after a success.
 
 Returns: { code, message, hint } | null. code is a fixed word such as 'empty_space', 'off_map', 'not_open_floor' or 'bad_input'; the notes list them all.
 
-Calls that cannot work here answer false or null and set this. Wrong input (an unknown texture, type, colour or option) throws an Error instead, and sets this too. The codes: 'off_map' (the place is not on the map), 'too_small' (a room smaller than the smallest one), 'empty_space' (nothing is built there), 'not_in_wall' (it must go in a wall), 'not_open_floor' (it must go on open floor), 'door_cell' (an enemy in a doorway), 'no_wall_beside' (no wall next to it to go on), 'no_wall_that_side' (no wall on the side asked), 'not_from_a_room' (a corridor between two points of empty space), 'same_point' (from a place to itself), 'exit_in_the_way' (the exit is on that cell), 'no_floor_above' (there is no floor above), 'no_such_floor' (no floor with that id), 'cannot_add_floor' (no more floors fit on this map), 'no_window_here' (a window needs open floor on two opposite sides), 'wrong_cell' (the cell is not the kind the call starts from), 'no_such_thing' (no object with that id on this map), 'not_a_switch' (the object is not a switch), 'not_a_door' (the cell is not a door or lift), 'nothing_selected' (no cells are selected), 'nothing_copied' (nothing was copied to paste), 'nothing_there' (only empty space there), 'nothing_given' (an empty list was given), 'no_such_problem' (no problem with that id), 'no_fix' (that problem has no one-click fix), 'cannot_fix' (the fix could not be made here), 'no_project' (no project is open), 'saving' (a save is still going on), 'import_failed' (the file could not be read), 'no_such_objective' (no objective with that id), 'not_ready' (the game cannot start yet; the message says what to fix), 'cannot_play' (the game cannot start now), 'already_playing' (a game is running already), 'timeout' (the game did not answer in time), 'not_here' (not in this game or mode), 'no_such_cutscene' (no cutscene with that id on this map), 'no_such_dialogue' (no dialogue with that id), 'no_dialogue' (no dialogue is on screen), 'no_choices' (the line on screen has no choices), 'no_such_choice' (no choice with that number), 'not_multiplayer' (only in a multiplayer match), 'not_dead' (the player is alive), 'too_soon' (the player cannot come back yet), 'cannot_save' (the game cannot be saved now (the player is dead, the map is finished, or a cutscene or conversation is on)), 'no_quick_save' (there is no quick save to go back to), 'nothing_to_skip' (no story screen, document or artifact view is showing), 'busy' (the owner is drawing on the map with the mouse (painting, or dragging out a room, corridor, selection or object): every call that changes something does nothing until the button is let go), 'failed' (any other refusal; the message says why), 'bad_input' (wrong input: the call threw), 'error' (something else went wrong: the call threw).
+Calls that cannot work here answer false or null and set this. Wrong input (an unknown texture, type, colour or option) throws an Error instead, and sets this too. The codes: 'off_map' (the place is not on the map), 'too_small' (a room smaller than the smallest one), 'empty_space' (nothing is built there), 'not_in_wall' (it must go in a wall), 'not_open_floor' (it must go on open floor), 'door_cell' (an enemy in a doorway), 'no_wall_beside' (no wall next to it to go on), 'no_wall_that_side' (no wall on the side asked), 'not_from_a_room' (a corridor between two points of empty space), 'same_point' (from a place to itself), 'exit_in_the_way' (the exit is on that cell), 'no_floor_above' (there is no floor above), 'no_such_floor' (no floor with that id), 'cannot_add_floor' (no more floors fit on this map), 'no_window_here' (a window needs open floor on two opposite sides), 'wrong_cell' (the cell is not the kind the call starts from), 'no_such_thing' (no object with that id on this map), 'not_a_switch' (the object is not a switch), 'not_a_door' (the cell is not a door or lift), 'nothing_selected' (no cells are selected), 'nothing_copied' (nothing was copied to paste), 'nothing_there' (only empty space there), 'nothing_given' (an empty list was given), 'no_such_problem' (no problem with that id), 'no_fix' (that problem has no one-click fix), 'cannot_fix' (the fix could not be made here), 'no_project' (no project is open), 'saving' (a save is still going on), 'import_failed' (the file could not be read), 'no_such_objective' (no objective with that id), 'not_ready' (the game cannot start yet; the message says what to fix), 'cannot_play' (the game cannot start now), 'already_playing' (a game is running already), 'timeout' (the game did not answer in time), 'not_here' (not in this game or mode), 'no_such_cutscene' (no cutscene with that id on this map), 'no_such_dialogue' (no dialogue with that id), 'no_dialogue' (no dialogue is on screen), 'no_choices' (the line on screen has no choices), 'no_such_choice' (no choice with that number), 'not_multiplayer' (only in a multiplayer match), 'not_dead' (the player is alive), 'too_soon' (the player cannot come back yet), 'cannot_save' (the game cannot be saved now (the player is dead, the map is finished, or a cutscene or conversation is on)), 'no_quick_save' (there is no quick save to go back to), 'nothing_to_skip' (no story screen, document or artifact view is showing), 'busy' (the owner is drawing on the map with the mouse (painting, or dragging out a room, corridor, selection or object), or using the map's right-click menu or a slider or number in Properties: every call that changes something does nothing until they are done), 'failed' (any other refusal; the message says why), 'bad_input' (wrong input: the call threw), 'error' (something else went wrong: the call threw).
 
 ```js
 if (!sfm.placeDoor(9, 4)) console.log(sfm.lastError().message)
@@ -767,8 +768,8 @@ A rectangular room with its walls. The floor inside runs from x+1 to x+w-2 and y
 | `w` | `integer` | required | Width with the walls, 3 or more. |
 | `h` | `integer` | required | Height with the walls, 3 or more. |
 | `opts` | `{ … }` | `{}` | How it looks. |
-| `opts.wall` | `string` | `'wall_concrete'` | Wall texture id (sfm.textures(), or your own from sfm.art()). |
-| `opts.floor` | `string` | `'floor_concrete'` | Floor texture id (sfm.textures(), or your own from sfm.art()). |
+| `opts.wall` | `string` | `'wall_concrete'` | Wall texture id (sfm.textures(), or your own from sfm.art()); never 'open' or 'sky'. |
+| `opts.floor` | `string` | `'floor_concrete'` | Floor texture id (sfm.textures(), or your own from sfm.art()); 'open' makes a hole down to the floor below, never 'sky'. |
 | `opts.ceiling` | `string` | `'ceil_panels'` | Ceiling ('sky': open to the sky) texture id (sfm.textures(), or your own from sfm.art()). |
 | `opts.floorHeight` | `number` | `0` | Floor height in steps (8 steps = one wall). |
 | `opts.roomHeight` | `number` | `8` | Floor to ceiling in steps (at least 6, the player). |
@@ -864,8 +865,8 @@ A corridor between two points (an L shape). It cuts through walls on the way.
 | `opts` | `{ … }` | `{}` | How it looks. |
 | `opts.width` | `integer` | `1` | Width in cells, 1 to 4. |
 | `opts.bend` | `'horizontal-first' \| 'vertical-first'` | `'horizontal-first'` | Which way it goes first. |
-| `opts.wall` | `string` | `'wall_concrete'` | Wall texture id (sfm.textures(), or your own from sfm.art()). |
-| `opts.floor` | `string` | `'floor_concrete'` | Floor texture id (sfm.textures(), or your own from sfm.art()). |
+| `opts.wall` | `string` | `'wall_concrete'` | Wall texture id (sfm.textures(), or your own from sfm.art()); never 'open' or 'sky'. |
+| `opts.floor` | `string` | `'floor_concrete'` | Floor texture id (sfm.textures(), or your own from sfm.art()); 'open' makes a hole down to the floor below, never 'sky'. |
 | `opts.ceiling` | `string` | `'ceil_panels'` | Ceiling texture id (sfm.textures(), or your own from sfm.art()). |
 
 Returns: boolean: true when done (or already so), false when it cannot dig one there (both ends in empty space, or off the map); sfm.lastError() says why.
@@ -888,9 +889,9 @@ Straight stairs from one point towards another, one stair per cell.
 | `opts.direction` | `'up' \| 'down' \| 'next-floor'` | `'up'` | 'next-floor': climb exactly to the floor above (as many stairs as needed). |
 | `opts.stepHeight` | `1 \| 2` | `1` | Height of each stair in steps (the player climbs up to 2). |
 | `opts.width` | `integer` | `1` | Width in cells, 1 to 4. |
-| `opts.step` | `string` | `'trim_step'` | Riser texture id (sfm.textures(), or your own from sfm.art()). |
-| `opts.wall` | `string` | `'wall_concrete'` | Wall (built beside the stairs) texture id (sfm.textures(), or your own from sfm.art()). |
-| `opts.floor` | `string` | `'floor_concrete'` | Floor texture id (sfm.textures(), or your own from sfm.art()). |
+| `opts.step` | `string` | `'trim_step'` | Riser texture id (sfm.textures(), or your own from sfm.art()); never 'open' or 'sky'. |
+| `opts.wall` | `string` | `'wall_concrete'` | Wall (built beside the stairs) texture id (sfm.textures(), or your own from sfm.art()); never 'open' or 'sky'. |
+| `opts.floor` | `string` | `'floor_concrete'` | Floor texture id (sfm.textures(), or your own from sfm.art()); 'open' makes a hole down to the floor below, never 'sky'. |
 | `opts.ceiling` | `string` | `'ceil_panels'` | Ceiling texture id (sfm.textures(), or your own from sfm.art()). |
 
 Returns: boolean: true when done (or already so), false when it cannot build them (the same point twice, off the map, or no floor above); sfm.lastError() says why.
@@ -1014,13 +1015,13 @@ Replace a texture wherever it is used: on one surface or all, in some rooms or e
 | `from` | `string \| null` | required | The texture to replace, or null for every texture that does not exist. |
 | `to` | `string` | optional | The texture to put in its place. Left out with from null: the default of each surface (wall_concrete, floor_concrete, ceil_panels, door_metal, trim_step). |
 | `opts` | `{ … }` | `{}` | Where. |
-| `opts.surface` | `'wall' \| 'floor' \| 'ceiling' \| 'step' \| 'door'` | optional | Only this surface (step: the faces of raised floors and window frames). Left out: all. |
+| `opts.surface` | `'wall' \| 'floor' \| 'ceiling' \| 'step' \| 'door'` | optional | Only this surface (step: the faces of steps, raised or sunken floors, holes and window frames). Left out: all. |
 | `opts.rooms` | `'selection' \| { … } \| { … }[]` | optional | Only these rooms on the floor being edited: a cell in the room { x, y }, a rectangle { x, y, w, h } (walls on its edge), a list of them, or 'selection'. Their walls, doors and windows count too. |
 | `opts.map` | `string` | optional | A map id, or 'all' for every map. Left out: the open map (all its floors). |
 
-Returns: { replaced, surfaces: { wall, floor, ceiling, step, door }, maps: [{ id, name, replaced }] } (counts of uses changed; 0 when nothing used it), or null when the rooms are not there (sfm.lastError() says why).
+Returns: { replaced, surfaces: { wall, floor, ceiling, step, door }, maps: [{ id, name, replaced }] } (counts of uses changed; 0 when nothing used it; a floor cell counts as a step use only where its face shows, though flat cells take the new texture too, for steps made later), or null when the rooms are not there (sfm.lastError() says why).
 
-'sky' only goes on ceilings and 'open' only on floors (give surface). A from that is no texture and is used nowhere throws (a typo).
+'sky' only goes on ceilings and 'open' only on floors (give surface). A from that is no texture and is used nowhere throws (a typo). Replacing floor_lava, floor_acid or floor_slime on a floor made to hurt with it (setHazard) takes the hurt with it: the floor then hurts only if its new picture does, so it never burns without looking like it.
 
 ```js
 sfm.replaceTexture('floor_concrete', 'floor_tile_cracked', { surface: 'floor' })
@@ -1033,7 +1034,7 @@ Give existing rooms a room style's look (sfm.roomPresets()): floor, ceiling, wal
 
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |
-| `rooms` | `'selection' \| { … } \| { … }[]` | required | A cell in the room { x, y } (the open floor round it, up to doors and windows), a rectangle { x, y, w, h } (walls on its edge, like createRoom: good for one corridor), a list of them, or 'selection'. |
+| `rooms` | `'selection' \| { … } \| { … }[]` | required | A cell in the room { x, y } (the room round it, as selectRoom picks it: up to walls, doors, windows and openings or corridors one or two cells wide), a rectangle { x, y, w, h } (walls on its edge, like createRoom: good for one corridor), a list of them, or 'selection'. |
 | `style` | `string \| { … }` | required | A room style id from sfm.roomPresets(), or a look of your own from the library (sfm.textures()). |
 | `style.floor` | `string` | optional | Floor texture id. |
 | `style.ceiling` | `string` | optional | Ceiling texture id ('sky': open to the sky). |
@@ -1047,7 +1048,7 @@ Give existing rooms a room style's look (sfm.roomPresets()): floor, ceiling, wal
 
 Returns: { style, rooms, cells, walls, furniture }: the style id (null for a look of your own), open floor cells and wall cells changed, objects added; or null when a room is not there (sfm.lastError() says why).
 
-A wall between two rooms is one cell: its other side changes too. The faces of steps and raised floors take the walls' texture, as in a room just built. Doors, windows, holes in the floor, heights, water and objects stay; a style's raised or sunken centre is only made by addRoomPreset. Furniture keeps off doorways, lifts, water, hazards, holes and stairs.
+A wall between two rooms is one cell: its other side changes too. The faces of steps and raised floors take the walls' texture, as in a room just built. Doors, windows, holes in the floor, floors that hurt (lava, acid, slime keep their look), heights, water and objects stay; a style's raised or sunken centre is only made by addRoomPreset. Furniture goes only inside the room (never in a corridor), keeps off doorways, lifts, water, hazards, holes and stairs, and a piece that would block a way through the room (to a door, an opening, the start, the exit or a key) is left out.
 
 ```js
 sfm.applyRoomStyle({ x: 13, y: 2, w: 3, h: 10 }, 'abandoned_hospital') // a corridor, its walls on the rectangle's edge
@@ -1089,7 +1090,7 @@ sfm.select([{ x: 4, y: 4 }, { x: 5, y: 4 }])
 
 #### `selectRoom(x, y)`
 
-Select the room around a cell: its open floor up to the walls, doors and windows round it, rugs, pools and steps in it included.
+Select the room around a cell: its open floor up to the walls, doors, windows and openings or corridors one or two cells wide round it (a corridor is an area of its own); rugs, pools, stairs and a room style's centre in it included.
 
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |
@@ -1139,7 +1140,7 @@ Give the selected cells a wall, floor or ceiling texture (without changing what 
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |
 | `slot` | `'wall' \| 'floor' \| 'ceiling'` | required | Which texture. |
-| `texture` | `string` | required | A texture id. |
+| `texture` | `string` | required | A texture id ('sky', open to the sky, only for a ceiling; 'open', a hole, only for a floor). |
 
 Returns: boolean: true when done (or already so), false when it cannot change them (nothing selected, or no open floor for a floor or ceiling texture); sfm.lastError() says why.
 
@@ -1197,7 +1198,7 @@ Make floors hurt every second (null: stop). Enemies on them are hurt too.
 
 Returns: boolean: true when done (or already so), false when it cannot change any of them (none is open floor); sfm.lastError() says why.
 
-A floor painted with floor_lava, floor_acid or floor_slime hurts by itself; null on one makes it harmless.
+A floor painted with floor_lava, floor_acid or floor_slime hurts by itself; null on one makes it harmless. With texture false the floor keeps its picture: sfm.problems() points out a built-in floor that hurts but looks harmless. A restyle or reset keeps the picture of a floor that hurts.
 
 ```js
 sfm.setHazard(cells, 'lava')
@@ -1433,7 +1434,7 @@ Change an object's settings. undefined removes one.
 
 Returns: boolean: true when done (or already so), false when it cannot find that object on this floor; sfm.lastError() says why.
 
-Any object: easy, medium, hard, insane (false leaves it out on that difficulty), modes, hidden. Enemies: ambush, health, damage, speed, aggression, sight, boss, name. Switch and button: exit. Teleporter: to. Teleport destination: name. Decoration: art, size, solid. Sign and sign post: template, text, fg, bg, border, font, icon, size, image. Document: doc, art. Terminal and computer: doc. Artifact: name, text, detail, art, image, collect, key, sequence, sound. Person (npc): name, dialogue, art, color. A setting that type does not have throws (with the ones it has); undefined removes any.
+Any object: easy, medium, hard, insane (false leaves it out on that difficulty), modes, hidden. Enemies: ambush, health, damage, speed, aggression, sight, boss, name. Switch and button: exit. Teleporter: to. Teleport destination: name. Decoration: art, size, solid. Sign and sign post: template, text, fg, bg, border, font, icon, size, image. Document: doc, art. Terminal and computer: doc. Artifact: name, text, detail, art, image, collect, key, sequence, sound. Person (npc): name, dialogue, art, color. A setting that type does not have throws (with the ones it has); undefined removes any. A name over 40 letters throws (the boss bar and the words a person says show 40).
 
 ```js
 sfm.setThingProps(boss, { name: 'The Warden', boss: true })
@@ -1608,7 +1609,7 @@ Change the HUD (Game settings → HUD). Only what is given changes. One undo ste
 | `patch.collectibles` | `boolean` | optional | The collectibles counter (artifacts that can be taken). |
 | `patch.shake` | `boolean` | optional | The screen shakes a little when the player is hurt. |
 | `patch.bossBar` | `'auto' \| 'classic' \| 'segmented' \| 'thin' \| 'ornate'` | optional | The boss bar's look ('auto': it follows the style). |
-| `patch.credits` | `string` | optional | End credits rolled when the player finishes the game, one line per line (empty: none). |
+| `patch.credits` | `string` | optional | End credits rolled when the player finishes the game, one line per line (empty: none). Up to 6000 letters. |
 
 Returns: void
 
@@ -1758,7 +1759,7 @@ Make a tune and add it to the project's music (one undo step): from nothing, fro
 | `opts.energy` | `number` | `50` | How much is going on, from 0 (sparse) to 100 (everything playing). |
 | `opts.tempo` | `number` | optional | Beats a minute, 40 to 220 (left out: chosen from the mood and style). |
 | `opts.seed` | `integer` | optional | Any whole number: the same seed always makes the same tune (left out: a new one each time). |
-| `opts.name` | `string` | optional | Its name in the project. |
+| `opts.name` | `string` | optional | Its name in the project (up to 80 letters). |
 
 Returns: string: the tune's id, for setMapMusic or setTitleMusic.
 
@@ -2073,7 +2074,7 @@ An objective on the current map ("Find the red key"), shown on the HUD until it 
 
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |
-| `text` | `string` | required | What to do, in a few words. |
+| `text` | `string` | required | What to do, in a few words (up to 120 letters; a map keeps up to 100 objectives). |
 | `goal` | `'take' \| 'kill' \| 'kill_all' \| 'reach' \| 'read' \| 'collect_all' \| 'secrets' \| 'flag' \| 'event' \| 'exit'` | `'exit'` | What finishes it. |
 | `patch` | `{ … }` | `{}` | More. |
 
@@ -2119,9 +2120,9 @@ An episode: maps played in order, with a title card.
 
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |
-| `name` | `string` | required | Its name. |
+| `name` | `string` | required | Its name (up to 80 letters; a project keeps up to 200 episodes). |
 | `levels` | `string[]` | required | Map ids in play order. |
-| `patch` | `{ … }` | `{}` | More: { description, cover, titleImage, intro, ending, difficulty }. |
+| `patch` | `{ … }` | `{}` | More: { description (up to 2000 letters), cover, titleImage, intro, ending, difficulty }. |
 
 Returns: string: its id.
 
@@ -2135,9 +2136,9 @@ A campaign: episodes played in order, with its own title screen.
 
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |
-| `name` | `string` | required | Its name. |
+| `name` | `string` | required | Its name (up to 80 letters; a project keeps up to 100 campaigns). |
 | `episodes` | `string[]` | required | Episode ids in play order. |
-| `patch` | `{ … }` | `{}` | More: { description, cover, titleImage, titleMusic, intro, ending, difficulty, carryMaps, carryEpisodes, titleCards, stats, preview, transitionMusic }. |
+| `patch` | `{ … }` | `{}` | More: { description (up to 2000 letters), cover, titleImage, titleMusic, intro, ending, difficulty, carryMaps, carryEpisodes, titleCards, stats, preview, transitionMusic }. |
 
 Returns: string: its id.
 

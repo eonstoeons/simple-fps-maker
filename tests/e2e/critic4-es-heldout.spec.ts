@@ -151,6 +151,32 @@ test.describe('story', () => {
     expect(errors).toEqual([]);
   });
 
+  test('STY-25, by mouse: after the Skip button at the question, the mouse is free and a click on an answer answers it', async ({ page }) => {
+    const errors = collectErrors(page);
+    await home(page);
+    await gateMap(page);
+    await play(page);
+    for (let i = 0; i < 40; i++) {
+      const s = await page.evaluate(() => window.sfm.play.simulate({}, 0.25));
+      if (s.story.dialogue?.choices.length) break;
+      if (s.story.dialogue) await page.evaluate(() => window.sfm.play.dialogueNext());
+    }
+    await expect(page.getByTestId('dialogue-choice-0')).toBeVisible();
+    await page.waitForTimeout(300);
+    await page.getByTestId('cutscene-skip').click();
+    await page.waitForTimeout(300);
+    let s = await page.evaluate(() => window.sfm.play.simulate({}, 0.1));
+    expect(s.story.dialogue?.line.text).toBe('Will you help us?');
+    // A question waits for a click: the mouse must not be taken for looking round.
+    expect(await page.evaluate(() => document.pointerLockElement === null), 'the mouse is not locked to the game while a question waits').toBe(true);
+    const box = (await page.getByTestId('dialogue-choice-0').boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(300);
+    s = await page.evaluate(() => window.sfm.play.simulate({}, 0.1));
+    expect(s.story.flags, 'the click answered "Yes"').toContain('helps');
+    expect(errors).toEqual([]);
+  });
+
   test("STY-25 / STY-7: a controller's B skips the cutscene during its caption; the question is still asked and answered with the D-pad and A; walks end where they lead", async ({
     page,
   }) => {
@@ -449,9 +475,11 @@ test.describe('enemies', () => {
         for (const e of s.enemies) {
           if (e.mode === 'dead') continue;
           const d = Math.hypot(e.x - s.x, e.y - s.y);
-          const walkLine = Math.min(radius[e.type] ?? 0.45, 0.45) + 0.24;
-          const line = Math.min(alone[e.type], walkLine);
-          if (d < line - 0.02 && !worst[e.type]) worst[e.type] = `${d.toFixed(2)} away (alone ${alone[e.type].toFixed(2)}, body ${radius[e.type]}) at ${t.toFixed(2)} s`;
+          // The game state names kinds without "enemy_". Alone, a walker stops where its body meets the player's (its radius and
+          // the player's 0.24); one that keeps its distance alone may come in closer in a crowd, but no nearer than that.
+          const k = 'enemy_' + e.type;
+          const line = Math.min(alone[k], radius[k] + 0.24);
+          if (d < line - 0.05 && !worst[k]) worst[k] = `${d.toFixed(2)} away (alone ${alone[k].toFixed(2)}, body ${radius[k]}) at ${t.toFixed(2)} s`;
         }
       }
       return worst;

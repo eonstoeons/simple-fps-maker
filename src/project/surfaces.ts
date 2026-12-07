@@ -14,6 +14,7 @@
 import { BUILTIN_TEXTURES, texturesFor, type TextureInfo } from '../assets/builtin';
 import { DEFAULT_TEXTURES } from './defaults';
 import { cellAt, cellIndex, inBounds, updateCells } from './ops';
+import { HAZARD_TEXTURES, floorHazard } from './powers';
 import { bodyReaches, furnishRoom, getRoomPreset, solidRadius } from './presets';
 import { roomArea } from './rooms';
 import { OPEN, SKY, type Cell, type CellPos, type Floor, type LightFx, type Rect, type Thing } from './types';
@@ -50,7 +51,8 @@ export interface TextureFilter {
  * library's order.
  */
 export function searchTextures(f: TextureFilter = {}): TextureInfo[] {
-  const words = (f.search ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+  // Each word once, and at most 20 of them (a pasted page of text must not hold up the editor).
+  const words = [...new Set((f.search ?? '').toLowerCase().split(/\s+/).filter(Boolean))].slice(0, 20);
   const phrase = words.join(' ');
   const scored: { t: TextureInfo; score: number; i: number }[] = [];
   BUILTIN_TEXTURES.forEach((t, i) => {
@@ -171,7 +173,7 @@ export interface RestyleResult {
 /**
  * Give rooms a look: their open floor gets the floor and ceiling textures and the light, the
  * walls round them the wall texture (a wall between two rooms is one cell, so its other side
- * changes too). Doors, windows, holes in the floor, heights and objects stay. With `furnish` (a room style id) the
+ * changes too). Doors, windows, holes in the floor, floors that hurt, heights and objects stay. With `furnish` (a room style id) the
  * style's furniture is added inside each room, where it fits.
  */
 export function restyleRooms(floor: Floor, rooms: readonly RoomCells[], look: RoomLook, furnish?: string): RestyleResult {
@@ -179,8 +181,9 @@ export function restyleRooms(floor: Floor, rooms: readonly RoomCells[], look: Ro
   const walls = new Set(rooms.flatMap((r) => r.walls));
   let out = updateCells(floor, area, (c) => {
     const next: Cell = { ...c };
-    // A hole in the floor stays a hole: it is a way down, not a look.
-    if (look.floor !== undefined && c.floor !== OPEN) next.floor = look.floor;
+    // A hole in the floor stays a hole: it is a way down, not a look. A floor that hurts (lava, acid,
+    // slime) keeps its picture too, so it never looks harmless.
+    if (look.floor !== undefined && c.floor !== OPEN && !floorHazard(c)) next.floor = look.floor;
     if (look.ceiling !== undefined) next.ceiling = look.ceiling;
     // The faces of steps and raised floors show the walls' texture, as in a room just built with it.
     if (look.wall !== undefined) next.wall = look.wall;
@@ -268,4 +271,128 @@ function keepTheWay(floor: Floor, area: readonly number[], pieces: readonly Thin
     if (inside.has(i) && t.type !== 'decoration' && !blocked.has(i)) must.add(i);
   }
   const doorstep = new Set<number>();
-  for (const w of ways) for (const j of 
+  for (const w of ways) for (const j of near(w)) if (inside.has(j)) doorstep.add(j);
+  const parts = () => {
+    const part = new Map<number, number>();
+    let id = 0;
+    for (const s of region) {
+      if (part.has(s) || blocked.has(s)) continue;
+      const stack = [s];
+      part.set(s, id);
+      while (stack.length) {
+        const i = stack.pop()!;
+        for (const j of near(i)) if (region.has(j) && !blocked.has(j) && !part.has(j)) (part.set(j, id), stack.push(j));
+      }
+      id++;
+    }
+    return part;
+  };
+  const first = parts();
+  const kept: Thing[] = [];
+  for (const t of pieces) {
+    const takes = cellsTaken(floor, t).filter((i) => !blocked.has(i));
+    if (!takes.length) {
+      kept.push(t);
+      continue;
+    }
+    if (takes.some((i) => must.has(i) || doorstep.has(i))) continue;
+    for (const i of takes) blocked.add(i);
+    const now = parts();
+    // Two things that were joined must still be joined.
+    const leader = new Map<number, number>();
+    let ok = true;
+    for (const m of must) {
+      const was = first.get(m);
+      if (was === undefined) continue;
+      const is = now.get(m);
+      if (is === undefined) {
+        ok = false;
+        break;
+      }
+      const lead = leader.get(was);
+      if (lead === undefined) leader.set(was, is);
+      else if (lead !== is) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) kept.push(t);
+    else for (const i of takes) blocked.delete(i);
+  }
+  return kept;
+}
+
+/** The floor height most of a room stands at. */
+function groundLevel(floor: Floor, area: readonly number[]): number {
+  const count = new Map<number, number>();
+  for (const i of area) count.set(floor.cells[i].floorHeight, (count.get(floor.cells[i].floorHeight) ?? 0) + 1);
+  let best = 0;
+  let most = -1;
+  for (const [h, n] of count) if (n > most) [best, most] = [h, n];
+  return best;
+}
+
+export interface ReplaceOptions {
+  /** Only these surfaces (all when left out). */
+  surfaces?: readonly Surface[];
+  /** Only these cells (all when left out). */
+  cells?: Iterable<number>;
+}
+
+/**
+ * Replace a texture on a floor: every use of `from`, or (from null) every use of a texture that
+ * does not exist (`exists` says which do). `to` is a texture, or one per surface. Returns the new
+ * floor and how many uses changed on each surface.
+ */
+export function replaceTextures(
+  floor: Floor,
+  from: string | null,
+  to: string | ((s: Surface) => string),
+  exists: (id: string) => boolean,
+  o: ReplaceOptions = {},
+): { floor: Floor; counts: Record<Surface, number> } {
+  const counts: Record<Surface, number> = { wall: 0, floor: 0, ceiling: 0, step: 0, door: 0 };
+  const want = new Set(o.surfaces ?? SURFACES);
+  const target = (s: Surface) => (typeof to === 'string' ? to : to(s));
+  // Missing: an id that names no texture, as the map checker counts them: 'open' (a hole) anywhere but a
+  // floor and 'sky' anywhere but a ceiling are missing too.
+  const hit = (s: Surface, id: string) => (from === null ? !!id && (id === OPEN ? s !== 'floor' : id === SKY ? s !== 'ceiling' : !exists(id)) : id === from);
+  const swap = (s: Surface, id: string): string => {
+    if (!want.has(s) || !hit(s, id)) return id;
+    const next = target(s);
+    // Step faces are counted below, only where one shows.
+    if (next !== id && s !== 'step') counts[s]++;
+    return next;
+  };
+  const cells = [...(o.cells ?? floor.cells.keys())];
+  const out = updateCells(floor, cells, (c) => {
+    if (c.kind === 'empty') return c;
+    if (c.kind === 'wall') {
+      const wall = swap('wall', c.wall);
+      return wall === c.wall ? c : { ...c, wall };
+    }
+    const next: Cell = { ...c, wall: swap('step', c.wall), floor: swap('floor', c.floor), ceiling: swap('ceiling', c.ceiling) };
+    if (c.door) next.door = { ...c.door, texture: swap('door', c.door.texture) };
+    // Lava painted as lava whose picture is replaced: what hurts follows the new picture (none for a
+    // floor that does not hurt), so a floor never burns without looking like it.
+    if (next.floor !== c.floor && c.hazard && c.hazard !== 'none' && HAZARD_TEXTURES[c.floor] === c.hazard) delete next.hazard;
+    return next;
+  });
+  // A floor cell's wall texture is only seen where it shows a face: a step, a raised or sunken floor, a lower
+  // ceiling next to it, a window frame, a lift or the sides of a hole. Those are the step uses counted.
+  for (const i of cells)
+    if (out.cells[i] !== floor.cells[i] && floor.cells[i].kind === 'floor' && out.cells[i].wall !== floor.cells[i].wall && showsFace(floor, i)) counts.step++;
+  return { floor: out, counts };
+}
+
+/** Does this floor cell show its wall texture (see replaceTextures)? */
+function showsFace(floor: Floor, i: number): boolean {
+  const c = floor.cells[i];
+  if (c.window || c.lift || c.floor === OPEN) return true;
+  const x = i % floor.width;
+  for (const j of [x > 0 ? i - 1 : -1, x < floor.width - 1 ? i + 1 : -1, i - floor.width, i + floor.width]) {
+    const n = j >= 0 ? floor.cells[j] : undefined;
+    if (n?.kind === 'floor' && (n.floorHeight !== c.floorHeight || n.ceilingHeight !== c.ceilingHeight)) return true;
+  }
+  return false;
+}

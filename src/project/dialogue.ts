@@ -76,6 +76,8 @@ export interface DialogueChoice {
   /** Only offered when this is true. */
   when: Condition | null;
   set: FlagSet[];
+  /** Things that happen when it is picked (after its flags): open a door, go to another episode… (missing in older projects: none). */
+  actions?: EventAction[];
 }
 
 /** Where a line goes after it is said: the next line in the list, a line by id, or the end. */
@@ -120,7 +122,7 @@ export function newLine(patch: Partial<DialogueLine> = {}): DialogueLine {
 }
 
 export function newChoice(text: string, patch: Partial<DialogueChoice> = {}): DialogueChoice {
-  return { id: makeId('chc'), text, goto: null, when: null, set: [], ...patch };
+  return { id: makeId('chc'), text, goto: null, when: null, set: [], actions: [], ...patch };
 }
 
 export function newDialogue(name: string, patch: Partial<Dialogue> = {}): Dialogue {
@@ -251,6 +253,7 @@ export class DialogueRun {
     const c = this.choices[i];
     if (!this.line || !c) return false;
     for (const s of c.set) this.world.setFlag(s.flag, s.on);
+    for (const a of c.actions ?? []) this.world.act(a);
     this.enter(c.goto ? this.indexOf(c.goto) : -1);
     return true;
   }
@@ -322,6 +325,7 @@ function normDialogue(raw: unknown, used: Set<string>, asset: AssetCheck, speake
       goto: typeof c.goto === 'string' && c.goto ? c.goto : null,
       when: normCondition(c.when),
       set: normSets(c.set),
+      actions: (Array.isArray(c.actions) ? c.actions.slice(0, 20) : []).map(step).filter((a): a is EventAction => !!a),
     }));
     const speaker = typeof l.speaker === 'string' && speakers.has(l.speaker) ? l.speaker : null;
     lines.push({

@@ -92,7 +92,9 @@ for (const order of ['key first', 'save first'] as const)
         if (how === 'Ctrl+S') {
           await page.keyboard.press('Control+s');
           await page.evaluate(() => ((window as unknown as { saved: Promise<boolean> }).saved = Promise.resolve(true)));
-        } else await page.evaluate(() => ((window as unknown as { saved: Promise<boolean> }).saved = window.sfm.save()));
+        } else await page.evaluate(() => {
+            (window as unknown as { saved: Promise<boolean> }).saved = window.sfm.save();
+          });
       };
       if (order === 'key first') {
         await page.getByTestId('export-go').click();
@@ -152,9 +154,13 @@ for (const order of ['key first', 'other first'] as const)
     if (order === 'key first') {
       await page.getByTestId('export-go').click();
       await expect.poll(() => hasKey(page), { timeout: 60_000 }).toBe(true);
-      await other.evaluate(() => ((window as unknown as { saved: Promise<boolean> }).saved = window.sfm.save()));
+      await other.evaluate(() => {
+            (window as unknown as { saved: Promise<boolean> }).saved = window.sfm.save();
+          });
     } else {
-      await other.evaluate(() => ((window as unknown as { saved: Promise<boolean> }).saved = window.sfm.save()));
+      await other.evaluate(() => {
+            (window as unknown as { saved: Promise<boolean> }).saved = window.sfm.save();
+          });
       await page.waitForTimeout(200);
       await page.getByTestId('export-go').click();
       await expect.poll(() => hasKey(page), { timeout: 60_000 }).toBe(true);
@@ -203,7 +209,9 @@ test('K3. three tabs, three rounds: key in tab A while B and C save on the same 
     await hold(page);
     await page.getByTestId('export-go').click();
     await expect.poll(() => hasKey(page), { timeout: 60_000 }).toBe(true);
-    for (const t of r % 2 ? [c, b] : [b, c]) await t.evaluate(() => ((window as unknown as { saved: Promise<boolean> }).saved = window.sfm.save()));
+    for (const t of r % 2 ? [c, b] : [b, c]) await t.evaluate(() => {
+            (window as unknown as { saved: Promise<boolean> }).saved = window.sfm.save();
+          });
     await page.waitForTimeout(300);
     await release(page);
     const bs = await b.evaluate(() => (window as unknown as { saved: Promise<boolean> }).saved);

@@ -584,3 +584,53 @@ test('a picture with a very long name (from an old file) shows cut short and the
   expect(r.kept).toBe(100_000);
   if (r.card >= 0) expect(r.card).toBeLessThanOrEqual(48);
 });
+
+test('every texture call keeps open and sky in their place; long names, texts and searches are refused with their limit; step uses count only faces that show', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.waitForFunction(() => !!window.sfm);
+  const r = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Limits', 'empty');
+    sfm.createRoom(2, 2, 12, 10);
+    sfm.createRoom(20, 2, 10, 8);
+    const threw = async (f: () => unknown) => {
+      try {
+        await f();
+        return 'no error';
+      } catch (e) {
+        return (e as Error).message;
+      }
+    };
+    sfm.select([{ x: 5, y: 5 }]);
+    const out = {
+      connect: await threw(() => sfm.connect({ x: 13, y: 5 }, { x: 20, y: 5 }, { wall: 'open' })),
+      door: await threw(() => sfm.placeDoor(13, 6, { texture: 'sky' })),
+      ceiling: await threw(() => sfm.setTexture('ceiling', 'open')),
+      plan: await threw(() => sfm.buildLevel({ rooms: [{ id: 'a', x: 2, y: 2, w: 8, h: 8, floor: 'sky' }], start: 'a' })),
+      search: await threw(() => sfm.textures({ search: 'a '.repeat(50_000) })),
+      words: await threw(() => sfm.textures({ search: Array.from({ length: 21 }, (_, i) => `w${i}`).join(' ') })),
+      emoji: await threw(() => sfm.addArt('😀'.repeat(41), 'texture', [['#ffffff']])),
+      boss: await threw(() => sfm.setThingProps(sfm.placeThing(8, 8, 'enemy_zombie')!, { name: 'N'.repeat(41) })),
+      boss40: sfm.setThingProps(sfm.things().find((t) => t.type === 'enemy_zombie')!.id, { name: 'N'.repeat(40) }),
+      music: await threw(() => sfm.makeMusic({ name: 'm'.repeat(81) })),
+      steps: sfm.replaceTexture('wall_concrete', 'wall_brick')!.surfaces.step,
+    };
+    // A floor made to hurt without its picture is pointed out.
+    sfm.setHazard([{ x: 5, y: 8 }], 'acid', false);
+    return { ...out, problems: sfm.problems().map((p) => p.message) };
+  });
+  expect(r.connect).toMatch(/wall: 'open' \(a hole\) is only for floors, not for a wall\./);
+  expect(r.door).toMatch(/placeDoor: 'sky' is only for ceilings, not doors\./);
+  expect(r.ceiling).toMatch(/setTexture: 'open' \(a hole\) is only for floors, not ceilings\./);
+  expect(r.plan).toMatch(/sfm\.buildLevel: rooms\[0\]\.floor: 'sky' is only for ceilings, not for a floor\./);
+  expect(r.search).toMatch(/filter\.search is 100000 letters long; give a few words \(up to 200 letters\)/);
+  expect(r.words).toMatch(/filter\.search has 21 different words; give up to 20\./);
+  expect(r.emoji).toMatch(/addArt: name is 82 letters long \(an emoji counts as 2\); a name can have up to 80\./);
+  expect(r.boss).toMatch(/name is 41 letters long; a name shown in the game can have up to 40\./);
+  expect(r.boss40).toBe(true);
+  expect(r.music).toMatch(/makeMusic: name is 81 letters long; the game keeps up to 80\./);
+  expect(r.steps).toBe(0);
+  expect(r.problems).toContain('1 floor cell hurts (lava, acid or slime) but looks like ordinary floor.');
+});

@@ -32,7 +32,7 @@ import { Talk, type DialogueView } from '../../runtime/talk';
 import { store, useEditor } from '../store';
 import { Field, Segmented, Toggle } from './controls';
 import { Modal } from './Dialogs';
-import { ActionFields, ListButtons, move, useCloseWhenGone, usePreview, useThingName } from './StoryDialogs';
+import { ActionFields, GotoOptions, ListButtons, gotoKey, gotoOf, move, useCloseWhenGone, usePreview, useThingName } from './StoryDialogs';
 import { CommitNumber, CommitText, PickButton, PicturePick, PlainSelect, SoundPick } from './storyControls';
 export { DialoguePick } from './storyControls';
 
@@ -315,6 +315,94 @@ function DialoguePreview({ dialogue, done }: { dialogue: Dialogue; done: () => v
 }
 
 const LINE_ACTIONS = ACTIONS.filter((a) => a.id !== 'cutscene' && a.id !== 'end');
+/** A choice goes to another episode or map with its "goes to" drop-down, not here. */
+const CHOICE_ACTIONS = LINE_ACTIONS.filter((a) => a.id !== 'goto');
+
+/** Where a choice goes: a line of this dialogue, the end, or (a "go to" action) another episode or map of the game. */
+function ChoiceGoes({ d, c, onChange, testId }: { d: Dialogue; c: DialogueChoice; onChange: (patch: Partial<DialogueChoice>) => void; testId: string }) {
+  const go = (c.actions ?? []).find((a): a is Extract<EventAction, { do: 'goto' }> => a.do === 'goto');
+  const rest = (c.actions ?? []).filter((a) => a.do !== 'goto');
+  return (
+    <select
+      className="select"
+      value={go && gotoKey(go) ? gotoKey(go) : (c.goto ?? 'end')}
+      data-testid={testId}
+      onChange={(e) => {
+        const v = e.target.value;
+        // Another episode or map: the dialogue ends there and the map is left (the action keeps its story in between).
+        if (v.startsWith('episode:') || v.startsWith('map:'))
+          onChange({ goto: null, actions: [...rest, { do: 'goto', ...gotoOf(v), transition: go?.transition ?? null }] });
+        else onChange({ goto: v === 'end' ? null : v, actions: rest });
+      }}
+    >
+      <option value="end">The end</option>
+      {d.lines.map((l, i) => (
+        <option key={l.id} value={l.id}>
+          Line {i + 1}: {(l.text || '(no words yet)').slice(0, 40)}
+        </option>
+      ))}
+      <GotoOptions />
+    </select>
+  );
+}
+
+/** What a line or choice also does: its actions, each with its fields, and a menu to add one. */
+function ActionList({
+  actions,
+  kinds,
+  onChange,
+  testPrefix,
+}: {
+  actions: EventAction[];
+  kinds: readonly { id: ActionKind; name: string }[];
+  onChange: (next: EventAction[], label: string) => void;
+  testPrefix: string;
+}) {
+  const [adding, setAdding] = useState<ActionKind>(kinds.some((k) => k.id === 'door') ? 'door' : kinds[0].id);
+  return (
+    <div className="dlg-actions">
+      {actions.map((a, k) => (
+        <div className="story-card compact" key={k}>
+          <div className="story-card-head">
+            <strong>{ACTIONS.find((x) => x.id === a.do)?.name}</strong>
+            <button
+              className="icon-btn danger"
+              aria-label="Delete action"
+              onClick={() =>
+                onChange(
+                  actions.filter((_, q) => q !== k),
+                  'Delete action',
+                )
+              }
+            >
+              <Trash2 size={13} />
+            </button>
+          </div>
+          <ActionFields
+            a={a}
+            testPrefix={`${testPrefix}-action-${k}`}
+            onChange={(next, label) =>
+              onChange(
+                actions.map((x, q) => (q === k ? (next as EventAction) : x)),
+                label,
+              )
+            }
+          />
+        </div>
+      ))}
+      <span className="pick-row">
+        <PlainSelect<ActionKind> value={adding} options={kinds} testId={`${testPrefix}-add-kind`} onChange={setAdding} />
+        <button
+          className="btn btn-small"
+          data-testid={`${testPrefix}-add-action`}
+          onClick={() => onChange([...actions, blankStep(adding) as EventAction], 'Add action')}
+        >
+          <Plus size={12} /> Add
+        </button>
+      </span>
+    </div>
+  );
+}
 
 function LineCard({
   d,
@@ -334,7 +422,6 @@ function LineCard({
   setDragging: (i: number | null) => void;
 }) {
   const [more, setMore] = useState(!!(line.when || line.set.length || line.actions.length || line.audio));
-  const [adding, setAdding] = useState<ActionKind>('door');
   const setLine = (label: string, patch: Partial<DialogueLine>) =>
     edit(label, (x) => ({ ...x, lines: x.lines.map((l) => (l.id === line.id ? { ...l, ...patch } : l)) }));
   const setChoice = (j: number, label: string, patch: Partial<DialogueChoice>) =>
@@ -437,13 +524,7 @@ function LineCard({
             onCommit={(v) => setChoice(j, 'Change choice', { text: v })}
           />
           <span className="dlg-goes">goes to</span>
-          <GotoSelect
-            d={d}
-            value={c.goto}
-            choice
-            testId={`${t}-choice-${j}-goto`}
-            onChange={(v) => setChoice(j, 'Change where a choice goes', { goto: v === 'end' ? null : v })}
-          />
+          <ChoiceGoes d={d} c={c} testId={`${t}-choice-${j}-goto`} onChange={(patch) => setChoice(j, 'Change where a choice goes', patch)} />
           <button
             className="icon-btn danger"
             aria-label={`Delete choice ${j + 1}`}
@@ -456,6 +537,13 @@ function LineCard({
             <ConditionFields value={c.when} testId={`${t}-choice-${j}-when`} onChange={(w) => setChoice(j, 'Change choice condition', { when: w })} />
             <span className="field-label">Sets</span>
             <FlagSetFields value={c.set} testId={`${t}-choice-${j}-set`} onChange={(v) => setChoice(j, 'Change choice flags', { set: v })} />
+            <span className="field-label">Also does</span>
+            <ActionList
+              actions={(c.actions ?? []).filter((a) => a.do !== 'goto')}
+              kinds={CHOICE_ACTIONS}
+              testPrefix={`${t}-choice-${j}`}
+              onChange={(next, label) => setChoice(j, label, { actions: [...next, ...(c.actions ?? []).filter((a) => a.do === 'goto')] })}
+            />
           </span>
         </div>
       ))}
@@ -492,33 +580,7 @@ function LineCard({
             <FlagSetFields value={line.set} testId={`${t}-set`} onChange={(v) => setLine('Change line flags', { set: v })} />
           </Field>
           <Field label="Also does" stacked plain>
-            <div className="dlg-actions">
-              {line.actions.map((a, k) => (
-                <div className="story-card compact" key={k}>
-                  <div className="story-card-head">
-                    <strong>{ACTIONS.find((x) => x.id === a.do)?.name}</strong>
-                    <button
-                      className="icon-btn danger"
-                      aria-label="Delete action"
-                      onClick={() => setLine('Delete action', { actions: line.actions.filter((_, q) => q !== k) })}
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                  <ActionFields
-                    a={a}
-                    testPrefix={`${t}-action-${k}`}
-                    onChange={(next, label) => setLine(label, { actions: line.actions.map((x, q) => (q === k ? (next as EventAction) : x)) })}
-                  />
-                </div>
-              ))}
-              <span className="pick-row">
-                <PlainSelect<ActionKind> value={adding} options={LINE_ACTIONS} onChange={setAdding} />
-                <button className="btn btn-small" onClick={() => setLine('Add action', { actions: [...line.actions, blankStep(adding) as EventAction] })}>
-                  <Plus size={12} /> Add
-                </button>
-              </span>
-            </div>
+            <ActionList actions={line.actions} kinds={LINE_ACTIONS} testPrefix={t} onChange={(next, label) => setLine(label, { actions: next })} />
           </Field>
         </div>
       )}

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { Minus, Plus } from 'lucide-react';
+import { store } from '../store';
 
 /**
  * The text of a box that keeps what was typed when it is left. It follows `value`, except while the box
@@ -90,6 +91,9 @@ export function Stepper({
 }) {
   const [text, setText] = useState(value === null ? '' : String(value));
   useEffect(() => setText(value === null ? '' : String(value)), [value]);
+  // While the owner types a number, nothing may change what it is for (a script's selection waits).
+  const typing = (on: boolean) => store.holdPointer(on, 'field');
+  useEffect(() => () => typing(false), []);
   const commit = (v: number) => {
     if (!Number.isFinite(v)) {
       setText(value === null ? '' : String(value));
@@ -111,11 +115,20 @@ export function Stepper({
         inputMode="numeric"
         value={text}
         placeholder="mixed"
-        onChange={(e) => setText(e.target.value)}
-        onBlur={() => text !== '' && commit(Number(text))}
+        onChange={(e) => {
+          setText(e.target.value);
+          typing(true);
+        }}
+        onBlur={() => {
+          typing(false);
+          if (text !== '') commit(Number(text));
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-          escPutsBack(e, () => setText(value === null ? '' : String(value)));
+          escPutsBack(e, () => {
+            typing(false);
+            setText(value === null ? '' : String(value));
+          });
           if (e.key === 'ArrowUp') {
             e.preventDefault();
             bump(step);
@@ -196,6 +209,25 @@ export function Slider({
   const commit = () => {
     if (touched && local !== value) onChange(local);
   };
+  // While the owner drags it, nothing may change what it is for (a script's selection waits): the hold
+  // ends when the button is let go anywhere, or the window loses focus.
+  const end = useRef<(() => void) | null>(null);
+  const hold = () => {
+    end.current?.();
+    store.holdPointer(true, 'slider');
+    const off = () => {
+      store.holdPointer(false, 'slider');
+      window.removeEventListener('pointerup', off, true);
+      window.removeEventListener('pointercancel', off, true);
+      window.removeEventListener('blur', off);
+      end.current = null;
+    };
+    window.addEventListener('pointerup', off, true);
+    window.addEventListener('pointercancel', off, true);
+    window.addEventListener('blur', off);
+    end.current = off;
+  };
+  useEffect(() => () => end.current?.(), []);
   return (
     <div className="slider">
       <input
@@ -208,6 +240,7 @@ export function Slider({
           setLocal(Number(e.target.value));
           setTouched(true);
         }}
+        onPointerDown={hold}
         onPointerUp={commit}
         onKeyUp={commit}
       />

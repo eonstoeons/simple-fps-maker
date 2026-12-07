@@ -85,6 +85,8 @@ export function MapCanvas() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drag = useRef<Drag | null>(null);
+  /** End the owner's gesture whose release never came (see the hold below). Set once finishDrag is made. */
+  const dropGesture = useRef<() => void>(() => store.holdPointer(false));
   const preview = useRef<{ level: Floor | null; ghost: Ghost | null }>({ level: null, ghost: null });
   const dropGhost = useRef<Ghost | null>(null);
   const raf = useRef(0);
@@ -254,22 +256,41 @@ export function MapCanvas() {
   }
 
   // Dragging a texture or an object from a list onto the map lands on the drop: the API waits meanwhile
-  // too. Letting go anywhere, or the map closing, always ends the hold, so it can never stay stuck.
+  // too. Letting go anywhere, or the map closing, always ends the hold, so it can never stay stuck. The
+  // browser does not always say the button was let go (Alt+Tab or a system dialog while it is held): the
+  // window losing focus or being hidden, a release anywhere off the map, or the mouse moving with no
+  // button held ends the owner's gesture too (what was painted stays; a room not let go is not built).
   useEffect(() => {
     const on = () => store.holdPointer(true);
     const off = () => store.holdPointer(!!drag.current);
+    const up = (e: PointerEvent) => {
+      if (drag.current && e.target !== canvasRef.current) dropGesture.current();
+      else off();
+    };
+    const away = () => dropGesture.current();
+    const hidden = () => document.hidden && dropGesture.current();
     document.addEventListener('dragstart', on);
     document.addEventListener('dragend', off);
     document.addEventListener('drop', off);
-    window.addEventListener('pointerup', off);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('blur', away);
+    document.addEventListener('visibilitychange', hidden);
     return () => {
       document.removeEventListener('dragstart', on);
       document.removeEventListener('dragend', off);
       document.removeEventListener('drop', off);
-      window.removeEventListener('pointerup', off);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('blur', away);
+      document.removeEventListener('visibilitychange', hidden);
       store.holdPointer(false);
     };
   }, []);
+
+  // The right-click menu acts on what is selected: while it is open, nothing else may change that (a script waits).
+  useEffect(() => {
+    store.holdPointer(!!menu, 'menu');
+    return () => store.holdPointer(false, 'menu');
+  }, [menu]);
 
   // ------------------------------------------------------------ touch gestures
   const touches = useRef(new Map<number, { x: number; y: number; sx: number; sy: number }>());
@@ -495,6 +516,8 @@ export function MapCanvas() {
     if (e.pointerType === 'touch' && touchMove(e)) return;
     const { mx, my, cell } = toMap(e);
     hoverStore.set(cell);
+    // The mouse moves with no button held: its release was never reported. Moving draws nothing.
+    if (drag.current && e.pointerType === 'mouse' && e.buttons === 0) dropGesture.current();
     const d = drag.current;
     if (!d) return;
     switch (d.kind) {
@@ -535,6 +558,12 @@ export function MapCanvas() {
         return;
       }
     }
+  };
+
+  dropGesture.current = () => {
+    const d = drag.current;
+    if (d && d.kind !== 'pinch' && d.kind !== 'idle') finishDrag(null);
+    store.holdPointer(!!drag.current);
   };
 
   const finishDrag = (e: React.PointerEvent<HTMLCanvasElement> | null) => {
@@ -696,6 +725,10 @@ export function MapCanvas() {
             store.holdPointer(false);
             finishDrag(null);
             store.holdPointer(!!drag.current);
+          }}
+          onLostPointerCapture={(e) => {
+            // A mouse or pen that lost the map without a release (touch gestures end on their own).
+            if (e.pointerType !== 'touch' && drag.current) dropGesture.current();
           }}
           onPointerLeave={() => !drag.current && hoverStore.set(null)}
           onDoubleClick={onDoubleClick}

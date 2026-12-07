@@ -116,7 +116,8 @@ export function installShortcuts(): () => void {
     }
     if (e.key === 'F5') {
       e.preventDefault();
-      if (s.project) store.startPlay();
+      // Shift+F5: this map only (F5 goes on through its episode and campaign).
+      if (s.project) store.startPlay(e.shiftKey && s.levelId ? { kind: 'map', id: s.levelId } : undefined);
       return;
     }
 

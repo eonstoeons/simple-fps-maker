@@ -247,6 +247,50 @@ test('4. SAV-3: the owner opens another project while an AI request for this one
   expect(errors).toEqual([]);
 });
 
+test('10. SAV-3: a request waits; the owner saves, is told another tab saved meanwhile and opens the other copy; the request then draws one more room and fails: nothing it drew stays, through undo, redo, Ctrl+S and a reload', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await home(page);
+  const id = await page.evaluate(async () => {
+    await window.sfm.newProject('Two copies', 'empty');
+    window.sfm.createRoom(20, 2, 6, 6);
+    await window.sfm.save();
+    return window.sfm.getProject()!.id;
+  });
+  await waitingRequest(page, [[2, 2, 6, 6]], [[2, 20, 6, 6]]);
+  const other = await secondTab(context, id);
+  expect(await other.evaluate(async () => (window.sfm.createRoom(40, 2, 6, 6), window.sfm.save()))).toBe(true);
+  await other.close();
+  await page.bringToFront();
+  await page.keyboard.press('Control+s');
+  await page.getByRole('button', { name: 'Open the other copy (drop mine)' }).click();
+  await page.waitForTimeout(500);
+  const cells = () => page.evaluate(() => ({ request: [window.sfm.getCell(2, 2)?.kind, window.sfm.getCell(2, 20)?.kind], mine: window.sfm.getCell(20, 2)?.kind, other: window.sfm.getCell(40, 2)?.kind }));
+  const want = { request: ['empty', 'empty'], mine: 'wall', other: 'wall' };
+  expect(await cells(), 'the other copy, as it was saved').toEqual(want);
+  expect(await finishRequest(page, false)).toBe('error: the AI got something wrong');
+  await page.waitForTimeout(300);
+  const seen = [await cells()];
+  await page.screenshot({ path: `${SHOTS}/h10-other-copy-after-failed-request.png` });
+  for (const k of ['Control+z', 'Control+y', 'Control+y']) {
+    await page.keyboard.press(k);
+    seen.push(await cells());
+  }
+  await page.keyboard.press('Control+s');
+  await page.waitForTimeout(800);
+  await page.reload();
+  await expect(page.getByTestId('editor')).toBeVisible();
+  await page.waitForTimeout(500);
+  seen.push(await cells());
+  const history = await page.evaluate(() => window.sfm.history());
+  console.log(JSON.stringify({ seen, history }));
+  for (const [i, s] of seen.entries()) expect.soft(s, ['failed', 'Ctrl+Z', 'Ctrl+Y', 'Ctrl+Y', 'reloaded'][i]).toEqual(want);
+  expect(errors).toEqual([]);
+});
+
 // ------------------------------------------------------------------ SAV-34
 
 /** A real grey PNG of this size. */
@@ -381,4 +425,205 @@ test('7. SAV-33: real BMP files too big (OS/2 1.x and 2.x, Windows bottom-up and
     expect.soft(got[name], name).not.toContain('decoded at full size');
   }
   expect(errors).toEqual([]);
+});
+
+// ------------------------------------------------------------------ SAV-32 / SAV-4
+
+/** A slow disk: the project list store stays busy until releaseDisk(). */
+async function holdDisk(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((started) => {
+        const w = window as unknown as { busy: boolean };
+        w.busy = true;
+        const r = indexedDB.open('simple-fps-maker');
+        r.onsuccess = () => {
+          const s = r.result.transaction('meta', 'readwrite').objectStore('meta');
+          const spin = () => {
+            if (w.busy) s.count().onsuccess = spin;
+          };
+          spin();
+          started();
+        };
+      }),
+  );
+}
+const releaseDisk = (page: Page) => page.evaluate(() => ((window as unknown as { busy: boolean }).busy = false));
+
+test('8. SAV-32: one tab, three Android builds in a row; each time the owner presses Ctrl+S first and the new signing key is made while that save waits on a slow disk: never asked about another tab, the room and the key both stored, not left "unsaved"', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const errors = collectErrors(page);
+  await home(page);
+  const seen: { asked: boolean; dirty: boolean; room: string; key: boolean }[] = [];
+  let lastId = '';
+  for (let r = 0; r < 3; r++) {
+    const id = await page.evaluate(async (r) => {
+      const sfm = window.sfm;
+      await sfm.newProject(`Phone game ${r}`, 'empty');
+      sfm.createRoom(4, 4, 12, 8, { roomHeight: 32 });
+      sfm.placePlayerStart(6, 7, 0);
+      sfm.placeThing(13, 7, 'exit');
+      await sfm.save();
+      sfm.createRoom(30, 2, 6, 6);
+      return sfm.getProject()!.id;
+    }, r);
+    await page.getByTestId('export-button').click();
+    await page.getByTestId('export-platform-android').click();
+    await holdDisk(page);
+    await page.keyboard.press('Control+s');
+    await page.waitForTimeout(200);
+    await page.getByTestId('export-go').click();
+    await page.waitForTimeout(1500);
+    await releaseDisk(page);
+    await expect(page.locator('.toast', { hasText: `Phone game ${r}.apk` }).first()).toBeVisible({ timeout: 60_000 });
+    await page.waitForTimeout(800);
+    if (r === 0) await page.screenshot({ path: `${SHOTS}/h8-one-tab-key-and-save.png` });
+    const asked = await page.getByText('Saved somewhere else meanwhile').isVisible();
+    const dirty = await page.evaluate(() => window.sfm.isDirty());
+    const st = await page.evaluate(
+      (id) =>
+        new Promise<{ room: string; key: boolean }>((resolve) => {
+          const o = indexedDB.open('simple-fps-maker');
+          o.onsuccess = () => {
+            const g = o.result.transaction('data').objectStore('data').get(id);
+            g.onsuccess = () => {
+              o.result.close();
+              const p = g.result.project as { settings: { export: { signingKey?: unknown } }; levels: { floors: { width: number; cells: { kind: string }[] }[] }[] };
+              const f = p.levels[0].floors[0];
+              resolve({ room: f.cells[2 * f.width + 30].kind, key: !!p.settings.export.signingKey });
+            };
+          };
+        }),
+      id,
+    );
+    seen.push({ asked, dirty, ...st });
+    lastId = id;
+    if (r === 2) break; // the last one stays open: the owner just closes the browser
+    if (asked) await page.getByRole('button', { name: 'Save mine as a copy' }).click();
+    await page.keyboard.press('Escape');
+    if (await page.getByRole('button', { name: "Don't Save" }).count()) await page.getByRole('button', { name: "Don't Save" }).click();
+  }
+  // Everything was saved; the owner waits a little and comes back later: no "recover unsaved work" question.
+  await page.waitForTimeout(5000);
+  await page.reload();
+  await page.waitForFunction(() => !!window.sfm);
+  await page.evaluate((id) => window.sfm.openProject(id), lastId);
+  await page.waitForTimeout(1500);
+  const recover = await page.getByTestId('recover-accept').isVisible();
+  if (recover) await page.screenshot({ path: `${SHOTS}/h8-recover-question-after-everything-saved.png` });
+  expect.soft(seen).toEqual([0, 1, 2].map(() => ({ asked: false, dirty: false, room: 'wall', key: true })));
+  expect.soft(recover, 'asked to recover work that was all saved').toBe(false);
+  expect(errors.filter((e) => !/Failed to load resource/.test(e))).toEqual([]);
+});
+
+// ------------------------------------------------------------------ SH-26
+
+async function fakePad(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const pad = {
+      id: 'Test Controller (STANDARD GAMEPAD)',
+      index: 0,
+      connected: true,
+      mapping: 'standard',
+      timestamp: 0,
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+    };
+    (window as unknown as { __pad: typeof pad }).__pad = pad;
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad, null, null, null] });
+  });
+}
+async function padTap(page: Page, button: number): Promise<void> {
+  const set = (on: boolean) =>
+    page.evaluate(([b, on]) => ((window as unknown as { __pad: { buttons: unknown[] } }).__pad.buttons[b as number] = { pressed: on, touched: on, value: on ? 1 : 0 }), [
+      button,
+      on,
+    ] as const);
+  await set(true);
+  await page.waitForTimeout(200);
+  await set(false);
+  await page.waitForTimeout(250);
+}
+const shellOpen = (page: Page) =>
+  page.evaluate(() => ({
+    menu: !!document.querySelector('[data-testid="play-menu"]'),
+    inventory: !!document.querySelector('[data-testid="play-inventory"]'),
+    journal: !!document.querySelector('[data-testid="journal"]'),
+    map: !!document.querySelector('.automap'),
+    paused: !!window.sfm.play.state()?.paused,
+  }));
+const nothingOpen = { menu: false, inventory: false, journal: false, map: false, paused: false };
+
+test.describe('9. SH-26 on a phone', () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+  test('9. a soldier asks a question that cannot be skipped: the player taps where the pause and map buttons were, presses I, J, M, Esc and the controller’s Start and Select, and the phone loses focus; nothing opens, the question stays; after the answer the pause button pauses again', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const errors = collectErrors(page);
+    await fakePad(page);
+    await page.addInitScript(() => localStorage.setItem('sfm.play.touch', 'on'));
+    await home(page);
+    const talk = await page.evaluate(async () => {
+      const sfm = window.sfm;
+      await sfm.newProject('Checkpoint', 'empty');
+      sfm.createRoom(4, 4, 30, 12, { roomHeight: 32 });
+      sfm.placePlayerStart(6, 9, 0);
+      sfm.placeThing(30, 9, 'exit');
+      sfm.story.addObjective('Get through the checkpoint');
+      const t = sfm.addDialogue('Checkpoint', { skippable: false });
+      const q = sfm.addLine(t, 'Papers, soldier. Do you have them?', { voiced: false });
+      sfm.addChoice(t, q, 'Yes', { set: { papers: true } });
+      sfm.addChoice(t, q, 'No', { set: { nopapers: true } });
+      return t;
+    });
+    expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+    await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+    // Where the player's thumb goes for pause and the map, while nothing is said.
+    const spots: Record<string, { x: number; y: number } | null> = {};
+    for (const id of ['touch-pause', 'play-map-btn', 'play-pause']) {
+      const b = await page.getByTestId(id).boundingBox().catch(() => null);
+      spots[id] = b && { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    }
+    expect(await page.evaluate((id) => window.sfm.play.talk(id), talk)).toBe(true);
+    await expect(page.getByTestId('dialogue-text')).toHaveAttribute('data-full', 'yes', { timeout: 8000 });
+    const tried: Record<string, unknown> = {};
+    for (const [id, at] of Object.entries(spots)) {
+      if (!at) continue;
+      await page.touchscreen.tap(at.x, at.y);
+      await page.waitForTimeout(300);
+      tried[`tap ${id}`] = await shellOpen(page);
+    }
+    for (const k of ['KeyI', 'KeyJ', 'KeyM', 'Escape', 'KeyP', 'Tab']) {
+      await page.keyboard.press(k);
+      await page.waitForTimeout(250);
+      tried[k] = await shellOpen(page);
+    }
+    await padTap(page, 9);
+    tried['Start'] = await shellOpen(page);
+    await padTap(page, 8);
+    tried['Select'] = await shellOpen(page);
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('blur'));
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.waitForTimeout(300);
+    tried['focus lost'] = await shellOpen(page);
+    await page.screenshot({ path: `${SHOTS}/h9-phone-question-after-every-route.png` });
+    for (const [k, v] of Object.entries(tried)) expect.soft(v, k).toEqual(nothingOpen);
+    await expect(page.getByTestId('dialogue-choice-0'), 'the question is still asked').toBeVisible();
+    await page.getByTestId('dialogue-choice-0').tap();
+    await expect(page.getByTestId('dialogue')).toHaveCount(0, { timeout: 5000 });
+    await expect(page.getByTestId('touch-pause')).toBeVisible();
+    await page.getByTestId('touch-pause').tap();
+    await page.waitForTimeout(300);
+    expect((await shellOpen(page)).menu, 'the pause button pauses after the answer').toBe(true);
+    await page.screenshot({ path: `${SHOTS}/h9-phone-paused-after-answer.png` });
+    expect(errors).toEqual([]);
+  });
 });

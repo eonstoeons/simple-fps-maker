@@ -31,6 +31,7 @@ import {
   type TriggerKind,
 } from '../../project/story';
 import { thingInfo } from '../../project/things';
+import { findPlayerStart } from '../../project/maps';
 import { makeId } from '../../project/ids';
 import { DocumentReader } from '../../player/DocumentReader';
 import { SequencePlayer, canSpeak, deviceVoices } from '../../player/SequencePlayer';
@@ -426,6 +427,44 @@ function floorName(floorId: string): string {
   return f && (store.level?.floors.length ?? 0) > 1 ? ` on ${f.name}` : '';
 }
 
+/** A "go to" as a drop-down value: 'episode:<id>', 'map:<id>' or '' (nothing picked). */
+export function gotoKey(a: { episode: string | null; level: string | null }): string {
+  return a.episode ? `episode:${a.episode}` : a.level ? `map:${a.level}` : '';
+}
+
+/** A drop-down value (gotoKey) as where a "go to" leads. */
+export function gotoOf(v: string): { episode: string | null; level: string | null } {
+  if (v.startsWith('episode:')) return { episode: v.slice(8), level: null };
+  if (v.startsWith('map:')) return { episode: null, level: v.slice(4) };
+  return { episode: null, level: null };
+}
+
+/** The places a "go to" can lead, for a drop-down: "Go to episode…" (its first map) and "Go to map…". */
+export function GotoOptions() {
+  const episodes = useEditor((s) => s.project?.episodes);
+  const maps = useEditor((s) => s.project?.levels);
+  return (
+    <>
+      {!!episodes?.length && (
+        <optgroup label="Go to episode…">
+          {episodes.map((e) => (
+            <option key={e.id} value={`episode:${e.id}`}>
+              Go to episode: {e.name}
+            </option>
+          ))}
+        </optgroup>
+      )}
+      <optgroup label="Go to map…">
+        {(maps ?? []).map((l) => (
+          <option key={l.id} value={`map:${l.id}`}>
+            Go to map: {l.name}
+          </option>
+        ))}
+      </optgroup>
+    </>
+  );
+}
+
 /** The fields of one action (also cutscene steps that are actions). */
 export function ActionFields({
   a,
@@ -569,6 +608,30 @@ export function ActionFields({
       );
     case 'end':
       return <span className="panel-note">The map ends as if the player reached the exit.</span>;
+    case 'goto':
+      return (
+        <span className="pick-row wrap">
+          <select
+            className="select"
+            value={gotoKey(a)}
+            data-testid={`${testPrefix}-goto`}
+            onChange={(e) => onChange({ ...a, ...gotoOf(e.target.value) }, 'Choose where to go')}
+          >
+            <option value="">Choose…</option>
+            <GotoOptions />
+          </select>
+          <span className="field-label">Story in between</span>
+          <SequencePick
+            value={a.transition}
+            none="None"
+            testId={`${testPrefix}-transition`}
+            onChange={(v) => onChange({ ...a, transition: v }, 'Choose the story in between')}
+          />
+          <span className="panel-note">
+            The map ends as at its exit. In another episode, this episode's ending plays, then the story in between, then the new episode's card and intro.
+          </span>
+        </span>
+      );
     default:
       return null;
   }
@@ -932,9 +995,14 @@ export function CutsceneDialog({ id }: { id: string }) {
             onClick={() => {
               const step = blankStep(adding);
               if (step.do === 'camera') {
-                // Start from where the player begins, so the first camera move is easy to adjust.
+                // Start where the last camera step is, else where the player begins, looking their way: the shot shows
+                // the map from the first moment (0.5, 0.5 is outside it), ready to adjust.
+                const last = cut.steps.filter((x): x is Extract<CutsceneStep, { do: 'camera' }> => x.do === 'camera').at(-1);
+                const start = store.level ? findPlayerStart(store.level) : null;
                 const floor = store.floor;
-                if (floor) step.floor = floor.id;
+                if (last) Object.assign(step, { floor: last.floor, x: last.x, y: last.y, angle: last.angle, pitch: last.pitch });
+                else if (start) Object.assign(step, { floor: start.floor.id, x: start.thing.x, y: start.thing.y, angle: start.thing.angle });
+                else if (floor) Object.assign(step, { floor: floor.id, x: floor.width / 2, y: floor.height / 2 });
               }
               edit('Add step', (c) => ({ ...c, steps: [...c.steps, step] }));
             }}

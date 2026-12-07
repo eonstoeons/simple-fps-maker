@@ -69,7 +69,17 @@ export function allCommands(): Command[] {
     fn();
   };
   const out: Command[] = [
-    { name: 'Play-test the map', group: 'Play', tags: ['play', 'test', 'run', 'try'], run: then(() => store.startPlay()) },
+    { name: 'Play-test the map', group: 'Play', tags: ['play', 'test', 'run', 'try'], keys: 'F5', run: then(() => store.startPlay()) },
+    {
+      name: 'Play this map only',
+      group: 'Play',
+      tags: ['play', 'test', 'one map', 'alone', 'episode'],
+      keys: 'Shift+F5',
+      run: then(() => {
+        const id = store.getState().levelId;
+        if (id) store.startPlay({ kind: 'map', id });
+      }),
+    },
     { name: 'Save', group: 'Project', tags: ['store'], keys: 'Ctrl+S', run: then(() => void store.save()) },
     {
       name: 'Export the game',

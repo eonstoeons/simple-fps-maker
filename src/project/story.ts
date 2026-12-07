@@ -18,7 +18,7 @@
 import type { SoundId } from './media';
 import { flagName, normalizeDialogues, type Dialogue, type Speaker } from './dialogue';
 import { makeId } from './ids';
-import type { KeyColor } from './types';
+import { MAX_MAP_SIZE, type KeyColor } from './types';
 
 // ---------------------------------------------------------------- documents
 
@@ -313,7 +313,15 @@ export type EventAction =
   | { do: 'dialogue'; id: string }
   /** Turn a flag on or off (dialogues and events can check flags). */
   | { do: 'flag'; flag: string; on: boolean }
-  | { do: 'end' };
+  | { do: 'end' }
+  /**
+   * Leave the map for another episode (its first map, or `level` in it) or another map (null: not picked). The map ends
+   * as at its exit; then, when the episode changes, its ending, `transition` (a story sequence) and the next one's intro.
+   */
+  | { do: 'goto'; episode: string | null; level: string | null; transition: string | null };
+
+/** Where a "go to" action leads. */
+export type GotoTarget = Omit<Extract<EventAction, { do: 'goto' }>, 'do'>;
 
 export type ActionKind = EventAction['do'];
 
@@ -672,6 +680,7 @@ export const ACTIONS: readonly { id: ActionKind; name: string }[] = [
   { id: 'give', name: 'Give the player an item' },
   { id: 'flag', name: 'Turn a flag on or off' },
   { id: 'end', name: 'Finish the map' },
+  { id: 'goto', name: 'Go to another episode or map' },
 ];
 
 export const STEPS: readonly { id: StepKind; name: string }[] = [
@@ -721,6 +730,8 @@ export function blankStep(kind: StepKind): CutsceneStep {
       return { do: 'flag', flag: '', on: true };
     case 'end':
       return { do: 'end' };
+    case 'goto':
+      return { do: 'goto', episode: null, level: null, transition: null };
   }
 }
 
@@ -818,9 +829,9 @@ const STEP_KINDS = STEPS.map((s) => s.id);
 
 function normArea(raw: unknown): Area | undefined {
   if (!isObj(raw) || typeof raw.floor !== 'string') return undefined;
-  const x = Math.round(num(raw.x, 0, 255, 0));
-  const y = Math.round(num(raw.y, 0, 255, 0));
-  return { floor: raw.floor, x, y, w: Math.round(num(raw.w, 1, 256, 1)), h: Math.round(num(raw.h, 1, 256, 1)) };
+  const x = Math.round(num(raw.x, 0, MAX_MAP_SIZE - 1, 0));
+  const y = Math.round(num(raw.y, 0, MAX_MAP_SIZE - 1, 0));
+  return { floor: raw.floor, x, y, w: Math.round(num(raw.w, 1, MAX_MAP_SIZE, 1)), h: Math.round(num(raw.h, 1, MAX_MAP_SIZE, 1)) };
 }
 
 function normTrigger(raw: unknown): Trigger {
@@ -834,7 +845,7 @@ function normTrigger(raw: unknown): Trigger {
   if ((kind === 'use' || kind === 'kill' || kind === 'pickup' || kind === 'read' || kind === 'artifact') && typeof r.thing === 'string' && r.thing)
     t.thing = r.thing;
   if (kind === 'door' && isObj(r.door) && typeof r.door.floor === 'string')
-    t.door = { floor: r.door.floor, x: Math.round(num(r.door.x, 0, 255, 0)), y: Math.round(num(r.door.y, 0, 255, 0)) };
+    t.door = { floor: r.door.floor, x: Math.round(num(r.door.x, 0, MAX_MAP_SIZE - 1, 0)), y: Math.round(num(r.door.y, 0, MAX_MAP_SIZE - 1, 0)) };
   if (kind === 'time') t.seconds = num(r.seconds, 0, 3600, 5);
   if (kind === 'flag') t.flag = flagName(text(r.flag, 80));
   return t;
@@ -844,7 +855,12 @@ function normTrigger(raw: unknown): Trigger {
 export function normStep(raw: unknown, allowSteps: boolean, asset: AssetCheck): CutsceneStep | null {
   if (!isObj(raw)) return null;
   const kind = raw.do as StepKind;
-  if (!(allowSteps ? STEP_KINDS.includes(kind) || kind === 'sequence' || kind === 'document' || kind === 'end' : ACTION_KINDS.includes(kind as ActionKind)))
+  // A cutscene step can start another cutscene (the editor does not offer it, but it plays, so it is kept).
+  if (
+    !(allowSteps
+      ? STEP_KINDS.includes(kind) || kind === 'sequence' || kind === 'document' || kind === 'end' || kind === 'cutscene'
+      : ACTION_KINDS.includes(kind as ActionKind))
+  )
     return null;
   const s = text(raw.floor, 80);
   switch (kind) {
@@ -852,8 +868,8 @@ export function normStep(raw: unknown, allowSteps: boolean, asset: AssetCheck): 
       return {
         do: 'camera',
         floor: s,
-        x: num(raw.x, 0, 256, 0.5),
-        y: num(raw.y, 0, 256, 0.5),
+        x: num(raw.x, 0, MAX_MAP_SIZE, 0.5),
+        y: num(raw.y, 0, MAX_MAP_SIZE, 0.5),
         angle: num(raw.angle, -720, 720, 0),
         pitch: num(raw.pitch, -80, 80, 0),
         seconds: num(raw.seconds, 0, 60, 2),
@@ -865,7 +881,7 @@ export function normStep(raw: unknown, allowSteps: boolean, asset: AssetCheck): 
     case 'text':
       return { do: 'text', text: text(raw.text, 600), seconds: num(raw.seconds, 0.5, 60, 3) };
     case 'walk':
-      return { do: 'walk', thing: text(raw.thing, 80), x: num(raw.x, 0, 256, 0.5), y: num(raw.y, 0, 256, 0.5) };
+      return { do: 'walk', thing: text(raw.thing, 80), x: num(raw.x, 0, MAX_MAP_SIZE, 0.5), y: num(raw.y, 0, MAX_MAP_SIZE, 0.5) };
     case 'sequence':
     case 'cutscene':
     case 'document':
@@ -879,7 +895,7 @@ export function normStep(raw: unknown, allowSteps: boolean, asset: AssetCheck): 
     case 'music':
       return { do: 'music', asset: asset(raw.asset, 'sound') };
     case 'door':
-      return { do: 'door', floor: s, x: Math.round(num(raw.x, 0, 255, 0)), y: Math.round(num(raw.y, 0, 255, 0)), open: raw.open !== false };
+      return { do: 'door', floor: s, x: Math.round(num(raw.x, 0, MAX_MAP_SIZE - 1, 0)), y: Math.round(num(raw.y, 0, MAX_MAP_SIZE - 1, 0)), open: raw.open !== false };
     case 'show':
     case 'hide':
       return { do: kind, thing: text(raw.thing, 80) };
@@ -893,6 +909,10 @@ export function normStep(raw: unknown, allowSteps: boolean, asset: AssetCheck): 
       return { do: 'flag', flag: flagName(text(raw.flag, 80)), on: raw.on !== false };
     case 'end':
       return { do: 'end' };
+    case 'goto': {
+      const ref = (v: unknown) => (typeof v === 'string' && v ? v.slice(0, 80) : null);
+      return { do: 'goto', episode: ref(raw.episode), level: ref(raw.level), transition: ref(raw.transition) };
+    }
   }
   return null;
 }
@@ -976,20 +996,63 @@ export function dropMissingStoryRefs(ls: LevelStory, story: Story): void {
           : a.do === 'dialogue'
             ? talks.has(a.id)
             : true;
-  for (const e of ls.events) e.actions = e.actions.filter(keep);
-  for (const c of ls.cutscenes) c.steps = c.steps.filter(keep);
+  for (const e of ls.events) e.actions = e.actions.filter(keep).map((a) => keptTransition(a, seqs));
+  for (const c of ls.cutscenes) c.steps = c.steps.filter(keep).map((a) => keptTransition(a, seqs));
 }
 
-/** References in dialogue lines (sequences, documents, other dialogues) that point at nothing: cleared. Cutscenes cannot be started from a line. */
-export function dropMissingDialogueRefs(story: Story): void {
+/** A "go to" whose story sequence in between was deleted: it goes on without one. */
+function keptTransition<T extends CutsceneStep>(a: T, seqs: ReadonlySet<string>): T {
+  return a.do === 'goto' && a.transition && !seqs.has(a.transition) ? { ...a, transition: null } : a;
+}
+
+/**
+ * References in dialogue lines and choices (sequences, documents, other dialogues, cutscenes) that point at nothing:
+ * cleared. A line's cutscene is one of a map's (`cutscenes`: every map's cutscene ids; without it, they are kept).
+ */
+export function dropMissingDialogueRefs(story: Story, cutscenes?: ReadonlySet<string>): void {
   const seqs = new Set(story.sequences.map((s) => s.id));
   const docs = new Set(story.documents.map((d) => d.id));
   const talks = new Set(story.dialogues.map((d) => d.id));
+  const keep = (a: EventAction) =>
+    a.do === 'sequence'
+      ? seqs.has(a.id)
+      : a.do === 'document'
+        ? docs.has(a.id)
+        : a.do === 'dialogue'
+          ? talks.has(a.id)
+          : a.do === 'cutscene'
+            ? !cutscenes || cutscenes.has(a.id)
+            : true;
   for (const d of story.dialogues)
-    for (const l of d.lines)
-      l.actions = l.actions.filter((a) =>
-        a.do === 'sequence' ? seqs.has(a.id) : a.do === 'document' ? docs.has(a.id) : a.do === 'dialogue' ? talks.has(a.id) : a.do !== 'cutscene',
-      );
+    for (const l of d.lines) {
+      l.actions = l.actions.filter(keep).map((a) => keptTransition(a, seqs));
+      for (const c of l.choices) if (c.actions) c.actions = c.actions.filter(keep).map((a) => keptTransition(a, seqs));
+    }
+}
+
+/** Every action of a project's story: its maps' events and cutscene steps, and its dialogue lines and choices. */
+export function* storyActions(levels: readonly { story: LevelStory }[], story: Story): Generator<CutsceneStep> {
+  for (const l of levels) {
+    for (const e of l.story.events) yield* e.actions;
+    for (const c of l.story.cutscenes) yield* c.steps;
+  }
+  for (const d of story.dialogues)
+    for (const line of d.lines) {
+      yield* line.actions;
+      for (const c of line.choices) yield* c.actions ?? [];
+    }
+}
+
+/**
+ * "Go to" actions that name an episode or a map no longer in the project: that part is cleared (the checker then
+ * says the action goes nowhere). The action itself is kept, so nothing the creator made goes without a word.
+ */
+export function dropMissingGotos(levels: readonly { story: LevelStory }[], story: Story, episodes: ReadonlySet<string>, maps: ReadonlySet<string>): void {
+  for (const a of storyActions(levels, story)) {
+    if (a.do !== 'goto') continue;
+    if (a.episode && !episodes.has(a.episode)) a.episode = null;
+    if (a.level && !maps.has(a.level)) a.level = null;
+  }
 }
 
 /** A sound id an action refers to, if it is one of the game's own: "game:pistol" → "pistol". */

@@ -143,21 +143,20 @@ function PackWeaponCard({ w, on }: { w: PackWeapon; on: boolean }) {
   );
 }
 
+/** The library weapons the tab's search and theme and the Kind and Group rows let through. */
+export const packWeaponsFound = (filter: LibraryFilter, kind: PackWeaponKind | '', group: string): PackWeapon[] =>
+  findPackWeapons({ search: filter.q, pack: filter.pack || undefined, kind: kind || undefined, group: group || undefined });
+
 /** The weapon library's cards matching the tab's search and theme and the Kind and Group rows, under group headings. */
 export function PackWeaponList({ filter, kind, group }: { filter: LibraryFilter; kind: PackWeaponKind | ''; group: string }) {
   const current = useEditor((s) => (s.tool === 'thing' ? s.brush.thing : ''));
-  const list = findPackWeapons({ search: filter.q, pack: filter.pack || undefined, kind: kind || undefined, group: group || undefined });
+  const list = packWeaponsFound(filter, kind, group);
   const groups = [...new Set(list.map((w) => w.group))];
   return (
     <section className="weapon-library" data-testid="weapon-library" aria-label="Weapon library">
       <h3 className="sub-head">
         Weapon library <span className="muted">({list.length})</span>
       </h3>
-      {!list.length && (
-        <p className="panel-note side-empty" data-testid="weapon-library-none">
-          No library weapon matches.
-        </p>
-      )}
       <div className="thing-grid" data-testid="weapon-library-grid">
         {groups.flatMap((g) => {
           const cards = list.filter((w) => w.group === g);

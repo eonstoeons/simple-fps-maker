@@ -1,0 +1,2916 @@
+{
+ "pack": "melee-scifi",
+ "weapons": {
+  "shock_staff": {
+   "name": "Electric staff",
+   "base": "axe",
+   "profile": "polearm",
+   "group": "Science-fiction melee weapons",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "staff",
+    "electric",
+    "prongs",
+    "cyan"
+   ],
+   "stats": {
+    "damage": 36,
+    "heavyDamage": 76,
+    "speed": 1.4,
+    "reach": 2.0,
+    "shotsPerSecond": 1.4,
+    "range": 2.0,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "shock_staff_idle.png",
+     "x": 259,
+     "y": 159,
+     "w": 282,
+     "h": 241,
+     "muzzle": [
+      304,
+      174
+     ]
+    },
+    "light1": {
+     "file": "shock_staff_light1.png",
+     "x": 302,
+     "y": 143,
+     "w": 338,
+     "h": 257,
+     "muzzle": [
+      319,
+      160
+     ]
+    },
+    "light2": {
+     "file": "shock_staff_light2.png",
+     "x": 210,
+     "y": 162,
+     "w": 342,
+     "h": 238,
+     "muzzle": [
+      309,
+      176
+     ]
+    },
+    "light3": {
+     "file": "shock_staff_light3.png",
+     "x": 253,
+     "y": 161,
+     "w": 274,
+     "h": 239,
+     "muzzle": [
+      305,
+      176
+     ]
+    },
+    "heavy1": {
+     "file": "shock_staff_heavy1.png",
+     "x": 337,
+     "y": 185,
+     "w": 240,
+     "h": 215,
+     "muzzle": [
+      532,
+      202
+     ]
+    },
+    "heavy2": {
+     "file": "shock_staff_heavy2.png",
+     "x": 285,
+     "y": 177,
+     "w": 225,
+     "h": 223,
+     "muzzle": [
+      381,
+      191
+     ]
+    },
+    "heavy3": {
+     "file": "shock_staff_heavy3.png",
+     "x": 215,
+     "y": 200,
+     "w": 425,
+     "h": 200,
+     "muzzle": [
+      232,
+      216
+     ]
+    },
+    "heavy4": {
+     "file": "shock_staff_heavy4.png",
+     "x": 43,
+     "y": 276,
+     "w": 597,
+     "h": 124,
+     "muzzle": [
+      72,
+      301
+     ]
+    },
+    "recover": {
+     "file": "shock_staff_recover.png",
+     "x": 263,
+     "y": 169,
+     "w": 295,
+     "h": 231,
+     "muzzle": [
+      279,
+      185
+     ]
+    },
+    "block": {
+     "file": "shock_staff_block.png",
+     "x": 0,
+     "y": 157,
+     "w": 640,
+     "h": 243,
+     "muzzle": [
+      -154,
+      170
+     ]
+    },
+    "inspect1": {
+     "file": "shock_staff_inspect1.png",
+     "x": 160,
+     "y": 0,
+     "w": 417,
+     "h": 400,
+     "muzzle": [
+      322,
+      -60
+     ]
+    },
+    "inspect2": {
+     "file": "shock_staff_inspect2.png",
+     "x": 315,
+     "y": 0,
+     "w": 263,
+     "h": 400,
+     "muzzle": [
+      430,
+      -92
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.103
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.103
+     ],
+     [
+      "recover",
+      0.103
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.189
+     ],
+     [
+      "heavy2",
+      0.077
+     ],
+     [
+      "heavy3",
+      0.06
+     ],
+     [
+      "heavy4",
+      0.12
+     ],
+     [
+      "recover",
+      0.171
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.103
+    ],
+    [
+     "light2",
+     0.06
+    ],
+    [
+     "light3",
+     0.103
+    ],
+    [
+     "recover",
+     0.103
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "shock_staff",
+   "sound": {
+    "preset": "shock-baton",
+    "pitch": 0.9
+   },
+   "notes": ""
+  },
+  "laser_blade": {
+   "name": "Laser blade",
+   "base": "axe",
+   "profile": "energy",
+   "group": "Science-fiction melee weapons",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "sword",
+    "laser",
+    "frame",
+    "red"
+   ],
+   "stats": {
+    "damage": 50,
+    "heavyDamage": 104,
+    "speed": 1.8,
+    "reach": 1.55,
+    "shotsPerSecond": 1.8,
+    "range": 1.55,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "laser_blade_idle.png",
+     "x": 358,
+     "y": 0,
+     "w": 282,
+     "h": 400,
+     "muzzle": [
+      362,
+      2
+     ]
+    },
+    "light1": {
+     "file": "laser_blade_light1.png",
+     "x": 543,
+     "y": 65,
+     "w": 97,
+     "h": 335,
+     "muzzle": [
+      768,
+      -144
+     ]
+    },
+    "light2": {
+     "file": "laser_blade_light2.png",
+     "x": 101,
+     "y": 188,
+     "w": 475,
+     "h": 212,
+     "muzzle": [
+      105,
+      191
+     ]
+    },
+    "light3": {
+     "file": "laser_blade_light3.png",
+     "x": 0,
+     "y": 321,
+     "w": 432,
+     "h": 79,
+     "muzzle": [
+      -254,
+      413
+     ]
+    },
+    "heavy1": {
+     "file": "laser_blade_heavy1.png",
+     "x": 530,
+     "y": 0,
+     "w": 110,
+     "h": 336,
+     "muzzle": [
+      885,
+      -521
+     ]
+    },
+    "heavy2": {
+     "file": "laser_blade_heavy2.png",
+     "x": 530,
+     "y": 63,
+     "w": 110,
+     "h": 194,
+     "muzzle": [
+      -10424,
+      10036
+     ]
+    },
+    "heavy3": {
+     "file": "laser_blade_heavy3.png",
+     "x": 165,
+     "y": 183,
+     "w": 473,
+     "h": 217,
+     "muzzle": [
+      168,
+      378
+     ]
+    },
+    "heavy4": {
+     "file": "laser_blade_heavy4.png",
+     "x": 210,
+     "y": 287,
+     "w": 209,
+     "h": 113,
+     "muzzle": [
+      -68,
+      611
+     ]
+    },
+    "recover": {
+     "file": "laser_blade_recover.png",
+     "x": 234,
+     "y": 159,
+     "w": 406,
+     "h": 241,
+     "muzzle": [
+      237,
+      162
+     ]
+    },
+    "block": {
+     "file": "laser_blade_block.png",
+     "x": 0,
+     "y": 166,
+     "w": 611,
+     "h": 234,
+     "muzzle": [
+      -115,
+      187
+     ]
+    },
+    "inspect1": {
+     "file": "laser_blade_inspect1.png",
+     "x": 290,
+     "y": 0,
+     "w": 227,
+     "h": 400,
+     "muzzle": [
+      246,
+      -177
+     ]
+    },
+    "inspect2": {
+     "file": "laser_blade_inspect2.png",
+     "x": 420,
+     "y": 0,
+     "w": 178,
+     "h": 400,
+     "muzzle": [
+      574,
+      -134
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.076
+     ],
+     [
+      "light2",
+      0.057
+     ],
+     [
+      "light3",
+      0.094
+     ],
+     [
+      "recover",
+      0.094
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.17
+     ],
+     [
+      "heavy2",
+      0.132
+     ],
+     [
+      "heavy3",
+      0.066
+     ],
+     [
+      "heavy4",
+      0.113
+     ],
+     [
+      "recover",
+      0.151
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.076
+    ],
+    [
+     "light2",
+     0.057
+    ],
+    [
+     "light3",
+     0.094
+    ],
+    [
+     "recover",
+     0.094
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "laser_blade",
+   "sound": {
+    "preset": "energy-blade",
+    "pitch": 1.15
+   },
+   "notes": ""
+  },
+  "vibro_blade": {
+   "name": "Vibrating blade",
+   "base": "axe",
+   "profile": "energy",
+   "group": "Science-fiction melee weapons",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "blade",
+    "vibrating",
+    "motor",
+    "green"
+   ],
+   "stats": {
+    "damage": 48,
+    "heavyDamage": 100,
+    "speed": 1.75,
+    "reach": 1.4,
+    "shotsPerSecond": 1.75,
+    "range": 1.4,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "vibro_blade_idle.png",
+     "x": 356,
+     "y": 25,
+     "w": 284,
+     "h": 375,
+     "muzzle": [
+      354,
+      38
+     ]
+    },
+    "light1": {
+     "file": "vibro_blade_light1.png",
+     "x": 543,
+     "y": 66,
+     "w": 97,
+     "h": 334,
+     "muzzle": [
+      701,
+      -75
+     ]
+    },
+    "light2": {
+     "file": "vibro_blade_light2.png",
+     "x": 118,
+     "y": 195,
+     "w": 458,
+     "h": 205,
+     "muzzle": [
+      116,
+      199
+     ]
+    },
+    "light3": {
+     "file": "vibro_blade_light3.png",
+     "x": 0,
+     "y": 321,
+     "w": 432,
+     "h": 79,
+     "muzzle": [
+      -225,
+      428
+     ]
+    },
+    "heavy1": {
+     "file": "vibro_blade_heavy1.png",
+     "x": 530,
+     "y": 0,
+     "w": 110,
+     "h": 336,
+     "muzzle": [
+      760,
+      -343
+     ]
+    },
+    "heavy2": {
+     "file": "vibro_blade_heavy2.png",
+     "x": 530,
+     "y": 33,
+     "w": 110,
+     "h": 224,
+     "muzzle": [
+      3490,
+      -2760
+     ]
+    },
+    "heavy3": {
+     "file": "vibro_blade_heavy3.png",
+     "x": 181,
+     "y": 183,
+     "w": 457,
+     "h": 217,
+     "muzzle": [
+      185,
+      388
+     ]
+    },
+    "heavy4": {
+     "file": "vibro_blade_heavy4.png",
+     "x": 204,
+     "y": 287,
+     "w": 215,
+     "h": 113,
+     "muzzle": [
+      -29,
+      626
+     ]
+    },
+    "recover": {
+     "file": "vibro_blade_recover.png",
+     "x": 246,
+     "y": 177,
+     "w": 394,
+     "h": 223,
+     "muzzle": [
+      243,
+      195
+     ]
+    },
+    "block": {
+     "file": "vibro_blade_block.png",
+     "x": 0,
+     "y": 159,
+     "w": 611,
+     "h": 241,
+     "muzzle": [
+      -17,
+      162
+     ]
+    },
+    "inspect1": {
+     "file": "vibro_blade_inspect1.png",
+     "x": 294,
+     "y": 0,
+     "w": 223,
+     "h": 400,
+     "muzzle": [
+      301,
+      -115
+     ]
+    },
+    "inspect2": {
+     "file": "vibro_blade_inspect2.png",
+     "x": 420,
+     "y": 0,
+     "w": 178,
+     "h": 400,
+     "muzzle": [
+      536,
+      -99
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.078
+     ],
+     [
+      "light2",
+      0.058
+     ],
+     [
+      "light3",
+      0.097
+     ],
+     [
+      "recover",
+      0.097
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.175
+     ],
+     [
+      "heavy2",
+      0.136
+     ],
+     [
+      "heavy3",
+      0.068
+     ],
+     [
+      "heavy4",
+      0.117
+     ],
+     [
+      "recover",
+      0.155
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.078
+    ],
+    [
+     "light2",
+     0.058
+    ],
+    [
+     "light3",
+     0.097
+    ],
+    [
+     "recover",
+     0.097
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "vibro_blade",
+   "sound": {
+    "preset": "electric-saw",
+    "pitch": 1.4
+   },
+   "notes": ""
+  },
+  "mono_blade": {
+   "name": "Monomolecular blade",
+   "base": "axe",
+   "profile": "energy",
+   "group": "Science-fiction melee weapons",
+   "packs": [
+    "scifi",
+    "cyberpunk"
+   ],
+   "tags": [
+    "sword",
+    "thin",
+    "mirror",
+    "mono edge"
+   ],
+   "stats": {
+    "damage": 52,
+    "heavyDamage": 104,
+    "speed": 2.0,
+    "reach": 1.6,
+    "shotsPerSecond": 2.0,
+    "range": 1.6,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "mono_blade_idle.png",
+     "x": 347,
+     "y": 0,
+     "w": 293,
+     "h": 400,
+     "muzzle": [
+      348,
+      -14
+     ]
+    },
+    "light1": {
+     "file": "mono_blade_light1.png",
+     "x": 536,
+     "y": 148,
+     "w": 104,
+     "h": 252,
+     "muzzle": [
+      761,
+      -161
+     ]
+    },
+    "light2": {
+     "file": "mono_blade_light2.png",
+     "x": 82,
+     "y": 185,
+     "w": 510,
+     "h": 215,
+     "muzzle": [
+      82,
+      185
+     ]
+    },
+    "light3": {
+     "file": "mono_blade_light3.png",
+     "x": 0,
+     "y": 314,
+     "w": 464,
+     "h": 86,
+     "muzzle": [
+      -324,
+      425
+     ]
+    },
+    "heavy1": {
+     "file": "mono_blade_heavy1.png",
+     "x": 518,
+     "y": 44,
+     "w": 122,
+     "h": 328,
+     "muzzle": [
+      882,
+      -563
+     ]
+    },
+    "heavy2": {
+     "file": "mono_blade_heavy2.png",
+     "x": 506,
+     "y": 64,
+     "w": 134,
+     "h": 217,
+     "muzzle": [
+      -5516,
+      5830
+     ]
+    },
+    "heavy3": {
+     "file": "mono_blade_heavy3.png",
+     "x": 154,
+     "y": 167,
+     "w": 484,
+     "h": 233,
+     "muzzle": [
+      154,
+      391
+     ]
+    },
+    "heavy4": {
+     "file": "mono_blade_heavy4.png",
+     "x": 224,
+     "y": 287,
+     "w": 195,
+     "h": 113,
+     "muzzle": [
+      -97,
+      641
+     ]
+    },
+    "recover": {
+     "file": "mono_blade_recover.png",
+     "x": 222,
+     "y": 155,
+     "w": 418,
+     "h": 245,
+     "muzzle": [
+      222,
+      156
+     ]
+    },
+    "block": {
+     "file": "mono_blade_block.png",
+     "x": 0,
+     "y": 177,
+     "w": 640,
+     "h": 223,
+     "muzzle": [
+      -157,
+      171
+     ]
+    },
+    "inspect1": {
+     "file": "mono_blade_inspect1.png",
+     "x": 308,
+     "y": 0,
+     "w": 209,
+     "h": 400,
+     "muzzle": [
+      244,
+      -205
+     ]
+    },
+    "inspect2": {
+     "file": "mono_blade_inspect2.png",
+     "x": 418,
+     "y": 0,
+     "w": 180,
+     "h": 400,
+     "muzzle": [
+      571,
+      -161
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.068
+     ],
+     [
+      "light2",
+      0.051
+     ],
+     [
+      "light3",
+      0.085
+     ],
+     [
+      "recover",
+      0.085
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.153
+     ],
+     [
+      "heavy2",
+      0.119
+     ],
+     [
+      "heavy3",
+      0.06
+     ],
+     [
+      "heavy4",
+      0.102
+     ],
+     [
+      "recover",
+      0.136
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.068
+    ],
+    [
+     "light2",
+     0.051
+    ],
+    [
+     "light3",
+     0.085
+    ],
+    [
+     "recover",
+     0.085
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "mono_blade",
+   "sound": {
+    "preset": "swing-sword",
+    "pitch": 1.3
+   },
+   "notes": ""
+  },
+  "electric_sword": {
+   "name": "Electric sword",
+   "base": "axe",
+   "profile": "energy",
+   "group": "Science-fiction melee weapons",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "sword",
+    "electric",
+    "arcs",
+    "coils"
+   ],
+   "stats": {
+    "damage": 48,
+    "heavyDamage": 98,
+    "speed": 1.7,
+    "reach": 1.5,
+    "shotsPerSecond": 1.7,
+    "range": 1.5,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "electric_sword_idle.png",
+     "x": 340,
+     "y": 5,
+     "w": 300,
+     "h": 395,
+     "muzzle": [
+      356,
+      5
+     ]
+    },
+    "light1": {
+     "file": "electric_sword_light1.png",
+     "x": 528,
+     "y": 23,
+     "w": 112,
+     "h": 377,
+     "muzzle": [
+      748,
+      -131
+     ]
+    },
+    "light2": {
+     "file": "electric_sword_light2.png",
+     "x": 95,
+     "y": 190,
+     "w": 481,
+     "h": 210,
+     "muzzle": [
+      101,
+      191
+     ]
+    },
+    "light3": {
+     "file": "electric_sword_light3.png",
+     "x": 0,
+     "y": 321,
+     "w": 432,
+     "h": 79,
+     "muzzle": [
+      -268,
+      420
+     ]
+    },
+    "heavy1": {
+     "file": "electric_sword_heavy1.png",
+     "x": 521,
+     "y": 1,
+     "w": 119,
+     "h": 335,
+     "muzzle": [
+      849,
+      -483
+     ]
+    },
+    "heavy2": {
+     "file": "electric_sword_heavy2.png",
+     "x": 530,
+     "y": 1,
+     "w": 110,
+     "h": 256,
+     "muzzle": [
+      -46355,
+      43857
+     ]
+    },
+    "heavy3": {
+     "file": "electric_sword_heavy3.png",
+     "x": 167,
+     "y": 183,
+     "w": 471,
+     "h": 217,
+     "muzzle": [
+      168,
+      384
+     ]
+    },
+    "heavy4": {
+     "file": "electric_sword_heavy4.png",
+     "x": 223,
+     "y": 287,
+     "w": 196,
+     "h": 113,
+     "muzzle": [
+      -67,
+      624
+     ]
+    },
+    "recover": {
+     "file": "electric_sword_recover.png",
+     "x": 227,
+     "y": 167,
+     "w": 413,
+     "h": 233,
+     "muzzle": [
+      234,
+      168
+     ]
+    },
+    "block": {
+     "file": "electric_sword_block.png",
+     "x": 0,
+     "y": 147,
+     "w": 611,
+     "h": 253,
+     "muzzle": [
+      -102,
+      176
+     ]
+    },
+    "inspect1": {
+     "file": "electric_sword_inspect1.png",
+     "x": 302,
+     "y": 0,
+     "w": 215,
+     "h": 400,
+     "muzzle": [
+      259,
+      -170
+     ]
+    },
+    "inspect2": {
+     "file": "electric_sword_inspect2.png",
+     "x": 406,
+     "y": 0,
+     "w": 192,
+     "h": 400,
+     "muzzle": [
+      564,
+      -134
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.08
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.1
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.18
+     ],
+     [
+      "heavy2",
+      0.14
+     ],
+     [
+      "heavy3",
+      0.07
+     ],
+     [
+      "heavy4",
+      0.12
+     ],
+     [
+      "recover",
+      0.16
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.08
+    ],
+    [
+     "light2",
+     0.06
+    ],
+    [
+     "light3",
+     0.1
+    ],
+    [
+     "recover",
+     0.1
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "electric_sword",
+   "sound": {
+    "preset": "shock-baton",
+    "pitch": 1.1
+   },
+   "notes": ""
+  },
+  "energy_axe": {
+   "name": "Energy axe",
+   "base": "axe",
+   "profile": "blunt",
+   "group": "Science-fiction melee weapons",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "axe",
+    "energy",
+    "field",
+    "blue"
+   ],
+   "stats": {
+    "damage": 50,
+    "heavyDamage": 102,
+    "speed": 1.5,
+    "reach": 1.4,
+    "shotsPerSecond": 1.5,
+    "range": 1.4,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "energy_axe_idle.png",
+     "x": 261,
+     "y": 52,
+     "w": 379,
+     "h": 348,
+     "muzzle": [
+      268,
+      99
+     ]
+    },
+    "light1": {
+     "file": "energy_axe_light1.png",
+     "x": 438,
+     "y": 0,
+     "w": 202,
+     "h": 400,
+     "muzzle": [
+      446,
+      60
+     ]
+    },
+    "light2": {
+     "file": "energy_axe_light2.png",
+     "x": 159,
+     "y": 130,
+     "w": 481,
+     "h": 270,
+     "muzzle": [
+      182,
+      293
+     ]
+    },
+    "light3": {
+     "file": "energy_axe_light3.png",
+     "x": 88,
+     "y": 266,
+     "w": 432,
+     "h": 134,
+     "muzzle": [
+      132,
+      461
+     ]
+    },
+    "heavy1": {
+     "file": "energy_axe_heavy1.png",
+     "x": 518,
+     "y": 144,
+     "w": 122,
+     "h": 256,
+     "muzzle": [
+      668,
+      -189
+     ]
+    },
+    "heavy2": {
+     "file": "energy_axe_heavy2.png",
+     "x": 468,
+     "y": 0,
+     "w": 172,
+     "h": 298,
+     "muzzle": [
+      635,
+      -726
+     ]
+    },
+    "heavy3": {
+     "file": "energy_axe_heavy3.png",
+     "x": 298,
+     "y": 135,
+     "w": 333,
+     "h": 265,
+     "muzzle": [
+      310,
+      392
+     ]
+    },
+    "heavy4": {
+     "file": "energy_axe_heavy4.png",
+     "x": 321,
+     "y": 223,
+     "w": 188,
+     "h": 177,
+     "muzzle": [
+      308,
+      721
+     ]
+    },
+    "recover": {
+     "file": "energy_axe_recover.png",
+     "x": 182,
+     "y": 166,
+     "w": 458,
+     "h": 234,
+     "muzzle": [
+      193,
+      286
+     ]
+    },
+    "block": {
+     "file": "energy_axe_block.png",
+     "x": 0,
+     "y": 8,
+     "w": 640,
+     "h": 392,
+     "muzzle": [
+      112,
+      20
+     ]
+    },
+    "inspect1": {
+     "file": "energy_axe_inspect1.png",
+     "x": 196,
+     "y": 0,
+     "w": 322,
+     "h": 400,
+     "muzzle": [
+      423,
+      -16
+     ]
+    },
+    "inspect2": {
+     "file": "energy_axe_inspect2.png",
+     "x": 318,
+     "y": 0,
+     "w": 233,
+     "h": 400,
+     "muzzle": [
+      323,
+      -45
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.113
+     ],
+     [
+      "light2",
+      0.079
+     ],
+     [
+      "light3",
+      0.113
+     ],
+     [
+      "recover",
+      0.136
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.227
+     ],
+     [
+      "heavy2",
+      0.181
+     ],
+     [
+      "heavy3",
+      0.079
+     ],
+     [
+      "heavy4",
+      0.159
+     ],
+     [
+      "recover",
+      0.204
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.113
+    ],
+    [
+     "light2",
+     0.079
+    ],
+    [
+     "light3",
+     0.113
+    ],
+    [
+     "recover",
+     0.136
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "energy_axe",
+   "sound": {
+    "preset": "energy-blade",
+    "pitch": 0.8
+   },
+   "notes": ""
+  },
+  "plasma_axe": {
+   "name": "Plasma axe",
+   "base": "axe",
+   "profile": "blunt",
+   "group": "Science-fiction melee weapons",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "axe",
+    "plasma",
+    "canister",
+    "green"
+   ],
+   "stats": {
+    "damage": 54,
+    "heavyDamage": 108,
+    "speed": 1.4,
+    "reach": 1.4,
+    "shotsPerSecond": 1.4,
+    "range": 1.4,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "plasma_axe_idle.png",
+     "x": 254,
+     "y": 47,
+     "w": 386,
+     "h": 353,
+     "muzzle": [
+      268,
+      99
+     ]
+    },
+    "light1": {
+     "file": "plasma_axe_light1.png",
+     "x": 433,
+     "y": 0,
+     "w": 207,
+     "h": 400,
+     "muzzle": [
+      446,
+      60
+     ]
+    },
+    "light2": {
+     "file": "plasma_axe_light2.png",
+     "x": 154,
+     "y": 130,
+     "w": 486,
+     "h": 270,
+     "muzzle": [
+      182,
+      293
+     ]
+    },
+    "light3": {
+     "file": "plasma_axe_light3.png",
+     "x": 88,
+     "y": 266,
+     "w": 432,
+     "h": 134,
+     "muzzle": [
+      132,
+      461
+     ]
+    },
+    "heavy1": {
+     "file": "plasma_axe_heavy1.png",
+     "x": 518,
+     "y": 112,
+     "w": 122,
+     "h": 288,
+     "muzzle": [
+      668,
+      -189
+     ]
+    },
+    "heavy2": {
+     "file": "plasma_axe_heavy2.png",
+     "x": 468,
+     "y": 0,
+     "w": 172,
+     "h": 298,
+     "muzzle": [
+      635,
+      -726
+     ]
+    },
+    "heavy3": {
+     "file": "plasma_axe_heavy3.png",
+     "x": 297,
+     "y": 135,
+     "w": 334,
+     "h": 265,
+     "muzzle": [
+      310,
+      392
+     ]
+    },
+    "heavy4": {
+     "file": "plasma_axe_heavy4.png",
+     "x": 321,
+     "y": 223,
+     "w": 188,
+     "h": 177,
+     "muzzle": [
+      308,
+      721
+     ]
+    },
+    "recover": {
+     "file": "plasma_axe_recover.png",
+     "x": 176,
+     "y": 166,
+     "w": 464,
+     "h": 234,
+     "muzzle": [
+      193,
+      286
+     ]
+    },
+    "block": {
+     "file": "plasma_axe_block.png",
+     "x": 0,
+     "y": 1,
+     "w": 640,
+     "h": 399,
+     "muzzle": [
+      112,
+      20
+     ]
+    },
+    "inspect1": {
+     "file": "plasma_axe_inspect1.png",
+     "x": 196,
+     "y": 0,
+     "w": 322,
+     "h": 400,
+     "muzzle": [
+      423,
+      -16
+     ]
+    },
+    "inspect2": {
+     "file": "plasma_axe_inspect2.png",
+     "x": 307,
+     "y": 0,
+     "w": 244,
+     "h": 400,
+     "muzzle": [
+      323,
+      -45
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.121
+     ],
+     [
+      "light2",
+      0.085
+     ],
+     [
+      "light3",
+      0.121
+     ],
+     [
+      "recover",
+      0.146
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.243
+     ],
+     [
+      "heavy2",
+      0.194
+     ],
+     [
+      "heavy3",
+      0.085
+     ],
+     [
+      "heavy4",
+      0.17
+     ],
+     [
+      "recover",
+      0.219
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.121
+    ],
+    [
+     "light2",
+     0.085
+    ],
+    [
+     "light3",
+     0.121
+    ],
+    [
+     "recover",
+     0.146
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "plasma_axe",
+   "sound": {
+    "preset": "plasma",
+    "pitch": 0.8
+   },
+   "notes": ""
+  },
+  "power_fist": {
+   "name": "Mechanical fist",
+   "base": "knife",
+   "profile": "fist",
+   "group": "Science-fiction melee weapons",
+   "packs": [
+    "scifi",
+    "military"
+   ],
+   "tags": [
+    "fist",
+    "gauntlet",
+    "piston",
+    "powered"
+   ],
+   "stats": {
+    "damage": 34,
+    "heavyDamage": 80,
+    "speed": 1.8,
+    "reach": 1.1,
+    "shotsPerSecond": 1.8,
+    "range": 1.1,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "power_fist_idle.png",
+     "x": 354,
+     "y": 211,
+     "w": 286,
+     "h": 189,
+     "muzzle": [
+      400,
+      249
+     ]
+    },
+    "light1": {
+     "file": "power_fist_light1.png",
+     "x": 400,
+     "y": 232,
+     "w": 240,
+     "h": 168,
+     "muzzle": [
+      455,
+      276
+     ]
+    },
+    "light2": {
+     "file": "power_fist_light2.png",
+     "x": 300,
+     "y": 129,
+     "w": 338,
+     "h": 271,
+     "muzzle": [
+      337,
+      180
+     ]
+    },
+    "light3": {
+     "file": "power_fist_light3.png",
+     "x": 327,
+     "y": 166,
+     "w": 309,
+     "h": 234,
+     "muzzle": [
+      372,
+      213
+     ]
+    },
+    "heavy1": {
+     "file": "power_fist_heavy1.png",
+     "x": 482,
+     "y": 177,
+     "w": 158,
+     "h": 223,
+     "muzzle": [
+      538,
+      234
+     ]
+    },
+    "heavy2": {
+     "file": "power_fist_heavy2.png",
+     "x": 413,
+     "y": 100,
+     "w": 227,
+     "h": 280,
+     "muzzle": [
+      468,
+      191
+     ]
+    },
+    "heavy3": {
+     "file": "power_fist_heavy3.png",
+     "x": 273,
+     "y": 96,
+     "w": 286,
+     "h": 304,
+     "muzzle": [
+      307,
+      146
+     ]
+    },
+    "heavy4": {
+     "file": "power_fist_heavy4.png",
+     "x": 245,
+     "y": 122,
+     "w": 262,
+     "h": 278,
+     "muzzle": [
+      285,
+      171
+     ]
+    },
+    "recover": {
+     "file": "power_fist_recover.png",
+     "x": 336,
+     "y": 199,
+     "w": 304,
+     "h": 201,
+     "muzzle": [
+      380,
+      240
+     ]
+    },
+    "inspect1": {
+     "file": "power_fist_inspect1.png",
+     "x": 315,
+     "y": 185,
+     "w": 219,
+     "h": 215,
+     "muzzle": [
+      392,
+      203
+     ]
+    },
+    "inspect2": {
+     "file": "power_fist_inspect2.png",
+     "x": 344,
+     "y": 193,
+     "w": 290,
+     "h": 207,
+     "muzzle": [
+      446,
+      212
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.062
+     ],
+     [
+      "light2",
+      0.078
+     ],
+     [
+      "light3",
+      0.109
+     ],
+     [
+      "recover",
+      0.093
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.218
+     ],
+     [
+      "heavy2",
+      0.156
+     ],
+     [
+      "heavy3",
+      0.093
+     ],
+     [
+      "heavy4",
+      0.156
+     ],
+     [
+      "recover",
+      0.187
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.062
+    ],
+    [
+     "light2",
+     0.078
+    ],
+    [
+     "light3",
+     0.109
+    ],
+    [
+     "recover",
+     0.093
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "power_fist",
+   "sound": {
+    "preset": "power-hammer",
+    "pitch": 1.2
+   },
+   "notes": ""
+  },
+  "wrist_blade": {
+   "name": "Retractable blade",
+   "base": "knife",
+   "profile": "fist",
+   "group": "Science-fiction melee weapons",
+   "packs": [
+    "scifi",
+    "cyberpunk"
+   ],
+   "tags": [
+    "blade",
+    "bracer",
+    "retractable",
+    "forearm"
+   ],
+   "stats": {
+    "damage": 30,
+    "heavyDamage": 62,
+    "speed": 2.4,
+    "reach": 1.25,
+    "shotsPerSecond": 2.4,
+    "range": 1.25,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "wrist_blade_idle.png",
+     "x": 363,
+     "y": 188,
+     "w": 277,
+     "h": 212,
+     "muzzle": [
+      431,
+      190
+     ]
+    },
+    "light1": {
+     "file": "wrist_blade_light1.png",
+     "x": 414,
+     "y": 132,
+     "w": 226,
+     "h": 268,
+     "muzzle": [
+      415,
+      134
+     ]
+    },
+    "light2": {
+     "file": "wrist_blade_light2.png",
+     "x": 300,
+     "y": 116,
+     "w": 260,
+     "h": 284,
+     "muzzle": [
+      339,
+      118
+     ]
+    },
+    "light3": {
+     "file": "wrist_blade_light3.png",
+     "x": 327,
+     "y": 117,
+     "w": 293,
+     "h": 283,
+     "muzzle": [
+      362,
+      118
+     ]
+    },
+    "heavy1": {
+     "file": "wrist_blade_heavy1.png",
+     "x": 483,
+     "y": 104,
+     "w": 157,
+     "h": 296,
+     "muzzle": [
+      502,
+      106
+     ]
+    },
+    "heavy2": {
+     "file": "wrist_blade_heavy2.png",
+     "x": 406,
+     "y": 47,
+     "w": 234,
+     "h": 333,
+     "muzzle": [
+      407,
+      50
+     ]
+    },
+    "heavy3": {
+     "file": "wrist_blade_heavy3.png",
+     "x": 276,
+     "y": 83,
+     "w": 247,
+     "h": 317,
+     "muzzle": [
+      308,
+      84
+     ]
+    },
+    "heavy4": {
+     "file": "wrist_blade_heavy4.png",
+     "x": 245,
+     "y": 89,
+     "w": 233,
+     "h": 311,
+     "muzzle": [
+      284,
+      90
+     ]
+    },
+    "recover": {
+     "file": "wrist_blade_recover.png",
+     "x": 345,
+     "y": 181,
+     "w": 276,
+     "h": 219,
+     "muzzle": [
+      405,
+      183
+     ]
+    },
+    "inspect1": {
+     "file": "wrist_blade_inspect1.png",
+     "x": 315,
+     "y": 176,
+     "w": 168,
+     "h": 224,
+     "muzzle": [
+      415,
+      177
+     ]
+    },
+    "inspect2": {
+     "file": "wrist_blade_inspect2.png",
+     "x": 344,
+     "y": 34,
+     "w": 253,
+     "h": 366,
+     "muzzle": [
+      498,
+      36
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.047
+     ],
+     [
+      "light2",
+      0.058
+     ],
+     [
+      "light3",
+      0.082
+     ],
+     [
+      "recover",
+      0.07
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.163
+     ],
+     [
+      "heavy2",
+      0.117
+     ],
+     [
+      "heavy3",
+      0.07
+     ],
+     [
+      "heavy4",
+      0.117
+     ],
+     [
+      "recover",
+      0.14
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.047
+    ],
+    [
+     "light2",
+     0.058
+    ],
+    [
+     "light3",
+     0.082
+    ],
+    [
+     "recover",
+     0.07
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "wrist_blade",
+   "sound": {
+    "preset": "swing-knife",
+    "pitch": 0.95
+   },
+   "notes": ""
+  },
+  "energy_scythe": {
+   "name": "Energy scythe",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Science-fiction melee weapons",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "scythe",
+    "energy",
+    "violet",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 66,
+    "heavyDamage": 140,
+    "speed": 0.85,
+    "reach": 2.1,
+    "shotsPerSecond": 0.85,
+    "range": 2.1,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "energy_scythe_idle.png",
+     "x": 0,
+     "y": 0,
+     "w": 530,
+     "h": 400,
+     "muzzle": [
+      -840,
+      -98
+     ]
+    },
+    "light1": {
+     "file": "energy_scythe_light1.png",
+     "x": 334,
+     "y": 0,
+     "w": 306,
+     "h": 400,
+     "muzzle": [
+      336,
+      123
+     ]
+    },
+    "light2": {
+     "file": "energy_scythe_light2.png",
+     "x": 0,
+     "y": 199,
+     "w": 501,
+     "h": 201,
+     "muzzle": [
+      -1937,
+      156
+     ]
+    },
+    "light3": {
+     "file": "energy_scythe_light3.png",
+     "x": 0,
+     "y": 239,
+     "w": 347,
+     "h": 161,
+     "muzzle": [
+      3163,
+      58
+     ]
+    },
+    "heavy1": {
+     "file": "energy_scythe_heavy1.png",
+     "x": 520,
+     "y": 0,
+     "w": 120,
+     "h": 400,
+     "muzzle": [
+      18,
+      -257
+     ]
+    },
+    "heavy2": {
+     "file": "energy_scythe_heavy2.png",
+     "x": 464,
+     "y": 65,
+     "w": 176,
+     "h": 335,
+     "muzzle": [
+      467,
+      -214
+     ]
+    },
+    "heavy3": {
+     "file": "energy_scythe_heavy3.png",
+     "x": 76,
+     "y": 108,
+     "w": 489,
+     "h": 292,
+     "muzzle": [
+      74,
+      417
+     ]
+    },
+    "heavy4": {
+     "file": "energy_scythe_heavy4.png",
+     "x": 153,
+     "y": 285,
+     "w": 297,
+     "h": 115,
+     "muzzle": [
+      106,
+      732
+     ]
+    },
+    "recover": {
+     "file": "energy_scythe_recover.png",
+     "x": 0,
+     "y": 85,
+     "w": 543,
+     "h": 315,
+     "muzzle": [
+      -36,
+      295
+     ]
+    },
+    "block": {
+     "file": "energy_scythe_block.png",
+     "x": 157,
+     "y": 0,
+     "w": 483,
+     "h": 400,
+     "muzzle": [
+      291,
+      152
+     ]
+    },
+    "inspect1": {
+     "file": "energy_scythe_inspect1.png",
+     "x": 209,
+     "y": 28,
+     "w": 343,
+     "h": 372,
+     "muzzle": [
+      549,
+      52
+     ]
+    },
+    "inspect2": {
+     "file": "energy_scythe_inspect2.png",
+     "x": 148,
+     "y": 0,
+     "w": 374,
+     "h": 400,
+     "muzzle": [
+      -320,
+      -67
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.169
+     ],
+     [
+      "light2",
+      0.085
+     ],
+     [
+      "light3",
+      0.148
+     ],
+     [
+      "recover",
+      0.191
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.318
+     ],
+     [
+      "heavy2",
+      0.254
+     ],
+     [
+      "heavy3",
+      0.085
+     ],
+     [
+      "heavy4",
+      0.191
+     ],
+     [
+      "recover",
+      0.296
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.169
+    ],
+    [
+     "light2",
+     0.085
+    ],
+    [
+     "light3",
+     0.148
+    ],
+    [
+     "recover",
+     0.191
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "energy_scythe",
+   "sound": {
+    "preset": "energy-blade",
+    "pitch": 0.7
+   },
+   "notes": ""
+  },
+  "alien_blade": {
+   "name": "Alien organic blade",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Science-fiction melee weapons",
+   "packs": [
+    "scifi",
+    "alien",
+    "horror"
+   ],
+   "tags": [
+    "blade",
+    "alien",
+    "translucent",
+    "green"
+   ],
+   "stats": {
+    "damage": 46,
+    "heavyDamage": 92,
+    "speed": 1.75,
+    "reach": 1.45,
+    "shotsPerSecond": 1.75,
+    "range": 1.45,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "alien_blade_idle.png",
+     "x": 326,
+     "y": 8,
+     "w": 314,
+     "h": 392,
+     "muzzle": [
+      326,
+      10
+     ]
+    },
+    "light1": {
+     "file": "alien_blade_light1.png",
+     "x": 530,
+     "y": 0,
+     "w": 110,
+     "h": 396,
+     "muzzle": [
+      684,
+      -102
+     ]
+    },
+    "light2": {
+     "file": "alien_blade_light2.png",
+     "x": 68,
+     "y": 185,
+     "w": 506,
+     "h": 215,
+     "muzzle": [
+      68,
+      188
+     ]
+    },
+    "light3": {
+     "file": "alien_blade_light3.png",
+     "x": 0,
+     "y": 327,
+     "w": 430,
+     "h": 73,
+     "muzzle": [
+      -372,
+      458
+     ]
+    },
+    "heavy1": {
+     "file": "alien_blade_heavy1.png",
+     "x": 521,
+     "y": 0,
+     "w": 119,
+     "h": 307,
+     "muzzle": [
+      744,
+      -394
+     ]
+    },
+    "heavy2": {
+     "file": "alien_blade_heavy2.png",
+     "x": 556,
+     "y": 0,
+     "w": 84,
+     "h": 234,
+     "muzzle": [
+      5431,
+      -5110
+     ]
+    },
+    "heavy3": {
+     "file": "alien_blade_heavy3.png",
+     "x": 171,
+     "y": 184,
+     "w": 467,
+     "h": 216,
+     "muzzle": [
+      158,
+      416
+     ]
+    },
+    "heavy4": {
+     "file": "alien_blade_heavy4.png",
+     "x": 192,
+     "y": 287,
+     "w": 227,
+     "h": 113,
+     "muzzle": [
+      -83,
+      692
+     ]
+    },
+    "recover": {
+     "file": "alien_blade_recover.png",
+     "x": 212,
+     "y": 185,
+     "w": 428,
+     "h": 215,
+     "muzzle": [
+      213,
+      186
+     ]
+    },
+    "block": {
+     "file": "alien_blade_block.png",
+     "x": 0,
+     "y": 127,
+     "w": 604,
+     "h": 273,
+     "muzzle": [
+      -83,
+      129
+     ]
+    },
+    "inspect1": {
+     "file": "alien_blade_inspect1.png",
+     "x": 287,
+     "y": 0,
+     "w": 232,
+     "h": 400,
+     "muzzle": [
+      303,
+      -162
+     ]
+    },
+    "inspect2": {
+     "file": "alien_blade_inspect2.png",
+     "x": 415,
+     "y": 0,
+     "w": 189,
+     "h": 400,
+     "muzzle": [
+      526,
+      -149
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.078
+     ],
+     [
+      "light2",
+      0.058
+     ],
+     [
+      "light3",
+      0.097
+     ],
+     [
+      "recover",
+      0.097
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.175
+     ],
+     [
+      "heavy2",
+      0.136
+     ],
+     [
+      "heavy3",
+      0.068
+     ],
+     [
+      "heavy4",
+      0.117
+     ],
+     [
+      "recover",
+      0.155
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.078
+    ],
+    [
+     "light2",
+     0.058
+    ],
+    [
+     "light3",
+     0.097
+    ],
+    [
+     "recover",
+     0.097
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "alien_blade",
+   "sound": {
+    "preset": "claw",
+    "pitch": 0.9
+   },
+   "notes": ""
+  },
+  "gravity_maul": {
+   "name": "Gravity maul",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Science-fiction melee weapons",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "hammer",
+    "gravity",
+    "floating plates",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 76,
+    "heavyDamage": 160,
+    "speed": 0.72,
+    "reach": 1.8,
+    "shotsPerSecond": 0.72,
+    "range": 1.8,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "gravity_maul_idle.png",
+     "x": 183,
+     "y": 24,
+     "w": 348,
+     "h": 376,
+     "muzzle": [
+      206,
+      107
+     ]
+    },
+    "light1": {
+     "file": "gravity_maul_light1.png",
+     "x": 502,
+     "y": 23,
+     "w": 138,
+     "h": 377,
+     "muzzle": [
+      538,
+      90
+     ]
+    },
+    "light2": {
+     "file": "gravity_maul_light2.png",
+     "x": 0,
+     "y": 147,
+     "w": 640,
+     "h": 253,
+     "muzzle": [
+      25,
+      244
+     ]
+    },
+    "light3": {
+     "file": "gravity_maul_light3.png",
+     "x": 0,
+     "y": 169,
+     "w": 572,
+     "h": 231,
+     "muzzle": [
+      -94,
+      278
+     ]
+    },
+    "heavy1": {
+     "file": "gravity_maul_heavy1.png",
+     "x": 521,
+     "y": 0,
+     "w": 119,
+     "h": 400,
+     "muzzle": [
+      481,
+      -175
+     ]
+    },
+    "heavy2": {
+     "file": "gravity_maul_heavy2.png",
+     "x": 385,
+     "y": 61,
+     "w": 255,
+     "h": 339,
+     "muzzle": [
+      839,
+      -667
+     ]
+    },
+    "heavy3": {
+     "file": "gravity_maul_heavy3.png",
+     "x": 168,
+     "y": 52,
+     "w": 396,
+     "h": 348,
+     "muzzle": [
+      200,
+      263
+     ]
+    },
+    "heavy4": {
+     "file": "gravity_maul_heavy4.png",
+     "x": 134,
+     "y": 263,
+     "w": 316,
+     "h": 137,
+     "muzzle": [
+      196,
+      400
+     ]
+    },
+    "recover": {
+     "file": "gravity_maul_recover.png",
+     "x": 222,
+     "y": 72,
+     "w": 321,
+     "h": 328,
+     "muzzle": [
+      240,
+      191
+     ]
+    },
+    "block": {
+     "file": "gravity_maul_block.png",
+     "x": 32,
+     "y": 0,
+     "w": 608,
+     "h": 400,
+     "muzzle": [
+      229,
+      69
+     ]
+    },
+    "inspect1": {
+     "file": "gravity_maul_inspect1.png",
+     "x": 189,
+     "y": 14,
+     "w": 312,
+     "h": 386,
+     "muzzle": [
+      347,
+      106
+     ]
+    },
+    "inspect2": {
+     "file": "gravity_maul_inspect2.png",
+     "x": 246,
+     "y": 0,
+     "w": 276,
+     "h": 400,
+     "muzzle": [
+      261,
+      81
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.2
+     ],
+     [
+      "light2",
+      0.1
+     ],
+     [
+      "light3",
+      0.175
+     ],
+     [
+      "recover",
+      0.225
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.375
+     ],
+     [
+      "heavy2",
+      0.3
+     ],
+     [
+      "heavy3",
+      0.1
+     ],
+     [
+      "heavy4",
+      0.225
+     ],
+     [
+      "recover",
+      0.35
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.2
+    ],
+    [
+     "light2",
+     0.1
+    ],
+    [
+     "light3",
+     0.175
+    ],
+    [
+     "recover",
+     0.225
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "gravity_maul",
+   "sound": {
+    "preset": "power-hammer",
+    "pitch": 0.8
+   },
+   "notes": ""
+  }
+ }
+}

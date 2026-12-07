@@ -5,8 +5,8 @@
  * and rooms get shapes: pillars, a raised or sunken middle, a balcony, a cut corner. Zones keep a small palette each.
  */
 import type { Rng } from '../../music/rng';
-import { createRoom, furnishRoom, placeDoor, updateCells } from '../ops';
-import { solidRadius } from '../presets';
+import { createRoom, placeDoor, updateCells } from '../ops';
+import { furnishRoom, solidRadius } from '../presets';
 import { SKY, type Cell, type CellPos, type Floor, type Rect } from '../types';
 import { EMPTY_CELL } from '../defaults';
 import type { ThemeKit } from './catalog';
@@ -23,7 +23,7 @@ export interface ZoneLook {
   ceiling: string;
   light: number;
   outdoor: { floor: string; wall: string; preset: string };
-  cave: { wall: string; floor: string; ceiling: string; preset: string };
+  cave: { wall: string; floor: string; ceiling: string; preset: string; tunnel: string };
 }
 
 export interface AreaLook {
@@ -61,6 +61,7 @@ export interface Built {
   windows: CellPos[];
   /** Rooms of each area that got a shape (for the summary and the score). */
   shapes: number;
+  lookOf: number[];
 }
 
 const N4: readonly [number, number][] = [
@@ -123,7 +124,7 @@ export function placeRects(plan: Plan, rng: Rng): void {
     // How much of the plot it takes: halls and the boss room the most, side rooms the least; the main path alternates.
     const open = a.big || a.role === 'hub' || a.role === 'boss' || a.role === 'mid';
     const tight = a.role === 'side' || a.role === 'key';
-    const share = open ? 1 : tight ? rng.range(0.15, 0.5) : a.depth % 2 === 0 ? rng.range(0.6, 1) : rng.range(0.25, 0.65);
+    const share = open ? 1 : tight ? rng.range(0.35, 0.7) : a.depth % 2 === 0 ? rng.range(0.7, 1) : rng.range(0.4, 0.8);
     const span = (lo: number, hi: number, bandLo: number, bandHi: number) => {
       // The room's walls: from lo…bandLo-2 on one side to bandHi+2…hi on the other.
       const minA = bandLo - 2;
@@ -257,11 +258,13 @@ export interface BuildInput {
   complexity: number;
   versus: boolean;
   rng: Rng;
+  /** Area → which zone look it uses (a mixed-in theme's look is one more). */
+  lookOf: number[];
 }
 
 /** Build the map's ground floor from the plan. */
 export function buildGeometry(floor: Floor, i: BuildInput): Built {
-  const { plan, looks, zoneLooks, rng } = i;
+  const { plan, looks, zoneLooks, rng, lookOf } = i;
   const W = floor.width;
   const owner = new Int16Array(W * floor.height).fill(-1);
   const lane = new Uint8Array(W * floor.height);
@@ -277,7 +280,7 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
   let g = new Cells(floor);
   for (const a of plan.areas) {
     if (a.kind !== 'yard') continue;
-    const z = zoneLooks[a.zone];
+    const z = zoneLooks[lookOf[a.id]];
     const look = looks[a.id];
     for (let y = a.rect.y; y < a.rect.y + a.rect.h; y++)
       for (let x = a.rect.x; x < a.rect.x + a.rect.w; x++) {
@@ -311,7 +314,7 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
         const x0 = plan.margin + tl.pa.c * plan.P;
         for (let x = x0; x < x0 + plan.P; x++) cells.push({ x, y });
       }
-      const wall = zoneLooks[late.zone].outdoor.wall;
+      const wall = zoneLooks[lookOf[late.id]].outdoor.wall;
       for (const p of cells) {
         g.set(p.x, p.y, { ...EMPTY_CELL, kind: 'wall', wall });
         owner[p.y * W + p.x] = -1;
@@ -407,7 +410,7 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
     const steps = Math.ceil(Math.abs(dh) / 2);
     const inner = n - 2;
     const rampAt = 1 + Math.max(0, Math.floor((inner - steps) / 2));
-    const zl = zoneLooks[Math.max(a.zone, b.zone)];
+    const zl = zoneLooks[lookOf[(b.zone > a.zone ? b : a).id]];
     const sill = dh === 0 && n >= 4 ? 1 : 0;
     const light = Math.max(8, zl.light + RULES.light.corridor + (a.main && b.main ? RULES.light.mainBoost : 0));
     // Stairs share a number per staircase (one corridor, one staircase).
@@ -417,7 +420,8 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
     for (let k = 0; k < n; k++) {
       const taken = Math.max(0, Math.min(steps, k - rampAt + 1));
       const h = k === 0 ? hA : k === n - 1 ? hB : hA + Math.sign(dh) * Math.min(Math.abs(dh), 2 * taken) + sill;
-      const ramp = k > 0 && k < n - 1 && dh !== 0;
+      // Steps only where the floor climbs; flat landings either side.
+      const ramp = dh !== 0 && k > 0 && k < n - 1 && k >= rampAt && k < rampAt + steps;
       for (let j = 0; j < w; j++) {
         const p = pos(k, j);
         const cur = cg.at(p.x, p.y);
@@ -537,7 +541,7 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
       path.push({ x, y });
     }
     const cg = new Cells(fl);
-    const zl = zoneLooks[Math.max(a.zone, b.zone)];
+    const zl = zoneLooks[lookOf[(b.zone > a.zone ? b : a).id]];
     const len = path.length;
     const cave = (ar: Area) => (ar.kind === 'cave' ? looks[ar.id] : null);
     const lookA = cave(a) ?? cave(b)!;
@@ -562,7 +566,7 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
             continue;
           }
           if (c.kind === 'floor' && c.floorHeight === h) continue;
-          cg.set(q.x, q.y, ground(lookA.wall, lookA.floor, lookA.ceiling, h, h + 10, Math.max(10, zl.light - 10)));
+          cg.set(q.x, q.y, ground(lookA.wall, zl.cave.tunnel, lookA.ceiling, h, h + 10, Math.max(10, zl.light - 10)));
           lane[q.y * W + q.x] = 1;
           cells.push(q);
         }
@@ -574,7 +578,7 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
       }
     // A gate's door: in the middle of the tunnel, where it is one cell wide with rock either side.
     if (l.kind !== 'open') {
-      const mids = cells.filter((p, k) => k > 2 && k < cells.length - 3);
+      const mids = cells.filter((_p, k) => k > 2 && k < cells.length - 3);
       const ok = mids.find((p) => {
         const side = t.horizontal ? [cg.at(p.x, p.y - 1), cg.at(p.x, p.y + 1)] : [cg.at(p.x - 1, p.y), cg.at(p.x + 1, p.y)];
         return side.every((c) => c && c.kind === 'wall');
@@ -596,7 +600,7 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
     const iw = x1 - x0 + 1;
     const ih = y1 - y0 + 1;
     const look = looks[a.id];
-    const z = zoneLooks[a.zone];
+    const z = zoneLooks[lookOf[a.id]];
     const free = (x: number, y: number) => !lane[y * W + x] && cellOf(f, x, y)?.kind === 'floor' && !cellOf(f, x, y)?.door;
     const nearOpening = (x: number, y: number) => N8.some(([dx, dy]) => openings.some((o) => o.at.x === x + dx && o.at.y === y + dy));
     if (!rng.chance(cx.shapes) && a.role !== 'hub' && a.role !== 'boss') continue;
@@ -673,9 +677,63 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
     f = writeCellsAt(f, edits);
   }
 
-  // 5. Furniture, from each room's preset, then anything solid in a lane or a doorway goes.
+  // 4b. Outdoor ground gets cover and shape: low walls, rocks or crates in clusters, and raised mounds, off the crossing
+  // ways (each plot's middle bands stay clear), never closer than a cell to each other or to a wall.
   for (const a of plan.areas) {
-    if (a.kind !== 'room' || a.role === 'boss') continue;
+    if (a.kind !== 'yard') continue;
+    for (const pl of a.plots) {
+      const bx = plan.ax[pl.c];
+      const by = plan.ay[pl.r];
+      for (let y = plan.margin + pl.r * plan.P; y < plan.margin + (pl.r + 1) * plan.P; y++)
+        for (let x = bx; x < bx + BAND; x++) lane[y * W + x] = 1;
+      for (let x = plan.margin + pl.c * plan.P; x < plan.margin + (pl.c + 1) * plan.P; x++) for (let y = by; y < by + BAND; y++) lane[y * W + x] = 1;
+    }
+  }
+  {
+    const yr = rng.fork('yard');
+    const edits = new Map<number, Cell>();
+    const clear = (x: number, y: number) => {
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const k = (y + dy) * W + x + dx;
+          const c = f.cells[k];
+          if (!c || c.kind !== 'floor' || c.door || lane[k] || edits.has(k) || owner[k] !== owner[y * W + x]) return false;
+        }
+      return !N8.some(([dx, dy]) => openings.some((o) => o.at.x === x + dx * 2 && o.at.y === y + dy * 2));
+    };
+    for (const a of plan.areas) {
+      if (a.kind !== 'yard') continue;
+      const z = zoneLooks[lookOf[a.id]];
+      const r = a.rect;
+      const n = a.plots.length * (1 + Math.min(4, i.complexity));
+      let placed = 0;
+      for (let k = 0; k < n * 4 && placed < n; k++) {
+        const w = yr.int(1, 3);
+        const h = w === 1 ? yr.int(2, 3) : yr.int(1, w === 3 ? 1 : 2);
+        const x0 = yr.int(r.x + 2, r.x + r.w - 3 - w);
+        const y0 = yr.int(r.y + 2, r.y + r.h - 3 - h);
+        const cells2: [number, number][] = [];
+        for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) cells2.push([x, y]);
+        if (!cells2.every(([x, y]) => clear(x, y))) continue;
+        const mound = i.complexity >= 2 && yr.chance(0.35) && w >= 2 && h >= 2;
+        for (const [x, y] of cells2) {
+          const c = f.cells[y * W + x];
+          edits.set(
+            y * W + x,
+            mound
+              ? { ...c, floorHeight: c.floorHeight + 2, ceilingHeight: c.ceilingHeight + 2, floor: z.alt, wall: z.kit.step }
+              : { ...EMPTY_CELL, kind: 'wall', wall: yr.chance(0.5) ? z.accent : z.outdoor.wall },
+          );
+        }
+        placed++;
+      }
+    }
+    f = writeCellsAt(f, edits);
+  }
+
+  // 5. Furniture, from each area's preset (rooms, outdoor ground, caverns), then anything solid in a lane or a doorway goes.
+  for (const a of plan.areas) {
+    if (a.role === 'boss') continue;
     f = furnishRoom(f, a.rect, looks[a.id].preset);
   }
   const blocked = (t: Floor['things'][number]) => {
@@ -692,7 +750,7 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
   // 6. Doors.
   for (const o of openings) {
     if (o.door === 'none') continue;
-    const z = zoneLooks[plan.areas[o.area].zone];
+    const z = zoneLooks[lookOf[o.area]];
     const tex = o.door === 'key' ? z.kit.doors.key : z.kit.doors.plain;
     const link = plan.links[o.link];
     f = placeDoor(f, o.at, { texture: tex, key: o.door === 'key' ? (link?.key ?? null) : null, remote: o.door === 'remote' });
@@ -705,7 +763,7 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
   for (const a of plan.areas) {
     if (a.kind === 'room' || a.role === 'start' || a.role === 'exit') continue;
     if (!wet.chance(a.kind === 'cave' ? 0.35 : plan.setting === 'wilderness' ? 0.45 : 0.15)) continue;
-    const color = wet.pick(zoneLooks[a.zone].kit.theme.water.length ? zoneLooks[a.zone].kit.theme.water : ['clear' as const]);
+    const color = wet.pick(zoneLooks[lookOf[a.id]].kit.theme.water.length ? zoneLooks[lookOf[a.id]].kit.theme.water : ['clear' as const]);
     const r = a.rect;
     const ccx = r.x + wet.int(3, Math.max(3, r.w - 4));
     const ccy = r.y + wet.int(3, Math.max(3, r.h - 4));
@@ -736,7 +794,7 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
         const n = sg.at(x + dx, y + dy);
         if (n && n.kind === 'floor') {
           const ow = owner[(y + dy) * W + x + dx];
-          wall = ow >= 0 && plan.areas[ow].kind === 'yard' ? zoneLooks[plan.areas[ow].zone].outdoor.wall : ow >= 0 ? looks[ow].wall : n.wall;
+          wall = ow >= 0 && plan.areas[ow].kind === 'yard' ? zoneLooks[lookOf[ow]].outdoor.wall : ow >= 0 ? looks[ow].wall : n.wall;
           break;
         }
       }
@@ -775,7 +833,7 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
     return fl;
   }
 
-  return { floor: f, looks, zoneLooks, openings, owner, lane, balconies, windows, shapes };
+  return { floor: f, looks, zoneLooks, openings, owner, lane, balconies, windows, shapes, lookOf };
 }
 
 /** Write cells by index (one copy). */

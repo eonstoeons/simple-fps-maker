@@ -151,7 +151,9 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
     ].filter(inGrid);
   while (used.size < want && frontier.length) {
     const i = rng.int(0, frontier.length - 1);
-    const p = frontier.splice(i, 1)[0];
+    const p0 = frontier.splice(i, 1)[0];
+    // Team maps grow in the left half only (the right half is its mirror), so the left half hangs together by itself.
+    const p = mirrored && p0.c >= half ? { c: cols - 1 - p0.c, r: p0.r } : p0;
     if (used.has(key(p))) continue;
     used.add(key(p));
     if (mirrored) used.add(key({ c: cols - 1 - p.c, r: p.r }));

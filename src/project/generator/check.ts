@@ -1,0 +1,94 @@
+/**
+ * The map generator's last step: check the map with the editor's own map checks (the ones the Problems panel shows),
+ * then the generator's own: every key, the exit and every start reachable in the order the game allows, supplies in
+ * range, the mode's markers there, and the map inside the frame-rate budget. A map that fails is never handed out
+ * as a good one: the generator tries the next variation.
+ */
+import { getTexture } from '../../assets/builtin';
+import { buildSpace, cellSpan } from '../space';
+import { progressReach, validateLevel, type Problem } from '../validate';
+import type { Level } from '../types';
+import type { StoryDocument } from '../story';
+import type { Placed } from './populate';
+import { RULES, type GenMode } from './rules';
+
+export interface CheckResult {
+  ok: boolean;
+  /** What makes it fail, in plain words. */
+  failures: string[];
+  /** The editor's own problems (warnings and notes that do not fail it). */
+  problems: Problem[];
+}
+
+/** Editor warnings that mean a map is broken (the rest are only advice). */
+const BREAKING = [
+  'unreachable',
+  'thing-unreachable',
+  'thing-in-wall',
+  'open-to-void',
+  'open-pit',
+  'stairs-dead-end',
+  'enemy-too-tall',
+  'door-frame',
+  'exit-blocked',
+  'exit-unreachable',
+  'locked-no-key',
+  'low-ceiling',
+  'missing-texture',
+  'hidden-never-shown',
+  'switch-no-wall',
+  'remote-no-switch',
+  'switch-bad-link',
+  'prop-off-wall',
+];
+
+const MUST_REACH = new Set(['exit', 'key_red', 'key_blue', 'key_yellow', 'start_coop', 'start_dm', 'start_red', 'start_blue', 'horde_spawn']);
+
+export function checkMap(level: Level, mode: GenMode, stats: Placed['stats'], documents: StoryDocument[] = []): CheckResult {
+  const failures: string[] = [];
+  const story = { sequences: [], documents, speakers: [], dialogues: [] };
+  const problems = validateLevel(level, (id) => !!getTexture(id), story);
+  for (const p of problems) {
+    const kind = p.id.split(':')[0];
+    if (p.severity === 'error') failures.push(`${kind}: ${p.message}`);
+    else if (BREAKING.includes(kind)) failures.push(`${kind}: ${p.message}`);
+  }
+
+  // Everything that matters reachable, opening doors only as the game allows (keys first, switches first).
+  const space = buildSpace(level);
+  const f = level.floors[0];
+  const start = f.things.find((t) => t.type === 'player_start');
+  if (start) {
+    const s = cellSpan(space, 0, Math.floor(start.x), Math.floor(start.y));
+    if (s >= 0) {
+      const { reach } = progressReach(level, space, s);
+      for (const t of f.things) {
+        if (!MUST_REACH.has(t.type) && !t.type.startsWith('weapon_')) continue;
+        const sp = cellSpan(space, 0, Math.floor(t.x), Math.floor(t.y));
+        if (sp < 0 || !reach[sp]) failures.push(`cannot reach the ${t.type.replace(/_/g, ' ')} at (${Math.floor(t.x)}, ${Math.floor(t.y)})`);
+      }
+    }
+  }
+
+  // The mode's own markers.
+  const count = (type: string) => f.things.filter((t) => t.type === type).length;
+  if ((mode === 'campaign' || mode === 'coop') && count('exit') === 0) failures.push('no exit');
+  if (mode === 'coop' && count('start_coop') < 1) failures.push('no co-op starts');
+  if (mode === 'deathmatch' && count('start_dm') < 4) failures.push(`only ${count('start_dm')} deathmatch starts`);
+  if (mode === 'team' && (count('start_red') < 2 || count('start_blue') < 2)) failures.push('team starts missing on one side');
+  if (mode === 'horde' && count('horde_spawn') < 2) failures.push(`only ${count('horde_spawn')} horde entries`);
+
+  // Supplies: enough ammunition for the enemies, but not a flood.
+  if ((mode === 'campaign' || mode === 'coop') && stats.enemyHealth > 0) {
+    const share = stats.ammoDamage / stats.enemyHealth;
+    if (share < RULES.ammoRange[0]) failures.push(`too little ammunition (${share.toFixed(2)}× the enemies' health)`);
+    if (share > RULES.ammoRange[1] * (mode === 'coop' ? RULES.coop.supplies : 1)) failures.push(`too much ammunition (${share.toFixed(2)}× the enemies' health)`);
+  }
+
+  // Frame-rate budget: things on the map.
+  const size = Object.values(RULES.sizes).find((s) => s.map >= Math.max(level.width, level.height)) ?? RULES.sizes.huge;
+  const budget = size.props + size.enemies * 2;
+  if (f.things.length > budget) failures.push(`too many things (${f.things.length}, budget ${budget})`);
+
+  return { ok: failures.length === 0, failures, problems: problems.filter((p) => p.severity !== 'error') };
+}

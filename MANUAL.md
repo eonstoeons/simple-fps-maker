@@ -27,7 +27,7 @@ All the pictures were taken from the app itself, with a small demo project calle
 17. [Importing](#17-importing)
 18. [Keyboard shortcuts](#18-keyboard-shortcuts)
 19. [Tips and troubleshooting](#19-tips-and-troubleshooting)
-20. [Multiplayer (Advanced mode)](#20-multiplayer-advanced-mode)
+20. [Multiplayer and map types](#20-multiplayer-and-map-types)
 21. [Dialogue and narration](#21-dialogue-and-narration)
 22. [Water](#22-water)
 
@@ -379,7 +379,7 @@ Open them from the right panel (with nothing selected) → **Difficulty, weapons
 ![Game settings → Flashlight](docs/manual/images/flashlight-settings.jpg)
 
 - **Phone controls:** see [Phone controls](#15-phone-controls).
-- **Multiplayer:** the **Advanced mode** switch and the rules of each mode. See [Multiplayer](#20-multiplayer-advanced-mode).
+- **MULTIPLAYER** (at the top, on every tab): on adds Co-op, Horde and Deathmatch to your game's title screen. The **Multiplayer** tab has each mode's rules. See [Multiplayer](#20-multiplayer-and-map-types).
 
 ---
 
@@ -764,17 +764,26 @@ Good to know:
 
 ---
 
-## 20. Multiplayer (Advanced mode)
+## 20. Multiplayer and map types
 
-Games can have a **Multiplayer** menu: deathmatch, team deathmatch, co-op and horde, against computer players (**bots**) or online with up to **8 players**. Online games need no server and cost nothing to host: players connect with **invite codes** they send each other in any chat or e-mail.
+Games can have co-op, horde, deathmatch and team deathmatch, against computer players (**bots**) or online with up to **8 players**. Online games need no server and cost nothing to host: players connect with **invite codes** they send each other in any chat or e-mail.
 
-### Turning it on
+### Turning it on or off
 
-Game settings → **Multiplayer** → **Advanced mode: multiplayer**. This adds:
+**MULTIPLAYER** is at the top of Game settings. New projects have it on; projects made before keep what they had. Turning it off hides Co-op, Horde and Deathmatch from your game and the editor, but deletes nothing: maps, markers and settings come back when you turn it on again. The **Multiplayer** tab in the library (the people icon on the left) is always there; with multiplayer off it has a **Turn on multiplayer** button.
 
-- a **Multiplayer** button on your game's title screen;
-- a **Multiplayer** tab in the library (the people icon on the left);
-- **Can be played in** (map properties, with nothing selected) and **Appears in** (on every placed object), to choose which modes use a map or an object.
+Game settings → **Multiplayer** lists the modes: turn off one you don't want, see how many maps are made for each, or **Make a map for it**.
+
+### What each map is for
+
+Map properties (with nothing selected) → **This map is for**: **Campaign**, **Co-op**, **Deathmatch**, **Team** and **Horde**. A map can be for several. With multiplayer off only **Campaign** shows (the others are kept).
+
+- Only **Campaign** maps go in episodes. Adding another map to an episode asks first: **Also make this a Campaign map** makes it one and adds it, in one step (Ctrl+Z undoes both).
+- Placing the first **Horde entry** on a map that is in no episode makes it a Horde map; a **Deathmatch start** makes it a Deathmatch map, a red or blue **team start** a Team map. Nothing else changes.
+- The **Maps** panel groups the maps: **Campaign** (campaigns, their episodes and maps in play order), **Horde**, **Arena** (Deathmatch and Team) and **Unsorted** (marked for nothing). A map for several types shows in each group. Each group has its own **New map**: a Horde map comes with a player start and 2 Horde entries, an Arena map with 4 Deathmatch starts, 2 red and 2 blue team starts (red on one side, blue on the other), a Campaign map with a player start.
+- **Map picture:** the game's map cards show a picture the editor takes of each map with the game's own renderer. Map properties → **Picture in the game's menus** can use one of your pictures instead; **Use the automatic picture** goes back.
+
+The toolbar's **Play from Title Screen** plays your game as players get it. **Test Multiplayer** opens the multiplayer setup with the current map, a mode it is for and 3 bots: change the mode, bots or difficulty, then **Start**. It runs the same game as an exported one.
 
 ![Game settings: Multiplayer](docs/manual/images/mp-settings.jpg)
 
@@ -795,7 +804,7 @@ The **Multiplayer** library tab has markers you place like objects: **Deathmatch
 
 ### Playing
 
-On the title screen, **Multiplayer** → your name, then:
+The title screen shows **Campaign**, **Co-op**, **Horde**, **Multiplayer** (Deathmatch and Team) and **Join a Game**, each only when the game has maps for it. Each menu offers only its modes; maps are chosen from cards with their pictures. Players choose their name and colour once; the game keeps them on that computer. Horde also has **Play alone**. Pick a menu and your name, then:
 
 - **Play with bots:** pick the mode, the map and how many bots (Easy, Normal or Hard). Bots find weapons, health and armour, open doors, and fight (or, in co-op and horde, help).
 - **Host an online game:** pick the mode and map, then **Invite a player**. Send the invite code to the player; they paste it and send back a **reply code**; paste it and press **Connect**. Do this once for each player. You can add bots too. **Start** when everyone is in.

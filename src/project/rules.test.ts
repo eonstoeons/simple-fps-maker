@@ -45,12 +45,12 @@ describe('game rules', () => {
       harpoons: 0,
     });
     // Everything missing comes back as the default, except aiming: a game saved before aiming existed keeps playing without it (BAR.md 4).
-    // The same for co-op's down-not-out revive and enemy scaling (spec §7.3, §7.5): a game saved before them plays as it did.
+    // The same for co-op's and horde's down-not-out revive and enemy scaling (spec §7.3, §7.5): a game saved before them plays as it did.
     const d = defaultRules();
     expect(normalizeRules({})).toEqual({
       ...d,
       aim: { ...d.aim, mode: 'off' },
-      multiplayer: { ...d.multiplayer, coop: { ...d.multiplayer.coop, revive: false, scaleEnemies: false } },
+      multiplayer: { ...d.multiplayer, coop: { ...d.multiplayer.coop, revive: false, scaleEnemies: false }, horde: { ...d.multiplayer.horde, revive: false } },
     });
     // Damaged co-op numbers and switches are repaired (numbers to the default or the nearest allowed value; switches off).
     const co = normalizeRules({

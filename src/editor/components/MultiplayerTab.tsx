@@ -173,7 +173,7 @@ export function MultiplayerTab({ settings }: { settings: GameSettings }) {
             <Toggle
               checked={mp.coop.revive}
               testId="gs-mp-coop-revive"
-              label="Down, not out: a player who falls can be revived by a team mate (15 s), else comes back at the last checkpoint"
+              label="Down, not out: a player or bot who falls can be revived by a team mate (15 s; bots revive too), else comes back at the last checkpoint"
               onChange={(v) => update('Change revive', (m) => ({ ...m, coop: { ...m.coop, revive: v } }))}
             />
             <Toggle
@@ -229,6 +229,15 @@ export function MultiplayerTab({ settings }: { settings: GameSettings }) {
               (m, v) => ({ ...m, horde: { ...m.horde, bossEvery: v } }),
               ' waves',
             )}
+          </div>
+          {/* NET builder (the owner's request): down, not out in horde too. */}
+          <div className="gs-toggles">
+            <Toggle
+              checked={mp.horde.revive}
+              testId="gs-mp-horde-revive"
+              label="Players can revive each other (down for 15 s; bots revive too), else out until the wave is beaten"
+              onChange={(v) => update('Change horde revive', (m) => ({ ...m, horde: { ...m.horde, revive: v } }))}
+            />
           </div>
           <div className="gs-toggles">
             {hordeKinds.map((e) => (

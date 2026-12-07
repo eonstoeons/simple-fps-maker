@@ -138,20 +138,20 @@ export function RespawnNote({
   deadFor,
   touch,
   onBack,
-  down = false,
+  down,
 }: {
   st: MatchStatus | null;
   wait: number;
   deadFor: number;
   touch: boolean;
   onBack: () => void;
-  /** Co-op: down, not out: a team mate can revive this player (spec §7.5). */
-  down?: boolean;
+  /** Down, not out (co-op, horde): seconds a team mate can still revive this player (undefined: not down). */
+  down?: number;
 }) {
   const left = Math.max(0, Math.ceil(wait - deadFor));
   const horde = st?.mode === 'horde';
   const coop = st?.mode === 'coop';
-  if (down && left > 0)
+  if (down !== undefined && down > 0)
     return (
       <div className="play-dead match-dead match-down" data-testid="match-down">
         <h2>You are down!</h2>
@@ -159,7 +159,9 @@ export function RespawnNote({
           A team mate can revive you: they stand next to you and press {touch ? 'Use' : <kbd>E</kbd>}.
         </p>
         <p data-testid="match-down-left">
-          Not revived in {left} s: you come back at the last checkpoint (or next to the host).
+          {horde
+            ? `Not revived in ${down} s: you are out until the wave is beaten.`
+            : `Not revived in ${down} s: you come back at the last checkpoint (or next to the host).`}
         </p>
       </div>
     );

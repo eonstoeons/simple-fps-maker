@@ -7076,7 +7076,9 @@ export class Game {
     // Co-op: back at the furthest checkpoint the team reached.
     const cp = this.mode === 'coop' && this.checkpoint ? this.checkpoints.find((c) => c.id === this.checkpoint!.id) : undefined;
     if (cp) return { x: cp.x, y: cp.y, z: cp.lift ? cp.lift.pos : cp.z, floor: cp.floor, angle: cp.angle };
-    let list = this.starts.filter((s) => this.mode !== 'team' || s.team === -1 || s.team === f.team);
+    // Team deathmatch: the team's own starts (red or blue); only a team with none uses the shared ones (MODES, owner's request).
+    let list = this.mode === 'team' ? this.starts.filter((s) => s.team === f.team) : this.starts;
+    if (!list.length) list = this.starts.filter((s) => s.team === -1);
     if (!list.length) list = this.starts;
     if (!list.length) {
       const found = findPlayerStart(this.level)!;
@@ -7295,6 +7297,9 @@ export class Game {
         game.effects.push({ kind: 'tele', x: f.p.x, y: f.p.y, z: f.p.z * UNIT, age: 0 });
         return true;
       },
+      // NET: down, not out (co-op and horde): bots revive team mates too.
+      downed: () => game.downedMates(),
+      revive: (f, mate) => game.reviveMate(mate, f),
     };
   }
 
@@ -8775,9 +8780,9 @@ export class Game {
     this.updateHud();
   }
 
-  /** Co-op: a downed team mate within reach of this player (null: none), as the host's match says (spec §7.5). */
+  /** Co-op and horde: a downed team mate (a person or a bot) within reach of this player (null: none), as the match says. */
   private downedNear(): Fighter | null {
-    if (this.mode !== 'coop' || !this.match || this.dead || !this.match.settings.coop.revive) return null;
+    if (!this.match || this.dead || !this.match.reviveOn()) return null;
     const p = this.player;
     let best: Fighter | null = null;
     let bestD = REVIVE_REACH;
@@ -8794,6 +8799,12 @@ export class Game {
     return best;
   }
 
+  /** Host: team mates who are down and can still be revived (for bots, which go to revive them). */
+  private downedMates(): Fighter[] {
+    if (!this.match?.reviveOn()) return [];
+    return this.fighters.filter((f) => f.dead && !f.left && f.deadTime < DOWNED_SECONDS && this.match!.downable(f));
+  }
+
   /** Use beside a downed team mate revives them (the host decides; a guest asks it). True: Use was for that. */
   private tryRevive(): boolean {
     const mate = this.downedNear();
@@ -8803,7 +8814,7 @@ export class Game {
     return true;
   }
 
-  /** Host: `by` revives `t` where it lies, once (not themselves, not after the wait, not twice). */
+  /** Host: `by` (a person or a bot) revives `t` (a person or a bot) where it lies, once (not themselves, not after the wait, not twice). */
   private reviveMate(t: Fighter, by: Fighter): boolean {
     if (!this.match || t === by || by.dead || by.left || !t.dead || t.left || !this.match.downable(t)) return false;
     if (t.deadTime > DOWNED_SECONDS + NET_LAG) return false;
@@ -8813,6 +8824,18 @@ export class Game {
       if (tr.up) return false;
       tr.up = true;
       this.net?.event({ k: 'up', by: by.slot, hp: REVIVE_HEALTH }, t.slot);
+    } else if (t.kind === 'bot') {
+      // A bot gets up where it lies (everyone sees it in the next snapshot).
+      t.dead = false;
+      t.deadTime = 0;
+      t.respawnIn = 0;
+      t.health = REVIVE_HEALTH;
+      t.body.solid = true;
+      const b = this.bots.get(t.slot);
+      if (b) {
+        b.foe = null;
+        b.goal = null;
+      }
     } else return false;
     const text = `${by.name} revived ${t.name}.`;
     this.onAnnounce(text);

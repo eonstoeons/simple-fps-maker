@@ -268,6 +268,10 @@ describe('settings (spec §7.3, §7.5)', () => {
     expect(old.coop).toMatchObject({ revive: false, scaleEnemies: false });
     const back = normalizeMultiplayer(JSON.parse(JSON.stringify(DEFAULT_MULTIPLAYER)));
     expect(back.coop).toMatchObject({ revive: true, scaleEnemies: true, scaleHealth: 20, scaleCount: 15 });
+    // Horde's revive (the owner's request): on for new games, off in older files, kept when saved.
+    expect(DEFAULT_MULTIPLAYER.horde.revive).toBe(true);
+    expect(normalizeMultiplayer({ enabled: true, horde: { waves: 5 } }).horde.revive).toBe(false);
+    expect(back.horde.revive).toBe(true);
   });
 
   it('scaling numbers: people only, co-op and horde, as documented', () => {

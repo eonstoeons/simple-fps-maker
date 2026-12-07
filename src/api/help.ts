@@ -2254,6 +2254,14 @@ export const HELP: Record<string, HelpEntry> = {
     notes: 'Once the host pastes the reply, this player is in their lobby, or straight in the map when the host is playing.',
     fails: 'null',
   },
+  'play.hurtFighter': {
+    group: 'Play-testing (sfm.play)',
+    about: 'Hurt a bot (or this computer’s player) in a multiplayer game this computer runs: to try down, not out (co-op and horde), where a team mate can revive them.',
+    args: [arg('slot', 'integer', 'The slot (sfm.play.match().fighters).'), arg('amount', 'number', 'Damage (armour takes a third, as for players).')],
+    returns: 'boolean: false when not in a multiplayer game, nobody is in that slot, it is a player at another computer, or they are already down; sfm.lastError() says why.',
+    example: 'sfm.play.hurtFighter(1, 1000)',
+    fails: 'false',
+  },
   // --- end NET builder
   'play.setRain': {
     group: 'Play-testing (sfm.play)',

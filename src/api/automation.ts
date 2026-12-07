@@ -88,10 +88,10 @@ import { buildStairs } from '../project/stairs';
 import type { Actions, Controls, QuickSave } from '../runtime/game';
 import { gpuLimits, type Preset } from '../runtime/renderer';
 import { store } from '../editor/store';
-import { MAP_TYPES, mapTypesOf, mapsByType, type MapType, type MapTypes } from '../project/mapTypes';
+import { MAP_TYPES, mapTypesOf, mapsByType, testModeFor, type MapType, type MapTypes } from '../project/mapTypes';
 import { NOT_CAMPAIGN, withEpisodeMaps } from '../editor/episodeMaps';
 import { MATCH_MODES, type MatchMode } from '../project/multiplayer';
-import { playFromTitle, testMultiplayer } from '../editor/playModes';
+import { playFromTitle, testMultiplayer, testProblem } from '../editor/playModes';
 import { deletePreset, exportChecks, exportedProject, findPreset, gameHtmlFor, presetsOf, savePreset } from '../editor/releases';
 import { readImportSource } from '../editor/importSource';
 import type { ImportPick, ImportPreview, ImportSource } from '../project/importing';
@@ -2612,7 +2612,7 @@ const api = {
     async fromTitle(timeoutMs = 10_000): Promise<boolean> {
       needProject();
       if (store.getState().play) return fail('already_playing', 'A game is already running.', 'Stop it first with sfm.play.stop().');
-      if (!playFromTitle()) return false;
+      if (!(await playFromTitle())) return fail('cannot_play', 'The game cannot start now.', 'sfm.problems() lists what to fix.');
       const until = Date.now() + timeoutMs;
       while (Date.now() < until) {
         if (getShell()?.screen() === 'title') return true;
@@ -2633,7 +2633,9 @@ const api = {
       if (opts.bots !== undefined && (typeof opts.bots !== 'number' || !Number.isInteger(opts.bots) || opts.bots < 0))
         bad(`play.testMultiplayer: bots must be a whole number from 0, not ${shown(opts.bots)}.`);
       if (store.getState().play) return fail('already_playing', 'A game is already running.', 'Stop it first with sfm.play.stop().');
-      if (!testMultiplayer({ levelId: level.id, mode: opts.mode, bots: opts.bots })) return false;
+      const why = testProblem(needProject(), level.id, opts.mode ?? testModeFor(level, needProject()));
+      if (why) return fail('not_here', why, `sfm.setMapTypes('${level.id}', { ... }) marks what the map is for.`);
+      if (!(await testMultiplayer({ levelId: level.id, mode: opts.mode, bots: opts.bots }))) return fail('cannot_play', 'The game cannot start now.', 'sfm.problems() lists what to fix.');
       const until = Date.now() + timeoutMs;
       while (Date.now() < until) {
         if (getShell()?.screen() === 'multiplayer') return true;
@@ -2875,6 +2877,19 @@ const api = {
       g.damage(amount);
       g.simulate({}, 0);
       return g.state();
+    },
+    // NET builder: hurt a bot (or this player) in a multiplayer game, e.g. to try down, not out.
+    /** Hurt the bot (or this computer's player) in `slot` of a multiplayer game this computer runs (bots, or the host). */
+    hurtFighter(slot: number, amount: number): boolean {
+      const g = needGame();
+      if (!g.match) return fail('not_multiplayer', 'Only a multiplayer game has bots and other players.', 'Start one from the Multiplayer menu.');
+      const f = g.fighter(slot);
+      if (!f || f.left) return fail('no_such_player', `Nobody is in slot ${slot}.`, 'sfm.play.match().fighters lists the slots.');
+      if (f.kind === 'remote') return fail('not_here', 'A player at another computer is hurt only by the game itself.', 'Hurt bots, or this player.');
+      if (f.dead) return fail('not_here', `${f.name} is already down.`, '');
+      g.hurtFighter(f, amount, null, 'was hurt');
+      g.simulate({}, 0);
+      return true;
     },
     restart(): GameState {
       const g = needGame();

@@ -1451,7 +1451,7 @@ export function Session(props: SessionProps) {
           {match && hud.dead && !paused && !matchOver && (
             <RespawnNote
               st={matchSt}
-              down={!!matchSt?.scores.some((l) => l.slot === match.setup.localSlot && l.down !== undefined)}
+              down={matchSt?.scores.find((l) => l.slot === match.setup.localSlot)?.down}
               wait={gameRef.current?.respawnWait() ?? 0}
               deadFor={deadFor}
               touch={touch}

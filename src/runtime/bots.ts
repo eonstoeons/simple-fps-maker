@@ -92,7 +92,18 @@ export interface BotHost {
   roamSpots(): readonly { x: number; y: number; z: number }[];
   /** Put the bot somewhere near this person, out of their sight if possible (co-op catching up). */
   catchUp(f: Fighter, to: Fighter): boolean;
+  /** Co-op and horde, down not out: team mates who are down and can still be revived. */
+  downed?(): readonly Fighter[];
+  /** Revive a downed team mate beside the bot (as a person pressing Use beside them). */
+  revive?(f: Fighter, mate: Fighter): boolean;
 }
+
+/** A foe nearer than this is fought first; farther ones do not stop a bot going to revive a team mate. */
+const RESCUE_SAFE = 6;
+/** Close enough to revive (a person's reach is a little more). */
+const RESCUE_REACH = 1.3;
+/** Which team mate each bot is going to revive (so only the nearest free bot goes, not all of them). */
+const rescuing = new WeakMap<Fighter, Fighter>();
 
 type Foe = { kind: 'fighter'; f: Fighter } | { kind: 'enemy'; e: Enemy };
 
@@ -104,7 +115,7 @@ export interface BotState {
   seen: number;
   lookIn: number;
   cooldown: number;
-  goal: { x: number; y: number; z: number; why: 'item' | 'roam' | 'follow' | 'hunt'; id?: string } | null;
+  goal: { x: number; y: number; z: number; why: 'item' | 'roam' | 'follow' | 'hunt' | 'revive'; id?: string } | null;
   goalTimer: number;
   nav: Nav | null;
   navKey: number;
@@ -174,6 +185,8 @@ export function thinkBot(h: BotHost, f: Fighter, b: BotState, dt: number): void 
   const foe = b.foe ? foePos(b.foe) : null;
   const dist = foe ? Math.hypot(foe.x - p.x, foe.y - p.y) : Infinity;
   if (foe) b.seen += dt;
+  // A team mate down: the nearest free bot goes to revive them, when no foe is close.
+  const mate = rescueTarget(h, f);
 
   // Weapon: the best one it has for this distance.
   const want = PREFER.find((x) => b.owned.has(x.w) && dist >= x.min && dist <= x.max)?.w ?? PREFER.find((x) => b.owned.has(x.w))?.w ?? 'pistol';
@@ -194,7 +207,26 @@ export function thinkBot(h: BotHost, f: Fighter, b: BotState, dt: number): void 
   let mx = 0;
   let my = 0;
   b.goalTimer -= dt;
-  if (foe) {
+  if (mate && (!foe || dist > RESCUE_SAFE)) {
+    const d = Math.hypot(mate.p.x - p.x, mate.p.y - p.y);
+    if (d <= RESCUE_REACH && Math.abs(mate.p.z - p.z) < 2) {
+      h.revive?.(f, mate);
+      rescuing.delete(f);
+      b.goal = null;
+    } else {
+      if (!b.goal || b.goal.why !== 'revive' || b.goalTimer <= 0) {
+        b.goal = { x: mate.p.x, y: mate.p.y, z: mate.p.z, why: 'revive' };
+        b.goalTimer = 1;
+      }
+      const step = nextStep(h, f, b);
+      if (step) {
+        mx = step.x - p.x;
+        my = step.y - p.y;
+        if (!foe) wantYaw = Math.atan2(my, mx);
+        h.openDoorAt(step.x, step.y);
+      }
+    }
+  } else if (foe) {
     // Fight: side-step, and keep a sensible distance for the weapon.
     b.strafeTimer -= dt;
     if (b.strafeTimer <= 0) {
@@ -272,6 +304,33 @@ export function thinkBot(h: BotHost, f: Fighter, b: BotState, dt: number): void 
     else b.behind = 0;
     if (lead && b.behind > 6 && h.catchUp(f, lead)) b.behind = 0;
   }
+}
+
+/** The downed team mate this bot should go and revive: one it is the nearest free bot to (null: none). */
+function rescueTarget(h: BotHost, f: Fighter): Fighter | null {
+  if (h.mode !== 'coop' && h.mode !== 'horde') return null;
+  const down = h.downed?.() ?? [];
+  if (!down.length) {
+    rescuing.delete(f);
+    return null;
+  }
+  const near = (a: Fighter, t: Fighter) => Math.hypot(a.p.x - t.p.x, a.p.y - t.p.y);
+  const was = rescuing.get(f);
+  if (was && down.includes(was)) return was;
+  let best: Fighter | null = null;
+  for (const t of down) {
+    if (t === f) continue;
+    const d = near(f, t);
+    if (d > 40 || (best && d >= near(f, best))) continue;
+    // Another bot already on its way, or a free bot nearer: leave it to them.
+    const taken = h.fighters().some((o) => o !== f && o.kind === 'bot' && !o.dead && !o.left && rescuing.get(o) === t);
+    const nearer = h.fighters().some((o) => o !== f && o.kind === 'bot' && !o.dead && !o.left && !rescuing.has(o) && near(o, t) < d);
+    if (taken || nearer) continue;
+    best = t;
+  }
+  if (best) rescuing.set(f, best);
+  else rescuing.delete(f);
+  return best;
 }
 
 function foeKey(foe: Foe): string {

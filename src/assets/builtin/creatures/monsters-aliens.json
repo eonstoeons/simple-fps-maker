@@ -1842,6 +1842,154 @@
    },
    "boss": false,
    "notes": "A heavy alien guard in blood-red shell armour with horn plates on its head, carrying a tall shell shield with a glowing orange seam. Slow and hard to put down; fires pairs of orange bolts."
+  },
+  "alien_scout": {
+   "name": "Alien scout",
+   "group": "aliens",
+   "family": "Alien soldiers",
+   "tags": [
+    "alien",
+    "scout",
+    "fast",
+    "carbine",
+    "antennae"
+   ],
+   "packs": [
+    "scifi"
+   ],
+   "sheet": {
+    "file": "alien_scout.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.1,
+    "height": 0.84,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.26,
+    "height": 6.6,
+    "stride": 0.44,
+    "painChance": 0.5,
+    "keepAway": 4,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.1,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.12
+       },
+       {
+        "frame": "attack1",
+        "time": 0.1,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 100,
+      "cooldown": 1.6,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 45,
+    "damage": 8,
+    "speed": 3.4,
+    "aggression": 70,
+    "sight": 30
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "alien",
+    "pitch": 1.35
+   },
+   "boss": false,
+   "notes": "A small, quick alien with sandy skin, teal shell plates, two feelers on its head, a satchel and a short carbine. Runs in, fires quick pairs of bolts, and goes down easily."
   }
  }
 }

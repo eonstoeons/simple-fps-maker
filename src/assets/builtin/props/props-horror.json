@@ -24,7 +24,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "tv_broken": {
    "name": "Broken television",
@@ -49,7 +49,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "chair_broken": {
    "name": "Broken chair",
@@ -74,7 +74,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "table_overturned": {
    "name": "Overturned table",
@@ -101,7 +101,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "desk_abandoned": {
    "name": "Abandoned desk",
@@ -127,7 +127,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "armchair_rotting": {
    "name": "Rotting armchair",
@@ -151,7 +151,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "armchair_bloody": {
    "name": "Bloodstained armchair",
@@ -174,7 +174,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "mattress_dirty": {
    "name": "Dirty mattress",
@@ -199,7 +199,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "toys_abandoned": {
    "name": "Abandoned toys",
@@ -226,7 +226,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "mannequin": {
    "name": "Mannequin",
@@ -250,7 +250,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "coffin": {
    "name": "Coffin",
@@ -322,7 +322,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "grave_cross": {
    "name": "Grave cross",
@@ -347,7 +347,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "sarcophagus": {
    "name": "Stone sarcophagus",
@@ -402,7 +402,7 @@
     "radius": 2,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "ritual_altar": {
    "name": "Ritual altar",
@@ -432,7 +432,7 @@
     "radius": 2,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "corpse_covered": {
    "name": "Covered body",
@@ -458,7 +458,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "fungal_growth": {
    "name": "Fungal growth",
@@ -489,7 +489,7 @@
     "radius": 2,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "organic_growth": {
    "name": "Organic growth",
@@ -515,7 +515,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "creature_nest": {
    "name": "Creature nest",
@@ -543,7 +543,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "belongings": {
    "name": "Abandoned belongings",
@@ -569,7 +569,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "clock_broken": {
    "name": "Broken grandfather clock",
@@ -593,7 +593,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "curtain_torn": {
    "name": "Torn curtains",
@@ -617,7 +617,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "boarded_window": {
    "name": "Boarded-up window",
@@ -642,7 +642,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "scattered_papers": {
    "name": "Scattered papers",
@@ -668,7 +668,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "door_broken": {
    "name": "Broken door",
@@ -694,7 +694,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "ceiling_debris": {
    "name": "Collapsed ceiling debris",
@@ -722,7 +722,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "suitcase": {
    "name": "Old suitcase",
@@ -746,7 +746,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "luggage_pile": {
    "name": "Pile of luggage",
@@ -772,7 +772,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "quarantine_barrier": {
    "name": "Quarantine barrier",
@@ -799,7 +799,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "cracked_mirror": {
    "name": "Cracked mirror",
@@ -823,7 +823,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "meat_hooks": {
    "name": "Meat hooks and chains",
@@ -848,7 +848,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   }
  }
 }

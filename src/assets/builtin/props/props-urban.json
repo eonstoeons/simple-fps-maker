@@ -24,7 +24,7 @@
    "size": 2.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "flower_bed": {
    "name": "Flower bed",
@@ -49,7 +49,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "park_bench": {
    "name": "Park bench",
@@ -77,7 +77,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "traffic_light": {
    "name": "Traffic lights",
@@ -111,7 +111,7 @@
     "radius": 1,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "dumpster": {
    "name": "Dumpster",
@@ -165,7 +165,7 @@
    "size": 0.5,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "mailbox": {
    "name": "Post box",
@@ -190,7 +190,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "phone_booth": {
    "name": "Telephone booth",
@@ -216,7 +216,7 @@
    "size": 2.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "payphone_wall": {
    "name": "Wall payphone",
@@ -241,7 +241,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "bus_stop_sign": {
    "name": "Bus stop sign",
@@ -266,7 +266,7 @@
    "size": 2.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "bus_shelter": {
    "name": "Bus shelter",
@@ -293,7 +293,7 @@
    "size": 2.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "parking_meter": {
    "name": "Parking meter",
@@ -318,7 +318,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "newspaper_box": {
    "name": "Newspaper box",
@@ -343,7 +343,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "vending_machine": {
    "name": "Vending machine",
@@ -376,7 +376,7 @@
     "radius": 2,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "utility_pole": {
    "name": "Utility pole",
@@ -405,7 +405,7 @@
    "size": 3.0,
    "solid": true,
    "light": null,
-   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit) so the pole stands about 6.3 m tall."
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit) so the pole stands about 6.3 m tall. Shown at about 0% of real size so it fits its picture."
   },
   "cement_mixer": {
    "name": "Cement mixer",
@@ -432,7 +432,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "wheelbarrow": {
    "name": "Wheelbarrow",
@@ -457,7 +457,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "scaffolding": {
    "name": "Scaffolding",
@@ -485,7 +485,7 @@
    "size": 2.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "shopping_cart": {
    "name": "Shopping cart",
@@ -511,7 +511,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "bike_rack": {
    "name": "Bicycle rack",
@@ -538,7 +538,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "fence_chainlink": {
    "name": "Chain-link fence",
@@ -593,7 +593,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "fence_iron": {
    "name": "Wrought-iron fence",
@@ -648,7 +648,7 @@
    "size": 2.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "newspaper_stand": {
    "name": "Newspaper rack",
@@ -675,7 +675,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "atm": {
    "name": "Cash machine (ATM)",
@@ -706,7 +706,7 @@
     "radius": 1,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "manhole": {
    "name": "Manhole cover",
@@ -733,7 +733,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "drain_grate": {
    "name": "Drain grate",
@@ -760,7 +760,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "bollards": {
    "name": "Bollards",
@@ -786,7 +786,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   }
  }
 }

@@ -44,7 +44,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | WPN-13 | LOW | flying shots set to 0 damage still do 1 | critic approved | gauntlet-combat.spec.ts |
 | WPN-14 | HIGH | regression from the WPN-6 fix: plasma, arrows and bolts hit enemies upstairs through a 1-step floor (combat critic) | critic approved | gauntlet-combat.spec.ts |
 | WPN-15 | MEDIUM | switching weapons skips the wait: shotgun, switch away and back, the next shot comes after 0.37 s instead of 0.95 s (old) | critic approved | gauntlet-combat.spec.ts |
-| WPN-16 | LOW | single-round weapons fire slower than their set rate because the reload is added after the shot wait (rocket 0.5/s, crossbow 0.375/s vs 1) (old) | reopened: no regression test; tooltip/manual wrong for repeating and fantasy crossbows and bows; give the real formula | gauntlet-combat.spec.ts |
+| WPN-16 | LOW | single-round weapons fire slower than their set rate because the reload is added after the shot wait (rocket 0.5/s, crossbow 0.375/s vs 1) (old) | fixed again, awaiting a fresh critic | gauntlet-combat.spec.ts |
 
 ### WLD: movement, lifts, doors, water, map flow
 
@@ -69,7 +69,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | WLD-17 | LOW | on a lift several cells wide the inward pull shoves the player off the seam between its cells (world critic) | critic approved | gauntlet-world.spec.ts, lifts.test.ts |
 | WLD-18 | MEDIUM | a lift that cannot move (a big creature pinned at its edge against a wall) replays its start sound: 300 times in 10 s with wait 0 (story/world critic 2) | fixed, awaiting critic | gauntlet-world.spec.ts, lifts.test.ts |
 | WLD-19 | LOW | what an enemy drops on a raised lift stays in the air when the lift goes down and cannot be picked up | fixed, awaiting critic | gauntlet-world.spec.ts, lifts.test.ts |
-| WLD-20 | LOW | arrows and bolts that can be picked back up land at floor height, not on a lift under them (world builder; bow code) | open | needs a test |
+| WLD-20 | LOW | arrows and bolts that can be picked back up land at floor height, not on a lift under them (world builder; bow code) | fixed, awaiting critic | needs a test |
 
 ### SAV: saving, undo, project data
 
@@ -180,10 +180,10 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | API-5 | MEDIUM | `placeTeleporter` with pad and destination on one cell answers both ids but keeps one | critic approved | gauntlet-api.spec.ts |
 | API-6 | MEDIUM | half-given triggers are stored as NaN (events that can never fire), silently | critic approved | gauntlet-api.spec.ts |
 | API-7 | MEDIUM | out-of-range game settings and speakers are kept until a reload clamps them | critic approved | gauntlet-api.spec.ts |
-| API-8 | LOW | six play calls answer false with no reason | reopened: the six new play error codes are not documented | gauntlet-api.spec.ts |
+| API-8 | LOW | six play calls answer false with no reason | fixed again, awaiting a fresh critic | gauntlet-api.spec.ts |
 | API-9 | MEDIUM | lift, secret, hazard, light-effect and water calls replace the owner's selection | critic approved | gauntlet-api.spec.ts |
 | API-10 | LOW | repeating a setting that is already so answers false | critic approved | gauntlet-api.spec.ts |
-| API-12 | HIGH | calls made while the owner holds the mouse answer true but do nothing | reopened: newProject, openProject, importBackup, addMap, switchMap, switchFloor, addFloor still run during a held stroke; `busy` undocumented | gauntlet-api.spec.ts |
+| API-12 | HIGH | calls made while the owner holds the mouse answer true but do nothing | fixed again, awaiting a fresh critic | gauntlet-api.spec.ts |
 | API-13 | MEDIUM | misspelled object settings and event fields are accepted silently | critic approved | gauntlet-api.spec.ts |
 | API-D1 | LOW | three doc examples use textures that do not exist | critic approved | gauntlet-api.spec.ts (every HELP example) |
 | API-D2 | LOW | AI_GUIDE's page-URL check never matches (spaces are %20) | critic approved | docs |
@@ -195,15 +195,15 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | API-M2 | LOW | a null in a list throws a raw TypeError instead of a clear message | critic approved | gauntlet-api.spec.ts |
 | API-M3 | LOW | `buildLevel` silently changes widths; sky, fog and music ids are not checked | critic approved | gauntlet-api.spec.ts |
 | API-M4 | LOW | `play.simulate` with a huge time freezes the tab | critic approved | gauntlet-api.spec.ts |
-| API-14 | CRITICAL | a script's newProject (or openProject/importBackup) during the owner's held stroke loses the drawing; the stroke lands as an undo step in the new project, Ctrl+Z swaps back to the old project, then save reports a false conflict (API critic) | open | critic-api-heldout.spec.ts H1 |
-| API-15 | MEDIUM | addArt has no size limit: 2048² blocks 3–5 s, 10000² runs for minutes; sparse arrays accepted as blank art; uneven rows accepted | open | critic-api-heldout.spec.ts H6 |
-| API-16 | LOW | script-made dialogue lines, documents, sequences and buildLevel rooms are accepted then cut or changed on reopen (21 flags → 20, 81-letter names → 80, light 500 → 100, floorHeight 1e6 → 128…) | open | critic-api-heldout.spec.ts H5 |
-| API-17 | LOW | water stays in memory on cells covered by paint('wall') or setLift, dropped on reopen | open | critic-api repro-reload |
-| API-18 | LOW | 17 error codes are used but not documented (busy, not_ready, no_such_dialogue…); help('lastError') names nothing_changed, which nothing answers | open | docs |
-| API-19 | LOW | `sfm.help('constructor')` throws a raw TypeError (help.ts reads HELP[name] without an own-property check) | open | needs a test |
-| API-20 | LOW | misspelt buildLevel keys (prest, widht, dor, cuont) are accepted silently | open | critic-api-heldout.spec.ts H4 |
-| API-21 | LOW | events on a thing that doesn't exist are stored though the docs say they throw; the checker later says "deleted" | open | critic-api-heldout.spec.ts H9 |
-| API-22 | LOW | CLI: `npm run sfm -- --help` exits 1; `--out` into a missing folder crashes ENOENT; `sfm help <bad>` prints a stack trace | open | needs a test |
+| API-14 | CRITICAL | a script's newProject (or openProject/importBackup) during the owner's held stroke loses the drawing; the stroke lands as an undo step in the new project, Ctrl+Z swaps back to the old project, then save reports a false conflict (API critic) | fixed again, awaiting a fresh critic | critic-api-heldout.spec.ts H1 |
+| API-15 | MEDIUM | addArt has no size limit: 2048² blocks 3–5 s, 10000² runs for minutes; sparse arrays accepted as blank art; uneven rows accepted | fixed again, awaiting a fresh critic | critic-api-heldout.spec.ts H6 |
+| API-16 | LOW | script-made dialogue lines, documents, sequences and buildLevel rooms are accepted then cut or changed on reopen (21 flags → 20, 81-letter names → 80, light 500 → 100, floorHeight 1e6 → 128…) | fixed, awaiting critic | critic-api-heldout.spec.ts H5 |
+| API-17 | LOW | water stays in memory on cells covered by paint('wall') or setLift, dropped on reopen | fixed, awaiting critic | critic-api repro-reload |
+| API-18 | LOW | 17 error codes are used but not documented (busy, not_ready, no_such_dialogue…); help('lastError') names nothing_changed, which nothing answers | fixed, awaiting critic | docs |
+| API-19 | LOW | `sfm.help('constructor')` throws a raw TypeError (help.ts reads HELP[name] without an own-property check) | fixed, awaiting critic | needs a test |
+| API-20 | LOW | misspelt buildLevel keys (prest, widht, dor, cuont) are accepted silently | fixed, awaiting critic | critic-api-heldout.spec.ts H4 |
+| API-21 | LOW | events on a thing that doesn't exist are stored though the docs say they throw; the checker later says "deleted" | fixed, awaiting critic | critic-api-heldout.spec.ts H9 |
+| API-22 | LOW | CLI: `npm run sfm -- --help` exits 1; `--out` into a missing folder crashes ENOENT; `sfm help <bad>` prints a stack trace | fixed, awaiting critic | needs a test |
 
 (API hunter's A1, A2, A3, A4, A11 and A14 are SAV-1, SAV-5, SAV-11, SAV-3, SAV-10 and SAV-17.)
 
@@ -333,6 +333,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | GEN-11 | LOW | textures: two named "Bloodstained Tiles"; floor_desert looks like camouflage; trim_stairs_wood mostly grey; `roomPresets()` lacks group/centre; centre undocumented; size-4 middle props overlap the start | fixed, awaiting critic | presets.test.ts, help.test.ts |
 | GEN-12 | LOW | the library ladybug is left out at every load (sheet.size 0.08 < 0.1); two insects have health 1 so Weak can't be lower (strength.test) | open | strength.test.ts |
 | GEN-13 | LOW | 390×844 window, touch controls off: the keyboard help text overlaps the weapon and ammo panel | open | critic-render ctx/new-phone.png |
+| GEN-14 | HIGH | the standalone maker grew from 34.6 MB to 48.3 MB in one checkpoint (creature art 26 MB, weapon art 17 MB as PNG data URLs); over the 50 MB budget soon. WebP lossless is ~30% of PNG size for creatures, ~70% for weapons (same pixels) | open | needs a test |
 
 ### Not yet implemented (not bugs; listed so nobody counts them as bugs)
 

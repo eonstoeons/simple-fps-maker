@@ -26,7 +26,7 @@
    "size": 3.0,
    "solid": true,
    "light": null,
-   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall. Shown at about 0% of real size so it fits its picture."
   },
   "tree_maple": {
    "name": "Maple tree (autumn)",
@@ -54,7 +54,7 @@
    "size": 3.0,
    "solid": true,
    "light": null,
-   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall. Shown at about 0% of real size so it fits its picture."
   },
   "tree_beech": {
    "name": "Beech tree",
@@ -80,7 +80,7 @@
    "size": 3.0,
    "solid": true,
    "light": null,
-   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall. Shown at about 0% of real size so it fits its picture."
   },
   "tree_birch": {
    "name": "Birch tree",
@@ -107,7 +107,7 @@
    "size": 3.0,
    "solid": true,
    "light": null,
-   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall. Shown at about 0% of real size so it fits its picture."
   },
   "tree_willow": {
    "name": "Weeping willow",
@@ -132,7 +132,7 @@
    "size": 3.0,
    "solid": true,
    "light": null,
-   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall. Shown at about 0% of real size so it fits its picture."
   },
   "tree_pine": {
    "name": "Pine tree",
@@ -159,7 +159,7 @@
    "size": 3.0,
    "solid": true,
    "light": null,
-   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall. Shown at about 0% of real size so it fits its picture."
   },
   "tree_spruce": {
    "name": "Spruce tree",
@@ -186,7 +186,7 @@
    "size": 3.0,
    "solid": true,
    "light": null,
-   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall. Shown at about 0% of real size so it fits its picture."
   },
   "tree_fir": {
    "name": "Fir tree",
@@ -213,7 +213,7 @@
    "size": 3.0,
    "solid": true,
    "light": null,
-   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall. Shown at about 0% of real size so it fits its picture."
   },
   "tree_pine_snowy": {
    "name": "Snowy pine",
@@ -240,7 +240,7 @@
    "size": 3.0,
    "solid": true,
    "light": null,
-   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall. Shown at about 0% of real size so it fits its picture."
   },
   "tree_cedar": {
    "name": "Cedar tree",
@@ -266,7 +266,7 @@
    "size": 3.0,
    "solid": true,
    "light": null,
-   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall. Shown at about 0% of real size so it fits its picture."
   },
   "tree_redwood": {
    "name": "Redwood tree",
@@ -292,7 +292,7 @@
    "size": 3.0,
    "solid": true,
    "light": null,
-   "notes": "Shown about 6 m tall so it fits a 3-unit picture (43 pixels per unit); a real redwood is far taller."
+   "notes": "Shown about 6 m tall so it fits a 3-unit picture (43 pixels per unit); a real redwood is far taller. Shown at about 0% of real size so it fits its picture."
   },
   "tree_sequoia": {
    "name": "Giant sequoia",
@@ -319,7 +319,7 @@
    "size": 3.0,
    "solid": true,
    "light": null,
-   "notes": "Shown about 6 m tall with a very thick trunk, in a 3-unit picture (43 pixels per unit); a real giant sequoia is far taller."
+   "notes": "Shown about 6 m tall with a very thick trunk, in a 3-unit picture (43 pixels per unit); a real giant sequoia is far taller. Shown at about 0% of real size so it fits its picture."
   },
   "tree_palm": {
    "name": "Palm tree",
@@ -345,7 +345,7 @@
    "size": 3.0,
    "solid": true,
    "light": null,
-   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall. Shown at about 0% of real size so it fits its picture."
   },
   "tree_jungle": {
    "name": "Jungle tree",
@@ -373,7 +373,7 @@
    "size": 3.0,
    "solid": true,
    "light": null,
-   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall. Shown at about 0% of real size so it fits its picture."
   },
   "tree_baobab": {
    "name": "Baobab tree",
@@ -400,7 +400,7 @@
    "size": 3.0,
    "solid": true,
    "light": null,
-   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall. Shown at about 0% of real size so it fits its picture."
   },
   "tree_acacia": {
    "name": "Acacia tree",
@@ -427,7 +427,7 @@
    "size": 3.0,
    "solid": true,
    "light": null,
-   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall. Shown at about 0% of real size so it fits its picture."
   },
   "tree_mangrove": {
    "name": "Mangrove tree",
@@ -454,7 +454,7 @@
    "size": 3.0,
    "solid": true,
    "light": null,
-   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall. Shown at about 0% of real size so it fits its picture."
   },
   "bamboo": {
    "name": "Bamboo clump",
@@ -481,7 +481,7 @@
    "size": 2.0,
    "solid": true,
    "light": null,
-   "notes": "Standard density: a 128-pixel picture covering 2 units."
+   "notes": "Standard density: a 128-pixel picture covering 2 units. Shown at about 0% of real size so it fits its picture."
   },
   "tree_ancient": {
    "name": "Ancient tree",
@@ -509,7 +509,7 @@
    "size": 3.0,
    "solid": true,
    "light": null,
-   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall. Shown at about 0% of real size so it fits its picture."
   },
   "tree_prehistoric": {
    "name": "Prehistoric conifer",
@@ -536,7 +536,7 @@
    "size": 3.0,
    "solid": true,
    "light": null,
-   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall. Shown at about 0% of real size so it fits its picture."
   },
   "fallen_tree": {
    "name": "Fallen tree",

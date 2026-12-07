@@ -93,7 +93,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "chair_wood": {
    "name": "Wooden chair",
@@ -119,7 +119,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "stool_bar": {
    "name": "Bar stool",
@@ -141,7 +141,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "sofa": {
    "name": "Sofa",
@@ -188,7 +188,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "bed_single": {
    "name": "Single bed",
@@ -258,7 +258,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "lockers": {
    "name": "Steel lockers",
@@ -283,7 +283,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "wardrobe": {
    "name": "Wardrobe",
@@ -307,7 +307,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "dresser": {
    "name": "Chest of drawers",
@@ -330,7 +330,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "bookcase": {
    "name": "Bookcase",
@@ -355,7 +355,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "counter": {
    "name": "Shop counter",
@@ -433,7 +433,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "cabinet_steel": {
    "name": "Steel storage cabinet",
@@ -460,7 +460,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "coat_rack": {
    "name": "Coat rack",
@@ -484,7 +484,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "display_shelves": {
    "name": "Shop shelves",
@@ -510,7 +510,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "cafe_table": {
    "name": "Cafe table and chairs",
@@ -535,7 +535,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   }
  }
 }

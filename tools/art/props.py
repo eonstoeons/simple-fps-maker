@@ -8526,8 +8526,8 @@ def b_shrub_flowering(r):
     for k in range(22):
         a = rnd.uniform(0, math.tau)
         u = rnd.uniform(-0.6, 0.9)
-        rr = 0.78
-        bl(r, 0.055, math.cos(a) * rr * math.sqrt(1 - u * u), math.sin(a) * rr * math.sqrt(1 - u * u) - 0.05, 0.58 + u * 0.5, m=pm((0.98, 0.5, 0.72), 0, 0.5))
+        rr = 0.64
+        bl(r, 0.06, math.cos(a) * rr * math.sqrt(1 - u * u), math.sin(a) * rr * math.sqrt(1 - u * u) - 0.05, 0.58 + u * 0.5, m=pm((0.98, 0.5, 0.72), 0, 0.5))
 
 
 @prop('ferns', 'Ferns', 'plants', 'ferns fronds forest floor green undergrowth', 'survival fantasy prehistoric horror', turn=0, elev=16, solid=False,
@@ -9169,12 +9169,11 @@ def b_vehicle_headlight(r):
     rd(r, (0, -0.03, -0.13), (0, -0.1, -0.1), 0.014, STEEL_D())
     shell = pm((0.1, 0.1, 0.11), 0.3, 0.5)
     cy(E(r, 0, -0.08, 0, rx=90), 0.11, 0.1, m=shell, r2=0.15, seg=24)
-    cx(r, 0.125, 0.01, y=-0.185, m=glass((0.95, 0.88, 0.6), 0.9, (1.0, 0.9, 0.6), 0.45), axis='Y', seg=24)
+    cx(r, 0.125, 0.01, y=-0.185, m=pm((0.78, 0.74, 0.55), 0.1, 0.25), axis='Y', seg=24)
     tor(r, 0.14, 0.022, 0, -0.19, 0, m=pm((0.5, 0.5, 0.52), 0.6, 0.35), rot=(90, 0, 0), seg=24)
     for k in range(3):
         bc(r, 0.22, 0.004, 0.01, y=-0.198, z=-0.06 + k * 0.06, m=pm((0.55, 0.5, 0.4), 0.2, 0.5), bev=0)
-    bl(r, 0.03, 0, -0.2, 0, m=gm((1.0, 0.96, 0.85), 1.8), s=(1, 0.4, 1))
-    lamp_light(r, 0, -0.4, 0, 0.7, (1.0, 0.97, 0.9))
+    bl(r, 0.035, 0, -0.2, 0, m=gm((1.0, 0.95, 0.75), 1.6), s=(1, 0.4, 1))
 
 
 @prop('strobe_light', 'Strobe light', 'lights', 'strobe light flashing xenon alarm white wall emergency', 'scifi military urban horror', size=0.5, mount='wall', solid=False,
@@ -11760,6 +11759,11 @@ _seen(3, '''  # fixed after pass 2 and looked at again
     riverbank tree_fern chariot crystal_cluster fishing_net crystal_lamp fence_chainlink ore_vein ferns river_boat gold_coins gemstones jewelry
     cash_bundles cash_briefcase gold_bars relic_chalice ammo_cache armor_vest armor_plate photographs mission_token
 ''')
+# Pass 4: the final pictures (48 samples) of every pack, looked at again on all the review sheets.
+_LATER = {'vehicle_headlight', 'shrub_flowering'}  # fixed once more after pass 4 (see pass 5)
+for _p in PROPS:
+    if _p not in _LATER:
+        REVIEWED[_p] = 4
 EXISTING = {
     # (sub code, catalog entry): refs to assets that already exist and cover it
 }

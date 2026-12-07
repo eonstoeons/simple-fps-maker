@@ -49,7 +49,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "jersey_barrier": {
    "name": "Concrete barrier",
@@ -75,7 +75,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "roadblock": {
    "name": "Striped roadblock",
@@ -105,7 +105,7 @@
     "radius": 2,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "weapon_case": {
    "name": "Weapon case",
@@ -134,7 +134,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "supply_crates": {
    "name": "Military supply crates",
@@ -160,7 +160,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "tent_military": {
    "name": "Military tent",
@@ -212,7 +212,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "radar_dish": {
    "name": "Radar dish",
@@ -238,7 +238,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "comms_station": {
    "name": "Field radio station",
@@ -269,7 +269,7 @@
     "radius": 1,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "tactical_table": {
    "name": "Tactical map table",
@@ -296,7 +296,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "command_console": {
    "name": "Command console",
@@ -326,7 +326,7 @@
     "radius": 2,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "boom_barrier": {
    "name": "Checkpoint boom barrier",
@@ -351,7 +351,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "camo_net": {
    "name": "Camouflage net",
@@ -376,7 +376,7 @@
    "size": 2.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "security_camera": {
    "name": "Security camera",
@@ -402,7 +402,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "spotting_scope": {
    "name": "Tripod binoculars",
@@ -426,7 +426,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "target_dummy": {
    "name": "Shooting target",
@@ -452,7 +452,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "ration_boxes": {
    "name": "Ration boxes",
@@ -478,7 +478,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "map_board": {
    "name": "Map board",
@@ -504,7 +504,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "generator_portable": {
    "name": "Portable generator",
@@ -529,7 +529,7 @@
    "size": 0.5,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "antenna_mast": {
    "name": "Antenna mast",
@@ -556,7 +556,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "field_toilet": {
    "name": "Portable toilet",
@@ -583,7 +583,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   }
  }
 }

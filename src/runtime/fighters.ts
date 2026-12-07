@@ -119,6 +119,8 @@ function playerSheet(): { sheet: PlayerSheet; url: string } | null {
 const OWN = playerSheet();
 /** The sheet fighters are drawn from: the operative, or the soldier until it exists. */
 export const FIGHTER_SHEET: PlayerSheet = OWN?.sheet ?? { ...ENEMY_SHEETS.soldier, name: 'Soldier' };
+/** The picture of that sheet (an exported game keeps it when it can show fighters or people: src/export/builtins.ts). */
+export const FIGHTER_SHEET_URL: string = OWN ? OWN.url : enemySheetUrl(FIGHTER_SHEET.file);
 const FRAMES = new Set(FIGHTER_SHEET.frames);
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));

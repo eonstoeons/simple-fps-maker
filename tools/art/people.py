@@ -1246,6 +1246,7 @@ ppl_pirate ppl_pirate_captain ppl_deckhand ppl_privateer ppl_naval_officer ppl_b
 ppl_legion_enemy ppl_ronin ppl_villager ppl_villager_woman ppl_knight ppl_guard ppl_blacksmith ppl_innkeeper ppl_priest ppl_noble ppl_king ppl_queen
 ppl_prince ppl_princess ppl_scribe ppl_druid ppl_ranger ppl_paladin ppl_fantasy_traveler ppl_adventurer ppl_wandering_merchant ppl_mage ppl_cleric
 ppl_barbarian ppl_space_explorer ppl_space_scientist ppl_space_engineer ppl_cyborg ppl_synthetic_human ppl_future_security ppl_swat'''.split()})
+CHECKED.update({_p: 'pass 4' for _p in '''ppl_knight ppl_riot_officer ppl_egypt_soldier ppl_ghost ppl_riot_police ppl_shield_soldier ppl_dark_knight ppl_meso_soldier'''.split()})
 
 
 

@@ -906,6 +906,9 @@ def snake_frames(rig, P):
     F['death2'] = pose(wave(P, 2.6, amp=34, lam=0.5), twist=lambda u: 150, jaw=30, extra=snake_leg_gait(P, 0, 15), turn=75)
     F['death3'] = pose(wave(P, 2.8, amp=30, lam=0.55), twist=lambda u: 180, jaw=25, show=('pool',), extra=snake_leg_gait(P, 0, 5), turn=80)
     F['death4'] = pose(wave(P, 2.8, amp=30, lam=0.55), twist=lambda u: 180, jaw=20, show=('pool',), turn=80)
+    if P.get('shell'):  # a snail does not roll over: it sags flat behind its shell, head down
+        for k, (amp, turn) in zip(('death0', 'death1', 'death2', 'death3', 'death4'), ((14, 20), (10, 35), (8, 45), (6, 50), (6, 50))):
+            F[k] = pose(wave(P, 1.0, amp=amp, lam=0.5), head=-30, show=('pool',) if k in ('death3', 'death4') else (), turn=turn)
     return F
 
 

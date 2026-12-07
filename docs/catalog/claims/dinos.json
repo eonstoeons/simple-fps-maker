@@ -51,7 +51,7 @@
   "covers": [
    "creature:spinosaurus"
   ],
-  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Carnotaurus",
@@ -60,7 +60,7 @@
   "covers": [
    "creature:carnotaurus"
   ],
-  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Dilophosaurus",
@@ -69,7 +69,7 @@
   "covers": [
    "creature:dilophosaurus"
   ],
-  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Ceratosaurus",
@@ -78,7 +78,7 @@
   "covers": [
    "creature:ceratosaurus"
   ],
-  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Giganotosaurus",
@@ -105,7 +105,7 @@
   "covers": [
    "creature:acrocanthosaurus"
   ],
-  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Baryonyx",
@@ -114,7 +114,7 @@
   "covers": [
    "creature:baryonyx"
   ],
-  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Suchomimus",
@@ -123,7 +123,7 @@
   "covers": [
    "creature:suchomimus"
   ],
-  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Compsognathus",
@@ -168,7 +168,7 @@
   "covers": [
    "creature:megalosaurus"
   ],
-  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Mapusaurus",

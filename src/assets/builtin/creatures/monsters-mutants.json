@@ -1727,6 +1727,318 @@
    },
    "boss": false,
    "notes": "A scientist whose own experiment got him: lab coat split open over a swollen, boil-covered chest, one sleeve gone, a third arm out of the ribs, glasses still on."
+  },
+  "mutant_fungal": {
+   "name": "Fungal humanoid",
+   "group": "mutants",
+   "family": "Infected",
+   "tags": [
+    "fungus",
+    "infected",
+    "spores",
+    "zombie",
+    "mushroom"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "sheet": {
+    "file": "mutant_fungal.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.79,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.3,
+    "stride": 0.3,
+    "painChance": 0.3,
+    "keepAway": 3,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.96,
+      "cooldown": 0.6
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.5
+       },
+       {
+        "frame": "attack4",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.25
+       }
+      ],
+      "minRange": 1.2,
+      "maxRange": 100,
+      "cooldown": 2.6,
+      "missile": "bolt"
+     }
+    ],
+    "burst": {
+     "damage": 1.2,
+     "radius": 1.6
+    }
+   },
+   "stats": {
+    "health": 80,
+    "damage": 14,
+    "speed": 1.3,
+    "aggression": 65,
+    "sight": 14
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "zombie",
+    "pitch": 0.85
+   },
+   "boss": false,
+   "notes": "A shambling body overgrown with brown shelf fungus at the shoulders, back, hip and one side of the head, glowing gills underneath. Claws, shakes out spores at range, and bursts into a spore cloud when killed."
+  },
+  "mutant_clone": {
+   "name": "Failed clone",
+   "group": "mutants",
+   "family": "Experiments",
+   "tags": [
+    "clone",
+    "experiment",
+    "laboratory",
+    "pale",
+    "tubes"
+   ],
+   "packs": [
+    "horror",
+    "scifi"
+   ],
+   "sheet": {
+    "file": "mutant_clone.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.8,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.3,
+    "stride": 0.3,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.96,
+      "cooldown": 0.55
+     }
+    ]
+   },
+   "stats": {
+    "health": 60,
+    "damage": 13,
+    "speed": 1.9,
+    "aggression": 80,
+    "sight": 14
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "mutant",
+    "pitch": 1.2
+   },
+   "boss": false,
+   "notes": "A pale, hairless body grown in a tank and let out too soon: a lopsided swollen skull, one big eye and one small, a code on its brow, ports in its chest and a torn feeding tube. Twitchy and quick."
   }
  }
 }

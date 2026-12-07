@@ -5739,6 +5739,7 @@ body.sfm-player {
   margin-top: 2px;
   font-size: 11px;
   color: var(--text-3);
+  white-space: nowrap;
   cursor: help;
 }
 .gs-table tr.gs-archery td {

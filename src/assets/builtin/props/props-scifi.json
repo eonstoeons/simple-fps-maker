@@ -28,7 +28,7 @@
     "radius": 2,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "ai_terminal": {
    "name": "AI terminal",
@@ -58,7 +58,7 @@
     "radius": 2,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "holo_table": {
    "name": "Hologram map table",
@@ -88,7 +88,7 @@
     "radius": 3,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "research_hologram": {
    "name": "Research hologram",
@@ -117,7 +117,7 @@
     "radius": 2,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "scifi_generator": {
    "name": "Power generator (sci-fi)",
@@ -146,7 +146,7 @@
     "radius": 3,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "energy_cells": {
    "name": "Energy cell rack",
@@ -176,7 +176,7 @@
     "radius": 2,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "power_cell": {
    "name": "Power cell",
@@ -207,7 +207,7 @@
     "radius": 1,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "teleporter_pad": {
    "name": "Teleporter pad",
@@ -236,7 +236,7 @@
     "radius": 3,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "transport_pod": {
    "name": "Transport pod",
@@ -264,7 +264,7 @@
     "radius": 2,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "alien_artifact": {
    "name": "Alien artifact",
@@ -296,7 +296,7 @@
     "radius": 2,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "robot_arm": {
    "name": "Robot arm workstation",
@@ -321,7 +321,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "android_charger": {
    "name": "Android charging station",
@@ -351,7 +351,7 @@
     "radius": 2,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "drone_dock": {
    "name": "Drone charging station",
@@ -381,7 +381,7 @@
     "radius": 1,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "med_pod": {
    "name": "Medical pod",
@@ -441,7 +441,7 @@
     "radius": 2,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "energy_barrier": {
    "name": "Energy barrier",
@@ -470,7 +470,7 @@
     "radius": 3,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "comm_array": {
    "name": "Communication array",
@@ -499,7 +499,7 @@
     "radius": 1,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "nav_console": {
    "name": "Navigation console",
@@ -529,7 +529,7 @@
     "radius": 2,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "space_rack": {
    "name": "Space suit rack",
@@ -557,7 +557,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "scifi_crate": {
    "name": "Sci-fi storage container",
@@ -587,7 +587,7 @@
     "radius": 1,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "hover_sled": {
    "name": "Hover cargo sled",
@@ -616,7 +616,7 @@
     "radius": 2,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "alien_machine": {
    "name": "Alien machine",
@@ -647,7 +647,7 @@
     "radius": 2,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "biomech_pillar": {
    "name": "Biomechanical pillar",
@@ -674,7 +674,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "tesla_device": {
    "name": "Experimental device",
@@ -706,7 +706,7 @@
     "radius": 3,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "quantum_core": {
    "name": "Quantum device",
@@ -736,7 +736,7 @@
     "radius": 2,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "repair_station": {
    "name": "Robot maintenance station",
@@ -799,7 +799,7 @@
     "radius": 2,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "observation_screen": {
    "name": "Observation screen",
@@ -830,7 +830,7 @@
     "radius": 2,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   }
  }
 }

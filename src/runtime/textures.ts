@@ -9,6 +9,7 @@ import type { EnemyId, Level } from '../project/types';
 import { DEFAULT_HANDS, handColors, paintHands, type HandSettings } from '../project/hands';
 import { creatureSheetUrl, enemySheet } from './enemies';
 import { TEX_SIZE } from './renderer';
+import { isLeftOut } from '../assets/leftOut';
 
 export interface GameImage {
   id: string;
@@ -20,6 +21,11 @@ export interface GameImage {
 export function loadImage(url: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     if (!url) return resolve(null);
+    if (isLeftOut(url)) {
+      // An exported game keeps only the built-in pictures it uses (src/export/builtins.ts): this one should have been kept.
+      console.warn('Simple FPS Maker: a built-in picture this game needs was left out when it was exported.');
+      return resolve(null);
+    }
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
@@ -90,7 +96,7 @@ export function mapSprites(level: Level, extra: Iterable<unknown> = []): Set<str
  * placed effects' editor pictures (emit_…). Every other sprite is always loaded, as the game
  * shows them by itself (dropped pickups, effects and a brazier's stand, documents…).
  */
-const placedOnly = (s: { id: string; kind: string }) => s.kind === 'decoration' && (s.id.startsWith('deco_') || s.id.startsWith('emit_'));
+export const placedOnly = (s: { id: string; kind: string }) => s.kind === 'decoration' && (s.id.startsWith('deco_') || s.id.startsWith('emit_'));
 
 /**
  * Textures and 64 × 64 sprites, for the world's texture arrays. `textures`: only
@@ -201,7 +207,8 @@ export async function loadWeaponImages(hands: HandSettings = DEFAULT_HANDS): Pro
   const jobs: Promise<GameImage | null>[] = [];
   for (const [weapon, frames] of Object.entries(WEAPON_FRAMES))
     for (const [frame, f] of Object.entries(frames))
-      jobs.push(loadImage(f.url).then((img) => (img ? { id: `${weapon}/${frame}`, source: colourHands(img, colors) } : null)));
+      // Left out of an exported game that never gives this weapon (src/export/builtins.ts).
+      if (!isLeftOut(f.url)) jobs.push(loadImage(f.url).then((img) => (img ? { id: `${weapon}/${frame}`, source: colourHands(img, colors) } : null)));
   return (await Promise.all(jobs)).filter((x): x is GameImage => x !== null);
 }
 

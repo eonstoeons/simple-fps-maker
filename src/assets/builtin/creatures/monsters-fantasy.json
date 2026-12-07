@@ -1254,7 +1254,7 @@
     "file": "fantasy_golem.png",
     "cols": 8,
     "tiles": 1,
-    "size": 1.6,
+    "size": 2.0,
     "height": 1.15,
     "frames": [
      "idle_r0",
@@ -1872,7 +1872,7 @@
     "file": "fantasy_iron_golem.png",
     "cols": 8,
     "tiles": 1,
-    "size": 1.6,
+    "size": 2.0,
     "height": 1.15,
     "frames": [
      "idle_r0",

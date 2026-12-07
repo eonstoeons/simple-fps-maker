@@ -11,7 +11,7 @@ import { buildAndroidProject } from '../../export/android';
 import { buildApk, type IconMaker } from '../../export/apk/apk';
 import { createSigningKey } from '../../export/apk/apksign';
 import { loadShell } from '../../export/apk/shell';
-import { appHtml, buildGameHtml } from '../../export/game';
+import { appHtml, buildGameHtml, gameAppHtml } from '../../export/game';
 import { buildLinuxSh, buildMacZip, buildWindowsExe, safeFileName } from '../../export/desktop';
 import { encodePng, makeCanvas, ctx2d } from '../art';
 import { levelProblems } from '../problems';
@@ -65,7 +65,9 @@ function useGameSize(): number | null {
     let live = true;
     (async () => {
       try {
-        const [html, files] = await Promise.all([appHtml(), store.projectFiles()]);
+        // The game without the built-in pictures it never shows, as the export makes it.
+        const p = store.getState().project;
+        const [html, files] = await Promise.all([p ? gameAppHtml(forGame(p)) : appHtml(), store.projectFiles()]);
         let own = 0;
         for (const f of files.values()) own += f.length;
         if (live) setSize(html.length + Math.ceil((own * 4) / 3) + 4096);

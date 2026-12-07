@@ -27,7 +27,7 @@
     "radius": 2,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "fluorescent_ceiling": {
    "name": "Fluorescent light",
@@ -59,7 +59,7 @@
     "radius": 4,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "fluorescent_broken": {
    "name": "Broken fluorescent light",
@@ -90,7 +90,7 @@
     "radius": 3,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "ceiling_dome_light": {
    "name": "Ceiling light (dome)",
@@ -121,7 +121,7 @@
     "radius": 3,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "scifi_ceiling_light": {
    "name": "Ceiling light (sci-fi)",
@@ -151,7 +151,7 @@
     "radius": 4,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "hanging_lamp": {
    "name": "Hanging lamp",
@@ -181,7 +181,7 @@
     "radius": 3,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "industrial_pendant": {
    "name": "Industrial pendant lamp",
@@ -213,7 +213,7 @@
     "radius": 4,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "bare_bulb": {
    "name": "Bare bulb",
@@ -244,7 +244,7 @@
     "radius": 2,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "chandelier": {
    "name": "Chandelier",
@@ -276,7 +276,7 @@
     "radius": 5,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "wall_torch": {
    "name": "Wall torch",
@@ -308,7 +308,7 @@
     "radius": 3,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "standing_torch": {
    "name": "Standing torch",
@@ -342,7 +342,7 @@
     "radius": 4,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "lantern": {
    "name": "Oil lantern",
@@ -373,7 +373,7 @@
     "radius": 2,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "mine_lantern": {
    "name": "Mine lantern",
@@ -405,7 +405,7 @@
     "radius": 2,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "gas_lamp": {
    "name": "Gas street lamp",
@@ -438,7 +438,7 @@
     "radius": 5,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "street_lamp": {
    "name": "Street light",
@@ -472,7 +472,7 @@
     "radius": 6,
     "flicker": false
    },
-   "notes": "Drawn at 43 pixels per map unit (a 128-pixel picture covering 3 units) so the lamp stands about 5.8 m tall."
+   "notes": "Drawn at 43 pixels per map unit (a 128-pixel picture covering 3 units) so the lamp stands about 5.8 m tall. Shown at about 0% of real size so it fits its picture."
   },
   "oil_lamp": {
    "name": "Clay oil lamp",
@@ -503,7 +503,7 @@
     "radius": 2,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "wall_sconce": {
    "name": "Wall sconce",
@@ -534,7 +534,7 @@
     "radius": 3,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "alarm_light_red": {
    "name": "Red alarm light",
@@ -566,7 +566,7 @@
     "radius": 3,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "security_light_blue": {
    "name": "Blue security light",
@@ -599,7 +599,7 @@
     "radius": 3,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "indicator_panel": {
    "name": "Indicator lights",
@@ -631,7 +631,7 @@
     "radius": 1,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "floodlight_wall": {
    "name": "Industrial floodlight",
@@ -663,7 +663,7 @@
     "radius": 5,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "spotlight": {
    "name": "Spotlight",
@@ -693,7 +693,7 @@
     "radius": 5,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "neon_sign": {
    "name": "Neon sign \"OPEN\"",
@@ -725,7 +725,7 @@
     "radius": 3,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "led_strip": {
    "name": "LED strip light",
@@ -756,7 +756,7 @@
     "radius": 3,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "reactor_light": {
    "name": "Reactor light column",
@@ -787,7 +787,7 @@
     "radius": 5,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "energy_lamp": {
    "name": "Energy orb lamp",
@@ -818,7 +818,7 @@
     "radius": 3,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "bioluminescent_pods": {
    "name": "Glowing alien pods",
@@ -851,7 +851,7 @@
     "radius": 3,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "crystal_lamp": {
    "name": "Floating magic crystal",
@@ -947,7 +947,7 @@
     "radius": 3,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "emergency_twin_light": {
    "name": "Emergency twin-head light",
@@ -981,7 +981,7 @@
     "radius": 4,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "fire_pit": {
    "name": "Fire pit",
@@ -1015,7 +1015,7 @@
     "radius": 5,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "campfire": {
    "name": "Campfire",
@@ -1047,7 +1047,7 @@
     "radius": 4,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "bonfire": {
    "name": "Bonfire",
@@ -1080,7 +1080,7 @@
     "radius": 7,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "lava_rocks": {
    "name": "Lava rocks",
@@ -1114,7 +1114,7 @@
     "radius": 4,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "underwater_light": {
    "name": "Underwater lamp",
@@ -1146,7 +1146,7 @@
     "radius": 4,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "holo_projector": {
    "name": "Hologram light",
@@ -1176,7 +1176,7 @@
     "radius": 3,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "moonbeam": {
    "name": "Moonlit window",
@@ -1243,7 +1243,7 @@
     "radius": 4,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "candlestick": {
    "name": "Candlestick",
@@ -1274,7 +1274,7 @@
     "radius": 2,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   }
  }
 }

@@ -23,7 +23,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "exam_table": {
    "name": "Examination table",
@@ -74,7 +74,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "oxygen_tanks": {
    "name": "Oxygen tanks on a trolley",
@@ -100,7 +100,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "surgical_tray": {
    "name": "Instrument tray stand",
@@ -125,7 +125,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "surgical_lamp": {
    "name": "Surgical lamp",
@@ -154,7 +154,7 @@
     "radius": 3,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "privacy_screen": {
    "name": "Privacy screen",
@@ -179,7 +179,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "medical_waste_bin": {
    "name": "Medical waste bin",
@@ -203,7 +203,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "specimen_jars": {
    "name": "Specimen jar shelf",
@@ -228,7 +228,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "test_tube_rack": {
    "name": "Test tube rack",
@@ -253,7 +253,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "microscope": {
    "name": "Microscope",
@@ -277,7 +277,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "lab_bench": {
    "name": "Laboratory bench",
@@ -332,7 +332,7 @@
     "radius": 2,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   }
  }
 }

@@ -13353,7 +13353,7 @@ def floor_tile_cracked():
     return c.render(dither=0.3, grain=0.2, seed=301404)
 
 
-@tex("floor_granite", "Polished Granite", "floor", "urban scifi military",
+@tex("floor_granite", "Granite Floor Slabs", "floor", "urban scifi military",
      "granite polished stone speckled pink grey black slab lobby bank luxury", "fc_floors")
 def floor_granite():
     """Polished granite slabs: pink-grey with black and white crystals, hairline joints and a mirror sheen."""

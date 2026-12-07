@@ -197,7 +197,11 @@ test('B2: controller only, a cutscene that can be skipped asks a question: B ski
   const doc = await page.getByTestId('doc-reader').count();
   if (doc) await tap(page, PAD.a);
   await page.waitForTimeout(300);
-  const end = { doc, docLeft: await page.getByTestId('doc-reader').count(), cutscene: await page.getByTestId('cutscene').count(), paused: (await state(page)).paused };
+  // B went to the conversation (it skipped to the question); the cutscene goes on: B again skips the rest of it.
+  const docLeft = await page.getByTestId('doc-reader').count();
+  if (await page.getByTestId('cutscene').count()) await tap(page, PAD.b);
+  await page.waitForTimeout(300);
+  const end = { doc, docLeft, cutscene: await page.getByTestId('cutscene').count(), paused: (await state(page)).paused };
   console.log(JSON.stringify({ afterB, flags, end }));
   expect(afterB.menu).toBe(0);
   expect(afterB.line).toBe('Door or vent?');

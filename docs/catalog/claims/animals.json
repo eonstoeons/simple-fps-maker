@@ -1,0 +1,445 @@
+[
+ {
+  "name": "Giant worm",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:giant_worm"
+  ]
+ },
+ {
+  "name": "Giant leech",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:giant_leech"
+  ]
+ },
+ {
+  "name": "Scorpion",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:bug_giant_scorpion"
+  ],
+  "notes": "Made by the insects pack (monsters-insects)."
+ },
+ {
+  "name": "Venomous creature",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:bug_venom_spider"
+  ],
+  "notes": "Venomous spider from the insects pack (monsters-insects)."
+ },
+ {
+  "name": "Tiger",
+  "cat": "Animals and wildlife",
+  "sub": "Big cats",
+  "covers": [
+   "creature:tiger"
+  ]
+ },
+ {
+  "name": "Leopard",
+  "cat": "Animals and wildlife",
+  "sub": "Big cats",
+  "covers": [
+   "creature:leopard"
+  ]
+ },
+ {
+  "name": "Jaguar",
+  "cat": "Animals and wildlife",
+  "sub": "Big cats",
+  "covers": [
+   "creature:jaguar"
+  ]
+ },
+ {
+  "name": "Cheetah",
+  "cat": "Animals and wildlife",
+  "sub": "Big cats",
+  "covers": [
+   "creature:cheetah"
+  ]
+ },
+ {
+  "name": "Snow leopard",
+  "cat": "Animals and wildlife",
+  "sub": "Big cats",
+  "covers": [
+   "creature:snow_leopard"
+  ]
+ },
+ {
+  "name": "Panther",
+  "cat": "Animals and wildlife",
+  "sub": "Big cats",
+  "covers": [
+   "creature:panther"
+  ],
+  "notes": "Black leopard."
+ },
+ {
+  "name": "Cougar/mountain lion",
+  "cat": "Animals and wildlife",
+  "sub": "Big cats",
+  "covers": [
+   "creature:cougar"
+  ],
+  "notes": "Calm cougar, plus the hostile mountain lion from Animal threats."
+ },
+ {
+  "name": "Lynx",
+  "cat": "Animals and wildlife",
+  "sub": "Big cats",
+  "covers": [
+   "creature:lynx"
+  ]
+ },
+ {
+  "name": "Caracal",
+  "cat": "Animals and wildlife",
+  "sub": "Big cats",
+  "covers": [
+   "creature:caracal"
+  ]
+ },
+ {
+  "name": "Bobcat",
+  "cat": "Animals and wildlife",
+  "sub": "Big cats",
+  "covers": [
+   "creature:bobcat"
+  ]
+ },
+ {
+  "name": "Wolf",
+  "cat": "Animals and wildlife",
+  "sub": "Canids",
+  "covers": [
+   "creature:wolf"
+  ]
+ },
+ {
+  "name": "Hyena",
+  "cat": "Animals and wildlife",
+  "sub": "Canids",
+  "covers": [
+   "creature:hyena"
+  ]
+ },
+ {
+  "name": "African wild dog",
+  "cat": "Animals and wildlife",
+  "sub": "Canids",
+  "covers": [
+   "creature:african_wild_dog"
+  ]
+ },
+ {
+  "name": "Domestic dog",
+  "cat": "Animals and wildlife",
+  "sub": "Canids",
+  "covers": [
+   "creature:dog"
+  ]
+ },
+ {
+  "name": "Brown bear",
+  "cat": "Animals and wildlife",
+  "sub": "Bears",
+  "covers": [
+   "creature:brown_bear"
+  ]
+ },
+ {
+  "name": "Black bear",
+  "cat": "Animals and wildlife",
+  "sub": "Bears",
+  "covers": [
+   "creature:black_bear"
+  ]
+ },
+ {
+  "name": "Polar bear",
+  "cat": "Animals and wildlife",
+  "sub": "Bears",
+  "covers": [
+   "creature:polar_bear"
+  ]
+ },
+ {
+  "name": "Panda",
+  "cat": "Animals and wildlife",
+  "sub": "Bears",
+  "covers": [
+   "creature:panda"
+  ]
+ },
+ {
+  "name": "Spectacled bear",
+  "cat": "Animals and wildlife",
+  "sub": "Bears",
+  "covers": [
+   "creature:spectacled_bear"
+  ]
+ },
+ {
+  "name": "Elephant",
+  "cat": "Animals and wildlife",
+  "sub": "Large mammals",
+  "covers": [
+   "creature:elephant"
+  ]
+ },
+ {
+  "name": "Rhinoceros",
+  "cat": "Animals and wildlife",
+  "sub": "Large mammals",
+  "covers": [
+   "creature:rhino"
+  ]
+ },
+ {
+  "name": "Hippopotamus",
+  "cat": "Animals and wildlife",
+  "sub": "Large mammals",
+  "covers": [
+   "creature:hippo"
+  ]
+ },
+ {
+  "name": "Giraffe",
+  "cat": "Animals and wildlife",
+  "sub": "Large mammals",
+  "covers": [
+   "creature:giraffe"
+  ]
+ },
+ {
+  "name": "Zebra",
+  "cat": "Animals and wildlife",
+  "sub": "Large mammals",
+  "covers": [
+   "creature:zebra"
+  ]
+ },
+ {
+  "name": "Antelope",
+  "cat": "Animals and wildlife",
+  "sub": "Large mammals",
+  "covers": [
+   "creature:antelope"
+  ]
+ },
+ {
+  "name": "Gazelle",
+  "cat": "Animals and wildlife",
+  "sub": "Large mammals",
+  "covers": [
+   "creature:gazelle"
+  ]
+ },
+ {
+  "name": "Camel",
+  "cat": "Animals and wildlife",
+  "sub": "Large mammals",
+  "covers": [
+   "creature:camel"
+  ]
+ },
+ {
+  "name": "Dromedary",
+  "cat": "Animals and wildlife",
+  "sub": "Large mammals",
+  "covers": [
+   "creature:dromedary"
+  ]
+ },
+ {
+  "name": "Cattle",
+  "cat": "Animals and wildlife",
+  "sub": "Large mammals",
+  "covers": [
+   "creature:highland_cattle"
+  ],
+  "notes": "Shaggy highland cattle, plus the farm cow, bull and ox."
+ },
+ {
+  "name": "Wild boar",
+  "cat": "Animals and wildlife",
+  "sub": "Large mammals",
+  "covers": [
+   "creature:wild_boar"
+  ]
+ },
+ {
+  "name": "Deer",
+  "cat": "Animals and wildlife",
+  "sub": "Deer family",
+  "covers": [
+   "creature:deer"
+  ]
+ },
+ {
+  "name": "Elk",
+  "cat": "Animals and wildlife",
+  "sub": "Deer family",
+  "covers": [
+   "creature:elk"
+  ]
+ },
+ {
+  "name": "Reindeer",
+  "cat": "Animals and wildlife",
+  "sub": "Deer family",
+  "covers": [
+   "creature:reindeer"
+  ]
+ },
+ {
+  "name": "Caribou",
+  "cat": "Animals and wildlife",
+  "sub": "Deer family",
+  "covers": [
+   "creature:reindeer"
+  ],
+  "notes": "Caribou and reindeer are the same animal: one asset."
+ },
+ {
+  "name": "Fallow deer",
+  "cat": "Animals and wildlife",
+  "sub": "Deer family",
+  "covers": [
+   "creature:fallow_deer"
+  ]
+ },
+ {
+  "name": "Boar",
+  "cat": "Animals and wildlife",
+  "sub": "Farm animals",
+  "covers": [
+   "creature:wild_boar"
+  ],
+  "notes": "A boar looks the same on a farm or in the wild: shares the wild boar."
+ },
+ {
+  "name": "Duck",
+  "cat": "Animals and wildlife",
+  "sub": "Farm animals",
+  "covers": [
+   "creature:duck"
+  ]
+ },
+ {
+  "name": "Rabbit",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:rabbit"
+  ]
+ },
+ {
+  "name": "Porcupine",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:porcupine"
+  ]
+ },
+ {
+  "name": "Lemur",
+  "cat": "Animals and wildlife",
+  "sub": "Primates",
+  "covers": [
+   "creature:lemur"
+  ]
+ },
+ {
+  "name": "Whale",
+  "cat": "Animals and wildlife",
+  "sub": "Marine mammals",
+  "covers": [
+   "creature:whale"
+  ]
+ },
+ {
+  "name": "Sea lion",
+  "cat": "Animals and wildlife",
+  "sub": "Marine mammals",
+  "covers": [
+   "creature:sea_lion"
+  ]
+ },
+ {
+  "name": "Walrus",
+  "cat": "Animals and wildlife",
+  "sub": "Marine mammals",
+  "covers": [
+   "creature:walrus"
+  ]
+ },
+ {
+  "name": "Snake",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:snake",
+   "creature:cobra",
+   "creature:rattlesnake",
+   "creature:viper"
+  ],
+  "notes": "Made by the reptiles pack (wildlife-reptiles)."
+ },
+ {
+  "name": "Giant snake",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "blocked": "Not a mammal: it belongs to the reptiles artists (tools/art/animals.py only builds mammals and farm birds), and no reptiles pack has one yet. Claim it once theirs exists."
+ },
+ {
+  "name": "Crocodile",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:crocodile"
+  ],
+  "notes": "Made by the reptiles pack (wildlife-reptiles)."
+ },
+ {
+  "name": "Alligator",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:alligator"
+  ],
+  "notes": "Made by the reptiles pack (wildlife-reptiles)."
+ },
+ {
+  "name": "Raven",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "blocked": "Not a mammal: it belongs to the birds artists (tools/art/animals.py only builds mammals and farm birds), and no birds pack has one yet. Claim it once theirs exists."
+ },
+ {
+  "name": "Eagle",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "blocked": "Not a mammal: it belongs to the birds artists (tools/art/animals.py only builds mammals and farm birds), and no birds pack has one yet. Claim it once theirs exists."
+ },
+ {
+  "name": "Shark",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "blocked": "Not a mammal: it belongs to the marine life artists (tools/art/animals.py only builds mammals and farm birds), and no marine life pack has one yet. Claim it once theirs exists."
+ },
+ {
+  "name": "Giant spider crab",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "blocked": "Not a mammal: it belongs to the marine life artists (tools/art/animals.py only builds mammals and farm birds), and no marine life pack has one yet. Claim it once theirs exists."
+ }
+]

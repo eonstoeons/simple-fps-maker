@@ -77,7 +77,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "mushrooms": {
    "name": "Mushrooms",
@@ -103,7 +103,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "flowers": {
    "name": "Wild flowers",
@@ -128,7 +128,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "reeds": {
    "name": "Reeds and cattails",
@@ -155,7 +155,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "hanging_moss": {
    "name": "Hanging moss",
@@ -182,7 +182,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "hanging_vines": {
    "name": "Hanging vines",
@@ -209,7 +209,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "bush": {
    "name": "Bush",
@@ -236,7 +236,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "shrub_flowering": {
    "name": "Flowering shrub",
@@ -338,7 +338,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "horsetails": {
    "name": "Giant horsetails",
@@ -364,7 +364,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "ancient_flower": {
    "name": "Ancient flowering plant",
@@ -391,7 +391,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "cactus": {
    "name": "Cactus",
@@ -416,7 +416,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "succulents": {
    "name": "Succulents",
@@ -442,7 +442,7 @@
    "size": 0.5,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "tropical_plant": {
    "name": "Tropical plant",
@@ -470,7 +470,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "aquatic_plants": {
    "name": "Aquatic plants",
@@ -495,7 +495,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "lotus": {
    "name": "Lotus",
@@ -521,7 +521,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "grass_clump": {
    "name": "Grass clump",
@@ -549,7 +549,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "tall_grass": {
    "name": "Tall grass",
@@ -577,7 +577,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   }
  }
 }

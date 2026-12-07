@@ -133,9 +133,40 @@ export function useTouchLayout(bundle: GameBundle, test: boolean): TouchLayout {
 
 /** A game kept over a page reload (after the graphics card failed), for that map's next game: F9 loads it. */
 const KEPT_SAVE = 'sfm.play.keptSave';
+const TYPED_ARRAYS: Record<string, { from(a: ArrayLike<number>): unknown }> = {
+  Uint8Array,
+  Int8Array,
+  Uint8ClampedArray,
+  Uint16Array,
+  Int16Array,
+  Uint32Array,
+  Int32Array,
+  Float32Array,
+  Float64Array,
+};
+/** A quick save as text, its typed arrays, Maps, Sets and endless numbers kept (JSON alone loses them). */
+function saveToText(save: QuickSave): string {
+  return JSON.stringify(save, (_k, v: unknown) => {
+    if (typeof v === 'number' && !Number.isFinite(v)) return { $kept: 'number', v: String(v) };
+    if (ArrayBuffer.isView(v) && !(v instanceof DataView)) return { $kept: v.constructor.name, v: Array.from(v as unknown as ArrayLike<number>) };
+    if (v instanceof Map) return { $kept: 'Map', v: [...v] };
+    if (v instanceof Set) return { $kept: 'Set', v: [...v] };
+    return v;
+  });
+}
+function saveFromText(text: string): QuickSave {
+  return JSON.parse(text, (_k, v: unknown) => {
+    if (!v || typeof v !== 'object' || !('$kept' in v) || !('v' in v)) return v;
+    const { $kept: kind, v: data } = v as { $kept: string; v: never };
+    if (kind === 'number') return Number(data);
+    if (kind === 'Map') return new Map(data);
+    if (kind === 'Set') return new Set(data);
+    return TYPED_ARRAYS[kind]?.from(data) ?? v;
+  }) as QuickSave;
+}
 function keepSave(save: QuickSave | null): void {
   try {
-    if (save) sessionStorage.setItem(KEPT_SAVE, JSON.stringify(save));
+    if (save) sessionStorage.setItem(KEPT_SAVE, saveToText(save));
   } catch {
     // Storage full or blocked: the page reloads all the same.
   }
@@ -143,7 +174,7 @@ function keepSave(save: QuickSave | null): void {
 function takeKeptSave(levelId: string): QuickSave | null {
   try {
     const raw = sessionStorage.getItem(KEPT_SAVE);
-    const save = raw ? (JSON.parse(raw) as QuickSave) : null;
+    const save = raw ? saveFromText(raw) : null;
     if (!save || save.level !== levelId) return null;
     sessionStorage.removeItem(KEPT_SAVE);
     return save;

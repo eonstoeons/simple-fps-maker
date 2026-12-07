@@ -567,7 +567,7 @@ species('dromedary', 'animals-large', 'Dromedary', 'Large mammals', DROMEDARY_BO
 
 LLAMA = merged(CAMEL, L=1.1, D=0.42, W=0.66, rump=1.0,
                neck=dict(len=0.82, angle=82, r0=0.13, r1=0.09, flat=0.8, bend=0),
-               head=dict(skull=(0.095, 0.11, 0.1), muzzle=(0.16, 0.085, 0.085), drop=4, pitch=80,
+               head=dict(skull=(0.095, 0.11, 0.1), muzzle=(0.16, 0.085, 0.085), drop=4, pitch=32,
                          ears=dict(kind='point', size=(0.19, 0.06), at=(0.6, 0.3, 0.85), tilt=4, back=4)),
                legs=dict(foot='pad', r=0.045, front=(0.4, 0.44, 0.22), hind=(0.42, 0.42, 0.28)),
                tail=dict(kind='stub', len=0.1, r=0.06, angle=150), wool=dict(fat=1.08, lumps=10, neck=True, neck_fat=1.1, cap=False),
@@ -1129,8 +1129,8 @@ species('macaque', 'animals-primates', 'Macaque', 'Primates', MACAQUE_BODY,
 BABOON_BODY = merged(MONKEY, m=0.75, L=1.45, D=0.55, rump=0.98,
                      head=dict(skull=(0.14, 0.14, 0.13), muzzle=(0.3, 0.12, 0.11), mz=-0.03, taper=0.8, drop=14, pitch=26, nose='dark', brow=True),
                      tail=dict(kind='thin', len=0.8, r=0.04, angle=125, bend=-35, segs=4),
-                     coat=dict(base='#857650', belly='#9a8c62', face='#5a4e36', muzzle='#3a302a', nose='#1a1414', mane='#a89a6a', eye='#b8862a'),
-                     mane=dict(kind='cape', size=1.0),
+                     coat=dict(base='#857650', belly='#9a8c62', face='#5a4e36', muzzle='#3a302a', nose='#1a1414', mane='#918258', eye='#b8862a'),
+                     mane=dict(kind='cape', size=0.72),
                      marks=[dict(on='rump', dir=(0.0, 1.0, -0.1), size=(0.05, 0.03, 0.06), color='#c86a5a', sink=0.4)],
                      gait=dict(kind='walk', stride=0.45, lift=0.14), attack='bite', graze='rest')
 species('baboon', 'animals-primates', 'Baboon', 'Primates', BABOON_BODY,
@@ -1140,7 +1140,7 @@ species('baboon', 'animals-primates', 'Baboon', 'Primates', BABOON_BODY,
 
 MANDRILL_BODY = merged(BABOON_BODY, m=0.78, coat=dict(base='#4e4a34', belly='#a8a080', face='#3a3628', muzzle='#3a6fb0', muzzle_top='#c82020', chin='#e0c840',
                                                       nose='#d82020', mane='#5e5a40', eye='#b8862a', tail='#4e4a34'),
-                       mane=dict(kind='cape', size=0.8), beard=dict(len=0.08, w=0.06, at=0.6), tail=dict(kind='stub', len=0.08, r=0.04),
+                       mane=dict(kind='cape', size=0.6), beard=dict(len=0.08, w=0.06, at=0.6), tail=dict(kind='stub', len=0.08, r=0.04),
                        marks=[dict(on='rump', dir=(0.0, 1.0, -0.1), size=(0.06, 0.03, 0.07), color='#6a5ab0', sink=0.4)])
 species('mandrill', 'animals-primates', 'Mandrill', 'Primates', MANDRILL_BODY,
         tags=['monkey', 'jungle'], packs=SURV, temper='defensive',
@@ -2215,8 +2215,8 @@ if IN_BLENDER:
             s = A.get('size', 1.0)
             q = rig.q
             chest = rig.joints['chest']
-            ball(chest, 1.0, (0, -q['L'] * 0.12, q['D'] * 0.16), scale=(q['W'] * 0.56 * s, q['L'] * 0.24 * s, q['D'] * 0.46 * s), m=mt['mane'], name='cape')
-            ball(neck, 1.0, (0, -nl * 0.45, r0 * 0.25), scale=(r0 * 1.45 * s, nl * 1.1, r0 * 1.5 * s), m=mt['mane'], name='cape_neck')
+            ball(chest, 1.0, (0, -q['L'] * 0.06, q['D'] * 0.12), scale=(q['W'] * 0.56 * s, q['L'] * 0.26 * s, q['D'] * 0.48 * s), m=mt['mane'], name='cape')
+            ball(neck, 1.0, (0, -nl * 0.2, r0 * 0.35), scale=(r0 * 1.3 * s, nl * 0.9, r0 * 1.3 * s), m=mt['mane'], name='cape_neck')
             for sx in (-1, 1):
                 blob(chest, 1.0, (sx * q['W'] * 0.42 * s, -q['L'] * 0.12, -q['D'] * 0.1), scale=(q['W'] * 0.16, q['L'] * 0.2 * s, q['D'] * 0.36 * s), m=mt['mane'],
                      name=f'cape_side{sx}')

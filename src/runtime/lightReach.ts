@@ -17,7 +17,7 @@ import { UNIT } from './mesh';
  */
 export const REACH_SIZE = 64;
 const HALF = REACH_SIZE / 2 - 1;
-export const MAX_REACH = HALF - 1;
+const MAX_REACH = HALF - 1;
 /** Kept windows; more than this and the cache starts again (moving lights make a new one for each cell they pass). */
 const CACHE = 256;
 const FAR = 1e6;

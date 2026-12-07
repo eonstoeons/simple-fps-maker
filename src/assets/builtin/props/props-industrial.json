@@ -25,7 +25,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "pressure_tank": {
    "name": "Pressure tank",
@@ -53,7 +53,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "storage_tank": {
    "name": "Storage tank",
@@ -81,7 +81,7 @@
    "size": 2.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "pipe_elbow": {
    "name": "Pipe elbow",
@@ -107,7 +107,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "pipe_junction": {
    "name": "Pipe junction",
@@ -133,7 +133,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "pump": {
    "name": "Industrial pump",
@@ -159,7 +159,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "transformer": {
    "name": "Transformer",
@@ -185,7 +185,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "breaker_panel": {
    "name": "Circuit breaker panel",
@@ -214,7 +214,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "welding_cart": {
    "name": "Welding cart",
@@ -241,7 +241,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "machine_lathe": {
    "name": "Lathe",
@@ -267,7 +267,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "conveyor": {
    "name": "Conveyor belt",
@@ -319,7 +319,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "vent_unit": {
    "name": "Ventilation unit",
@@ -347,7 +347,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "air_compressor": {
    "name": "Air compressor",
@@ -373,7 +373,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "hydraulic_press": {
    "name": "Hydraulic press",
@@ -399,7 +399,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "jib_crane": {
    "name": "Jib crane",
@@ -425,7 +425,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "chain_hoist": {
    "name": "Chain hoist",
@@ -452,7 +452,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "warning_beacon": {
    "name": "Warning beacon",
@@ -484,7 +484,7 @@
     "radius": 2,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "gauge_panel": {
    "name": "Gauge panel",
@@ -513,7 +513,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "electric_meter": {
    "name": "Electricity meter",
@@ -539,7 +539,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "pallet_rack": {
    "name": "Pallet racking",
@@ -591,7 +591,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "hose_reel": {
    "name": "Hose reel",
@@ -618,7 +618,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "machine_guard": {
    "name": "Machine guard fence",
@@ -645,7 +645,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "maintenance_cart": {
    "name": "Maintenance cart",
@@ -672,7 +672,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "shipping_crate": {
    "name": "Shipping crate",
@@ -699,7 +699,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "cargo_container": {
    "name": "Shipping container",

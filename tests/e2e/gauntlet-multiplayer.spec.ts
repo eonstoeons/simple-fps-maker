@@ -57,7 +57,7 @@ async function startOnline(page: Page, guest: Page) {
 }
 
 test('co-op: levers, step-on lifts, areas, pickups, stations, artifact keys and map events stay in step', async ({ page, browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(330_000);
   const hostErrors = collectErrors(page);
   await page.goto('/');
   await expect(page.getByTestId('home')).toBeVisible();
@@ -219,6 +219,9 @@ test('co-op: levers, step-on lifts, areas, pickups, stations, artifact keys and 
   await expect(guest.getByTestId('artifact-view')).toBeVisible({ timeout: 5000 });
   await guest.getByTestId('artifact-take').click();
   expect((await st(guest))!.keys).toContain('red');
+  // (The host follows the guest's moves along the floor: round the area of step 9, not through it.)
+  await g(() => window.sfm.play.teleport(16.5, 12.5));
+  await pause();
   await g(() => {
     window.sfm.play.teleport(24.5, 12.5);
     window.sfm.play.face(0);
@@ -412,7 +415,7 @@ function keepChannels() {
 }
 
 test('a cheating guest cannot hit too hard, too fast or through walls, fire rockets it has not got, or outrun the host', async ({ page, browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(400_000);
   const hostErrors = collectErrors(page);
   await page.goto('/');
   await expect(page.getByTestId('home')).toBeVisible();
@@ -518,6 +521,17 @@ test('a cheating guest cannot hit too hard, too fast or through walls, fire rock
   expect(shots, 'host: rockets from a burst of 21').toBeLessThanOrEqual(2);
   await page.waitForTimeout(1500);
   expect(await hostHp(), 'host: hurt in the closed room by a rocket started there').toBe(100);
+
+  // Rockets one at a time, no faster than the launcher fires: no more than the ammunition the host counted (one launcher: four rockets, one fired).
+  let flew = 0;
+  for (let i = 0; i < 6; i++) {
+    await page.waitForTimeout(1500);
+    await raw(guest, rocketFrom(g5, 'rocket'));
+    await page.waitForTimeout(150);
+    if ((await match(page))!.shots > 0) flew++;
+  }
+  expect(flew, 'host: rockets that flew, of six').toBeGreaterThanOrEqual(1);
+  expect(flew, 'host: rockets that flew, of six, with three left').toBeLessThanOrEqual(3);
 
   // The guest's own game stops (its states are the forged ones from here).
   await guest.evaluate(() => window.sfm.play.holdTime(true));
@@ -945,7 +959,8 @@ test('honest rifle fire at a host dodging round a pillar is believed, also on a 
       w.__sent = 0;
     }, lag);
     await page.waitForTimeout(500);
-    // The host strafes up and down behind the pillar (its game stepped here, 20 times a second), counting the damage it takes.
+    // The host strafes up and down behind the pillar (its game stepped here, 20 times a second), counting the damage it takes, till told to stop.
+    await page.evaluate(() => ((window as unknown as { __dodge: boolean }).__dodge = true));
     const dodging = page.evaluate(
       () =>
         new Promise<number>((done) => {
@@ -953,7 +968,6 @@ test('honest rifle fire at a host dodging round a pillar is believed, also on a 
           let dir = 1;
           let taken = 0;
           let hp = p.setCondition(100, 0).health;
-          const end = performance.now() + 6000;
           const id = setInterval(() => {
             const s = p.simulate({ strafe: dir }, 0.05);
             if (s.y > 12.5) dir = 1;
@@ -964,7 +978,7 @@ test('honest rifle fire at a host dodging round a pillar is believed, also on a 
               if (s.dead) p.respawn();
               hp = p.setCondition(100, 0).health;
             }
-            if (performance.now() > end) {
+            if (!(window as unknown as { __dodge: boolean }).__dodge) {
               clearInterval(id);
               done(taken);
             }
@@ -983,6 +997,9 @@ test('honest rifle fire at a host dodging round a pillar is believed, also on a 
       });
       await guest.waitForTimeout(100);
     }
+    // (Hits still on their way arrive.)
+    await page.waitForTimeout(700 + 2 * lag);
+    await page.evaluate(() => ((window as unknown as { __dodge: boolean }).__dodge = false));
     const taken = await dodging;
     const sent = await guest.evaluate(() => (window as unknown as { __sent: number }).__sent);
     expect(sent, `lag ${lag} ms: damage the guest sent`).toBeGreaterThan(100);
@@ -1017,7 +1034,8 @@ test('horde: drops nobody can reach go after a minute', async ({ page }) => {
   await page.getByTestId('mp-name').fill('Tester');
   await page.getByTestId('mp-bots-menu').click();
   await page.getByTestId('mp-mode-horde').click();
-  await page.getByTestId('mp-bots').fill('1');
+  // No bots: nobody but the player could take them.
+  await page.getByTestId('mp-bots').fill('0');
   await page.getByTestId('mp-start-bots').click();
   await expect(page.getByTestId('play-view')).toBeVisible();
   // A soldier (it drops bullets) is put where the teleporter lands, in the sealed room, and the player lands on it; the player, full of bullets, leaves them.

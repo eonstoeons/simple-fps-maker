@@ -118,6 +118,22 @@ def W(wid, name, profile, pack, w, packs, tags, stats, sound, **kw):
 
 KN, SW, AX, BL, PW, PO, IM, HI, FA, SF, DU, OV = ('melee-knives', 'melee-swords', 'melee-axes', 'melee-blunt', 'melee-powered', 'melee-polearms',
                                                   'melee-improvised', 'melee-historical', 'melee-fantasy', 'melee-scifi', 'melee-dual', 'melee-oversized')
+
+# Gauntlets (built along the forearm) are punched palm-down with the forearm running forward from
+# the bottom right, the fist well away from the eye, so the gauntlet reads and does not fill the view.
+GAUNTLET = {
+    'idle': ((0.12, 0.4, -0.16), (-0.95, 0.05, 0.3), (-0.1, 0.94, 0.3), (0.21, 0.12, -0.31)),
+    'light1': ((0.16, 0.32, -0.2), (-0.95, 0.05, 0.3), (-0.05, 0.94, 0.3), (0.25, 0.04, -0.34)),
+    'light2': ((0.04, 0.55, -0.08), (-0.95, 0.0, 0.3), (-0.1, 0.99, 0.05), (0.12, 0.27, -0.17)),
+    'light3': ((0.08, 0.47, -0.12), (-0.95, 0.0, 0.3), (-0.1, 0.97, 0.2), (0.16, 0.19, -0.25)),
+    'heavy1': ((0.2, 0.28, -0.22), (-0.8, 0.0, 0.6), (-0.05, 0.95, 0.3), (0.28, 0.0, -0.34)),
+    'heavy2': ((0.2, 0.3, -0.08), (-0.85, 0.2, 0.5), (-0.2, 0.85, 0.5), (0.3, 0.05, -0.22)),
+    'heavy3': ((0.0, 0.58, -0.03), (-0.95, 0.0, 0.3), (-0.15, 0.98, 0.1), (0.1, 0.3, -0.15)),
+    'heavy4': ((-0.04, 0.54, -0.07), (-0.95, 0.0, 0.3), (-0.25, 0.96, 0.05), (0.07, 0.27, -0.19)),
+    'recover': ((0.1, 0.43, -0.15), (-0.95, 0.05, 0.3), (-0.1, 0.95, 0.28), (0.19, 0.15, -0.29)),
+    'inspect1': ((0.06, 0.36, -0.1), (-1, 0, 0), (0, 0.3, 0.95), (0.11, 0.27, -0.39)),
+    'inspect2': ((0.1, 0.36, -0.1), (-0.76, -0.57, 0.18), (0, 0.3, 0.95), (0.15, 0.27, -0.39)),
+}
 # ---- knives and daggers
 W('survival_knife', 'Survival knife', 'knife', KN, 0.3, ['survival', 'military'], ['knife', 'saw back', 'compass', 'hollow handle'], (22, 46, 2.6, 1.2),
   ('knife', 0.95))
@@ -236,7 +252,7 @@ W('shock_baton', 'Shock baton', 'blunt', PW, 0.36, ['scifi', 'police'], ['baton'
 W('powered_hammer', 'Powered hammer', 'heavy', PW, 0.5, ['scifi', 'industrial'], ['hammer', 'piston', 'powered', 'two-handed'], (70, 150, 0.8, 1.7),
   ('power-hammer', 1.0), two=-0.24, glow='orange', slide=0.25)
 W('mechanical_claw', 'Mechanical claw', 'fist', PW, 0.32, ['scifi', 'horror'], ['claw', 'gauntlet', 'talons', 'hydraulic'], (28, 60, 2.2, 1.15),
-  ('claw', 1.0))
+  ('claw', 1.0), keys=GAUNTLET)
 # ---- polearms
 W('short_spear', 'Short spear', 'polearm', PO, 0.5, ['ancient', 'tribal'], ['spear', 'short', 'leaf blade'], (36, 72, 1.4, 1.9), ('spear', 1.1), two=0.3)
 W('boar_spear', 'Hunting spear', 'polearm', PO, 0.55, ['medieval', 'hunting'], ['spear', 'lugs', 'wide head', 'hunting'], (42, 86, 1.25, 2.1),
@@ -293,7 +309,8 @@ W('kanabo', 'Japanese kanabo', 'heavy', HI, 0.55, ['japanese', 'historical', 'fa
 W('hwando', 'Korean hwando', 'sword', HI, 0.5, ['korean', 'historical'], ['sword', 'korean', 'curved', 'red wrap'], (38, 76, 1.75, 1.5), ('sword', 1.0))
 W('talwar', 'Indian talwar', 'sword', HI, 0.52, ['indian', 'historical'], ['sword', 'disc pommel', 'curved', 'knuckle bow'], (40, 78, 1.7, 1.5),
   ('sword', 0.95))
-W('pata', 'Indian pata', 'fist', HI, 0.55, ['indian', 'historical'], ['gauntlet sword', 'pata', 'thrusting'], (40, 82, 1.7, 1.6), ('sword', 0.9))
+W('pata', 'Indian pata', 'fist', HI, 0.55, ['indian', 'historical'], ['gauntlet sword', 'pata', 'thrusting'], (40, 82, 1.7, 1.6), ('sword', 0.9),
+  keys=GAUNTLET)
 W('kampilan', 'Filipino kampilan', 'heavy', HI, 0.6, ['filipino', 'historical'], ['sword', 'long', 'forked pommel', 'two-handed'], (56, 118, 0.95, 1.8),
   ('swing-heavy', 1.0), two=-0.12)
 W('macuahuitl', 'Macuahuitl', 'blunt', HI, 0.5, ['aztec', 'historical'], ['club', 'obsidian', 'wooden', 'aztec'], (40, 82, 1.45, 1.45), ('blunt', 0.9))
@@ -317,7 +334,7 @@ W('shadow_blade', 'Shadow blade', 'sword', FA, 0.5, ['fantasy', 'horror'], ['swo
 W('giant_club', 'Giant club', 'heavy', FA, 0.6, ['fantasy', 'ogre'], ['club', 'huge', 'knotted', 'two-handed'], (68, 145, 0.75, 1.75),
   ('swing-heavy', 0.7), two=-0.13)
 W('death_scythe', 'Scythe of death', 'heavy', FA, 0.6, ['fantasy', 'horror'], ['scythe', 'skull', 'green', 'reaper'], (72, 150, 0.8, 2.1),
-  ('swing-heavy', 0.75), two=0.42, glow='green')
+  ('swing-heavy', 0.75), two=-0.42, slide=0.42, glow='green')
 W('bone_axe', 'Bone weapon', 'blunt', FA, 0.42, ['fantasy', 'prehistoric', 'horror'], ['bone', 'jawbone', 'teeth', 'axe'], (36, 74, 1.55, 1.35),
   ('blunt', 0.9))
 W('living_blade', 'Living organic weapon', 'sword', FA, 0.5, ['horror', 'fantasy', 'alien'], ['blade', 'flesh', 'chitin', 'living'], (46, 94, 1.7, 1.5),
@@ -338,11 +355,11 @@ W('electric_sword', 'Electric sword', 'energy', SF, 0.45, ['scifi'], ['sword', '
 W('energy_axe', 'Energy axe', 'blunt', SF, 0.42, ['scifi'], ['axe', 'energy', 'field', 'blue'], (50, 102, 1.5, 1.4), ('energy-blade', 0.8), glow='blue')
 W('plasma_axe', 'Plasma axe', 'blunt', SF, 0.42, ['scifi'], ['axe', 'plasma', 'canister', 'green'], (54, 108, 1.4, 1.4), ('plasma', 0.8), glow='toxic')
 W('power_fist', 'Mechanical fist', 'fist', SF, 0.4, ['scifi', 'military'], ['fist', 'gauntlet', 'piston', 'powered'], (34, 80, 1.8, 1.1),
-  ('power-hammer', 1.2), glow='orange')
+  ('power-hammer', 1.2), glow='orange', keys=GAUNTLET)
 W('wrist_blade', 'Retractable blade', 'fist', SF, 0.36, ['scifi', 'cyberpunk'], ['blade', 'bracer', 'retractable', 'forearm'], (30, 62, 2.4, 1.25),
-  ('swing-knife', 0.95))
+  ('swing-knife', 0.95), keys=GAUNTLET)
 W('energy_scythe', 'Energy scythe', 'heavy', SF, 0.6, ['scifi'], ['scythe', 'energy', 'violet', 'two-handed'], (66, 140, 0.85, 2.1),
-  ('energy-blade', 0.7), two=0.42, glow='violet')
+  ('energy-blade', 0.7), two=-0.38, slide=0.38, glow='violet')
 W('alien_blade', 'Alien organic blade', 'sword', SF, 0.45, ['scifi', 'alien', 'horror'], ['blade', 'alien', 'translucent', 'green'], (46, 92, 1.75, 1.45),
   ('flesh-squelch', 0.9), glow='green')
 W('gravity_maul', 'Gravity maul', 'heavy', SF, 0.55, ['scifi'], ['hammer', 'gravity', 'floating plates', 'two-handed'], (76, 160, 0.72, 1.8),
@@ -384,7 +401,7 @@ W('giant_bone_club', 'Giant bone club', 'heavy', OV, 0.7, ['fantasy', 'prehistor
 W('giant_spiked_mace', 'Giant spiked mace', 'heavy', OV, 0.7, ['fantasy', 'medieval'], ['mace', 'spikes', 'huge', 'two-handed'], (102, 225, 0.52, 2.0),
   ('swing-heavy', 0.6), two=-0.24, slide=0.25)
 W('giant_scythe', 'Oversized fantasy scythe', 'heavy', OV, 0.75, ['fantasy', 'horror'], ['scythe', 'huge', 'two-handed'], (95, 215, 0.55, 2.3),
-  ('swing-heavy', 0.6), two=0.42)
+  ('swing-heavy', 0.6), two=-0.5, slide=0.5)
 
 # ===================================================================== the claims
 # Every name of the owner's list (docs/catalog/requests/melee-2026-12-06.md), by section, and the
@@ -2216,7 +2233,9 @@ if IN_BLENDER:
         box(root, (0.024, 0.018, 0.1), (0, 0.0, 0.0), m=SCI_DARK(), bev=0.004, name='palm_bar')
 
         def make(arm, parts):
-            box(arm, (0.075, 0.17, 0.03), (0.0, -0.1, 0.05), m=SCI_MID(), bev=0.01, name='plate')
+            box(arm, (0.09, 0.17, 0.026), (0.0, -0.1, 0.046), m=SCI_MID(), bev=0.01, name='plate')
+            for s_ in (-1, 1):
+                box(arm, (0.012, 0.16, 0.05), (s_ * 0.046, -0.1, 0.022), m=SCI_MID(), bev=0.005, name=f'side{s_}')
             for i in range(3):
                 box(arm, (0.08, 0.012, 0.034), (0, -0.16 + i * 0.05, 0.05), m=SCI_DARK(), bev=0.002, name=f'rib{i}')
             for k, x in enumerate((-0.026, 0.0, 0.026)):
@@ -2625,7 +2644,9 @@ if IN_BLENDER:
             for k in range(4):
                 box(arm, (0.022, 0.04, 0.03), (-0.036 + k * 0.024, 0.13 + out, 0.02), m=DARK_STEEL(), bev=0.005, name=f'knuckle{k}')
             box(arm, (0.1, 0.12, 0.035), (0.0, 0.05, 0.055), m=SCI_MID(), bev=0.01, name='hand_plate')
-            box(arm, (0.09, 0.2, 0.045), (0.0, -0.11, 0.06), m=SCI_DARK(), bev=0.012, name='pack')
+            box(arm, (0.09, 0.2, 0.04), (0.0, -0.11, 0.056), m=SCI_DARK(), bev=0.012, name='pack')
+            for s_ in (-1, 1):
+                box(arm, (0.012, 0.18, 0.055), (s_ * 0.047, -0.11, 0.026), m=SCI_DARK(), bev=0.005, name=f'side{s_}')
             for x in (-0.028, 0.028):
                 cyl(arm, 0.011, 0.13 + out, (x, 0.02 + out / 2, 0.088), m=POLISHED(), seg=12, name=f'piston{x}', axis='Y')
                 cyl(arm, 0.015, 0.07, (x, -0.08, 0.088), m=SCI_MID(), seg=12, bev=0.002, name=f'cylinder{x}', axis='Y')
@@ -2643,7 +2664,9 @@ if IN_BLENDER:
         ext = 1.0 if f in ('light1', 'light2', 'light3', 'heavy1', 'heavy2', 'heavy3', 'heavy4', 'inspect2') else (0.45 if f != 'pickup' else 0.0)
 
         def make(arm, parts):
-            box(arm, (0.07, 0.19, 0.03), (0, -0.1, 0.05), m=SCI_MID(), bev=0.01, name='bracer')
+            box(arm, (0.09, 0.19, 0.026), (0, -0.1, 0.046), m=SCI_MID(), bev=0.01, name='bracer')
+            for s_ in (-1, 1):
+                box(arm, (0.012, 0.18, 0.05), (s_ * 0.046, -0.1, 0.022), m=SCI_MID(), bev=0.005, name=f'side{s_}')
             for i in range(3):
                 box(arm, (0.074, 0.012, 0.034), (0, -0.17 + i * 0.06, 0.05), m=SCI_DARK(), bev=0.002, name=f'strap{i}')
             box(arm, (0.03, 0.16, 0.02), (0.0, -0.06, 0.074), m=SCI_DARK(), bev=0.004, name='rail')
@@ -3061,8 +3084,8 @@ if IN_BLENDER:
             'light3': ((-0.04, 0.44, -0.24), (-0.9, 0.35, 0.25), (-0.3, -0.95, 0.05), (0.26, 0.22, -0.46), (0.1, 0.18, -0.52)),
             'heavy1': ((0.24, 0.32, -0.06), (0.2, 0.2, 0.96), (-1, 0.1, 0.2), (0.42, 0.08, -0.36), (0.14, 0.06, -0.48)),
             'heavy2': ((0.22, 0.3, -0.02), (0.15, -0.45, 0.88), (0, 0.88, 0.47), (0.42, 0.04, -0.32), (0.12, 0.02, -0.46)),
-            'heavy3': ((0.06, 0.34, -0.2), (-0.08, 0.9, 0.42), (0, 0.42, -0.9), (0.3, 0.18, -0.5), (0.0, 0.0, -0.56)),
-            'heavy4': ((0.04, 0.36, -0.26), (-0.1, 0.99, 0.05), (0, 0.05, -1), (0.28, 0.2, -0.54), (0.0, 0.02, -0.6)),
+            'heavy3': ((0.1, 0.36, -0.2), (-0.45, 0.75, 0.48), (-0.58, 0.16, -0.79), (0.32, 0.18, -0.5), (0.12, 0.0, -0.56)),
+            'heavy4': ((0.04, 0.38, -0.26), (-0.55, 0.83, -0.05), (-0.18, -0.17, -0.94), (0.28, 0.2, -0.54), (0.1, 0.0, -0.6)),
             'recover': ((0.12, 0.38, -0.22), (-0.3, 0.75, 0.6), (-0.6, -0.4, -0.65), (0.32, 0.14, -0.48), (0.04, 0.1, -0.52)),
             'block': ((0.14, 0.38, -0.1), (-0.65, 0.25, 0.72), (0, 1, 0), (0.34, 0.12, -0.44), (0.0, 0.12, -0.48)),
             'inspect1': ((0.12, 0.36, -0.2), (-0.4, 0.6, 0.69), (1, 0.3, 0.2), (0.32, 0.1, -0.48), (0.04, 0.1, -0.5)),

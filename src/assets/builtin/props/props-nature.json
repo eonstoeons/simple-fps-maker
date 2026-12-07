@@ -101,7 +101,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "log_fallen": {
    "name": "Fallen log",
@@ -126,7 +126,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "driftwood": {
    "name": "Driftwood",
@@ -151,7 +151,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "branches_pile": {
    "name": "Fallen branches",
@@ -177,7 +177,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "rocks_small": {
    "name": "Rocks",
@@ -206,7 +206,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "cliff_face": {
    "name": "Rock cliff",
@@ -235,7 +235,7 @@
    "size": 2.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "rock_arch": {
    "name": "Natural rock arch",
@@ -261,7 +261,7 @@
    "size": 2.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "stalagmites": {
    "name": "Stalagmites",
@@ -287,7 +287,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "stalactites": {
    "name": "Stalactites",
@@ -314,7 +314,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "icicles": {
    "name": "Icicles",
@@ -340,7 +340,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "ice_chunks": {
    "name": "Ice chunks",
@@ -366,7 +366,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "snowdrift": {
    "name": "Snowdrift",
@@ -392,7 +392,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "crystals_natural": {
    "name": "Quartz crystals",
@@ -418,7 +418,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "ore_vein": {
    "name": "Mineral deposit",
@@ -469,7 +469,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "burrow": {
    "name": "Burrow",
@@ -496,7 +496,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "animal_den": {
    "name": "Animal den",
@@ -525,7 +525,7 @@
    "size": 2.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "shells": {
    "name": "Sea shells",
@@ -549,7 +549,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "coral": {
    "name": "Coral",
@@ -573,7 +573,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "beach_debris": {
    "name": "Beach debris",
@@ -601,7 +601,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "beehive": {
    "name": "Beehive",
@@ -627,7 +627,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "termite_mound": {
    "name": "Termite mound",
@@ -652,7 +652,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "anthill": {
    "name": "Anthill",
@@ -678,7 +678,7 @@
    "size": 0.5,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "roots_exposed": {
    "name": "Tree roots",
@@ -703,7 +703,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "pond": {
    "name": "Pond",
@@ -733,7 +733,7 @@
    "size": 2.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "rock_pool": {
    "name": "Rock pool",
@@ -760,7 +760,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "stream": {
    "name": "Stream",
@@ -843,7 +843,7 @@
    "size": 2.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   }
  }
 }

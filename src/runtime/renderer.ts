@@ -760,7 +760,7 @@ export class Renderer {
   /**
    * Make every shader, texture and buffer again from what was kept, after the graphics card was
    * reset. False (and `failed`) if the card cannot: the game then waits, and the player is told
-   * (play/Session.tsx), who can try again (this) or reload the page.
+   * (player/Session.tsx), who can try again (this) or reload the page.
    */
   restore(): boolean {
     if (this.disposed || this.gl.isContextLost()) return false;
@@ -1477,7 +1477,14 @@ export class Renderer {
     gl.bindVertexArray(this.emptyVao);
     for (const it of o.items) {
       const tex = this.overlayTex.get(it.id);
-      if (!tex) continue;
+      if (!tex) {
+        // Said once in the console, like a missing world picture (layerOf), so a weapon picture that is not there is easy to find.
+        if (!it.id.startsWith('own/') && !this.missing.has(it.id)) {
+          this.missing.add(it.id);
+          console.warn(`Simple FPS Maker: no weapon picture called "${it.id}".`);
+        }
+        continue;
+      }
       // Picture pixels → screen pixels (origin top-left) → clip space.
       let x0 = w / 2 + (it.x - o.base.w / 2) * scale;
       let x1 = x0 + it.w * scale;

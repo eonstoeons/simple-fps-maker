@@ -4012,6 +4012,149 @@
    "boss": false,
    "notes": "The ghost of a knight: the same great helm and long sword, but all pale, faintly glowing blue-white with mist trailing off it."
   },
+  "undead_revenant": {
+   "name": "Revenant",
+   "group": "undead",
+   "family": "Knights",
+   "tags": [
+    "revenant",
+    "undead",
+    "knight",
+    "skull",
+    "rusted armor",
+    "sword"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "undead_revenant.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.35,
+    "height": 0.88,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.32,
+    "height": 7.0,
+    "stride": 0.4,
+    "painChance": 0.2,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.31,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 180,
+    "damage": 24,
+    "speed": 2.3,
+    "aggression": 85,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "skeleton",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "A dead knight that will not stay down: rusted, dented plate and a rotted cape over a bare skull with red eye-lights, under an open helm. Faster and angrier than the black knight; cuts with a long sword."
+  },
   "undead_executioner": {
    "name": "Undead executioner",
    "group": "undead",

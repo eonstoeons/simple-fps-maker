@@ -12,7 +12,8 @@ For each style this lists:
   its lists yet.
 - **To make**: props the style still needs. Nothing in the library fits these yet.
 
-197 styles, as the furniture lists in `src/project/presets.ts` stood when this was written.
+197 styles, as the furniture lists in `src/project/presets.ts` stood when this was written; the
+seven added later for the floor and ceiling list are at the end.
 
 ## Modern
 
@@ -260,3 +261,15 @@ For each style this lists:
 | Village street (open sky) (`village_street`) | `barrel_wood`, `barrels_stack`, `hand_cart`, `market_stall`, `standing_torch`, `well` | none | none |
 | Ship deck (open sky) (`ship_deck`) | `anchor`, `barrel_wood`, `ship_fittings` | none | mast, ship's wheel, rope coil, cannon |
 | Building site (open sky) (`scaffold_yard`) | `cable_spool`, `cement_mixer`, `scaffolding`, `wheelbarrow` | `warning_tape` | skip |
+
+## Added for the floor and ceiling list
+
+| Style | Has now | More that would suit it | To make |
+| --- | --- | --- | --- |
+| Abandoned hospital (`abandoned_hospital`) | `chair_broken`, `hanging_wires`, `mattress_dirty`, `medical_waste_bin` | `blood_pool`, `bed_single` | wheelchair, rusted hospital bed |
+| Military facility (`military_facility`) | `cabinet_steel`, `comms_station`, `dome_camera`, `lockers`, `map_board`, `sign_military_zone`, `star_stencil_floor`, `supply_crates` | none | weapon rack wall |
+| Space station (`space_station`) | `android_charger`, `holo_table`, `life_support`, `nav_console`, `repair_station`, `scifi_airlock_sign`, `scifi_terminal`, `space_rack` | none | sleeping pod |
+| Abandoned house (`abandoned_house`) | `armchair_rotting`, `chair_broken`, `clock_broken`, `cobweb_hanging`, `curtain_torn`, `mattress_dirty`, `table_overturned`, `tv_broken` | none | rotten sofa |
+| Alien facility (`alien_facility`) | `alien_artifact`, `alien_machine`, `biomech_pillar`, `quantum_core`, `tesla_device` | none | alien pod |
+| Post-apocalyptic building (`ruined_building`) | `belongings`, `ceiling_debris`, `hanging_wires`, `mattress_dirty`, `shopping_cart`, `supply_crates`, `table_overturned` | none | scrap barricade |
+| Cyberpunk interior (`cyberpunk`) | `atm`, `counter`, `holo_table`, `neon_sign`, `pa_speaker`, `scifi_terminal`, `stool_bar`, `vending_machine` | none | noodle stall |

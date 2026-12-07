@@ -27,7 +27,7 @@
    "size": 0.5,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "barrels_stack": {
    "name": "Stacked barrels",
@@ -54,7 +54,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "chest_wood": {
    "name": "Wooden chest",
@@ -81,7 +81,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "treasure_chest": {
    "name": "Open treasure chest",
@@ -111,7 +111,7 @@
     "radius": 1,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "armor_stand": {
    "name": "Armour stand",
@@ -137,7 +137,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "weapon_rack_medieval": {
    "name": "Medieval weapon rack",
@@ -187,7 +187,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "shield_round": {
    "name": "Round wooden shield",
@@ -212,7 +212,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "banner_wall": {
    "name": "Wall banner",
@@ -239,7 +239,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "banner_pole": {
    "name": "Standard banner",
@@ -265,7 +265,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "throne": {
    "name": "Throne",
@@ -345,7 +345,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "spellbook_lectern": {
    "name": "Spell book on lectern",
@@ -376,7 +376,7 @@
     "radius": 2,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "potions": {
    "name": "Potion bottles",
@@ -436,7 +436,7 @@
     "radius": 2,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "alchemy_table": {
    "name": "Alchemy table",
@@ -468,7 +468,7 @@
     "radius": 2,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "crystal_cluster": {
    "name": "Magic crystals",
@@ -526,7 +526,7 @@
    "size": 0.5,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "statue_knight": {
    "name": "Stone statue",
@@ -553,7 +553,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "gargoyle": {
    "name": "Gargoyle statue",
@@ -578,7 +578,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "stone_altar": {
    "name": "Stone altar",
@@ -603,7 +603,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "reliquary": {
    "name": "Reliquary",
@@ -630,7 +630,7 @@
    "size": 0.5,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "golden_idol": {
    "name": "Golden idol",
@@ -659,7 +659,7 @@
     "radius": 1,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "treasure_pile": {
    "name": "Treasure pile",
@@ -716,7 +716,7 @@
    "size": 0.5,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "ritual_objects": {
    "name": "Ritual objects",
@@ -747,7 +747,7 @@
     "radius": 1,
     "flicker": true
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "trophy_head": {
    "name": "Mounted antlers",
@@ -774,7 +774,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "anvil": {
    "name": "Anvil",
@@ -800,7 +800,7 @@
    "size": 0.5,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "forge": {
    "name": "Blacksmith forge",
@@ -857,7 +857,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "hand_cart": {
    "name": "Wooden hand cart",
@@ -884,7 +884,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "runestone": {
    "name": "Rune stone",
@@ -915,7 +915,7 @@
     "radius": 1,
     "flicker": false
    },
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "tapestry": {
    "name": "Tapestry",
@@ -941,7 +941,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "inn_sign": {
    "name": "Hanging inn sign",
@@ -968,7 +968,7 @@
    "size": 1.0,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "grain_barrel": {
    "name": "Barrel of grain",
@@ -995,7 +995,7 @@
    "size": 0.5,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "basket_apples": {
    "name": "Basket of apples",
@@ -1021,7 +1021,7 @@
    "size": 0.5,
    "solid": false,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "market_stall": {
    "name": "Market stall",
@@ -1049,7 +1049,7 @@
    "size": 2.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "hay_bales": {
    "name": "Hay bales",
@@ -1076,7 +1076,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   },
   "well": {
    "name": "Stone well",
@@ -1130,7 +1130,7 @@
    "size": 1.0,
    "solid": true,
    "light": null,
-   "notes": ""
+   "notes": "Shown at about 0% of real size so it fits its picture."
   }
  }
 }

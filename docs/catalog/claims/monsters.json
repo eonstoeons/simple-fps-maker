@@ -333,6 +333,15 @@
   "notes": "monsters pack; checked on review undead_knight: pass 4 (final renders, 2026-12-06)."
  },
  {
+  "name": "Revenant",
+  "cat": "Enemies and monsters",
+  "sub": "Undead",
+  "covers": [
+   "creature:undead_revenant"
+  ],
+  "notes": "monsters pack; checked on review undead_revenant: pass 5 (final renders, 2026-12-06)."
+ },
+ {
   "name": "Other undead variants",
   "cat": "Enemies and monsters",
   "sub": "Undead",
@@ -903,6 +912,24 @@
   "notes": "monsters pack; checked on review alien_spitter: pass 4 (final renders, 2026-12-06)."
  },
  {
+  "name": "Tentacle monster",
+  "cat": "Enemies and monsters",
+  "sub": "Alien creatures",
+  "covers": [
+   "creature:demon_tentacle"
+  ],
+  "notes": "monsters pack; checked on review demon_tentacle: pass 4 (final renders, 2026-12-06). The tentacled horror (a mass of flesh on six tentacles with whipping arms) serves for a tentacle monster."
+ },
+ {
+  "name": "Hive guardian",
+  "cat": "Enemies and monsters",
+  "sub": "Alien creatures",
+  "covers": [
+   "creature:alien_brute"
+  ],
+  "notes": "monsters pack; checked on review alien_brute: pass 4 (final renders, 2026-12-06). The alien brute (a huge armoured alien) serves as the hive guardian."
+ },
+ {
   "name": "Failed experiment",
   "cat": "Enemies and monsters",
   "sub": "Mutants and experiments",
@@ -1108,6 +1135,42 @@
    "creature:boss_mutant_titan"
   ],
   "notes": "monsters pack; checked on review boss_mutant_titan: pass 4 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Giant laboratory specimen",
+  "cat": "Enemies and monsters",
+  "sub": "Mutants and experiments",
+  "covers": [
+   "creature:mutant_brute"
+  ],
+  "notes": "monsters pack; checked on review mutant_brute: pass 4 (final renders, 2026-12-06). The mutant brute (a towering escaped hulk in broken shackles) serves as the giant laboratory specimen."
+ },
+ {
+  "name": "Genetic monster",
+  "cat": "Enemies and monsters",
+  "sub": "Mutants and experiments",
+  "covers": [
+   "creature:mutant_abomination"
+  ],
+  "notes": "monsters pack; checked on review mutant_abomination: pass 2 (preview renders, 2026-12-06). The abomination (fused flesh on six human arms) serves as a genetic monster."
+ },
+ {
+  "name": "Fast mutation",
+  "cat": "Enemies and monsters",
+  "sub": "Mutants and experiments",
+  "covers": [
+   "creature:mutant_hound"
+  ],
+  "notes": "monsters pack; checked on review mutant_hound: pass 4 (final renders, 2026-12-06). The mutant hound (a very fast hairless mutated dog) serves as a fast mutation."
+ },
+ {
+  "name": "Unstable organism",
+  "cat": "Enemies and monsters",
+  "sub": "Mutants and experiments",
+  "covers": [
+   "creature:mutant_sludge"
+  ],
+  "notes": "monsters pack; checked on review mutant_sludge: pass 4 (final renders, 2026-12-06). The sludge creature (a shapeless heap of glowing slime) serves as an unstable organism."
  },
  {
   "name": "Security robot",
@@ -1497,6 +1560,51 @@
   "notes": "monsters pack; checked on review fantasy_cultist: pass 4 (final renders, 2026-12-06)."
  },
  {
+  "name": "Stone golem",
+  "cat": "Enemies and monsters",
+  "sub": "Fantasy creatures",
+  "covers": [
+   "creature:fantasy_golem"
+  ],
+  "notes": "monsters pack; checked on review fantasy_golem: pass 5 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Golem",
+  "cat": "Enemies and monsters",
+  "sub": "Fantasy creatures",
+  "covers": [
+   "creature:fantasy_golem"
+  ],
+  "notes": "monsters pack; checked on review fantasy_golem: pass 5 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Ancient guardian",
+  "cat": "Enemies and monsters",
+  "sub": "Fantasy creatures",
+  "covers": [
+   "creature:fantasy_golem"
+  ],
+  "notes": "monsters pack; checked on review fantasy_golem: pass 5 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Iron golem",
+  "cat": "Enemies and monsters",
+  "sub": "Fantasy creatures",
+  "covers": [
+   "creature:fantasy_iron_golem"
+  ],
+  "notes": "monsters pack; checked on review fantasy_iron_golem: pass 5 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Fire elemental",
+  "cat": "Enemies and monsters",
+  "sub": "Fantasy creatures",
+  "covers": [
+   "creature:fantasy_fire_elemental"
+  ],
+  "notes": "monsters pack; checked on review fantasy_fire_elemental: pass 5 (final renders, 2026-12-06)."
+ },
+ {
   "name": "Vampire",
   "cat": "Enemies and monsters",
   "sub": "Fantasy creatures",
@@ -1623,6 +1731,15 @@
    "creature:boss_ai_core"
   ],
   "notes": "monsters pack; checked on review boss_ai_core: pass 4 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Cult leader",
+  "cat": "Enemies and monsters",
+  "sub": "Bosses",
+  "covers": [
+   "creature:boss_cult_leader"
+  ],
+  "notes": "monsters pack; checked on review boss_cult_leader: pass 5 (final renders, 2026-12-06)."
  },
  {
   "name": "Regenerating zombie",

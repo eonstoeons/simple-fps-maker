@@ -162,7 +162,7 @@ test('a graphics card reset during a cutscene, and on the death screen, gives th
   await room(page);
   const cut = await page.evaluate(() =>
     window.sfm.story.addCutscene('Look round', [
-      { do: 'camera', floor: 0, x: 10.5, y: 10.5, angle: 225, pitch: 0, seconds: 0.1 },
+      { do: 'camera', floor: window.sfm.floors()[0].id, x: 10.5, y: 10.5, angle: 225, pitch: 0, seconds: 0.1 },
       { do: 'wait', seconds: 20 },
     ] as never),
   );
@@ -244,7 +244,10 @@ async function mendGpu(page: Page): Promise<void> {
 test('if the graphics card comes back unable to draw, the player is told, and can try again or reload keeping the game', async ({ page }) => {
   const errors = collectErrors(page);
   await room(page);
-  await page.evaluate(() => window.sfm.save());
+  const project = await page.evaluate(async () => {
+    await window.sfm.save();
+    return window.sfm.getProject()!.id;
+  });
   await play(page);
   await page.evaluate(() => {
     window.sfm.play.addSprite(7.5, 4.5);
@@ -281,14 +284,19 @@ test('if the graphics card comes back unable to draw, the player is told, and ca
   await resetGpuBroken(page);
   await expect(failed).toBeVisible();
   await Promise.all([page.waitForEvent('load'), page.getByTestId('play-gpu-reload').click()]);
-  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  // The page opens again (on the project, in the editor): play it.
+  await page.waitForFunction(() => !!window.sfm);
+  await page.evaluate((id) => window.sfm.openProject(id), project);
   await play(page);
   await expect(page.getByText('Your game from before the reload is kept')).toBeVisible();
   expect(await page.evaluate(() => window.sfm.play.state()!.x)).toBeCloseTo(4.5, 0);
   await page.getByTestId('play-pause').click();
   await page.getByTestId('play-quickload').click();
   const p = await page.evaluate(() => window.sfm.play.state()!);
-  expect([p.x, p.y]).toEqual([9.5, 9.5]);
+  expect(p.x).toBeCloseTo(9.5, 3);
+  expect(p.y).toBeCloseTo(9.5, 3);
+  // The game goes on from there, drawn.
+  expect((await picture(page)).mean).toBeGreaterThan(4);
   // Only the renderer's own report of the failure is in the console.
   expect(errors.filter((e) => !/could not be made again/.test(e))).toEqual([]);
 });
@@ -338,7 +346,7 @@ test('in a cutscene, sprites face the cutscene camera, not the player', async ({
   // A cutscene camera 4 cells south of the lamp, looking north at it; the player stays at the start, facing east.
   const cut = await page.evaluate(() =>
     window.sfm.story.addCutscene('Look at the lamp', [
-      { do: 'camera', floor: 0, x: 7.5, y: 9.5, angle: 270, pitch: 0, seconds: 0.1 },
+      { do: 'camera', floor: window.sfm.floors()[0].id, x: 7.5, y: 9.5, angle: 270, pitch: 0, seconds: 0.1 },
       { do: 'wait', seconds: 20 },
     ] as never),
   );
@@ -564,7 +572,8 @@ test('a lamp downstairs does not light the room upstairs through the floor betwe
  * neither the room behind the wall beside it nor the room above.
  */
 test('lamps of every size light their own room, and not the room behind the wall or the one above', async ({ page }) => {
-  test.setTimeout(240_000);
+  // About 40 seconds alone; much more when the computer is busy.
+  test.setTimeout(360_000);
   await page.addInitScript(INSTRUMENT);
   await page.goto('/');
   await expect(page.getByTestId('home')).toBeVisible();

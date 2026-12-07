@@ -108,7 +108,7 @@ test('1. an AI request waits; the other tab’s save is opened ("Open the other 
 
 // ------------------------------------------------------------------ 2. two tabs saving at the same moment
 
-test('2. two tabs with the project open save at the same moment (an AI saving here, the owner pressing Ctrl+S there): one of them is asked, never both written', async ({
+test('2. two tabs with the project open save at the same moment (a script in each, as two AI helpers would): a tab told "saved" always has its room in storage', async ({
   page,
   context,
 }) => {
@@ -436,5 +436,87 @@ test('7. a sprite sheet PNG 8193 × 4 opened in the Animation studio (Open a fil
   expect(shown).not.toMatch(/could not be read/i);
   expect(api).toContain('8193 × 4');
   expect(decoded.filter((w) => w > 8192)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+// ------------------------------------------------------------------ 8. SH-25: a controller in a cutscene that can be skipped
+
+async function fakePad(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const pad = {
+      id: 'Held-out Pad (STANDARD GAMEPAD)',
+      index: 0,
+      connected: true,
+      mapping: 'standard',
+      timestamp: 0,
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+    };
+    (window as unknown as { __pad: typeof pad }).__pad = pad;
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad, null, null, null] });
+    localStorage.setItem('sfm.play.touch', 'off');
+  });
+}
+async function tap(page: Page, button: number): Promise<void> {
+  const set = (on: boolean) =>
+    page.evaluate(
+      ([b, on]) => ((window as unknown as { __pad: { buttons: unknown[] } }).__pad.buttons[b as number] = { pressed: on, touched: on, value: on ? 1 : 0 }),
+      [button, on] as const,
+    );
+  await set(true);
+  await page.waitForTimeout(180);
+  await set(false);
+  await page.waitForTimeout(250);
+}
+
+test('8. controller only, a cutscene that can be skipped with a three-line conversation: each A goes one line (as Enter does), the cutscene goes on after it, and B then skips the rest', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await fakePad(page);
+  await home(page);
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('A goes one line', 'empty');
+    sfm.createRoom(4, 4, 26, 10, { roomHeight: 32 });
+    sfm.placePlayerStart(6, 8, 0);
+    sfm.placeThing(28, 8, 'exit');
+    const t = sfm.addDialogue('Three', { skippable: true });
+    for (const text of ['First line.', 'Second line.', 'Third line.']) sfm.addLine(t, text, { voiced: false });
+    const cut = sfm.story.addCutscene('Talk', [{ do: 'dialogue', id: t }, { do: 'text', text: 'After the talk', seconds: 30 }] as never, true);
+    sfm.story.addEvent('Talk', { enter: { x: 10, y: 4, w: 1, h: 10 } } as never, [{ do: 'cutscene', id: cut }]);
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.holdTime(true);
+    p.teleport(10.5, 8.5);
+    p.simulate({}, 0.2);
+    p.holdTime(false);
+  });
+  await expect(page.getByTestId('cutscene')).toBeVisible();
+  const lines: (string | null)[] = [];
+  const line = () => page.evaluate(() => window.sfm.play.dialogue()?.line.text ?? null);
+  for (let i = 0; i < 3; i++) {
+    await expect(page.getByTestId('dialogue-text')).toHaveAttribute('data-full', 'yes', { timeout: 8000 });
+    lines.push(await line());
+    await tap(page, 0); // A
+  }
+  await page.waitForTimeout(300);
+  const afterTalk = { dialogue: await page.getByTestId('dialogue').count(), cutscene: await page.getByTestId('cutscene').count() };
+  await tap(page, 1); // B
+  await page.waitForTimeout(400);
+  const end = {
+    cutscene: await page.getByTestId('cutscene').count(),
+    menu: await page.getByTestId('play-menu').count(),
+    paused: await page.evaluate(() => window.sfm.play.state()!.paused),
+  };
+  console.log(JSON.stringify({ lines, afterTalk, end }));
+  expect(lines).toEqual(['First line.', 'Second line.', 'Third line.']);
+  expect(afterTalk).toEqual({ dialogue: 0, cutscene: 1 });
+  expect(end).toEqual({ cutscene: 0, menu: 0, paused: false });
   expect(errors).toEqual([]);
 });

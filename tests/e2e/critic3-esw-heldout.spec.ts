@@ -5,9 +5,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors } from './helpers';
 
+// The app is one large bundle: on a busy machine the first load can take a while.
+test.describe.configure({ timeout: 240_000 });
+
 async function home(page: Page): Promise<void> {
-  await page.goto('/');
-  await expect(page.getByTestId('home')).toBeVisible();
+  await page.goto('/', { timeout: 150_000 });
+  await expect(page.getByTestId('home')).toBeVisible({ timeout: 150_000 });
 }
 
 async function play(page: Page): Promise<void> {
@@ -267,4 +270,48 @@ for (const wait of [0, 1])
     expect(r.top, 'the lift could not rise').toBe(0);
     expect(r.sounds, 'its start sound in 10 s').toBeLessThanOrEqual(2);
     expect(errors).toEqual([]);
+  });
+
+// STY-24 family: on a phone (640 x 360, touch), an over-the-action question (three choices) during a cutscene caption.
+// Both must be on the screen and readable: the caption not under the box and not pushed off the top, and the question's
+// first line not cut off.
+for (const size of ['medium', 'large'] as const)
+  test(`held-out STY-24: a phone, ${size} text: a cutscene caption and an over-the-action question are both on the screen`, async ({ page }) => {
+    await page.setViewportSize({ width: 640, height: 360 });
+    await page.addInitScript((size) => {
+      localStorage.setItem('sfm.play.touch', 'on');
+      localStorage.setItem('sfm.play.text', JSON.stringify({ subtitles: true, size, speed: 'fast' }));
+    }, size);
+    await home(page);
+    const ids = await page.evaluate(async () => {
+      const sfm = window.sfm;
+      await sfm.newProject('Phone question', 'empty');
+      sfm.createRoom(4, 4, 20, 10);
+      sfm.placePlayerStart(6, 8, 0);
+      const cut = sfm.story.addCutscene('Later', [{ do: 'text', text: 'Three days later, at the old mill, in the rain that never stops.', seconds: 60 }]);
+      const d = sfm.addDialogue('Radio', { pause: false });
+      const l = sfm.addLine(d, 'Control here. Do you read me? Answer when you can, we are waiting for your report on the mill, the valley and the bridge.', { voiced: false });
+      sfm.addChoice(d, l, 'Loud and clear, Control.', { goto: null });
+      sfm.addChoice(d, l, 'Say again, you are breaking up.', { goto: null });
+      sfm.addChoice(d, l, 'Not now.', { goto: null });
+      return { cut, d };
+    });
+    await play(page);
+    await page.evaluate(({ cut, d }) => {
+      window.sfm.play.playCutscene(cut);
+      window.sfm.play.talk(d);
+      window.sfm.play.simulate({}, 0.1);
+    }, ids);
+    await expect(page.getByTestId('dialogue-text')).toHaveAttribute('data-full', 'yes', { timeout: 15_000 });
+    await expect(page.getByTestId('dialogue-choice-2')).toBeVisible();
+    await page.waitForTimeout(400);
+    const cap = (await page.getByTestId('cutscene-caption').boundingBox())!;
+    const box = (await page.getByTestId('dialogue').boundingBox())!;
+    const text = (await page.getByTestId('dialogue-text').boundingBox())!;
+    await page.screenshot({ path: `.agents/critic3-esw/shots/heldout-phone-question-${size}.png` });
+    const apart = cap.y + cap.height <= box.y || box.y + box.height <= cap.y || cap.x + cap.width <= box.x || box.x + box.width <= cap.x;
+    expect(apart, 'the caption is not under the box').toBe(true);
+    expect(cap.y, 'the caption is not above the top of the screen').toBeGreaterThanOrEqual(0);
+    expect(cap.y + cap.height, 'the caption is not below the bottom').toBeLessThanOrEqual(360);
+    expect(text.y, "the question's first line is not cut off at the top").toBeGreaterThanOrEqual(0);
   });

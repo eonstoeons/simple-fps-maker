@@ -13,6 +13,8 @@
  */
 import { ProjectError } from '../project/normalize';
 import { buildPackage, readPackage, type ImportedPackage } from '../project/package';
+import type { Project } from '../project/types';
+import { leaveOutPictures, unusedPictures } from './builtins';
 import { extractGameHtml } from './desktop';
 
 export const GAME_TAG_ID = 'sfm-game';
@@ -98,11 +100,18 @@ export interface GameHtmlOptions {
   description?: string;
   /** PNG for the browser tab / home screen icon. */
   iconPng?: Uint8Array | null;
+  /** The project in the package: the built-in pictures its game never shows are left out (src/export/builtins.ts). */
+  project?: Project;
+}
+
+/** The app's page for this project's game: without the built-in pictures the game never shows. */
+export async function gameAppHtml(project: Project): Promise<string> {
+  return leaveOutPictures(await appHtml(), unusedPictures(project)).html;
 }
 
 /** The finished game: one HTML file. */
 export async function buildGameHtml(pkg: Uint8Array, opts: GameHtmlOptions): Promise<Uint8Array> {
-  let html = await appHtml();
+  let html = opts.project ? await gameAppHtml(opts.project) : await appHtml();
   const title = escapeHtml(opts.title || 'Game');
   html = html.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${title}</title>`);
   if (opts.description)

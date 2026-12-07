@@ -1756,7 +1756,404 @@
     "pitch": 0.6
    },
    "boss": true,
-   "notes": "A skeleton three times the height of a man, horned and crowned, with skulls fused into its shoulders and back and green soul-fire burning inside its ribs. Smashes with a giant femur, throws volleys of green bolts and stomps the ground. Collapses into a heap of bones."
+   "notes": "A skeleton three times the height of a man, horned and crowned, with skulls fused into its shoulders and back and green soul-fire burning inside its ribs. Smashes with a giant femur, throws volleys of green bolts and stomps the ground. Its soul-fire bursts out and it crashes to the ground, shedding bones."
+  },
+  "boss_cult_leader": {
+   "name": "Cult leader",
+   "group": "bosses",
+   "family": "Cult bosses",
+   "tags": [
+    "boss",
+    "cultist",
+    "cult leader",
+    "priest",
+    "fire",
+    "mask",
+    "staff"
+   ],
+   "packs": [
+    "horror",
+    "fantasy",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "boss_cult_leader.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.4,
+    "height": 1.45,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "attack5",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.5,
+    "height": 11.6,
+    "stride": 0.5,
+    "painChance": 0.08,
+    "keepAway": 5,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.6
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       }
+      ],
+      "minRange": 2,
+      "maxRange": 100,
+      "cooldown": 3.6,
+      "missile": "fire"
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.5
+       },
+       {
+        "frame": "attack3",
+        "time": 0.18,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.35
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.54,
+      "cooldown": 1.4
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack4",
+        "time": 0.7
+       },
+       {
+        "frame": "attack5",
+        "time": 0.2,
+        "act": true
+       },
+       {
+        "frame": "attack5",
+        "time": 0.5
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.74,
+      "cooldown": 5.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 1800,
+    "damage": 24,
+    "speed": 1.5,
+    "aggression": 70,
+    "sight": 30
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "cultist",
+    "pitch": 0.65
+   },
+   "boss": true,
+   "notes": "The high priest of the cult, half again as tall as a man: crimson robes with gold trim, a smooth gold mask with three red eyes, a fan of gold spikes behind his head like a burning sun, and a tall staff holding a ball of fire in a gold ring. Throws streams of fireballs, smites with the staff, and calls up a ring of fire around him. Burns up when he dies."
+  },
+  "boss_hive_mind": {
+   "name": "Hive mind",
+   "group": "bosses",
+   "family": "Alien bosses",
+   "tags": [
+    "boss",
+    "alien",
+    "brain",
+    "hive mind",
+    "psychic",
+    "tentacles",
+    "eyes"
+   ],
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "sheet": {
+    "file": "boss_hive_mind.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.8,
+    "height": 1.6,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.9,
+    "height": 12.8,
+    "stride": 0.5,
+    "painChance": 0.05,
+    "keepAway": 5,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.6
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       }
+      ],
+      "minRange": 1.5,
+      "maxRange": 100,
+      "cooldown": 3.0,
+      "missile": "bolt"
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.6
+       },
+       {
+        "frame": "attack3",
+        "time": 0.2,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.4
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.74,
+      "cooldown": 2.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 2400,
+    "damage": 26,
+    "speed": 0.0,
+    "aggression": 80,
+    "sight": 30
+   },
+   "temper": "hostile",
+   "moves": "static",
+   "voice": {
+    "preset": "eldritch",
+    "pitch": 0.7
+   },
+   "boss": true,
+   "notes": "A huge pink brain on a fleshy stalk, veined with violet light, rooted in a mound of flesh with five yellow eyes and four long tentacles. It cannot move, but it fires streams of psychic bolts and slams the floor with its tentacles. Its brain bursts and slumps when it dies."
   }
  }
 }

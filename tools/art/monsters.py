@@ -1036,18 +1036,19 @@ def antennae(rig, head, m, at=(0.03, -0.06, 0.05), length=0.25, s=1.0, droop=-40
 
 
 def make_insect(kind):
-    s = {'ant': 1.0, 'soldier_ant': 1.15, 'beetle': 1.1, 'bomb_beetle': 0.85, 'roach': 1.3}[kind]
+    s = {'ant': 1.0, 'soldier_ant': 1.15, 'guardian_ant': 1.45, 'beetle': 1.1, 'bomb_beetle': 0.85, 'roach': 1.3}[kind]
     stout = kind in ('beetle', 'bomb_beetle')
     table = insect_table(s) if not stout else leg_table(3, [(0.09 * s, -0.07 * s, -0.03 * s), (0.1 * s, 0.0, -0.03 * s), (0.09 * s, 0.07 * s, -0.03 * s)],
                                                        [(0.34 * s, -0.3 * s), (0.4 * s, 0.02 * s), (0.36 * s, 0.32 * s)])
 
     def build(rig):
-        if kind in ('ant', 'soldier_ant'):
-            soldier = kind == 'soldier_ant'
-            shell = mt('shell', (0.2, 0.05, 0.03) if not soldier else (0.05, 0.045, 0.04), 0.1, 0.35)
-            dark = mt('dark', (0.08, 0.02, 0.015) if not soldier else (0.02, 0.02, 0.02), 0.1, 0.4)
+        if kind in ('ant', 'soldier_ant', 'guardian_ant'):
+            soldier = kind in ('soldier_ant', 'guardian_ant')
+            guard = kind == 'guardian_ant'
+            shell = mt('shell', (0.2, 0.05, 0.03) if not soldier else (0.3, 0.13, 0.03) if guard else (0.05, 0.045, 0.04), 0.35 if guard else 0.1, 0.35)
+            dark = mt('dark', (0.08, 0.02, 0.015) if not soldier else (0.05, 0.025, 0.01) if guard else (0.02, 0.02, 0.02), 0.1, 0.4)
             jaw_m = mt('mandible', (0.12, 0.05, 0.02), 0.2, 0.35)
-            eye = glow('eye', (1.0, 0.8, 0.1) if not soldier else (1.0, 0.2, 0.05), 3.0)
+            eye = glow('eye', (1.0, 0.8, 0.1) if not soldier else (1.0, 0.55, 0.05) if guard else (1.0, 0.2, 0.05), 3.0)
             body = rig.joint('body', rig.root, (0, 0, 0.3 * s))
             ball(body, 1.0, (0, 0.0, 0.02 * s), scale=(0.08 * s, 0.14 * s, 0.07 * s), m=shell, name='thorax')
             gas = rig.joint('abdomen', body, (0, 0.13 * s, 0.02 * s))
@@ -1068,6 +1069,16 @@ def make_insect(kind):
             if soldier:
                 for k, y in enumerate((-0.04, 0.04)):
                     cyl(body, 0.02 * s, 0.08 * s, (0, y * s, 0.08 * s), rot=(-20, 0, 0), m=dark, r2=0.003, seg=8, name=f'tspike{k}', axis='Z')
+            if guard:  # the nest's guardian: a crest of armour over the head, bone spikes down the thorax and the gaster
+                bone = mt('bone', (0.75, 0.66, 0.48), rough=0.5)
+                ball(head, 1.0, (0, 0.0, 0.05 * s), scale=(0.15 * s, 0.11 * s, 0.05 * s), m=dark, name='crest')
+                for sx in (-1, 1):
+                    cyl(head, 0.022 * s, 0.11 * s, (sx * 0.1 * s, 0.03 * s, 0.08 * s), rot=(30, sx * -40, 0), m=bone, r2=0.003, seg=8, name=f'crest_horn{sx}', axis='Z')
+                for k in range(4):
+                    cyl(gas, 0.022 * s, 0.09 * s, (0, 0.06 * s + k * 0.075 * s, 0.15 * s + 0.02 * s * math.sin(k + 1)), rot=(-25, 0, 0), m=bone, r2=0.003, seg=8,
+                        name=f'gspike{k}', axis='Z')
+                for k, y in enumerate((-0.07, 0.07)):
+                    box(body, (0.13 * s, 0.07 * s, 0.03 * s), (0, y * s, 0.075 * s), m=dark, bev=0.01 * s, name=f'tplate{k}')
             arthro_legs(rig, body, table, 0.3 * s, 0.38 * s, 0.02 * s, dark, shell)
         elif kind in ('beetle', 'bomb_beetle'):
             bomb = kind == 'bomb_beetle'
@@ -1125,7 +1136,7 @@ def make_insect(kind):
 
     def frames():
         stance = {}
-        if kind in ('ant', 'soldier_ant', 'beetle', 'bomb_beetle'):
+        if kind in ('ant', 'soldier_ant', 'guardian_ant', 'beetle', 'bomb_beetle'):
             open_ = {'jawR': (0, 0, -25), 'jawL': (0, 0, 25)}
             shut = {'jawR': (0, 0, 15), 'jawL': (0, 0, -15)}
         else:
@@ -1137,7 +1148,7 @@ def make_insect(kind):
         if kind == 'beetle':
             a0 = add(a0, {'horn': (-20, 0, 0)})
             a1 = add(a1, {'horn': (25, 0, 0), 'body': (6, 0, 0)})
-        if kind in ('ant', 'soldier_ant'):
+        if kind in ('ant', 'soldier_ant', 'guardian_ant'):
             a0 = add(a0, {'abdomen': (-20, 0, 0)})
         pain = add(open_, {'@body': (0, 0.03 * s, -0.04 * s), 'body': (6, 0, 8), 'head': (-12, 0, 0), 'ik': legs_reach(table, feet_at(table, spread=1.15))})
         extra = {0: open_}
@@ -2120,8 +2131,11 @@ ZOMBIES = {
     'screamer': dict(skin=(0.46, 0.44, 0.4), shirt=None, pants=(0.18, 0.16, 0.14), outfit='screamer', gait='shamble', eye=(1.0, 0.95, 0.8)),
     'shroud': dict(skin=(0.3, 0.27, 0.22), shirt=(0.52, 0.48, 0.4), pants=(0.52, 0.48, 0.4), outfit='shroud', gait='jerk', eye=(1.0, 0.3, 0.15)),
     'patient': dict(skin=(0.4, 0.38, 0.33), shirt=(0.42, 0.55, 0.56), pants=(0.4, 0.38, 0.33), outfit='patient', gait='jerk', eye=(0.9, 0.85, 0.6)),
-    'fungal': dict(skin=(0.3, 0.31, 0.25), shirt=(0.22, 0.2, 0.17), pants=(0.14, 0.13, 0.12), outfit='fungal', gait='shamble', eye=(0.95, 0.75, 0.3)),
-    'clone': dict(skin=(0.6, 0.57, 0.54), shirt=None, pants=(0.32, 0.33, 0.34), outfit='clone', gait='jerk', eye=(0.4, 0.75, 0.9)),
+    'fungal': dict(skin=(0.4, 0.42, 0.28), shirt=(0.24, 0.2, 0.11), pants=(0.16, 0.11, 0.07), outfit='fungal', gait='shamble', eye=(0.95, 0.75, 0.3)),
+    'clone': dict(skin=(0.66, 0.56, 0.54), shirt=None, pants=(0.26, 0.38, 0.4), outfit='clone', gait='jerk', eye=(0.4, 0.75, 0.9)),
+    'host': dict(skin=(0.36, 0.4, 0.34), shirt=(0.3, 0.34, 0.38), pants=(0.22, 0.25, 0.28), outfit='host', gait='lurch', eye=(0.5, 1.0, 0.35)),
+    'stitched': dict(skin=(0.5, 0.42, 0.37), shirt=None, pants=(0.2, 0.17, 0.14), outfit='stitched', gait='lurch', eye=(0.95, 0.85, 0.5)),
+    'bioweapon': dict(skin=(0.46, 0.42, 0.24), shirt=None, pants=(0.14, 0.14, 0.15), outfit='bioweapon', gait='lurch', eye=(0.9, 1.0, 0.3)),
 }
 
 
@@ -2135,7 +2149,7 @@ def zombie_head(head, skin, dark, eye, socket, gore, r=0.1, jaw=0.0):
 
 def make_zombie(kind):
     Z = ZOMBIES[kind]
-    big = kind in ('riot',)
+    big = kind in ('riot', 'stitched')
 
     def build(rig):
         skin = mt('skin', Z['skin'], rough=0.7)
@@ -2156,6 +2170,8 @@ def make_zombie(kind):
         hips, spine, head = biped(rig, m, chest=(0.38, 0.22, 0.3) if not big else (0.42, 0.25, 0.32), arm_r=0.06, leg_r=0.088,
                                   hip_w=0.095, upper=0.3, fore=0.29)
         o = Z['outfit']
+        if o == 'stitched':
+            rig.root.scale = (1.22, 1.22, 1.22)
         if o in ('civilian', 'spitter'):
             for k, (x, z, s_) in enumerate(((-0.08, 0.3, 0.09), (0.1, 0.06, 0.1), (0.04, 0.42, 0.06))):
                 box(spine, (s_, 0.012, s_ * 0.8), (x, -0.115, z), m=gore if k != 1 else skin, bev=0.004, name=f'stain{k}')
@@ -2282,26 +2298,124 @@ def make_zombie(kind):
             torus(rig.joints['handL'], 0.058, 0.012, (0, 0, 0.05), m=mt('idband', (0.8, 0.8, 0.78)), seg=12, seg2=4, name='idband')
             box(rig.joints['elR'], (0.05, 0.08, 0.05), (0, -0.04, -0.14), m=mt('tape', (0.75, 0.72, 0.62)), bev=0.006, name='drip_tape')
             rod(rig.joints['elR'], (0, -0.07, -0.14), (0.02, -0.02, 0.12), 0.006, m=mt('tube', (0.6, 0.65, 0.66), 0.0, 0.2), name='drip_tube')
-        if o == 'fungal':  # shelf fungus grown out of the shoulders, back, hip and one side of the skull; spores drift from the gills
-            cap = mt('fungus', (0.52, 0.36, 0.18), rough=0.8)
-            rim = mt('fungus_rim', (0.75, 0.62, 0.42), rough=0.8)
-            gill = glow('gills', (0.85, 0.65, 0.25), 0.8, base=(0.5, 0.35, 0.12))
-            for k, (parent, at, r) in enumerate(((rig.joints['shL'], (0.04, 0.02, 0.06), 0.09), (rig.joints['shL'], (0.06, 0.04, -0.06), 0.07),
-                                                 (spine, (-0.1, 0.12, 0.45), 0.1), (spine, (0.08, 0.13, 0.3), 0.08), (spine, (-0.05, 0.13, 0.15), 0.065),
-                                                 (head, (0.07, 0.02, 0.18), 0.08), (head, (0.09, 0.0, 0.08), 0.06), (hips, (-0.12, -0.02, -0.02), 0.07))):
-                ball(parent, r, (at[0], at[1], at[2] + r * 0.12), scale=(1.0, 1.0, 0.32), m=cap, name=f'shelf{k}')
-                torus(parent, r * 0.92, r * 0.1, (at[0], at[1], at[2] + r * 0.12), m=rim, seg=16, seg2=4, name=f'shelf_rim{k}')
-                ball(parent, r * 0.8, (at[0], at[1], at[2]), scale=(1.0, 1.0, 0.18), m=gill, name=f'shelf_gills{k}')
+        if o == 'fungal':  # shelf fungus grown out of the shoulders, chest, back, hip and one side of the skull; small glowing caps; spores drift from the gills
+            cap = mt('fungus', (0.62, 0.28, 0.08), rough=0.75)
+            rim = mt('fungus_rim', (0.86, 0.74, 0.5), rough=0.8)
+            gill = glow('gills', (0.95, 0.72, 0.3), 1.0, base=(0.6, 0.4, 0.14))
+            thread = mt('mycelium', (0.82, 0.8, 0.7), rough=0.9)
+            for k, (parent, at, r) in enumerate(((rig.joints['shL'], (0.05, 0.0, 0.07), 0.12), (rig.joints['shL'], (0.07, -0.02, -0.08), 0.09),
+                                                 (spine, (-0.1, 0.12, 0.45), 0.13), (spine, (0.08, 0.13, 0.3), 0.11), (spine, (-0.05, 0.13, 0.15), 0.09),
+                                                 (spine, (0.1, -0.11, 0.36), 0.1), (spine, (0.06, -0.12, 0.22), 0.075), (rig.joints['shR'], (-0.04, -0.03, 0.02), 0.07),
+                                                 (head, (0.08, 0.0, 0.17), 0.12), (head, (0.1, -0.03, 0.07), 0.08), (hips, (-0.12, -0.04, -0.02), 0.09),
+                                                 (rig.joints['knL'], (0.06, -0.04, 0.12), 0.07))):
+                ball(parent, r, (at[0], at[1], at[2] + r * 0.12), scale=(1.0, 1.0, 0.34), m=cap, name=f'shelf{k}')
+                torus(parent, r * 0.92, r * 0.12, (at[0], at[1], at[2] + r * 0.12), m=rim, seg=16, seg2=4, name=f'shelf_rim{k}')
+                ball(parent, r * 0.82, (at[0], at[1], at[2]), scale=(1.0, 1.0, 0.2), m=gill, name=f'shelf_gills{k}')
+            sprout = glow('sprout', (1.0, 0.8, 0.35), 1.6, base=(0.8, 0.55, 0.2))
+            for k, (parent, at, h) in enumerate(((rig.joints['shL'], (0.0, 0.03, 0.12), 0.07), (rig.joints['shL'], (0.04, 0.05, 0.1), 0.05),
+                                                 (rig.joints['shR'], (0.01, 0.03, 0.1), 0.06), (head, (-0.03, 0.04, 0.2), 0.06), (head, (0.0, 0.07, 0.19), 0.045))):
+                cyl(parent, 0.011, h, (at[0], at[1], at[2] + h / 2), m=rim, seg=6, name=f'stalk{k}', axis='Z')
+                ball(parent, 0.026, (at[0], at[1], at[2] + h), scale=(1.0, 1.0, 0.6), m=sprout, name=f'sprout{k}')
+            for k, (parent, a_, b_) in enumerate(((rig.joints['elL'], (0.03, -0.02, -0.02), (0.02, -0.03, -0.2)), (rig.joints['elR'], (-0.03, -0.02, -0.04), (-0.01, -0.03, -0.18)),
+                                                  (spine, (-0.12, -0.115, 0.42), (-0.04, -0.12, 0.12)), (head, (-0.06, -0.08, 0.15), (-0.03, -0.095, 0.05)))):
+                rod(parent, a_, b_, 0.007, m=thread, name=f'thread{k}')
             for k, (x, z, s_) in enumerate(((-0.08, 0.3, 0.09), (0.1, 0.06, 0.1))):
                 box(spine, (s_, 0.012, s_ * 0.8), (x, -0.115, z), m=gore, bev=0.004, name=f'stain{k}')
             for side in ('R', 'L'):
                 cyl(rig.joints['sh' + side], 0.075, 0.18, (0, 0, -0.07), m=shirt, seg=12, name='sleeve' + side, axis='Z')
             rig.parts['spores'] = burst_cloud(spine, (0, -0.15, 0.45), 0.35, [glow('spore', (0.9, 0.75, 0.35), 0.9), mt('spore_dust', (0.5, 0.42, 0.3), rough=1.0)],
                                               n=12, seed=5, name='spores', spread=(1.2, 1.4, 0.8))
+        if o == 'host':  # an alien brood has taken the body: glowing pods burst from its back and one shoulder, tendrils spread from a split chest
+            growth = mt('growth', (0.07, 0.2, 0.18), rough=0.4)
+            pod = glow('pod', (0.45, 1.0, 0.35), 1.4, base=(0.2, 0.5, 0.15))
+            rnd_ = random.Random(12)
+            for k, (j, at, r) in enumerate(((spine, (0.08, 0.13, 0.42), 0.12), (spine, (-0.1, 0.13, 0.3), 0.1), (rig.joints['shL'], (0.04, 0.02, 0.06), 0.1),
+                                            (spine, (0.0, 0.14, 0.14), 0.08))):
+                blob(j, r, at, scale=(1.0, 0.8, 0.9), m=growth, name=f'growth{k}')
+                for i in range(3):
+                    d = (rnd_.uniform(-1, 1), rnd_.uniform(0.2, 1), rnd_.uniform(-0.3, 1))
+                    q = E.on_ellipsoid(at, (r, r * 0.8, r * 0.9), d)
+                    ball(j, r * 0.45, tuple(q), scale=(0.9, 0.9, 1.15), m=pod, name=f'pod{k}{i}')
+            box(spine, (0.07, 0.02, 0.17), (0.03, -0.118, 0.34), m=pod, bev=0.01, name='split')
+            for k, (a_, b_) in enumerate((((0.03, -0.122, 0.42), (-0.16, -0.11, 0.48)), ((0.03, -0.122, 0.27), (0.17, -0.1, 0.17)),
+                                          ((0.05, -0.122, 0.37), (0.2, -0.06, 0.5)), ((0.01, -0.122, 0.3), (-0.16, -0.1, 0.2)))):
+                rod(spine, a_, b_, 0.016, m=growth, r2=0.006, name=f'tendril{k}')
+            rod(rig.joints['elL'], (0.06, 0.0, 0.0), (0.0, -0.065, -0.26), 0.015, m=growth, r2=0.007, name='arm_tendril')
+            rod(head, (0.07, 0.03, 0.04), (0.03, -0.09, 0.15), 0.012, m=growth, r2=0.005, name='face_tendril')
+            for side in ('R', 'L'):
+                cyl(rig.joints['sh' + side], 0.075, 0.18, (0, 0, -0.07), m=shirt, seg=12, name='sleeve' + side, axis='Z')
+            rig.parts['spit'] = orb(spine, (0.03, -0.26, 0.36), 0.065, glow('acid', (0.5, 1.0, 0.2), 1.6), glow('acid_c', (0.85, 1.0, 0.6), 2.6), name='spit',
+                                    rings=False)
+            rig.parts['brood'] = burst_cloud(spine, (0, 0.1, 0.35), 0.32, [pod, growth], n=12, seed=4, name='brood')
+        if o == 'bioweapon':  # a test subject made into a weapon: a rubber gas mask, two glowing canisters on its back piped into its chest, a numbered collar
+            rubber = mt('rubber', (0.04, 0.04, 0.045), 0.1, 0.5)
+            steel = mt('steel', (0.4, 0.42, 0.44), 0.85, 0.35)
+            brew = glow('brew', (0.7, 1.0, 0.2), 1.6, base=(0.4, 0.6, 0.1))
+            vein = glow('vein', (0.75, 0.9, 0.2), 0.7, base=(0.35, 0.4, 0.1))
+            ball(head, 0.112, (0, -0.012, 0.1), scale=(0.98, 1.0, 1.05), m=rubber, name='mask')
+            for sx in (-1, 1):
+                cyl(head, 0.03, 0.02, (sx * 0.04, -0.105, 0.13), m=steel, seg=12, name=f'lens_rim{sx}', axis='Y')
+                ball(head, 0.024, (sx * 0.04, -0.113, 0.13), scale=(1, 0.4, 1), m=brew, name=f'lens{sx}')
+            cyl(head, 0.045, 0.07, (0, -0.14, 0.04), rot=(20, 0, 0), m=steel, seg=12, name='filter', axis='Y')
+            torus(head, 0.08, 0.018, (0, 0.0, -0.02), m=steel, seg=16, seg2=5, name='collar')
+            box(head, (0.04, 0.008, 0.03), (0, -0.09, -0.05), m=mt('tag', (0.7, 0.62, 0.2), 0.8, 0.4), bev=0.003, name='collar_tag')
+            for sx in (-1, 1):
+                cyl(spine, 0.06, 0.3, (sx * 0.09, 0.16, 0.36), m=brew, seg=14, name=f'canister{sx}', axis='Z')
+                for z in (0.21, 0.51):
+                    cyl(spine, 0.066, 0.025, (sx * 0.09, 0.16, z), m=steel, seg=14, name=f'canister_cap{sx}{z}', axis='Z')
+                rod(spine, (sx * 0.09, 0.16, 0.53), (sx * 0.12, -0.08, 0.5), 0.012, m=rubber, name=f'tube{sx}')
+                rod(spine, (sx * 0.12, -0.08, 0.5), (sx * 0.05, -0.12, 0.4), 0.012, m=rubber, name=f'tube_b{sx}')
+            box(spine, (0.3, 0.3, 0.05), (0, 0.04, 0.44), m=rubber, bev=0.01, name='harness_band')
+            for k, (a_, b_) in enumerate((((0.05, -0.122, 0.4), (-0.1, -0.11, 0.2)), ((0.05, -0.122, 0.4), (0.15, -0.1, 0.25)), ((-0.05, -0.122, 0.4), (-0.15, -0.09, 0.52)))):
+                rod(spine, a_, b_, 0.008, m=vein, name=f'vein{k}')
+            for side in ('R', 'L'):
+                rod(rig.joints['sh' + side], (0, -0.06, -0.02), (0, -0.065, -0.26), 0.008, m=vein, name='armvein' + side)
+            rig.parts['gas'] = burst_cloud(spine, (0, 0, 0.35), 0.5, [glow('gas', (0.65, 0.9, 0.1), 0.8), glow('gas2', (0.85, 1.0, 0.35), 1.2)], n=16, seed=6,
+                                           name='gas')
+        if o == 'stitched':  # sewn together from several bodies: patches of other skin, black stitches and staples, a riveted plate on the skull
+            stitch = mt('stitch', (0.03, 0.025, 0.02), rough=0.6)
+            pa = mt('patch_a', (0.34, 0.37, 0.28), rough=0.7)
+            pb = mt('patch_b', (0.58, 0.36, 0.31), rough=0.7)
+            steel = mt('plate', (0.36, 0.34, 0.31), 0.8, 0.45)
+            strap = mt('strap', (0.12, 0.07, 0.04), rough=0.7)
+
+            def seam(parent, a, b, y, name, n=6):
+                ax, az = a
+                bx, bz = b
+                ln = math.hypot(bx - ax, bz - az)
+                ang = math.degrees(math.atan2(bz - az, bx - ax))
+                box(parent, (ln, 0.006, 0.007), ((ax + bx) / 2, y, (az + bz) / 2), rot=(0, -ang, 0), m=stitch, bev=0.001, name=name)
+                for i in range(n):
+                    t_ = (i + 0.5) / n
+                    box(parent, (0.006, 0.007, 0.03), (ax + (bx - ax) * t_, y, az + (bz - az) * t_), rot=(0, -ang, 0), m=stitch, bev=0.001, name=f'{name}_t{i}')
+            box(spine, (0.2, 0.02, 0.17), (0.1, -0.124, 0.42), m=pa, bev=0.01, name='patch_chest')
+            box(spine, (0.22, 0.02, 0.15), (-0.06, -0.124, 0.13), m=pb, bev=0.01, name='patch_belly')
+            seam(spine, (0.0, 0.33), (0.0, 0.51), -0.136, 'seam0')
+            seam(spine, (0.0, 0.335), (0.2, 0.335), -0.136, 'seam1')
+            seam(spine, (-0.17, 0.205), (0.05, 0.205), -0.136, 'seam2')
+            seam(spine, (-0.17, 0.06), (0.05, 0.06), -0.136, 'seam3', n=5)
+            seam(spine, (-0.15, 0.5), (-0.02, 0.27), -0.128, 'seam4', n=5)
+            cyl(rig.joints['shL'], 0.075, 0.26, (0, 0, -0.14), m=pa, seg=12, name='arm_patchL', axis='Z')  # a bigger arm from another body
+            cyl(rig.joints['elL'], 0.07, 0.24, (0, 0, -0.12), m=pa, r2=0.06, seg=12, name='fore_patchL', axis='Z')
+            torus(rig.joints['shL'], 0.077, 0.008, (0, 0, -0.02), m=stitch, seg=16, seg2=4, name='arm_seamL')
+            torus(rig.joints['elR'], 0.06, 0.008, (0, 0, -0.1), m=stitch, seg=16, seg2=4, name='fore_seamR')
+            for k, (rx_, x_) in enumerate(((25, -0.12), (-25, 0.12))):
+                box(spine, (0.05, 0.27, 0.012), (x_ * 0.5, 0, 0.33), rot=(0, rx_, 0), m=strap, bev=0.004, name=f'strap{k}')
+            box(hips, (0.36, 0.24, 0.05), (0, 0, 0.06), m=strap, bev=0.01, name='belt')
+            ball(head, 0.075, (0.035, 0.02, 0.19), scale=(1.0, 1.05, 0.32), m=steel, name='skull_plate')
+            for k, (x_, y_) in enumerate(((-0.02, -0.04), (0.09, -0.03), (-0.02, 0.07), (0.09, 0.07))):
+                ball(head, 0.009, (x_, y_, 0.205), m=steel, name=f'rivet{k}')
+            box(head, (0.006, 0.008, 0.09), (-0.05, -0.098, 0.12), rot=(0, 20, 0), m=stitch, bev=0.001, name='face_seam')
+            for k in range(4):
+                box(head, (0.026, 0.008, 0.005), (-0.05 + (k - 1.5) * 0.008, -0.1, 0.09 + k * 0.022), m=stitch, bev=0.001, name=f'face_seam_t{k}')
         if o == 'clone':  # a pale, hairless body grown in a tank: a grey wrap at the hips, ports in the chest, a code on the brow, a lopsided skull
             port = mt('port', (0.2, 0.22, 0.24), 0.8, 0.35)
-            vein = mt('vein', (0.35, 0.42, 0.55), rough=0.6)
+            vein = mt('vein', (0.42, 0.22, 0.45), rough=0.6)
+            lump = mt('lump', (0.6, 0.42, 0.42), rough=0.5)
             box(hips, (0.3, 0.21, 0.16), (0, 0, -0.04), m=pants, bev=0.03, name='wrap')
+            for k, (j, at, r) in enumerate((('shL', (0.03, 0.0, -0.06), 0.085), ('shL', (0.02, -0.02, -0.17), 0.075), ('elL', (0.01, -0.01, -0.06), 0.07),
+                                            ('elL', (0.0, 0.0, -0.17), 0.08), (None, (0.12, 0.02, 0.44), 0.08), (None, (0.15, -0.06, 0.3), 0.055))):
+                ball(rig.joints[j] if j else spine, r, at, scale=(1.0, 0.95, 1.1), m=lump, name=f'growth{k}')  # one arm and shoulder overgrown
             for k, (x, z) in enumerate(((-0.08, 0.4), (0.08, 0.4), (0.0, 0.22))):
                 torus(spine, 0.028, 0.009, (x, -0.113, z), rot=(90, 0, 0), m=port, seg=12, seg2=4, name=f'port{k}')
                 ball(spine, 0.018, (x, -0.11, z), m=mt('port_hole', (0.03, 0.02, 0.02)), name=f'port_hole{k}')
@@ -2316,7 +2430,7 @@ def make_zombie(kind):
             box(head, (0.05, 0.03, 0.02), (0, -0.09, 0.04), m=gore, bev=0.008, name='mouth')
             for k in range(5):
                 box(head, (0.005, 0.01, 0.022 if k % 2 else 0.016), (-0.02 + k * 0.01, -0.079, 0.18), m=mt('code', (0.05, 0.05, 0.06)), bev=0.001, name=f'code{k}')
-        if o not in ('hazmat', 'riot', 'shroud', 'clone'):
+        if o not in ('hazmat', 'riot', 'shroud', 'clone', 'bioweapon'):
             zombie_head(head, skin, dark, eye, socket, gore, jaw=0.03 if kind in ('screamer', 'spitter') else 0.0)
             if kind == 'screamer':
                 jw = rig.joint('jaw', head, (0, -0.06, 0.04))
@@ -2380,12 +2494,21 @@ def make_zombie(kind):
             fu1 = dict(stance)
             fu1.update({'spine': (26, 0, 0), 'head': (10, 0, 0), 'shR': (20, 0, -40), 'shL': (20, 0, 40), 'show': ('spores',)})
             attacks += [fu0, fu1]
+        if kind == 'host':  # it arches back, then the split in its chest spits
+            ho0 = dict(stance)
+            ho0.update({'spine': (-20, 0, 0), 'head': (-24, 0, 0), 'shR': (30, 0, -40), 'shL': (30, 0, 40), 'elR': (-30, 0, 0), 'elL': (-30, 0, 0)})
+            ho1 = dict(stance)
+            ho1.update({'spine': (18, 0, 0), 'head': (16, 0, 0), 'shR': (20, 0, -50), 'shL': (20, 0, 50), 'show': ('spit',)})
+            attacks += [ho0, ho1]
         pain = dict(stance)
         pain.update({'spine': (14, 0, 0), 'head': (25, -10, 0), 'shR': (-40, 0, -20), 'shL': (-35, 0, 20)})
-        deaths = death_fall(side=1) if kind not in ('worker', 'riot') else death_kneel()
-        if kind in ('hazmat', 'fungal'):
-            deaths[1] = add(deaths[1], {'show': ('gas' if kind == 'hazmat' else 'spores',)})
-            deaths[2] = add(deaths[2], {'show': ('gas' if kind == 'hazmat' else 'spores',)})
+        deaths = death_fall(side=1) if kind not in ('worker', 'riot', 'stitched') else death_kneel()
+        if kind == 'host':
+            deaths[1] = add(deaths[1], {'show': ('brood',)})
+            deaths[2] = add(deaths[2], {'show': ('brood',)})
+        if kind in ('hazmat', 'fungal', 'bioweapon'):
+            deaths[1] = add(deaths[1], {'show': ('spores' if kind == 'fungal' else 'gas',)})
+            deaths[2] = add(deaths[2], {'show': ('spores' if kind == 'fungal' else 'gas',)})
         return humanoid_set(stance, walks, attacks, pain, deaths)
 
     return build, frames
@@ -2924,6 +3047,9 @@ def build_undead_knight(rig, kind='black'):
     elif kind == 'revenant':  # rusted plate on a dead body, a bare skull under an open helm, red eye-lights
         steel, edge = mt('steel', (0.26, 0.15, 0.08), 0.5, 0.75), mt('edge', (0.16, 0.12, 0.09), 0.6, 0.6)
         cloth, soul = mt('cloth', (0.12, 0.11, 0.08), rough=0.95), (1.0, 0.25, 0.08)
+    elif kind == 'warden':  # verdigris bronze gone green with age, a grey hood over the helm, a grave lantern and a scythe
+        steel, edge = mt('steel', (0.22, 0.36, 0.3), 0.6, 0.6), mt('edge', (0.42, 0.32, 0.14), 0.8, 0.45)
+        cloth, soul = mt('cloth', (0.16, 0.16, 0.15), rough=0.95), (0.45, 1.0, 0.5)
     else:
         steel, edge = mt('steel', (0.16, 0.17, 0.19), 0.85, 0.4), mt('edge', (0.32, 0.3, 0.28), 0.8, 0.35)
         cloth, soul = mt('cloth', (0.18, 0.03, 0.04), rough=0.95), (0.4, 0.9, 1.0)
@@ -2953,9 +3079,29 @@ def build_undead_knight(rig, kind='black'):
         box(head, (0.15, 0.02, 0.025), (0, -0.112, 0.15), m=mt('slit', (0.01, 0.01, 0.01)), bev=0.004, name='slit')
         box(head, (0.025, 0.02, 0.09), (0, -0.112, 0.1), m=mt('slit', (0.01, 0.01, 0.01)), bev=0.004, name='slit_v')
         eyes(head, eye, y=-0.104, z=0.15, dx=0.035, r=0.012)
-        box(head, (0.02, 0.2, 0.08), (0, 0.02, 0.28), m=edge, bev=0.008, name='crest')
+        if kind == 'warden':  # a cowl over the helm instead of a crest
+            ball(head, 0.15, (0, 0.03, 0.15), scale=(0.95, 1.05, 1.0), m=cloth, name='cowl')
+            box(head, (0.24, 0.06, 0.04), (0, -0.1, 0.27), m=cloth, bev=0.015, name='cowl_brim')
+            ball(spine, 0.24, (0, 0.02, 0.56), scale=(1.15, 0.9, 0.4), m=cloth, name='mantle')
+        else:
+            box(head, (0.02, 0.2, 0.08), (0, 0.02, 0.28), m=edge, bev=0.008, name='crest')
     w = held(rig, 'R', rot=(-8, 0, 0))
-    sword(w, length=0.85, blade=mt('blade', (0.3, 0.32, 0.34), 0.85, 0.35), guard=edge, width=0.075)
+    if kind == 'warden':  # a long-handled scythe
+        wood = mt('haft', (0.16, 0.11, 0.07), rough=0.85)
+        cyl(w, 0.022, 1.45, (0, -0.375, 0), m=wood, seg=8, name='haft', axis='Y')  # along -Y like the other weapons
+        prism(w, [(-1.04, 0.03), (-1.13, -0.1), (-1.11, -0.32), (-0.99, -0.56), (-1.03, -0.3), (-1.0, -0.08)], 0.014,
+              m=mt('blade', (0.3, 0.32, 0.3), 0.85, 0.4), name='scythe_blade')
+        lt = rig.joint('lantern', rig.joints['handL'], (0, 0, -0.06))
+        rod(lt, (0, 0, 0), (0, 0, -0.12), 0.006, m=edge, name='lantern_chain')
+        box(lt, (0.1, 0.1, 0.15), (0, 0, -0.2), m=mt('glass', (0.3, 0.6, 0.35), rough=0.2, emit=soul, strength=1.6), bev=0.01, name='lantern_glass')
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                box(lt, (0.014, 0.014, 0.16), (sx * 0.05, sy * 0.05, -0.2), m=edge, bev=0.003, name=f'lantern_bar{sx}{sy}')
+        box(lt, (0.12, 0.12, 0.025), (0, 0, -0.12), m=edge, bev=0.006, name='lantern_top')
+        box(lt, (0.12, 0.12, 0.025), (0, 0, -0.28), m=edge, bev=0.006, name='lantern_base')
+        rig.root.scale = (1.15, 1.15, 1.15)
+    else:
+        sword(w, length=0.85, blade=mt('blade', (0.3, 0.32, 0.34), 0.85, 0.35), guard=edge, width=0.075)
     rig.parts['glow'] = burst_cloud(w, (0, -0.55, 0), 0.25, [glow('soulfire', soul, 1.4)], n=8, seed=6, name='glow', spread=(0.4, 1.5, 0.4))
     if kind == 'paladin':  # a sun badge on the tabard and a kite shield
         for k in range(8):
@@ -4952,6 +5098,7 @@ SWARMS = {
     'larvae': dict(n=16, r=0.03, legs=False, body=(0.62, 0.56, 0.45), eye=None, spread=0.4, fly=False, extra='grub'),
     'aliens': dict(n=12, r=0.036, legs=True, body=(0.12, 0.25, 0.24), eye=(0.4, 1.0, 0.3), spread=0.42, fly=False, extra='spine'),
     'imps': dict(n=12, r=0.036, legs=True, body=(0.4, 0.08, 0.05), eye=(1.0, 0.7, 0.1), spread=0.42, fly=False, extra='horns'),
+    'hands': dict(n=11, r=0.05, legs=False, body=(0.4, 0.39, 0.31), eye=None, spread=0.42, fly=False, extra='hand'),
 }
 
 
@@ -4973,8 +5120,9 @@ def make_swarm(kind):
         rig.joint('body', rig.root, (0, 0, 0))
         for k, (x, y, z, turn, r) in enumerate(lay):
             j = rig.joint(f'bug{k}', rig.joints['body'], (x, y, z), (0, 0, turn))
-            ball(j, r, (0, 0.2 * r, 0), scale=(0.85, 1.3, 0.7), m=body_m, name=f'b{k}')
-            ball(j, r * 0.6, (0, -r * 1.1, 0), m=body_m, name=f'h{k}')
+            if W.get('extra') != 'hand':
+                ball(j, r, (0, 0.2 * r, 0), scale=(0.85, 1.3, 0.7), m=body_m, name=f'b{k}')
+                ball(j, r * 0.6, (0, -r * 1.1, 0), m=body_m, name=f'h{k}')
             if eye is not None:
                 ball(j, r * 0.25, (0, -r * 1.6, r * 0.2), m=eye, name=f'e{k}')
             if W['legs']:
@@ -5000,6 +5148,17 @@ def make_swarm(kind):
             elif ex == 'spine':
                 for i in range(3):
                     cyl(j, r * 0.12, r * 0.8, (0, r * (0.6 - i * 0.6), r * 0.6), rot=(30, 0, 0), m=leg_m, r2=r * 0.02, seg=5, name=f'sp{k}{i}', axis='Z')
+            elif ex == 'hand':  # a severed hand walking on its fingertips, a raw stump at the wrist
+                box(j, (r * 1.5, r * 1.7, r * 0.55), (0, 0, r * 1.0), rot=(-10, 0, 0), m=body_m, bev=r * 0.2, name=f'palm{k}')
+                for i in range(4):
+                    x_ = (i - 1.5) * r * 0.42
+                    rod(j, (x_, -r * 0.8, r * 1.05), (x_ * 1.25, -r * 1.5, r * 1.35), r * 0.17, m=body_m, name=f'fa{k}{i}')
+                    rod(j, (x_ * 1.25, -r * 1.5, r * 1.35), (x_ * 1.4, -r * 2.0, 0.0), r * 0.15, m=body_m, r2=r * 0.1, name=f'fb{k}{i}')
+                    ball(j, r * 0.11, (x_ * 1.4, -r * 2.0, r * 0.06), m=leg_m, name=f'nail{k}{i}')
+                rod(j, (r * 0.7, -r * 0.2, r * 0.95), (r * 1.6, -r * 0.9, 0.0), r * 0.18, m=body_m, r2=r * 0.12, name=f'th{k}')
+                cyl(j, r * 0.45, r * 0.55, (0, r * 1.05, r * 1.0), m=body_m, seg=8, name=f'wr{k}', axis='Y')
+                cyl(j, r * 0.4, r * 0.06, (0, r * 1.34, r * 1.0), m=mt('stump', (0.38, 0.04, 0.03), rough=0.4), seg=8, name=f'st{k}', axis='Y')
+                ball(j, r * 0.14, (0, r * 1.38, r * 1.0), m=mt('bone', (0.8, 0.75, 0.62), rough=0.5), name=f'bn{k}')
 
     def frames():
         rnd = random.Random(9)
@@ -5018,9 +5177,9 @@ def make_swarm(kind):
         frames['attack0'] = mill(5, 0.04, 0.06)
         frames['attack1'] = mill(6, 0.08, 0.18)
         frames['attack2'] = mill(7, 0.05, 0.08)
-        frames['pain'] = mill(3, 0.12)
-        frames['death0'] = mill(2, 0.16)
-        frames['death1'] = mill(4, 0.24, drop=not W['fly'])
+        frames['pain'] = mill(3, 0.08)  # (a small scatter: wider and the outermost ones leave the picture)
+        frames['death0'] = mill(2, 0.1)
+        frames['death1'] = mill(4, 0.15, drop=not W['fly'])
         # dead ones lie on the floor, belly up (flies drop out of the air first)
         fall = {f'@bug{k}': (jit[0][k][0] * 0.2, jit[0][k][1] * 0.2, (lay[k][4] * 0.8 - lay[k][2]) if W['fly'] else 0) for k in range(W['n'])}
         frames['death2'] = add(mill(1, 0.0, drop=True), fall)
@@ -5057,7 +5216,8 @@ for _k, _i in SWARM_INFO.items():
              blood='blood' if _i.get('pool') is BLOOD else 'ichor', moves='fly' if fly_ else 'walk',
              fly={'height': 2} if fly_ else None, tags=_i['tags'], packs=_i['packs'], radius=0.42, hit=4.0 if fly_ else 1.2, stride=0.2, pain=0.2,
              attacks=[melee(0.42, 0.2, [('attack0', 0.25), ('attack1', 0.14, True), ('attack2', 0.25)], 0.5)], stats=_i['stats'],
-             voice={'preset': _i['voice'][0], 'pitch': _i['voice'][1]}, extra={'pool_at': 'body', 'pool_scale': 0.8}, notes=_i['notes'])
+             voice={'preset': _i['voice'][0], 'pitch': _i['voice'][1]}, extra={'pool_at': 'body', 'pool_scale': 0.8, **({} if fly_ else {'ortho': 1.15})},
+             notes=_i['notes'])
 
 
 # --------------------------------------------------------------------- skeleton brute
@@ -5777,10 +5937,9 @@ def frames_boss_bone_colossus():
     stomp = add(stance, {'hipR': (-60, 0, -8), 'knR': (70, 0, 0), 'spine': (-6, 0, 0), 'shR': (-40, 0, -40), 'shL': (-40, 0, 40)})
     stomp2 = add(stance, {'hipR': (-10, 0, -8), 'knR': (10, 0, 0), 'spine': (24, 0, 0), 'shR': (-30, 0, -50), 'shL': (-30, 0, 50), 'show': ('quake',)})
     pain = add(stance, {'spine': (-6, 0, 0), 'head': (-30, 20, 0), 'jaw': (30, 0, 0)})
-    deaths = skeleton_death()
-    deaths[0] = add(deaths[0], {'show': ('soulburst',)})
-    deaths[1] = add(deaths[1], {'show': ('soulburst', 'bones')})
-    deaths[2] = add(deaths[2], {'show': ('bones', 'quake')})
+    deaths = death_kneel(extra={'jaw': (35, 0, 0)}, pool=False)  # the soul-fire bursts out, it drops to its knees and crashes down on its face
+    for k, sh in enumerate((('soulburst',), ('soulburst', 'bones'), ('bones',), ('bones', 'quake'), ())):
+        deaths[k] = {**deaths[k], 'show': sh}
     return humanoid_set(stance, walks, [wind, smash, follow, raise_, cast, stomp, stomp2], pain, deaths)
 
 
@@ -5793,7 +5952,7 @@ creature('boss_bone_colossus', 'bosses', 'Bone colossus', 'Undead bosses', build
                   melee(1.0, 2.6, [('attack5', 0.6), ('attack6', 0.2, True), ('attack6', 0.5)], 5.0)],
          stats=st(2800, 34, 1.3, 75, 32), voice={'preset': 'lich', 'pitch': 0.6}, icon='idle_r0',
          notes='A skeleton three times the height of a man, horned and crowned, with skulls fused into its shoulders and back and green soul-fire burning '
-               'inside its ribs. Smashes with a giant femur, throws volleys of green bolts and stomps the ground. Collapses into a heap of bones.')
+               'inside its ribs. Smashes with a giant femur, throws volleys of green bolts and stomps the ground. Its soul-fire bursts out and it crashes to the ground, shedding bones.')
 
 
 # --------------------------------------------------------------------- small hovering drones: surveillance eye and repair drone
@@ -6131,6 +6290,8 @@ ALIEN_SOLDIERS = {
     'commander': dict(skin=(0.3, 0.3, 0.42), dark=(0.08, 0.08, 0.12), shell=(0.55, 0.42, 0.14), eye=(0.4, 1.0, 1.0), energy=(0.3, 0.9, 1.0)),
     'sentinel': dict(skin=(0.36, 0.3, 0.3), dark=(0.12, 0.08, 0.08), shell=(0.42, 0.12, 0.08), eye=(1.0, 0.85, 0.2), energy=(1.0, 0.6, 0.1)),
     'scout': dict(skin=(0.5, 0.45, 0.3), dark=(0.14, 0.12, 0.08), shell=(0.18, 0.34, 0.36), eye=(0.5, 1.0, 0.4), energy=(0.6, 1.0, 0.3)),
+    'hunter': dict(skin=(0.44, 0.33, 0.22), dark=(0.12, 0.08, 0.05), shell=(0.3, 0.2, 0.1), eye=(1.0, 0.3, 0.1), energy=(1.0, 0.5, 0.15)),
+    'infiltrator': dict(skin=(0.26, 0.23, 0.34), dark=(0.06, 0.05, 0.08), shell=(0.14, 0.12, 0.18), eye=(0.85, 0.6, 1.0), energy=(0.75, 0.4, 1.0)),
 }
 
 
@@ -6155,7 +6316,7 @@ def make_alien_soldier(kind):
                 name=f'segment{k}')
         for side, sx in (('R', -1), ('L', 1)):
             ball(rig.joints['sh' + side], 0.12 if big else 0.085, (sx * 0.02, 0, 0.02), scale=(1.2, 1.1, 0.8), m=shell, name='pad' + side)
-        alien_head(rig, head, skin, dark, eye, crest=None if kind == 'sniper' else shell, eyes3=kind != 'sniper')
+        alien_head(rig, head, skin, dark, eye, crest=None if kind in ('sniper', 'infiltrator') else shell, eyes3=kind != 'sniper')
         gun = rig.joint('gun', rig.joints['handR'], (0, 0, -0.06), (90, 0, 0))
         if kind == 'sniper':
             # a ragged camouflage cape, a lens over one eye, and a long rifle with a scope
@@ -6172,6 +6333,32 @@ def make_alien_soldier(kind):
             ball(gun, 0.04, (0, 0.1, 0.03), m=energy, name='gun_cell')
             torus(gun, 0.03, 0.007, (0, -0.66, 0.0), rot=(90, 0, 0), m=energy, seg=12, seg2=4, name='muzzle_ring')
             rig.parts['flash'] = E.energy_flash(gun, (0, -0.72, 0.0), 0.22, rot=(0, 0, 180))
+            return
+        if kind == 'hunter':
+            # no gun: long bone blades along both forearms, quills down the back, a harness of hide
+            bone = mt('bone', (0.82, 0.75, 0.58), rough=0.45)
+            for side, sx in (('R', -1), ('L', 1)):
+                prism(rig.joints['el' + side], [(0.02, 0.02), (-0.02, -0.1), (-0.07, -0.4), (-0.02, -0.5), (0.03, -0.22)], 0.014, (sx * 0.05, 0, 0.0),
+                      m=bone, name='blade' + side)
+            for k in range(4):
+                cyl(spine, 0.016, 0.2 - k * 0.02, (-0.06 + 0.04 * k, 0.12, 0.55 - k * 0.1), rot=(-50, 0, -20 + 13 * k), m=bone, r2=0.002, seg=6,
+                    name=f'quill{k}', axis='Z')
+            box(spine, (0.05, 0.22, 0.46), (0, 0, 0.3), rot=(0, 38, 0), m=dark, bev=0.01, name='harness')
+            rig.parts['slash'] = sparks(rig.joints['handR'], (0, -0.1, -0.2), 0.16, name='slash', seed=6)
+            return
+        if kind == 'infiltrator':
+            # a hooded dark cloak; three pale eyes glowing in the hood; a small pistol
+            cloak = mt('cloak', (0.09, 0.08, 0.12), rough=0.9)
+            ball(head, 0.13, (0, 0.03, 0.12), scale=(1.0, 1.15, 1.05), m=cloak, name='hood')
+            box(head, (0.2, 0.05, 0.03), (0, -0.1, 0.22), m=cloak, bev=0.012, name='hood_brim')
+            box(spine, (0.42, 0.03, 0.95), (0, 0.14, 0.06), rot=(8, 0, 0), m=cloak, bev=0.01, name='cloak')
+            for sx in (-1, 1):
+                box(spine, (0.06, 0.2, 0.9), (sx * 0.2, 0.02, 0.06), rot=(4, 0, sx * -4), m=cloak, bev=0.01, name=f'cloak_side{sx}')
+            ball(spine, 0.2, (0, 0.0, 0.55), scale=(1.25, 0.9, 0.4), m=cloak, name='mantle')
+            ball(gun, 0.04, (0, -0.01, 0.0), scale=(0.9, 1.5, 0.9), m=shell, name='gun_body')
+            cyl(gun, 0.016, 0.1, (0, -0.09, 0.0), m=dark, seg=8, name='gun_barrel')
+            ball(gun, 0.02, (0, 0.03, 0.03), m=energy, name='gun_cell')
+            rig.parts['flash'] = E.energy_flash(gun, (0, -0.17, 0.0), 0.13, rot=(0, 0, 180))
             return
         if kind == 'scout':
             # a short carbine, a tall feeler-like antenna, a satchel on a strap
@@ -6211,6 +6398,17 @@ def make_alien_soldier(kind):
 
 def frames_alien_soldier(kind):
     def frames():
+        if kind == 'hunter':  # runs hunched, leaps in and slashes with its bone blades
+            st_ = {'spine': (24, 0, 0), 'head': (-22, 0, 0), 'shR': (-40, 0, -14), 'elR': (-56, 0, 0), 'shL': (-34, 0, 16), 'elL': (-60, 0, 0),
+                   'hipR': (-24, 0, -6), 'hipL': (-16, 0, 6), 'knR': (26, 0, 0), 'knL': (22, 0, 0), '@root': (0, 0, -0.04)}
+            walks = [add(w, {'head': (-26, 0, 0)}) for w in run_cycle(swing=32, knee=70, arm=34, lean=26, elbow=70)]
+            crouch = {'@root': (0, 0, -0.14), 'spine': (36, 0, 0), 'head': (-34, 0, 0), 'hipR': (-60, 0, -6), 'hipL': (-60, 0, 6), 'knR': (90, 0, 0),
+                      'knL': (90, 0, 0), 'shR': (20, 0, -20), 'shL': (20, 0, 20), 'elR': (-60, 0, 0), 'elL': (-60, 0, 0)}
+            slash = {'@root': (0, -0.08, 0.1), 'spine': (24, -16, 0), 'head': (-24, 0, 0), 'shR': (-120, 0, 30), 'elR': (-10, 0, 0), 'shL': (-60, 0, -10),
+                     'elL': (-40, 0, 0), 'hipR': (10, 0, 0), 'knR': (50, 0, 0), 'hipL': (-30, 0, 0), 'knL': (70, 0, 0), 'show': ('slash',)}
+            follow = add(st_, {'spine': (14, 22, 0), 'shR': (-40, 0, 60), 'elR': (-10, 0, 0), 'shL': (-50, 0, -20)})
+            pain = add(st_, {'spine': (-16, 0, 8), 'head': (-20, -12, 0)})
+            return humanoid_set(st_, walks, [crouch, slash, follow], pain, death_fall(side=-1))
         stance = {'spine': (8, 0, 0), 'head': (-4, 0, 0), 'shR': (-40, 0, -10), 'elR': (-50, 0, 0), 'gun': (40, 0, 0), 'shL': (-10, 0, 14), 'elL': (-30, 0, 0)}
         if kind == 'sentinel':
             stance = add(stance, {'shL': (-16, 0, -6), 'elL': (-10, 0, 0)})  # the shield carried in front
@@ -6550,8 +6748,8 @@ def build_boss_hive_mind(rig):
     flesh = mt('flesh', (0.4, 0.26, 0.28), rough=0.45)
     dark = mt('flesh_dark', (0.2, 0.1, 0.12), rough=0.5)
     brain_m = mt('brain', (0.62, 0.42, 0.46), rough=0.4)
-    fold = mt('brain_fold', (0.4, 0.22, 0.27), rough=0.45)
-    vein = glow('vein', (0.65, 0.35, 1.0), 1.3, base=(0.3, 0.1, 0.5))
+    fold = mt('brain_fold', (0.3, 0.13, 0.18), rough=0.45)
+    vein = glow('vein', (0.65, 0.35, 1.0), 1.6, base=(0.3, 0.1, 0.5))
     white = mt('eye_white', (0.75, 0.7, 0.6), rough=0.3)
     iris = glow('iris', (1.0, 0.8, 0.25), 2.4)
     body = rig.joint('body', rig.root, (0, 0, 0.0))
@@ -6564,14 +6762,14 @@ def build_boss_hive_mind(rig):
     for k in range(4):
         a = k / 4 * math.tau
         rod(body, (math.cos(a) * 0.22, math.sin(a) * 0.2 + 0.04, 0.22), (math.cos(a) * 0.12, math.sin(a) * 0.1 + 0.04, 0.78), 0.02, m=vein, seg=6, name=f'stalk_vein{k}')
-    br = rig.joint('brain', body, (0, 0.04, 0.95))
+    br = rig.joint('brain', body, (0, 0.04, 0.95), (28, 0, 0))  # tipped towards you, so the folded top shows
     for sx in (-1, 1):
         ball(br, 0.4, (sx * 0.19, 0, 0.2), scale=(0.62, 1.12, 0.82), m=brain_m, name=f'hemisphere{sx}')
-    for k in range(26):  # folds on the surface
+    for k in range(46):  # folds on the surface
         sx = 1 if k % 2 else -1
-        d = (sx * rnd.uniform(0.3, 1.0), rnd.uniform(-1, 1), rnd.uniform(-0.2, 1))
+        d = (sx * rnd.uniform(0.2, 1.0), rnd.uniform(-1, 1), rnd.uniform(-0.3, 1))
         p = E.on_ellipsoid((sx * 0.19, 0, 0.2), (0.248, 0.448, 0.328), d)
-        blob(br, 0.05, tuple(p), scale=(0.7, 2.4, 0.6), rot=(rnd.uniform(-40, 40), 0, rnd.uniform(-60, 60)), m=fold, name=f'fold{k}')
+        blob(br, 0.045, tuple(p), scale=(0.7, 2.6, 0.55), rot=(rnd.uniform(-40, 40), 0, rnd.uniform(-60, 60)), m=fold, name=f'fold{k}')
     box(br, (0.03, 0.8, 0.5), (0, 0, 0.22), m=dark, bev=0.01, name='cleft')
     for k in range(5):  # glowing veins over the top
         rod(br, ((k - 2) * 0.08, -0.38, 0.1), ((k - 2) * 0.1, 0.3, 0.3), 0.012, m=vein, seg=6, name=f'vein{k}')
@@ -6633,6 +6831,1232 @@ creature('boss_hive_mind', 'bosses', 'Hive mind', 'Alien bosses', build_boss_hiv
                'It cannot move, but it fires streams of psychic bolts and slams the floor with its tentacles. Its brain bursts and slumps when it dies.')
 
 
+# ===================================================================== ROUND 20: long bodies - giant serpent, basilisk, cave centipede, hell crawler, alien worm
+# One reusable body: a chain of segments lying along the floor behind a raised neck and a head. Snakes and worms slither on it;
+# centipedes get a pair of legs on every segment.
+
+LONG = {
+    'serpent': dict(n=12, L=0.25, r0=0.13, tail=0.14, sz=0.8, neck=3, nl=0.2, nr=0.11, legs=False, wave=17, s=1.0, y0=-0.55),
+    'basilisk': dict(n=11, L=0.25, r0=0.14, tail=0.16, sz=0.8, neck=3, nl=0.21, nr=0.12, legs=False, wave=15, s=1.08, y0=-0.5),
+    'centipede': dict(n=12, L=0.12, r0=0.08, tail=0.55, sz=0.5, neck=2, nl=0.11, nr=0.075, legs=True, wave=6, s=0.75, y0=-0.55),
+    'crawler': dict(n=11, L=0.15, r0=0.1, tail=0.5, sz=0.55, neck=2, nl=0.14, nr=0.095, legs=True, wave=6, s=0.95, y0=-0.65),
+    'worm': dict(n=8, L=0.22, r0=0.16, tail=0.42, sz=0.92, neck=3, nl=0.2, nr=0.16, legs=False, wave=12, s=1.0, y0=-0.55),
+}
+
+
+def long_body(rig, P, skin, belly, leg=None, plate=None, ring=None, spots=None, spike=None):
+    """Segments seg0.. lying back along the floor from 'body', a neck (neck0..) rising forwards to 'head'."""
+    n, L, r0, sz = P['n'], P['L'], P['r0'], P['sz']
+    z0 = r0 * sz
+    body = rig.joint('body', rig.root, (0, P['y0'], z0))
+
+    def legs_on(j, k, r, zc, y, tag):
+        for side, sx in (('R', -1), ('L', 1)):
+            lj = rig.joint(f'lg{tag}{k}{side}', j, (sx * r * 0.8, y, zc - r * sz * 0.2))
+            hz = z0 + zc - r * sz * 0.2  # the hip's height over the floor
+            knee = (sx * r * 1.5, -0.005, hz * 0.6)
+            foot = (sx * r * 2.7, -0.015, -hz)
+            rod(lj, (0, 0, 0), knee, r * 0.2, m=leg, name=f'lg_up{tag}{k}{side}')
+            rod(lj, knee, foot, r * 0.17, m=leg, r2=r * 0.07, name=f'lg_lo{tag}{k}{side}')
+
+    p = body
+    for k in range(n):
+        j = rig.joint(f'seg{k}', p, (0, 0, 0) if k == 0 else (0, L, 0))
+        r = r0 * (1 - (1 - P['tail']) * (k / (n - 1)) ** 1.3)
+        zc = (r - r0) * sz  # thinner segments sit lower, so the whole length lies on the floor
+        ball(j, r, (0, L / 2, zc), scale=(1, 0.64 * L / r, sz), m=skin, name=f'seg_skin{k}')
+        ball(j, r * 0.92, (0, L / 2, zc - r * sz * 0.3), scale=(0.97, 0.62 * L / r, sz * 0.6), m=belly, name=f'seg_belly{k}')
+        if plate is not None:  # a hard plate over the back of each segment
+            box(j, (r * 2.15, L * 0.86, r * sz * 0.42), (0, L * 0.52, zc + r * sz * 0.66), m=plate, bev=r * 0.14, name=f'plate{k}')
+        if ring is not None:
+            torus(j, r * 1.0, r * 0.13, (0, L * 0.06, zc), rot=(90, 0, 0), m=ring, seg=18, seg2=5, name=f'ring{k}')
+        if spots is not None and k % 2 == 0:
+            ball(j, r * 0.55, (0, L / 2, zc + r * sz * 0.74), scale=(0.95, 0.42 * L / (r * 0.55), 0.32), m=spots, name=f'spot{k}')
+        if spike is not None and k < n - 2:
+            h = 0.09 * r / r0
+            rod(j, (0, L * 0.45, zc + r * sz * 0.85), (0, L * 0.7, zc + r * sz * 0.85 + h), r * 0.2, m=spike, r2=0.003, seg=6, name=f'spike{k}')
+        if P['legs']:
+            legs_on(j, k, r, zc, L / 2, 's')
+        p = j
+    p = body
+    for k in range(P['neck']):
+        j = rig.joint(f'neck{k}', p, (0, 0, 0) if k == 0 else (0, -P['nl'], 0))
+        r = P['nr'] * (1 - 0.1 * k / P['neck'])
+        ball(j, r, (0, -P['nl'] / 2, 0), scale=(1, 0.66 * P['nl'] / r, sz), m=skin, name=f'neck_skin{k}')
+        ball(j, r * 0.9, (0, -P['nl'] / 2, -r * sz * 0.3), scale=(0.96, 0.62 * P['nl'] / r, sz * 0.6), m=belly, name=f'neck_belly{k}')
+        if plate is not None:
+            box(j, (r * 2.15, P['nl'] * 0.86, r * sz * 0.42), (0, -P['nl'] * 0.5, r * sz * 0.66), m=plate, bev=r * 0.14, name=f'neck_plate{k}')
+        if ring is not None:
+            torus(j, r * 1.0, r * 0.13, (0, -P['nl'] * 0.94, 0), rot=(90, 0, 0), m=ring, seg=18, seg2=5, name=f'neck_ring{k}')
+        if spots is not None and k % 2 == 1:
+            ball(j, r * 0.55, (0, -P['nl'] / 2, r * sz * 0.74), scale=(0.95, 0.42 * P['nl'] / (r * 0.55), 0.32), m=spots, name=f'neck_spot{k}')
+        if spike is not None:
+            rod(j, (0, -P['nl'] * 0.45, r * sz * 0.85), (0, -P['nl'] * 0.2, r * sz * 0.85 + 0.09), r * 0.2, m=spike, r2=0.003, seg=6, name=f'neck_spike{k}')
+        if P['legs']:
+            legs_on(j, k, r, 0, -P['nl'] / 2, 'n')
+        p = j
+    head = rig.joint('head', p, (0, -P['nl'], 0))
+    return body, head
+
+
+def snake_head(rig, head, s, skin, belly, dark, eye_m):
+    ball(head, 0.1 * s, (0, -0.1 * s, 0.0), scale=(1.0, 1.5, 0.62), m=skin, name='skull')
+    ball(head, 0.075 * s, (0, -0.2 * s, -0.004 * s), scale=(0.85, 1.15, 0.55), m=skin, name='snout')
+    for sx in (-1, 1):
+        ball(head, 0.032 * s, (sx * 0.066 * s, -0.12 * s, 0.045 * s), scale=(1.0, 1.7, 0.55), m=dark, name=f'brow{sx}')
+        ball(head, 0.02 * s, (sx * 0.077 * s, -0.14 * s, 0.024 * s), m=eye_m, name=f'eye{sx}')
+        ball(head, 0.008 * s, (sx * 0.034 * s, -0.268 * s, 0.018 * s), m=dark, name=f'nostril{sx}')
+    jaw = rig.joint('jaw', head, (0, -0.03 * s, -0.035 * s))
+    ball(jaw, 0.085 * s, (0, -0.1 * s, -0.004 * s), scale=(0.9, 1.75, 0.32), m=belly, name='jaw')
+    ball(jaw, 0.07 * s, (0, -0.105 * s, 0.014 * s), scale=(0.8, 1.6, 0.18), m=mt('mouth', (0.42, 0.06, 0.08), rough=0.4), name='mouth')
+    for sx in (-1, 1):
+        cyl(head, 0.012 * s, 0.075 * s, (sx * 0.038 * s, -0.235 * s, -0.06 * s), rot=(180, 0, 0), m=mt('fang', (0.9, 0.88, 0.8), rough=0.3),
+            r2=0.002 * s, seg=6, name=f'fang{sx}', axis='Z')
+    t = empty('tongue', jaw, (0, -0.24 * s, 0.012 * s))
+    tm = mt('tongue', (0.75, 0.1, 0.14), rough=0.4)
+    rod(t, (0, 0.04 * s, 0), (0, -0.05 * s, 0), 0.007 * s, m=tm, name='tongue')
+    for sx in (-1, 1):
+        rod(t, (0, -0.05 * s, 0), (sx * 0.025 * s, -0.1 * s, 0.008 * s), 0.006 * s, m=tm, r2=0.002 * s, name=f'tongue{sx}')
+    rig.parts['tongue'] = t
+    return jaw
+
+
+def make_long(kind):
+    P = LONG[kind]
+    s = P['s']
+
+    def build(rig):
+        if kind == 'serpent':  # olive green with dark diamond blotches and a cream belly
+            skin = mt('scales', (0.22, 0.3, 0.1), rough=0.45)
+            belly = mt('belly', (0.72, 0.64, 0.38), rough=0.5)
+            dark = mt('scales_dark', (0.07, 0.09, 0.04), rough=0.5)
+            body, head = long_body(rig, P, skin, belly, spots=dark)
+            snake_head(rig, head, s, skin, belly, dark, glow('eye', (1.0, 0.75, 0.1), 2.2))
+            rig.parts['bite'] = sparks(head, (0, -0.32, -0.02), 0.12, name='bite')
+        elif kind == 'basilisk':  # the king of serpents: slate-green scales, a crown of bone spikes, a red frill and a burning yellow stare
+            skin = mt('scales', (0.15, 0.2, 0.15), rough=0.45)
+            belly = mt('belly', (0.55, 0.45, 0.22), rough=0.5)
+            dark = mt('scales_dark', (0.05, 0.06, 0.05), rough=0.5)
+            bone = mt('crown', (0.84, 0.76, 0.54), rough=0.5)
+            body, head = long_body(rig, P, skin, belly, spike=bone)
+            snake_head(rig, head, s, skin, belly, dark, glow('eye', (1.0, 0.9, 0.2), 3.2))
+            for k in range(7):  # the crown: a ring of spikes round the back of the skull
+                a = math.radians(-78 + k * 26)
+                base = (math.sin(a) * 0.075 * s, (-0.07 + math.cos(a) * 0.05) * s, 0.04 * s)
+                h = (0.13 if k == 3 else 0.1 if k in (2, 4) else 0.075) * s
+                rod(head, base, (base[0] * 1.9, base[1] + math.cos(a) * 0.04 * s, base[2] + h), 0.014 * s, m=bone, r2=0.002, seg=6, name=f'crown{k}')
+            mem = mt('frill', (0.55, 0.12, 0.06), rough=0.6)
+            for sx in (-1, 1):  # a fan of skin behind each jaw
+                prism(head, [(0.0, -0.03), (0.06, 0.1), (0.14, 0.12), (0.16, 0.02), (0.12, -0.06)], 0.012 * s, (sx * 0.08 * s, -0.02 * s, 0.0),
+                      rot=(0, 0, sx * 32), m=mem, name=f'frill{sx}')
+            charge_orb(rig, 'head', (0, -0.34 * s, 0.03 * s), (0.9, 1.0, 0.3), core=(1.0, 1.0, 0.85), r=0.07, name='gaze')
+            rig.parts['bite'] = sparks(head, (0, -0.34, -0.02), 0.12, name='bite')
+        elif kind in ('centipede', 'crawler'):
+            hell = kind == 'crawler'
+            shell = mt('shell', (0.2, 0.05, 0.04) if hell else (0.42, 0.17, 0.06), 0.1, 0.35)
+            soft = mt('soft', (0.1, 0.03, 0.03) if hell else (0.55, 0.38, 0.16), rough=0.55)
+            leg = mt('legs', (0.72, 0.62, 0.48) if hell else (0.78, 0.6, 0.22), rough=0.45)
+            tip = mt('tips', (0.06, 0.04, 0.03), rough=0.4)
+            ember = glow('ember', (1.0, 0.4, 0.05), 2.4) if hell else None
+            body, head = long_body(rig, P, soft, soft, leg=leg, plate=shell, ring=ember, spike=leg if hell else None)
+            last = rig.joints[f"seg{P['n'] - 1}"]
+            rl = P['r0'] * P['tail']
+            for sx in (-1, 1):  # two long feelers trailing behind
+                rod(last, (sx * rl * 0.6, P['L'] * 0.8, 0), (sx * rl * 2.2, P['L'] * 2.6, 0.03), rl * 0.25, m=leg, r2=rl * 0.08, name=f'tail_feeler{sx}')
+            if hell:  # a horned skull of bone, ember eyes, a glowing gullet
+                bone = mt('bone', (0.78, 0.7, 0.55), rough=0.5)
+                ball(head, 0.09 * s, (0, -0.07 * s, 0.01 * s), scale=(1.1, 1.15, 0.7), m=bone, name='skull')
+                ball(head, 0.06 * s, (0, -0.15 * s, -0.01 * s), scale=(0.9, 0.9, 0.6), m=bone, name='snout')
+                for sx in (-1, 1):
+                    ball(head, 0.026 * s, (sx * 0.045 * s, -0.135 * s, 0.03 * s), m=mt('socket', (0.03, 0.01, 0.01)), name=f'socket{sx}')
+                    ball(head, 0.014 * s, (sx * 0.047 * s, -0.152 * s, 0.03 * s), m=glow('eye', (1.0, 0.45, 0.05), 3.0), name=f'eye{sx}')
+                    rod(head, (sx * 0.06 * s, -0.04 * s, 0.05 * s), (sx * 0.14 * s, 0.06 * s, 0.13 * s), 0.02 * s, m=bone, r2=0.004, seg=7, name=f'horn{sx}')
+                ball(head, 0.04 * s, (0, -0.17 * s, -0.04 * s), m=glow('gullet', (1.0, 0.5, 0.1), 2.2), name='gullet')
+            else:  # a flat round head, long antennae, small amber eyes
+                ball(head, 0.075 * s, (0, -0.06 * s, 0), scale=(1.15, 1.0, 0.5), m=shell, name='head_plate')
+                for sx in (-1, 1):
+                    ball(head, 0.012 * s, (sx * 0.06 * s, -0.09 * s, 0.015 * s), m=glow('eye', (1.0, 0.65, 0.1), 1.6), name=f'eye{sx}')
+                    rod(head, (sx * 0.03 * s, -0.1 * s, 0.02 * s), (sx * 0.12 * s, -0.27 * s, 0.13 * s), 0.008 * s, m=leg, name=f'antenna_a{sx}')
+                    rod(head, (sx * 0.12 * s, -0.27 * s, 0.13 * s), (sx * 0.22 * s, -0.4 * s, 0.08 * s), 0.007 * s, m=leg, r2=0.002, name=f'antenna_b{sx}')
+            for side, sx in (('R', -1), ('L', 1)):  # the poison claws (or bone mandibles) under the head close like pincers
+                pj = rig.joint('pin' + side, head, (sx * 0.05 * s, -0.08 * s, -0.03 * s))
+                m_ = mt('bone', (0.78, 0.7, 0.55), rough=0.5) if hell else soft
+                rod(pj, (0, 0, 0), (sx * 0.035 * s, -0.08 * s, -0.005 * s), 0.016 * s, m=m_, name=f'pin_a{side}')
+                rod(pj, (sx * 0.035 * s, -0.08 * s, -0.005 * s), (-sx * 0.02 * s, -0.13 * s, -0.01 * s), 0.013 * s, m=tip, r2=0.002, name=f'pin_b{side}')
+            if hell:
+                rig.parts['spit'] = fire_burst(head, (0, -0.25 * s, -0.02), 0.16, name='spit')
+            rig.parts['bite'] = sparks(head, (0, -0.2 * s, -0.03), 0.1, name='bite')
+        elif kind == 'worm':  # a fat violet worm ringed with ridges, rows of green lights, a round mouth lined with teeth
+            skin = mt('skin', (0.46, 0.36, 0.48), rough=0.45)
+            belly = mt('belly', (0.68, 0.56, 0.6), rough=0.5)
+            ridge = mt('ridge', (0.3, 0.22, 0.32), rough=0.5)
+            light = glow('light', (0.45, 1.0, 0.35), 2.2)
+            body, head = long_body(rig, P, skin, belly, ring=ridge)
+            for k in range(P['n']):
+                j = rig.joints[f'seg{k}']
+                r = P['r0'] * (1 - (1 - P['tail']) * (k / (P['n'] - 1)) ** 1.3)
+                zc = (r - P['r0']) * P['sz']
+                for sx in (-1, 1):
+                    ball(j, r * 0.13, (sx * r * 0.55, P['L'] * 0.5, zc + r * P['sz'] * 0.78), m=light, name=f'light{k}{sx}')
+            r = P['nr'] * 0.9
+            cyl(head, r * 1.0, 0.1, (0, -0.03, 0), m=skin, r2=r * 1.08, seg=20, name='mouth_tube', axis='Y')
+            torus(head, r * 0.9, r * 0.22, (0, -0.085, 0), rot=(90, 0, 0), m=belly, seg=24, seg2=6, name='lip')
+            cyl(head, r * 0.78, 0.01, (0, -0.05, 0), m=glow('throat', (0.5, 1.0, 0.3), 1.4, base=(0.2, 0.4, 0.1)), seg=20, name='throat', axis='Y')
+            tooth = mt('tooth', (0.9, 0.86, 0.72), rough=0.3)
+            for i in range(12):
+                a = i / 12 * math.tau
+                rod(head, (math.cos(a) * r * 0.86, -0.09, math.sin(a) * r * 0.86), (math.cos(a) * r * 0.32, -0.06, math.sin(a) * r * 0.32), 0.022,
+                    m=tooth, r2=0.002, seg=5, name=f'tooth{i}')
+            rig.parts['spit'] = orb(head, (0, -0.2, 0), 0.08, glow('acid', (0.5, 1.0, 0.2), 1.6), glow('acid_c', (0.85, 1.0, 0.6), 2.6), name='spit', rings=False)
+            rig.parts['bite'] = sparks(head, (0, -0.2, 0), 0.12, name='bite')
+    return build, lambda: long_frames(kind)
+
+
+def long_frames(kind):
+    P = LONG[kind]
+    n, A = P['n'], P['wave']
+    legs = P['legs']
+    snake = kind in ('serpent', 'basilisk')
+    worm = kind == 'worm'
+
+    def wave(phase, amp=1.0):
+        # a travelling S: each segment bends a little against the one before it
+        return {f'seg{k}': (0, 0, A * amp * math.sin(phase + k * 0.75) * (1.6 if k == 0 else 1.0)) for k in range(n)}
+
+    def neck(raise_, mid, head, yaw=0.0):
+        p = {}
+        nn = P['neck']
+        for k in range(nn):
+            p[f'neck{k}'] = (raise_ if k == 0 else mid if k < nn - 1 else -raise_ * 0.4 - mid * 0.6, 0, yaw / nn)
+        p['head'] = (head, 0, 0)
+        return p
+
+    def leg_swing(phase, amt=24, lift=0):
+        if not legs:
+            return {}
+        p = {}
+        for tag, cnt in (('s', n), ('n', P['neck'])):
+            for k in range(cnt):
+                kk = k if tag == 's' else -1 - k
+                for side, sgn in (('R', 1), ('L', -1)):
+                    p[f'lg{tag}{k}{side}'] = (0, -sgn * lift, amt * math.sin(phase + kk * 1.1 + (math.pi if side == 'L' else 0)))
+        return p
+
+    def legs_curl(amt):
+        if not legs:
+            return {}
+        p = {}
+        for tag, cnt in (('s', n), ('n', P['neck'])):
+            for k in range(cnt):
+                p[f'lg{tag}{k}R'] = (0, amt, 0)
+                p[f'lg{tag}{k}L'] = (0, -amt, 0)
+        return p
+
+    if snake:
+        up = neck(-38, -16, 34)
+    elif worm:
+        up = neck(-46, -12, 30)
+    else:
+        up = neck(-14, 4, 10)
+    stance = add(wave(0.6), up, leg_swing(0, 0), {'show': ('tongue',)} if snake else {})
+    walks = []
+    for k in range(4):
+        ph = k * math.pi / 2
+        w = add(wave(0.6 + ph), up, {'neck0': (0, 0, 6 * math.sin(ph + 1.0))}, leg_swing(ph), {'@body': (0, 0, 0.01 * (k % 2))})
+        if snake and k % 2:
+            w = add(w, {'show': ('tongue',)})
+        walks.append(w)
+    if snake or worm:
+        cock = add(wave(0.6, 0.6), neck(-62, 18, 52), {'jaw': (10, 0, 0)})
+        strike = add(wave(0.6, 0.4), neck(-12, -6, 14), {'jaw': (50, 0, 0), '@body': (0, -0.2, 0), 'show': ('bite',)})
+        back = add(wave(0.6, 0.7), neck(-34, -4, 28), {'jaw': (20, 0, 0)})
+    else:
+        cock = add(wave(0.6, 0.5), neck(-40, 8, 20), leg_swing(0, 10, 20), {'pinR': (0, 0, 30), 'pinL': (0, 0, -30)})
+        strike = add(wave(0.6, 0.3), neck(-6, 6, 8), leg_swing(1, 10), {'pinR': (0, 0, -18), 'pinL': (0, 0, 18), '@body': (0, -0.14, 0), 'show': ('bite',)})
+        back = add(wave(0.6, 0.6), neck(-20, 4, 12), leg_swing(2, 10), {'pinR': (0, 0, 10), 'pinL': (0, 0, -10)})
+    attacks = [cock, strike, back]
+    if kind == 'basilisk':  # it rears and stares: a ball of light gathers before its eyes
+        stare = add(wave(0.6, 0.5), neck(-58, -6, 30), {'jaw': (16, 0, 0), 'show': ('gaze',)})
+        attacks += [add(wave(0.6, 0.5), neck(-58, -6, 30), {'jaw': (6, 0, 0)}), stare]
+    elif kind in ('worm', 'crawler'):  # it rears and spits
+        rear = add(wave(0.6, 0.5), neck(-64, 6, 40), leg_swing(0, 8, 20), {'jaw': (0, 0, 0)} if worm else {'pinR': (0, 0, 30), 'pinL': (0, 0, -30)})
+        spit = add(wave(0.6, 0.5), neck(-40, -4, 18), leg_swing(0, 8, 20), {'show': ('spit',)})
+        attacks += [rear, spit]
+    pain = add(wave(1.4, 1.4), neck(-52, 10, -18 if snake else -10, yaw=26), leg_swing(1, 30, 30), {'jaw': (30, 0, 0)} if snake else {})
+    d0 = add(wave(2.0, 1.6), neck(-62, 14, -24, yaw=-30), leg_swing(2, 40, 40), {'jaw': (40, 0, 0)} if snake else {})
+    d1 = add(wave(2.6, 2.0), neck(-24, 20, 6, yaw=40), legs_curl(40), {'jaw': (30, 0, 0)} if snake else {})
+    down = {f'neck{k}': (6 if k == 0 else 3, 0, 14) for k in range(P['neck'])}
+    d2 = add(wave(3.2, 1.7), down, {'head': (8, 0, 0)}, {'head': (0, 50, 0)} if snake else {}, legs_curl(70), {'jaw': (44, 0, 0)} if snake else {})
+    d3 = add(wave(3.2, 1.5), down, {'head': (8, 60, 0)}, legs_curl(95), {'jaw': (44, 0, 0)} if snake else {}, {'show': ('pool',)})
+    d4 = add(d3, {'show': ('tongue',)} if snake else {})
+    return humanoid_set(stance, walks, attacks, pain, [d0, d1, d2, d3, d4])
+
+
+b, f = make_long('serpent')
+creature('fantasy_serpent', 'fantasy', 'Giant serpent', 'Serpents', b, f, 0.5, 1.5, tiles=2, tags=['snake', 'serpent', 'giant', 'reptile', 'venom'],
+         packs=['fantasy', 'ancient', 'survival'], radius=0.5, hit=5.0, stride=0.3, pain=0.25, keep=4,
+         attacks=[melee(0.5, 0.75, [('attack0', 0.45), ('attack1', 0.14, True), ('attack2', 0.3)], 1.0)],
+         stats=st(260, 26, 2.4, 70, 18), voice={'preset': 'snake', 'pitch': 0.7}, extra={'pool_at': 'seg3', 'pool_scale': 1.6},
+         notes='A huge olive-green snake with dark blotches down its back, a cream belly and gold eyes, its head raised high over its coils. '
+               'Flicks its tongue, draws back and strikes with long fangs.')
+
+b, f = make_long('basilisk')
+creature('fantasy_basilisk', 'fantasy', 'Basilisk', 'Serpents', b, f, 0.55, 1.55, tiles=2, tags=['basilisk', 'serpent', 'snake', 'crown', 'gaze', 'reptile'],
+         packs=['fantasy', 'ancient'], radius=0.5, hit=5.4, stride=0.3, pain=0.2, keep=4,
+         attacks=[melee(0.5, 0.75, [('attack0', 0.45), ('attack1', 0.14, True), ('attack2', 0.3)], 1.0),
+                  shoot('fireball', [('attack3', 0.5), ('attack4', 0.2, True), ('attack3', 0.3)], lo=2.0, cooldown=3.0, missile='bolt')],
+         stats=st(340, 28, 2.0, 75, 22), voice={'preset': 'snake', 'pitch': 0.55}, extra={'pool_at': 'seg3', 'pool_scale': 1.6},
+         notes='The king of serpents: a great slate-green snake with a crown of bone spikes round its head, a ridge of spikes down its back, red frills '
+               'behind its jaws and burning yellow eyes. Bites, or rears up and stares a bolt of light at you.')
+
+b, f = make_long('centipede')
+creature('bug_centipede', 'insects', 'Cave centipede', 'Centipedes', b, f, 0.14, 1.25, pool=ICHOR, blood='ichor',
+         tags=['centipede', 'cave', 'many legs', 'venom', 'insect'], packs=['horror', 'survival', 'ancient'], radius=0.35, hit=1.8, stride=0.3, pain=0.3,
+         attacks=[melee(0.35, 0.5, [('attack0', 0.3), ('attack1', 0.12, True), ('attack2', 0.25)], 0.7)],
+         stats=st(90, 14, 3.4, 80, 14), voice={'preset': 'insect', 'pitch': 0.8}, extra={'pool_at': 'seg4', 'pool_scale': 1.0},
+         notes='A rust-brown centipede as long as a man, plated on top, with a pair of yellow legs on every segment, long feelers, small amber eyes '
+               'and poison claws under its head. Very fast; rears and bites.')
+
+b, f = make_long('crawler')
+creature('demon_hell_crawler', 'demons', 'Hell crawler', 'Hell crawlers', b, f, 0.2, 1.45, pool=BLOOD,
+         tags=['demon', 'centipede', 'crawler', 'bone', 'fire', 'hellspawn'], packs=['horror', 'boomer'], radius=0.4, hit=2.4, stride=0.3, pain=0.25, keep=3,
+         attacks=[melee(0.4, 0.55, [('attack0', 0.3), ('attack1', 0.12, True), ('attack2', 0.25)], 0.8),
+                  shoot('fireball', [('attack3', 0.45), ('attack4', 0.16, True), ('attack3', 0.25)], lo=1.6, cooldown=2.4, missile='fire')],
+         stats=st(160, 18, 3.0, 80, 18), voice={'preset': 'demon', 'pitch': 1.3}, extra={'pool_at': 'seg4', 'pool_scale': 1.1},
+         notes='A demonic centipede: black-red armour plates with fire glowing between them, bone legs, a spiked back and a horned skull for a head with '
+               'ember eyes and bone mandibles. Bites, or rears and spits fire.')
+
+b, f = make_long('worm')
+creature('alien_worm', 'aliens', 'Alien worm', 'Alien worms', b, f, 0.45, 1.4, pool=GREEN, blood='ichor',
+         tags=['alien', 'worm', 'teeth', 'acid', 'glowing'], packs=['scifi', 'horror'], radius=0.45, hit=4.6, stride=0.3, pain=0.3, keep=3,
+         attacks=[melee(0.45, 0.6, [('attack0', 0.4), ('attack1', 0.14, True), ('attack2', 0.3)], 1.0),
+                  shoot('fireball', [('attack3', 0.5), ('attack4', 0.16, True), ('attack3', 0.3)], lo=1.6, cooldown=2.6, missile='bolt')],
+         stats=st(220, 20, 1.6, 75, 16), voice={'preset': 'parasite', 'pitch': 0.6}, extra={'pool_at': 'seg2', 'pool_scale': 1.5},
+         notes='A fat violet alien worm ringed with dark ridges and dotted with green lights, rearing up on its front end. Its round mouth is lined '
+               'with teeth and glows green inside. Lunges to bite, or spits acid.')
+
+
+# ===================================================================== ROUND 21: parasite host, stitched monster, crawling hands, nest guardian, crate mimic, giant
+
+b, f = make_zombie('host')
+creature('alien_parasite_host', 'aliens', 'Parasite host', 'Infected', b, f, 0.79, 1.0, pool=GREEN, blood='ichor',
+         tags=['host', 'parasite', 'alien', 'infected', 'pods', 'zombie'], packs=['scifi', 'horror'], radius=0.3, hit=6.3, stride=0.3, pain=0.3, keep=3,
+         attacks=[CLAW(0.3, 0.6), shoot('fireball', [('attack3', 0.5), ('attack4', 0.16, True), ('attack3', 0.25)], lo=1.4, cooldown=2.4, missile='bolt')],
+         burst={'damage': 1.0, 'radius': 1.4}, stats=st(90, 14, 1.4, 70, 16), voice={'preset': 'parasite', 'pitch': 0.8},
+         notes='A crewman in a grey jumpsuit taken over by an alien brood: clusters of glowing green pods burst from his back and shoulder, and dark '
+               'tendrils spread from a glowing split in his chest. Claws, or spits from the split; the pods burst when he dies.')
+
+b, f = make_zombie('stitched')
+creature('mutant_stitched', 'mutants', 'Stitched monster', 'Experiments', b, f, 0.97, 1.25, tags=['stitched', 'patchwork', 'experiment', 'big', 'brute'],
+         packs=['horror', 'gothic', 'scifi'], radius=0.36, hit=7.8, stride=0.36, pain=0.15, keep=3,
+         attacks=[melee(0.36, 0.55, [('attack0', 0.4), ('attack1', 0.16, True), ('attack2', 0.36)], 1.0)], stats=st(240, 26, 1.5, 70, 14),
+         voice={'preset': 'mutant', 'pitch': 0.75},
+         notes='A big body sewn together from several: patches of other skin held with black stitches, one arm thicker than the other, leather straps, '
+               'and a riveted steel plate on its skull. Slow, strong, hard to stop.')
+
+b, f = make_swarm('hands')
+creature('undead_hand_swarm', 'undead', 'Crawling hands', 'Swarms', b, f, 0.12, 1.6, pool=BLOOD, tags=['hands', 'severed', 'swarm', 'corpse', 'crawling'],
+         packs=['horror', 'gothic'], radius=0.42, hit=1.2, stride=0.2, pain=0.2,
+         attacks=[melee(0.42, 0.2, [('attack0', 0.25), ('attack1', 0.14, True), ('attack2', 0.25)], 0.5)], stats=st(45, 6, 2.2, 95, 12),
+         voice={'preset': 'swarm', 'pitch': 0.8}, extra={'pool_at': 'body', 'pool_scale': 0.8, 'ortho': 1.2},
+         notes='A scuttling pack of severed grey hands walking on their fingertips, raw stumps at the wrists. Swarms over you and claws.')
+
+b, f = make_insect('guardian_ant')
+creature('bug_nest_guardian', 'insects', 'Nest guardian', 'Ants and beetles', b, f, 0.62, 1.7, pool=ICHOR, blood='ichor',
+         tags=['ant', 'guardian', 'hive', 'nest', 'armored', 'big'], packs=['survival', 'horror', 'scifi', 'fantasy'], radius=0.5, hit=5.0, stride=0.36, pain=0.12,
+         attacks=[swipe(0.5, 0.5, 0.9, t=(0.34, 0.14, 0.3))], stats=st(300, 24, 2.4, 70, 16), voice={'preset': 'insect', 'pitch': 0.65},
+         extra={'pool_at': 'body', 'pool_scale': 1.7},
+         notes='The largest ant of the nest, as big as a pony: bronze-brown armour, a horned crest over its head, bone spikes down its back, orange eyes '
+               'and crushing jaws. Stands at the nest and bites.')
+
+
+# --------------------------------------------------------------------- crate mimic: a supply crate that grows legs and bites
+def build_alien_mimic(rig):
+    paint = mt('paint', (0.24, 0.27, 0.17), 0.3, 0.6)
+    frame = mt('frame', (0.13, 0.14, 0.1), 0.6, 0.45)
+    stripe = mt('stripe', (0.85, 0.6, 0.05), rough=0.6)
+    flesh = mt('flesh', (0.38, 0.1, 0.12), rough=0.45)
+    maw = mt('maw', (0.16, 0.02, 0.03), rough=0.4)
+    tooth = mt('tooth', (0.88, 0.84, 0.7), rough=0.3)
+    leg_m = mt('leg', (0.3, 0.12, 0.14), rough=0.5)
+    eye = glow('eye', (1.0, 0.85, 0.2), 3.0)
+    W, D, H = 0.56, 0.42, 0.32
+    body = rig.joint('body', rig.root, (0, 0, 0.3))
+    box(body, (W, D, H), (0, 0, 0), m=paint, bev=0.02, name='crate')
+    for sx in (-1, 1):  # steel edges and corners
+        box(body, (0.04, D + 0.01, 0.04), (sx * W / 2, 0, -H / 2 + 0.02), m=frame, bev=0.008, name=f'edge_lo{sx}')
+        for sy in (-1, 1):
+            box(body, (0.045, 0.045, H + 0.01), (sx * W / 2, sy * D / 2, 0), m=frame, bev=0.008, name=f'corner{sx}{sy}')
+    box(body, (W * 0.5, 0.01, 0.05), (0.06, -D / 2 - 0.004, -0.06), m=stripe, bev=0.003, name='stripe')
+    for k in range(4):
+        box(body, (0.03, 0.012, 0.05), (-0.18 + k * 0.045, -D / 2 - 0.005, 0.04), m=frame, bev=0.002, name=f'stencil{k}')
+    box(body, (W - 0.06, D - 0.06, 0.02), (0, 0, H / 2 - 0.005), m=maw, bev=0.005, name='inside')
+    for k in range(9):  # lower teeth along the front and sides of the opening
+        x = -W / 2 + 0.05 + k * (W - 0.1) / 8
+        cyl(body, 0.018, 0.07, (x, -D / 2 + 0.035, H / 2 + 0.02), m=tooth, r2=0.002, seg=6, name=f'tooth_lo{k}', axis='Z')
+    for sx in (-1, 1):
+        for k in range(3):
+            cyl(body, 0.016, 0.06, (sx * (W / 2 - 0.035), -D / 2 + 0.11 + k * 0.1, H / 2 + 0.018), m=tooth, r2=0.002, seg=6, name=f'tooth_side{sx}{k}', axis='Z')
+        ball(body, 0.03, (sx * 0.12, -D / 2 + 0.07, H / 2 + 0.005), m=eye, name=f'eye{sx}')
+    lid = rig.joint('lid', body, (0, D / 2, H / 2))  # hinged at the back
+    box(lid, (W + 0.02, D + 0.02, 0.06), (0, -D / 2, 0.03), m=paint, bev=0.015, name='lid')
+    box(lid, (W + 0.03, 0.045, 0.065), (0, -D, 0.03), m=frame, bev=0.008, name='lid_edge')
+    for sx in (-1, 1):
+        box(lid, (0.045, D + 0.03, 0.065), (sx * W / 2, -D / 2, 0.03), m=frame, bev=0.008, name=f'lid_side{sx}')
+    box(lid, (0.16, 0.12, 0.012), (-0.1, -D * 0.55, 0.064), m=stripe, bev=0.003, name='label')
+    for k in range(9):  # upper teeth under the front of the lid
+        x = -W / 2 + 0.07 + k * (W - 0.14) / 8
+        cyl(lid, 0.018, 0.075, (x, -D + 0.035, -0.03), rot=(180, 0, 0), m=tooth, r2=0.002, seg=6, name=f'tooth_up{k}', axis='Z')
+    tg = rig.joint('tongue', body, (0, -0.02, H / 2 - 0.02))
+    tentacle(rig, tg, 'tng', (0, 0, 0), (50, 0, 0), 4, 0.42, 0.04, 0.012, flesh)
+    rig.parts['tongue'] = tg  # out only when the lid is open
+    for k in range(6):  # six fleshy legs from underneath
+        a = k / 6 * math.tau + math.pi / 6
+        tentacle(rig, body, f'leg{k}_', (math.cos(a) * 0.2, math.sin(a) * 0.15, -H / 2 + 0.02), (0, 130, math.degrees(a)), 4, 0.48, 0.05, 0.018, leg_m)
+    rig.parts['bite'] = sparks(body, (0, -D / 2 - 0.1, H / 2 + 0.05), 0.14, name='bite')
+
+
+def frames_alien_mimic():
+    def legs(k, droop=0, splay=0):
+        p = {}
+        for i in range(6):
+            ph = math.sin((k + i * 1.5) * math.pi / 2)
+            p[f'leg{i}_0'] = (0, splay, 0)
+            for s_ in range(1, 4):
+                p[f'leg{i}_{s_}'] = (0, (16 + 10 * ph + droop) * (1 if s_ > 1 else 0.5), 0)
+        return p
+    stance = add(legs(0), {'lid': (-14, 0, 0)})
+    walks = [add(legs(k), {'lid': (-8 - 10 * (k % 2), 0, 0), 'body': (0, 4 * math.sin(k * math.pi / 2), 3 * math.cos(k * math.pi / 2)),
+                           '@body': (0, 0, 0.02 * (k % 2))}) for k in range(4)]
+    gape = add(legs(0, -6), {'lid': (-78, 0, 0), 'body': (-12, 0, 0), '@body': (0, 0.03, 0.04), 'tng1': (14, 0, 0), 'tng2': (18, 0, 0), 'show': ('tongue',)})
+    snap = add(legs(1, 6), {'lid': (-4, 0, 0), 'body': (14, 0, 0), '@body': (0, -0.16, -0.02), 'show': ('bite',)})
+    after = add(legs(2), {'lid': (-24, 0, 0), 'body': (6, 0, 0)})
+    pain = add(legs(3, 14), {'lid': (-40, 0, 0), 'body': (-10, 0, 12), 'tng0': (-20, 0, 0), 'tng1': (20, 0, 0), 'show': ('tongue',)})
+    d0 = add(legs(0, 20), {'lid': (-60, 0, 0), 'body': (-16, 0, -10), 'tng0': (-30, 0, 0), 'tng1': (30, 0, 0), 'show': ('tongue',)})
+    d1 = add(legs(0, 40, 20), {'lid': (-90, 0, 0), '@body': (0, 0, -0.12), 'body': (8, 10, 0), 'tng0': (20, 0, 0), 'tng1': (30, 0, 0), 'show': ('tongue',)})
+    d2 = add(legs(0, 60, 40), {'lid': (-105, 0, 0), '@body': (0, 0, -0.24), 'body': (12, 16, 0), 'tng0': (50, 0, 0), 'tng1': (40, 0, 0), 'tng2': (30, 0, 0),
+                                'show': ('tongue',)})
+    d3 = add(d2, {'lid': (-5, 0, 0), 'show': ('pool',)})
+    return humanoid_set(stance, walks, [gape, snap, after], pain, [d0, d1, d2, d3, add(d3, {})])
+
+
+creature('alien_mimic', 'aliens', 'Crate mimic', 'Mimics', build_alien_mimic, frames_alien_mimic, 0.5, 1.3, pool=GREEN, blood='ichor',
+         tags=['mimic', 'crate', 'disguise', 'ambush', 'alien', 'teeth'], packs=['scifi', 'horror'], radius=0.4, hit=4.2, stride=0.3, pain=0.25, keep=3,
+         attacks=[melee(0.4, 0.5, [('attack0', 0.4), ('attack1', 0.14, True), ('attack2', 0.3)], 0.9), pounce(hi=3.2, cd=3.0, lo=1.4, t=(0.4, 0.4, 0.3))],
+         stats=st(150, 22, 2.6, 80, 10), voice={'preset': 'alien', 'pitch': 0.7}, extra={'pool_at': 'body', 'pool_scale': 1.3},
+         notes='Something alien that passes for a green supply crate until you come close: the lid opens on rows of teeth, two yellow eyes and a long '
+               'tongue, and it scuttles at you on six fleshy legs. Bites, and springs from a few cells away.')
+
+
+# --------------------------------------------------------------------- giant: a towering hill giant with a tree for a club
+def build_fantasy_giant(rig):
+    skin = mt('skin', (0.55, 0.38, 0.28), rough=0.65)
+    dark = mt('skin_dark', (0.3, 0.2, 0.14), rough=0.75)
+    hair = mt('hair', (0.48, 0.46, 0.42), rough=0.95)
+    hide = mt('hide', (0.32, 0.22, 0.12), rough=0.9)
+    fur = mt('fur', (0.2, 0.15, 0.1), rough=0.95)
+    rope = mt('rope', (0.45, 0.38, 0.22), rough=0.9)
+    wood = mt('wood', (0.25, 0.17, 0.09), rough=0.9)
+    bark = mt('bark', (0.15, 0.1, 0.06), rough=0.95)
+    eye = glow('eye', (0.55, 0.8, 1.0), 1.2, base=(0.7, 0.8, 0.9))
+    m = skin_set(skin, dark, cloth=skin, cloth2=hide, feet=dark)
+    m['shin'] = skin
+    hips, spine, head = biped(rig, m, chest=(0.44, 0.26, 0.34), arm_r=0.072, leg_r=0.1, hip_w=0.11, upper=0.33, fore=0.31, thigh=0.46, shin=0.44)
+    rig.root.scale = (1.75, 1.75, 1.75)
+    box(hips, (0.4, 0.3, 0.32), (0, 0, -0.12), m=hide, bev=0.05, name='kilt')
+    for k, x in enumerate((-0.15, -0.05, 0.05, 0.15)):
+        box(hips, (0.09, 0.02, 0.1), (x, -0.155, -0.29 - 0.02 * (k % 2)), m=hide, bev=0.01, name=f'kilt_tatter{k}')
+    box(hips, (0.42, 0.29, 0.05), (0, 0, 0.05), m=rope, bev=0.015, name='belt')
+    ball(spine, 0.25, (0, 0.03, 0.5), scale=(1.15, 0.9, 0.42), m=fur, name='fur_mantle')
+    box(spine, (0.06, 0.28, 0.02), (0.08, 0, 0.36), rot=(0, 30, 0), m=rope, bev=0.005, name='sling')
+    ball(spine, 0.1, (-0.13, 0.17, 0.2), scale=(1.0, 0.8, 1.1), m=hide, name='sack')
+    ball(head, 0.105, (0, 0, 0.1), scale=(0.95, 1.0, 1.1), m=skin, name='skull')
+    box(head, (0.16, 0.05, 0.03), (0, -0.09, 0.14), m=dark, bev=0.012, name='brow')
+    eyes(head, eye, y=-0.097, z=0.115, dx=0.038, r=0.012)
+    box(head, (0.035, 0.05, 0.06), (0, -0.115, 0.08), m=skin, bev=0.012, name='nose')
+    ball(head, 0.1, (0, -0.05, 0.0), scale=(1.0, 0.75, 1.1), m=hair, name='beard')
+    cyl(head, 0.05, 0.16, (0, -0.07, -0.1), m=hair, r2=0.015, seg=10, name='beard_tip', axis='Z', rot=(180, 0, 0))
+    ball(head, 0.112, (0, 0.03, 0.14), scale=(1.0, 1.0, 0.9), m=hair, name='hair')
+    for sx in (-1, 1):
+        cyl(head, 0.035, 0.16, (sx * 0.08, 0.06, 0.04), rot=(16, sx * -12, 0), m=hair, r2=0.012, seg=8, name=f'hair_lock{sx}', axis='Z')
+        cyl(rig.joints['el' + ('L' if sx > 0 else 'R')], 0.07, 0.12, (0, 0, -0.2), m=hide, seg=10, name=f'bracer{sx}', axis='Z')
+        cyl(rig.joints['an' + ('L' if sx > 0 else 'R')], 0.085, 0.1, (0, 0, 0.04), m=hide, seg=10, name=f'wrap{sx}', axis='Z')
+    w = held(rig, 'R', rot=(-10, 0, 0))  # a young tree, roots still on
+    cyl(w, 0.05, 1.05, (0, 0, 0.45), m=wood, r2=0.035, seg=10, name='trunk', axis='Z')
+    for k in range(5):
+        a = k / 5 * math.tau
+        rod(w, (0, 0, 0.92), (math.cos(a) * 0.12, math.sin(a) * 0.12, 1.08 + 0.04 * (k % 2)), 0.03, m=bark, r2=0.008, name=f'root{k}')
+    ball(w, 0.09, (0, 0, 0.94), scale=(1.0, 1.0, 0.8), m=bark, name='root_ball')
+    rig.parts['quake'] = burst_cloud(rig.root, (0, -0.35, 0.03), 0.24, [mt('dust', (0.36, 0.32, 0.26), rough=1.0)], n=12, seed=5, name='quake',
+                                     spread=(1.6, 0.8, 0.3))
+
+
+def frames_fantasy_giant():
+    stance = {'spine': (6, 0, 0), 'head': (4, 0, 0), 'shR': (-14, 0, -12), 'elR': (-30, 0, 0), 'shL': (4, 0, 16), 'elL': (-14, 0, 0),
+              'hipR': (-4, 0, -6), 'hipL': (-4, 0, 6), 'knR': (8, 0, 0), 'knL': (8, 0, 0)}
+    wind = {'shR': (-170, 0, -8), 'elR': (-30, 0, 0), 'spine': (-16, 0, 0), 'shL': (-30, 0, 30)}
+    hit = {'shR': (-50, 0, 6), 'elR': (10, 0, 0), 'spine': (24, 0, 0), 'head': (8, 0, 0), 'knR': (16, 0, 0), 'knL': (16, 0, 0), 'show': ('quake',)}
+    follow = {'shR': (-12, 0, 8), 'elR': (10, 0, 0), 'spine': (28, 0, 0), 'knR': (22, 0, 0), 'knL': (22, 0, 0)}
+    stomp0 = add(stance, {'hipL': (-62, 0, 6), 'knL': (70, 0, 0), 'spine': (-8, 0, 0), 'shL': (-40, 0, 40), 'shR': (-30, 0, -30)})
+    stomp1 = add(stance, {'hipL': (-8, 0, 6), 'knL': (8, 0, 0), 'spine': (20, 0, 0), 'shL': (-20, 0, 50), 'shR': (-20, 0, -40), 'show': ('quake',)})
+    return brawler(stance, wind, hit, follow, walk_kw=dict(swing=18, knee=30, arm=14, lean=0), extra=(stomp0, stomp1),
+                   walks=[add(upper(stance), {k: v for k, v in w.items() if k != 'shR'}, {'spine': (0, 0, 5 * (1 if k < 2 else -1))})
+                          for k, w in enumerate(walk(swing=18, knee=30, arm=14))],
+                   deaths=death_kneel(extra={'wpn': (40, 0, 0)}, pool=True))
+
+
+creature('fantasy_giant', 'fantasy', 'Giant', 'Giants and trolls', build_fantasy_giant, frames_fantasy_giant, 1.4, 2.0, tiles=2,
+         tags=['giant', 'huge', 'club', 'tree', 'bearded'], packs=['fantasy', 'ancient'], radius=0.55, hit=11.0, stride=0.6, pain=0.1, keep=4,
+         attacks=[melee(0.55, 0.9, [('attack0', 0.6), ('attack1', 0.18, True), ('attack2', 0.45)], 1.4),
+                  melee(0.55, 1.4, [('attack3', 0.5), ('attack4', 0.18, True), ('attack4', 0.35)], 3.0)],
+         stats=st(600, 38, 1.5, 60, 20), voice={'preset': 'ogre', 'pitch': 0.65}, extra={'pool_scale': 1.8},
+         notes='A towering hill giant, twice the height of a man: grey-bearded and wild-haired, in a hide kilt and fur mantle, swinging a young tree '
+               'with its roots still on. Clubs you, or stamps the ground hard enough to knock you about.')
+
+
+# ===================================================================== ROUND 22: factory robot, cybernetic hunter, alien queen (boss)
+
+# --------------------------------------------------------------------- factory robot: an assembly-line robot with a welding torch and a clamp
+def build_robot_factory(rig):
+    R_ = robot_mats((0.8, 0.79, 0.76), dark=(0.07, 0.07, 0.075), accent=(0.9, 0.38, 0.05), light=(0.3, 1.0, 0.45))
+    hips, spine, head = robot_body(rig, R_, chest=(0.46, 0.3, 0.38), arm_r=0.055, leg_r=0.075)
+    grime = mt('grime', (0.2, 0.18, 0.15), rough=0.95)
+    for side in ('R', 'L'):  # orange arm housings
+        box(rig.joints['sh' + side], (0.18, 0.21, 0.15), (0, 0, 0.0), m=R_['accent'], bev=0.04, name='pad_paint' + side)
+    for k in range(5):
+        box(spine, (0.06, 0.012, 0.045), (-0.18 + k * 0.09, -0.156, 0.53), rot=(0, 40, 0), m=R_['accent'] if k % 2 else R_['black'], bev=0.003, name=f'hazard{k}')
+    for k in range(7):  # a barcode
+        box(spine, (0.006 + 0.004 * (k % 3), 0.01, 0.05), (0.1 + k * 0.014, -0.152, 0.38), m=R_['black'], bev=0.001, name=f'code{k}')
+    for k, (x, z) in enumerate(((-0.15, 0.24), (0.17, 0.46))):
+        box(spine, (0.07, 0.01, 0.04), (x, -0.153, z), m=grime, bev=0.003, name=f'grime{k}')
+    # a sensor head: a squat box with a camera cluster and a work light
+    box(head, (0.2, 0.17, 0.12), (0, -0.01, 0.06), m=R_['plate'], bev=0.035, name='sensor_head')
+    box(head, (0.17, 0.02, 0.07), (0, -0.098, 0.065), m=R_['black'], bev=0.01, name='lens_band')
+    for k, (x, r) in enumerate(((-0.05, 0.026), (0.03, 0.018), (0.065, 0.012))):
+        cyl(head, r, 0.03, (x, -0.11, 0.065), m=R_['dark'], seg=12, name=f'lens{k}', axis='Y')
+        ball(head, r * 0.6, (x, -0.125, 0.065), scale=(1, 0.4, 1), m=R_['light'], name=f'lens_glow{k}')
+    cyl(head, 0.01, 0.1, (0.07, 0.03, 0.16), m=R_['dark'], seg=6, name='antenna', axis='Z')
+    ball(head, 0.016, (0.07, 0.03, 0.215), m=glow('beacon', (1.0, 0.55, 0.05), 3.0), name='beacon')
+    # right forearm: a welding torch; left hand: a two-jawed clamp
+    el = rig.joints['elR']
+    cyl(el, 0.05, 0.12, (0, 0, -0.26), m=R_['dark'], seg=10, axis='Z', name='torch_body')
+    cyl(el, 0.022, 0.12, (0, -0.01, -0.37), m=mt('copper', (0.6, 0.32, 0.15), 0.85, 0.35), r2=0.012, seg=10, axis='Z', name='torch_nozzle', rot=(180, 0, 0))
+    rod(spine, (-0.18, 0.12, 0.3), (-0.26, 0.04, 0.12), 0.014, m=R_['black'], name='torch_hose')
+    w = empty('weld', el, (0, -0.01, -0.46))
+    cyl(w, 0.03, 0.12, (0, 0, -0.04), m=glow('weld_flame', (0.55, 0.75, 1.0), 4.0), r2=0.004, seg=10, axis='Z', name='weld_flame', rot=(180, 0, 0))
+    ball(w, 0.05, (0, 0, 0.0), m=glow('weld_core', (0.9, 0.95, 1.0), 5.0), name='weld_core')
+    sparks(w, (0, 0, -0.05), 0.2, name='weld_sparks', seed=4)
+    rig.parts['weld'] = w
+    for side, sx in (('a', -1), ('b', 1)):
+        cj = rig.joint('clamp_' + side, rig.joints['handL'], (sx * 0.035, 0, -0.06), (0, sx * -12, 0))
+        box(cj, (0.025, 0.06, 0.16), (sx * 0.0, 0, -0.08), m=R_['dark'], bev=0.006, name='clamp_jaw_' + side)
+        box(cj, (0.04, 0.06, 0.025), (-sx * 0.012, 0, -0.16), m=R_['accent'], bev=0.005, name='clamp_tip_' + side)
+    box(spine, (0.3, 0.14, 0.26), (0, 0.22, 0.38), m=R_['dark'], bev=0.03, name='power_pack')
+    for k in range(3):
+        rod(spine, (-0.1 + k * 0.1, 0.3, 0.46), (-0.12 + k * 0.1, 0.36, 0.12), 0.013, m=(R_['accent'], R_['black'], R_['joint'])[k], name=f'cable{k}')
+    wreck_parts(rig, spine, (0, -0.05, 0.4), 0.4)
+
+
+def frames_robot_factory():
+    stance = {'shR': (-36, 0, -10), 'elR': (-46, 0, 0), 'shL': (-24, 0, 12), 'elL': (-40, 0, 0), 'spine': (6, 0, 0), 'clamp_a': (0, -10, 0),
+              'clamp_b': (0, 10, 0), **legs_still(5, 8)}
+    walks = [add(upper(stance), {k: v for k, v in w.items() if k not in ('shR', 'elR', 'shL', 'elL')}, {'spine': (6, 0, 5 * [1, 0, -1, 0][k])})
+             for k, w in enumerate(walk(swing=16, knee=26, arm=8))]
+    wind = add(stance, {'shR': (-10, 0, -24), 'elR': (-80, 0, 0), 'spine': (-4, 14, 0)})
+    weld = add(stance, {'shR': (-70, 0, 8), 'elR': (-10, 0, 0), 'spine': (16, -12, 0), '@root': (0, -0.06, 0), 'show': ('weld',)})
+    weld2 = add(stance, {'shR': (-64, 0, 4), 'elR': (-16, 0, 0), 'spine': (14, -8, 0), '@root': (0, -0.05, 0), 'show': ('weld',)})
+    reach = add(stance, {'shL': (-80, 0, -4), 'elL': (-10, 0, 0), 'spine': (10, 12, 0), 'clamp_a': (0, 22, 0), 'clamp_b': (0, -22, 0)})
+    grab = add(stance, {'shL': (-70, 0, -8), 'elL': (-20, 0, 0), 'spine': (14, 10, 0), '@root': (0, -0.05, 0), 'clamp_a': (0, -12, 0), 'clamp_b': (0, 12, 0)})
+    pain = add(stance, {'spine': (-10, 0, 6), 'head': (-14, 10, 0), 'show': ('sparks',)})
+    deaths = death_back(pool=True)
+    deaths[0] = add(deaths[0], {'show': ('sparks', 'boom')})
+    deaths[1] = add(deaths[1], {'show': ('boom',)})
+    deaths[2] = add(deaths[2], {'show': ('boom', 'smoke')})
+    deaths[3] = add(deaths[3], {'show': ('smoke',)})
+    deaths[4] = add(deaths[4], {'show': ('smoke',)})
+    return humanoid_set(stance, walks, [wind, weld, weld2, reach, grab], pain, deaths)
+
+
+creature('robot_factory', 'robots', 'Factory robot', 'Industrial robots', build_robot_factory, frames_robot_factory, 0.98, 1.4, pool=OIL, blood='oil',
+         tags=['robot', 'factory', 'industrial', 'welder', 'clamp', 'machine'], packs=['scifi', 'urban'], radius=0.38, hit=7.6, stride=0.4, pain=0.15, keep=4,
+         attacks=[melee(0.38, 0.55, [('attack0', 0.4), ('attack1', 0.14, True), ('attack2', 0.14, True), ('attack0', 0.25)], 1.2),
+                  melee(0.38, 0.5, [('attack3', 0.35), ('attack4', 0.16, True), ('attack3', 0.25)], 1.0)],
+         stats=st(220, 20, 1.6, 70, 16), voice={'preset': 'robot', 'pitch': 0.9},
+         notes='An assembly-line robot gone wrong: white and orange plates with hazard stripes and a barcode, a camera-cluster head with an orange '
+               'beacon, a welding torch for a right forearm and a clamp for a left hand. Welds whatever it reaches, or grabs and crushes. Blows up when destroyed.')
+
+
+# --------------------------------------------------------------------- cybernetic hunter: a lean hunting machine with wrist blades
+def build_robot_hunter(rig):
+    R_ = robot_mats((0.15, 0.16, 0.18), dark=(0.04, 0.04, 0.045), accent=(0.85, 0.32, 0.04), light=(0.35, 1.0, 0.4), light_s=3.0)
+    hips, spine, head = robot_body(rig, R_, chest=(0.38, 0.24, 0.32), arm_r=0.045, leg_r=0.065)
+    blade = mt('blade', (0.7, 0.72, 0.75), 0.95, 0.2)
+    for k in range(2):
+        box(spine, (0.3, 0.012, 0.018), (0, -0.126, 0.27 + k * 0.05), m=R_['accent'], bev=0.003, name=f'stripe{k}')
+    for sx in (-1, 1):  # swept fins on the shoulders
+        prism(rig.joints['sh' + ('L' if sx > 0 else 'R')], [(0.08, -0.04), (0.14, 0.14), (0.02, 0.06), (-0.06, 0.0)], 0.02, (sx * 0.06, 0, 0.04),
+              m=R_['plate'], name=f'fin{sx}')
+    # a wedge head with three green sensors in a triangle
+    prism(head, [(-0.12, -0.02), (0.06, -0.03), (0.08, 0.1), (-0.02, 0.12), (-0.13, 0.05)], 0.15, (0, 0.0, 0.04), m=R_['plate'], name='wedge')
+    for k, (x, z) in enumerate(((-0.025, 0.095), (0.025, 0.095), (0.0, 0.06))):
+        ball(head, 0.014, (x, -0.13, z), m=R_['light'], name=f'sensor{k}')
+    box(head, (0.1, 0.012, 0.012), (0, -0.124, 0.12), m=R_['accent'], bev=0.003, name='brow_stripe')
+    for side, sx in (('R', -1), ('L', 1)):  # blades along both forearms, reaching past the hands
+        prism(rig.joints['el' + side], [(0.02, 0.0), (-0.02, -0.12), (-0.05, -0.42), (0.0, -0.46), (0.03, -0.2)], 0.012, (sx * 0.06, 0, 0.0),
+              m=blade, name='blade' + side)
+    gun = rig.joint('gun', spine, (-0.15, 0.04, 0.57))  # on top of the right shoulder
+    cyl(gun, 0.035, 0.18, (0, -0.06, 0), m=R_['dark'], seg=10, axis='Y', name='emitter')
+    cyl(gun, 0.022, 0.04, (0, -0.16, 0), m=R_['accent'], seg=10, axis='Y', name='emitter_tip')
+    rig.parts['charge'] = orb(gun, (0, -0.22, 0), 0.05, glow('charge_o', (0.35, 1.0, 0.4), 2.0), glow('charge_c', (0.9, 1.0, 0.9), 3.5), name='charge', rings=False)
+    rig.parts['slash'] = sparks(rig.joints['handR'], (0, -0.1, -0.2), 0.16, name='slash', seed=6)
+    wreck_parts(rig, spine, (0, -0.05, 0.38), 0.36)
+
+
+def frames_robot_hunter():
+    stance = {'spine': (22, 0, 0), 'head': (-20, 0, 0), 'shR': (-40, 0, -14), 'elR': (-50, 0, 0), 'shL': (-34, 0, 16), 'elL': (-56, 0, 0),
+              'hipR': (-26, 0, -6), 'hipL': (-18, 0, 6), 'knR': (40, 0, 0), 'knL': (34, 0, 0), 'anR': (-12, 0, 0), 'anL': (-14, 0, 0), '@root': (0, 0, -0.05)}
+    walks = [add(w, {'head': (-26, 0, 0)}) for w in run_cycle(swing=34, knee=76, arm=36, lean=26, elbow=70)]
+    crouch = {'@root': (0, 0, -0.16), 'spine': (36, 0, 0), 'head': (-34, 0, 0), 'hipR': (-62, 0, -6), 'hipL': (-62, 0, 6), 'knR': (108, 0, 0),
+              'knL': (108, 0, 0), 'anR': (-40, 0, 0), 'anL': (-40, 0, 0), 'shR': (20, 0, -20), 'shL': (20, 0, 20), 'elR': (-60, 0, 0), 'elL': (-60, 0, 0)}
+    slash = {'@root': (0, -0.08, 0.1), 'spine': (24, -16, 0), 'head': (-24, 0, 0), 'shR': (-120, 0, 30), 'elR': (-10, 0, 0), 'shL': (-60, 0, -10),
+             'elL': (-40, 0, 0), 'hipR': (10, 0, 0), 'knR': (60, 0, 0), 'hipL': (-30, 0, 0), 'knL': (80, 0, 0), 'show': ('slash',)}
+    follow = add(stance, {'spine': (14, 22, 0), 'shR': (-40, 0, 60), 'elR': (-10, 0, 0), 'shL': (-50, 0, -20)})
+    aim = {**stance, 'spine': (8, 0, 0), 'head': (-4, 0, 0), 'gun': (-6, 0, 0), 'show': ('charge',)}
+    shot = {**stance, 'spine': (4, 0, 0), 'head': (-4, 0, 0), 'gun': (-12, 0, 0)}
+    pain = add(stance, {'spine': (-16, 0, 8), 'head': (-20, -12, 0), 'show': ('sparks',)})
+    deaths = death_fall(side=-1, extra={})
+    deaths[0] = add(deaths[0], {'show': ('sparks',)})
+    deaths[1] = add(deaths[1], {'show': ('boom',)})
+    deaths[2] = add(deaths[2], {'show': ('smoke',)})
+    deaths[3] = add(deaths[3], {'show': ('smoke',)})
+    return humanoid_set(stance, walks, [crouch, slash, follow, aim, shot], pain, deaths)
+
+
+creature('robot_hunter', 'robots', 'Cybernetic hunter', 'Hunter machines', build_robot_hunter, frames_robot_hunter, 0.8, 1.2, pool=OIL, blood='oil',
+         tags=['robot', 'hunter', 'cybernetic', 'blades', 'fast', 'killer'], packs=['scifi'], radius=0.3, hit=6.4, stride=0.5, pain=0.3, keep=3,
+         attacks=[melee(0.3, 0.5, [('attack0', 0.22), ('attack1', 0.14, True), ('attack2', 0.25)], 0.7), pounce(hi=4.2, cd=2.2, lo=1.6),
+                  shoot('fireball', [('attack3', 0.45), ('attack4', 0.12, True), ('attack3', 0.2)], lo=3.0, cooldown=3.2, missile='bolt')],
+         stats=st(150, 18, 3.8, 90, 26), voice={'preset': 'android', 'pitch': 0.8},
+         notes='A lean graphite hunting machine that runs hunched like an animal: a wedge-shaped head with three green sensors, swept shoulder fins, '
+               'long blades along both forearms and a bolt emitter on its shoulder. Leaps in to slash; shoots when you keep your distance.')
+
+
+# --------------------------------------------------------------------- alien queen (boss): an armoured queen on a huge glowing egg sac
+def build_boss_alien_queen(rig):
+    shell = mt('shell', (0.1, 0.17, 0.21), 0.3, 0.4)
+    plate = mt('plate', (0.42, 0.26, 0.12), 0.3, 0.4)  # the bronze of the alien troopers' armour
+    skin = mt('skin', (0.3, 0.38, 0.42), rough=0.5)
+    dark = mt('dark', (0.06, 0.08, 0.1), rough=0.6)
+    sac_m = glow('sac', (0.5, 0.62, 0.3), 0.35, base=(0.5, 0.58, 0.34))
+    band = mt('sac_band', (0.2, 0.26, 0.18), rough=0.5)
+    egg = glow('egg', (0.75, 1.0, 0.4), 1.4, base=(0.6, 0.75, 0.35))
+    vein = mt('vein', (0.25, 0.12, 0.3), rough=0.5)
+    eye = glow('eye', (1.0, 0.85, 0.2), 3.0)
+    claw = mt('claw', (0.75, 0.7, 0.55), rough=0.35)
+    body = rig.joint('body', rig.root, (0, -0.25, 0.6))
+    ball(body, 0.34, (0, 0.0, 0.0), scale=(1.0, 1.2, 0.72), m=shell, name='thorax')
+    for k in range(3):
+        box(body, (0.5 - k * 0.06, 0.16, 0.06), (0, -0.2 + k * 0.17, 0.22 - 0.02 * k), rot=(10 - k * 10, 0, 0), m=plate, bev=0.03, name=f'thorax_plate{k}')
+    # the egg sac, lying on the floor behind
+    sac = rig.joint('sac', body, (0, 0.34, -0.08))
+    C, A = (0, 0.72, 0.0), (0.62, 0.86, 0.52)
+    ball(sac, 1.0, C, scale=A, m=sac_m, name='sac')
+    for k in range(5):
+        t = -0.7 + k * 0.35
+        f = math.sqrt(max(0.05, 1 - t * t))
+        o = torus(sac, A[0] * f * 1.0, 0.025, (0, C[1] + t * A[1], 0), rot=(90, 0, 0), m=band, seg=28, seg2=5, name=f'sac_band{k}')
+        o.scale = (1, A[2] / A[0], 1)
+    rnd = random.Random(21)
+    for k in range(16):
+        d = (rnd.uniform(-1, 1), rnd.uniform(-0.6, 1), rnd.uniform(-0.1, 1))
+        q = E.on_ellipsoid(C, A, d)
+        ball(sac, rnd.uniform(0.07, 0.11), tuple(q), scale=(1, 1, 1.2), m=egg, name=f'egg{k}')
+    for k in range(5):
+        a_ = (-0.3 + k * 0.15, C[1] - 0.6, 0.42)
+        rod(sac, a_, (a_[0] * 1.6, C[1] + 0.55, 0.4 - 0.05 * (k % 2)), 0.018, m=vein, r2=0.008, name=f'sac_vein{k}')
+    cyl(sac, 0.14, 0.24, (0, C[1] + A[1] + 0.05, -0.1), rot=(-20, 0, 0), m=shell, r2=0.05, seg=12, name='ovipositor', axis='Y')
+    # four legs under the thorax
+    for side, sx in (('R', -1), ('L', 1)):
+        for fb, y in (('F', -0.22), ('B', 0.2)):
+            lg = rig.joint(f'leg{fb}{side}', body, (sx * 0.26, y, -0.08))
+            knee = (sx * 0.32, -0.04 if fb == 'F' else 0.04, 0.2)
+            foot = (sx * 0.52, -0.12 if fb == 'F' else 0.14, -0.52)
+            rod(lg, (0, 0, 0), knee, 0.06, m=shell, r2=0.05, name=f'thigh{fb}{side}')
+            rod(lg, knee, foot, 0.05, m=shell, r2=0.02, name=f'shin{fb}{side}')
+            ball(lg, 0.06, knee, m=plate, name=f'kneecap{fb}{side}')
+    # the upright upper body
+    torso = rig.joint('torso', body, (0, -0.28, 0.16))
+    ball(torso, 0.25, (0, 0, 0.3), scale=(1.15, 0.85, 1.25), m=skin, name='chest')
+    for k in range(3):
+        box(torso, (0.38 - k * 0.05, 0.08, 0.07), (0, -0.19, 0.42 - k * 0.12), m=plate, bev=0.025, name=f'chest_plate{k}')
+    for sx in (-1, 1):
+        ball(torso, 0.12, (sx * 0.27, 0.0, 0.55), scale=(1.1, 1.0, 0.8), m=plate, name=f'pauldron{sx}')
+        cyl(torso, 0.035, 0.22, (sx * 0.3, 0.05, 0.68), rot=(20, sx * -30, 0), m=plate, r2=0.004, seg=8, name=f'shoulder_spike{sx}', axis='Z')
+    head = rig.joint('head', torso, (0, -0.04, 0.62))
+    hr = 0.17
+    ball(head, hr, (0, 0.04, 0.1), scale=(0.85, 1.3, 0.9), m=skin, name='skull')
+    box(head, (hr * 0.85, hr * 0.65, hr * 0.4), (0, -hr * 0.82, 0.02), m=dark, bev=0.02, name='mouthplate')
+    for k, x in enumerate((-0.07, 0.0, 0.07)):
+        ball(head, hr * 0.16, (x, -hr * 1.08 + abs(x) * 0.5, 0.13 + (0.02 if x == 0 else 0)), scale=(1.3, 0.7, 0.8), m=eye, name=f'eye{k}')
+    for k in range(7):  # a crown of plates fanning out behind the head
+        a = math.radians(-60 + k * 20)
+        base = (math.sin(a) * 0.1, 0.12, 0.18)
+        tip = (math.sin(a) * 0.32, 0.3 + 0.05 * math.cos(a), 0.36 + 0.18 * math.cos(a))
+        rod(head, base, tip, 0.04 if k == 3 else 0.032, m=plate if k % 2 == 0 else shell, r2=0.006, seg=8, name=f'crown{k}')
+    jaw = rig.joint('jaw', head, (0, -hr * 0.8, -0.02))
+    box(jaw, (hr * 0.6, hr * 0.5, 0.04), (0, -0.02, -0.03), m=dark, bev=0.012, name='jaw')
+    for side, sx in (('R', -1), ('L', 1)):  # two great scythe arms
+        sh = rig.joint('sh' + side, torso, (sx * 0.32, 0.0, 0.5), (0, 0, 0))
+        cyl(sh, 0.075, 0.46, (0, 0, -0.22), m=skin, r2=0.06, seg=12, name='upper' + side, axis='Z')
+        ball(sh, 0.085, (0, 0, 0), m=plate, name='shoulder' + side)
+        el = rig.joint('el' + side, sh, (0, 0, -0.45))
+        ball(el, 0.065, (0, 0, 0), m=plate, name='elbow' + side)
+        cyl(el, 0.06, 0.42, (0, 0, -0.2), m=shell, r2=0.05, seg=12, name='fore' + side, axis='Z')
+        prism(el, [(0.03, -0.36), (-0.06, -0.42), (-0.3, -0.5), (-0.52, -0.42), (-0.62, -0.3), (-0.38, -0.4), (-0.06, -0.33)], 0.03, (0, 0, 0),
+              m=claw, name='scythe' + side)
+        sa = rig.joint('sa' + side, torso, (sx * 0.2, -0.12, 0.2))  # and two small arms below
+        cyl(sa, 0.035, 0.24, (0, 0, -0.11), m=skin, r2=0.03, seg=8, name='small_arm' + side, axis='Z')
+        for k in (-1, 1):
+            cyl(sa, 0.012, 0.08, (k * 0.015, -0.01, -0.26), rot=(20, 0, 0), m=claw, r2=0.002, seg=6, name=f'small_claw{side}{k}', axis='Z')
+    rig.parts['slash'] = sparks(rig.joints['elR'], (0, -0.4, -0.45), 0.25, name='slash', seed=5)
+    rig.parts['charge'] = orb(head, (0, -0.32, 0.0), 0.09, glow('acid_o', (0.5, 1.0, 0.25), 2.0), glow('acid_c', (0.9, 1.0, 0.7), 3.2), name='charge')
+    rig.parts['wave'] = ring_wave(rig.root, (0, -0.5, 0.05), 0.5, glow('acid_wave', (0.5, 1.0, 0.25), 1.6), n=3)
+    rig.parts['wave'].rotation_euler = (math.radians(-90), 0, 0)  # flat on the floor
+    gore = mt('gore', (0.25, 0.4, 0.1), rough=0.35)
+    rig.parts['burst'] = burst_cloud(sac, C, 0.9, [egg, gore, sac_m], n=20, seed=8, name='burst', spread=(1.0, 1.3, 0.8))
+    rig.parts['smoke'] = burst_cloud(body, (0, 0.4, 0.4), 0.5, [mt('mist', (0.3, 0.38, 0.2), rough=1.0)], n=10, seed=3, name='smoke', spread=(1.2, 1.6, 1.0))
+
+
+def frames_boss_alien_queen():
+    def legs(k, amt=10):
+        p = {}
+        for i, (fb, side) in enumerate((('F', 'R'), ('B', 'L'), ('F', 'L'), ('B', 'R'))):
+            p[f'leg{fb}{side}'] = (amt * math.sin(k * math.pi / 2 + i * math.pi / 2), 0, amt * 0.6 * math.cos(k * math.pi / 2 + i * math.pi / 2))
+        return p
+    arms_up = {'shR': (-60, 0, -20), 'elR': (-70, 0, 0), 'shL': (-60, 0, 20), 'elL': (-70, 0, 0), 'saR': (-30, 0, -10), 'saL': (-30, 0, 10)}
+    stance = add({'torso': (-6, 0, 0), 'head': (8, 0, 0)}, arms_up)
+    walks = [add(stance, legs(k), {'torso': (0, 0, 5 * math.sin(k * math.pi / 2)), 'body': (2 * math.cos(k * math.pi / 2), 0, 0),
+                                   'sac': (0, 0, -3 * math.sin(k * math.pi / 2))}) for k in range(4)]
+    wind = {**stance, 'torso': (-20, 0, 0), 'head': (-10, 0, 0), 'shR': (-160, 0, -20), 'elR': (-40, 0, 0), 'shL': (-150, 0, 20), 'elL': (-40, 0, 0),
+            'jaw': (20, 0, 0)}
+    slash = {**stance, 'torso': (24, 0, 0), 'head': (10, 0, 0), 'shR': (-40, 0, 10), 'elR': (-10, 0, 0), 'shL': (-50, 0, -10), 'elL': (-10, 0, 0),
+             'jaw': (30, 0, 0), '@body': (0, -0.15, 0), 'show': ('slash',)}
+    follow = {**stance, 'torso': (16, 0, 0), 'shR': (-20, 0, 20), 'elR': (-20, 0, 0), 'shL': (-26, 0, -20), 'elL': (-20, 0, 0)}
+    rear = add(stance, {'torso': (-18, 0, 0), 'head': (-26, 0, 0), 'jaw': (35, 0, 0), 'show': ('charge',)})
+    spit = add(stance, {'torso': (12, 0, 0), 'head': (16, 0, 0), 'jaw': (40, 0, 0)})
+    heave = add(stance, {'torso': (-24, 0, 0), 'head': (-20, 0, 0), 'body': (-6, 0, 0), 'sac': (6, 0, 0), 'saR': (-80, 0, 0), 'saL': (-80, 0, 0),
+                         'jaw': (30, 0, 0), '@body': (0, 0, 0.08)})
+    slam = add(stance, {'torso': (30, 0, 0), 'head': (16, 0, 0), 'body': (6, 0, 0), 'shR': (40, 0, -20), 'shL': (40, 0, 20), 'jaw': (40, 0, 0),
+                        'show': ('wave',)})
+    pain = add(stance, {'torso': (-22, 0, 14), 'head': (-30, 16, 0), 'jaw': (30, 0, 0)}, legs(1, 14))
+    d0 = add(stance, {'torso': (-30, 0, 0), 'head': (-40, 0, 0), 'jaw': (45, 0, 0), 'shR': (-80, 0, -30), 'shL': (-80, 0, 30), 'show': ('burst',)})
+    d1 = add(stance, {'torso': (10, 0, 20), 'head': (20, 20, 0), 'jaw': (40, 0, 0), 'shR': (40, 0, -10), 'shL': (30, 0, 10), '@body': (0, 0, -0.18),
+                      'show': ('burst', 'smoke')})
+    limp = {'shR': (60, 0, -30), 'elR': (-30, 0, 0), 'shL': (50, 0, 30), 'elL': (-20, 0, 0), 'saR': (30, 0, 0), 'saL': (30, 0, 0), 'jaw': (40, 0, 0)}
+    fold = {f'leg{fb}{side}': (0, (40 if side == 'R' else -40), 0) for fb in 'FB' for side in 'RL'}
+    d2 = add(limp, fold, {'torso': (55, 0, 20), 'head': (30, 30, 0), '@body': (0, 0, -0.34), 'body': (6, 0, 0), 'show': ('smoke',)})
+    d3 = add(limp, fold, {'torso': (70, 0, 24), 'head': (30, 40, 0), '@body': (0, 0, -0.42), 'body': (8, 0, 0), 'show': ('pool',)})
+    return humanoid_set(stance, walks, [wind, slash, follow, rear, spit, heave, slam], pain, [d0, d1, d2, d3, add(d3, {})])
+
+
+creature('boss_alien_queen', 'bosses', 'Alien queen', 'Alien bosses', build_boss_alien_queen, frames_boss_alien_queen, 1.5, 2.9, tiles=2, pool=GREEN,
+         blood='ichor', tags=['boss', 'alien', 'queen', 'broodmother', 'egg sac', 'scythes'], packs=['scifi', 'horror'], radius=1.0, hit=16.0, stride=0.6,
+         pain=0.05, boss=True, keep=6,
+         attacks=[melee(1.0, 1.2, [('attack0', 0.55), ('attack1', 0.16, True), ('attack2', 0.4)], 1.4),
+                  shoot('fireball', [('attack3', 0.5), ('attack4', 0.12, True), ('attack3', 0.2), ('attack4', 0.12, True), ('attack3', 0.2),
+                                     ('attack4', 0.12, True), ('attack3', 0.3)], lo=2.0, cooldown=3.6, missile='bolt'),
+                  melee(1.0, 2.2, [('attack5', 0.6), ('attack6', 0.2, True), ('attack6', 0.45)], 5.0)],
+         stats=st(2600, 30, 0.9, 80, 30), voice={'preset': 'xeno', 'pitch': 0.6}, icon='idle_r1', extra={'pool_at': 'body', 'pool_scale': 2.6},
+         notes='The mother of the alien hive: an armoured upper body with a crown of bronze plates, three yellow eyes and two great scythe arms, '
+               'set on four legs and dragging a huge glowing egg sac. Slashes with her scythes, spits streams of acid, and heaves her bulk down to send '
+               'a ring of acid across the floor. Her sac bursts when she dies.')
+
+
+# ===================================================================== ROUND 23: alien hunter and infiltrator, graveyard warden, demonic parasite, ancient beast
+
+creature('alien_hunter', 'aliens', 'Alien hunter', 'Alien soldiers', make_alien_soldier('hunter'), frames_alien_soldier('hunter'), 0.82, 1.2, pool=GREEN,
+         blood='ichor', tags=['alien', 'hunter', 'blades', 'fast', 'leaper', 'melee'], packs=['scifi', 'horror'], radius=0.28, hit=6.6, stride=0.5, pain=0.35, keep=3,
+         attacks=[melee(0.28, 0.5, [('attack0', 0.22), ('attack1', 0.14, True), ('attack2', 0.25)], 0.7), pounce(hi=4.2, cd=2.0, lo=1.5)],
+         stats=st(110, 20, 3.8, 90, 24), voice={'preset': 'alien', 'pitch': 0.9},
+         notes='A tawny alien that hunts without a gun: it runs hunched, quills along its back and long bone blades on both forearms, and leaps in '
+               'from a distance to slash.')
+creature('alien_infiltrator', 'aliens', 'Alien infiltrator', 'Alien soldiers', make_alien_soldier('infiltrator'), frames_alien_soldier('infiltrator'), 0.9,
+         1.25, pool=GREEN, blood='ichor', tags=['alien', 'infiltrator', 'hooded', 'cloak', 'pistol', 'stealth'], packs=['scifi', 'horror'], radius=0.27, hit=7.0,
+         stride=0.42, pain=0.4, keep=3,
+         attacks=[shoot('fireball', [('attack0', 0.35), ('attack1', 0.1, True), ('attack0', 0.15), ('attack1', 0.1, True), ('attack0', 0.3)], lo=0, cooldown=1.8,
+                        missile='bolt')],
+         stats=st(70, 12, 2.8, 70, 26), voice={'preset': 'alien', 'pitch': 1.2},
+         notes='A slim violet alien wrapped in a dark hooded cloak, three pale eyes glowing in the hood, with a small pistol. Moves quickly and fires '
+               'pairs of violet bolts.')
+
+creature('undead_warden', 'undead', 'Graveyard warden', 'Knights', lambda rig: build_undead_knight(rig, 'warden'), frames_undead_knight, 1.01, 1.4,
+         pool=None, blood='none', tags=['undead', 'guardian', 'graveyard', 'scythe', 'lantern', 'armor'], packs=['fantasy', 'horror', 'gothic'], radius=0.36,
+         hit=8.0, stride=0.42, pain=0.1, keep=3, attacks=[swipe(0.36, 0.95, 1.2, t=(0.5, 0.14, 0.35))], stats=st(300, 28, 1.4, 60, 18),
+         voice={'preset': 'skeleton', 'pitch': 0.6},
+         notes='A tall guardian of the dead in green-bronze armour gone to verdigris, a grey cowl over its helm, green light in the slit, a grave lantern '
+               'in one hand and a long scythe in the other. Slow; sweeps the scythe wide.')
+
+
+# --------------------------------------------------------------------- demonic parasite: a small horned leech of hell that springs at you
+def build_demon_parasite(rig):
+    skin = mt('skin', (0.3, 0.05, 0.04), rough=0.4)
+    plate = mt('plate', (0.08, 0.03, 0.03), rough=0.45)
+    bone = mt('bone', (0.75, 0.66, 0.5), rough=0.5)
+    ember = glow('ember', (1.0, 0.45, 0.05), 2.6)
+    maw = glow('maw', (1.0, 0.35, 0.05), 1.6, base=(0.4, 0.05, 0.02))
+    body = rig.joint('body', rig.root, (0, 0, 0.1))
+    tentacle(rig, body, 'seg', (0, -0.05, 0), (-90, 0, 0), 5, 0.42, 0.085, 0.03, skin, suckers=plate)
+    for k in range(5):  # a row of bone spikes, one on each segment, and ember slits between
+        sj = rig.joints[f'seg{k}']
+        r_ = 0.085 + (0.03 - 0.085) * k / 5
+        cyl(sj, r_ * 0.3, r_ * 1.2, (0, -r_ * 0.6, 0.05), rot=(-90, 0, 0), m=bone, r2=0.002, seg=6, name=f'spike{k}', axis='Z')
+        ball(sj, r_ * 0.3, (0, -r_ * 0.2, 0.01), scale=(2.6, 0.5, 0.4), m=ember, name=f'slit{k}')
+    front = rig.joint('front', body, (0, -0.05, 0))
+    cyl(front, 0.09, 0.08, (0, -0.04, 0), m=skin, r2=0.1, seg=14, name='lip')
+    cyl(front, 0.065, 0.02, (0, -0.085, 0), m=maw, seg=14, name='maw')
+    for k in range(8):
+        a = k / 8 * math.tau
+        cyl(front, 0.008, 0.035, (math.cos(a) * 0.055, -0.09, math.sin(a) * 0.055), rot=(90, 0, 0), m=bone, r2=0.002, seg=5, name=f'tooth{k}')
+    for sx in (-1, 1):  # two curled horns and a pair of ember eyes over the mouth
+        rod(front, (sx * 0.05, -0.02, 0.07), (sx * 0.1, 0.06, 0.14), 0.016, m=bone, r2=0.004, name=f'horn{sx}')
+        ball(front, 0.016, (sx * 0.04, -0.075, 0.07), m=ember, name=f'eye{sx}')
+    for k in range(4):  # hooked legs under the front
+        for sx in (-1, 1):
+            rod(body, (sx * 0.05, 0.03 + k * 0.06, -0.04), (sx * 0.11, 0.03 + k * 0.06, -0.09), 0.009, m=plate, r2=0.003, name=f'hook{k}{sx}')
+
+
+creature('demon_parasite', 'demons', 'Demonic parasite', 'Parasites', build_demon_parasite, frames_alien_parasite, 0.2, 0.75, pool=BLOOD,
+         tags=['demon', 'parasite', 'leech', 'small', 'leaper', 'horns'], packs=['horror', 'boomer'], radius=0.18, hit=1.6, stride=0.2, pain=0.5,
+         attacks=[leap([('attack0', 0.3), ('attack1', 0.35, True), ('attack2', 0.25)], lo=0, hi=3.0, cooldown=1.0)], stats=st(18, 8, 3.6, 95, 12),
+         voice={'preset': 'imp', 'pitch': 1.5}, icon='idle_r2', extra={'pool_at': 'body', 'pool_scale': 0.6},
+         notes='A blood-red leech of hell the length of a forearm: bone spikes down its back with embers glowing between its plates, two curled horns, '
+               'ember eyes and a burning round mouth full of teeth. Wriggles close, then springs at you.')
+
+
+# --------------------------------------------------------------------- ancient beast: a giant shaggy horned beast, moss and old runes on its hide
+BEAST_P = dict(s=1.45, h=0.72, cy=-0.26, ry=0.28, chest=(0.3, 0.34, 0.33), mid=(0.26, 0.28, 0.27), rump=(0.24, 0.24, 0.25),
+               front=(0.26, 0.22, 0.1), hind=(0.28, 0.22, 0.13), leg_r=(0.1, 0.1), paws={'F': (0.2, -0.38), 'H': (0.18, 0.46)}, paw_z=0.06,
+               stride=0.3, neck_z=0.06, paw=1.15)
+
+
+def build_fantasy_ancient_beast(rig):
+    P = BEAST_P
+    s = P['s']
+    fur = mt('fur', (0.24, 0.18, 0.12), rough=0.95)
+    dark = mt('fur_dark', (0.09, 0.07, 0.05), rough=0.95)
+    moss = mt('moss', (0.18, 0.26, 0.08), rough=0.95)
+    horn = mt('horn', (0.62, 0.56, 0.44), rough=0.45)
+    rune = glow('rune', (0.4, 0.85, 1.0), 2.2)
+    eye = glow('eye', (0.5, 0.9, 1.0), 3.0)
+    body, chest, rump, neck, head = quad_body(rig, P, fur, dark, paw_m=dark)
+    ball(chest, 0.27 * s, (0, 0.02 * s, 0.2 * s), scale=(1.05, 1.15, 0.85), m=fur, name='hump')  # a high shaggy hump over the shoulders
+    for k in range(9):  # long shaggy fur hanging from the flanks and the neck
+        sx = -1 if k % 2 else 1
+        par = (chest, body, rump)[k % 3]
+        cyl(par, 0.06 * s, 0.26 * s, (sx * 0.24 * s, (-0.04 + 0.05 * (k % 3)) * s, -0.16 * s), rot=(0, sx * -10, 0), m=dark, r2=0.012 * s, seg=7,
+            name=f'shag{k}', axis='Z')
+    for k, (par, p, r) in enumerate(((chest, (0.1, 0.0, 0.36), 0.08), (body, (-0.1, 0.05, 0.25), 0.07), (rump, (0.05, 0.08, 0.24), 0.08))):
+        ball(par, r * s, tuple(v * s for v in p), scale=(1.4, 1.2, 0.4), m=moss, name=f'moss{k}')
+    for k, (x, y) in enumerate(((-0.29, -0.12), (-0.27, 0.05), (0.29, -0.08))):  # old carved runes, glowing on the shoulder and flank
+        box(chest if k != 1 else body, (0.012 * s, 0.07 * s, 0.012 * s), (x * s, y * s, 0.06 * s), rot=(0, 0, 0), m=rune, bev=0.002, name=f'rune_v{k}')
+        box(chest if k != 1 else body, (0.012 * s, 0.012 * s, 0.07 * s), (x * s, y * s, 0.06 * s), rot=(30, 0, 0), m=rune, bev=0.002, name=f'rune_d{k}')
+    # a heavy head with a broad brow, two great curling horns and two tusks
+    ball(head, 0.17 * s, (0, 0.0, 0.02 * s), scale=(1.0, 1.0, 0.85), m=fur, name='skull')
+    box(head, (0.16 * s, 0.2 * s, 0.13 * s), (0, -0.16 * s, -0.04 * s), m=dark, bev=0.05 * s, name='muzzle')
+    box(head, (0.2 * s, 0.06 * s, 0.05 * s), (0, -0.1 * s, 0.1 * s), m=horn, bev=0.02 * s, name='brow_plate')
+    for sx in (-1, 1):
+        ball(head, 0.024 * s, (sx * 0.08 * s, -0.13 * s, 0.06 * s), m=eye, name=f'eye{sx}')
+        h1 = rig.joint(f'horn{sx}', head, (sx * 0.13 * s, -0.02 * s, 0.12 * s), (0, sx * 70, 0))
+        cyl(h1, 0.06 * s, 0.24 * s, (0, 0, 0.1 * s), m=horn, r2=0.045 * s, seg=10, name=f'horn_a{sx}', axis='Z')
+        h2 = rig.joint(f'horn2{sx}', h1, (0, 0, 0.22 * s), (-60, 0, 0))
+        cyl(h2, 0.045 * s, 0.22 * s, (0, 0, 0.1 * s), m=horn, r2=0.025 * s, seg=10, name=f'horn_b{sx}', axis='Z')
+        h3 = rig.joint(f'horn3{sx}', h2, (0, 0, 0.2 * s), (-70, 0, 0))
+        cyl(h3, 0.025 * s, 0.16 * s, (0, 0, 0.07 * s), m=horn, r2=0.004 * s, seg=8, name=f'horn_c{sx}', axis='Z')
+        cyl(head, 0.022 * s, 0.14 * s, (sx * 0.07 * s, -0.25 * s, -0.08 * s), rot=(-60, sx * 20, 0), m=horn, r2=0.004 * s, seg=8, name=f'tusk{sx}', axis='Z')
+    jaw = rig.joint('jaw', head, (0, -0.08 * s, -0.1 * s))
+    box(jaw, (0.13 * s, 0.17 * s, 0.05 * s), (0, -0.07 * s, -0.02 * s), m=dark, bev=0.02 * s, name='jaw')
+    ball(head, 0.1 * s, (0, -0.02 * s, -0.12 * s), scale=(1.0, 0.8, 1.2), m=dark, name='beard')
+    quad_tail(rig, P, dark, n=2, length=0.2, r=0.035)
+    rig.parts['quake'] = burst_cloud(rig.root, (0, -0.6 * s, 0.04), 0.3 * s, [mt('dust', (0.36, 0.32, 0.26), rough=1.0)], n=12, seed=5, name='quake',
+                                     spread=(1.6, 0.8, 0.3))
+
+
+def frames_fantasy_ancient_beast():
+    P = BEAST_P
+    stance = {'neck': (10, 0, 0), 'head': (6, 0, 0), 'jaw': (6, 0, 0)}
+    lower = add(stance, {'neck': (34, 0, 0), 'head': (24, 0, 0), '@body': (0, 0.06, -0.04), 'body': (6, 0, 0)}, quad_paws(P, spread=1.1))
+    gore = add(stance, {'neck': (6, 0, 0), 'head': (-30, 0, 0), '@body': (0, -0.2, 0.02), 'body': (-4, 0, 0), 'jaw': (20, 0, 0)},
+               quad_paws(P, {'FR': (-0.04, -0.2), 'FL': (0.04, -0.2)}))
+    toss = add(stance, {'neck': (-16, 0, 10), 'head': (-20, 0, 0), 'jaw': (24, 0, 0)}, quad_paws(P))
+    rear = add(stance, {'root': (-32, 0, 0), '@body': (0, 0.0, 0.06), 'neck': (-14, 0, 0), 'head': (20, 0, 0), 'jaw': (36, 0, 0),
+                        'legFR': (-60, 0, -10), 'kneeFR': (-50, 0, 0), 'legFL': (-70, 0, 10), 'kneeFL': (-40, 0, 0)},
+               {'legs': {n: v for n, v in quad_paws(P, {'HR': (0, -0.12), 'HL': (0, -0.12)})['legs'].items() if n[0] == 'H'}})
+    stomp = add(stance, {'@body': (0, -0.08, -0.1), 'body': (12, 0, 0), 'neck': (20, 0, 0), 'head': (-14, 0, 0), 'jaw': (30, 0, 0), 'show': ('quake',)},
+                quad_paws(P, {'FR': (-0.04, -0.3), 'FL': (0.04, -0.3)}, spread=1.15))
+    pain = add(stance, {'@body': (0, 0.05, -0.04), 'body': (-8, 6, 0), 'neck': (-22, 0, 14), 'jaw': (30, 0, 0)}, quad_paws(P, spread=1.15))
+    return quad_frames(P, stance, 'walk', [lower, gore, toss, rear, stomp], pain, walk_extra=lambda k: {'head': (0, 0, 4 * (1 if k < 2 else -1))})
+
+
+creature('fantasy_ancient_beast', 'fantasy', 'Ancient beast', 'Great beasts', build_fantasy_ancient_beast, frames_fantasy_ancient_beast, 1.1, 2.3, tiles=2,
+         tags=['beast', 'giant', 'horns', 'ancient', 'shaggy', 'runes'], packs=['fantasy', 'ancient', 'survival'], radius=0.7, hit=8.5, stride=0.4, pain=0.08,
+         keep=4,
+         attacks=[melee(0.7, 0.6, [('attack0', 0.4), ('attack1', 0.16, True), ('attack2', 0.3)], 1.2),
+                  leap([('attack0', 0.5), ('attack1', 0.5, True), ('attack2', 0.3)], lo=2.0, hi=5.0, cooldown=3.0),
+                  melee(0.7, 1.3, [('attack3', 0.5), ('attack4', 0.18, True), ('attack4', 0.35)], 3.2)],
+         stats=st(700, 36, 2.2, 65, 20), voice={'preset': 'bear', 'pitch': 0.5}, icon='idle_r1', extra={'pool_at': 'body', 'pool_scale': 2.2},
+         notes='A huge shaggy beast older than the hills: a high humped back, long dark fur hanging from its flanks, moss on its hide, old runes glowing '
+               'pale blue on its shoulders, two great curling horns, tusks and pale glowing eyes. Gores, charges from a distance, and rears up to stamp '
+               'the ground.')
+
+
+# ===================================================================== ROUND 24: biological weapon, crawling mutant
+
+b, f = make_zombie('bioweapon')
+creature('mutant_bioweapon', 'mutants', 'Biological weapon', 'Experiments', b, f, 0.79, 1.0, pool=GREEN, blood='ichor',
+         tags=['bioweapon', 'experiment', 'gas mask', 'toxic', 'canisters', 'explodes'], packs=['horror', 'scifi', 'military'], radius=0.3, hit=6.3, stride=0.3,
+         pain=0.3, attacks=[CLAW(0.3, 0.6)], burst={'damage': 2.0, 'radius': 2.0}, stats=st(80, 14, 1.6, 85, 14), voice={'preset': 'mutant', 'pitch': 0.9},
+         notes='A test subject turned into a weapon: a black rubber gas mask with glowing lenses, a numbered steel collar, and two canisters of glowing '
+               'yellow-green brew on its back piped into its chest, its veins lit the same colour. Claws, and bursts into a toxic cloud when it dies.')
+
+
+# --------------------------------------------------------------------- crawling mutant: legless, dragging itself on long overgrown arms
+def build_mutant_crawler(rig):
+    skin = mt('skin', (0.55, 0.42, 0.38), rough=0.55)
+    dark = mt('skin_dark', (0.3, 0.2, 0.18), rough=0.7)
+    raw = mt('raw', (0.45, 0.12, 0.1), rough=0.45)
+    lump = mt('lump', (0.62, 0.48, 0.42), rough=0.5)
+    sore = glow('sore', (0.6, 1.0, 0.25), 1.4, base=(0.35, 0.5, 0.12))
+    rag = mt('rag', (0.26, 0.3, 0.32), rough=0.95)
+    eye = glow('eye', (1.0, 0.85, 0.3), 1.8)
+    m = skin_set(skin, dark, cloth=skin, cloth2=rag)
+    m['arm'] = m['forearm'] = skin
+    hips, spine, head = biped(rig, m, chest=(0.38, 0.23, 0.3), arm_r=0.075, leg_r=0.085, hip_w=0.09, upper=0.36, fore=0.36, hands='claw')
+    for side in ('R', 'L'):  # no legs below the hip: knotted stumps
+        for o in list(rig.joints['kn' + side].children_recursive):
+            o.hide_render = True
+        for o in rig.joints['hip' + side].children:
+            if o.name.startswith('thigh'):
+                o.scale = (1, 1, 0.4)
+        ball(rig.joints['hip' + side], 0.085, (0, 0, -0.18), scale=(1.0, 1.0, 0.7), m=lump, name='stump' + side)
+    ball(spine, 0.2, (0.05, 0.1, 0.42), scale=(1.1, 0.9, 0.8), m=lump, name='back_swell')  # a swollen back, tumours, a third arm from the ribs
+    for k, (p, r) in enumerate((((-0.14, 0.12, 0.5), 0.07), ((0.16, 0.08, 0.26), 0.06), ((0.0, 0.16, 0.2), 0.08))):
+        ball(spine, r, p, m=lump if k % 2 else raw, name=f'tumour{k}')
+    for k, (x, z) in enumerate(((-0.1, 0.36), (0.1, 0.2), (0.04, 0.47), (-0.05, 0.1))):
+        ball(spine, 0.035, (x, -0.11, z), scale=(1.0, 0.5, 1.0), m=sore, name=f'sore{k}')
+    ta = rig.joint('third', spine, (0.18, -0.06, 0.2), (-60, 0, 30))
+    cyl(ta, 0.035, 0.22, (0, 0, -0.1), m=skin, r2=0.028, seg=8, name='third_arm', axis='Z')
+    for k in (-1, 0, 1):
+        cyl(ta, 0.008, 0.06, (k * 0.015, -0.01, -0.24), rot=(20, 0, 0), m=dark, r2=0.002, seg=6, name=f'third_claw{k}', axis='Z')
+    for k in range(3):
+        cyl(spine, 0.018, 0.12, (-0.05 + 0.05 * k, 0.14, 0.52 - 0.12 * k), rot=(-50, 0, 0), m=mt('bone', (0.75, 0.7, 0.55), rough=0.5), r2=0.003, seg=6,
+            name=f'spur{k}', axis='Z')
+    ball(head, 0.1, (0, 0, 0.1), scale=(0.95, 1.0, 1.05), m=skin, name='skull')
+    ball(head, 0.055, (0.06, 0.02, 0.17), m=lump, name='head_lump')
+    eyes(head, eye, y=-0.088, z=0.11, dx=0.038, r=0.014, socket=mt('socket', (0.05, 0.02, 0.02)))
+    jaw = rig.joint('jaw', head, (0, -0.05, 0.03))
+    box(jaw, (0.08, 0.06, 0.03), (0, -0.04, -0.01), m=raw, bev=0.01, name='mouth')
+
+
+creature('mutant_crawler', 'mutants', 'Crawling mutant', 'Mutated humans', build_mutant_crawler, frames_undead_crawler, 0.32, 1.7,
+         tags=['mutant', 'crawler', 'legless', 'crawling', 'tumours', 'three arms'], packs=['horror', 'survival', 'scifi'], radius=0.32, hit=2.8, stride=0.32,
+         pain=0.35, attacks=[CLAW(0.32, 0.7)], stats=st(60, 14, 1.3, 75, 12), voice={'preset': 'mutant', 'pitch': 1.1}, icon='idle_r1',
+         notes='A legless mutant dragging itself along on long, overgrown arms: a swollen back with tumours and bone spurs, glowing green sores, '
+               'a lumpy head and a small third arm growing from its ribs. Low to the ground and easy to miss.')
+
+
+# ===================================================================== ROUND 25: bone demon, soul eater, telepathic creature, mutated mantis
+
+# --------------------------------------------------------------------- bone demon: a tall horned skeleton of hell with a fire burning in its ribs
+def build_demon_bone(rig):
+    bone, socket, eye = bone_mats(bone=(0.44, 0.36, 0.28), eye=(1.0, 0.45, 0.08), eye_s=3.2)
+    char = mt('char', (0.12, 0.08, 0.06), rough=0.85)
+    fire = glow('fire', (1.0, 0.42, 0.05), 3.0)
+    flame = glow('flame', (1.0, 0.78, 0.3), 4.0)
+    hips, spine, head = skeleton_body(rig, bone, socket, eye, thick=1.45)
+    rig.root.scale = (1.12, 1.12, 1.12)
+    bony_claws(rig, bone)
+    ball(spine, 0.1, (0, 0.0, 0.38), scale=(1.0, 0.8, 1.1), m=fire, name='heart_fire')  # the fire inside the ribcage
+    for k, (x, y, h) in enumerate(((-0.05, 0.0, 0.16), (0.04, 0.02, 0.2), (0.0, -0.03, 0.13), (0.07, -0.01, 0.1), (-0.08, 0.02, 0.11))):
+        cyl(spine, 0.035, h, (x, y, 0.44 + h * 0.4), m=flame, r2=0.003, seg=8, name=f'rib_flame{k}', axis='Z')
+    horns(head, bone, at=(0.075, 0.0, 0.16), rot=(-25, -45, 0), seg=((0.045, 0.17, 0.034), (0.034, 0.17, 0.02), (0.02, 0.13, 0.003)), bend=(-35, 25, 0),
+          name='horn')
+    for k, x in enumerate((-0.05, 0.0, 0.05)):  # a burning crown on the skull
+        cyl(head, 0.03, 0.12, (x, 0.03, 0.22), rot=(-10, 0, 0), m=flame if k == 1 else fire, r2=0.003, seg=8, name=f'crown_flame{k}', axis='Z')
+    spikes(spine, bone, [(0, 0.08, 0.2 + 0.1 * k) for k in range(4)], r=0.025, h=0.13, name='back_spike')
+    for side in ('R', 'L'):
+        spikes(rig.joints['sh' + side], bone, [(0, 0.02, 0.04)], r=0.028, h=0.14, tilt=(0, 30 if side == 'L' else -30, 0), name='sh_spike' + side)
+        box(rig.joints['el' + side], (0.07, 0.07, 0.14), (0, 0, -0.12), m=char, bev=0.02, name='bracer' + side)
+    box(hips, (0.3, 0.22, 0.2), (0, 0, -0.06), m=char, bev=0.03, name='loin_char')
+    tentacle(rig, hips, 'tail', (0, 0.08, -0.06), (-130, 0, 0), 5, 0.65, 0.04, 0.012, bone)
+    for k in range(5):
+        cyl(rig.joints[f'tail{k}'], 0.012, 0.06, (0, 0.03, 0.06), rot=(-50, 0, 0), m=bone, r2=0.002, seg=6, name=f'tail_spike{k}', axis='Z')
+    rig.parts['charge'] = orb(rig.joints['handR'], (0, -0.04, -0.14), 0.08, fire, flame, name='charge')
+    rig.parts['flare'] = fire_burst(spine, (0, -0.05, 0.4), 0.4, name='flare', seed=4)
+
+
+def frames_demon_bone():
+    stance = {'spine': (10, 0, 0), 'head': (-8, 0, 0), 'shR': (-30, 0, -18), 'elR': (-40, 0, 0), 'shL': (-24, 0, 18), 'elL': (-40, 0, 0),
+              'hipR': (-6, 0, -6), 'hipL': (-4, 0, 6), 'knR': (10, 0, 0), 'knL': (8, 0, 0), 'jaw': (10, 0, 0),
+              'tail0': (-10, 0, 0), 'tail1': (12, 0, 0), 'tail2': (14, 0, 0), 'tail3': (14, 0, 0)}
+    walks = [add(w, {'tail1': (0, 0, 10 * [1, 0, -1, 0][k]), 'tail3': (0, 0, -12 * [1, 0, -1, 0][k])}) for k, w in enumerate(skeleton_walks(stance, 20, 32))]
+    claw0 = add(stance, {'shR': (-150, 0, -20), 'elR': (-30, 0, 0), 'spine': (-14, 10, 0), 'jaw': (30, 0, 0)})
+    claw1 = add(stance, {'shR': (-50, 0, 20), 'elR': (0, 0, 0), 'spine': (20, -14, 0), 'jaw': (30, 0, 0)})
+    claw2 = add(stance, {'shR': (-20, 0, 10), 'spine': (12, -8, 0)})
+    cast0 = add(stance, {'shR': (-170, 0, -10), 'elR': (-50, 0, 0), 'spine': (-16, 0, 0), 'head': (-16, 0, 0), 'jaw': (40, 0, 0), 'show': ('charge',)})
+    cast1 = add(stance, {'shR': (-80, 0, 0), 'elR': (0, 0, 0), 'spine': (16, 0, 0), 'jaw': (30, 0, 0)})
+    pain = add(stance, {'spine': (-16, 0, 0), 'head': (-30, 16, 0), 'jaw': (30, 0, 0)})
+    deaths = skeleton_death()
+    deaths[0] = add(deaths[0], {'show': ('flare',)})
+    deaths[1] = add(deaths[1], {'show': ('flare',)})
+    return humanoid_set(stance, walks, [claw0, claw1, claw2, cast0, cast1], pain, deaths)
+
+
+creature('demon_bone', 'demons', 'Bone demon', 'Greater demons', build_demon_bone, frames_demon_bone, 1.0, 1.35, pool=None, blood='none',
+         tags=['demon', 'skeleton', 'bones', 'horns', 'fire', 'tail'], packs=['horror', 'boomer', 'fantasy'], radius=0.32, hit=8.0, stride=0.4, pain=0.2,
+         keep=3, attacks=[melee(0.32, 0.6, [('attack0', 0.38), ('attack1', 0.15, True), ('attack2', 0.3)], 1.0),
+                          shoot('fireball', [('attack3', 0.55), ('attack4', 0.16, True), ('attack4', 0.3)], lo=2.0, cooldown=2.6, missile='fire')],
+         stats=st(220, 24, 1.8, 70, 18), voice={'preset': 'demon', 'pitch': 0.7},
+         notes='A tall demon of scorched bone: great curling horns, a burning crown on its skull, spines down its back, a bony tail, and a fire roaring '
+               'inside its ribcage. Rakes with its claws and hurls balls of fire. Collapses in a burst of flame, still smouldering.')
+
+
+# --------------------------------------------------------------------- soul eater: a floating demon with a ringed maw in its chest, souls drifting about it
+def build_demon_soul_eater(rig):
+    hide = mt('hide', (0.13, 0.03, 0.04), rough=0.8)
+    dark = mt('hide_dark', (0.045, 0.012, 0.018), rough=0.9)
+    bone = mt('bone', (0.66, 0.6, 0.5), rough=0.5)
+    gum = mt('gum', (0.4, 0.06, 0.07), rough=0.4)
+    soul = glow('soul', (0.5, 0.82, 1.0), 2.2)
+    soul2 = glow('soul2', (0.85, 0.95, 1.0), 3.4)
+    hips, spine, head = spirit_body(rig, hide, dark, length=0.8, top=0.2, bottom=0.3)
+    # the maw: a tall ring of lips and teeth in the chest, souls glowing in its throat
+    ball(spine, 0.12, (0, -0.1, 0.3), scale=(0.75, 0.5, 1.25), m=soul, name='throat')
+    lips = torus(spine, 0.12, 0.032, (0, -0.16, 0.3), rot=(90, 0, 0), m=gum, seg=24, seg2=8, name='lips')
+    lips.scale = (0.78, 1.32, 1.0)
+    for k in range(14):
+        a = k / 14 * math.tau
+        p = (math.cos(a) * 0.094, -0.17, 0.3 + math.sin(a) * 0.158)
+        q = (math.cos(a) * 0.04, -0.15, 0.3 + math.sin(a) * 0.08)
+        rod(spine, p, q, 0.014, m=bone, r2=0.002, seg=6, name=f'tooth{k}')
+    for k, sx in enumerate((-1, 1, -1, 1)):  # ribs gripping the maw like fingers
+        z = 0.42 if k < 2 else 0.18
+        rod(spine, (sx * 0.2, -0.05, z + 0.04), (sx * 0.13, -0.17, z), 0.016, m=bone, r2=0.006, seg=6, name=f'maw_rib{k}')
+    # a long eyeless head, backswept horns
+    ball(head, 0.09, (0, 0.0, 0.1), scale=(0.8, 1.25, 1.2), m=dark, name='skull')
+    box(head, (0.1, 0.05, 0.02), (0, -0.1, 0.05), m=gum, bev=0.006, name='mouth_slit')
+    for sx in (-1, 1):
+        rod(head, (sx * 0.05, 0.0, 0.17), (sx * 0.12, 0.2, 0.3), 0.024, m=bone, r2=0.012, seg=8, name=f'horn_a{sx}')
+        rod(head, (sx * 0.12, 0.2, 0.3), (sx * 0.14, 0.36, 0.24), 0.012, m=bone, r2=0.002, seg=8, name=f'horn_b{sx}')
+        ball(head, 0.012, (sx * 0.035, -0.105, 0.12), m=soul2, name=f'pin_eye{sx}')
+    for side in ('R', 'L'):  # long bony fingers
+        h = rig.joints['hand' + side]
+        box(h, (0.06, 0.05, 0.05), (0, 0, -0.01), m=dark, bev=0.01, name='palm' + side)
+        for k, x in enumerate((-0.025, -0.008, 0.008, 0.025)):
+            cyl(h, 0.008, 0.2, (x, -0.02, -0.12), rot=(14, 0, 0), m=bone, r2=0.002, seg=6, name=f'finger{side}{k}', axis='Z')
+    rnd = random.Random(9)
+    for k in range(5):  # captured souls drifting around it
+        a = k / 5 * math.tau + 0.4
+        p = (math.cos(a) * 0.36, math.sin(a) * 0.3, 0.05 + rnd.uniform(0, 0.55))
+        ball(spine, 0.032, p, m=soul2, name=f'drift{k}')
+        cyl(spine, 0.026, 0.12, (p[0], p[1], p[2] - 0.06), m=soul, r2=0.003, seg=6, name=f'drift_tail{k}', axis='Z')
+    spirit_fx(rig, hips, soul)
+    rig.parts['suck'] = burst_cloud(spine, (0, -0.5, 0.3), 0.25, [soul, soul2], n=12, seed=4, name='suck', spread=(1.0, 2.2, 1.0))
+    rig.parts['charge'] = orb(spine, (0, -0.2, 0.3), 0.08, soul, soul2, name='charge')
+
+
+def frames_demon_soul_eater():
+    stance = {'spine': (8, 0, 0), 'head': (-6, 0, 0), 'shR': (-40, 0, -24), 'shL': (-40, 0, 24), 'elR': (-50, 0, 0), 'elL': (-50, 0, 0)}
+    grab0 = {'shR': (-110, 0, -30), 'shL': (-110, 0, 30), 'elR': (30, 0, 0), 'elL': (30, 0, 0), 'spine': (-10, 0, 0)}
+    grab1 = {'shR': (-30, 0, 20), 'shL': (-30, 0, -20), 'elR': (-20, 0, 0), 'elL': (-20, 0, 0), 'spine': (20, 0, 0), '@root': (0, -0.1, 0)}
+    inhale = {'spine': (-14, 0, 0), 'head': (-24, 0, 0), 'shR': (-10, 0, -60), 'shL': (-10, 0, 60), 'show': ('suck',)}
+    spit0 = {'spine': (-10, 0, 0), 'shR': (0, 0, -50), 'shL': (0, 0, 50), 'show': ('charge',)}
+    spit1 = {'spine': (18, 0, 0), 'head': (10, 0, 0), 'shR': (10, 0, -30), 'shL': (10, 0, 30)}
+    return spirit_frames(stance, [grab0, grab1, inhale, spit0, spit1], {'spine': (-20, 0, 10), 'head': (-30, 0, 0), 'shR': (-20, 0, -40), 'shL': (-20, 0, 40)})
+
+
+creature('demon_soul_eater', 'demons', 'Soul eater', 'Spirits of hell', build_demon_soul_eater, frames_demon_soul_eater, 1.0, 1.3, pool=(0.05, 0.08, 0.12),
+         blood='none', moves='fly', fly={'height': 2}, tags=['demon', 'spirit', 'souls', 'maw', 'floating', 'drain'], packs=['horror', 'fantasy', 'boomer'],
+         radius=0.3, hit=8.0, stride=0.3, pain=0.3, keep=2,
+         attacks=[melee(0.3, 0.5, [('attack0', 0.38), ('attack1', 0.16, True), ('attack0', 0.2)], 1.0),
+                  shoot('fireball', [('attack2', 0.5), ('attack3', 0.3), ('attack4', 0.14, True), ('attack4', 0.3)], lo=2.0, cooldown=3.0, missile='bolt')],
+         stats=st(160, 18, 1.8, 65, 20), voice={'preset': 'ghost', 'pitch': 0.6}, extra={'pool_at': 'root', 'pool_scale': 0.9},
+         notes='A floating demon of dark red hide, tapering into rags below. It has no eyes to speak of; instead a ring of lips and teeth gapes in its '
+               'chest with stolen souls glowing pale blue in its throat, and more souls drift around it. Grabs with long bony fingers, or breathes in '
+               'and spits a soul bolt.')
+
+
+# --------------------------------------------------------------------- telepathic creature: a frail floating alien carried by its mind
+def build_alien_telepath(rig):
+    skin = mt('skin', (0.56, 0.52, 0.62), rough=0.45)
+    dark = mt('skin_dark', (0.3, 0.26, 0.36), rough=0.6)
+    robe = mt('robe', (0.12, 0.1, 0.16), rough=0.8)
+    trim = mt('trim', (0.55, 0.45, 0.22), 0.8, 0.35)
+    vein = glow('vein', (0.75, 0.45, 1.0), 1.4, base=(0.4, 0.25, 0.5))
+    brain = glow('brain', (0.85, 0.6, 1.0), 1.1, base=(0.55, 0.4, 0.65))
+    eye = glow('eye', (0.8, 0.65, 1.0), 2.6)
+    stone = mt('stone', (0.18, 0.17, 0.2), rough=0.7)
+    m = skin_set(skin, dark, cloth=robe, cloth2=robe)
+    m['arm'] = m['forearm'] = m['hand'] = skin
+    hips, spine, head = biped(rig, m, chest=(0.26, 0.17, 0.24), arm_r=0.032, leg_r=0.04, hip_w=0.07, upper=0.27, fore=0.26, thigh=0.3, shin=0.3,
+                              hands='claw', feet='none')
+    # a long robe-like wrap over a frail body, a high ribbed collar holding up the head
+    cyl(spine, 0.14, 0.45, (0, 0, 0.2), m=robe, r2=0.12, seg=14, name='wrap', axis='Z').scale = (1.0, 0.8, 1.0)
+    cyl(hips, 0.13, 0.36, (0, 0, -0.18), m=robe, r2=0.2, seg=14, name='skirt', axis='Z').scale = (1.0, 0.8, 1.0)
+    for k in range(5):
+        a = math.radians(-70 + k * 35)
+        rod(spine, (math.sin(a) * 0.1, math.cos(a) * 0.06, 0.48), (math.sin(a) * 0.16, math.cos(a) * 0.1 + 0.02, 0.7), 0.016, m=trim, r2=0.008, seg=6,
+            name=f'collar_rib{k}')
+    torus(spine, 0.11, 0.018, (0, 0.0, 0.5), m=trim, seg=18, seg2=5, name='collar_ring')
+    # the huge cranium with the brain showing through on top, a small face below
+    ball(head, 0.2, (0, 0.04, 0.24), scale=(1.0, 1.1, 1.0), m=skin, name='cranium')
+    for k in range(14):
+        a = k / 14 * math.tau
+        rod(head, (math.cos(a) * 0.12, 0.04 + math.sin(a) * 0.13, 0.34), (math.cos(a) * 0.19, 0.04 + math.sin(a) * 0.2, 0.2), 0.008, m=vein, seg=5,
+            name=f'vein{k}')
+    rnd = random.Random(14)
+    for k in range(22):
+        d = (rnd.uniform(-1, 1), rnd.uniform(-0.6, 1), rnd.uniform(0.55, 1))
+        q = E.on_ellipsoid((0, 0.04, 0.24), (0.2, 0.22, 0.2), d)
+        ball(head, 0.035, tuple(q), scale=(0.7, 2.0, 0.55), m=brain, name=f'fold{k}')
+    ball(head, 0.085, (0, -0.06, 0.06), scale=(0.85, 0.8, 1.05), m=skin, name='face')
+    for sx in (-1, 1):
+        ball(head, 0.032, (sx * 0.04, -0.115, 0.1), scale=(1.2, 0.5, 0.75), m=eye, name=f'eye{sx}')
+    ball(head, 0.018, (0, -0.135, 0.15), scale=(1, 0.5, 1), m=eye, name='eye_mid')
+    box(head, (0.03, 0.01, 0.006), (0, -0.13, 0.02), m=dark, bev=0.002, name='mouth')
+    # a ring of stones held floating behind it by thought
+    for k in range(7):
+        a = k / 7 * math.tau
+        box(spine, (0.06, 0.05, 0.07), (math.cos(a) * 0.42, 0.28, 0.75 + math.sin(a) * 0.42), rot=(k * 30, k * 20, k * 40), m=stone, bev=0.012,
+            name=f'stone{k}')
+        ball(spine, 0.018, (math.cos(a) * 0.42, 0.24, 0.75 + math.sin(a) * 0.42), m=vein, name=f'stone_glow{k}')
+    rig.parts['wave'] = ring_wave(head, (0, -0.25, 0.2), 0.1, glow('psi', (0.8, 0.55, 1.0), 1.6), n=3)
+    rig.parts['charge'] = orb(head, (0, -0.28, 0.2), 0.07, glow('psi_o', (0.75, 0.5, 1.0), 2.0), glow('psi_c', (1.0, 0.9, 1.0), 3.4), name='charge')
+    rig.parts['fade'] = burst_cloud(head, (0, 0.04, 0.3), 0.35, [brain, vein], n=12, seed=6, name='fade', spread=(1.2, 1.2, 1.0))
+
+
+def frames_alien_telepath():
+    dangle = {'hipR': (-20, 0, -4), 'knR': (40, 0, 0), 'hipL': (-10, 0, 4), 'knL': (34, 0, 0)}
+    stance = {**dangle, 'spine': (4, 0, 0), 'head': (-6, 0, 0), 'shR': (-30, 0, -20), 'elR': (-60, 0, 0), 'shL': (-30, 0, 20), 'elL': (-60, 0, 0)}
+    walks = [add(stance, {'@root': (0, 0, 0.03 * [0, 1, 2, 1][k]), 'hipR': (6 * [1, 0, -1, 0][k], 0, 0), 'hipL': (-6 * [1, 0, -1, 0][k], 0, 0),
+                          'head': (0, 0, 3 * [1, 0, -1, 0][k])}) for k in range(4)]
+    focus = {**stance, 'head': (-18, 0, 0), 'spine': (-6, 0, 0), 'shR': (-70, 0, -30), 'elR': (-80, 0, 0), 'shL': (-70, 0, 30), 'elL': (-80, 0, 0),
+             'show': ('charge',)}
+    loose = {**stance, 'head': (8, 0, 0), 'spine': (10, 0, 0), 'shR': (-90, 0, -10), 'elR': (-10, 0, 0), 'shL': (-90, 0, 10), 'elL': (-10, 0, 0)}
+    blast = {**stance, 'head': (-10, 0, 0), 'spine': (-12, 0, 0), 'shR': (-40, 0, -70), 'elR': (-20, 0, 0), 'shL': (-40, 0, 70), 'elL': (-20, 0, 0),
+             'show': ('wave',)}
+    pain = {**stance, 'head': (-30, 20, 0), 'spine': (-14, 0, 8), 'shR': (-20, 0, -40), 'shL': (-60, 0, 40)}
+    d0 = {**stance, 'head': (-36, 0, 0), 'spine': (-16, 0, 0), 'shR': (-150, 0, -30), 'shL': (-150, 0, 30), 'show': ('fade',)}
+    deaths = [d0] + death_fall(1)[1:]
+    deaths[1] = add(deaths[1], {'show': ('fade',)})
+    return humanoid_set(stance, walks, [focus, loose, blast], pain, deaths)
+
+
+creature('alien_telepath', 'aliens', 'Telepathic creature', 'Alien minds', build_alien_telepath, frames_alien_telepath, 1.05, 1.4, pool=GREEN,
+         blood='ichor', moves='fly', fly={'height': 1}, tags=['alien', 'telepath', 'psychic', 'brain', 'floating', 'caster'], packs=['scifi', 'horror'],
+         radius=0.28, hit=8.4, stride=0.3, pain=0.45, keep=2,
+         attacks=[shoot('fireball', [('attack0', 0.6), ('attack1', 0.16, True), ('attack1', 0.3)], lo=0, cooldown=2.0, missile='bolt'),
+                  melee(0.28, 1.6, [('attack2', 0.4), ('attack2', 0.12, True), ('attack1', 0.3)], 4.0)],
+         stats=st(90, 16, 1.4, 60, 24), voice={'preset': 'alien', 'pitch': 1.4},
+         notes='A frail violet alien that floats with its legs hanging, carried by its own mind: a huge cranium with the glowing brain showing through, '
+               'three small glowing eyes, a high gold collar holding up its head and a ring of stones floating behind it. Throws bolts of thought, and '
+               'lets off a psychic ring when you come close.')
+
+
+# --------------------------------------------------------------------- mutated mantis: a man-sized praying mantis gone wrong
+def build_bug_mantis(rig):
+    chit = mt('chitin', (0.36, 0.46, 0.18), rough=0.45)
+    dark = mt('chitin_dark', (0.17, 0.22, 0.08), rough=0.55)
+    wing = mt('wing', (0.3, 0.38, 0.16), rough=0.5)
+    sore = mt('sore', (0.45, 0.16, 0.24), rough=0.4)
+    pus = glow('pus', (0.95, 0.75, 0.2), 1.6, base=(0.6, 0.45, 0.1))
+    claw = mt('claw', (0.62, 0.58, 0.4), rough=0.35)
+    eye = glow('eye', (1.0, 0.35, 0.1), 2.6)
+    body = rig.joint('body', rig.root, (0, 0.05, 0.42))
+    ball(body, 0.1, (0, 0.0, 0.0), scale=(0.9, 1.5, 0.8), m=chit, name='thorax')
+    abd = rig.joint('abd', body, (0, 0.1, 0.0), (10, 0, 0))
+    ball(abd, 0.16, (0, 0.38, 0.0), scale=(0.9, 2.6, 0.75), m=chit, name='abdomen')
+    for k in range(6):
+        t = -0.6 + k * 0.24
+        f = math.sqrt(max(0.05, 1 - t * t))
+        ball(abd, 0.162 * f, (0, 0.38 + t * 0.416, 0.0), scale=(0.92, 0.1, 0.78), m=dark, name=f'abd_band{k}')
+    for sx in (-1, 1):  # folded wing covers lying on the back, one torn
+        w = ball(abd, 0.12, (sx * 0.05, 0.3, 0.1), scale=(0.75, 3.2 if sx < 0 else 2.2, 0.12), m=wing, name=f'wing{sx}')
+        w.rotation_euler = (math.radians(-4), 0, math.radians(sx * 5))
+    for k, (p, r) in enumerate((((0.1, 0.25, 0.06), 0.05), ((-0.09, 0.45, 0.04), 0.06), ((0.06, 0.62, 0.0), 0.045))):
+        ball(abd, r, p, scale=(1.0, 1.0, 0.7), m=sore, name=f'sore{k}')
+        ball(abd, r * 0.5, (p[0] * 1.15, p[1], p[2] + r * 0.4), m=pus, name=f'pus{k}')
+    for side, sx in (('R', -1), ('L', 1)):  # four long walking legs, knees high
+        for fb, y, knee, foot in (('M', -0.04, (0.3, -0.04, 0.1), (0.48, -0.16, -0.42)), ('B', 0.08, (0.32, 0.18, 0.1), (0.46, 0.46, -0.42))):
+            lg = rig.joint(f'leg{fb}{side}', body, (sx * 0.06, y, -0.03))
+            kn = (sx * knee[0], knee[1] - y, knee[2])
+            ft = (sx * foot[0], foot[1] - y, foot[2] + 0.03)
+            rod(lg, (0, 0, 0), kn, 0.026, m=chit, r2=0.02, seg=8, name=f'femur{fb}{side}')
+            rod(lg, kn, ft, 0.018, m=dark, r2=0.008, seg=8, name=f'tibia{fb}{side}')
+            ball(lg, 0.026, kn, m=dark, name=f'knee{fb}{side}')
+    torso = rig.joint('torso', body, (0, -0.1, 0.03), (25, 0, 0))  # the long neck-like front of the thorax, raised
+    cyl(torso, 0.05, 0.44, (0, 0, 0.2), m=chit, r2=0.07, seg=12, name='prothorax', axis='Z')
+    for k in range(3):
+        cyl(torso, 0.012, 0.07, (0, 0.05, 0.12 + k * 0.1), rot=(-50, 0, 0), m=claw, r2=0.002, seg=6, name=f'neck_spine{k}', axis='Z')
+    ball(torso, 0.04, (0.04, -0.05, 0.18), m=sore, name='neck_sore')
+    head = rig.joint('head', torso, (0, 0, 0.45))
+    ball(head, 0.085, (0, -0.02, 0.04), scale=(1.55, 0.8, 1.0), m=chit, name='head')
+    cyl(head, 0.05, 0.11, (0, -0.07, -0.04), rot=(-20, 0, 0), m=chit, r2=0.018, seg=10, name='face', axis='Z')
+    for sx in (-1, 1):
+        ball(head, 0.05, (sx * 0.12, -0.03, 0.07), scale=(0.9, 1.0, 1.2), m=eye, name=f'eye{sx}')
+        rod(head, (sx * 0.03, -0.08, 0.1), (sx * 0.16, -0.2, 0.42), 0.006, m=dark, r2=0.003, seg=5, name=f'antenna{sx}')
+        rod(head, (sx * 0.025, -0.1, -0.08), (sx * -0.005, -0.13, -0.13), 0.01, m=claw, r2=0.003, seg=6, name=f'mandible{sx}')
+    for k, x in enumerate((-0.03, 0.0, 0.03)):
+        ball(head, 0.012, (x, -0.07, 0.12), m=eye, name=f'ocellus{k}')
+    for side, sx in (('R', -1), ('L', 1)):  # the two raptorial forelegs: a spined femur and a toothed, hooked blade
+        sh = rig.joint('sh' + side, torso, (sx * 0.06, -0.04, 0.34))
+        ball(sh, 0.04, (0, 0, 0), m=chit, name='coxa' + side)
+        cyl(sh, 0.04, 0.4, (0, 0, -0.19), m=chit, r2=0.032, seg=10, name='femur' + side, axis='Z')
+        for k in range(5):
+            cyl(sh, 0.008, 0.05, (0, -0.03, -0.08 - k * 0.06), rot=(70, 0, 0), m=claw, r2=0.002, seg=5, name=f'fspine{side}{k}', axis='Z')
+        el = rig.joint('el' + side, sh, (0, 0, -0.4))
+        ball(el, 0.032, (0, 0, 0), m=dark, name='elbow' + side)
+        prism(el, [(0.02, 0.0), (0.03, -0.32), (-0.03, -0.42), (-0.045, -0.36), (-0.025, -0.31), (-0.045, -0.26), (-0.025, -0.21), (-0.045, -0.16),
+                   (-0.025, -0.11), (-0.045, -0.06), (-0.02, 0.0)], 0.024, (0, 0, 0), m=claw, name='blade' + side)
+    rig.parts['slash'] = sparks(rig.joints['elR'], (0, -0.1, -0.35), 0.2, name='slash', seed=8)
+    rig.parts['spray'] = burst_cloud(abd, (0, 0.4, 0.05), 0.3, [pus, sore], n=12, seed=3, name='spray', spread=(1.2, 1.6, 1.0))
+
+
+def frames_bug_mantis():
+    def legs(k, amt=12):
+        p = {}
+        for i, (fb, side) in enumerate((('M', 'R'), ('B', 'L'), ('M', 'L'), ('B', 'R'))):
+            p[f'leg{fb}{side}'] = (amt * math.sin(k * math.pi / 2 + i * math.pi / 2), 0, amt * 0.6 * math.cos(k * math.pi / 2 + i * math.pi / 2))
+        return p
+    fold = {'shR': (-125, 0, -6), 'elR': (135, 0, 0), 'shL': (-125, 0, 6), 'elL': (135, 0, 0)}
+    stance = {**fold, 'head': (-20, 0, 0)}
+    walks = [add(stance, legs(k), {'torso': (0, 0, 4 * math.sin(k * math.pi / 2)), 'head': (0, 0, -6 * math.sin(k * math.pi / 2)),
+                                   'abd': (2 * math.cos(k * math.pi / 2), 0, 0)}) for k in range(4)]
+    raise_ = {**stance, 'torso': (-18, 0, 0), 'head': (-8, 0, 0), 'shR': (-175, 0, -24), 'elR': (60, 0, 0), 'shL': (-175, 0, 24), 'elL': (60, 0, 0)}
+    strike = {**stance, 'torso': (16, 0, 0), 'head': (-30, 0, 0), 'shR': (-120, 0, -8), 'elR': (-10, 0, 0), 'shL': (-125, 0, 8), 'elL': (-10, 0, 0),
+              '@body': (0, -0.12, -0.03), 'show': ('slash',)}
+    pull = {**stance, 'torso': (8, 0, 0), 'shR': (-100, 0, -4), 'elR': (110, 0, 0), 'shL': (-100, 0, 4), 'elL': (110, 0, 0)}
+    crouch = add(stance, {'@body': (0, 0.06, -0.1), 'torso': (10, 0, 0)}, {f'leg{fb}{s}': (0, (-14 if s == 'R' else 14), 0) for fb in 'MB' for s in 'RL'})
+    pain = add(stance, {'torso': (-24, 0, 10), 'head': (-10, 20, 0), 'shR': (-30, 0, -20), 'shL': (-20, 0, 20)}, legs(1, 14))
+    spread = {f'leg{fb}{s}': (0, (40 if s == 'R' else -40), 0) for fb in 'MB' for s in 'RL'}
+    d0 = {**stance, 'torso': (-34, 0, 0), 'head': (-20, 0, 0), 'shR': (-170, 0, -40), 'elR': (40, 0, 0), 'shL': (-160, 0, 40), 'elL': (50, 0, 0)}
+    d1 = add({**stance, 'torso': (20, 0, 20), 'head': (20, 20, 0), 'shR': (-60, 0, -30), 'shL': (-40, 0, 30)}, spread,
+             {'@body': (0, 0, -0.16), 'show': ('spray',)})
+    limp = {'torso': (60, 0, 24), 'head': (30, 30, 0), 'shR': (-20, 0, -40), 'elR': (60, 0, 0), 'shL': (-10, 0, 40), 'elL': (40, 0, 0), 'abd': (-8, 0, 0)}
+    d2 = add(limp, spread, {'@body': (0, 0, -0.3)})
+    d3 = add(d2, {'show': ('pool',)})
+    return humanoid_set(stance, walks, [raise_, strike, pull, crouch], pain, [d0, d1, d2, d3, add(d3, {'head': (6, 6, 0)})])
+
+
+creature('bug_mantis', 'insects', 'Mutated mantis', 'Mantises', build_bug_mantis, frames_bug_mantis, 1.0, 1.55, pool=GREEN, blood='ichor',
+         tags=['insect', 'mantis', 'mutant', 'blades', 'fast', 'leaper'], packs=['horror', 'survival', 'scifi'], radius=0.34, hit=8.0, stride=0.45, pain=0.3,
+         keep=3, attacks=[melee(0.34, 0.65, [('attack0', 0.35), ('attack1', 0.14, True), ('attack2', 0.3)], 0.9),
+                          leap([('attack3', 0.4), ('attack1', 0.3, True), ('attack2', 0.25)], lo=1.5, hi=4.5, cooldown=2.5)],
+         stats=st(140, 22, 3.0, 85, 20), voice={'preset': 'insect', 'pitch': 0.7}, icon='idle_r1', extra={'pool_at': 'body', 'pool_scale': 1.2},
+         notes='A praying mantis as tall as a man, sick green and gone wrong: weeping sores on its long abdomen, one wing cover torn short, burning '
+               'orange eyes, and two huge toothed and hooked forelegs held folded in front of it. Strikes fast with both blades, and springs at you '
+               'from a distance.')
+
+
 # ===================================================================== recipes go above this line
 
 # --------------------------------------------------------------------- rendering
@@ -6654,6 +8078,7 @@ def render_monster(mid):
     E.snap(rig)
     pts = [(o.matrix_world @ Vector(c)).z for o in E.meshes(rig) for c in o.bound_box]
     ortho = spec['size'] * (max(pts) - min(pts)) / spec['height']
+    ortho = spec['extra'].get('ortho', ortho)  # flat things (swarms on the floor) give the picture's width outright: their height says little
     fixed = None
     if spec['flier']:
         fixed = rig.turn.location.z  # fliers keep one height while alive, so flapping does not bob them about

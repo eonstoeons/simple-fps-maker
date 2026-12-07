@@ -413,10 +413,10 @@ interface NetTrust {
   x: number;
   y: number;
   z: number;
-  /** When the place was last worked out (game time), and how far it may still go now (cells). */
+  /** When the place was last worked out (see netNow), and how far it may still go now (cells). */
   at: number;
   room: number;
-  /** Dead as far as the host knows, since when, and brought back by the host (horde): coming back may jump to a start. */
+  /** Dead as far as the host knows, since when (see netNow), and brought back by the host (horde): coming back may jump to a start. */
   dead: boolean;
   deadAt: number;
   revived: boolean;
@@ -1211,6 +1211,7 @@ export class Game {
   private trail = new WeakMap<object, { x: number; y: number; z: number }[]>();
   private trailAt = 0;
   private guestNav: Nav | null = null;
+  private netClock = { game: 0, real: 0, now: 0 };
   /** Guest: the weapon of its latest shot (its hits name it). */
   private firedWith: WeaponId = 'pistol';
   /** Host: when each weapon or ammo drop appeared (horde and deathmatch drops nobody takes go after a while). */
@@ -6960,7 +6961,7 @@ export class Game {
         x: f.p.x,
         y: f.p.y,
         z: f.p.z,
-        at: this.time,
+        at: this.netNow(),
         room: 0,
         dead: f.dead,
         deadAt: -Infinity,
@@ -6970,13 +6971,26 @@ export class Game {
         ammo: kit.ammo,
         powers: new Map(),
         fired: new Map(),
-        shot: { w: null, at: this.time, early: NET_FIRE_SLACK },
+        shot: { w: null, at: this.netNow(), early: NET_FIRE_SLACK },
         shotOf: new Map(),
         said: { x: f.p.x, y: f.p.y },
       };
       this.netTrust.set(f, t);
     }
     return t;
+  }
+
+  /**
+   * Host: the clock for guests' moves, shots and deaths (seconds). It runs with game time, and with real time while
+   * game time stands still or runs slow (guests' games run on).
+   */
+  private netNow(): number {
+    const c = this.netClock;
+    const real = performance.now() / 1000;
+    if (c.real > 0) c.now += Math.max(0, this.time - c.game, real - c.real);
+    c.game = this.time;
+    c.real = real;
+    return c.now;
   }
 
   /** Near a place players start or come back at. */
@@ -7001,8 +7015,9 @@ export class Game {
     t.said = { x, y };
     const fast = this.guestHas(t, 'speed') ? Math.max(1, this.settings.powerups.speed.amount) : 1;
     const speed = this.settings.player.runSpeed * fast * NET_SPEED_SLACK;
-    t.room = Math.min(speed * NET_LAG + NET_STEP_SLACK, t.room + (this.time - t.at) * speed);
-    t.at = this.time;
+    const now = this.netNow();
+    t.room = Math.min(speed * NET_LAG + NET_STEP_SLACK, t.room + (now - t.at) * speed);
+    t.at = now;
     const snap = () => {
       t.x = x;
       t.y = y;
@@ -7011,14 +7026,14 @@ export class Game {
     };
     if (dead) {
       // Dead where it fell (counted as a death: see applyFighterState).
-      if (!t.dead) t.deadAt = this.time;
+      if (!t.dead) t.deadAt = now;
       t.dead = true;
       return;
     }
     if (t.dead) {
       // Back only at a start, once its wait is over (or the host brought it back, in horde).
       const wait = this.match ? this.match.respawnDelay(f) : 0;
-      if (!this.nearStart(x, y) || (!t.revived && this.time - t.deadAt < wait - NET_LAG)) return;
+      if (!this.nearStart(x, y) || (!t.revived && now - t.deadAt < wait - NET_LAG)) return;
       t.dead = false;
       t.revived = false;
       t.powers.clear();
@@ -7092,13 +7107,14 @@ export class Game {
     const a = WEAPON_AMMO[w];
     const uses = !!a && def.magazine > 0;
     if (uses && t.ammo[a] < 1) return false;
-    const early = (was: { at: number; early: number }, wait: number) => Math.min(NET_FIRE_SLACK, was.early + (this.time - was.at) - wait);
+    const now = this.netNow();
+    const early = (was: { at: number; early: number }, wait: number) => Math.min(NET_FIRE_SLACK, was.early + (now - was.at) - wait);
     const any = t.shot.w === null ? NET_FIRE_SLACK : early(t.shot, t.shot.w === w ? def.rate : 2 * SWITCH_TIME);
     const was = t.shotOf.get(w);
     const same = was ? early(was, def.rate) : NET_FIRE_SLACK;
     if (Math.min(any, same) < -0.03 * def.rate) return false;
-    t.shot = { w, at: this.time, early: any };
-    t.shotOf.set(w, { at: this.time, early: same });
+    t.shot = { w, at: now, early: any };
+    t.shotOf.set(w, { at: now, early: same });
     if (uses) t.ammo[a] -= 1;
     if (s !== null) {
       t.fired.set(s, { w, hits: 0 });
@@ -7139,7 +7155,7 @@ export class Game {
    * within `range`, from where the host believes it is or was?
    */
   private sawIt(f: Fighter, t: NetTrust, target: object, x: number, y: number, z: number, h: number, r: number, range: number): boolean {
-    const from = [t];
+    const from: { x: number; y: number; z: number }[] = [t];
     for (const a of this.trail.get(f) ?? []) if (from.every((b) => Math.hypot(a.x - b.x, a.y - b.y) > 0.25 || Math.abs(a.z - b.z) > 1)) from.push(a);
     const to = [{ x, y, z }, ...(this.trail.get(target) ?? [])];
     for (const a of from)
@@ -7431,7 +7447,7 @@ export class Game {
     }
     this.netTimer = 1 / 15;
     // A guest dead for a moment with no word of how: its death counts all the same.
-    for (const [f, t] of this.netTrust) if (t.dead && !f.left && this.time - t.deadAt > 0.5) this.countDeath(f);
+    for (const [f, t] of this.netTrust) if (t.dead && !f.left && this.netNow() - t.deadAt > 0.5) this.countDeath(f);
     const e: NetEnemy[] = [];
     this.enemies.forEach((en) => {
       if (!((en.awake && en.mode !== 'dead') || en.modeTime < 1.5)) return;
@@ -8093,4 +8109,198 @@ export class Game {
     if (typeof save.air === 'number') this.air = Math.max(0, Math.min(AIR_TIME, save.air));
     // Already in the water where the save was made: no splash as if just jumping in.
     if (this.hasWater) {
-      const wet = water
+      const wet = waterIn(this.space, p.x, p.y, p.z);
+      this.wetNow = wet;
+      this.swimNow = !!wet?.deep && p.z <= wet.swimTop + 0.05 && p.vz <= LEAP_VZ;
+      this.underNow = this.dead ? null : underWater(this.space, p.x, p.y, p.eyeZ);
+      this.setMuffled(!!this.underNow);
+    }
+    for (const s of save.stations ?? []) {
+      const w = this.wallItems.find((q) => q.id === s.id && q.kind === 'medic');
+      if (!w) continue;
+      w.charge = s.charge;
+      w.tex = s.charge > 0 ? 'wall_medic_on' : 'wall_medic_off';
+    }
+    const gone = new Set(save.usables);
+    for (const u of this.usables) u.gone = gone.has(u.id);
+    for (const id of save.read) this.readThings.add(id);
+    for (const id of save.collected) this.collected.add(id);
+    this.flags.clear();
+    for (const f of save.flags ?? this.startFlags) this.flags.add(f);
+    this.storyRunner.load(save.story);
+    this.storyStarted = true;
+    // The music an event had changed to when the game was saved.
+    if (save.music !== undefined && save.music !== (this.level.environment.music ?? null)) void this.setMusicAsset(save.music);
+    this.updateBlockers();
+    this.syncLifts();
+    this.updateBodies();
+    this.syncPlayerBody();
+    this.nav.source = -2;
+    this.navTimer = 0;
+    this.refreshHud();
+    return true;
+  }
+
+  /** What the automap shows now. */
+  automap(): AutomapView {
+    const p = this.player;
+    const f = bandAt(this.level, p.z + 1);
+    const on = (z: number) => bandAt(this.level, z + 1) === f;
+    return {
+      floor: f,
+      x: p.x,
+      y: p.y,
+      yaw: p.yaw,
+      seen: this.seen[f],
+      revealed: this.mapRevealed,
+      doors: this.doors.filter((d) => d.floor === f).map((d) => ({ x: d.x, y: d.y, open: d.open, key: d.key, axis: d.axis })),
+      exits: this.exits.filter((x) => on(x.z)).map((x) => ({ x: x.x, y: x.y })),
+      teleporters: this.teleporters.filter((t) => on(t.z)).map((t) => ({ x: t.x, y: t.y })),
+      lifts: this.lifts.filter((l) => l.floor === f).flatMap((l) => l.cells.map((c) => ({ x: c.x, y: c.y }))),
+    };
+  }
+
+  // ------------------------------------------------------------ reading
+
+  state(): GameState {
+    const p = this.player;
+    const f = bandAt(this.level, p.z + 1);
+    return {
+      x: p.x,
+      y: p.y,
+      z: p.z,
+      floor: f,
+      floorName: this.level.floors[f].name,
+      yaw: ((((p.yaw * 180) / Math.PI) % 360) + 360) % 360,
+      pitch: p.pitch,
+      onGround: p.onGround,
+      paused: this.paused,
+      rain: this.rain,
+      rainDrops: this.rain ? this.rainPos.reduce((n, v, i) => (i % 4 === 3 && v > 0 ? n + 1 : n), 0) : 0,
+      preset: this.renderer.preset,
+      quads: this.renderer.quads,
+      doors: this.doors.map((d) => ({ x: d.x, y: d.y, floor: d.floor, open: d.open })),
+      frames: this.frames,
+      eyeZ: p.eyeZ,
+      vz: p.vz,
+      allowJump: this.allowJump,
+      health: this.health,
+      armor: this.armor,
+      dead: this.dead,
+      weapon: this.weapon,
+      owned: WEAPON_IDS.filter((w) => this.owned.has(w)),
+      ammo: this.defs[this.weapon].magazine ? this.mags[this.weapon] : null,
+      reserve: { ...this.reserve },
+      reloading: this.reloadLeft > 0,
+      switching: this.switchTo !== null || this.lowered > 0,
+      shots: this.shots,
+      lastHit: this.lastHit,
+      puffs: this.effects.filter((e) => SURFACE_IMPACTS.has(e.kind)).length,
+      explosions: this.effects.filter((e) => e.kind === 'boom').length,
+      blood: this.effects.filter((e) => e.kind === 'blood' || e.kind === 'ichor' || e.kind === 'oil').length,
+      fx: { kinds: countKinds(this.effects), ...this.fx.info(), weather: this.weather.info() },
+      rockets: this.rockets.length,
+      fireballs: this.fireballs.length,
+      pickups: this.pickups.map((pk) => ({ type: pk.type, x: pk.x, y: pk.y, z: Math.round(this.floatZ(pk.x, pk.y, pk.z) * 10) / 10, taken: pk.taken })),
+      enemies: this.enemies.map((e) => ({
+        id: e.id,
+        type: e.def.id,
+        x: e.x,
+        y: e.y,
+        z: e.z,
+        health: e.health,
+        mode: e.mode,
+        awake: e.awake,
+        sees: e.seesPlayer,
+        frame: this.drawnLooks.get(e.id) ?? enemyFrame(e, p.x, p.y, this.time).frame,
+        flip: this.drawnLooks.has(e.id) ? this.drawnFlips.has(e.id) : enemyFrame(e, p.x, p.y, this.time).flip,
+        loaded:
+          this.drawnLooks.has(e.id) ||
+          this.renderer.hasLayer(`enemy/${e.def.id}/${enemyFrame(e, p.x, p.y, this.time).frame}${(this.sheetOf(e).tiles ?? 1) > 1 ? '#0,0' : ''}`),
+        counts: countsAsFoe(e.def),
+      })),
+      props: this.decorations.flatMap((d) => {
+        if (!d.prop) return [];
+        const v = this.propView(d, d.prop);
+        return [
+          {
+            id: d.id ?? '',
+            art: d.texture,
+            mount: d.prop.def.mount,
+            texture: v.tex,
+            flip: v.flip,
+            loaded: this.renderer.hasLayer(v.tex) || (d.prop.def.tiles > 1 && this.renderer.hasLayer(`${v.tex}#0,0`)),
+            onWall: !!d.prop.wall,
+            light: d.prop.def.light ? Math.round(this.flicker(d) * 100) / 100 : 0,
+          },
+        ];
+      }),
+      voices: [...this.creatureVoices],
+      switches: this.switches.map((s) => ({ type: s.type, x: s.x, y: s.y, on: s.type === 'button' ? s.pressed > 0 : s.on })),
+      keys: [...this.keys],
+      difficulty: this.difficulty,
+      kills: this.kills,
+      finished: this.finished,
+      stats: this.stats(),
+      audio: {
+        on: !!this.audio,
+        custom: this.sounds ? [...this.sounds.custom.keys()] : [],
+        last: this.sounds?.last ?? null,
+        played: this.sounds?.played ?? 0,
+        recent: this.sounds ? [...this.sounds.recent] : [],
+        music: this.musicState,
+        musicOn: this.musicOn,
+        musicLayer: this.music?.tune ? this.musicLevel : -1,
+        layersReady: this.music?.tune?.layers.length === 2,
+        stings: [...this.stingsPlayed],
+      },
+      viewFrame: this.viewFrame,
+      lifts: this.lifts.map((l) => ({ floor: l.floor, x: l.cells[0].x, y: l.cells[0].y, pos: l.pos, low: l.low, high: l.high, moving: l.pos !== l.target })),
+      barrels: this.barrels.map((b) => ({ id: b.id, x: b.x, y: b.y, gone: b.gone, health: b.health })),
+      teleporters: this.teleporters.map((t) => ({ id: t.id, x: t.x, y: t.y, to: t.to })),
+      powers: [...this.powers].map(([id, left]) => ({ id, left: left === Infinity ? null : Math.round(left * 10) / 10 })),
+      secrets: { found: this.secretsFound.size, total: this.secretCount },
+      hazard: this.hazardNow,
+      water: {
+        in: !!this.wetNow,
+        deep: !!this.wetNow?.deep,
+        swimming: this.swimNow,
+        under: !!this.underNow,
+        breath: Math.round(this.air * 10) / 10,
+        color: (this.underNow ?? this.wetNow)?.water.color ?? null,
+        muffled: this.muffled,
+      },
+      maxAmmo: Object.fromEntries(AMMO_TYPES.map((a) => [a, this.maxAmmo(a)])) as Record<AmmoType, number>,
+      mapRevealed: this.mapRevealed,
+      torch: this.settings.flashlight.enabled ? { on: this.torch.on, battery: this.torch.battery, charging: this.charging !== null } : null,
+      draw: this.drawing ? this.drawn : 0,
+      aim: { t: this.aimT, zoom: this.zoomNow() },
+      shotsFlying: this.rockets.map((r) => ({ kind: r.kind ?? 'rocket', x: r.x, y: r.y, z: r.z })),
+      lastShotNote: this.lastShotNote,
+      stations: this.wallItems
+        .filter((w) => w.kind === 'charger' || w.kind === 'medic')
+        .map((w) => ({ id: w.id, kind: w.kind as 'charger' | 'medic', charge: w.kind === 'medic' ? (w.charge ?? 0) : null })),
+      story: {
+        fired: [...this.storyRunner.fired],
+        read: [...this.readThings],
+        collected: [...this.collected],
+        cutscene: this.storyRunner.cutscene?.name ?? null,
+        dialogue: this.talk.view() ?? this.remoteTalk,
+        flags: [...this.flags].sort(),
+        hidden: [...this.hiddenThings.keys()],
+        darkness: this.ambient ?? this.level.environment.ambientLight,
+        walls: this.wallItems.length,
+        usables: this.usables.filter((u) => !u.gone).length,
+        posts: this.posts.length,
+      },
+    };
+  }
+
+  /** Is the player's span reachable for enemies (tests)? Works straight after the start: the map is made first if it is not yet. */
+  navDistance(x: number, y: number, z: number): number {
+    this.updateNav(0);
+    const s = spanAt(this.space, Math.floor(x), Math.floor(y), z + 0.01);
+    const d = s >= 0 ? this.nav.dist[s] : FAR;
+    return d === FAR ? -1 : d;
+  }
+}

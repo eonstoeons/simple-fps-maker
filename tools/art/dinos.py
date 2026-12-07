@@ -1816,11 +1816,11 @@ def theropod_frames(S, info, rig):
         spread = {'shR': (-40, 0, 60), 'shL': (-40, 0, -60), 'elR': (60, 0, 0), 'elL': (60, 0, 0)}
         F['attack0'] = add(legs_at(info, LEGS, shift={'HR': (0, 0.0), 'HL': (0, 0.06 * h)}, spread=1.15),
                            {'@body': (0, 0.08 * h, -0.2 * h), 'body': (-8, 0, 0), 'neck0': (-10, 0, 0), 'head': (-6, 0, 0), 'jaw': (30, 0, 0)},
-                           chain_pose('tail', nt, (6, 0, 0)), {'shR': (-20, 0, 30), 'shL': (-20, 0, -30)})
+                           chain_pose('tail', nt, (2, 0, 0)), {'shR': (-20, 0, 30), 'shL': (-20, 0, -30)})
         F['attack1'] = add(legs_at(info, LEGS, shift={'HR': (0, -0.55 * h), 'HL': (0, -0.5 * h)}, z={'HR': 0.35 * h, 'HL': 0.3 * h},
                                    curl={'HR': -35, 'HL': -35}, fold={'HR': -10, 'HL': -10}, spread=1.2),
                            {'@body': (0, 0.05 * h, 0.1 * h), 'body': (-18, 0, 0), 'neck0': (6, 0, 0), 'head': (8, 0, 0), 'jaw': (42, 0, 0)},
-                           chain_pose('tail', nt, (8, 0, 0)), spread)
+                           chain_pose('tail', nt, (2, 0, 0)), spread)
         F['attack2'] = add(legs_at(info, LEGS, shift={'HR': (0, -0.28 * h), 'HL': (0, 0.1 * h)}, z={'HR': 0.12 * h}, curl={'HR': -20}, spread=1.1),
                            {'@body': (0, -0.12 * h, -0.08 * h), 'body': (10, 0, 0), 'neck0': (14, 0, 0), 'head': (16, 0, 0), 'jaw': (8, 0, 0)},
                            chain_pose('tail', nt, (-3, 0, 0)), {'shR': (-60, 0, 20), 'shL': (-60, 0, -20), 'elR': (30, 0, 0), 'elL': (30, 0, 0)})

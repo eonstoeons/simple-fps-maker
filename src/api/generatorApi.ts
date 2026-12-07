@@ -1,0 +1,200 @@
+/**
+ * sfm.generator.* and sfm.generateMap / generateRun / randomMap: the built-in map generator for scripts and AI
+ * helpers (spec 5 §9, spec 8 §workflow). Reading calls (themes, settings, options, preview, candidates, plan) change
+ * nothing; the others add maps in one undo step and open the first. Help text: src/api/generatorHelp.ts.
+ */
+import { MOODS } from '../music';
+import { store } from '../editor/store';
+import {
+  GEN_MODES,
+  MODE_INFO,
+  RULES,
+  SETTING_IDS,
+  SETTING_INFO,
+  SIZE_IDS,
+  allThemes,
+  buildOnce,
+  codeFrom,
+  generateMap as generate,
+  nextCode,
+  normalizeOptions,
+  type GenOptions,
+  type GenResult,
+} from '../project/generator';
+import { ENCOUNTERS, LAYOUT_IDS, LAYOUTS, PERSONALITIES, ROOM_ARCHETYPES } from '../project/generator/archetypes';
+import { describePlan, validatePlan } from '../project/generator/graph';
+import { addGenerated, addRun, contextOf, generateRun as makeRun } from '../project/generator/project';
+import { LOCK_KEYS, randomOptions, type LockKey } from '../project/generator/randomize';
+import { SCORE_NAMES, diagnose } from '../project/generator/score';
+import type { Project } from '../project/types';
+import { bad, didYouMean, failNull, shown } from './errors';
+
+/** What each option means, in plain words (sfm.generator.options().explain). */
+export const OPTION_HELP: Record<keyof GenOptions, string> = {
+  theme: "The look, enemies, weapons and music: a theme id from sfm.generator.themes(), or 'random'.",
+  mode: 'What the map is for: campaign (start to exit), coop, horde (waves), deathmatch (everyone for themselves) or team (red against blue, mirrored).',
+  setting: "The kind of place: indoor, town, wilderness, caves, fortress, ruins, arena, mixed, or 'random' (one that suits the theme).",
+  size: 'small, medium, large or huge: how big the map is and how long it plays.',
+  complexity: '1 (simple: one level, clear paths) to 5 (epic: many keys, loops, heights and secrets).',
+  difficulty: 'easy, medium, hard or insane: how many and how tough the enemies are, and the supplies for them.',
+  weapons: 'theme (fit the theme), game (only weapons your game already uses) or any.',
+  mixIn: 'A second theme for one part of the map (its look and enemies), or null.',
+  boss: 'Campaign and co-op: a boss fight before the exit.',
+  monsters: 'Deathmatch and team: add monsters as well.',
+  hybrid: 'Horde and deathmatch: one map for both (deathmatch starts on a horde map, horde entries on a deathmatch map).',
+  weather: "A weather kind (storm, snow, mist…) or 'auto' (as the theme likes).",
+  mood: 'The light: auto, day, dusk, night or dark.',
+  maze: 'Campaign: more corridors and turns.',
+  code: 'The map code, like "K7QM-29XA": the same code and options always make the same map.',
+  music: 'Add music that fits the map (a built-in tune if one fits, else a new one made from the code).',
+  musicMood: "The music's mood (sfm.musicStyles() lists them), or 'auto' (fitted to the theme, mode and weather).",
+  chaos: 'Only for randomMap: 0 (random but sensible) to 100 (wild mixes, still playable).',
+  layout: `How the areas hang together: ${LAYOUT_IDS.join(', ')}.`,
+  personality: `A design personality (${Object.keys(PERSONALITIES).join(', ')}), two joined with "+" ('explorer+labyrinth'), or 'auto'.`,
+  sketch:
+    "Designer-guided: the major layout as rows of letters, one per area slot: R room, Y yard, C cave, S start, E exit, B boss, '.' nothing. Neighbouring letters are joined; the generator fills in the rest.",
+};
+
+const options = (raw: unknown, call: string): Partial<GenOptions> => {
+  if (raw === undefined) return {};
+  const o = raw as Partial<GenOptions>;
+  const themes = allThemes().map((t) => t.id);
+  if (o.theme !== undefined && o.theme !== 'random' && !themes.includes(o.theme))
+    bad(`${call}: there is no theme ${shown(o.theme)}.${didYouMean(String(o.theme), themes)} sfm.generator.themes() lists them.`);
+  if (o.mixIn != null && !themes.includes(o.mixIn)) bad(`${call}: mixIn ${shown(o.mixIn)} is not a theme.${didYouMean(String(o.mixIn), themes)}`);
+  if (o.musicMood !== undefined && o.musicMood !== 'auto' && !MOODS.some((m) => m.id === o.musicMood))
+    bad(
+      `${call}: musicMood ${shown(o.musicMood)} is not a mood.${didYouMean(
+        String(o.musicMood),
+        MOODS.map((m) => m.id),
+      )}`,
+    );
+  if (o.personality !== undefined && o.personality !== 'auto')
+    for (const p of String(o.personality).split('+'))
+      if (!(p in PERSONALITIES)) bad(`${call}: personality ${shown(p)} is not one.${didYouMean(p, Object.keys(PERSONALITIES))}`);
+  return o;
+};
+
+/** What scripts get back about a map. */
+function report(r: GenResult) {
+  return {
+    ok: r.ok,
+    summary: r.summary,
+    score: { total: r.score.total, parts: r.score.parts },
+    notes: diagnose(r.score, r.options.mode),
+    failures: r.check.failures,
+    warnings: r.check.problems.map((p) => p.message),
+    resolved: r.resolved,
+    music: r.music ? { name: r.music.name, mood: r.music.mood, genre: r.music.genre, from: r.music.source } : null,
+    options: r.options,
+    ms: Math.round(r.ms),
+  };
+}
+
+const ctx = () => contextOf(store.getState().project);
+
+function apply(label: string, fn: (p: Project) => { project: Project; first: string }): string | null {
+  const p = store.getState().project;
+  if (!p) return failNull('no_project', 'No project is open.', 'Open or make one first: await sfm.newProject("My game", "empty").');
+  const out = fn(p);
+  if (!store.edit(label, () => out.project, out.first)) return failNull('failed', 'The map could not be added now.', 'Try again in a moment.');
+  store.switchLevel(out.first);
+  return out.first;
+}
+
+function addOne(r: GenResult, label: string) {
+  if (!r.ok)
+    return failNull(
+      'failed',
+      `No map passed the checks for these options (${r.check.failures[0] ?? 'unknown'}).`,
+      'Try another code or simpler options (a lower complexity).',
+    );
+  let id = '';
+  const mapId = apply(label, (p) => {
+    const a = addGenerated(p, r);
+    id = a.levelId;
+    return { project: a.project, first: a.levelId };
+  });
+  return mapId ? { mapId: id, ...report(r) } : null;
+}
+
+export const generatorApi = {
+  themes() {
+    return allThemes().map((t) => ({ id: t.id, name: t.name, description: t.description, settings: [...t.settings] }));
+  },
+  settings() {
+    return (['random', ...SETTING_IDS] as const).map((id) => ({ id, ...SETTING_INFO[id] }));
+  },
+  options() {
+    return {
+      defaults: normalizeOptions({}),
+      explain: OPTION_HELP,
+      modes: GEN_MODES.map((id) => ({ id, ...MODE_INFO[id] })),
+      sizes: SIZE_IDS.map((id) => ({ id, name: RULES.sizes[id].name, minutes: RULES.sizes[id].minutes })),
+      complexity: RULES.complexity.map((c, i) => ({ level: i + 1, name: c.name, hint: c.hint })),
+      layouts: LAYOUT_IDS.map((id) => ({ id, name: LAYOUTS[id].name, hint: LAYOUTS[id].hint, modes: LAYOUTS[id].modes })),
+      personalities: Object.entries(PERSONALITIES).map(([id, p]) => ({ id, name: p.name, hint: p.hint })),
+      encounters: Object.entries(ENCOUNTERS).map(([id, e]) => ({ id, name: e.name, note: e.note })),
+      rooms: Object.entries(ROOM_ARCHETYPES).map(([id, r]) => ({ id, name: r.name, family: r.family })),
+      locks: [...LOCK_KEYS],
+      score: SCORE_NAMES,
+    };
+  },
+  /** The map these options make, checked and scored, without adding it. */
+  preview(opts?: Partial<GenOptions>) {
+    return report(generate(options(opts, 'sfm.generator.preview'), ctx()));
+  },
+  /** Several maps (codes one after another from opts.code), best score first, none added. */
+  candidates(opts?: Partial<GenOptions>, count = 4) {
+    const o = normalizeOptions(options(opts, 'sfm.generator.candidates'));
+    const n = Math.max(1, Math.min(12, Math.round(count)));
+    const out = Array.from({ length: n }, (_, k) => generate({ ...o, code: nextCode(o.code, k) }, ctx()));
+    return out
+      .map((r) => ({ code: r.options.code, ok: r.ok, score: r.score.total, line: r.summary.line, notes: diagnose(r.score, r.options.mode) }))
+      .sort((a, b) => Number(b.ok) - Number(a.ok) || b.score - a.score);
+  },
+  /** The plan behind a map: its areas (with their jobs and archetypes), links, zones and keys, and any plan problems. */
+  plan(opts?: Partial<GenOptions>) {
+    const r = generate(options(opts, 'sfm.generator.plan'), ctx());
+    const b = buildOnce(r.options, ctx(), r.attempt);
+    return { ...describePlan(b.plan), problems: validatePlan(b.plan, r.options.mode).map((p) => p.message) };
+  },
+};
+
+export const generatorCalls = {
+  /** Generate a map and add it (one undo step), then open it. */
+  generateMap(opts?: Partial<GenOptions>) {
+    return addOne(generate(options(opts, 'sfm.generateMap'), ctx()), 'Generate map');
+  },
+  /** Generate a run of maps as a new episode, harder as it goes. */
+  generateRun(opts?: Partial<GenOptions> & { count?: number; varyThemes?: boolean; sameMusic?: boolean; name?: string }) {
+    const { count = 4, varyThemes = false, sameMusic = true, name, ...rest } = opts ?? {};
+    const maps = makeRun(options(rest, 'sfm.generateRun'), { count, varyThemes, sameMusic }, ctx());
+    if (maps.some((m) => !m.ok)) return failNull('failed', 'A map of the run did not pass the checks.', 'Try another code.');
+    const title = name?.trim() || `Generated run ${maps[0].options.code}`;
+    let ids: string[] = [];
+    let episodeId = '';
+    const first = apply('Generate a run', (p) => {
+      const a = addRun(p, maps, title);
+      ids = a.levelIds;
+      episodeId = a.episodeId;
+      return { project: a.project, first: a.levelIds[0] };
+    });
+    return first ? { episodeId, mapIds: ids, summaries: maps.map((m) => m.summary) } : null;
+  },
+  /** A random map (always right for the mode), with any options locked to the values given. */
+  randomMap(opts?: { mode?: GenOptions['mode']; locks?: Partial<GenOptions>; chaos?: number; code?: string; music?: boolean }) {
+    const o = opts ?? {};
+    const locks = options(o.locks ?? {}, 'sfm.randomMap: locks');
+    for (const k of Object.keys(locks))
+      if (!(LOCK_KEYS as readonly string[]).includes(k))
+        bad(`sfm.randomMap: locks.${k} cannot be locked.${didYouMean(k, [...LOCK_KEYS])} Locks: ${LOCK_KEYS.join(', ')}.`);
+    const keys = Object.keys(locks) as LockKey[];
+    if (o.mode) keys.push('mode');
+    if (o.music !== undefined) keys.push('music');
+    const base = { ...locks, ...(o.mode ? { mode: o.mode } : {}), ...(o.music !== undefined ? { music: o.music } : {}), ...(o.code ? { code: o.code } : {}) };
+    if (!o.code) base.code = codeFrom(crypto.getRandomValues(new Uint32Array(1))[0]);
+    const r = randomOptions(base, keys, o.chaos ?? 30);
+    return addOne(generate(r, ctx()), 'Random map');
+  },
+};

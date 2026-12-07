@@ -9,9 +9,9 @@ import { makeId } from '../ids';
 import { findMadeMusic, musicAsset } from '../music';
 import type { Difficulty, Level, Project } from '../types';
 import type { StoryDocument } from '../story';
-import { generateMap, nextCode, normalizeOptions, type GenContext, type GenOptions, type GenResult } from './index';
-import { pickMusic, type MusicPick } from './music';
-import { resolve } from './index';
+import type { GenreId } from '../../music';
+import { allThemes } from './catalog';
+import { DEFAULT_CONTEXT, generateMap, nextCode, normalizeOptions, repickMusic, withMusic, type GenContext, type GenOptions, type GenResult } from './index';
 
 /** What the generator needs to know about a project: the weapons the player starts with and the ones the game uses. */
 export function contextOf(project: Project | null): GenContext {
@@ -84,43 +84,34 @@ export interface RunOptions {
 const LADDER: Difficulty[] = ['easy', 'medium', 'hard', 'insane'];
 
 /** Generate a run: maps in order, difficulty and complexity climbing, codes following on from the first. */
-export function generateRun(raw: Partial<GenOptions>, run: RunOptions, ctx: GenContext, themes: string[]): GenResult[] {
+export function generateRun(raw: Partial<GenOptions>, run: RunOptions, ctx: GenContext = DEFAULT_CONTEXT): GenResult[] {
   const o = normalizeOptions(raw);
   const count = Math.max(2, Math.min(20, Math.round(run.count)));
+  const themes = allThemes().map((t) => t.id);
   const out: GenResult[] = [];
   const used: string[] = [];
   const startAt = Math.max(0, LADDER.indexOf(o.difficulty));
-  let genre: string | null = null;
+  let genre: GenreId | null = null;
+  let first = o.theme;
   for (let k = 0; k < count; k++) {
     const code = k === 0 ? o.code : nextCode(o.code, k);
-    const theme = run.varyThemes && k > 0 ? themes[(themes.indexOf(o.theme === 'random' ? themes[0] : o.theme) + k) % themes.length] : o.theme;
-    const step = count > 1 ? k / (count - 1) : 0;
+    const theme = run.varyThemes && k > 0 ? themes[(Math.max(0, themes.indexOf(first)) + k) % themes.length] : first;
+    const step = k / (count - 1);
     const difficulty = LADDER[Math.min(LADDER.length - 1, startAt + Math.floor(step * 2))];
     const complexity = Math.min(5, o.complexity + Math.floor(step * 2));
-    const opts: GenOptions = { ...o, code, theme, difficulty, complexity, mode: o.mode === 'campaign' || o.mode === 'coop' ? o.mode : 'campaign' };
+    const opts: GenOptions = { ...o, code, theme, difficulty, complexity, mode: o.mode === 'coop' ? 'coop' : 'campaign' };
     let r = generateMap(opts, ctx);
-    // Music: no track twice in a row; one style across the run when asked.
+    if (k === 0) first = r.resolved.theme;
+    // Music: no track twice in a row; one style across the run when asked (a made tune in that style if need be).
     if (opts.music && r.music) {
-      const res = resolve(opts);
-      const pick = pickMusic({
-        theme: res.theme,
-        mix: null,
-        mode: opts.mode,
-        setting: r.resolved.setting,
-        weather: r.level.environment.weather ?? 'none',
-        sky: r.level.environment.sky,
-        mood: opts.musicMood,
-        chaos: opts.chaos,
-        code: opts.code,
-        avoid: used.slice(-1),
-      });
-      const keepStyle: MusicPick =
-        run.sameMusic && genre && pick.genre !== genre
-          ? { ...pick, recipe: { ...pick.recipe, genre: genre as typeof pick.genre }, source: 'made' as const, track: null }
-          : pick;
-      r = { ...r, music: keepStyle, summary: { ...r.summary, music: `${keepStyle.name} (${keepStyle.mood})` } };
-      genre ??= keepStyle.genre;
-      used.push(keepStyle.track ?? keepStyle.name);
+      let m = repickMusic(r, used.slice(-1));
+      if (run.sameMusic && genre && m.genre !== genre) {
+        const name = `${r.summary.themeName} ${code.slice(0, 4)}`;
+        m = { ...m, source: 'made', track: null, name, genre, recipe: { ...m.recipe, name, genre } };
+      }
+      r = withMusic(r, m);
+      genre ??= m.genre;
+      used.push(m.track ?? m.name);
     }
     out.push(r);
   }

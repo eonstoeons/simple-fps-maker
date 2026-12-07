@@ -34,6 +34,8 @@ export interface PopulateInput {
   startArms: string[];
   boss: boolean;
   monsters: boolean;
+  /** Horde and deathmatch: also ready for the other (deathmatch starts on a horde map, horde entries on a deathmatch map). */
+  hybrid?: boolean;
   rng: Rng;
   personality: Personality;
 }
@@ -622,12 +624,12 @@ export function populate(i: PopulateInput): Placed {
     }
 
   // ---------------------------------------------------------------- versus starts, horde entries
-  if (i.mode === 'deathmatch' || i.mode === 'team') {
+  if (i.mode === 'deathmatch' || i.mode === 'team' || (i.mode === 'horde' && i.hybrid)) {
     const n = plan.mirrored ? Math.ceil(RULES.deathmatchStarts / 2) : RULES.deathmatchStarts;
     placeSpread('start_dm', n);
     if (i.mode === 'team') placeSpread('start_red', RULES.teamStarts, true);
   }
-  if (i.mode === 'horde') {
+  if (i.mode === 'horde' || (i.mode === 'deathmatch' && i.hybrid)) {
     // Entries round the edge, far from the middle and from each other.
     const n = RULES.hordeEntries[i.size];
     const edge = [...areas].sort((p, q) => q.depth - p.depth || p.id - q.id);

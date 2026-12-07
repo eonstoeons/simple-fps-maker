@@ -189,6 +189,7 @@ import {
   type ApiError,
 } from './errors';
 import { checkArgs, helpText, HELP } from './help';
+import { generatorApi, generatorCalls } from './generatorApi';
 import { describeChanges, plainChanges, type BatchRecord } from './changes';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -2969,6 +2970,9 @@ const api = {
       return needGame().navDistance(x, y, z);
     },
   },
+  // GENERATOR: the built-in map generator (src/api/generatorApi.ts).
+  generator: generatorApi,
+  ...generatorCalls,
 };
 
 type DeepPartial<T> = { [K in keyof T]?: NonNullable<T[K]> extends object ? DeepPartial<NonNullable<T[K]>> : T[K] };
@@ -3984,6 +3988,12 @@ const READS_ONLY = new Set([
   'view.camera',
   'view.sample',
   'view.screenPoint',
+  'generator.themes',
+  'generator.settings',
+  'generator.options',
+  'generator.preview',
+  'generator.candidates',
+  'generator.plan',
 ]);
 
 /** Calls that only tell about earlier calls: they keep lastError() as it is. */

@@ -42,6 +42,8 @@ export interface GenOptions {
   boss: boolean;
   /** Deathmatch and team: add monsters too. */
   monsters: boolean;
+  /** Horde and deathmatch: one map for both (deathmatch starts on a horde map, horde entries on a deathmatch map). */
+  hybrid: boolean;
   weather: WeatherKind | 'auto';
   mood: LightMood;
   maze: boolean;
@@ -70,6 +72,7 @@ export const DEFAULT_OPTIONS: GenOptions = {
   mixIn: null,
   boss: false,
   monsters: false,
+  hybrid: false,
   weather: 'auto',
   mood: 'auto',
   maze: false,
@@ -191,6 +194,7 @@ function canonical(o: GenOptions): string {
     o.mood,
     o.maze,
     o.layout,
+    ...(o.hybrid && (o.mode === 'horde' || o.mode === 'deathmatch') ? ['hybrid'] : []),
     o.personality,
     (o.sketch ?? []).join('/'),
   ].join('|');
@@ -426,6 +430,7 @@ export function buildOnce(o: GenOptions, ctx: GenContext, attempt: number): Omit
     startArms: ctx.startArms,
     boss: o.boss,
     monsters: o.monsters,
+    hybrid: o.hybrid,
     rng: rng.fork('things'),
     personality,
   });
@@ -434,7 +439,10 @@ export function buildOnce(o: GenOptions, ctx: GenContext, attempt: number): Omit
 
   const env = environmentFor(theme, o, rng.fork('environment'));
   level = { ...level, floors: [floor], environment: env, story: { ...level.story, events: placed.events } };
-  const types = MODE_TYPES[o.mode];
+  const types = [
+    ...MODE_TYPES[o.mode],
+    ...(o.hybrid && o.mode === 'horde' ? ['deathmatch' as const] : o.hybrid && o.mode === 'deathmatch' ? ['horde' as const] : []),
+  ];
   level = setMapTypes(level, {
     campaign: false,
     coop: false,
@@ -484,7 +492,7 @@ export function buildOnce(o: GenOptions, ctx: GenContext, attempt: number): Omit
         avoid: [],
       })
     : null;
-  const check = checkMap(level, o.mode, placed.stats, ids.docs, o.size);
+  const check = checkMap(level, o.mode, placed.stats, ids.docs, o.size, o.hybrid);
   if (planProblems.length) check.failures.unshift(...planProblems.map((p) => `plan: ${p.message}`));
   check.ok = check.failures.length === 0;
   const score = scoreLevel(level, o.mode);
@@ -587,6 +595,29 @@ export function generateMap(raw: Partial<GenOptions>, ctx: GenContext = DEFAULT_
     const { placed: _p, plan: _pl, ...rest } = r;
     return { ...rest, attempt, ok, ms: Math.max(0, now() - t0) };
   }
+}
+
+/** A generated map's music again, avoiding some tracks ("Change music", a run's earlier maps), or in another mood. */
+export function repickMusic(r: GenResult, avoid: string[], musicMood: MoodId | 'auto' = r.options.musicMood): MusicPick {
+  const o = r.options;
+  const theme = themeById(r.resolved.theme) ?? allThemes()[0];
+  return pickMusic({
+    theme,
+    mix: o.mixIn ? (themeById(o.mixIn) ?? null) : null,
+    mode: o.mode,
+    setting: r.resolved.setting,
+    weather: r.level.environment.weather ?? 'none',
+    sky: r.level.environment.sky,
+    mood: musicMood,
+    chaos: o.chaos,
+    code: o.code,
+    avoid,
+  });
+}
+
+/** The same map with other music (or none). */
+export function withMusic(r: GenResult, m: MusicPick | null): GenResult {
+  return { ...r, music: m, summary: { ...r.summary, music: m ? `${m.name} (${m.mood})` : null } };
 }
 
 export { allThemes, themeById } from './catalog';

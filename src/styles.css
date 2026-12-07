@@ -10512,3 +10512,205 @@ p.music-style-note {
   font: 600 13px var(--ui);
   margin: 4px 0;
 }
+/* ------------------------------------------------------------ Generate screen (GenerateDialog.tsx) */
+.modal:has(.gen-dialog) {
+  width: min(1080px, calc(100vw - 40px));
+}
+.gen-dialog {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 16px;
+  align-items: start;
+}
+.gen-choices .field {
+  grid-template-columns: 92px 1fr;
+}
+.gen-head {
+  margin: 4px 0 6px;
+  font-size: 12.5px;
+}
+.gen-themes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.gen-settings {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.gen-card {
+  border: 1px solid var(--line-2);
+  background: var(--bg-1);
+  border-radius: 6px;
+  padding: 5px;
+  color: inherit;
+  cursor: pointer;
+  font-size: 12px;
+  text-align: center;
+}
+.gen-card:hover {
+  border-color: #4a515b;
+}
+.gen-card.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+.gen-theme {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.gen-theme-art {
+  display: flex;
+  gap: 2px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+}
+.gen-card-name {
+  font-size: 11.5px;
+  line-height: 1.2;
+}
+.gen-more-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0 8px;
+}
+.gen-more,
+.gen-run {
+  border-left: 2px solid var(--line-2);
+  padding-left: 10px;
+  margin-bottom: 10px;
+}
+.gen-pair {
+  display: flex;
+  gap: 6px;
+}
+.gen-code {
+  font-family: monospace;
+  letter-spacing: 1px;
+  width: 130px;
+}
+.gen-locks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 12px;
+  margin: 4px 0 6px;
+}
+.gen-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.gen-big {
+  width: 100%;
+  justify-content: center;
+  padding: 9px;
+  font-size: 14px;
+  margin-top: 4px;
+}
+.gen-spacer {
+  flex: 1;
+}
+.gen-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: sticky;
+  top: 0;
+}
+.gen-preview[aria-busy='true'] .gen-pictures {
+  opacity: 0.5;
+}
+.gen-pictures {
+  display: grid;
+  gap: 6px;
+}
+.gen-top {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: #000;
+  border-radius: 5px;
+}
+.gen-shot {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #000;
+  border-radius: 5px;
+}
+.gen-empty {
+  display: grid;
+  place-items: center;
+  color: var(--text-2, #9aa);
+  min-height: 120px;
+  font-size: 12px;
+}
+.gen-summary {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+.gen-facts {
+  margin: 0;
+  font-size: 12px;
+}
+.gen-bad {
+  margin: 0;
+  color: #ff8a7a;
+  font-size: 12px;
+}
+.gen-score .link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.gen-parts {
+  list-style: none;
+  margin: 4px 0;
+  padding: 0;
+  font-size: 11.5px;
+  display: grid;
+  gap: 2px;
+}
+.gen-parts li {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  align-items: center;
+  gap: 6px;
+}
+.gen-bar {
+  height: 6px;
+  background: var(--bg-1);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.gen-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.gen-notes {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  font-size: 12px;
+  color: #e8c27a;
+}
+.gen-music {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12.5px;
+  margin: 2px 0 0;
+}
+.map-generate-top {
+  margin: 0 0 6px;
+}

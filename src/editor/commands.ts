@@ -197,6 +197,8 @@ export function handStairs(a: CellPos, b: CellPos) {
   let label = plan ? stairsLabel(plan, above?.name ?? 'the floor above') : '';
   if (plan && !plan.needs && !plan.above && level && f >= 0 && stairsUnderHole(level, f, a, end))
     label += `: they end under the opening in ${above?.name ?? 'the floor above'}, with no floor past it to step onto`;
+  // The opening they climb through is part of them: the preview says how big (the owner's spec 7, §13D).
+  if (plan && !plan.needs && plan.above && level && above) label += openingNote(level, f, buildStairs(level, f, a, end, opts).level);
   /** Where they are built: on floor `on` from `from` to `to` (on this floor from a to the end, unless they go down). */
   const here = { opts, plan, end, label, on: f, from: a, to: end, down: false };
   // GEO-2 (EDT-46 M3): with nothing at another height to meet and nothing above to climb to, a drag on a
@@ -217,6 +219,27 @@ export function handStairs(a: CellPos, b: CellPos) {
     ? `Too short: drag ${dplan.short ?? 1} cell${(dplan.short ?? 1) === 1 ? '' : 's'} more to get down to ${lower.name}`
     : `${steps} (height ${dplan.endHeight - rise} → ${dplan.startHeight - rise})`;
   return { opts: dopts, plan: dplan, end: a, label: dlabel, on: f - 1, from: foot, to: a, down: true };
+}
+
+/** " · opens Floor 2 above them: 1 × 7" — the cells of floor f + 1 that stairs on floor f open (none: ""). */
+function openingNote(before: Level, f: number, after: Level): string {
+  const up = before.floors[f + 1];
+  const next = after.floors[f + 1];
+  if (!up || !next) return '';
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  next.cells.forEach((c, i) => {
+    if (c.floor !== OPEN || up.cells[i].floor === OPEN) return;
+    const x = i % next.width;
+    const y = Math.floor(i / next.width);
+    x0 = Math.min(x0, x);
+    y0 = Math.min(y0, y);
+    x1 = Math.max(x1, x);
+    y1 = Math.max(y1, y);
+  });
+  return Number.isFinite(x0) ? ` · opens ${up.name} above them: ${x1 - x0 + 1} × ${y1 - y0 + 1}` : '';
 }
 
 /** What stairs dragged by hand (handStairs) make of the map. */

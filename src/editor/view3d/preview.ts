@@ -149,6 +149,12 @@ function markerImages(): LayerImage[] {
     make('v3d/exit', (g) => disc(g, '#ffcc33', '#3a2800')),
     make('v3d/exit_pin', (g) => pin(g, '#ffcc33')),
     make('v3d/thing', (g) => pin(g, '#f2a33a')),
+    // A teleporter's destination: players never see it, but the editor shows it (to select, move or delete it).
+    make('v3d/teleport_dest', (g) => {
+      disc(g, '#b07cff', '#1e1030');
+      arrow(g, '#1e1030');
+    }),
+    make('v3d/teleport_dest_pin', (g) => pin(g, '#b07cff')),
     // The edge of the level while building: dark, with diagonal hatching, never a wall's picture.
     make(EDGE_LOOK, (g) => {
       g.fillStyle = '#0d0f13';
@@ -372,7 +378,6 @@ export class Preview {
    * `at`: Build mode's ghost, standing at that height (height steps), wherever it is.
    */
   private placeThing(level: Level, space: Space, f: number, t: Thing, stands: Stand[], plates: Plate[], named: Set<string>, at?: { z: number }): void {
-    if (t.type === 'teleport_dest') return;
     const floor = level.floors[f];
     const cell = at ? null : floor?.cells[Math.floor(t.y) * floor.width + Math.floor(t.x)];
     if (!at && !cell) return;
@@ -422,6 +427,12 @@ export class Preview {
     if (t.type === 'exit') {
       flat(info.sprite || 'v3d/exit', 0.45, 0, 1.5);
       stand('v3d/exit_pin', 0.45, z * UNIT + 0.35, 1.6);
+      return;
+    }
+    if (t.type === 'teleport_dest') {
+      // Not seen in the game: shown here so it can be found, selected and deleted in 3D as on the map.
+      flat('v3d/teleport_dest', 0.42, (t.angle * Math.PI) / 180, 1.5);
+      stand('v3d/teleport_dest_pin', 0.4, z * UNIT + 0.35, 1.6);
       return;
     }
     if (t.type === 'teleporter') {

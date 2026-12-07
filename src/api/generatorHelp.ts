@@ -1,0 +1,141 @@
+/** Help for the map generator's calls (src/api/generatorApi.ts), merged into HELP in help.ts. */
+import type { HelpArg, HelpEntry } from './help';
+
+const G = 'Map generator';
+const opt = (name: string, type: string, about: string, def?: string): HelpArg =>
+  def === undefined ? { name, type, about, optional: true } : { name, type, about, default: def };
+
+/** Every generator option, each with a plain explanation (sfm.generator.options().explain says the same). */
+const GEN_FIELDS: HelpArg[] = [
+  opt('theme', 'string', "A theme id from sfm.generator.themes(), or 'random'.", "'horror'"),
+  opt(
+    'mode',
+    "'campaign' | 'coop' | 'horde' | 'deathmatch' | 'team'",
+    'What the map is for: start to exit, a team campaign, waves, everyone for themselves, red against blue.',
+    "'campaign'",
+  ),
+  opt('setting', "'random' | 'indoor' | 'town' | 'wilderness' | 'caves' | 'fortress' | 'ruins' | 'arena' | 'mixed'", 'The kind of place.', "'random'"),
+  opt('size', "'small' | 'medium' | 'large' | 'huge'", 'How big, and how long it plays (about 4, 10, 20 and 25+ minutes).', "'medium'"),
+  opt('complexity', 'integer', '1 (simple: one level, clear paths) to 5 (epic: keys, loops, heights, secrets).', '3'),
+  opt('difficulty', "'easy' | 'medium' | 'hard' | 'insane'", 'How many and how tough the enemies are (supplies follow).', "'medium'"),
+  opt('weapons', "'theme' | 'game' | 'any'", "Weapons that fit the theme, only your game's, or any.", "'theme'"),
+  opt('mixIn', 'string | null', 'A second theme for one part of the map, or null.', 'null'),
+  opt('boss', 'boolean', 'Campaign and co-op: a boss fight before the exit.', 'false'),
+  opt('monsters', 'boolean', 'Deathmatch and team: monsters as well.', 'false'),
+  opt('hybrid', 'boolean', 'Horde and deathmatch: one map for both modes.', 'false'),
+  opt('weather', 'string', "A weather kind ('storm', 'snow', 'mist'…) or 'auto'.", "'auto'"),
+  opt('mood', "'auto' | 'day' | 'dusk' | 'night' | 'dark'", 'The light.', "'auto'"),
+  opt('maze', 'boolean', 'Campaign: more corridors and turns.', 'false'),
+  opt('code', 'string', 'The map code ("K7QM-29XA"): the same code and options make the same map.', 'a fixed code'),
+  opt('music', 'boolean', 'Add music that fits the map (a built-in tune if one fits, else one made from the code).', 'true'),
+  opt('musicMood', 'string', "A mood from sfm.musicStyles(), or 'auto' (fitted to the map).", "'auto'"),
+  opt('chaos', 'integer', 'randomMap only: 0 (sensible) to 100 (wild).', '20'),
+  opt(
+    'layout',
+    "'auto' | 'branching' | 'hub' | 'ring' | 'horseshoe' | 'grid' | 'lanes' | 'line'",
+    'How the areas hang together (lanes: three routes, for team games).',
+    "'auto'",
+  ),
+  opt('personality', 'string', "'tactical', 'expansive', 'explorer', 'labyrinth', 'arena', 'hybrid', two joined with '+', or 'auto'.", "'auto'"),
+  opt('sketch', 'string[] | null', "Designer-guided: rows of letters, one per area slot (R room, Y yard, C cave, S start, E exit, B boss, '.' none).", 'null'),
+];
+const OPTS = (about: string, extra: HelpArg[] = []): HelpArg => ({ name: 'opts', type: '{ … }', default: '{}', about, fields: [...GEN_FIELDS, ...extra] });
+const MAP_REPORT =
+  '{ mapId, ok, summary, score: { total, parts }, notes, failures, warnings, resolved, music, options, ms } (null when it cannot: sfm.lastError() says why). notes: plain words on the weak parts. resolved: what random and auto became.';
+
+export const GENERATOR_HELP: Record<string, HelpEntry> = {
+  'generator.themes': {
+    group: G,
+    about: 'The themes the generator can use (the ones of the installed asset packs).',
+    args: [],
+    returns: '{ id, name, description, settings }[]',
+    example: 'sfm.generator.themes().map((t) => t.id)',
+  },
+  'generator.settings': {
+    group: G,
+    about: 'The kinds of place a map can be (indoor complex, town, caves…).',
+    args: [],
+    returns: '{ id, name, hint }[]',
+    example: 'sfm.generator.settings()',
+  },
+  'generator.options': {
+    group: G,
+    about: 'Every option, its default and a plain explanation, with the modes, sizes, complexity steps, layouts, personalities, encounters and room kinds.',
+    args: [],
+    returns: '{ defaults, explain, modes, sizes, complexity, layouts, personalities, encounters, rooms, locks, score }',
+    example: 'sfm.generator.options().explain.personality',
+  },
+  'generator.preview': {
+    group: G,
+    about: 'The map some options make, checked and scored, without adding it.',
+    args: [OPTS('The options (all optional).')],
+    returns: MAP_REPORT.replace('mapId, ', '').replace(' (null when it cannot: sfm.lastError() says why)', ''),
+    example: "sfm.generator.preview({ theme: 'scifi', mode: 'deathmatch', size: 'small', code: 'K7QM-29XA' }).summary.line",
+    notes:
+      'Cheap: nothing is added or saved. Every map has passed the checks (reachable exit and keys, the mode’s markers, supplies, frame budget) unless ok is false.',
+  },
+  'generator.candidates': {
+    group: G,
+    about: 'Several maps for the same options (codes one after another), best hand-made feel score first, none added.',
+    args: [OPTS('The options (all optional).'), opt('count', 'integer', 'How many, 1 to 12.', '4')],
+    returns: '{ code, ok, score, line, notes }[]',
+    example:
+      "const best = sfm.generator.candidates({ theme: 'fantasy', size: 'medium' }, 6)[0]; sfm.generateMap({ theme: 'fantasy', size: 'medium', code: best.code })",
+  },
+  'generator.plan': {
+    group: G,
+    about: 'The plan behind a map before its rooms are built: areas (job, archetype, zone, height), links (open, locked, shortcut), zones and keys.',
+    args: [OPTS('The options (all optional).')],
+    returns:
+      '{ nodes: { id, kind, role, archetype, zone, depth, floorHeight, rect }[], links: { from, to, type, key, width, length, rise, traversal }[], zones, start, exit, problems }',
+    example: "sfm.generator.plan({ mode: 'team', layout: 'lanes' }).links.length",
+    notes: 'problems is empty for a plan that passed: every area reachable in key order, no key behind its own door, no dead ends in versus maps.',
+  },
+  generateMap: {
+    group: G,
+    about: 'Generate a whole map and add it to the project (one undo step), then open it.',
+    args: [OPTS('The options (all optional).')],
+    returns: MAP_REPORT,
+    example: "sfm.generateMap({ theme: 'horror', mode: 'campaign', size: 'small', complexity: 3, code: 'K7QM-29XA' })",
+    notes: 'Its notes become story documents and its music a made tune in the project. Change anything after: it is an ordinary map.',
+    fails: 'null',
+  },
+  generateRun: {
+    group: G,
+    about: 'Generate a run of maps as a new episode, in order, harder as it goes.',
+    args: [
+      OPTS('The options for every map, and the run’s own.', [
+        opt('count', 'integer', 'How many maps, 2 to 20.', '4'),
+        opt('varyThemes', 'boolean', 'A different theme on each map.', 'false'),
+        opt('sameMusic', 'boolean', 'One music style across the run.', 'true'),
+        opt('name', 'string', 'The episode name.', "'Generated run <code>'"),
+      ]),
+    ],
+    returns: '{ episodeId, mapIds, summaries } (null when it cannot: sfm.lastError() says why)',
+    example: "sfm.generateRun({ theme: 'military', count: 5, varyThemes: true })",
+    notes: 'Difficulty and complexity climb over the run; no tune plays on two maps in a row.',
+    fails: 'null',
+  },
+  randomMap: {
+    group: G,
+    about: 'A random map, always right for its mode, with any options locked to values you give.',
+    args: [
+      {
+        name: 'opts',
+        type: '{ … }',
+        default: '{}',
+        about: 'What to keep.',
+        fields: [
+          opt('mode', "'campaign' | 'coop' | 'horde' | 'deathmatch' | 'team'", 'Lock the mode.'),
+          opt('locks', '{ … }', "Options to keep as given, e.g. { theme: 'zombie', size: 'small' }."),
+          opt('chaos', 'integer', '0 (random but sensible) to 100 (wild mixes, still playable).', '30'),
+          opt('code', 'string', 'A code, for the same random map again.'),
+          opt('music', 'boolean', 'Music on or off.'),
+        ],
+      },
+    ],
+    returns: MAP_REPORT,
+    example: "sfm.randomMap({ mode: 'horde', locks: { theme: 'zombie' }, chaos: 60 })",
+    fails: 'null',
+  },
+};

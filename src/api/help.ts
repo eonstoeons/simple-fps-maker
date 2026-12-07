@@ -19,6 +19,7 @@ import { TEMPLATES } from '../project/templates';
 import { ROOM_PRESETS } from '../project/presets';
 import { MOODS, MUSIC_GENRES } from '../music';
 import { MAX_MAP_SIZE, MIN_MAP_SIZE } from '../project/types';
+import { GENERATOR_HELP } from './generatorHelp';
 
 export interface HelpArg {
   name: string;
@@ -96,6 +97,7 @@ export const GROUPS = [
   'Editor view',
   'Play-testing (sfm.play)',
   'Title screens (sfm.shell)',
+  'Map generator',
 ] as const;
 
 /** Every code sfm.lastError() can give, and what it means (src/api/errors.test.ts checks the calls use no other). */
@@ -2340,7 +2342,7 @@ export const HELP: Record<string, HelpEntry> = {
     group: 'Title screens (sfm.shell)',
     about: "What the game's own screens show while playing from the title screen.",
     args: [],
-    returns: "'title' | 'sequence' | 'card' | 'play' | 'episode-done' | 'the-end' | null",
+    returns: "'title' | 'campaigns' (Campaign Select) | 'multiplayer' | 'sequence' | 'card' | 'play' | 'episode-done' | 'the-end' | null",
     example: 'sfm.shell.screen()',
   },
   'shell.skipStory': {
@@ -2365,6 +2367,8 @@ export const HELP: Record<string, HelpEntry> = {
     returns: 'string[]',
     example: 'sfm.shell.journal()',
   },
+  // The map generator's calls (src/api/generatorHelp.ts).
+  ...GENERATOR_HELP,
 };
 
 // ---------------------------------------------------------------- reading the table

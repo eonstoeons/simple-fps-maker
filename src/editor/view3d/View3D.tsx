@@ -404,6 +404,8 @@ function Live3D() {
       wrap.dataset.face = target?.face?.toward != null ? String(target.face.toward) : '';
       wrap.dataset.does = target?.does ?? '';
       wrap.dataset.edge = target?.edge ? '1' : '';
+      // What a drag with a drawing tool would make, in words ("10 steps up to Floor 2 …"), as drawn by the pointer.
+      wrap.dataset.preview = drawing() ? (drawn.ghost?.label ?? '') : '';
     };
     const request = () => {
       if (!raf && !disposed) raf = requestAnimationFrame(frame);
@@ -546,10 +548,14 @@ function Live3D() {
         if (label && lp) {
           g.font = '600 13px system-ui, sans-serif';
           const tw = g.measureText(label).width;
+          // Kept inside the view, so all of it can be read wherever the drag ends.
+          const lx = Math.max(4, Math.min(lp.x + 8, w - tw - 16));
+          // Moved left to fit: it goes above the end, clear of the pointer.
+          const ly = Math.max(22, Math.min(lx < lp.x + 8 ? lp.y - 26 : lp.y, h - 6));
           g.fillStyle = 'rgba(11, 13, 16, 0.85)';
-          g.fillRect(lp.x + 8, lp.y - 18, tw + 12, 22);
+          g.fillRect(lx, ly - 18, tw + 12, 22);
           g.fillStyle = no ? '#ff8a8a' : '#e8f5ee';
-          g.fillText(label, lp.x + 14, lp.y - 3);
+          g.fillText(label, lx + 6, ly - 3);
         }
       }
       // The Eraser: what a click takes away, by the pointer.

@@ -110,6 +110,10 @@ test('an exported game with two campaigns: Campaign Select, the second campaign 
   await expect(game.getByTestId('title-screen')).toBeVisible({ timeout: 60_000 });
   await expect(game.getByTestId('title-continue')).toContainText('Harbour');
   await game.getByTestId('title-continue').click();
+  // Saved on an episode's first map: its title card first (as a new game), then the map.
+  await expect.poll(() => where(game), { timeout: 30_000 }).toEqual({ screen: 'card', level: ids.harbour });
+  await expect(game.getByTestId('episode-card')).toContainText('The Harbour');
+  await game.getByTestId('episode-card-go').click();
   await expect.poll(() => where(game), { timeout: 30_000 }).toEqual({ screen: 'play', level: ids.harbour });
   expect(gameErrors).toEqual([]);
   expect(requests).toEqual([]);

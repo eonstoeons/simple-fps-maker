@@ -44,7 +44,14 @@ const BREAKING = [
 
 const MUST_REACH = new Set(['exit', 'key_red', 'key_blue', 'key_yellow', 'start_coop', 'start_dm', 'start_red', 'start_blue', 'horde_spawn']);
 
-export function checkMap(level: Level, mode: GenMode, stats: Placed['stats'], documents: StoryDocument[] = [], sizeId: SizeId = 'huge'): CheckResult {
+export function checkMap(
+  level: Level,
+  mode: GenMode,
+  stats: Placed['stats'],
+  documents: StoryDocument[] = [],
+  sizeId: SizeId = 'huge',
+  hybrid = false,
+): CheckResult {
   const failures: string[] = [];
   const story = { sequences: [], documents, speakers: [], dialogues: [] };
   const problems = validateLevel(level, (id) => !!getTexture(id), story);
@@ -74,9 +81,9 @@ export function checkMap(level: Level, mode: GenMode, stats: Placed['stats'], do
   const count = (type: string) => f.things.filter((t) => t.type === type).length;
   if ((mode === 'campaign' || mode === 'coop') && count('exit') === 0) failures.push('no exit');
   if (mode === 'coop' && count('start_coop') < 1) failures.push('no co-op starts');
-  if (mode === 'deathmatch' && count('start_dm') < 4) failures.push(`only ${count('start_dm')} deathmatch starts`);
+  if ((mode === 'deathmatch' || (mode === 'horde' && hybrid)) && count('start_dm') < 4) failures.push(`only ${count('start_dm')} deathmatch starts`);
   if (mode === 'team' && (count('start_red') < 2 || count('start_blue') < 2)) failures.push('team starts missing on one side');
-  if (mode === 'horde' && count('horde_spawn') < 2) failures.push(`only ${count('horde_spawn')} horde entries`);
+  if ((mode === 'horde' || (mode === 'deathmatch' && hybrid)) && count('horde_spawn') < 2) failures.push(`only ${count('horde_spawn')} horde entries`);
 
   // Supplies: enough ammunition for the enemies, but not a flood.
   if ((mode === 'campaign' || mode === 'coop') && stats.enemyHealth > 0) {

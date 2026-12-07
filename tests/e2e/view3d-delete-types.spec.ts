@@ -70,7 +70,10 @@ test('every kind of object can be selected (and shows so), deselected with Esc, 
     sfm.placePlayerStart(2, 44);
     const art = sfm.props()[0]?.id;
     const out: { id: string; type: string; x: number; y: number; wall: boolean }[] = [];
-    const types = sfm.thingTypes().map((t) => t.type as string).filter((t) => t !== 'player_start');
+    const types = sfm
+      .thingTypes()
+      .map((t) => t.type as string)
+      .filter((t) => t !== 'player_start');
     const creature = sfm.creatures()[0]?.id;
     if (creature && !types.includes(`enemy_${creature}`)) types.push(`enemy_${creature}`);
     // Wall objects along the north wall (y 2), the rest on a grid three cells apart.
@@ -110,7 +113,10 @@ test('every kind of object can be selected (and shows so), deselected with Esc, 
   const failed: string[] = [];
   for (const t of placed) {
     const cam: Cam = t.wall ? { x: t.x + 0.5, y: 5.5, z: 5, yaw: 270, pitch: -5 } : { x: t.x + 0.5, y: t.y + 2.6, z: 7, yaw: 270, pitch: -40 };
-    const p = await findObject(page, cam, t.x, t.y, t.wall ? 4 : 1);
+    // Looking at it from the south, or else from the east (a big neighbour may stand in the way).
+    const p =
+      (await findObject(page, cam, t.x, t.y, t.wall ? 4 : 1)) ??
+      (t.wall ? null : await findObject(page, { x: t.x + 2.7, y: t.y + 0.5, z: 7, yaw: 180, pitch: -40 }, t.x, t.y, 1));
     if (!p) {
       failed.push(`${t.type}: not found under the pointer`);
       continue;
@@ -128,7 +134,8 @@ test('every kind of object can be selected (and shows so), deselected with Esc, 
     await expect.poll(async () => (await things(page)).length).toBe(before.length - 1);
     const after = await things(page);
     if (after.some((x) => x.id === t.id)) failed.push(`${t.type}: still there`);
-    if (after.length !== before.length - 1 || before.filter((x) => x.id !== t.id).some((x) => !after.find((y) => y.id === x.id))) failed.push(`${t.type}: something else changed`);
+    if (after.length !== before.length - 1 || before.filter((x) => x.id !== t.id).some((x) => !after.find((y) => y.id === x.id)))
+      failed.push(`${t.type}: something else changed`);
   }
   expect(failed).toEqual([]);
   // Deleting the last object leaves the player start, which is never deleted (it says so).
@@ -142,7 +149,7 @@ test('every kind of object can be selected (and shows so), deselected with Esc, 
   expect(errors).toEqual([]);
 });
 
-test('every part of a map in 3D: a window, a lift, stairs, a ceiling, a floor and a wall, each selected and deleted by itself; Delete again does nothing; saved and opened again it stays so', async ({
+test('every part of a map in 3D: a window, a lift, stairs, a ceiling and a floor, each selected and deleted by itself; Delete again does nothing; saved and opened again it stays so', async ({
   page,
 }) => {
   test.setTimeout(200_000);
@@ -151,8 +158,10 @@ test('every part of a map in 3D: a window, a lift, stairs, a ceiling, a floor an
   await page.evaluate(() => {
     const sfm = window.sfm;
     sfm.createRoom(4, 4, 14, 12);
+    sfm.createRoom(4, 15, 14, 6);
     sfm.placePlayerStart(5, 14);
-    sfm.placeWindow(10, 4, 'large');
+    // A window in the wall between the two rooms (y 15).
+    if (sfm.placeWindow(10, 15, 'large') !== true) throw new Error(`no window: ${JSON.stringify(sfm.lastError())}`);
     sfm.setLift([{ x: 14, y: 12 }]);
     sfm.createStairs({ x: 6, y: 8 }, { x: 9, y: 8 }, { direction: 'up', width: 2 });
   });
@@ -161,8 +170,8 @@ test('every part of a map in 3D: a window, a lift, stairs, a ceiling, a floor an
   const level = () => page.evaluate(() => JSON.stringify(window.sfm.getLevel()!.floors[0].cells));
   async function selectAt(cam: Cam, spot: [number, number, number], expectCell: string) {
     await page.evaluate((c) => window.sfm.view.setCamera(c), cam);
-    const p = (await page.evaluate(([x, y, z]) => window.sfm.view.screenPoint(x, y, z), spot))!;
-    expect(p).not.toBeNull();
+    const p = (await page.evaluate(([x, y, z]) => window.sfm.view.screenPoint(x, y, z), [spot[0], spot[1], spot[2]] as const))!;
+    expect(p, `${spot.join(', ')} is in sight`).not.toBeNull();
     await page.mouse.move(p.x + 2, p.y);
     await page.mouse.move(p.x, p.y);
     await expect.poll(async () => (await hover(page)).cell).toBe(expectCell);
@@ -177,15 +186,15 @@ test('every part of a map in 3D: a window, a lift, stairs, a ceiling, a floor an
 
   // The window: an opening is left, the wall cells beside it stay.
   let before = await level();
-  await selectAt({ x: 10.5, y: 9.5, z: 5, yaw: 270, pitch: 0 }, [10.5, 5.01, 4], '0:10,4');
+  await selectAt({ x: 10.5, y: 11.5, z: 5, yaw: 90, pitch: 0 }, [10.5, 14.99, 4], '0:10,15');
   await page.keyboard.press('Delete');
-  await expect.poll(async () => !!(await cell(10, 4)).window).toBe(false);
-  expect((await cell(10, 4)).kind).toBe('floor');
-  expect(changedCells(before, await level())).toEqual([4 * 48 + 10]);
+  await expect.poll(async () => !!(await cell(10, 15)).window).toBe(false);
+  expect((await cell(10, 15)).kind).toBe('floor');
+  expect(changedCells(before, await level())).toEqual([15 * 48 + 10]);
 
   // The lift: plain floor is left.
   before = await level();
-  await selectAt({ x: 14.5, y: 14.5, z: 7, yaw: 270, pitch: -45 }, [14.5, 12.5, 0], '0:14,12');
+  await selectAt({ x: 14.5, y: 14.2, z: 6.5, yaw: 270, pitch: -45 }, [14.5, 12.5, 0], '0:14,12');
   await page.keyboard.press('Delete');
   await expect.poll(async () => !!(await cell(14, 12)).lift).toBe(false);
   expect((await cell(14, 12)).kind).toBe('floor');
@@ -193,14 +202,14 @@ test('every part of a map in 3D: a window, a lift, stairs, a ceiling, a floor an
 
   // The stairs: one click selects the whole staircase; Delete flattens all of it, nothing else.
   before = await level();
-  await selectAt({ x: 7.5, y: 12.5, z: 9, yaw: 270, pitch: -40 }, [7.5, 8.5, 2], '0:7,8');
+  await selectAt({ x: 7.5, y: 12.5, z: 6.5, yaw: 270, pitch: -35 }, [7.5, 8.5, 2], '0:7,8');
   await page.keyboard.press('Delete');
   await expect.poll(async () => (await cell(7, 8)).floorHeight).toBe(0);
   for (const x of [6, 7, 8, 9]) for (const y of [8, 9]) expect((await cell(x, y)).floorHeight).toBe(0);
 
   // A ceiling (from below): the room opens to the sky there; its floor stays.
   before = await level();
-  await selectAt({ x: 12.5, y: 10.5, z: 4, yaw: 270, pitch: 70 }, [12.5, 9.5, 8], '0:12,9');
+  await selectAt({ x: 12.5, y: 11.5, z: 4, yaw: 270, pitch: 25 }, [12.5, 9.5, 8], '0:12,9');
   await page.keyboard.press('Delete');
   await expect.poll(async () => (await cell(12, 9)).ceiling).toBe('sky');
   expect((await cell(12, 9)).kind).toBe('floor');
@@ -208,12 +217,13 @@ test('every part of a map in 3D: a window, a lift, stairs, a ceiling, a floor an
 
   // A floor: it becomes empty space (the edge of the level), as on the map; nothing is built round it.
   before = await level();
-  await selectAt({ x: 15.5, y: 9.5, z: 7, yaw: 270, pitch: -50 }, [15.5, 7.5, 0], '0:15,7');
+  await selectAt({ x: 15.5, y: 9.5, z: 6.5, yaw: 270, pitch: -50 }, [15.5, 7.5, 0], '0:15,7');
   await page.keyboard.press('Delete');
   await expect.poll(async () => (await cell(15, 7)).kind).toBe('empty');
   expect(changedCells(before, await level())).toEqual([7 * 48 + 15]);
   // Pointing there now: the edge of the level, which a click cannot select.
-  const p = (await page.evaluate(() => window.sfm.view.screenPoint(15.5, 7.5, 3)))!;
+  await page.evaluate(() => window.sfm.view.setCamera({ x: 15.5, y: 11.5, z: 5, yaw: 270, pitch: -10 }));
+  const p = (await page.evaluate(() => window.sfm.view.screenPoint(15.5, 7.99, 3)))!;
   await page.mouse.move(p.x + 2, p.y);
   await page.mouse.move(p.x, p.y);
   await expect.poll(async () => (await hover(page)).edge).toBe(true);

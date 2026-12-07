@@ -3332,7 +3332,7 @@ sfm.play.gpu()
 
 What the game's own screens show while playing from the title screen.
 
-Returns: 'title' | 'sequence' | 'card' | 'play' | 'episode-done' | 'the-end' | null
+Returns: 'title' | 'campaigns' (Campaign Select) | 'multiplayer' | 'sequence' | 'card' | 'play' | 'episode-done' | 'the-end' | null
 
 ```js
 sfm.shell.screen()
@@ -3366,6 +3366,245 @@ Returns: string[]
 
 ```js
 sfm.shell.journal()
+```
+
+### Map generator
+
+#### `generator.themes()`
+
+The themes the generator can use (the ones of the installed asset packs).
+
+Returns: { id, name, description, settings }[]
+
+```js
+sfm.generator.themes().map((t) => t.id)
+```
+
+#### `generator.settings()`
+
+The kinds of place a map can be (indoor complex, town, caves…).
+
+Returns: { id, name, hint }[]
+
+```js
+sfm.generator.settings()
+```
+
+#### `generator.options()`
+
+Every option, its default and a plain explanation, with the modes, sizes, complexity steps, layouts, personalities, encounters and room kinds.
+
+Returns: { defaults, explain, modes, sizes, complexity, layouts, personalities, encounters, rooms, locks, score }
+
+```js
+sfm.generator.options().explain.personality
+```
+
+#### `generator.preview(opts?)`
+
+The map some options make, checked and scored, without adding it.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `opts` | `{ … }` | `{}` | The options (all optional). |
+| `opts.theme` | `string` | `'horror'` | A theme id from sfm.generator.themes(), or 'random'. |
+| `opts.mode` | `'campaign' \| 'coop' \| 'horde' \| 'deathmatch' \| 'team'` | `'campaign'` | What the map is for: start to exit, a team campaign, waves, everyone for themselves, red against blue. |
+| `opts.setting` | `'random' \| 'indoor' \| 'town' \| 'wilderness' \| 'caves' \| 'fortress' \| 'ruins' \| 'arena' \| 'mixed'` | `'random'` | The kind of place. |
+| `opts.size` | `'small' \| 'medium' \| 'large' \| 'huge'` | `'medium'` | How big, and how long it plays (about 4, 10, 20 and 25+ minutes). |
+| `opts.complexity` | `integer` | `3` | 1 (simple: one level, clear paths) to 5 (epic: keys, loops, heights, secrets). |
+| `opts.difficulty` | `'easy' \| 'medium' \| 'hard' \| 'insane'` | `'medium'` | How many and how tough the enemies are (supplies follow). |
+| `opts.weapons` | `'theme' \| 'game' \| 'any'` | `'theme'` | Weapons that fit the theme, only your game's, or any. |
+| `opts.mixIn` | `string \| null` | `null` | A second theme for one part of the map, or null. |
+| `opts.boss` | `boolean` | `false` | Campaign and co-op: a boss fight before the exit. |
+| `opts.monsters` | `boolean` | `false` | Deathmatch and team: monsters as well. |
+| `opts.hybrid` | `boolean` | `false` | Horde and deathmatch: one map for both modes. |
+| `opts.weather` | `string` | `'auto'` | A weather kind ('storm', 'snow', 'mist'…) or 'auto'. |
+| `opts.mood` | `'auto' \| 'day' \| 'dusk' \| 'night' \| 'dark'` | `'auto'` | The light. |
+| `opts.maze` | `boolean` | `false` | Campaign: more corridors and turns. |
+| `opts.code` | `string` | `a fixed code` | The map code ("K7QM-29XA"): the same code and options make the same map. |
+| `opts.music` | `boolean` | `true` | Add music that fits the map (a built-in tune if one fits, else one made from the code). |
+| `opts.musicMood` | `string` | `'auto'` | A mood from sfm.musicStyles(), or 'auto' (fitted to the map). |
+| `opts.chaos` | `integer` | `20` | randomMap only: 0 (sensible) to 100 (wild). |
+| `opts.layout` | `'auto' \| 'branching' \| 'hub' \| 'ring' \| 'horseshoe' \| 'grid' \| 'lanes' \| 'line'` | `'auto'` | How the areas hang together (lanes: three routes, for team games). |
+| `opts.personality` | `string` | `'auto'` | 'tactical', 'expansive', 'explorer', 'labyrinth', 'arena', 'hybrid', two joined with '+', or 'auto'. |
+| `opts.sketch` | `string[] \| null` | `null` | Designer-guided: rows of letters, one per area slot (R room, Y yard, C cave, S start, E exit, B boss, '.' none). |
+
+Returns: { ok, summary, score: { total, parts }, notes, failures, warnings, resolved, music, options, ms }. notes: plain words on the weak parts. resolved: what random and auto became.
+
+Cheap: nothing is added or saved. Every map has passed the checks (reachable exit and keys, the mode’s markers, supplies, frame budget) unless ok is false.
+
+```js
+sfm.generator.preview({ theme: 'scifi', mode: 'deathmatch', size: 'small', code: 'K7QM-29XA' }).summary.line
+```
+
+#### `generator.candidates(opts?, count?)`
+
+Several maps for the same options (codes one after another), best hand-made feel score first, none added.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `opts` | `{ … }` | `{}` | The options (all optional). |
+| `opts.theme` | `string` | `'horror'` | A theme id from sfm.generator.themes(), or 'random'. |
+| `opts.mode` | `'campaign' \| 'coop' \| 'horde' \| 'deathmatch' \| 'team'` | `'campaign'` | What the map is for: start to exit, a team campaign, waves, everyone for themselves, red against blue. |
+| `opts.setting` | `'random' \| 'indoor' \| 'town' \| 'wilderness' \| 'caves' \| 'fortress' \| 'ruins' \| 'arena' \| 'mixed'` | `'random'` | The kind of place. |
+| `opts.size` | `'small' \| 'medium' \| 'large' \| 'huge'` | `'medium'` | How big, and how long it plays (about 4, 10, 20 and 25+ minutes). |
+| `opts.complexity` | `integer` | `3` | 1 (simple: one level, clear paths) to 5 (epic: keys, loops, heights, secrets). |
+| `opts.difficulty` | `'easy' \| 'medium' \| 'hard' \| 'insane'` | `'medium'` | How many and how tough the enemies are (supplies follow). |
+| `opts.weapons` | `'theme' \| 'game' \| 'any'` | `'theme'` | Weapons that fit the theme, only your game's, or any. |
+| `opts.mixIn` | `string \| null` | `null` | A second theme for one part of the map, or null. |
+| `opts.boss` | `boolean` | `false` | Campaign and co-op: a boss fight before the exit. |
+| `opts.monsters` | `boolean` | `false` | Deathmatch and team: monsters as well. |
+| `opts.hybrid` | `boolean` | `false` | Horde and deathmatch: one map for both modes. |
+| `opts.weather` | `string` | `'auto'` | A weather kind ('storm', 'snow', 'mist'…) or 'auto'. |
+| `opts.mood` | `'auto' \| 'day' \| 'dusk' \| 'night' \| 'dark'` | `'auto'` | The light. |
+| `opts.maze` | `boolean` | `false` | Campaign: more corridors and turns. |
+| `opts.code` | `string` | `a fixed code` | The map code ("K7QM-29XA"): the same code and options make the same map. |
+| `opts.music` | `boolean` | `true` | Add music that fits the map (a built-in tune if one fits, else one made from the code). |
+| `opts.musicMood` | `string` | `'auto'` | A mood from sfm.musicStyles(), or 'auto' (fitted to the map). |
+| `opts.chaos` | `integer` | `20` | randomMap only: 0 (sensible) to 100 (wild). |
+| `opts.layout` | `'auto' \| 'branching' \| 'hub' \| 'ring' \| 'horseshoe' \| 'grid' \| 'lanes' \| 'line'` | `'auto'` | How the areas hang together (lanes: three routes, for team games). |
+| `opts.personality` | `string` | `'auto'` | 'tactical', 'expansive', 'explorer', 'labyrinth', 'arena', 'hybrid', two joined with '+', or 'auto'. |
+| `opts.sketch` | `string[] \| null` | `null` | Designer-guided: rows of letters, one per area slot (R room, Y yard, C cave, S start, E exit, B boss, '.' none). |
+| `count` | `integer` | `4` | How many, 1 to 12. |
+
+Returns: { code, ok, score, line, notes }[]
+
+```js
+const best = sfm.generator.candidates({ theme: 'fantasy', size: 'medium' }, 6)[0]; sfm.generateMap({ theme: 'fantasy', size: 'medium', code: best.code })
+```
+
+#### `generator.plan(opts?)`
+
+The plan behind a map before its rooms are built: areas (job, archetype, zone, height), links (open, locked, shortcut), zones and keys.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `opts` | `{ … }` | `{}` | The options (all optional). |
+| `opts.theme` | `string` | `'horror'` | A theme id from sfm.generator.themes(), or 'random'. |
+| `opts.mode` | `'campaign' \| 'coop' \| 'horde' \| 'deathmatch' \| 'team'` | `'campaign'` | What the map is for: start to exit, a team campaign, waves, everyone for themselves, red against blue. |
+| `opts.setting` | `'random' \| 'indoor' \| 'town' \| 'wilderness' \| 'caves' \| 'fortress' \| 'ruins' \| 'arena' \| 'mixed'` | `'random'` | The kind of place. |
+| `opts.size` | `'small' \| 'medium' \| 'large' \| 'huge'` | `'medium'` | How big, and how long it plays (about 4, 10, 20 and 25+ minutes). |
+| `opts.complexity` | `integer` | `3` | 1 (simple: one level, clear paths) to 5 (epic: keys, loops, heights, secrets). |
+| `opts.difficulty` | `'easy' \| 'medium' \| 'hard' \| 'insane'` | `'medium'` | How many and how tough the enemies are (supplies follow). |
+| `opts.weapons` | `'theme' \| 'game' \| 'any'` | `'theme'` | Weapons that fit the theme, only your game's, or any. |
+| `opts.mixIn` | `string \| null` | `null` | A second theme for one part of the map, or null. |
+| `opts.boss` | `boolean` | `false` | Campaign and co-op: a boss fight before the exit. |
+| `opts.monsters` | `boolean` | `false` | Deathmatch and team: monsters as well. |
+| `opts.hybrid` | `boolean` | `false` | Horde and deathmatch: one map for both modes. |
+| `opts.weather` | `string` | `'auto'` | A weather kind ('storm', 'snow', 'mist'…) or 'auto'. |
+| `opts.mood` | `'auto' \| 'day' \| 'dusk' \| 'night' \| 'dark'` | `'auto'` | The light. |
+| `opts.maze` | `boolean` | `false` | Campaign: more corridors and turns. |
+| `opts.code` | `string` | `a fixed code` | The map code ("K7QM-29XA"): the same code and options make the same map. |
+| `opts.music` | `boolean` | `true` | Add music that fits the map (a built-in tune if one fits, else one made from the code). |
+| `opts.musicMood` | `string` | `'auto'` | A mood from sfm.musicStyles(), or 'auto' (fitted to the map). |
+| `opts.chaos` | `integer` | `20` | randomMap only: 0 (sensible) to 100 (wild). |
+| `opts.layout` | `'auto' \| 'branching' \| 'hub' \| 'ring' \| 'horseshoe' \| 'grid' \| 'lanes' \| 'line'` | `'auto'` | How the areas hang together (lanes: three routes, for team games). |
+| `opts.personality` | `string` | `'auto'` | 'tactical', 'expansive', 'explorer', 'labyrinth', 'arena', 'hybrid', two joined with '+', or 'auto'. |
+| `opts.sketch` | `string[] \| null` | `null` | Designer-guided: rows of letters, one per area slot (R room, Y yard, C cave, S start, E exit, B boss, '.' none). |
+
+Returns: { nodes: { id, kind, role, archetype, zone, depth, floorHeight, rect }[], links: { from, to, type, key, width, length, rise, traversal }[], zones, start, exit, problems }
+
+problems is empty for a plan that passed: every area reachable in key order, no key behind its own door, no dead ends in versus maps.
+
+```js
+sfm.generator.plan({ mode: 'team', layout: 'lanes' }).links.length
+```
+
+#### `generateMap(opts?)`
+
+Generate a whole map and add it to the project (one undo step), then open it.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `opts` | `{ … }` | `{}` | The options (all optional). |
+| `opts.theme` | `string` | `'horror'` | A theme id from sfm.generator.themes(), or 'random'. |
+| `opts.mode` | `'campaign' \| 'coop' \| 'horde' \| 'deathmatch' \| 'team'` | `'campaign'` | What the map is for: start to exit, a team campaign, waves, everyone for themselves, red against blue. |
+| `opts.setting` | `'random' \| 'indoor' \| 'town' \| 'wilderness' \| 'caves' \| 'fortress' \| 'ruins' \| 'arena' \| 'mixed'` | `'random'` | The kind of place. |
+| `opts.size` | `'small' \| 'medium' \| 'large' \| 'huge'` | `'medium'` | How big, and how long it plays (about 4, 10, 20 and 25+ minutes). |
+| `opts.complexity` | `integer` | `3` | 1 (simple: one level, clear paths) to 5 (epic: keys, loops, heights, secrets). |
+| `opts.difficulty` | `'easy' \| 'medium' \| 'hard' \| 'insane'` | `'medium'` | How many and how tough the enemies are (supplies follow). |
+| `opts.weapons` | `'theme' \| 'game' \| 'any'` | `'theme'` | Weapons that fit the theme, only your game's, or any. |
+| `opts.mixIn` | `string \| null` | `null` | A second theme for one part of the map, or null. |
+| `opts.boss` | `boolean` | `false` | Campaign and co-op: a boss fight before the exit. |
+| `opts.monsters` | `boolean` | `false` | Deathmatch and team: monsters as well. |
+| `opts.hybrid` | `boolean` | `false` | Horde and deathmatch: one map for both modes. |
+| `opts.weather` | `string` | `'auto'` | A weather kind ('storm', 'snow', 'mist'…) or 'auto'. |
+| `opts.mood` | `'auto' \| 'day' \| 'dusk' \| 'night' \| 'dark'` | `'auto'` | The light. |
+| `opts.maze` | `boolean` | `false` | Campaign: more corridors and turns. |
+| `opts.code` | `string` | `a fixed code` | The map code ("K7QM-29XA"): the same code and options make the same map. |
+| `opts.music` | `boolean` | `true` | Add music that fits the map (a built-in tune if one fits, else one made from the code). |
+| `opts.musicMood` | `string` | `'auto'` | A mood from sfm.musicStyles(), or 'auto' (fitted to the map). |
+| `opts.chaos` | `integer` | `20` | randomMap only: 0 (sensible) to 100 (wild). |
+| `opts.layout` | `'auto' \| 'branching' \| 'hub' \| 'ring' \| 'horseshoe' \| 'grid' \| 'lanes' \| 'line'` | `'auto'` | How the areas hang together (lanes: three routes, for team games). |
+| `opts.personality` | `string` | `'auto'` | 'tactical', 'expansive', 'explorer', 'labyrinth', 'arena', 'hybrid', two joined with '+', or 'auto'. |
+| `opts.sketch` | `string[] \| null` | `null` | Designer-guided: rows of letters, one per area slot (R room, Y yard, C cave, S start, E exit, B boss, '.' none). |
+
+Returns: { mapId, ok, summary, score: { total, parts }, notes, failures, warnings, resolved, music, options, ms } (null when it cannot: sfm.lastError() says why). notes: plain words on the weak parts. resolved: what random and auto became.
+
+Its notes become story documents and its music a made tune in the project. Change anything after: it is an ordinary map.
+
+```js
+sfm.generateMap({ theme: 'horror', mode: 'campaign', size: 'small', complexity: 3, code: 'K7QM-29XA' })
+```
+
+#### `generateRun(opts?)`
+
+Generate a run of maps as a new episode, in order, harder as it goes.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `opts` | `{ … }` | `{}` | The options for every map, and the run’s own. |
+| `opts.theme` | `string` | `'horror'` | A theme id from sfm.generator.themes(), or 'random'. |
+| `opts.mode` | `'campaign' \| 'coop' \| 'horde' \| 'deathmatch' \| 'team'` | `'campaign'` | What the map is for: start to exit, a team campaign, waves, everyone for themselves, red against blue. |
+| `opts.setting` | `'random' \| 'indoor' \| 'town' \| 'wilderness' \| 'caves' \| 'fortress' \| 'ruins' \| 'arena' \| 'mixed'` | `'random'` | The kind of place. |
+| `opts.size` | `'small' \| 'medium' \| 'large' \| 'huge'` | `'medium'` | How big, and how long it plays (about 4, 10, 20 and 25+ minutes). |
+| `opts.complexity` | `integer` | `3` | 1 (simple: one level, clear paths) to 5 (epic: keys, loops, heights, secrets). |
+| `opts.difficulty` | `'easy' \| 'medium' \| 'hard' \| 'insane'` | `'medium'` | How many and how tough the enemies are (supplies follow). |
+| `opts.weapons` | `'theme' \| 'game' \| 'any'` | `'theme'` | Weapons that fit the theme, only your game's, or any. |
+| `opts.mixIn` | `string \| null` | `null` | A second theme for one part of the map, or null. |
+| `opts.boss` | `boolean` | `false` | Campaign and co-op: a boss fight before the exit. |
+| `opts.monsters` | `boolean` | `false` | Deathmatch and team: monsters as well. |
+| `opts.hybrid` | `boolean` | `false` | Horde and deathmatch: one map for both modes. |
+| `opts.weather` | `string` | `'auto'` | A weather kind ('storm', 'snow', 'mist'…) or 'auto'. |
+| `opts.mood` | `'auto' \| 'day' \| 'dusk' \| 'night' \| 'dark'` | `'auto'` | The light. |
+| `opts.maze` | `boolean` | `false` | Campaign: more corridors and turns. |
+| `opts.code` | `string` | `a fixed code` | The map code ("K7QM-29XA"): the same code and options make the same map. |
+| `opts.music` | `boolean` | `true` | Add music that fits the map (a built-in tune if one fits, else one made from the code). |
+| `opts.musicMood` | `string` | `'auto'` | A mood from sfm.musicStyles(), or 'auto' (fitted to the map). |
+| `opts.chaos` | `integer` | `20` | randomMap only: 0 (sensible) to 100 (wild). |
+| `opts.layout` | `'auto' \| 'branching' \| 'hub' \| 'ring' \| 'horseshoe' \| 'grid' \| 'lanes' \| 'line'` | `'auto'` | How the areas hang together (lanes: three routes, for team games). |
+| `opts.personality` | `string` | `'auto'` | 'tactical', 'expansive', 'explorer', 'labyrinth', 'arena', 'hybrid', two joined with '+', or 'auto'. |
+| `opts.sketch` | `string[] \| null` | `null` | Designer-guided: rows of letters, one per area slot (R room, Y yard, C cave, S start, E exit, B boss, '.' none). |
+| `opts.count` | `integer` | `4` | How many maps, 2 to 20. |
+| `opts.varyThemes` | `boolean` | `false` | A different theme on each map. |
+| `opts.sameMusic` | `boolean` | `true` | One music style across the run. |
+| `opts.name` | `string` | `'Generated run <code>'` | The episode name. |
+
+Returns: { episodeId, mapIds, summaries } (null when it cannot: sfm.lastError() says why)
+
+Difficulty and complexity climb over the run; no tune plays on two maps in a row.
+
+```js
+sfm.generateRun({ theme: 'military', count: 5, varyThemes: true })
+```
+
+#### `randomMap(opts?)`
+
+A random map, always right for its mode, with any options locked to values you give.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `opts` | `{ … }` | `{}` | What to keep. |
+| `opts.mode` | `'campaign' \| 'coop' \| 'horde' \| 'deathmatch' \| 'team'` | optional | Lock the mode. |
+| `opts.locks` | `{ … }` | optional | Options to keep as given, e.g. { theme: 'zombie', size: 'small' }. |
+| `opts.chaos` | `integer` | `30` | 0 (random but sensible) to 100 (wild mixes, still playable). |
+| `opts.code` | `string` | optional | A code, for the same random map again. |
+| `opts.music` | `boolean` | optional | Music on or off. |
+
+Returns: { mapId, ok, summary, score: { total, parts }, notes, failures, warnings, resolved, music, options, ms } (null when it cannot: sfm.lastError() says why). notes: plain words on the weak parts. resolved: what random and auto became.
+
+```js
+sfm.randomMap({ mode: 'horde', locks: { theme: 'zombie' }, chaos: 60 })
 ```
 
 <!-- reference:end -->

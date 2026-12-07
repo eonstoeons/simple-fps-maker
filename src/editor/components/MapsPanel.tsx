@@ -4,11 +4,12 @@
  * in several groups; each row is the same map. Each group has its own New map, which makes a map of that kind with its
  * starter markers.
  */
-import { ChevronDown, ChevronRight, Ellipsis, Flag, Gamepad2, Plus, Users } from 'lucide-react';
+import { ChevronDown, ChevronRight, Ellipsis, Flag, Gamepad2, Plus, Sparkles, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { mapsInOrder, newEpisode, type Episode } from '../../project/campaign';
 import { MAP_TYPE_COLORS, MAP_TYPE_NAMES, MAP_TYPES, mapTypesOf, multiplayerOn, typeBadges, type MapType, type NewMapKind } from '../../project/mapTypes';
 import type { Level, Project } from '../../project/types';
+import type { GenMode } from '../../project/generator/rules';
 import { addMapToEpisode, moveMapInEpisode, removeMapFromEpisode } from '../episodeMaps';
 import { levelProblems } from '../problems';
 import { store, useEditor } from '../store';
@@ -160,6 +161,20 @@ function NewMapButton({ kind, testId, label = 'New map', episode }: { kind: NewM
   );
 }
 
+/** Generate a map (the built-in generator: GenerateDialog), pre-set to a section's mode. */
+function GenerateButton({ mode, testId, label = 'Generate', episode }: { mode?: GenMode; testId: string; label?: string; episode?: string }) {
+  return (
+    <button
+      className="btn btn-small map-group-new"
+      data-testid={testId}
+      data-tip="Make a whole map from a theme, a mode and a few choices."
+      onClick={() => store.openDialog({ kind: 'generate', ...(mode ? { mode } : {}), ...(episode ? { episode } : {}) })}
+    >
+      <Sparkles size={13} /> {label}
+    </button>
+  );
+}
+
 export function MapsPanel() {
   const project = useEditor((s) => s.project);
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
@@ -208,6 +223,9 @@ export function MapsPanel() {
 
   return (
     <div className="maps-panel">
+      <div className="btn-row map-generate-top">
+        <GenerateButton testId="generate-map" label="Generate map" />
+      </div>
       <Fold id="campaign" title="Campaign" count={campaignCount}>
         {project.campaigns.map((c) => (
           <Fold key={c.id} id={`cmp:${c.id}`} sub title={<b>{c.name}</b>} count={c.episodes.length}>
@@ -226,6 +244,7 @@ export function MapsPanel() {
         {list(ordered)}
         <div className="btn-row map-group-new">
           <NewMapButton kind="campaign" testId="add-map" />
+          <GenerateButton mode="campaign" testId="generate-map-campaign" />
           {project.campaigns.length === 0 && (
             <button className="btn btn-small" data-testid="episode-new-in-none" onClick={() => newEpisodeIn(project, null)}>
               <Plus size={13} /> New episode
@@ -236,12 +255,18 @@ export function MapsPanel() {
       <Fold id="horde" title={<>Horde {!mp && <Users size={11} />}</>} count={horde.length}>
         {offNote}
         {list(horde)}
-        <NewMapButton kind="horde" testId="add-map-horde" />
+        <div className="btn-row map-group-new">
+          <NewMapButton kind="horde" testId="add-map-horde" />
+          <GenerateButton mode="horde" testId="generate-map-horde" />
+        </div>
       </Fold>
       <Fold id="arena" title={<>Arena {!mp && <Gamepad2 size={11} />}</>} count={arena.length}>
         {offNote}
         {list(arena)}
-        <NewMapButton kind="arena" testId="add-map-arena" />
+        <div className="btn-row map-group-new">
+          <NewMapButton kind="arena" testId="add-map-arena" />
+          <GenerateButton mode="deathmatch" testId="generate-map-arena" />
+        </div>
       </Fold>
       <Fold id="unsorted" title="Unsorted" count={unsorted.length}>
         {unsorted.length === 0 && <p className="panel-note">Maps with no type show here.</p>}

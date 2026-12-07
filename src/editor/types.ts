@@ -1,6 +1,7 @@
 import type { Project, Rect, ThingType } from '../project/types';
 import type { FillLayer } from '../project/ops';
 import type { NewMapKind } from '../project/mapTypes';
+import type { GenMode } from '../project/generator/rules';
 
 export type ToolId =
   'select' | 'hand' | 'wall' | 'floor' | 'ceiling' | 'erase' | 'room' | 'corridor' | 'fill' | 'door' | 'window' | 'stairs' | 'start' | 'exit' | 'thing' | 'pick';
@@ -173,6 +174,8 @@ export type DialogState =
     }
   | { kind: 'new-project' }
   | { kind: 'new-map'; mapKind?: NewMapKind; episode?: string }
+  /** Generate a map (src/project/generator): `mode` pre-set from a Maps panel section; `episode`: keep it into that episode. */
+  | { kind: 'generate'; mode?: GenMode; episode?: string }
   | { kind: 'settings'; tab?: 'editor' | 'keys' }
   /** Find a command (Ctrl+K). */
   | { kind: 'commands' }

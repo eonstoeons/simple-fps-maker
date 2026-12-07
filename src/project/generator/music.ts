@@ -113,12 +113,14 @@ export function pickMusic(i: MusicInput): MusicPick {
   const fits = best && genres.includes(best.t.recipe.genre) && best.t.recipe.mood === mood;
   if (best && fits) return { source: 'library', track: best.t.id, name: best.t.name, mood, genre: best.t.recipe.genre, recipe: best.t.recipe };
   // Else a new tune, seeded by the map code: a loop in the theme's first genre and the chosen mood.
-  const genre = genres[0] ?? 'retro';
-  const name = `${i.theme.name} ${i.code.slice(0, 4)}`;
+  // "Change music" past the library: the next made tune is a new one (a different seed and name).
+  const made = i.avoid.filter((x) => !MUSIC_LIBRARY.some((t) => t.id === x)).length;
+  const genre = made ? (genres[made % genres.length] ?? 'retro') : (genres[0] ?? 'retro');
+  const name = `${i.theme.name} ${i.code.slice(0, 4)}${made ? ` ${made + 1}` : ''}`;
   const recipe: MusicRecipe = {
     v: 1,
     name,
-    seed: hashString(`tune|${i.code}|${i.theme.id}`) % 1000000,
+    seed: hashString(`tune|${i.code}|${i.theme.id}${made ? `|${made}` : ''}`) % 1000000,
     mood,
     genre,
     intensity: Math.round(Math.max(0.1, Math.min(0.95, intensity + rng.range(-0.1, 0.1))) * 100) / 100,

@@ -51,7 +51,11 @@ async function setup(page: Page, mode: Mode) {
     // Floor 2 over room A, split in two by a wall at x 8.
     sfm.addFloor('top');
     sfm.createRoom(4, 4, 8, 8, { wall: 'wall_steel_painted' });
-    sfm.paint([5, 6, 7, 8, 9, 10].map((y) => ({ x: 8, y })), 'wall', 'wall_steel_painted');
+    sfm.paint(
+      [5, 6, 7, 8, 9, 10].map((y) => ({ x: 8, y })),
+      'wall',
+      'wall_steel_painted',
+    );
     const e = sfm.floors()[1].elevation;
     sfm.switchFloor(0);
     return e;
@@ -81,10 +85,13 @@ const hover = (page: Page) =>
 const level = (page: Page) => page.evaluate(() => JSON.stringify(window.sfm.getLevel()!.floors.map((f) => ({ cells: f.cells, things: f.things }))));
 const thingIds = (page: Page) => page.evaluate(() => window.sfm.getLevel()!.floors.flatMap((f) => f.things.map((t) => t.type)));
 const cellOn = (page: Page, f: number, x: number, y: number) =>
-  page.evaluate(([f, x, y]) => {
-    const fl = window.sfm.getLevel()!.floors[f];
-    return fl.cells[y * fl.width + x];
-  }, [f, x, y] as const);
+  page.evaluate(
+    ([f, x, y]) => {
+      const fl = window.sfm.getLevel()!.floors[f];
+      return fl.cells[y * fl.width + x];
+    },
+    [f, x, y] as const,
+  );
 
 /**
  * Nothing that looks solid and cannot be selected: what the pointer is on at that pixel is a real wall

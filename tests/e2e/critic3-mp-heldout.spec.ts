@@ -22,6 +22,7 @@
  */
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { collectErrors, markMapsFor, titleButton, type MpMode } from './helpers';
+import { NET_PROTOCOL } from '../../src/net/protocol';
 
 test.use({ launchOptions: { args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] } });
 
@@ -1417,7 +1418,8 @@ test('critic3 held-out 6: horde on a 150 ms line (jitter, 5% loss): an honest gu
  * In the guest page: a second connection to the host made by hand (another player, as a changed copy of the game
  * would join): answers the invite, says hello, says it has the game, and then sends what the test tells it.
  */
-const rawJoin = async (invite: string): Promise<string> => {
+// TDY: the flooding player speaks the game's current protocol (NET_PROTOCOL): a copy on an older one is refused on purpose.
+const rawJoin = async ([invite, proto]: [string, number]): Promise<string> => {
   type B = { pc: RTCPeerConnection; rel: RTCDataChannel; slot: number; started: boolean; got: number };
   const w = window as unknown as GW & { __b: B };
   const unb64 = (t: string) => {
@@ -1479,7 +1481,7 @@ const rawJoin = async (invite: string): Promise<string> => {
   }
   const reply = `SFM1-R-${b64(new TextEncoder().encode(JSON.stringify({ u: line('ice-ufrag'), p: line('ice-pwd'), f: b64(fpBytes), s: setup, c: cands.slice(0, 8) })))}`;
   w.__b = { pc, rel, slot: -1, started: false, got: 0 };
-  rel.onopen = () => rel.send(JSON.stringify({ t: 'hello', name: 'Flooder', proto: 3, hash: 'not-the-same' }));
+  rel.onopen = () => rel.send(JSON.stringify({ t: 'hello', name: 'Flooder', proto, hash: 'not-the-same' }));
   rel.onmessage = (e) => {
     if (typeof e.data !== 'string') return;
     const msg = JSON.parse(e.data);
@@ -1525,7 +1527,7 @@ test('critic3 held-out 7: (critic 2 held-out 2 with the second player on protoco
   await page.getByTestId('mp-invite').click();
   await expect.poll(() => page.getByTestId('mp-invite-code').inputValue(), { timeout: 15_000 }).toMatch(/^SFM1-I-/);
   const invite2 = await page.getByTestId('mp-invite-code').inputValue();
-  const reply2 = await guest.evaluate(rawJoin, invite2);
+  const reply2 = await guest.evaluate(rawJoin, [invite2, NET_PROTOCOL] as [string, number]);
   await page.getByTestId('mp-reply-input').fill(reply2);
   await page.getByTestId('mp-connect').click();
   await expect.poll(() => guest.evaluate(() => (window as unknown as { __b: { slot: number } }).__b.slot), { timeout: 30_000 }).toBeGreaterThan(0);

@@ -24,6 +24,7 @@ import { CampaignDialog, EpisodeDialog } from './CampaignDialogs';
 import { ExportDialog } from './ExportDialog';
 import { ImportPartsDialog, ImportSourceDialog } from './ImportPartsDialog';
 import { MusicDialog } from './MusicDialog';
+import { GenerateDialog } from './GenerateDialog';
 import { CommandPalette } from './CommandPalette';
 import { ReplaceTextureDialog, RestyleRoomsDialog } from './SurfaceTools';
 import { About } from './About';
@@ -158,6 +159,8 @@ function OneDialog({ d }: { d: DialogState }) {
       return <NewProjectDialog />;
     case 'new-map':
       return <NewMapDialog mapKind={d.mapKind} episode={d.episode} />;
+    case 'generate':
+      return <GenerateDialog mode={d.mode} episode={d.episode} />;
     case 'settings':
       return <SettingsDialog tab={d.tab} />;
     case 'commands':

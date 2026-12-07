@@ -9,10 +9,12 @@
 import { editFloor, findPlayerStart } from '../../project/maps';
 import { normAngle, removeThings, updateThing, wallSides } from '../../project/ops';
 import { SPAN_ROOF, spanAt, type Space } from '../../project/space';
+import { UNIT } from '../../runtime/mesh';
 import { isEnemy, isWallThing, thingInfo } from '../../project/things';
-import type { CellPos, Level, Thing, ThingType } from '../../project/types';
+import type { CellPos, Floor, Level, Thing, ThingType } from '../../project/types';
 import { commands, placeRefusal } from '../commands';
-import { brushProps, inMap, placeExactly, ToolInput, towardFrom, type ToolPoint } from '../map/toolInput';
+import type { Ghost as MapGhost } from '../map/render';
+import { brushProps, inMap, placeExactly, ToolInput, towardFrom, type ToolKeys, type ToolPoint } from '../map/toolInput';
 import { store } from '../store';
 import { toolInfo } from '../tools';
 import type { ToolId } from '../types';
@@ -20,8 +22,12 @@ import type { ViewCamera } from './camera';
 import { pickFace, pickPillar, snapSpot, turnStep, wheelTurn, type FaceHit, type Pillar, type Ray } from './pick';
 import { view3d, type Held } from './state';
 
-/** The map tools that work in Build mode so far (the others say so; more come). */
-export const TOOLS_3D: ReadonlySet<ToolId> = new Set<ToolId>(['thing', 'exit', 'start', 'pick']);
+/** Tools used with a click in Build mode (a press that moves looks round instead). The others draw with a drag, as on the map; Grab only looks. */
+export const CLICK_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['thing', 'exit', 'start', 'pick', 'door', 'window', 'fill']);
+export const drawsWithDrag = (tool: ToolId): boolean => tool !== 'hand' && !CLICK_TOOLS.has(tool);
+/** Tools that take an object pointed at: pick it up (Select: select it, and a drag moves it, as on the map). */
+const OBJECT_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['thing', 'exit', 'start', 'select']);
+const PAINT_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['wall', 'floor', 'ceiling', 'erase']);
 
 /** What the pointer is on, and what a click would do there. */
 export interface Target {
@@ -81,8 +87,7 @@ export function handText(): string {
   const tool = store.getState().tool;
   if (tool === 'thing') return `Placing: ${hand!.name}`;
   if (tool === 'hand') return 'Grab: drag to look round';
-  if (!TOOLS_3D.has(tool)) return `${toolInfo(tool).name}: on the map for now`;
-  return toolInfo(tool).name;
+  return drawsWithDrag(tool) ? `${toolInfo(tool).name}: click or drag` : toolInfo(tool).name;
 }
 
 /** Where a thing is: its floor's index, and the thing. */
@@ -121,7 +126,7 @@ export function aim(level: Level, space: Space, ray: Ray, pillars: readonly { id
     why: 'Point at the map.',
     act: false,
   };
-  if (!b.held && tool !== 'hand') {
+  if (!b.held && OBJECT_TOOLS.has(tool)) {
     const p = pickPillar(
       ray,
       pillars.map((q) => q.pillar),
@@ -129,7 +134,8 @@ export function aim(level: Level, space: Space, ray: Ray, pillars: readonly { id
     if (p && (!hit || p.t <= hit.t + 0.05)) {
       const q = pillars[p.index];
       const at = { x: q.pillar.x, y: q.pillar.y };
-      return { ...none, kind: 'object', ...at, hx: at.x, hy: at.y, z: q.pillar.y0 * 8, floor: q.floor, id: q.id, ok: true, why: null };
+      const cell = { x: Math.floor(at.x), y: Math.floor(at.y) };
+      return { ...none, kind: 'object', ...at, hx: at.x, hy: at.y, z: q.pillar.y0 * 8, floor: q.floor, cell, id: q.id, ok: true, why: null, act: true };
     }
   }
   if (!hit) return none;
@@ -151,18 +157,18 @@ export function aim(level: Level, space: Space, ray: Ray, pillars: readonly { id
     act: false,
   };
   if (tool === 'hand' && !b.held) return { ...base, why: 'The Grab tool only looks round here: pick another tool to build.' };
-  if (!b.held && !TOOLS_3D.has(tool))
-    return {
-      ...base,
-      why: `The ${toolInfo(tool).name} tool works on the map for now. In the 3D view: Place Object, Player Start, Level Exit and Pick Textures.`,
-    };
   // Pick Textures: any face.
   if (!b.held && tool === 'pick') {
     const floor = level.floors[hit.floor];
     const c = floor?.cells[hit.cell.y * floor.width + hit.cell.x];
     return { ...base, ok: !!c && c.kind !== 'empty', why: c?.kind === 'empty' ? 'Nothing is built there to pick textures from.' : null, act: true };
   }
-  if (!hand) return base;
+  if (!hand) {
+    // Any other tool: the cell pointed at (a wall's own cell), as clicking it on the map.
+    const floor = level.floors[hit.floor];
+    const inside = !!floor && inMap(floor, hit.cell);
+    return { ...base, ok: inside, why: inside ? null : "That's outside the map.", act: inside };
+  }
   // Putting something down: on a floor; a switch or a sign also on the wall pointed at (on the floor in front of it).
   if (hit.face === 'wall' && isWallThing(hand.type) && hit.front && hit.toward !== null) {
     const f = hit.floor;
@@ -238,8 +244,57 @@ function wallFacing(sides: number[], angle: number): number {
   return sides.reduce((best, a) => (off(a) < off(best) ? a : best), sides[0]);
 }
 
-/** The 3D view's own tool input (the map has its own): its drags draw nothing yet. */
-const tools3d = new ToolInput(() => {});
+/** What a drag with a drawing tool would make (a room, stairs, a selection box), shown until let go, as on the map. */
+export const drawn: { level: Floor | null; ghost: MapGhost | null; floor: number; z: number } = { level: null, ghost: null, floor: -1, z: 0 };
+
+/** The 3D view's own tool input (the map has its own). */
+const tools3d = new ToolInput((level, ghost) => {
+  drawn.level = level;
+  drawn.ghost = ghost;
+});
+
+/** A drag with a drawing tool under way. */
+export const drawing = (): boolean => tools3d.active;
+
+/** A press with a drawing tool (or Select): the tool starts there, as a press on the map. */
+export function startDrawing(t: Target, keys: ToolKeys): void {
+  const floor = store.level?.floors[t.floor];
+  if (!t.cell || !floor || (!t.ok && !t.act)) {
+    if (t.why) store.log('info', t.why, true);
+    return;
+  }
+  drawn.floor = t.floor;
+  drawn.z = t.kind === 'wall' && t.face ? t.face.bottom : t.z;
+  tools3d.press({ floorId: floor.id, mx: t.hx, my: t.hy, cell: t.cell }, 0, keys);
+  view3d.changed();
+}
+
+/** The pointer moved with the press held: painting follows the surfaces of that storey; a shape, its floor's plane. */
+export function drawTo(level: Level, space: Space, ray: Ray, keys: ToolKeys): void {
+  const floor = level.floors[drawn.floor];
+  if (!tools3d.active || !floor) return;
+  const hit = PAINT_TOOLS.has(store.getState().tool) ? pickFace(level, space, ray) : null;
+  let x: number;
+  let y: number;
+  if (hit && hit.floor === drawn.floor) ({ x, y } = hit);
+  else {
+    const t = (drawn.z * UNIT - ray.o[1]) / ray.d[1];
+    if (!(t > 0) || !Number.isFinite(t)) return;
+    x = ray.o[0] + ray.d[0] * t;
+    y = ray.o[2] + ray.d[2] * t;
+  }
+  const cell = hit && hit.floor === drawn.floor ? hit.cell : { x: Math.floor(x), y: Math.floor(y) };
+  tools3d.move({ floorId: floor.id, mx: x, my: y, cell }, keys);
+}
+
+/** Let go (`done` false: the drag was dropped; what was painted stays, a room not let go is not built). */
+export function endDrawing(done: boolean): void {
+  if (!tools3d.active) return;
+  tools3d.release(done);
+  drawn.level = null;
+  drawn.ghost = null;
+  view3d.changed();
+}
 
 /** A click in Build mode: pick up the object pointed at, put down what is in hand, or use the active tool there. */
 export function click(t: Target): void {
@@ -334,6 +389,13 @@ export function remove(t: Target | null): void {
   if (held?.kind === 'copy') return cancel();
   const id = held?.kind === 'move' ? held.id : t?.kind === 'object' ? t.id : null;
   const found = level && id ? findThing(level, id) : null;
+  const sel = store.getState().selection;
+  if (!found && (sel.cells.length || sel.things.length)) {
+    // Not pointing at an object: what is selected goes, as Del does on the map.
+    commands.eraseSelection();
+    view3d.changed();
+    return;
+  }
   if (!level || !found) {
     store.log('info', 'Point at an object to delete it (or pick it up first).', true);
     return;
@@ -384,13 +446,14 @@ export function turn(dir: 1 | -1 | { deltaY: number; carry: number }): number {
   return carry;
 }
 
-/** Build mode on or off. Off, nothing is held. On with a tool that does not work in 3D yet: Place Object. */
+/** Build mode on or off. Off, nothing is held. On with Grab (which only looks): Place Object. */
 export function setBuild(on: boolean): void {
   const b = view3d.build;
   if (b.on === on) return;
+  endDrawing(false);
   b.on = on;
   b.held = null;
-  if (on && !TOOLS_3D.has(store.getState().tool)) store.setTool('thing');
+  if (on && store.getState().tool === 'hand') store.setTool('thing');
   view3d.changed();
 }
 

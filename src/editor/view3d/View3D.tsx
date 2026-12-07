@@ -10,13 +10,33 @@
  */
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Box, Columns2, Copy, Grid3x3, Hammer, LocateFixed, Map as MapIcon, Move, RotateCcw, RotateCw, Trash2, Undo2 } from 'lucide-react';
+import { standHeight } from '../../project/space';
 import { thingInfo } from '../../project/things';
 import { UNIT } from '../../runtime/mesh';
 import { isTextEntry } from '../shortcuts';
 import { store, useEditor } from '../store';
 import type { SidebarTab } from '../types';
 import { textureCache } from '../map/textureCache';
-import { aim, cancel, checkHeld, click, copy, handText, inHand, playFromHere, remove, setBuild, turn, type Target } from './build';
+import {
+  aim,
+  cancel,
+  checkHeld,
+  click,
+  copy,
+  drawing,
+  drawn,
+  drawsWithDrag,
+  drawTo,
+  endDrawing,
+  handText,
+  inHand,
+  playFromHere,
+  remove,
+  setBuild,
+  startDrawing,
+  turn,
+  type Target,
+} from './build';
 import {
   FLY_KEYS,
   RESET_KEY,
@@ -135,7 +155,7 @@ export function View3D() {
           className={`mini-btn${b.on ? ' on' : ''}`}
           data-testid="view3d-build"
           aria-pressed={b.on}
-          data-tip="Build mode: the map's tools in 3D (Place Object, Player Start, Level Exit, Pick Textures so far): click where it should go; click an object to pick it up and move it"
+          data-tip="Build mode: the map's tools in 3D. Click or drag with the tool chosen in the toolbar; with Place Object, click an object to pick it up and move it"
           data-key="B"
           onClick={() => setBuild(!b.on)}
         >
@@ -244,7 +264,7 @@ export function View3D() {
       )}
       <div className="view3d-help" data-testid="view3d-help">
         {b.on
-          ? `${tool === 'pick' && !b.held ? 'Click a wall, floor or ceiling: pick its textures' : 'Click floor: put down'} · Click object: pick up, click to put down · [ ] or wheel: turn · Del delete · C copy · Esc put back · G grid/free · P play from here · B stop building · WASD E/Q fly · arrows look`
+          ? `${b.held ? 'Click floor: put down' : tool === 'pick' ? 'Click a wall, floor or ceiling: pick its textures' : drawsWithDrag(tool) ? 'Click or drag: use the tool (right-drag looks round)' : 'Click floor: put down'} · Click object: pick up, click to put down · [ ] or wheel: turn · Del delete · C copy · Esc put back · G grid/free · P play from here · B stop building · WASD E/Q fly · arrows look`
           : 'Drag or arrows to look · WASD move · E/Space up · Q down · Shift fast · R reset · B build · P play from here'}
         {mode === '3d' && !b.on ? ' · Press B or Build to place objects here.' : ''}
       </div>
@@ -282,7 +302,7 @@ function Live3D() {
     let owed = false;
     const keys: FlyInput = {};
     /** A press on the view: a drag looks round; in Build mode a press that hardly moves is a click. */
-    let drag: { id: number; x: number; y: number; sx: number; sy: number; click: boolean; moved: boolean } | null = null;
+    let drag: { id: number; x: number; y: number; sx: number; sy: number; click: boolean; moved: boolean; draw: boolean } | null = null;
     /** The pointer over the view (CSS pixels from its top left), for Build mode. */
     let pointer: { x: number; y: number } | null = null;
     let target: Target | null = null;
@@ -375,6 +395,78 @@ function Live3D() {
         const ys = ps.map((p) => p!.y);
         return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
       };
+      const shape = (pts: Vec3[], stroke: string, fill: string | null, width = 2.5) => {
+        const ps = pts.map(pt);
+        if (ps.some((q) => !q)) return;
+        g.beginPath();
+        ps.forEach((q, k) => (k ? g.lineTo(q!.x, q!.y) : g.moveTo(q!.x, q!.y)));
+        g.closePath();
+        if (fill) {
+          g.fillStyle = fill;
+          g.fill();
+        }
+        g.lineWidth = width;
+        g.strokeStyle = stroke;
+        g.stroke();
+      };
+      const cellAt = (cx: number, cy: number, z: number): Vec3[] => [
+        [cx, z, cy],
+        [cx + 1, z, cy],
+        [cx + 1, z, cy + 1],
+        [cx, z, cy + 1],
+      ];
+      const level = store.level;
+      const floor = store.floor;
+      const fi = level && floor ? level.floors.indexOf(floor) : -1;
+      // The cells selected (Select tool), on their floors.
+      const sel = store.getState().selection.cells;
+      if (floor && preview.spaceNow && sel.length && sel.length <= 4000)
+        for (const i of sel) {
+          const cx = i % floor.width;
+          const cy = Math.floor(i / floor.width);
+          const sz = standHeight(preview.spaceNow, fi, cx + 0.5, cy + 0.5) * UNIT + 0.025;
+          shape(cellAt(cx, cy, sz), 'rgba(76, 201, 255, 0.9)', 'rgba(76, 201, 255, 0.16)', 1.5);
+        }
+      // A drag with a drawing tool: what it would make, on its floor's plane (red where the tool would refuse).
+      if (drawing() && floor) {
+        const gz = drawn.z * UNIT + 0.03;
+        const no = drawn.ghost?.tone === 'invalid';
+        const ink = no ? bad : good;
+        const wash = no ? 'rgba(255, 70, 70, 0.22)' : 'rgba(70, 217, 138, 0.2)';
+        const cells = [...(drawn.ghost?.cells ?? [])];
+        const next = drawn.level;
+        if (next && next.cells.length === floor.cells.length)
+          for (let i = 0; i < floor.cells.length; i++) {
+            const a = floor.cells[i];
+            const b2 = next.cells[i];
+            if (a !== b2 && (a.kind !== b2.kind || a.floorHeight !== b2.floorHeight || a.floor !== b2.floor || a.wall !== b2.wall))
+              cells.push({ x: i % floor.width, y: Math.floor(i / floor.width) });
+          }
+        for (const q of cells) shape(cellAt(q.x, q.y, gz), ink, wash, 1);
+        const r = drawn.ghost?.outline;
+        if (r)
+          shape(
+            [
+              [r.x, gz, r.y],
+              [r.x + r.w, gz, r.y],
+              [r.x + r.w, gz, r.y + r.h],
+              [r.x, gz, r.y + r.h],
+            ],
+            ink,
+            null,
+          );
+        const label = drawn.ghost?.label;
+        const la = drawn.ghost?.labelAt;
+        const lp = label && la ? pt([la.x + 1, gz, la.y + 1]) : null;
+        if (label && lp) {
+          g.font = '600 13px system-ui, sans-serif';
+          const tw = g.measureText(label).width;
+          g.fillStyle = 'rgba(11, 13, 16, 0.85)';
+          g.fillRect(lp.x + 8, lp.y - 18, tw + 12, 22);
+          g.fillStyle = no ? '#ff8a8a' : '#e8f5ee';
+          g.fillText(label, lp.x + 14, lp.y - 3);
+        }
+      }
       g.lineWidth = 2;
       if (t.kind === 'object') {
         const p = preview.pillars().find((q) => q.id === t.id)?.pillar;
@@ -397,28 +489,10 @@ function Live3D() {
       // What a click acts on, outlined and tinted: green where it goes, red where the tool would refuse
       // (Pick Textures: blue): the floor's cell, the wall's face, or the ceiling's cell.
       const placing = !!inHand();
-      const tone = !t.ok ? bad : placing ? good : '#4cc9ff';
-      const tint = !t.ok ? 'rgba(255, 70, 70, 0.22)' : placing ? 'rgba(70, 217, 138, 0.2)' : 'rgba(76, 201, 255, 0.2)';
-      const shape = (pts: Vec3[], stroke: string, fill: string | null, width = 2.5) => {
-        const ps = pts.map(pt);
-        if (ps.some((q) => !q)) return;
-        g.beginPath();
-        ps.forEach((q, k) => (k ? g.lineTo(q!.x, q!.y) : g.moveTo(q!.x, q!.y)));
-        g.closePath();
-        if (fill) {
-          g.fillStyle = fill;
-          g.fill();
-        }
-        g.lineWidth = width;
-        g.strokeStyle = stroke;
-        g.stroke();
-      };
-      const cellAt = (cx: number, cy: number, z: number): Vec3[] => [
-        [cx, z, cy],
-        [cx + 1, z, cy],
-        [cx + 1, z, cy + 1],
-        [cx, z, cy + 1],
-      ];
+      const tool = store.getState().tool;
+      const look = !placing && (tool === 'pick' || tool === 'select');
+      const tone = !t.ok ? bad : look ? '#4cc9ff' : good;
+      const tint = !t.ok ? 'rgba(255, 70, 70, 0.22)' : look ? 'rgba(76, 201, 255, 0.2)' : 'rgba(70, 217, 138, 0.2)';
       const f = t.face;
       if (f && f.toward !== null) {
         // The wall's face: on the side of the wall cell the pointer sees.
@@ -549,6 +623,7 @@ function Live3D() {
     ro.observe(wrap);
     fit();
 
+    const keysOf = (e: PointerEvent) => ({ shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey, alt: e.altKey });
     const at = (e: PointerEvent | WheelEvent) => {
       const r = canvas.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -562,9 +637,18 @@ function Live3D() {
       clickFocus = true;
       if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
       // In Build mode a left press (or a finger) may be a click: it only looks round once it moves.
-      const click = view3d.build.on && (e.pointerType !== 'mouse' || e.button === 0);
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, click, moved: false };
+      // With a drawing tool (Room, Wall, Select…) it starts the tool there instead, and a drag draws.
+      const left = view3d.build.on && (e.pointerType !== 'mouse' || e.button === 0);
       pointer = at(e);
+      let pressed = false;
+      if (left && !view3d.build.held && drawsWithDrag(store.getState().tool)) {
+        const c = cameraNow();
+        const t = c && aimNow(c);
+        if (t) startDrawing(t, keysOf(e));
+        pressed = !!t;
+      }
+      const draw = pressed && drawing();
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, click: left && !pressed, moved: false, draw };
       try {
         canvas.setPointerCapture(e.pointerId);
       } catch {
@@ -577,6 +661,13 @@ function Live3D() {
       if (!drag || drag.id !== e.pointerId) {
         if (view3d.build.on) request();
         return;
+      }
+      if (drag.draw) {
+        const c = cameraNow();
+        const level = store.level;
+        if (c && level && preview.spaceNow)
+          drawTo(level, preview.spaceNow, screenRay(c, pointer.x, pointer.y, canvas.clientWidth || 1, canvas.clientHeight || 1), keysOf(e));
+        return request();
       }
       if (drag.click && !drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return request();
       drag.moved = true;
@@ -591,6 +682,10 @@ function Live3D() {
       if (drag?.id !== e.pointerId) return;
       const d = drag;
       drag = null;
+      if (d.draw) {
+        endDrawing(e.type === 'pointerup');
+        return request();
+      }
       if (e.type === 'pointerup' && d.click && !d.moved && view3d.build.on) {
         pointer = at(e);
         const c = cameraNow();
@@ -659,6 +754,7 @@ function Live3D() {
       if (held.delete(e.key.toLowerCase())) fromHeld();
     };
     const letGo = () => {
+      endDrawing(false);
       held.clear();
       for (const k of Object.keys(keys) as (keyof FlyInput)[]) keys[k] = false;
       drag = null;

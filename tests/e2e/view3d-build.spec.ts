@@ -24,6 +24,8 @@ async function newCourtyardHouse(page: Page): Promise<void> {
   await page.getByTestId('template-courtyard-house').click();
   await page.getByTestId('create-project').click();
   await expect(page.getByTestId('editor')).toBeVisible();
+  // These tests put objects down: the Place Object tool (Build mode keeps the tool chosen).
+  await page.evaluate(() => window.sfm.setTool('thing'));
 }
 
 /** The 3D view, full size, built and drawn. */

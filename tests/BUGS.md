@@ -432,6 +432,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | GEN-16 | HIGH | standalone maker is 45.3 MB at df2d513 (creatures 41 MB of PNG, now WebP) and the weapon packs (26 MB of PNG) are not even loaded yet; it will pass the 50 MB budget once the weapon-pack loader lands | fixed, awaiting critic (44.2 MB with packs; weapon colours rounded 2 bits, builder ABX at chance; load 1.6 s) | checkpoint size |
 | GEN-17 | LOW | tests/e2e/export.spec.ts fails: the Mac, APK and Android Studio zips (~1.8 MB) are under half the exported page (6.0 MB) because the page compresses well; the size check needs a sounder rule (compare unzipped content) or a real cause found | open | export.spec.ts (seen by the checkpoint builder 2026-12-07) |
 | GEN-18 | LOW | src/runtime/critic-story.test.ts expects MANUAL.md to say "about N seconds to M minutes" but the music section says "6 seconds to just over 3 minutes"; align the manual wording or the check | fixed by TIDY (MANUAL now "about 6 seconds to 3 minutes"; longest is 192 s; story-safety.test.ts follows the new wording), awaiting critic | critic-story.test.ts |
+| GEN-19 | LOW | A map only for Horde or Deathmatch/Team still showed "No exit: the player can't finish this map" with a Fix it that would put a level exit in an arena (seen on a generated Team map) | fixed by the coordinator (src/editor/problems.ts drops the note when the map is neither Campaign nor Co-op), awaiting critic | coordinator, from GENERATOR screenshots |
 
 ### Not yet implemented (not bugs; listed so nobody counts them as bugs)
 

@@ -34,6 +34,7 @@ import { floorStairs, stairsJoin, type StairRun } from '../../project/stairs';
 import { store, useEditor } from '../store';
 import { Field, Segmented, Slider, Stepper, Toggle, escPutsBack, useBoxText } from './controls';
 import { TexturePicker } from './TexturePicker';
+import { StairsEdit } from './StairsEdit';
 import { ConversationEditor, TalkerName } from './ConversationEditor';
 
 /** The shared value of a property across cells, or null when they differ. */
@@ -171,6 +172,7 @@ function StairsProps({ map, floor, run }: { map: Level; floor: Floor; run: Stair
           </button>
         </div>
       </section>
+      <StairsEdit map={map} floor={floor} run={run} />
     </div>
   );
 }

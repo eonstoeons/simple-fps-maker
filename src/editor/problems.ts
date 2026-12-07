@@ -9,6 +9,7 @@ import type { Story } from '../project/story';
 import type { Level, Project } from '../project/types';
 import { validateGame, validateLevel, validateStory, type Problem, type Severity } from '../project/validate';
 import { modeProblems } from '../project/modeChecks';
+import { mapTypesOf } from '../project/mapTypes';
 // The store imports this file too; the store is only read inside functions, never while the files load.
 import { store } from './store';
 
@@ -88,7 +89,10 @@ function compute(level: Level): Entry {
   if (hit && hit.base === base && hit.story === story && hit.game.length === game.length && hit.game.every((x, i) => x === game[i])) return hit.entry;
   const modes = project ? modeProblems(level, project) : [];
   // A Campaign map's missing exit is said once (as the campaign's problem, when a map comes after it).
-  const said = modes.some((m) => m.id === 'campaign-no-exit') ? base.filter((m) => m.id !== 'no-exit') : base;
+  // A map only for Horde or Deathmatch/Team has no exit to reach (rounds end on waves, time or score).
+  const types = mapTypesOf(level);
+  const noExitSaid = modes.some((m) => m.id === 'campaign-no-exit') || (!types.campaign && !types.coop);
+  const said = noExitSaid ? base.filter((m) => m.id !== 'no-exit') : base;
   const problems = [...said, ...validateStory(level, story), ...(project ? validateGame(level, project) : []), ...modes].sort(
     (a, b) => ORDER[a.severity] - ORDER[b.severity],
   );

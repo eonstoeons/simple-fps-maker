@@ -165,8 +165,43 @@ function linkSpan(plan: Plan, a: Area, b: Area): number {
   return end(hi, true) - end(lo, false);
 }
 
+/**
+ * Make room for stairs between two rooms: their facing walls move back (never past the corridor band the room must
+ * keep) until the gap between them is `want` cells long, or as long as it can be.
+ */
+function stretchLink(plan: Plan, l: Link, want: number): void {
+  const a = plan.areas[l.a];
+  const b = plan.areas[l.b];
+  const movable = (x: Area) => x.kind === 'room' && !x.big;
+  if (!movable(a) && !movable(b)) return;
+  if (a.kind === 'cave' || b.kind === 'cave') return;
+  const t = touching(a, b);
+  const [lo, hi] = t.horizontal ? (t.pa.c < t.pb.c ? [a, b] : [b, a]) : t.pa.r < t.pb.r ? [a, b] : [b, a];
+  const bands = (x: Area) => {
+    const ids = t.horizontal ? x.plots.map((p) => plan.ax[p.c]) : x.plots.map((p) => plan.ay[p.r]);
+    return { lo: Math.min(...ids) - 2, hi: Math.max(...ids) + BAND + 1 };
+  };
+  for (let k = 0; k < 8 && linkSpan(plan, a, b) < want; k++) {
+    const moveLo = movable(lo) && movable(hi) ? k % 2 === 0 : movable(lo);
+    const r = (moveLo ? lo : hi).rect;
+    if (t.horizontal) {
+      if (moveLo && r.x + r.w - 1 > bands(lo).hi && r.w > 6) r.w--;
+      else if (!moveLo && r.x < bands(hi).lo && r.w > 6) {
+        r.x++;
+        r.w--;
+      }
+    } else if (moveLo && r.y + r.h - 1 > bands(lo).hi && r.h > 6) r.h--;
+    else if (!moveLo && r.y < bands(hi).lo && r.h > 6) {
+      r.y++;
+      r.h--;
+    }
+  }
+}
+
 /** Heights: each area gets a level; linked areas never differ by more than their link's stairs can climb. */
 export function assignHeights(plan: Plan, levels: readonly number[], rng: Rng, yardNoise: number): void {
+  // Maps with height: some links get room for a full storey of stairs (more of them the more levels it uses).
+  if (levels.length > 1) for (const l of plan.links) if (rng.chance(0.3 + 0.1 * levels.length)) stretchLink(plan, l, 7);
   const allowed = (l: Link) => {
     const a = plan.areas[l.a];
     const b = plan.areas[l.b];

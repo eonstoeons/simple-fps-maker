@@ -529,7 +529,8 @@ function Preview({ result, busy, onChangeMusic }: { result: GenResult | null; bu
         {s.line}
       </p>
       <p className="muted gen-facts">
-        Code <b data-testid="gen-result-code">{s.code}</b> · {s.minutes} · {s.enemies} enemies · {s.secrets} {s.secrets === 1 ? "secret" : "secrets"} · made in {Math.round(result.ms)} ms
+        Code <b data-testid="gen-result-code">{s.code}</b> · {s.minutes} · {s.enemies} enemies · {s.secrets} {s.secrets === 1 ? 'secret' : 'secrets'} · made in{' '}
+        {Math.round(result.ms)} ms
       </p>
       {!result.ok && (
         <p className="gen-bad" data-testid="gen-failed">

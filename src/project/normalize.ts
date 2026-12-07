@@ -6,6 +6,7 @@
  * happened instead of failing or silently changing their work. It throws
  * ProjectError only when there is nothing recognisable to recover.
  */
+import { normalizeEndless } from './endlessSettings';
 import { TEXTURE_SCALES, normalizeAdjust, normalizeSheet, normalizeStudioLayers } from './media';
 import { normalizeSky } from './skies';
 import { DEFAULT_LIGHT, DEFAULT_TEXTURES, EMPTY_CELL, createLevel, defaultEnvironment, defaultFloorName } from './defaults';
@@ -555,6 +556,7 @@ export function normalizeProject(raw: unknown): NormalizeResult {
       touch: normalizeTouchSettings(settingsRaw.touch),
       export: normalizeExportSettings(settingsRaw.export, str(settingsRaw.title, name), refs.picture),
       ...(settingsRaw.hud !== undefined ? { hud: normalizeHud(settingsRaw.hud) } : {}),
+      ...(settingsRaw.endless !== undefined ? { endless: normalizeEndless(settingsRaw.endless) } : {}),
     },
     levels,
     assets,

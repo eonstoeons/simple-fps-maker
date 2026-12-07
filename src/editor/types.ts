@@ -123,7 +123,7 @@ export type DialogState =
   | {
       kind: 'game-settings';
       tab?:
-        'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'hands' | 'sounds' | 'looks' | 'touch' | 'multiplayer' | 'flashlight' | 'aiming' | 'hud';
+        'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'hands' | 'sounds' | 'looks' | 'touch' | 'multiplayer' | 'flashlight' | 'aiming' | 'hud' | 'endless';
     }
   /** Story editors: a document, a story sequence (slides), and the current map's events and cutscenes. */
   /** `back`: the window it was opened from (an event's "Edit lines"): Done goes back there. */

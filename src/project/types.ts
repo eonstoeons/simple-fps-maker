@@ -635,6 +635,26 @@ export interface GameSettings {
   export: ExportSettings;
   /** The HUD: its style, crosshair and helpers, and the end credits (Game settings → HUD). Missing in older projects: hudOf() gives the defaults. */
   hud?: HudSettings;
+  /** Endless mode on the title screen: generated maps one after another (Game settings → Endless). Missing: off (endlessOf). */
+  endless?: EndlessSettings;
+}
+
+/** Endless mode (src/project/endless.ts): a never-ending run of generated maps, from a code. */
+export interface EndlessSettings {
+  /** The title screen has an Endless button. */
+  on: boolean;
+  /** The themes its maps may have (generator theme ids); empty: any. */
+  themes: string[];
+  /** The size of the first maps (they grow as the run goes on). */
+  size: 'small' | 'medium' | 'large' | 'huge';
+  /** Complexity of the first map, 1 to 5. */
+  complexity: number;
+  /** How fast it gets harder: 0 slowly, 1 steadily, 2 fast. */
+  climb: number;
+  /** Weapons, ammunition and health go on from map to map. */
+  keepWeapons: boolean;
+  /** Music that fits each map. */
+  music: boolean;
 }
 
 /** The parts of the game settings edited in the Game settings window. */

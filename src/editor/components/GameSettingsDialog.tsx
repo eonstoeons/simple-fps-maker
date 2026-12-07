@@ -51,9 +51,10 @@ import { FlashlightTab } from './FlashlightTab';
 import { HandsTab } from './HandsTab';
 import { AimingTab } from './AimingTab';
 import { HudTab } from './HudTab';
+import { EndlessTab } from './EndlessTab';
 
 type Tab =
-  'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'hands' | 'sounds' | 'looks' | 'touch' | 'multiplayer' | 'flashlight' | 'aiming' | 'hud';
+  'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'hands' | 'sounds' | 'looks' | 'touch' | 'multiplayer' | 'flashlight' | 'aiming' | 'hud' | 'endless';
 
 /** Tabs that "just the basics" (Settings) leaves out. */
 // Aiming is not here: it is on for new games, so beginners can see it and turn it off.
@@ -459,6 +460,7 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
             { value: 'hud', label: 'HUD' },
             { value: 'touch', label: 'Phone controls' },
             { value: 'multiplayer', label: 'Multiplayer' },
+            { value: 'endless', label: 'Endless' },
           ] as { value: Tab; label: string }[]
         ).filter((o) => !basics || !ADVANCED_TABS.includes(o.value) || o.value === tab)}
         onChange={setTab}
@@ -923,6 +925,7 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
       {tab === 'flashlight' && <FlashlightTab settings={settings} />}
       {tab === 'aiming' && <AimingTab settings={settings} />}
       {tab === 'hud' && <HudTab settings={settings} />}
+      {tab === 'endless' && <EndlessTab settings={settings} />}
     </Modal>
   );
 }

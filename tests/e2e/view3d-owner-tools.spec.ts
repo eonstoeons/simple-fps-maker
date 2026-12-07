@@ -74,9 +74,11 @@ test('the Eraser chosen in the tool strip works in 3D at once (no B): a zombie, 
   p = await pointAt(page, AT_ROW, DOOR);
   await page.mouse.click(p.x, p.y);
   await expect.poll(async () => (await cell(page, 13, 20)).door ?? null).toBeNull();
+  // The house's outer wall: it becomes empty space, the edge of the level (the owner, build 2892f05: nothing is built
+  // in its place; view3d-delete-owner.spec.ts). A wall between two rooms opens up to floor.
   p = await pointAt(page, WEST, WALL);
   await page.mouse.click(p.x, p.y);
-  await expect.poll(async () => (await cell(page, 6, 21)).kind).toBe('floor');
+  await expect.poll(async () => (await cell(page, 6, 21)).kind).toBe('empty');
   expect(errors).toEqual([]);
 });
 

@@ -202,20 +202,21 @@ test('Jump to map spot, flying with the keys over the 3D view, dragging to look,
     expect(ok(a, b), `${key}: ${JSON.stringify(a)} → ${JSON.stringify(b)}`).toBe(true);
   }
   await expect(page.locator('.tool-btn[data-tool="select"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('view3d-help')).toContainText('Drag or arrows to look · WASD move · E/Space up · Q down · Shift fast · R reset');
+  // In Map + 3D a tool picked works in the 3D half at once (the owner, build 2892f05): Select is on there, and the help says so.
+  await expect(page.getByTestId('view3d-help')).toContainText('WASD E/Q fly · arrows look');
 
   // ---- the wheel moves forward and back
   const beforeWheel = await camera(page);
   await page.mouse.wheel(0, -200);
   await expect.poll(async () => Math.hypot((await camera(page)).x - beforeWheel.x, (await camera(page)).y - beforeWheel.y)).toBeGreaterThan(0.5);
 
-  // ---- drag to look
+  // ---- right-drag to look (with a tool working in the 3D half, a left drag uses the tool)
   const vb = (await view.boundingBox())!;
   const yaw0 = (await camera(page)).yaw;
   await page.mouse.move(vb.x + vb.width / 2, vb.y + vb.height / 2);
-  await page.mouse.down();
+  await page.mouse.down({ button: 'right' });
   await page.mouse.move(vb.x + vb.width / 2 + 120, vb.y + vb.height / 2 + 30, { steps: 8 });
-  await page.mouse.up();
+  await page.mouse.up({ button: 'right' });
   expect((await camera(page)).yaw).not.toBe(yaw0);
 
   // ---- with the pointer over the map again, W is the Window tool

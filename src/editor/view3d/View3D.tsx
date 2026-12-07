@@ -19,7 +19,7 @@ import type { SidebarTab } from '../types';
 import type { CellPos, Floor } from '../../project/types';
 import { textureCache } from '../map/textureCache';
 import { rightErases } from '../map/toolInput';
-import { EDGE_TEXT, peelCell } from '../map/peel';
+import { EDGE_TEXT } from '../map/peel';
 import { contextItems } from '../map/MapCanvas';
 import { ContextMenu, type MenuItem } from '../components/ContextMenu';
 import {
@@ -28,7 +28,6 @@ import {
   checkHeld,
   click,
   copy,
-  deleteSelection,
   drawing,
   drawn,
   drawsWithDrag,
@@ -39,6 +38,7 @@ import {
   handText,
   inHand,
   menuAt,
+  menuDelete,
   playFromHere,
   remove,
   startDrawing,
@@ -288,11 +288,10 @@ export function View3D() {
  * (build.ts deleteSelection: one rule for the Eraser, Delete and this menu). On the edge of the level, it
  * says there is nothing there to delete.
  */
-function menuItems(floor: Floor, m: { floor: number; cell: CellPos; mx: number; my: number; edge?: boolean }): MenuItem[] {
+function menuItems(floor: Floor, m: { floor: number; cell: CellPos; mx: number; my: number; edge?: boolean; ceiling?: boolean }): MenuItem[] {
   if (m.mx < 0) return [{ label: EDGE_TEXT, disabled: true }];
   const level = store.level;
-  const peel = level && !m.edge ? peelCell(level, m.floor, m.cell, store.getState().brush, null, '3d', false) : null;
-  const erase = peel ? { label: peel.text.replace(/^Erase: /, 'Delete '), run: () => void deleteSelection() } : { label: EDGE_TEXT, run: null };
+  const erase = level && !m.edge ? menuDelete(level, m.floor, m.cell, !!m.ceiling) : { label: EDGE_TEXT, run: null };
   // What a menu item changes shows at once (a second click then meets what is there now).
   return contextItems(floor, m.cell, m.mx, m.my, erase).map((it) =>
     !it.separator && it.action

@@ -1157,7 +1157,8 @@ test('critic3 held-out 5: co-op on a 150 ms line: the host on its pause menu, co
     const ep = sfm.story.addEpisode('Episode', [m1, m2]);
     sfm.story.addCampaign('Campaign', [ep]);
     sfm.setGameSettings({
-      multiplayer: { enabled: true, internet: false, coop: { respawnTime: 0, keepWeapons: true } },
+      // TDY: new co-op games have "down, not out" (revive) on: a player who dies waits to be revived instead; this test is about dying and coming back, so it turns that off.
+      multiplayer: { enabled: true, internet: false, coop: { respawnTime: 0, keepWeapons: true, revive: false } },
       enemies: { demon: { health: 10000, damage: 0, speed: 0, aggression: 0 } },
       // Shells and rockets to start with (and to come back with), so the double-barrel fires after a death too.
       player: { startAmmo: { bullets: 50, shells: 20, rockets: 4, heavy: 0, grenades: 0, cells: 0, arrows: 0, bolts: 0 } },
@@ -1311,7 +1312,8 @@ test('critic3 held-out 6: horde on a 150 ms line (jitter, 5% loss): an honest gu
       sfm.placeThing(x, y, 'horde_spawn');
     sfm.placeThing(8, 10, 'weapon_rifle');
     sfm.setGameSettings({
-      multiplayer: { enabled: true, internet: false, horde: { waves: 20, firstWave: 30, breakTime: 3, bossEvery: 0, enemies: ['zombie'] } },
+      // TDY: new horde games have "down, not out" (revive) on: team mates can revive a downed player; this test is about coming back at the end of the wave, so it turns that off.
+      multiplayer: { enabled: true, internet: false, horde: { waves: 20, firstWave: 30, breakTime: 3, bossEvery: 0, enemies: ['zombie'], revive: false } },
       // Tough zombies, so few die under the guest's fire (damage on a body is lost to lag, not refused).
       enemies: { zombie: { damage: 0, health: 1000 } },
       hazards: { lava: 200 },
@@ -1689,7 +1691,8 @@ test('critic3 held-out 9: deathmatch on a map with four start markers in the fir
     sfm.createRoom(4, 4, 22, 14, { roomHeight: 32 }); // A: inside x 5..24, y 5..16
     sfm.createRoom(25, 4, 8, 14, { roomHeight: 32 }); // B: inside x 26..32, behind the lever door
     sfm.placePlayerStart(20, 14, 0);
-    sfm.setGameSettings({ multiplayer: { enabled: true, internet: false, deathmatch: { fragLimit: 0, timeLimit: 0 } } });
+    // TDY: new games protect a player for 2 s after (re)spawning; this test hurts players at once, so it turns that off.
+    sfm.setGameSettings({ multiplayer: { enabled: true, internet: false, deathmatch: { fragLimit: 0, timeLimit: 0, spawnProtection: 0 } } });
     for (const [x, y] of [
       [6, 6],
       [6, 15],

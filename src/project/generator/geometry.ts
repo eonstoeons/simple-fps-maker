@@ -380,7 +380,14 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
       const prev = rng.pick(pts);
       pts.push({ x: prev.x + rng.range(-3.5, 3.5), y: prev.y + rng.range(-3.5, 3.5), rad: rng.range(1.8, 3.4) });
     }
-    if (a.big) for (const p of a.plots.slice(1)) pts.push({ x: plan.ax[p.c] + 1, y: plan.ay[p.r] + 1, rad: 3.5 });
+    if (a.big)
+      for (const p of a.plots.slice(1)) {
+        // A big cavern's plots are joined by a broad passage of overlapping blobs from middle to middle.
+        const tx = plan.ax[p.c] + 1;
+        const ty = plan.ay[p.r] + 1;
+        const steps = Math.ceil(Math.hypot(tx - cxm, ty - cym) / 2);
+        for (let k = 0; k <= steps; k++) pts.push({ x: cxm + ((tx - cxm) * k) / steps, y: cym + ((ty - cym) * k) / steps, rad: k === steps ? 3.5 : 2 });
+      }
     for (let y = r.y + 1; y < r.y + r.h - 1; y++)
       for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (pts.some((p) => Math.hypot(x - p.x, y - p.y) <= p.rad)) carveCave(a, x, y);
   }
@@ -795,7 +802,12 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
   // Keep within the size's budget of props (frame rate): a seeded choice of which to keep, in their own order.
   if (f.things.length > i.propCap) {
     const order = f.things.map((t, k) => ({ k, r: rng.next() + (solidRadius(t) > 0 ? 0 : 0.35) }));
-    const keep = new Set(order.sort((p, q) => p.r - q.r || p.k - q.k).slice(0, i.propCap).map((o) => o.k));
+    const keep = new Set(
+      order
+        .sort((p, q) => p.r - q.r || p.k - q.k)
+        .slice(0, i.propCap)
+        .map((o) => o.k),
+    );
     f = { ...f, things: f.things.filter((_, k) => keep.has(k)) };
   }
 

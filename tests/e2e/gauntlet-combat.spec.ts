@@ -341,7 +341,8 @@ test.describe('weapons', () => {
       sfm.createRoom(4, 4, 22, 14, { roomHeight: 32 });
       sfm.placePlayerStart(6, 10, 0);
       sfm.setGameSettings({
-        multiplayer: { enabled: true, internet: false, deathmatch: { fragLimit: 0, timeLimit: 0 } },
+        // TDY: new games protect a player for 2 s after (re)spawning; this test hurts players at once, so it turns that off.
+        multiplayer: { enabled: true, internet: false, deathmatch: { fragLimit: 0, timeLimit: 0, spawnProtection: 0 } },
         weapons: { shortbow: { start: true } },
         player: { startAmmo: { arrows: 10 } },
       } as never);

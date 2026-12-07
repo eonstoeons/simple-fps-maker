@@ -106,6 +106,11 @@ interface Case {
   /** Done in both projects after the action (Properties, a key). */
   after?: (page: Page) => Promise<void>;
   shot?: string;
+  /**
+   * Where 3D deliberately differs from the map (deleting: the owner, build 2892f05, see view3d-delete-owner.spec.ts):
+   * the map as it should be after the action in 3D, from the map's result. Left out: the same as on the map.
+   */
+  in3d?: (onMap: unknown) => unknown;
 }
 
 async function parity(page: Page, c: Case): Promise<void> {
@@ -127,7 +132,7 @@ async function parity(page: Page, c: Case): Promise<void> {
   await c.view(page);
   if (c.shot) await page.screenshot({ path: `${SHOTS}/parity-${c.shot}.png` });
   await c.after?.(page);
-  await expect.poll(() => savedMap(page)).toEqual(onMap);
+  await expect.poll(() => savedMap(page)).toEqual(c.in3d ? c.in3d(onMap) : onMap);
   expect(errors).toEqual([]);
 }
 
@@ -396,8 +401,16 @@ test('Del after selecting a medkit on Floor 2 in 3D: as on the map', async ({ pa
   });
 });
 
-test('A door selected in 3D shows in Properties, and Backspace erases it as on the map', async ({ page }) => {
+// In 3D, deleting a door leaves a doorway (the owner, build 2892f05: one rule deletes in 3D, and empty space
+// there would show as a wall that cannot be deleted); on the map the cell becomes empty space, as before.
+test('A door selected in 3D shows in Properties, and Backspace takes the door away (a doorway is left; on the map: empty space)', async ({ page }) => {
   await parity(page, {
+    in3d: (onMap) => {
+      const m = structuredClone(onMap) as { floors: { width: number; cells: Record<string, unknown>[] }[] };
+      const f = m.floors[0];
+      f.cells[20 * f.width + 13] = { ...f.cells[20 * f.width + 13], kind: 'floor' };
+      return m;
+    },
     setup: door,
     tool: 'select',
     map: (p) => clickCell(p, 13, 20),
@@ -452,10 +465,10 @@ test('The Eraser in 3D takes one layer: a zombie, a door, a wall and stairs each
     if (shot) await page.screenshot({ path: `${SHOTS}/erase-${shot}.png` });
     await page.mouse.click(p.x, p.y);
   };
-  // Bare floor: said before (it would go to empty space, as on the map), not clicked.
+  // Bare floor: said before (it would go to empty space, as on the map; in 3D its words say it becomes the edge of the level), not clicked.
   const bare = await spot(page, GROUND, [14.5, 23.5, 0]);
   await page.mouse.move(bare.x, bare.y);
-  await expect(wrap).toHaveAttribute('data-does', 'Erase: removes this floor (it becomes solid)');
+  await expect(wrap).toHaveAttribute('data-does', 'Erase: this floor (it becomes empty space, the edge of the level)');
   // The zombie goes; its floor stays.
   await erase(GROUND, [13.5, 22.5, 4], /^Erase: zombie$/i, 'zombie');
   await expect.poll(() => page.evaluate(() => window.sfm.getLevel()!.floors[0].things.some((t) => t.type === 'enemy_zombie'))).toBe(false);
@@ -464,9 +477,11 @@ test('The Eraser in 3D takes one layer: a zombie, a door, a wall and stairs each
   await erase(AT_ROW, [13.5, 20.98, 3], /^Erase: this door \(leaves a doorway\)$/, 'door');
   await expect.poll(async () => (await cell(13, 20)).door ?? null).toBeNull();
   expect((await cell(13, 20)).kind).toBe('floor');
-  // A wall pointed at opens up to floor.
-  await erase(WEST, [6.98, 21.5, 3], /^Erase: this wall \(it opens up to floor\)$/, 'wall');
-  await expect.poll(async () => (await cell(6, 21)).kind).toBe('floor');
+  // The house's outer wall (empty space behind it) becomes empty space too, as on the map's Select + Del: the
+  // 3D view shows the edge of the level there (the owner, build 2892f05). A wall between rooms opens up to floor
+  // (view3d-delete-owner.spec.ts).
+  await erase(WEST, [6.98, 21.5, 3], /^Erase: this outer wall \(it becomes the edge of the level\)$/, 'wall');
+  await expect.poll(async () => (await cell(6, 21)).kind).toBe('empty');
   // Stairs flatten to floor.
   const h = (await cell(11, 28)).floorHeight;
   expect(h).toBeGreaterThan(0);

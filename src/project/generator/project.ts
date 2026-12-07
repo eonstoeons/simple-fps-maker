@@ -39,7 +39,11 @@ function freshIds(level: Level, docs: StoryDocument[]): { level: Level; docs: St
 }
 
 /** Add a generated map to a project. `episode`: put it last in that episode. */
-export function addGenerated(project: Project, r: GenResult, o: { name?: string; episode?: string | null } = {}): { project: Project; levelId: string; musicId: string | null } {
+export function addGenerated(
+  project: Project,
+  r: GenResult,
+  o: { name?: string; episode?: string | null } = {},
+): { project: Project; levelId: string; musicId: string | null } {
   const { level: fresh, docs } = freshIds(r.level, r.documents);
   let level: Level = { ...fresh, name: (o.name ?? fresh.name).slice(0, 80) };
   let assets = project.assets;
@@ -110,7 +114,10 @@ export function generateRun(raw: Partial<GenOptions>, run: RunOptions, ctx: GenC
         code: opts.code,
         avoid: used.slice(-1),
       });
-      const keepStyle: MusicPick = run.sameMusic && genre && pick.genre !== genre ? { ...pick, recipe: { ...pick.recipe, genre: genre as typeof pick.genre }, source: 'made' as const, track: null } : pick;
+      const keepStyle: MusicPick =
+        run.sameMusic && genre && pick.genre !== genre
+          ? { ...pick, recipe: { ...pick.recipe, genre: genre as typeof pick.genre }, source: 'made' as const, track: null }
+          : pick;
       r = { ...r, music: keepStyle, summary: { ...r.summary, music: `${keepStyle.name} (${keepStyle.mood})` } };
       genre ??= keepStyle.genre;
       used.push(keepStyle.track ?? keepStyle.name);

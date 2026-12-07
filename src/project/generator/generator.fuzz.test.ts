@@ -52,4 +52,6 @@ it(`generates ${COUNT} maps that all pass their checks`, () => {
   ];
   if (existsSync('.agents/generator')) writeFileSync('.agents/generator/fuzz.txt', lines.join('\n'));
   expect(fails).toEqual([]);
+  // Fewer than 1% need the simpler variation (still themed and mode-correct: the same generator at lower complexity).
+  expect(fallbacks).toBeLessThan(Math.max(1, COUNT * 0.01));
 }, 1800000);

@@ -1028,7 +1028,8 @@ test('storeys and shut rooms: a guest is where the map puts it (not a floor up b
     sfm.placeDoor(19, 9, { remote: true });
     sfm.linkSwitch(sfm.placeThing(8, 14, 'switch', { angle: 90 })!, 19, 9);
     sfm.placePlayerStart(16, 10, 0);
-    sfm.setGameSettings({ multiplayer: { enabled: true, internet: false, deathmatch: { fragLimit: 0, timeLimit: 0 } } });
+    // TDY: new games protect a player for 2 s after (re)spawning; this test hurts players at once, so it turns that off.
+    sfm.setGameSettings({ multiplayer: { enabled: true, internet: false, deathmatch: { fragLimit: 0, timeLimit: 0, spawnProtection: 0 } } });
     for (const [x, y] of [
       [6, 6],
       [6, 13],

@@ -162,6 +162,17 @@ export function populate(i: PopulateInput): Placed {
       }
     return out;
   };
+  /** A clear line of sight between two cells (walls and closed doors block it). */
+  const sees = (a: CellPos, b: CellPos) => {
+    const n = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+    for (let k = 1; k < n; k++) {
+      const c = cell(Math.round(a.x + ((b.x - a.x) * k) / n), Math.round(a.y + ((b.y - a.y) * k) / n));
+      if (!c || c.kind !== 'floor' || c.door) return false;
+    }
+    return true;
+  };
+  /** Where the dominant positions are (power items, high ground): starts keep out of their sight. */
+  const danger: CellPos[] = [];
   const centreOf = (area: number) => {
     const r = plan.areas[area].rect;
     return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
@@ -371,6 +382,7 @@ export function populate(i: PopulateInput): Placed {
   };
   const enemiesWanted = !versus || (i.monsters && i.mode !== 'horde');
   const areaHealth = new Map<number, number>();
+  const areaCount = new Map<number, number>();
   const ambushes: { area: number; ids: string[] }[] = [];
   if (enemiesWanted) {
     const density = RULES.density[i.difficulty] * (coop ? RULES.coop.enemies : 1) * (versus ? 0.4 : 1) * i.personality.enemies;
@@ -421,6 +433,7 @@ export function populate(i: PopulateInput): Placed {
           once: true,
         });
       areaHealth.set(a.id, hp);
+      areaCount.set(a.id, where.length);
       if (a.main) stats.pacing.push(hp);
     }
     // The boss: in the boss room (or the exit area), on Large and Huge maps or when asked.
@@ -526,20 +539,26 @@ export function populate(i: PopulateInput): Placed {
       }
     });
   } else {
-    // Versus: basic weapons near the starts, strong ones in the middle, out in the open.
+    // Versus: basic weapons near the starts; strong ones each in a different place that is fought over (the middle,
+    // high ground, a far loop), never all in one spot that is easy to hold.
     const middle = areas.filter((a) => a.role === 'hub' || a.role === 'mid' || a.role === 'start');
     const outer = areas.filter((a) => !middle.includes(a));
     const strong = arms.filter((a) => a.tier >= 3).slice(0, 3);
     const basic = arms.filter((a) => a.tier >= 1 && a.tier <= 2);
-    for (const arm of strong) {
-      const area = rng.pick(middle.length ? middle : areas);
-      const bal = built.balconies.get(area.id);
-      const p = bal?.length && !thingAt(bal[0].x, bal[0].y) ? bal[bal.length - 1] : rng.pick(spots(area.id).length ? spots(area.id) : [{ x: -1, y: -1 }]);
-      if (p.x >= 0 && put(`weapon_${arm.id}`, p)) {
+    const high = areas.filter((a) => (built.balconies.get(a.id)?.length ?? 0) > 0 && !middle.includes(a));
+    const far = [...outer].sort((p, q) => q.depth - p.depth || p.id - q.id);
+    const places = [...new Set([...middle.slice(0, 1), ...high, ...far, ...middle.slice(1)])].filter((a) => !plan.mirrored || a.rect.x < half);
+    strong.forEach((arm, k) => {
+      const area = places[k % Math.max(1, places.length)];
+      if (!area) return;
+      const bal = (built.balconies.get(area.id) ?? []).filter((q) => !thingAt(q.x, q.y));
+      const p = bal.length ? bal[bal.length - 1] : byDist(spots(area.id, { lane: true }), centreOf(area.id))[0];
+      if (p && put(`weapon_${arm.id}`, p)) {
         stats.weapons++;
         given.push(arm);
+        danger.push(p);
       }
-    }
+    });
     for (const [k, a] of outer.entries()) {
       const arm = basic[k % Math.max(1, basic.length)];
       const p = spots(a.id)[0];
@@ -577,7 +596,9 @@ export function populate(i: PopulateInput): Placed {
       }
     }
     if (!versus) carry = need;
-    const packs = versus ? 1 : Math.round((hp / 100) * healthRate * 2.2) + (a.role === 'side' ? 1 : 0);
+    // Health: by how many enemies the fight has (what they can deal before they fall), a few at most per area.
+    const foesHere = areaCount.get(a.id) ?? 0;
+    const packs = versus ? 1 : Math.min(5, Math.round(foesHere * healthRate * 0.55)) + (a.role === 'side' ? 1 : 0);
     for (let k = 0; k < packs && here.length; k++) {
       const p = here.shift()!;
       const big = hp > 600 && k === 0;
@@ -589,7 +610,7 @@ export function populate(i: PopulateInput): Placed {
   if (versus) {
     const hub = areas.find((a) => a.role === 'hub' || a.role === 'start')!;
     const p = byDist(spots(hub.id, { lane: true }), centreOf(hub.id))[0];
-    if (p) put(i.mode === 'horde' ? 'power_damage' : 'power_mega', p);
+    if (p && put(i.mode === 'horde' ? 'power_damage' : 'power_mega', p)) danger.push(p);
   }
   // Breadcrumbs: small health along the main way's corridors, leading on.
   if (!versus)
@@ -623,11 +644,16 @@ export function populate(i: PopulateInput): Placed {
       .flatMap((a) => spots(a.id, { lane: true }))
       .filter((p) => !plan.mirrored || p.x < half - 1);
     const taken: CellPos[] = [start];
+    // Spawn safety: far from the other starts, and out of sight of the power items and high ground.
+    for (const b of built.balconies.values()) if (b.length) danger.push(b[Math.floor(b.length / 2)]);
     for (let k = 0; k < n && pool2.length; k++) {
       let best = 0;
-      let bestD = -1;
+      let bestD = -Infinity;
       pool2.forEach((p, j) => {
-        const d = Math.min(...taken.map((q) => Math.hypot(q.x - p.x, q.y - p.y)));
+        const near = Math.min(...taken.map((q) => Math.hypot(q.x - p.x, q.y - p.y)));
+        const seen = danger.filter((q) => Math.hypot(q.x - p.x, q.y - p.y) < 14 && sees(p, q)).length;
+        const seenBy = taken.filter((q) => Math.hypot(q.x - p.x, q.y - p.y) < 10 && sees(p, q)).length;
+        const d = near - 6 * seen - 4 * seenBy;
         if (d > bestD) {
           bestD = d;
           best = j;

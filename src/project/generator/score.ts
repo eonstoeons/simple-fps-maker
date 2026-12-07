@@ -189,7 +189,26 @@ export function scoreLevel(level: Level, mode: GenMode = 'campaign'): Score {
   const nearStart = s ? foes.filter((t) => Math.hypot(t.x - s.x, t.y - s.y) < 6).length : 0;
   const supplies = things.filter((t) => SUPPLY.test(t.type) && dist[at(t)] >= 0);
   const before = foes.filter((e) => supplies.some((p) => dist[at(p)] <= dist[at(e)])).length;
-  const fairness = foes.length ? clamp01((before / foes.length) * (nearStart ? 0.6 : 1)) : 0.8;
+  let fairness = foes.length ? clamp01((before / foes.length) * (nearStart ? 0.6 : 1)) : 0.8;
+  if (versus) {
+    // Spawn safety: starts out of sight of each other up close, and of the power items.
+    const starts = things.filter((t) => t.type.startsWith('start_') || t.type === 'player_start');
+    const power = things.filter((t) => t.type.startsWith('power_'));
+    const clear = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+      const n = Math.max(Math.abs(Math.floor(b.x) - Math.floor(a.x)), Math.abs(Math.floor(b.y) - Math.floor(a.y)));
+      for (let k = 1; k < n; k++) {
+        const c = f.cells[Math.floor(a.y + ((b.y - a.y) * k) / n) * W + Math.floor(a.x + ((b.x - a.x) * k) / n)];
+        if (!c || c.kind !== 'floor' || c.door) return false;
+      }
+      return true;
+    };
+    const safe = starts.filter(
+      (p) =>
+        !starts.some((q) => q !== p && Math.hypot(q.x - p.x, q.y - p.y) < 8 && clear(p, q)) &&
+        !power.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 12 && clear(p, q)),
+    ).length;
+    fairness = starts.length ? safe / starts.length : 0.5;
+  }
 
   // Supplies: pickups for the fights, neither starving nor flooding.
   const ammo = things.filter((t) => t.type.startsWith('ammo_') || t.type.startsWith('weapon_')).length;
@@ -256,3 +275,26 @@ export const SCORE_NAMES: Record<ScorePart, string> = {
   navigation: 'Finding the way',
   flow: 'Flow',
 };
+
+/** Plain words for the weak parts of a map (shown under the score; empty when nothing stands out). */
+export function diagnose(score: Score, mode: GenMode = 'campaign'): string[] {
+  const versus = mode === 'deathmatch' || mode === 'team' || mode === 'horde';
+  const why: Record<ScorePart, string> = {
+    loops: versus ? 'Few loops: players meet head-on with nowhere to circle round.' : 'Mostly one-way: few loops or second routes back to places already seen.',
+    height: 'Mostly flat: little height to fight from or look down on.',
+    light: 'The light is much the same everywhere: little contrast between bright and dark places.',
+    space: 'The spaces are much the same size and height.',
+    cohesion: 'The look is either very plain or changes too often from room to room.',
+    landmarks: 'Few landmarks or details to remember places by.',
+    pacing: 'The fights do not build up: they are as hard near the start as near the end.',
+    fairness: versus ? 'Some starts are in sight of each other or of a power item.' : 'Some fights come before any supplies, or right at the start.',
+    supplies: 'Supplies are short or too plentiful for the enemies.',
+    exploration: 'Little to find off the main way: few secrets, side rewards or notes.',
+    navigation: versus ? 'Few starts or landmarks to find the way by.' : 'The exit or the keys are hard to see: little light or few views ahead.',
+    flow: versus ? 'There are dead ends: places with one way in.' : 'Many dead ends.',
+  };
+  return (Object.keys(score.parts) as ScorePart[])
+    .filter((k) => score.parts[k] < 0.5)
+    .sort((a, b) => score.parts[a] - score.parts[b])
+    .map((k) => why[k]);
+}

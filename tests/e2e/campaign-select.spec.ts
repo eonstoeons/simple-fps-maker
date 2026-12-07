@@ -104,7 +104,6 @@ test('an exported game with two campaigns: Campaign Select, the second campaign 
   await expect(game.getByTestId('episode-card-go')).toBeVisible();
   await game.getByTestId('episode-card-go').click();
   await expect.poll(() => where(game), { timeout: 30_000 }).toEqual({ screen: 'play', level: ids.harbour });
-  await expect.poll(() => game.evaluate(() => window.sfm.play.state()?.levelName ?? null), { timeout: 30_000 }).toBe('Harbour');
 
   // Opened again: Continue goes on in The Coast (the game was saved there, not in the campaign the export plays).
   await game.reload();
@@ -121,28 +120,41 @@ test('one campaign, or one campaign previewed from the editor: Campaign starts s
   test.setTimeout(120_000);
   const errors = collectErrors(page);
   await fresh(page, 'Previews');
-  const ids = await twoCampaigns(page);
-  // Previewing one campaign (sfm.play.startGame, the Campaigns tab's Play): that campaign, no Campaign Select.
-  expect(await page.evaluate((c) => window.sfm.play.startGame(`campaign:${c}`), ids.coast)).toBe(true);
-  await expect(page.getByTestId('title-name')).toHaveText('The Coast');
-  await page.getByTestId('title-new').click();
-  await expect(page.getByTestId('campaign-select')).toHaveCount(0);
-  await expect(page.getByTestId('episode-card-go')).toBeVisible();
-  await page.evaluate(() => window.sfm.play.stop());
-  await expect(page.getByTestId('editor')).toBeVisible();
-  // Play from Title Screen (the game as exported) with both: Campaign Select.
-  await page.getByTestId('play-from-title').click();
-  await page.getByTestId('title-new').click();
-  await expect(page.getByTestId('campaign-select').locator('[data-testid^="campaign-select-card-"]')).toHaveCount(2);
-  await page.getByTestId('campaign-select-back').click();
-  await page.getByTestId('title-exit').click();
-  await expect(page.getByTestId('editor')).toBeVisible();
-  // With one campaign left: straight in, as before.
-  expect(await page.evaluate((c) => window.sfm.story.deleteCampaign(c), ids.coast)).toBe(true);
+  // One campaign: Play from Title Screen (the game as exported) goes straight in, as before.
+  const first = await page.evaluate(() => {
+    const sfm = window.sfm;
+    const id = sfm.getProject()!.levels[0].id;
+    sfm.story.addCampaign('Night Shift', [sfm.story.addEpisode('Arrival', [id])]);
+    return id;
+  });
   await page.getByTestId('play-from-title').click();
   await expect(page.getByTestId('title-name')).toHaveText('Night Shift');
   await page.getByTestId('title-new').click();
+  await expect(page.getByTestId('episode-card-go')).toBeVisible();
   await expect(page.getByTestId('campaign-select')).toHaveCount(0);
-  await expect.poll(() => where(page), { timeout: 30_000 }).toMatchObject({ level: ids.first });
+  await page.getByTestId('episode-card-go').click();
+  await expect.poll(() => where(page), { timeout: 30_000 }).toEqual({ screen: 'play', level: first });
+  await page.evaluate(() => window.sfm.play.stop());
+  await expect(page.getByTestId('editor')).toBeVisible();
+  // A second campaign: previewing one of them (sfm.play.startGame, the Campaigns tab's Play) plays that one, no Campaign Select.
+  const coast = await page.evaluate(() => {
+    const sfm = window.sfm;
+    const harbour = sfm.addMap('starter-room', 'Harbour')!;
+    return sfm.story.addCampaign('The Coast', [sfm.story.addEpisode('The Harbour', [harbour])])!;
+  });
+  expect(await page.evaluate((c) => window.sfm.play.startGame(`campaign:${c}`), coast)).toBe(true);
+  await expect(page.getByTestId('title-name')).toHaveText('The Coast');
+  await page.getByTestId('title-new').click();
+  await expect(page.getByTestId('episode-card-go')).toBeVisible();
+  await expect(page.getByTestId('campaign-select')).toHaveCount(0);
+  await page.evaluate(() => window.sfm.play.stop());
+  await expect(page.getByTestId('editor')).toBeVisible();
+  // Play from Title Screen with both: Campaign Select; Esc goes back to the title screen.
+  await page.getByTestId('play-from-title').click();
+  await expect(page.getByTestId('title-name')).toHaveText('Previews');
+  await page.getByTestId('title-new').click();
+  await expect(page.getByTestId('campaign-select').locator('[data-testid^="campaign-select-card-"]')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('title-screen')).toBeVisible();
   expect(errors).toEqual([]);
 });

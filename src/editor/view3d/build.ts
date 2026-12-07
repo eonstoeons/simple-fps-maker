@@ -15,7 +15,7 @@ import type { CellPos, Floor, Level, Thing, ThingType } from '../../project/type
 import { commands, placeRefusal } from '../commands';
 import type { Ghost as MapGhost } from '../map/render';
 import { brushProps, exitAt, inMap, placeExactly, START_ON_EXIT, ToolInput, towardFrom, type ToolKeys, type ToolPoint } from '../map/toolInput';
-import { EDGE_TEXT, peelCell } from '../map/peel';
+import { EDGE_TEXT, peelCeiling, peelCell } from '../map/peel';
 import { store } from '../store';
 import { toolInfo } from '../tools';
 import type { ToolId } from '../types';
@@ -59,6 +59,8 @@ export interface Target {
   does?: string | null;
   /** The edge of the level (a face towards empty space or the map's border): nothing to select or delete there. */
   edge?: boolean;
+  /** A floor that is the top of a building (its roof, seen from above). */
+  roof?: boolean;
 }
 
 type Hand = { type: ThingType; props: Thing['props']; angle: number | null; name: string };
@@ -197,6 +199,7 @@ function aimAt(level: Level, space: Space, ray: Ray, pillars: readonly { id: str
     why: null,
     act: false,
     edge: !!hit.edge,
+    roof: hit.roof,
   };
   if (tool === 'hand' && !b.held) return { ...base, why: 'The Grab tool only looks round here: pick another tool to build.' };
   // Pick Textures: any face.
@@ -309,6 +312,7 @@ export function startDrawing(t: Target, keys: ToolKeys): void {
   }
   drawn.floor = t.floor;
   drawn.z = t.kind === 'wall' && t.face ? t.face.bottom : t.z;
+  picked = store.getState().tool === 'select' && t.kind !== 'object' ? { floorId: floor.id, i: t.cell.y * floor.width + t.cell.x, ceiling: isCeiling(t) } : null;
   tools3d.press({ floorId: floor.id, mx: t.hx, my: t.hy, cell: t.cell, thing: t.kind === 'object' ? (t.id ?? undefined) : undefined }, 0, keys);
   view3d.changed();
 }
@@ -490,6 +494,18 @@ export function deleteSelection(): boolean {
     if (taken.has(i)) continue;
     const at = { x: i % floor.width, y: Math.floor(i / floor.width) };
     const start = floor.things.find((t) => t.type === 'player_start' && Math.floor(t.x) === at.x && Math.floor(t.y) === at.y);
+    // A ceiling clicked with Select: the ceiling goes, not the floor under it.
+    if (picked?.ceiling && picked.floorId === floor.id && picked.i === i && sel.cells.length === 1) {
+      const c = ceilingPeel(level, f, at);
+      if (c.refuse || !c.edit) {
+        notes.push(c.text);
+        continue;
+      }
+      taken.add(i);
+      edits.push(c.edit);
+      cellLabel = c.label ?? 'Remove ceiling';
+      continue;
+    }
     const p = peelCell(level, f, at, brush, null, '3d', false);
     if (!p) continue;
     if (start && (p.kind === 'floor' || p.kind === 'wall')) {
@@ -535,7 +551,48 @@ function peel(level: Level, t: Target): Peel | null {
   }
   if (!t.cell) return null;
   if (t.edge) return { text: EDGE_TEXT, refuse: true };
+  if (isCeiling(t)) return ceilingPeel(level, t.floor, t.cell);
   return peelCell(level, t.floor, t.cell, store.getState().brush, t.face?.front ?? null, '3d');
+}
+
+/** A ceiling pointed at: from below, or a room's roof from above (the top of a wall is the wall). */
+function isCeiling(t: Target): boolean {
+  if (t.kind === 'ceiling') return true;
+  if (t.kind !== 'floor' || !t.roof || !t.cell) return false;
+  const floor = store.level?.floors[t.floor];
+  return floor?.cells[t.cell.y * floor.width + t.cell.x]?.kind === 'floor';
+}
+
+/** A ceiling goes by itself (never the floor under it): the room opens to the sky. */
+function ceilingPeel(level: Level, f: number, at: CellPos): Peel {
+  return (
+    peelCeiling(level, f, at) ?? {
+      text: 'This ceiling is the underside of the floor above (or the sky): delete that from above.',
+      refuse: true,
+    }
+  );
+}
+
+/** The face the last Select click in 3D was on, for its cell (a ceiling selected is deleted by itself). */
+let picked: { floorId: string; i: number; ceiling: boolean } | null = null;
+
+/** The right-click menu in 3D acts on a cell by the face it was opened on (a ceiling: the ceiling alone). */
+export function markPicked(floorId: string, i: number, ceiling: boolean): void {
+  picked = { floorId, i, ceiling };
+}
+
+/** The menu's words and deed for deleting the cell a right-click in 3D was on (the ceiling, if that was it). */
+export function menuDelete(level: Level, f: number, cell: CellPos, ceiling: boolean): { label: string; run: (() => void) | null } {
+  const floor = level.floors[f];
+  const p = ceiling ? ceilingPeel(level, f, cell) : peelCell(level, f, cell, store.getState().brush, null, '3d', false);
+  if (!floor || !p || ('refuse' in p && p.refuse)) return { label: p?.text ?? EDGE_TEXT, run: null };
+  return {
+    label: p.text.replace(/^Erase: /, 'Delete '),
+    run: () => {
+      markPicked(floor.id, cell.y * floor.width + cell.x, ceiling);
+      deleteSelection();
+    },
+  };
 }
 
 /** The Eraser's click (and a right-click, when right-click erases): one layer, one undo step. */
@@ -631,7 +688,7 @@ export function menuAt(
   space: Space,
   ray: Ray,
   pillars: readonly { id: string; floor: number; pillar: Pillar }[],
-): { floor: number; cell: CellPos; mx: number; my: number; edge?: boolean } | null {
+): { floor: number; cell: CellPos; mx: number; my: number; edge?: boolean; ceiling?: boolean } | null {
   const hit = pickFace(level, space, ray);
   const p = pickPillar(
     ray,
@@ -645,7 +702,9 @@ export function menuAt(
   // The edge of the level: a menu that says so (off the map, nothing else; in the map, what can be built there).
   if (!inMap(level.floors[hit.floor], hit.cell)) return hit.edge && hit.front ? { floor: hit.floor, cell: hit.cell, mx: -1, my: -1, edge: true } : null;
   const inCell = (v: number, c: number) => Math.min(c + 0.99, Math.max(c + 0.01, v));
-  return { floor: hit.floor, cell: hit.cell, mx: inCell(hit.x, hit.cell.x), my: inCell(hit.y, hit.cell.y), edge: !!hit.edge };
+  const fl = level.floors[hit.floor];
+  const ceiling = hit.face === 'ceiling' || (hit.face === 'floor' && hit.roof && fl.cells[hit.cell.y * fl.width + hit.cell.x]?.kind === 'floor');
+  return { floor: hit.floor, cell: hit.cell, mx: inCell(hit.x, hit.cell.x), my: inCell(hit.y, hit.cell.y), edge: !!hit.edge, ceiling };
 }
 
 /** Something undone or done elsewhere took the object in hand away: let go of it. */

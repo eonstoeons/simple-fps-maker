@@ -87,10 +87,10 @@ import { voiceLog } from '../player/voice';
 import { buildStairs } from '../project/stairs';
 import type { Actions, Controls, QuickSave } from '../runtime/game';
 import { gpuLimits, type Preset } from '../runtime/renderer';
-import { store } from '../editor/store';
-import { MAP_TYPES, mapTypesOf, mapsByType, testModeFor, type MapType, type MapTypes } from '../project/mapTypes';
+import { store } from '../editor/store';
+import { MAP_TYPES, mapTypesOf, mapsByType, testModeFor, type MapType, type MapTypes } from '../project/mapTypes';
 import { NOT_CAMPAIGN, withEpisodeMaps } from '../editor/episodeMaps';
-import { MATCH_MODES, type MatchMode } from '../project/multiplayer';
+import { MATCH_MODES, type MatchMode } from '../project/multiplayer';
 import { playFromTitle, testMultiplayer, testProblem } from '../editor/playModes';
 import { deletePreset, exportChecks, exportedProject, findPreset, gameHtmlFor, presetsOf, savePreset } from '../editor/releases';
 import { readImportSource } from '../editor/importSource';
@@ -2408,6 +2408,8 @@ const api = {
           )}`,
         );
       if (name !== undefined) textOf(name, 'story.copyEpisode: name', 80);
+      // A copy is one more episode: the same limit as addEpisode (C5-13, FXB).
+      if (p.episodes.length >= 200) bad('story.copyEpisode: the project already has 200 episodes, as many as the game keeps.');
       const made = copyEpisode(p, id, name?.trim() || `${p.episodes.find((e) => e.id === id)!.name} (copy)`);
       if (!made) return bad(`story.copyEpisode: "${id}" cannot be copied.`);
       store.edit('Copy episode', () => made.project);

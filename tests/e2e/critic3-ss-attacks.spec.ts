@@ -114,6 +114,13 @@ test('A1: an AI batch waits; the other tab saved; "Open the other copy (drop min
   expect(errors).toEqual([]);
 });
 
+// Adapted (FXB, intended change in 4e7730b, critic 5 verdicts; docs/SFM_API.md "batch" and help('batch'): "A batch
+// is bound to the project open when it began: if that project is replaced while it runs (opened again, another
+// copy of it…), the batch ends there, nothing of it is in the project open now, and every change asked for is
+// refused (lastError 'project_changed') until its function ends"). "Open the other copy" replaces the project,
+// so the AI's room asked for after that is refused and the AI is told so; it is no longer drawn. What this test
+// guards is unchanged: one Ctrl+Z never takes back the other tab's saved room, and Ctrl+S never writes over it
+// silently.
 test('A1b: the same, but the AI batch succeeds after the reload: one Ctrl+Z takes back only the AI’s work, not the other tab’s room', async ({ page, context }) => {
   test.setTimeout(180_000);
   await home(page);
@@ -125,11 +132,12 @@ test('A1b: the same, but the AI batch succeeds after the reload: one Ctrl+Z take
   await b.goto('/');
   await expect(b.getByTestId('editor')).toBeVisible();
   await page.evaluate(() => {
-    const w = window as unknown as { aiDone: Promise<string>; finishAi: () => void };
+    const w = window as unknown as { aiDone: Promise<string>; finishAi: () => void; lateCode: string | null };
     w.aiDone = window.sfm.batch('AI: two rooms', async () => {
       window.sfm.createRoom(2, 2, 6, 6);
       await new Promise<void>((r) => (w.finishAi = r));
       window.sfm.createRoom(2, 20, 6, 6);
+      w.lateCode = window.sfm.lastError()?.code ?? null;
       return 'done';
     });
   });
@@ -154,8 +162,10 @@ test('A1b: the same, but the AI batch succeeds after the reload: one Ctrl+Z take
   await page.waitForTimeout(1500);
   const asked = await page.getByTestId('confirm-dialog').isVisible();
   const stored = await storedKinds(page, id, cells);
-  console.log(JSON.stringify({ before, undo, undone, asked, stored }));
-  expect(before).toEqual(['wall', 'wall']);
+  const lateCode = await page.evaluate(() => (window as unknown as { lateCode: string | null }).lateCode);
+  console.log(JSON.stringify({ before, undo, undone, asked, stored, lateCode }));
+  expect(before).toEqual(['wall', 'empty']); // the other tab's room; the AI's late room was refused…
+  expect(lateCode).toBe('project_changed'); // …and the AI was told why
   expect(undone, 'Ctrl+Z after the AI finished: its room goes, the other tab’s stays').toEqual(['wall', 'empty']);
   expect(stored![0] === 'wall' || asked).toBe(true);
 });

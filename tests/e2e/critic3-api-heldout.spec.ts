@@ -229,6 +229,11 @@ test('HO7 every error code the API can set is documented', async ({ page }) => {
   for (const f of files) {
     const s = readFileSync(f, 'utf8');
     for (const m of s.matchAll(/\b(?:fail|failNull)\(\s*'([a-z_]+)'/g)) used.add(m[1]);
+    // Adapted (FXB): the map generator's plan checks (src/project/generator/graph.ts) name their problems with a
+    // `code:` too ('empty', 'unreachable'); those are never a lastError code (sfm.generator.plan() gives only their
+    // messages, and generator calls fail through src/api/generatorApi.ts, which is still read here). So in the
+    // generator only fail()/failNull() count.
+    if (/[\\/]src[\\/]project[\\/]generator[\\/]/.test(f)) continue;
     for (const m of s.matchAll(/code:\s*'([a-z_]+)'/g)) used.add(m[1]);
   }
   expect(used.size).toBeGreaterThan(30);

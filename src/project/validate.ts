@@ -561,7 +561,8 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
           id: `enemy-too-tall:${t.id}`,
           floorId: floor.id,
           severity: 'info',
-          message: `${/^[aeiou]/i.test(label) ? 'An' : 'A'} ${label}${on(floor)} is ${height} steps tall, but its room is only ${Math.round(room * 10) / 10} steps high.`,
+          // FXC-2: "A utahraptor", "A unicorn" (a "you" sound), but "An undead knight".
+          message: `${/^[aeiou]/i.test(label) && !/^(u[^n]|uni|eu|use)/i.test(label) ? 'An' : 'A'} ${label}${on(floor)} is ${height} steps tall, but its room is only ${Math.round(room * 10) / 10} steps high.`,
           hint: `Give it a room at least ${need} steps high (raise the ceiling in the right panel), or open it to the sky, so it fits.`,
           at: p,
           cells: [i],

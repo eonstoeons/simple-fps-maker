@@ -99,6 +99,9 @@ export const MAX_PROJECT_CELLS = 16 * MAX_TOTAL_CELLS;
  * file goes past it.
  */
 export const FILE_MAX_LEVELS = 2 * MAX_LEVELS;
+/** The most episodes and campaigns a project keeps (a file with more has the rest left out). */
+export const MAX_EPISODES = 200;
+export const MAX_CAMPAIGNS = 100;
 export const FILE_MAX_CELLS = 2 * MAX_PROJECT_CELLS;
 
 /** Cells in all the project's maps (width × height × floors). */
@@ -113,7 +116,20 @@ export function projectCells(p: Pick<Project, 'levels'>): number {
  * cells), or null. A change that does not add maps or cells is always fine, even in a project that
  * is already past it.
  */
-export function projectTooBig(before: Pick<Project, 'levels'> | null, after: Pick<Project, 'levels'>): string | null {
+export function projectTooBig(
+  before: (Pick<Project, 'levels'> & Partial<Pick<Project, 'episodes' | 'campaigns'>>) | null,
+  after: Pick<Project, 'levels'> & Partial<Pick<Project, 'episodes' | 'campaigns'>>,
+): string | null {
+  // Episodes and campaigns: as many as a file keeps (campaign.ts normalizeEpisodes / normalizeCampaigns), so
+  // none made here is cut when the project is opened again (C5-13, FXB). Copying an episode adds one too.
+  const eps = after.episodes?.length ?? 0;
+  const hadEps = before?.episodes?.length ?? 0;
+  if (eps > MAX_EPISODES && eps > hadEps)
+    return `A project can have up to ${MAX_EPISODES} episodes, and this one has ${hadEps}. Delete an episode first, or start another project.`;
+  const camps = after.campaigns?.length ?? 0;
+  const hadCamps = before?.campaigns?.length ?? 0;
+  if (camps > MAX_CAMPAIGNS && camps > hadCamps)
+    return `A project can have up to ${MAX_CAMPAIGNS} campaigns, and this one has ${hadCamps}. Delete a campaign first, or start another project.`;
   if (before && after.levels === before.levels) return null;
   const had = before?.levels.length ?? 0;
   if (after.levels.length > MAX_LEVELS && after.levels.length > had)

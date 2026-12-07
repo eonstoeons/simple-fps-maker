@@ -500,9 +500,9 @@ kbd {
     padding: 0 6px;
   }
 }
-/* FXA: with Play from Title and Test Multiplayer on the top bar, the narrowest full layout shows the logo
-   without the words beside it (as small screens do), so the project name still has room to show whole (EDT-29). */
-@media (max-width: 1279px) {
+/* FXA: with Play from Title and Test Multiplayer on the top bar, a full layout under 1400 px wide shows the
+   logo without the words beside it (as small screens do), so the project name still has room to show whole (EDT-29). */
+@media (max-width: 1399px) {
   .editor:not(.compact) .brand {
     min-width: 0;
   }

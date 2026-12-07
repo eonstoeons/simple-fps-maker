@@ -189,6 +189,9 @@ export interface FaceHit {
 /** The face the ray meets first, with its storey and cell (see FaceHit). */
 export function pickFace(level: Level, space: Space, ray: Ray, maxT = 400): FaceHit | null {
   const hit = pickSurface(space, ray, maxT);
+  // A door or a window in front of what the ray meets: pointed at like a wall's face (drawn closed).
+  const gap = pickOpening(level, ray, hit ? hit.t : maxT);
+  if (gap) return gap;
   if (!hit) return null;
   const inside = (x: number, y: number): CellPos => ({
     x: Math.min(space.width - 1, Math.max(0, Math.floor(x))),
@@ -247,6 +250,63 @@ export function pickFace(level: Level, space: Space, ray: Ray, maxT = 400): Face
     roof: false,
     t: hit.t,
   };
+}
+
+/**
+ * The first door or window cell the ray goes into before `maxT` (they are open in the space model, but
+ * drawn closed): its face on the edge it was entered by, from its floor up to its top.
+ */
+export function pickOpening(level: Level, ray: Ray, maxT: number): FaceHit | null {
+  const { o, d } = ray;
+  const sx = d[0] > 0 ? 1 : -1;
+  const sy = d[2] > 0 ? 1 : -1;
+  const tdx = d[0] !== 0 ? Math.abs(1 / d[0]) : Infinity;
+  const tdy = d[2] !== 0 ? Math.abs(1 / d[2]) : Infinity;
+  let cx = Math.floor(o[0]);
+  let cy = Math.floor(o[2]);
+  let tx = d[0] !== 0 ? (d[0] > 0 ? cx + 1 - o[0] : o[0] - cx) * tdx : Infinity;
+  let ty = d[2] !== 0 ? (d[2] > 0 ? cy + 1 - o[2] : o[2] - cy) * tdy : Infinity;
+  for (let i = 0; i < 1024; i++) {
+    let t: number;
+    let across: boolean;
+    if (tx < ty) {
+      t = tx;
+      tx += tdx;
+      cx += sx;
+      across = true;
+    } else {
+      t = ty;
+      ty += tdy;
+      cy += sy;
+      across = false;
+    }
+    if (!(t <= maxT)) return null;
+    if (cx < 0 || cy < 0 || cx >= level.width || cy >= level.height) continue;
+    const z = (o[1] + d[1] * t) / UNIT;
+    for (let f = 0; f < level.floors.length; f++) {
+      const floor = level.floors[f];
+      const c = floor.cells[cy * floor.width + cx];
+      if (!c || (!c.door && !c.window)) continue;
+      const bottom = floor.elevation + c.floorHeight;
+      const top = floor.elevation + c.ceilingHeight;
+      if (z < bottom || z > top) continue;
+      return {
+        face: 'wall',
+        floor: f,
+        x: o[0] + d[0] * t,
+        y: o[2] + d[2] * t,
+        z,
+        cell: { x: cx, y: cy },
+        front: across ? { x: cx - sx, y: cy } : { x: cx, y: cy - sy },
+        toward: across ? (sx > 0 ? 0 : 180) : sy > 0 ? 90 : 270,
+        bottom,
+        top,
+        roof: false,
+        t,
+      };
+    }
+  }
+  return null;
 }
 
 /** An object to point at: an upright cylinder (world units) round where it stands. */

@@ -11,7 +11,8 @@ import { normAngle, removeThings, updateThing, wallSides } from '../../project/o
 import { SPAN_ROOF, spanAt, type Space } from '../../project/space';
 import { UNIT } from '../../runtime/mesh';
 import { isEnemy, isWallThing, thingInfo } from '../../project/things';
-import type { CellPos, Floor, Level, Thing, ThingType } from '../../project/types';
+import { findStairs } from '../../project/stairs';
+import type { Cell, CellPos, Floor, Level, Thing, ThingType } from '../../project/types';
 import { commands, placeRefusal } from '../commands';
 import type { Ghost as MapGhost } from '../map/render';
 import { brushProps, inMap, placeExactly, ToolInput, towardFrom, type ToolKeys, type ToolPoint } from '../map/toolInput';
@@ -23,11 +24,11 @@ import { pickFace, pickPillar, snapSpot, turnStep, wheelTurn, type FaceHit, type
 import { view3d, type Held } from './state';
 
 /** Tools used with a click in Build mode (a press that moves looks round instead). The others draw with a drag, as on the map; Grab only looks. */
-export const CLICK_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['thing', 'exit', 'start', 'pick', 'door', 'window', 'fill']);
+export const CLICK_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['thing', 'exit', 'start', 'pick', 'door', 'window', 'fill', 'erase']);
 export const drawsWithDrag = (tool: ToolId): boolean => tool !== 'hand' && !CLICK_TOOLS.has(tool);
 /** Tools that take an object pointed at: pick it up (Select: select it, and a drag moves it, as on the map). */
-const OBJECT_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['thing', 'exit', 'start', 'select']);
-const PAINT_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['wall', 'floor', 'ceiling', 'erase']);
+const OBJECT_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['thing', 'exit', 'start', 'select', 'erase']);
+const PAINT_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['wall', 'floor', 'ceiling']);
 
 /** What the pointer is on, and what a click would do there. */
 export interface Target {
@@ -54,6 +55,8 @@ export interface Target {
   why: string | null;
   /** A click goes to the active tool even where it would refuse: the tool then says why, in its own words. */
   act: boolean;
+  /** The Eraser: what a click takes away ("Erase: this door (leaves a doorway)"). */
+  does?: string | null;
 }
 
 type Hand = { type: ThingType; props: Thing['props']; angle: number | null; name: string };
@@ -105,8 +108,16 @@ function wallAngle(level: Level, f: number, cell: CellPos, toward: number): numb
   return sides.includes(normAngle(toward)) ? normAngle(toward) : (sides[0] ?? normAngle(toward));
 }
 
-/** What the ray under the pointer meets, and what a click would do there. */
+/** What the ray under the pointer meets, and what a click would do there (the Eraser: which layer it takes). */
 export function aim(level: Level, space: Space, ray: Ray, pillars: readonly { id: string; floor: number; pillar: Pillar }[]): Target {
+  const t = aimAt(level, space, ray, pillars);
+  if (store.getState().tool !== 'erase' || view3d.build.held || t.kind === 'none') return t;
+  const p = peel(level, t);
+  if (!p) return { ...t, ok: false, act: false, why: 'Nothing to erase there.', does: null };
+  return { ...t, ok: !p.refuse, act: !p.refuse, why: p.refuse ? p.text : null, does: p.text };
+}
+
+function aimAt(level: Level, space: Space, ray: Ray, pillars: readonly { id: string; floor: number; pillar: Pillar }[]): Target {
   const b = view3d.build;
   const tool = store.getState().tool;
   const hit = pickFace(level, space, ray);
@@ -138,8 +149,33 @@ export function aim(level: Level, space: Space, ray: Ray, pillars: readonly { id
       return { ...none, kind: 'object', ...at, hx: at.x, hy: at.y, z: q.pillar.y0 * 8, floor: q.floor, cell, id: q.id, ok: true, why: null, act: true };
     }
   }
-  if (!hit) return none;
   const hand = inHand();
+  if (!hit) {
+    // Empty space: a drawing tool (a room, say) works on the plane of the floor being edited, as on the map.
+    const floor = store.floor;
+    const f = floor ? level.floors.indexOf(floor) : -1;
+    if (hand || b.held || tool === 'hand' || !floor || f < 0 || !(ray.d[1] < 0)) return none;
+    const at = (floor.elevation * UNIT - ray.o[1]) / ray.d[1];
+    if (!(at > 0) || at > 400) return none;
+    const x = ray.o[0] + ray.d[0] * at;
+    const y = ray.o[2] + ray.d[2] * at;
+    const cell = { x: Math.floor(x), y: Math.floor(y) };
+    const inside = inMap(floor, cell);
+    return {
+      ...none,
+      kind: 'floor',
+      x,
+      y,
+      z: floor.elevation,
+      hx: x,
+      hy: y,
+      floor: f,
+      cell,
+      ok: inside,
+      why: inside ? null : "That's outside the map.",
+      act: inside,
+    };
+  }
   const base: Target = {
     kind: hit.face,
     x: hit.x,
@@ -265,7 +301,7 @@ export function startDrawing(t: Target, keys: ToolKeys): void {
   }
   drawn.floor = t.floor;
   drawn.z = t.kind === 'wall' && t.face ? t.face.bottom : t.z;
-  tools3d.press({ floorId: floor.id, mx: t.hx, my: t.hy, cell: t.cell }, 0, keys);
+  tools3d.press({ floorId: floor.id, mx: t.hx, my: t.hy, cell: t.cell, thing: t.kind === 'object' ? (t.id ?? undefined) : undefined }, 0, keys);
   view3d.changed();
 }
 
@@ -299,6 +335,7 @@ export function endDrawing(done: boolean): void {
 /** A click in Build mode: pick up the object pointed at, put down what is in hand, or use the active tool there. */
 export function click(t: Target): void {
   const b = view3d.build;
+  if (!b.held && store.getState().tool === 'erase') return eraseAt(t);
   if (t.kind === 'object' && !b.held && t.id) return pickUp(t.id);
   const level = store.level;
   const floor = level?.floors[t.floor];
@@ -387,6 +424,12 @@ export function remove(t: Target | null): void {
   const level = store.level;
   const held = view3d.build.held;
   if (held?.kind === 'copy') return cancel();
+  if (!held && store.getState().tool === 'select') {
+    // The Select tool: what is selected goes, exactly as Del on the map.
+    commands.eraseSelection();
+    view3d.changed();
+    return;
+  }
   const id = held?.kind === 'move' ? held.id : t?.kind === 'object' ? t.id : null;
   const found = level && id ? findThing(level, id) : null;
   const sel = store.getState().selection;
@@ -409,6 +452,106 @@ export function remove(t: Target | null): void {
   if (ok) {
     view3d.build.held = null;
     store.setSelection({ things: [] });
+  }
+  view3d.changed();
+}
+
+// ---------------------------------------------------------------- the Eraser, one layer at a time
+
+type Peel = { text: string; refuse?: boolean; label?: string; edit?: (l: Level) => Level };
+
+/** The open floor beside a cell (the one in front first): what a wall or a window opened up takes after. */
+function openBeside(floor: Floor, at: CellPos, first: CellPos | null): Cell | null {
+  for (const q of [first, { x: at.x + 1, y: at.y }, { x: at.x - 1, y: at.y }, { x: at.x, y: at.y + 1 }, { x: at.x, y: at.y - 1 }]) {
+    if (!q || !inMap(floor, q)) continue;
+    const c = floor.cells[q.y * floor.width + q.x];
+    if (c.kind === 'floor' && !c.door && !c.window) return c;
+  }
+  return null;
+}
+
+/**
+ * What the Eraser takes in 3D, top first: an object (the floor stays), then a door, a window or a lift
+ * (a doorway, an opening, plain floor), stairs (flattened, as on the map), a wall pointed at (opened up
+ * to floor like the floor beside it). Only bare floor goes to empty space, as the map's eraser does it.
+ */
+function peel(level: Level, t: Target): Peel | null {
+  if (t.kind === 'object' && t.id) {
+    const found = findThing(level, t.id);
+    if (!found) return null;
+    const { thing } = found;
+    if (thing.type === 'player_start') return { text: 'The map needs its player start: pick it up and move it instead.', refuse: true };
+    const id = level.floors[found.f].id;
+    return {
+      text: `Erase: ${thingInfo(thing.type).name}`,
+      label: `Delete ${nameOf(thing.type)}`,
+      edit: (l) => editFloor(l, id, (f) => removeThings(f, [thing.id])),
+    };
+  }
+  const floor = level.floors[t.floor];
+  const at = t.cell;
+  if (!floor || !at || !inMap(floor, at)) return null;
+  const i = at.y * floor.width + at.x;
+  const c = floor.cells[i];
+  const id = floor.id;
+  const change = (label: string, patch: (c: Cell) => Cell) => ({
+    label,
+    edit: (l: Level) => editFloor(l, id, (f) => ({ ...f, cells: f.cells.map((x, j) => (j === i ? patch(x) : x)) })),
+  });
+  const here = floor.things.filter((x) => x.type !== 'player_start' && Math.floor(x.x) === at.x && Math.floor(x.y) === at.y);
+  if (c.kind !== 'wall' && here.length) {
+    const ids = here.map((x) => x.id);
+    return {
+      text: `Erase: ${here.length === 1 ? thingInfo(here[0].type).name : `${here.length} objects`}`,
+      label: 'Erase objects',
+      edit: (l) => editFloor(l, id, (f) => removeThings(f, ids)),
+    };
+  }
+  const beside = openBeside(floor, at, t.face?.front ?? null);
+  if (c.kind === 'wall') {
+    const { brush } = store.getState();
+    return {
+      text: 'Erase: this wall (it opens up to floor)',
+      ...change('Open up wall', (x) => ({
+        ...x,
+        kind: 'floor',
+        door: null,
+        floor: beside?.floor ?? brush.floor,
+        ceiling: beside?.ceiling ?? brush.ceiling,
+        floorHeight: beside?.floorHeight ?? 0,
+        ceilingHeight: beside?.ceilingHeight ?? 8,
+      })),
+    };
+  }
+  if (c.door) return { text: 'Erase: this door (leaves a doorway)', ...change('Remove door', (x) => ({ ...x, door: null })) };
+  if (c.window)
+    return {
+      text: 'Erase: this window (leaves an opening)',
+      ...change('Remove window', ({ window: _w, ...x }) => ({
+        ...x,
+        floorHeight: beside?.floorHeight ?? x.floorHeight,
+        ceilingHeight: beside?.ceilingHeight ?? x.ceilingHeight,
+      })),
+    };
+  if (c.lift) return { text: 'Erase: this lift (leaves plain floor)', ...change('Remove lift', ({ lift: _l, ...x }) => x) };
+  if (findStairs(floor, at)) return { text: 'Erase: these stairs (they flatten to floor)' };
+  if (c.kind === 'floor') return { text: 'Erase: removes this floor (it becomes solid)' };
+  return null;
+}
+
+/** The Eraser's click (and a right-click, when right-click erases): one layer, one undo step. */
+export function eraseAt(t: Target): void {
+  const level = store.level;
+  const p = level && t.kind !== 'none' ? peel(level, t) : null;
+  if (!level || !p || p.refuse) {
+    store.log('info', p?.text ?? 'Nothing to erase there.', true);
+    return;
+  }
+  if (p.edit) store.editLevel(p.label!, p.edit);
+  else if (t.cell) {
+    // Stairs and bare floor: the map's eraser, as a press and a release there.
+    tools3d.press({ floorId: level.floors[t.floor].id, mx: t.hx, my: t.hy, cell: t.cell }, 2, { shift: false, ctrl: false, alt: false });
+    tools3d.release(true);
   }
   view3d.changed();
 }

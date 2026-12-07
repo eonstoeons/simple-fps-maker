@@ -536,7 +536,8 @@ export class Preview {
   pillars(): { id: string; floor: number; pillar: Pillar }[] {
     const out: { id: string; floor: number; pillar: Pillar }[] = [];
     for (const s of this.stands)
-      out.push({ id: s.id, floor: s.floor, pillar: { x: s.x, y: s.y, r: Math.max(0.2, s.size * 0.35), y0: s.y0, y1: s.y0 + s.size } });
+      // The whole picture (it is size wide, turned to face the camera), and never too small to point at.
+      out.push({ id: s.id, floor: s.floor, pillar: { x: s.x, y: s.y, r: Math.max(0.2, s.size * 0.5), y0: s.y0, y1: s.y0 + Math.max(0.3, s.size) } });
     for (const p of this.plates) {
       const xs = p.corners.map((c) => c[0]);
       const hs = p.corners.map((c) => c[1]);

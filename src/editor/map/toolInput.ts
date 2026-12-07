@@ -45,6 +45,8 @@ export interface ToolPoint {
   angle?: number;
   /** The 3D view's Build mode only, Snap off: a new object goes exactly at (mx, my), not in the middle of its cell. */
   exact?: boolean;
+  /** The 3D view only: the object whose picture is pointed at (on the map: the one nearest the spot). */
+  thing?: string;
 }
 
 export interface ToolKeys {
@@ -188,7 +190,7 @@ export class ToolInput {
         return;
       }
       case 'select': {
-        const t = thingAt(level, mx, my);
+        const t = (p.thing && level.things.find((x) => x.id === p.thing)) || thingAt(level, mx, my);
         if (t) {
           store.setSelection({ things: [t.id] });
           store.beginStroke('Move object');

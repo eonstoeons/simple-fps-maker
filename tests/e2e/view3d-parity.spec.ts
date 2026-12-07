@@ -47,7 +47,18 @@ const savedMap = (page: Page) =>
     return JSON.parse(json) as unknown;
   });
 
-const setTool = (page: Page, tool: Tool) => page.evaluate((t) => window.sfm.setTool(t), tool);
+const setTool = (page: Page, tool: Tool | 'thing') => page.evaluate((t) => window.sfm.setTool(t), tool);
+
+/** On the map: a click at a spot (cells, with fractions). */
+async function clickMap(page: Page, x: number, y: number): Promise<void> {
+  const box = (await page.getByTestId('map-canvas').boundingBox())!;
+  const v = await page.evaluate(() => window.sfm.getView());
+  await page.mouse.click(box.x + v.x + x * v.zoom, box.y + v.y + y * v.zoom);
+}
+
+const UPSTAIRS: Cam = { x: 13.5, y: 25.5, z: 16, yaw: NORTH, pitch: -29 };
+/** South of the wall row, looking at it. */
+const AT_ROW: Cam = { x: 13.5, y: 24, z: 5, yaw: NORTH, pitch: -5 };
 
 async function open3d(page: Page): Promise<void> {
   await page.getByTestId('view-mode-3d').click();
@@ -73,8 +84,8 @@ async function click3d(page: Page, cam: Cam, at: Spot, cell: string): Promise<vo
   await page.mouse.click(p.x, p.y);
 }
 
-/** Press on one spot, move to another, let go. */
-async function drag3d(page: Page, cam: Cam, from: Spot, to: Spot, cell: string): Promise<void> {
+/** Press on one spot, move to another, let go (`shot`: a picture just before letting go). */
+async function drag3d(page: Page, cam: Cam, from: Spot, to: Spot, cell: string, shot?: string): Promise<void> {
   const a = await spot(page, cam, from);
   const b = await spot(page, cam, to);
   await page.mouse.move(a.x - 2, a.y);
@@ -82,6 +93,7 @@ async function drag3d(page: Page, cam: Cam, from: Spot, to: Spot, cell: string):
   await expect(page.getByTestId('view3d-wrap')).toHaveAttribute('data-cell', cell);
   await page.mouse.down();
   await page.mouse.move(b.x, b.y, { steps: 12 });
+  if (shot) await page.screenshot({ path: `${SHOTS}/parity-${shot}.png` });
   await page.mouse.up();
 }
 
@@ -100,6 +112,7 @@ async function parity(page: Page, c: Case): Promise<void> {
   const errors = collectErrors(page);
   await fresh(page);
   await c.setup?.(page);
+  await page.getByTestId('view-mode-map').click();
   await setTool(page, c.tool);
   const before = await savedMap(page);
   await c.map(page);
@@ -190,18 +203,17 @@ test('Water: a floor selected with a click, then Shallow water in Properties', a
     tool: 'select',
     map: (p) => clickCell(p, 14, 23),
     view: (p) => click3d(p, GROUND, [14.5, 23.5, 0], '0:14,23'),
-    after: (p) => p.getByTestId('prop-water-kind').getByRole('radio', { name: 'Shallow' }).click(),
+    after: (p) => p.getByTestId('prop-water-kind').getByRole('radio', { name: 'Shallow', exact: true }).click(),
   });
 });
 
 // ---------------------------------------------------------------- drags: room, wall, floor, raise and lower, stairs, corridor
 
-test('Room: a drag on the floor builds a room', async ({ page }) => {
+test("Room: a drag on the floor builds a room (across the first room's west wall: they join)", async ({ page }) => {
   await parity(page, {
     tool: 'room',
-    map: (p) => dragCells(p, [12, 21], [15, 23]),
-    view: (p) => drag3d(p, GROUND, [12.5, 21.5, 0], [15.5, 23.5, 0], '0:12,21'),
-    shot: 'room',
+    map: (p) => dragCells(p, [8, 17], [3, 13]),
+    view: (p) => drag3d(p, { x: 11.5, y: 15.5, z: 6, yaw: 180, pitch: -25 }, [8.5, 17.5, 0], [3.5, 13.5, 0], '0:8,17', 'room-drag'),
   });
 });
 
@@ -228,6 +240,7 @@ test('Raise and lower: a box selected with a drag, raised 3 steps and lowered 1 
     tool: 'select',
     map: (p) => dragCells(p, [12, 21], [14, 22]),
     view: (p) => drag3d(p, GROUND, [12.5, 21.5, 0], [14.5, 22.5, 0], '0:12,21'),
+    shot: 'selected',
     after: async (p) => {
       for (let i = 0; i < 3; i++) await more(p).click();
       await p.getByTestId('prop-floor-height').getByRole('button', { name: 'Less' }).click();
@@ -310,4 +323,155 @@ test('Copy and paste: a box selected, Ctrl+C, Ctrl+V, then a click where it goes
       await click3d(p, GROUND, [15.5, 23.5, 0], '0:15,23');
     },
   });
+});
+
+// ---------------------------------------------------------------- Del after selecting in 3D, doors, the Eraser's layers
+
+/** A door in the middle of the wall row (13, 20), put there on the map. */
+async function door(page: Page): Promise<void> {
+  await wallRow(page);
+  await setTool(page, 'door');
+  await clickCell(page, 13, 20);
+}
+
+const del = (p: Page) => p.keyboard.press('Delete');
+
+test('Del after selecting a zombie in 3D: as on the map', async ({ page }) => {
+  await parity(page, {
+    setup: (p) => p.evaluate(() => void window.sfm.placeThing(15, 21, 'enemy_zombie')),
+    tool: 'select',
+    map: (p) => clickCell(p, 15, 21),
+    view: (p) => click3d(p, GROUND, [15.5, 21.5, 4], '0:15,21'),
+    after: del,
+  });
+});
+
+test('Del after selecting a medkit in 3D: as on the map', async ({ page }) => {
+  await parity(page, {
+    setup: (p) => p.evaluate(() => void window.sfm.placeThing(13, 22, 'pickup_medkit')),
+    tool: 'select',
+    map: (p) => clickCell(p, 13, 22),
+    view: (p) => click3d(p, GROUND, [13.5, 22.5, 1], '0:13,22'),
+    after: del,
+  });
+});
+
+test('Del after selecting a barrel placed freely in a cell it shares with a medkit: as on the map', async ({ page }) => {
+  await parity(page, {
+    setup: async (p) => {
+      await p.evaluate(() => void window.sfm.placeThing(14, 22, 'pickup_medkit'));
+      await setTool(p, 'thing');
+      await open3d(p);
+      if ((await p.getByTestId('view3d-snap').innerText()).includes('grid')) await p.getByTestId('view3d-snap').click();
+      await openTab(p, 'objects');
+      await p.getByTestId('thing-barrel').click();
+      await click3d(p, GROUND, [14.3, 22.8, 0], '0:14,22');
+      await expect.poll(() => p.evaluate(() => window.sfm.getLevel()!.floors[0].things.filter((t) => t.type === 'barrel').length)).toBe(1);
+    },
+    tool: 'select',
+    map: async (p) => {
+      const b = (await p.evaluate(() => window.sfm.getLevel()!.floors[0].things.find((t) => t.type === 'barrel')))!;
+      await clickMap(p, b.x, b.y);
+    },
+    view: (p) => click3d(p, GROUND, [14.3, 22.8, 2], '0:14,22'),
+    after: del,
+  });
+});
+
+test('Del after selecting a medkit on Floor 2 in 3D: as on the map', async ({ page }) => {
+  await parity(page, {
+    setup: (p) =>
+      p.evaluate(() => {
+        window.sfm.switchFloor(1);
+        window.sfm.placeThing(13, 21, 'pickup_medkit');
+        window.sfm.switchFloor(0);
+      }),
+    tool: 'select',
+    map: async (p) => {
+      await p.evaluate(() => window.sfm.switchFloor(1));
+      await clickCell(p, 13, 21);
+    },
+    view: (p) => click3d(p, UPSTAIRS, [13.5, 21.5, 11], '1:13,21'),
+    after: del,
+  });
+});
+
+test('A door selected in 3D shows in Properties, and Backspace erases it as on the map', async ({ page }) => {
+  await parity(page, {
+    setup: door,
+    tool: 'select',
+    map: (p) => clickCell(p, 13, 20),
+    view: async (p) => {
+      await click3d(p, AT_ROW, [13.5, 20.98, 3], '0:13,20');
+      await expect(p.getByTestId('prop-door')).toBeVisible();
+      await p.screenshot({ path: `${SHOTS}/parity-door-selected.png` });
+    },
+    after: (p) => p.keyboard.press('Backspace'),
+  });
+});
+
+test('The Door tool on a door already there gives it the key chosen, as on the map', async ({ page }) => {
+  await parity(page, {
+    setup: async (p) => {
+      await door(p);
+      await p.getByTestId('tool-options').getByRole('radio', { name: 'Red' }).click();
+    },
+    tool: 'door',
+    map: (p) => clickCell(p, 13, 20),
+    view: (p) => click3d(p, AT_ROW, [13.5, 20.98, 3], '0:13,20'),
+  });
+});
+
+test('The Window tool on a window fills it back in, as on the map', async ({ page }) => {
+  await parity(page, {
+    setup: async (p) => {
+      await wallRow(p);
+      await setTool(p, 'window');
+      await clickCell(p, 13, 20);
+    },
+    tool: 'window',
+    map: (p) => clickCell(p, 13, 20),
+    view: (p) => click3d(p, AT_ROW, [13.5, 20.98, 4], '0:13,20'),
+  });
+});
+
+test('The Eraser in 3D takes one layer: a zombie, a door, a wall and stairs each leave floor; the hover names what goes', async ({ page }) => {
+  const errors = collectErrors(page);
+  await fresh(page);
+  await page.evaluate(() => void window.sfm.placeThing(13, 22, 'enemy_zombie'));
+  await door(page);
+  await setTool(page, 'erase');
+  await open3d(page);
+  const wrap = page.getByTestId('view3d-wrap');
+  const cell = (x: number, y: number) => page.evaluate(([x, y]) => window.sfm.getCell(x, y)!, [x, y] as const);
+  const erase = async (cam: Cam, at: Spot, does: RegExp, shot?: string) => {
+    const p = await spot(page, cam, at);
+    await page.mouse.move(p.x - 2, p.y);
+    await page.mouse.move(p.x, p.y);
+    await expect(wrap).toHaveAttribute('data-does', does);
+    if (shot) await page.screenshot({ path: `${SHOTS}/erase-${shot}.png` });
+    await page.mouse.click(p.x, p.y);
+  };
+  // Bare floor: said before (it would go to empty space, as on the map), not clicked.
+  const bare = await spot(page, GROUND, [14.5, 23.5, 0]);
+  await page.mouse.move(bare.x, bare.y);
+  await expect(wrap).toHaveAttribute('data-does', 'Erase: removes this floor (it becomes solid)');
+  // The zombie goes; its floor stays.
+  await erase(GROUND, [13.5, 22.5, 4], /^Erase: zombie$/i, 'zombie');
+  await expect.poll(() => page.evaluate(() => window.sfm.getLevel()!.floors[0].things.some((t) => t.type === 'enemy_zombie'))).toBe(false);
+  expect((await cell(13, 22)).kind).toBe('floor');
+  // The door goes: a doorway.
+  await erase(AT_ROW, [13.5, 20.98, 3], /^Erase: this door \(leaves a doorway\)$/, 'door');
+  await expect.poll(async () => (await cell(13, 20)).door ?? null).toBeNull();
+  expect((await cell(13, 20)).kind).toBe('floor');
+  // A wall pointed at opens up to floor.
+  await erase(WEST, [6.98, 21.5, 3], /^Erase: this wall \(it opens up to floor\)$/, 'wall');
+  await expect.poll(async () => (await cell(6, 21)).kind).toBe('floor');
+  // Stairs flatten to floor.
+  const h = (await cell(11, 28)).floorHeight;
+  expect(h).toBeGreaterThan(0);
+  await erase({ x: 11.5, y: 25, z: 6, yaw: 90, pitch: -30 }, [11.5, 28.5, h], /^Erase: these stairs \(they flatten to floor\)$/, 'stairs');
+  await expect.poll(async () => (await cell(11, 28)).floorHeight).toBe(0);
+  expect((await cell(11, 28)).kind).toBe('floor');
+  expect(errors).toEqual([]);
 });

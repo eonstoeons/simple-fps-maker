@@ -17,6 +17,7 @@ import { isTextEntry } from '../shortcuts';
 import { store, useEditor } from '../store';
 import type { SidebarTab } from '../types';
 import { textureCache } from '../map/textureCache';
+import { rightErases } from '../map/toolInput';
 import {
   aim,
   cancel,
@@ -28,6 +29,7 @@ import {
   drawsWithDrag,
   drawTo,
   endDrawing,
+  eraseAt,
   handText,
   inHand,
   playFromHere,
@@ -264,7 +266,7 @@ export function View3D() {
       )}
       <div className="view3d-help" data-testid="view3d-help">
         {b.on
-          ? `${b.held ? 'Click floor: put down' : tool === 'pick' ? 'Click a wall, floor or ceiling: pick its textures' : drawsWithDrag(tool) ? 'Click or drag: use the tool (right-drag looks round)' : 'Click floor: put down'} · Click object: pick up, click to put down · [ ] or wheel: turn · Del delete · C copy · Esc put back · G grid/free · P play from here · B stop building · WASD E/Q fly · arrows look`
+          ? `${b.held ? 'Click floor: put down' : tool === 'pick' ? 'Click a wall, floor or ceiling: pick its textures' : drawsWithDrag(tool) ? 'Click or drag: use the tool (right-drag looks round)' : tool === 'thing' || tool === 'exit' || tool === 'start' ? 'Click floor: put down' : 'Click: use the tool'} · Click object: pick up, click to put down · [ ] or wheel: turn · Del delete · C copy · Esc put back · G grid/free · P play from here · B stop building · WASD E/Q fly · arrows look`
           : 'Drag or arrows to look · WASD move · E/Space up · Q down · Shift fast · R reset · B build · P play from here'}
         {mode === '3d' && !b.on ? ' · Press B or Build to place objects here.' : ''}
       </div>
@@ -302,7 +304,7 @@ function Live3D() {
     let owed = false;
     const keys: FlyInput = {};
     /** A press on the view: a drag looks round; in Build mode a press that hardly moves is a click. */
-    let drag: { id: number; x: number; y: number; sx: number; sy: number; click: boolean; moved: boolean; draw: boolean } | null = null;
+    let drag: { id: number; x: number; y: number; sx: number; sy: number; click: boolean; moved: boolean; draw: boolean; erase: boolean } | null = null;
     /** The pointer over the view (CSS pixels from its top left), for Build mode. */
     let pointer: { x: number; y: number } | null = null;
     let target: Target | null = null;
@@ -358,6 +360,7 @@ function Live3D() {
       // What a click acts on, for tests and scripts: "floor:x,y", and a wall's face the way to it.
       wrap.dataset.cell = target?.cell ? `${target.floor}:${target.cell.x},${target.cell.y}` : '';
       wrap.dataset.face = target?.face?.toward != null ? String(target.face.toward) : '';
+      wrap.dataset.does = target?.does ?? '';
     };
     const request = () => {
       if (!raf && !disposed) raf = requestAnimationFrame(frame);
@@ -466,6 +469,15 @@ function Live3D() {
           g.fillStyle = no ? '#ff8a8a' : '#e8f5ee';
           g.fillText(label, lp.x + 14, lp.y - 3);
         }
+      }
+      // The Eraser: what a click takes away, by the pointer.
+      if (t.does) {
+        g.font = '600 13px system-ui, sans-serif';
+        const tw = g.measureText(t.does).width;
+        g.fillStyle = 'rgba(11, 13, 16, 0.85)';
+        g.fillRect(pointer.x + 14, pointer.y + 10, tw + 12, 22);
+        g.fillStyle = t.ok ? '#ffd27a' : '#ff8a8a';
+        g.fillText(t.does, pointer.x + 20, pointer.y + 25);
       }
       g.lineWidth = 2;
       if (t.kind === 'object') {
@@ -648,7 +660,9 @@ function Live3D() {
         pressed = !!t;
       }
       const draw = pressed && drawing();
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, click: left && !pressed, moved: false, draw };
+      // A right-click that does not move erases (when right-click erases, as on the map); a right-drag looks round.
+      const erase = view3d.build.on && e.pointerType === 'mouse' && e.button === 2 && !view3d.build.held && rightErases(keysOf(e));
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, click: left && !pressed, moved: false, draw, erase };
       try {
         canvas.setPointerCapture(e.pointerId);
       } catch {
@@ -669,7 +683,7 @@ function Live3D() {
           drawTo(level, preview.spaceNow, screenRay(c, pointer.x, pointer.y, canvas.clientWidth || 1, canvas.clientHeight || 1), keysOf(e));
         return request();
       }
-      if (drag.click && !drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return request();
+      if ((drag.click || drag.erase) && !drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return request();
       drag.moved = true;
       const dx = e.clientX - drag.x;
       const dy = e.clientY - drag.y;
@@ -684,6 +698,13 @@ function Live3D() {
       drag = null;
       if (d.draw) {
         endDrawing(e.type === 'pointerup');
+        return request();
+      }
+      if (e.type === 'pointerup' && d.erase && !d.moved && view3d.build.on) {
+        pointer = at(e);
+        const c = cameraNow();
+        const t = c && aimNow(c);
+        if (t) eraseAt(t);
         return request();
       }
       if (e.type === 'pointerup' && d.click && !d.moved && view3d.build.on) {

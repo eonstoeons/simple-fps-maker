@@ -91,7 +91,10 @@ test('the MULTIPLAYER switch hides and brings back multiplayer without deleting 
   await page.getByTestId('gs-mp-horde-waves').press('Enter');
   await page.getByTestId('gs-mp-horde-waves').blur();
   await expect.poll(() => page.evaluate(() => window.sfm.gameSettings().multiplayer.horde.waves)).toBe(7);
-  await page.getByTestId('gs-mp-advanced').uncheck({ force: true });
+  // The switch is at the top of the dialog, scrolled under the tab's sticky heading now: use it from the keyboard.
+  await page.getByTestId('gs-mp-advanced').focus();
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('gs-mp-advanced')).not.toBeChecked();
   await expect(page.getByTestId('gs-mp-off-note')).toBeVisible();
   await page.getByTestId('game-settings-done').click();
   // Off: the tab is there with its button; the map keeps its Horde type and markers; only Campaign shows as a type.

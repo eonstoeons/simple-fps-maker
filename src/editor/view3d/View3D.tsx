@@ -16,8 +16,10 @@ import { UNIT } from '../../runtime/mesh';
 import { isTextEntry } from '../shortcuts';
 import { store, useEditor } from '../store';
 import type { SidebarTab } from '../types';
+import type { CellPos, Floor } from '../../project/types';
 import { textureCache } from '../map/textureCache';
 import { rightErases } from '../map/toolInput';
+import { EDGE_TEXT, peelCell } from '../map/peel';
 import { contextItems } from '../map/MapCanvas';
 import { ContextMenu, type MenuItem } from '../components/ContextMenu';
 import {
@@ -26,6 +28,7 @@ import {
   checkHeld,
   click,
   copy,
+  deleteSelection,
   drawing,
   drawn,
   drawsWithDrag,
@@ -280,6 +283,30 @@ export function View3D() {
   );
 }
 
+/**
+ * The map's right-click menu for what a right-click in 3D is on, with its Erase as the 3D view deletes
+ * (build.ts deleteSelection: one rule for the Eraser, Delete and this menu). On the edge of the level, it
+ * says there is nothing there to delete.
+ */
+function menuItems(floor: Floor, m: { floor: number; cell: CellPos; mx: number; my: number; edge?: boolean }): MenuItem[] {
+  if (m.mx < 0) return [{ label: EDGE_TEXT, disabled: true }];
+  const level = store.level;
+  const peel = level && !m.edge ? peelCell(level, m.floor, m.cell, store.getState().brush, null, '3d', false) : null;
+  const erase = peel ? { label: peel.text.replace(/^Erase: /, 'Delete '), run: () => void deleteSelection() } : { label: EDGE_TEXT, run: null };
+  // What a menu item changes shows at once (a second click then meets what is there now).
+  return contextItems(floor, m.cell, m.mx, m.my, erase).map((it) =>
+    !it.separator && it.action
+      ? {
+          ...it,
+          action: () => {
+            it.action!();
+            view3d.refresh?.();
+          },
+        }
+      : it,
+  );
+}
+
 /** The live picture: made when shown, let go when hidden. */
 function Live3D() {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -360,7 +387,10 @@ function Live3D() {
         view3d.setCamera(level.id, c);
         request();
       } else lastT = 0;
-      if (syncHand()) build();
+      // While building, the edge of the level gets its own look (never a wall's): off, the view is as the game.
+      const edges = preview.edges !== view3d.build.on;
+      preview.edges = view3d.build.on;
+      if (syncHand() || edges) build();
       target = aimNow(c);
       let ghost: Ghost | null = null;
       const hand = view3d.build.on ? inHand() : null;
@@ -387,7 +417,8 @@ function Live3D() {
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, overlay.width, overlay.height);
       const t = target;
-      if (!view3d.build.on || !t || !pointer) return;
+      // What is selected shows while building, wherever the pointer is; what the pointer is over, only while it is over the view.
+      if (!view3d.build.on) return;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
@@ -434,15 +465,53 @@ function Live3D() {
       const level = store.level;
       const floor = store.floor;
       const fi = level && floor ? level.floors.indexOf(floor) : -1;
-      // The cells selected (Select tool), on their floors.
-      const sel = store.getState().selection.cells;
+      // What is selected (Select tool), on its floor: solid cyan, and it stays when the pointer moves on.
+      // (What the pointer is over is drawn differently: dashed white with Select, yellow round an object.)
+      const SELECTED = 'rgba(76, 201, 255, 0.95)';
+      const { cells: sel, things: selThings } = store.getState().selection;
       if (floor && preview.spaceNow && sel.length && sel.length <= 4000)
         for (const i of sel) {
           const cx = i % floor.width;
           const cy = Math.floor(i / floor.width);
+          const cell = floor.cells[i];
+          if (cell?.kind === 'wall') {
+            // A wall: its block, outlined on all four sides, from its floor up one storey.
+            const y0 = floor.elevation * UNIT;
+            const y1 = (floor.elevation + 8) * UNIT;
+            for (const [ax, ay, bx, by] of [
+              [cx, cy, cx + 1, cy],
+              [cx + 1, cy, cx + 1, cy + 1],
+              [cx + 1, cy + 1, cx, cy + 1],
+              [cx, cy + 1, cx, cy],
+            ])
+              shape(
+                [
+                  [ax, y0, ay],
+                  [bx, y0, by],
+                  [bx, y1, by],
+                  [ax, y1, ay],
+                ],
+                SELECTED,
+                'rgba(76, 201, 255, 0.12)',
+                2.5,
+              );
+            continue;
+          }
           const sz = standHeight(preview.spaceNow, fi, cx + 0.5, cy + 0.5) * UNIT + 0.025;
-          shape(cellAt(cx, cy, sz), 'rgba(76, 201, 255, 0.9)', 'rgba(76, 201, 255, 0.16)', 1.5);
+          shape(cellAt(cx, cy, sz), SELECTED, 'rgba(76, 201, 255, 0.16)', 1.5);
         }
+      if (selThings.length)
+        for (const q of preview.pillars()) {
+          if (!selThings.includes(q.id)) continue;
+          const r = box(q.pillar.x, q.pillar.y, q.pillar.r * 1.3, q.pillar.y0, q.pillar.y1);
+          if (!r) continue;
+          g.strokeStyle = SELECTED;
+          g.lineWidth = 3;
+          g.strokeRect(r.x - 5, r.y - 5, r.w + 10, r.h + 10);
+          g.fillStyle = 'rgba(76, 201, 255, 0.12)';
+          g.fillRect(r.x - 5, r.y - 5, r.w + 10, r.h + 10);
+        }
+      if (!t || !pointer) return;
       // A drag with a drawing tool: what it would make, on its floor's plane (red where the tool would refuse).
       if (drawing() && floor) {
         const gz = drawn.z * UNIT + 0.03;
@@ -515,9 +584,11 @@ function Live3D() {
       // (Pick Textures: blue): the floor's cell, the wall's face, or the ceiling's cell.
       const placing = !!inHand();
       const tool = store.getState().tool;
-      const look = !placing && (tool === 'pick' || tool === 'select');
-      const tone = !t.ok ? bad : look ? '#4cc9ff' : good;
-      const tint = !t.ok ? 'rgba(255, 70, 70, 0.22)' : look ? 'rgba(76, 201, 255, 0.2)' : 'rgba(70, 217, 138, 0.2)';
+      const look = !placing && tool === 'pick';
+      const hover = !placing && tool === 'select';
+      const tone = !t.ok ? bad : hover ? 'rgba(255, 255, 255, 0.9)' : look ? '#4cc9ff' : good;
+      const tint = !t.ok ? 'rgba(255, 70, 70, 0.22)' : hover ? null : look ? 'rgba(76, 201, 255, 0.2)' : 'rgba(70, 217, 138, 0.2)';
+      if (hover) g.setLineDash([6, 4]);
       const f = t.face;
       if (f && f.toward !== null) {
         // The wall's face: on the side of the wall cell the pointer sees.
@@ -569,8 +640,9 @@ function Live3D() {
           g.stroke();
         }
       }
+      g.setLineDash([]);
       // Where it cannot go: the ghost turns red (or a red ring where there is no ghost to show).
-      if (!t.ok) {
+      if (!t.ok && !t.edge) {
         const s = ghost?.stands[0];
         const r = s && box(s.x, s.y, s.size / 2, s.y0, s.y0 + s.size);
         g.strokeStyle = bad;
@@ -707,6 +779,17 @@ function Live3D() {
       if (dx || dy) moveCamera((c) => lookBy(c, dx, dy));
       request();
     };
+    /**
+     * The picture is behind the map (a change made elsewhere, or undone, shows a moment later): a click now
+     * would meet what was there before. Draw it as it is now and let this click go, saying why.
+     */
+    const caughtUp = (): boolean => {
+      if (store.level === built?.level) return false;
+      if (timer) clearTimeout(timer);
+      build();
+      store.log('info', 'The 3D view was still showing the last change. It is up to date now: click again.', true);
+      return true;
+    };
     const up = (e: PointerEvent) => {
       if (drag?.id !== e.pointerId) return;
       const d = drag;
@@ -715,6 +798,7 @@ function Live3D() {
         endDrawing(e.type === 'pointerup');
         return request();
       }
+      if (e.type === 'pointerup' && !d.moved && (d.erase || d.menu || d.click) && view3d.build.on && caughtUp()) return request();
       if (e.type === 'pointerup' && d.erase && !d.moved && view3d.build.on) {
         pointer = at(e);
         const c = cameraNow();
@@ -733,7 +817,7 @@ function Live3D() {
           const id = level.floors[m.floor].id;
           if (store.floor?.id !== id) store.switchFloor(id);
           const floor = store.floor;
-          if (floor) setMenu({ x: e.clientX, y: e.clientY, items: contextItems(floor, m.cell, m.mx, m.my) });
+          if (floor) setMenu({ x: e.clientX, y: e.clientY, items: menuItems(floor, m) });
         }
         return request();
       }
@@ -836,6 +920,11 @@ function Live3D() {
     document.addEventListener('visibilitychange', shown);
     const offs = [store.subscribe(check), view3d.subscribe(request), textureCache().onChange(picturesChanged)];
     view3d.canvas = canvas;
+    view3d.refresh = () => {
+      if (disposed || store.level === built?.level) return;
+      if (timer) clearTimeout(timer);
+      build();
+    };
     view3d.live = {
       sample: () => preview.sample(),
       get builds() {
@@ -871,6 +960,7 @@ function Live3D() {
       document.removeEventListener('visibilitychange', shown);
       view3d.live = null;
       view3d.canvas = null;
+      view3d.refresh = null;
       view3d.hovered = false;
       preview.dispose();
     };

@@ -32,6 +32,39 @@ export interface Peel {
 /** The last layer: bare floor to empty space. The hover warns with these words. */
 export const PEEL_FLOOR_TEXT = 'Erase: removes this floor (it becomes solid)';
 
+/**
+ * The 3D view's words for the edge of the level: a face where open space meets empty space or the map's
+ * border. It looks like a wall in the game, but nothing is built there to select or delete.
+ */
+export const EDGE_TEXT = 'Edge of the level: nothing here to delete';
+
+/**
+ * How the 3D view deletes (the Eraser, Select + Delete and the right-click menu all alike). The owner, build
+ * 2892f05: in 3D a deleted wall was "replaced with another wall you can't delete". Empty space is drawn in 3D
+ * as a wall the game's player cannot pass, so in 3D:
+ *   - an outer wall (empty space or the map's border beside it) becomes empty space too: outside the level,
+ *     as on the map; nothing new is built (the 3D view shows the edge of the level there, with a look of its
+ *     own while building);
+ *   - bare floor becomes empty space as on the map, in words that say what it looks like in 3D.
+ * Everything else is as on the map.
+ */
+export type PeelView = 'map' | '3d';
+
+const OUTER_WALL_TEXT = 'Erase: this outer wall (it becomes the edge of the level)';
+const FLOOR_3D_TEXT = 'Erase: this floor (it becomes empty space, the edge of the level)';
+
+/** A wall cell with empty space or the map's border beside it (not across a corner). */
+export function isOuterWall(floor: Floor, at: CellPos): boolean {
+  for (const q of [
+    { x: at.x + 1, y: at.y },
+    { x: at.x - 1, y: at.y },
+    { x: at.x, y: at.y + 1 },
+    { x: at.x, y: at.y - 1 },
+  ])
+    if (!inside(floor, q) || floor.cells[q.y * floor.width + q.x].kind === 'empty') return true;
+  return false;
+}
+
 const inside = (f: Floor, p: CellPos) => p.x >= 0 && p.y >= 0 && p.x < f.width && p.y < f.height;
 
 /** The open floor beside a cell (the one in front first): what a wall or a window opened up takes after. */
@@ -49,7 +82,15 @@ function openBeside(floor: Floor, at: CellPos, first: CellPos | null): Cell | nu
  * `front`: the cell the wall was seen from (the 3D view), whose floor an opened wall takes after.
  * `brush`: the floor and ceiling textures an opened wall gets with no floor beside it.
  */
-export function peelCell(level: Level, f: number, at: CellPos, brush: { floor: string; ceiling: string }, front: CellPos | null = null): Peel | null {
+export function peelCell(
+  level: Level,
+  f: number,
+  at: CellPos,
+  brush: { floor: string; ceiling: string },
+  front: CellPos | null = null,
+  view: PeelView = 'map',
+  objects = true,
+): Peel | null {
   const floor = level.floors[f];
   if (!floor || !inside(floor, at)) return null;
   const i = at.y * floor.width + at.x;
@@ -57,7 +98,7 @@ export function peelCell(level: Level, f: number, at: CellPos, brush: { floor: s
   const id = floor.id;
   const change = (patch: (c: Cell) => Cell) => (l: Level) => editFloor(l, id, (fl) => ({ ...fl, cells: fl.cells.map((x, j) => (j === i ? patch(x) : x)) }));
   const here = floor.things.filter((x) => x.type !== 'player_start' && Math.floor(x.x) === at.x && Math.floor(x.y) === at.y);
-  if (c.kind !== 'wall' && here.length) {
+  if (objects && c.kind !== 'wall' && here.length) {
     const ids = here.map((x) => x.id);
     return {
       kind: 'objects',
@@ -67,6 +108,8 @@ export function peelCell(level: Level, f: number, at: CellPos, brush: { floor: s
     };
   }
   const beside = openBeside(floor, at, front);
+  const empty = (l: Level) => editFloor(l, id, (fl) => paintCells(fl, [at], { mode: 'erase' }));
+  if (view === '3d' && c.kind === 'wall' && (!beside || isOuterWall(floor, at))) return { kind: 'wall', text: OUTER_WALL_TEXT, label: 'Erase wall', edit: empty };
   if (c.kind === 'wall')
     return {
       kind: 'wall',
@@ -117,5 +160,5 @@ export function peelCell(level: Level, f: number, at: CellPos, brush: { floor: s
       label: 'Open the floor over the stairs',
       edit: change(({ water: _w, ...x }) => ({ ...x, floor: OPEN })),
     };
-  return { kind: 'floor', text: PEEL_FLOOR_TEXT, label: 'Erase', edit: (l) => editFloor(l, id, (fl) => paintCells(fl, [at], { mode: 'erase' })) };
+  return { kind: 'floor', text: view === '3d' ? FLOOR_3D_TEXT : PEEL_FLOOR_TEXT, label: 'Erase', edit: empty };
 }

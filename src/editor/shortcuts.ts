@@ -6,6 +6,7 @@ import { keyState } from './keys';
 import { store } from './store';
 import { TOOL_BY_KEY } from './tools';
 import { view3dOwnsKey } from './view3d/state';
+import { deleteSelection } from './view3d/build';
 
 /** Inputs that are not typed in: tick boxes, sliders, colours, buttons. */
 const NOT_TEXT = new Set(['checkbox', 'radio', 'range', 'color', 'button', 'submit', 'reset', 'file', 'image']);
@@ -205,7 +206,9 @@ export function installShortcuts(): () => void {
     switch (e.key) {
       case 'Delete':
       case 'Backspace':
-        commands.eraseSelection();
+        // In the full 3D view, what is selected goes as the 3D view deletes (build.ts), wherever the pointer is.
+        if (store.getState().viewMode === '3d') deleteSelection();
+        else commands.eraseSelection();
         e.preventDefault();
         return;
       case 'Escape':

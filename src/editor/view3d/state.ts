@@ -68,6 +68,12 @@ export const view3d = {
   },
   /** The map cell last clicked on the 2D map. */
   lastClick: null as { levelId: string; floorId: string; cell: CellPos } | null,
+  /**
+   * Draw the change just made at once (the open 3D view sets it). A change otherwise shows a moment later
+   * (200 ms, up to 2 s on a big map); a second click in that moment met the old picture and took the next
+   * layer (the owner, build 2892f05: a wall's floor went to empty space, which showed as a wall).
+   */
+  refresh: null as (() => void) | null,
 
   camera(levelId: string | null | undefined): ViewCamera | null {
     return (levelId && cameras.get(levelId)) || null;

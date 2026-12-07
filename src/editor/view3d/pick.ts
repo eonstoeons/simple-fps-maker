@@ -6,7 +6,7 @@
  * Map spots are (x, y) in cells, heights in height steps.
  */
 import { SPAN_ROOF, bandAt, spanAt, type Space } from '../../project/space';
-import type { CellPos, Level } from '../../project/types';
+import { FLOOR_SPACING, type CellPos, type Level } from '../../project/types';
 import { UNIT } from '../../runtime/mesh';
 import type { ViewCamera } from './camera';
 
@@ -81,11 +81,23 @@ export interface SurfaceHit {
   span: number;
   /** A floor that is the top of a building (outdoor air above), not a floor inside it. */
   roof: boolean;
+  /**
+   * The edge of the level: the face the game draws where open space meets empty space (nothing built on
+   * any floor) or the map's border. It looks like a wall, but there is nothing there to select or delete.
+   */
+  edge?: boolean;
+}
+
+/** How high the face the game draws between span s and empty space beside it goes (mesh.ts: one storey under the sky, none round a rooftop), or null. */
+function edgeTop(space: Space, s: number): number | null {
+  if (space.flags[s] & SPAN_ROOF) return null;
+  return Number.isFinite(space.top[s]) ? space.top[s] : space.bottom[s] + FLOOR_SPACING;
 }
 
 /**
  * The first floor, wall or ceiling the ray meets, walking the map cell by cell. A column with nothing
- * built on any floor lets it through (there is nothing there to see); off the map too.
+ * built on any floor lets it through, but where the ray leaves open space for it (or for the map's
+ * border) it meets the face the game draws there: the edge of the level (`edge`).
  */
 export function pickSurface(space: Space, ray: Ray, maxT = 400): SurfaceHit | null {
   const { o, d } = ray;
@@ -122,9 +134,24 @@ export function pickSurface(space: Space, ray: Ray, maxT = 400): SurfaceHit | nu
   const startInside = t0 <= 0;
   for (let guard = 0; guard < W + H + 4; guard++) {
     const tb = Math.min(nextX, nextY, t1);
-    const hit = inColumn(space, ray, cy * W + cx, ta, tb, startInside && ta === t0);
+    const col = cy * W + cx;
+    const hit = inColumn(space, ray, col, ta, tb, startInside && ta === t0);
     if (hit) return hit;
-    if (tb >= t1) return null;
+    if (tb >= t1 && t1 >= maxT) return null;
+    // Where the ray goes next: off the map, or into empty space, is the edge of the level, where the game draws a face.
+    const ax = tb >= t1 ? -1 : nextX < nextY ? cx + sx : cx;
+    const ay = tb >= t1 ? -1 : nextX < nextY ? cy : cy + sy;
+    const off = ax < 0 || ay < 0 || ax >= W || ay >= H;
+    if (space.count[col] && (off || !space.count[ay * W + ax])) {
+      const z = (ray.o[1] + ray.d[1] * tb) / UNIT;
+      const s = spanAt(space, cx, cy, z);
+      const top = s >= 0 ? edgeTop(space, s) : null;
+      if (top !== null && z >= space.bottom[s] - 1e-6 && z < top) {
+        const p = at(ray, tb);
+        return { kind: 'wall', t: tb, x: p[0], y: p[2], z, span: -1, roof: false, edge: true };
+      }
+    }
+    if (tb >= t1 || off) return null;
     if (nextX < nextY) {
       cx += sx;
       nextX += dtx;
@@ -132,7 +159,6 @@ export function pickSurface(space: Space, ray: Ray, maxT = 400): SurfaceHit | nu
       cy += sy;
       nextY += dty;
     }
-    if (cx < 0 || cy < 0 || cx >= W || cy >= H) return null;
     ta = tb;
   }
   return null;
@@ -184,6 +210,8 @@ export interface FaceHit {
   /** A floor that is the top of a building (outdoor air above), not a floor inside it. */
   roof: boolean;
   t: number;
+  /** The edge of the level (see SurfaceHit.edge): `cell` is the empty cell beyond it, or off the map. */
+  edge?: boolean;
 }
 
 /** The face the ray meets first, with its storey and cell (see FaceHit). */
@@ -242,13 +270,14 @@ export function pickFace(level: Level, space: Space, ray: Ray, maxT = 400): Face
     x: hit.x,
     y: hit.y,
     z: hit.z,
-    cell: inside(cell.x, cell.y),
+    cell: hit.edge ? cell : inside(cell.x, cell.y),
     front: onMap(front) ? front : null,
     toward,
     bottom: open ? space.bottom[s] : Math.floor(hit.z),
-    top: open ? (Number.isFinite(space.top[s]) ? space.top[s] : space.bottom[s] + 8) : Math.floor(hit.z) + 8,
+    top: open ? ((hit.edge ? edgeTop(space, s) : null) ?? (Number.isFinite(space.top[s]) ? space.top[s] : space.bottom[s] + 8)) : Math.floor(hit.z) + 8,
     roof: false,
     t: hit.t,
+    edge: !!hit.edge,
   };
 }
 

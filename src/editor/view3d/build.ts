@@ -15,7 +15,7 @@ import type { CellPos, Floor, Level, Thing, ThingType } from '../../project/type
 import { commands, placeRefusal } from '../commands';
 import type { Ghost as MapGhost } from '../map/render';
 import { brushProps, exitAt, inMap, placeExactly, START_ON_EXIT, ToolInput, towardFrom, type ToolKeys, type ToolPoint } from '../map/toolInput';
-import { peelCell } from '../map/peel';
+import { EDGE_TEXT, peelCell } from '../map/peel';
 import { store } from '../store';
 import { toolInfo } from '../tools';
 import type { ToolId } from '../types';
@@ -57,6 +57,8 @@ export interface Target {
   act: boolean;
   /** The Eraser: what a click takes away ("Erase: this door (leaves a doorway)"). */
   does?: string | null;
+  /** The edge of the level (a face towards empty space or the map's border): nothing to select or delete there. */
+  edge?: boolean;
 }
 
 type Hand = { type: ThingType; props: Thing['props']; angle: number | null; name: string };
@@ -111,7 +113,10 @@ function wallAngle(level: Level, f: number, cell: CellPos, toward: number): numb
 /** What the ray under the pointer meets, and what a click would do there (the Eraser: which layer it takes). */
 export function aim(level: Level, space: Space, ray: Ray, pillars: readonly { id: string; floor: number; pillar: Pillar }[]): Target {
   const t = aimAt(level, space, ray, pillars);
-  if (store.getState().tool !== 'erase' || view3d.build.held || t.kind === 'none') return t;
+  const tool = store.getState().tool;
+  // The edge of the level: the Eraser and Select say so, and never act there (other tools build on the empty cell, as on the map).
+  if (t.edge && !view3d.build.held && (tool === 'erase' || tool === 'select')) return { ...t, ok: false, act: false, why: EDGE_TEXT, does: EDGE_TEXT };
+  if (tool !== 'erase' || view3d.build.held || t.kind === 'none') return t;
   const p = peel(level, t);
   if (!p) return { ...t, ok: false, act: false, why: 'Nothing to erase there.', does: null };
   return { ...t, ok: !p.refuse, act: !p.refuse, why: p.refuse ? p.text : null, does: p.text };
@@ -191,6 +196,7 @@ function aimAt(level: Level, space: Space, ray: Ray, pillars: readonly { id: str
     ok: false,
     why: null,
     act: false,
+    edge: !!hit.edge,
   };
   if (tool === 'hand' && !b.held) return { ...base, why: 'The Grab tool only looks round here: pick another tool to build.' };
   // Pick Textures: any face.
@@ -296,6 +302,8 @@ export const drawing = (): boolean => tools3d.active;
 export function startDrawing(t: Target, keys: ToolKeys): void {
   const floor = store.level?.floors[t.floor];
   if (!t.cell || !floor || (!t.ok && !t.act)) {
+    // Select on nothing (the sky, outside the map, the edge of the level): nothing is selected any more.
+    if (store.getState().tool === 'select') store.clearSelection();
     if (t.why) store.log('info', t.why, true);
     return;
   }
@@ -329,6 +337,7 @@ export function endDrawing(done: boolean): void {
   tools3d.release(done);
   drawn.level = null;
   drawn.ghost = null;
+  view3d.refresh?.();
   view3d.changed();
 }
 
@@ -357,6 +366,7 @@ export function click(t: Target): void {
   };
   tools3d.press(p, 0, { shift: false, ctrl: false, alt: false });
   tools3d.release(true);
+  view3d.refresh?.();
   view3d.changed();
 }
 
@@ -419,41 +429,86 @@ function putCopy(t: Target, floorId: string): void {
   view3d.changed();
 }
 
-/** Del: delete what is in hand (picked up), or the object pointed at. */
-export function remove(t: Target | null): void {
+/**
+ * Del or Backspace in 3D: delete what is in hand (picked up), else what is selected, through the one rule
+ * the 3D view deletes by (deleteSelection). What the pointer is only over is not deleted: hovering is not
+ * selecting (the owner's spec: "Delete removes the selected object"). With nothing selected, it says how.
+ */
+export function remove(_t: Target | null): void {
   const level = store.level;
   const held = view3d.build.held;
   if (held?.kind === 'copy') return cancel();
-  if (!held && store.getState().tool === 'select') {
-    // The Select tool: what is selected goes, exactly as Del on the map.
-    commands.eraseSelection();
+  if (held?.kind === 'move') {
+    const found = level ? findThing(level, held.id) : null;
+    if (!level || !found) return cancel();
+    if (found.thing.type === 'player_start') {
+      store.log('info', 'The map needs its player start: put it somewhere else instead.', true);
+      return;
+    }
+    const floorId = level.floors[found.f].id;
+    const ok = store.editLevel(`Delete ${nameOf(found.thing.type)}`, (l) => editFloor(l, floorId, (f) => removeThings(f, [found.thing.id])));
+    if (ok) {
+      view3d.build.held = null;
+      store.setSelection({ things: [] });
+    }
+    view3d.refresh?.();
     view3d.changed();
     return;
   }
-  const id = held?.kind === 'move' ? held.id : t?.kind === 'object' ? t.id : null;
-  const found = level && id ? findThing(level, id) : null;
+  deleteSelection();
+}
+
+/**
+ * Delete what is selected, the 3D view's way (Del, Backspace, the menu's Delete): one undo step.
+ *   - the objects selected go (never the player start: it is moved instead);
+ *   - each cell selected loses its top layer as the 3D Eraser takes it (map/peel.ts, view '3d'): a door, a
+ *     window or a lift goes (a doorway, an opening, plain floor are left), stairs flatten, a wall between open
+ *     floor opens up to floor, an outer wall and bare floor become empty space (the edge of the level).
+ * Nothing is ever built in its place. Returns whether anything changed.
+ */
+export function deleteSelection(): boolean {
+  const level = store.level;
+  const floor = store.floor;
   const sel = store.getState().selection;
-  if (!found && (sel.cells.length || sel.things.length)) {
-    // Not pointing at an object: what is selected goes, as Del does on the map.
-    commands.eraseSelection();
-    view3d.changed();
-    return;
+  if (!level || !floor || (!sel.cells.length && !sel.things.length)) {
+    store.log('info', 'Nothing is selected. Click something with the Select tool, then press Delete (or click it with the Eraser).', true);
+    return false;
   }
-  if (!level || !found) {
-    store.log('info', 'Point at an object to delete it (or pick it up first).', true);
-    return;
+  const f = level.floors.indexOf(floor);
+  const notes: string[] = [];
+  const things = floor.things.filter((t) => sel.things.includes(t.id));
+  if (things.some((t) => t.type === 'player_start')) notes.push('The map needs its player start: move it instead.');
+  const ids = things.filter((t) => t.type !== 'player_start').map((t) => t.id);
+  const edits: ((l: Level) => Level)[] = [];
+  let label = ids.length === 1 && !sel.cells.length ? `Delete ${nameOf(things.find((t) => t.id === ids[0])!.type)}` : 'Delete';
+  if (ids.length) edits.push((l) => editFloor(l, floor.id, (fl) => removeThings(fl, ids)));
+  // Each cell's top layer, worked out on the map as it is now (a staircase once, however many of its cells are selected).
+  const taken = new Set<number>();
+  const brush = store.getState().brush;
+  let cellLabel: string | null = null;
+  for (const i of sel.cells) {
+    if (taken.has(i)) continue;
+    const at = { x: i % floor.width, y: Math.floor(i / floor.width) };
+    const start = floor.things.find((t) => t.type === 'player_start' && Math.floor(t.x) === at.x && Math.floor(t.y) === at.y);
+    const p = peelCell(level, f, at, brush, null, '3d', false);
+    if (!p) continue;
+    if (start && (p.kind === 'floor' || p.kind === 'wall')) {
+      notes.push('The player start stands there: move it first.');
+      continue;
+    }
+    for (const c of p.cells ?? [i]) taken.add(c);
+    taken.add(i);
+    edits.push(p.edit);
+    cellLabel = cellLabel === null ? p.label : 'Delete';
   }
-  if (found.thing.type === 'player_start') {
-    store.log('info', 'The map needs its player start: pick it up and put it somewhere else instead.', true);
-    return;
-  }
-  const floorId = level.floors[found.f].id;
-  const ok = store.editLevel(`Delete ${nameOf(found.thing.type)}`, (l) => editFloor(l, floorId, (f) => removeThings(f, [found.thing.id])));
-  if (ok) {
-    view3d.build.held = null;
-    store.setSelection({ things: [] });
-  }
+  if (cellLabel) label = ids.length ? 'Delete' : cellLabel;
+  const ok = edits.length > 0 && store.editLevel(label, (l) => edits.reduce((acc, e) => e(acc), l));
+  if (ok) store.clearSelection();
+  if (notes.length) store.log('info', notes[0], true);
+  else if (!ok) store.log('info', 'Nothing there to delete: what is selected is empty space (the edge of the level).', true);
+  view3d.refresh?.();
   view3d.changed();
+  return ok;
 }
 
 // ---------------------------------------------------------------- the Eraser, one layer at a time
@@ -479,7 +534,8 @@ function peel(level: Level, t: Target): Peel | null {
     };
   }
   if (!t.cell) return null;
-  return peelCell(level, t.floor, t.cell, store.getState().brush, t.face?.front ?? null);
+  if (t.edge) return { text: EDGE_TEXT, refuse: true };
+  return peelCell(level, t.floor, t.cell, store.getState().brush, t.face?.front ?? null, '3d');
 }
 
 /** The Eraser's click (and a right-click, when right-click erases): one layer, one undo step. */
@@ -491,6 +547,8 @@ export function eraseAt(t: Target): void {
     return;
   }
   store.editLevel(p.label ?? 'Erase', p.edit);
+  // What the click took is gone from the picture at once: a second click meets what is there now.
+  view3d.refresh?.();
   view3d.changed();
 }
 
@@ -549,23 +607,31 @@ let lastTool: ToolId | null = null;
  */
 export function toggleBuild(): void {
   const s = store.getState();
-  if (s.viewMode !== '3d') return setBuild(!view3d.build.on);
+  if (s.viewMode === 'map') return setBuild(!view3d.build.on);
   if (view3d.build.on) store.setTool('hand');
   else store.setTool(lastTool && lastTool !== 'hand' ? lastTool : 'thing');
 }
 
-/** In the 3D view, Build mode follows the tool: on for any tool but Grab. */
+/**
+ * In the 3D view, Build mode follows the tool: on for any tool but Grab. In Map + 3D too (the owner, build
+ * 2892f05: there a tool picked did nothing in the 3D half until its own Build switch was found).
+ */
 export function followTool(): void {
   const s = store.getState();
   if (s.tool !== 'hand') lastTool = s.tool;
-  if (s.viewMode === '3d') setBuild(s.tool !== 'hand');
+  if (s.viewMode !== 'map') setBuild(s.tool !== 'hand');
 }
 
 /**
  * What a right-click in 3D opens the map's menu on: the object pointed at (whatever the tool), else the
  * cell of the face pointed at (a wall's or a door's own cell), with the spot in cells.
  */
-export function menuAt(level: Level, space: Space, ray: Ray, pillars: readonly { id: string; floor: number; pillar: Pillar }[]): { floor: number; cell: CellPos; mx: number; my: number } | null {
+export function menuAt(
+  level: Level,
+  space: Space,
+  ray: Ray,
+  pillars: readonly { id: string; floor: number; pillar: Pillar }[],
+): { floor: number; cell: CellPos; mx: number; my: number; edge?: boolean } | null {
   const hit = pickFace(level, space, ray);
   const p = pickPillar(
     ray,
@@ -575,9 +641,11 @@ export function menuAt(level: Level, space: Space, ray: Ray, pillars: readonly {
     const q = pillars[p.index];
     return { floor: q.floor, cell: { x: Math.floor(q.pillar.x), y: Math.floor(q.pillar.y) }, mx: q.pillar.x, my: q.pillar.y };
   }
-  if (!hit || !level.floors[hit.floor] || !inMap(level.floors[hit.floor], hit.cell)) return null;
+  if (!hit || !level.floors[hit.floor]) return null;
+  // The edge of the level: a menu that says so (off the map, nothing else; in the map, what can be built there).
+  if (!inMap(level.floors[hit.floor], hit.cell)) return hit.edge && hit.front ? { floor: hit.floor, cell: hit.cell, mx: -1, my: -1, edge: true } : null;
   const inCell = (v: number, c: number) => Math.min(c + 0.99, Math.max(c + 0.01, v));
-  return { floor: hit.floor, cell: hit.cell, mx: inCell(hit.x, hit.cell.x), my: inCell(hit.y, hit.cell.y) };
+  return { floor: hit.floor, cell: hit.cell, mx: inCell(hit.x, hit.cell.x), my: inCell(hit.y, hit.cell.y), edge: !!hit.edge };
 }
 
 /** Something undone or done elsewhere took the object in hand away: let go of it. */

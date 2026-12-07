@@ -559,8 +559,11 @@ function dropLabel(use: string): string {
   return use === 'wall' ? 'Paint these walls' : use === 'floor' ? 'Paint this floor' : 'Paint this ceiling';
 }
 
-/** The right-click menu for a spot of a floor (the floor being edited): the map's, and the 3D view's (view3d/View3D.tsx). */
-export function contextItems(level: Floor, cell: CellPos, mx: number, my: number): MenuItem[] {
+/**
+ * The right-click menu for a spot of a floor (the floor being edited): the map's, and the 3D view's (view3d/View3D.tsx).
+ * `erase3d`: the 3D view's Erase, which deletes as the 3D view does (its words for this cell; run null: nothing to delete).
+ */
+export function contextItems(level: Floor, cell: CellPos, mx: number, my: number, erase3d?: { label: string; run: (() => void) | null }): MenuItem[] {
   const s = store.getState();
   const items: MenuItem[] = [];
   const t = thingAt(level, mx, my);
@@ -635,6 +638,13 @@ export function contextItems(level: Floor, cell: CellPos, mx: number, my: number
     items.push({ label: `Put ${pick.name.toLowerCase()} here`, shortcut: 'O', action: () => commands.placeThing(cell, undefined, { props, hand: true }) });
   }
   if (c.kind !== 'empty') items.push({ label: 'Pick textures from here', shortcut: 'I', action: () => commands.pick(cell) });
-  items.push({ separator: true }, { label: `Erase ${what}`, danger: true, shortcut: 'Del', action: () => (target(), commands.eraseSelection()) });
+  if (erase3d)
+    items.push(
+      { separator: true },
+      erase3d.run
+        ? { label: inSel ? `Delete ${what}` : erase3d.label, danger: true, shortcut: 'Del', action: () => (target(), erase3d.run!()) }
+        : { label: erase3d.label, disabled: true },
+    );
+  else items.push({ separator: true }, { label: `Erase ${what}`, danger: true, shortcut: 'Del', action: () => (target(), commands.eraseSelection()) });
   return items;
 }

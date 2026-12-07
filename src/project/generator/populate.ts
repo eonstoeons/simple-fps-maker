@@ -16,6 +16,7 @@ import { EMPTY_CELL } from '../defaults';
 import type { GameEvent } from '../story';
 import type { AmmoType, Cell, CellPos, Difficulty, Floor, Thing, ThingType, WeaponId } from '../types';
 import type { Arm, Foe, ThemeKit } from './catalog';
+import { ENCOUNTERS, ROOM_ARCHETYPES, type EncounterId, type Personality, type Placement } from './archetypes';
 import type { Built } from './geometry';
 import type { Plan } from './plan';
 import { RULES, type GenMode } from './rules';
@@ -34,6 +35,7 @@ export interface PopulateInput {
   boss: boolean;
   monsters: boolean;
   rng: Rng;
+  personality: Personality;
 }
 
 export interface Placed {
@@ -56,6 +58,8 @@ export interface Placed {
     pacing: number[];
     /** Enemy types in the order they first appear. */
     order: string[];
+    /** The encounter each area got. */
+    encounters: { area: number; encounter: EncounterId }[];
   };
 }
 
@@ -100,13 +104,31 @@ export function populate(i: PopulateInput): Placed {
   const coop = i.mode === 'coop';
   const events: GameEvent[] = [];
   const notes: Placed['notes'] = [];
-  const stats: Placed['stats'] = { enemies: 0, enemyHealth: 0, ammoDamage: 0, health: 0, secrets: 0, keys: 0, weapons: 0, landmarks: 0, scenes: 0, lamps: 0, pacing: [], order: [] };
+  const stats: Placed['stats'] = { enemies: 0, enemyHealth: 0, ammoDamage: 0, health: 0, secrets: 0, keys: 0, weapons: 0, landmarks: 0, scenes: 0, lamps: 0, pacing: [], order: [], encounters: [] };
   const half = plan.mirrored ? Math.floor(W / 2) : W;
 
   const cell = (x: number, y: number) => f.cells[y * W + x];
-  const thingAt = (x: number, y: number) => f.things.some((t) => Math.floor(t.x) === x && Math.floor(t.y) === y);
-  const nearSolid = (x: number, y: number) => f.things.some((t) => solidRadius(t) > 0 && Math.hypot(t.x - (x + 0.5), t.y - (y + 0.5)) < solidRadius(t) + 0.3);
-  const nearOpening = (x: number, y: number, d = 1) => built.openings.some((o) => Math.abs(o.at.x - x) <= d && Math.abs(o.at.y - y) <= d);
+  // Grids kept up to date as things go down (scanning every thing for every cell is far too slow on Huge maps).
+  const H = f.height;
+  const occ = new Uint8Array(W * H);
+  const solidGrid = new Uint8Array(W * H);
+  const doorGrid = new Uint8Array(W * H);
+  const mark = (t: Thing) => {
+    const tx = Math.floor(t.x);
+    const ty = Math.floor(t.y);
+    if (tx >= 0 && ty >= 0 && tx < W && ty < H) occ[ty * W + tx] = 1;
+    const r = solidRadius(t);
+    if (r <= 0) return;
+    const R = Math.ceil(r + 0.3);
+    for (let y = ty - R; y <= ty + R; y++)
+      for (let x = tx - R; x <= tx + R; x++) if (x >= 0 && y >= 0 && x < W && y < H && Math.hypot(t.x - (x + 0.5), t.y - (y + 0.5)) < r + 0.3) solidGrid[y * W + x] = 1;
+  };
+  f.things.forEach(mark);
+  for (const o of built.openings)
+    for (let y = o.at.y - 1; y <= o.at.y + 1; y++) for (let x = o.at.x - 1; x <= o.at.x + 1; x++) if (x >= 0 && y >= 0 && x < W && y < H) doorGrid[y * W + x] = 1;
+  const thingAt = (x: number, y: number) => occ[y * W + x] === 1;
+  const nearSolid = (x: number, y: number) => solidGrid[y * W + x] === 1;
+  const nearOpening = (x: number, y: number) => doorGrid[y * W + x] === 1;
   const plain = (c: Cell | undefined) => !!c && c.kind === 'floor' && !c.door && !c.window && !c.water && !c.lift && c.stairs === undefined && !c.secret && (!c.hazard || c.hazard === 'none');
 
   /** Free cells of an area: dry plain floor with nothing on it or in the way, away from doorways. */
@@ -138,9 +160,12 @@ export function populate(i: PopulateInput): Placed {
     return (((Math.round(a / 45) * 45) % 360) + 360) % 360;
   };
   const put = (type: string, p: CellPos, angle = 0, props: Thing['props'] = {}, id = nid()): string | null => {
+    if (thingAt(p.x, p.y)) return null;
     const before = f.things.length;
     f = placeThing(f, type as Exclude<ThingType, 'player_start'>, p, angle, id, props);
-    return f.things.length > before ? id : null;
+    if (f.things.length <= before) return null;
+    mark(f.things[f.things.length - 1]);
+    return id;
   };
   const deco = (art: string, p: CellPos, angle = 0) => {
     const prop = getProp(art);
@@ -172,6 +197,7 @@ export function populate(i: PopulateInput): Placed {
     ...f,
     things: [...f.things, { id: 'thg_start', type: 'player_start', x: start.x + 0.5, y: start.y + 0.5, angle: firstOut ? face(start, firstOut.at) : 0, props: {} }],
   };
+  occ[start.y * W + start.x] = 1;
   pool(start, 2, 8);
   if (coop)
     for (const p of byDist(spots(startArea, { lane: true }), start).slice(1, 1 + RULES.coop.starts)) put('start_coop', p, face(p, firstOut?.at ?? start));
@@ -200,17 +226,109 @@ export function populate(i: PopulateInput): Placed {
     const from = want.length ? want : list;
     return from.length ? rng.pick(from) : null;
   };
-  const encounterFor = (role: string, hasBalcony: boolean): keyof typeof RULES.encounters => {
-    if (role === 'key') return i.complexity >= 2 ? 'ambush' : 'patrol';
-    if (hasBalcony) return 'perch';
-    const e = RULES.encounters;
-    const names = (Object.keys(e) as (keyof typeof e)[]).filter((k) => k !== 'ambush' && k !== 'perch' && (k !== 'scare' || kitOf(startArea).theme.id === 'horror'));
+  /** Does an area have what an encounter needs (a big floor, high ground, a long shape)? */
+  const fitsNeeds = (id: EncounterId, a: (typeof areas)[number], high: boolean) => {
+    const need = ENCOUNTERS[id].needs;
+    const w = a.rect.w - 2;
+    const h = a.rect.h - 2;
+    if (need === 'big') return a.kind !== 'room' || (w >= 8 && h >= 8);
+    if (need === 'high') return high;
+    if (need === 'long') return a.kind === 'cave' || Math.max(w, h) >= 1.8 * Math.min(w, h);
+    return true;
+  };
+  const encounterFor = (a: (typeof areas)[number], high: boolean): EncounterId => {
+    if (a.role === 'key') return i.complexity >= 2 ? 'ambush' : 'surprise';
+    if (a.role === 'boss') return 'boss';
+    if (a.role === 'side' && !versus && rng.chance(0.4)) return 'secret';
+    const arch = a.archetype ? ROOM_ARCHETYPES[a.archetype] : undefined;
+    const base: EncounterId[] = arch?.encounters.length ? [...arch.encounters] : ['surprise', 'open', 'crossfire'];
+    const options = base.filter((id) => id !== 'boss' && fitsNeeds(id, a, high));
+    if (!options.length) return 'surprise';
     return rng.weighted(
-      names,
-      names.map((k) => e[k].weight),
+      options,
+      options.map((id) => Math.max(0.1, ENCOUNTERS[id].weight) * (i.personality.encounters[id] ?? 1)),
     );
   };
+  /** Up to n spots from cands, each as far as it can be from those already taken (a spread-out squad). */
+  const sample = (cands: CellPos[], n: number, taken: CellPos[] = []): CellPos[] => {
+    const left = [...cands];
+    const out: CellPos[] = [];
+    while (out.length < n && left.length) {
+      let bi = 0;
+      let bd = -1;
+      left.forEach((q, j) => {
+        const all = [...taken, ...out];
+        const d = all.length ? Math.min(...all.map((r) => Math.hypot(r.x - q.x, r.y - q.y))) : rng.range(0, 1);
+        if (d > bd) {
+          bd = d;
+          bi = j;
+        }
+      });
+      out.push(left.splice(bi, 1)[0]);
+    }
+    return out;
+  };
+  /** Where an encounter's squad stands, by its placement rule. */
+  const squadSpots = (placement: Placement, a: (typeof areas)[number], free: CellPos[], n: number, high: CellPos[]): CellPos[] => {
+    const entry = entryOf(a.id);
+    const c = centreOf(a.id);
+    const away = free.filter((p) => Math.hypot(p.x - entry.x, p.y - entry.y) > 3 && Math.hypot(p.x - start.x, p.y - start.y) > 6);
+    const pool4 = away.length >= n ? away : free.filter((p) => Math.hypot(p.x - start.x, p.y - start.y) > 6);
+    const farHalf = byDist(pool4, entry, true).slice(0, Math.max(n, Math.ceil(pool4.length * 0.55)));
+    // Which side of the line from the way in through the middle a spot is on.
+    const side = (p: CellPos) => Math.sign((c.x - entry.x) * (p.y - entry.y) - (c.y - entry.y) * (p.x - entry.x));
+    switch (placement) {
+      case 'spread':
+      case 'hidden':
+        return sample(pool4, n);
+      case 'flanks': {
+        const l = farHalf.filter((p) => side(p) < 0);
+        const r = farHalf.filter((p) => side(p) > 0);
+        const a1 = sample(l, Math.ceil(n / 2));
+        const b1 = sample(r, n - a1.length, a1);
+        return [...a1, ...b1].length >= n ? [...a1, ...b1] : [...a1, ...b1, ...sample(farHalf.filter((p) => ![...a1, ...b1].includes(p)), n - a1.length - b1.length, [...a1, ...b1])];
+      }
+      case 'high': {
+        const up = high.filter((p) => !thingAt(p.x, p.y));
+        const top = sample(up, Math.min(up.length, Math.ceil(n * 0.6)));
+        return [...top, ...sample(farHalf, n - top.length, top)];
+      }
+      case 'line': {
+        // Down the length of the space, from the far end towards the way in.
+        const dx = c.x - entry.x;
+        const dy = c.y - entry.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const onLine = pool4.filter((p) => Math.abs((p.x - entry.x) * dy - (p.y - entry.y) * dx) / len <= 1.6);
+        const ordered = byDist(onLine.length >= n ? onLine : pool4, entry, true);
+        const out: CellPos[] = [];
+        for (const p of ordered) if (out.length < n && out.every((q) => Math.hypot(q.x - p.x, q.y - p.y) >= 2.5)) out.push(p);
+        return out.length >= n ? out : [...out, ...sample(farHalf, n - out.length, out)];
+      }
+      case 'centre':
+        return sample(byDist(pool4, c).slice(0, Math.max(n * 3, 6)), n);
+      case 'doors': {
+        // Coming in through the other ways in: near each doorway but the one the player uses.
+        const doors = built.openings.filter((o) => o.area === a.id && (o.at.x !== entry.x || o.at.y !== entry.y)).map((o) => o.at);
+        if (!doors.length) return sample(farHalf, n);
+        const out: CellPos[] = [];
+        for (let k = 0; out.length < n && k < n * 2; k++) {
+          const d = doors[k % doors.length];
+          const near = byDist(
+            pool4.filter((p) => !out.includes(p)),
+            d,
+          ).slice(0, 4);
+          if (near.length) out.push(near[0]);
+        }
+        return out;
+      }
+      case 'far':
+      default:
+        return sample(farHalf, n);
+    }
+  };
   const placeFoe = (foe: Foe, p: CellPos, area: number, props: Thing['props'] = {}) => {
+    const c = cell(p.x, p.y);
+    if (c.ceiling !== 'sky' && c.ceilingHeight - c.floorHeight < foe.height + 0.5) return null;
     const look = entryOf(area);
     const id = put(foe.type, p, face(p, look), props);
     if (id) {
@@ -224,7 +342,7 @@ export function populate(i: PopulateInput): Placed {
   const areaHealth = new Map<number, number>();
   const ambushes: { area: number; ids: string[] }[] = [];
   if (enemiesWanted) {
-    const density = RULES.density[i.difficulty] * (coop ? RULES.coop.enemies : 1) * (versus ? 0.4 : 1);
+    const density = RULES.density[i.difficulty] * (coop ? RULES.coop.enemies : 1) * (versus ? 0.4 : 1) * i.personality.enemies;
     for (const a of [...areas].sort((p, q) => p.depth - q.depth || p.id - q.id)) {
       if (a.id === startArea || stats.enemies >= enemyCap) continue;
       if (plan.mirrored && a.rect.x >= half) continue;
@@ -238,47 +356,39 @@ export function populate(i: PopulateInput): Placed {
       count = Math.min(count, enemyCap - stats.enemies, Math.floor(open / 3));
       if (count <= 0) continue;
       const list = foesFor(a.id, t);
-      const balcony = built.balconies.get(a.id) ?? [];
-      const enc = encounterFor(a.role, balcony.length > 0 && !versus);
-      const squad = RULES.encounters[enc].squad;
-      // Away from where the player comes in: the far side of the room first.
-      const entry = entryOf(a.id);
-      const far = byDist(free, entry, true).filter((p) => Math.hypot(p.x - start.x, p.y - start.y) > 6);
+      // High ground: a balcony, or floor raised above the area's own.
+      const high = [...(built.balconies.get(a.id) ?? []), ...free.filter((p) => cell(p.x, p.y).floorHeight >= a.floorHeight + 2)];
+      const enc = versus ? 'spread' : encounterFor(a, high.length >= 2);
+      const e = ENCOUNTERS[enc as EncounterId] ?? ENCOUNTERS.open;
+      stats.encounters.push({ area: a.id, encounter: enc as EncounterId });
+      const where = squadSpots(versus ? 'spread' : e.placement, a, free, count, high);
       let hp = 0;
       const ids: string[] = [];
-      const placedAt: CellPos[] = [];
-      for (let k = 0; k < count && far.length; k++) {
-        const tier = squad[k % squad.length];
+      const second: string[] = [];
+      let leader: string | null = null;
+      where.forEach((p, k) => {
+        const tier = e.squad[k % e.squad.length];
         const foe = pick(list, tier);
-        if (!foe) break;
-        let p: CellPos | undefined;
-        if (enc === 'perch' && foe.ranged && balcony.length) {
-          const b = balcony.filter((q) => !thingAt(q.x, q.y));
-          p = b.length ? rng.pick(b) : undefined;
-        }
-        if (!p) {
-          // Spread out: the spot farthest from the squad so far, among the far half of the room (and not on top of each other).
-          const pool3 = far.slice(0, Math.max(3, Math.ceil(far.length * 0.6)));
-          let bi = 0;
-          let bd = -1;
-          pool3.forEach((q, j) => {
-            const d = placedAt.length ? Math.min(...placedAt.map((r) => Math.hypot(r.x - q.x, r.y - q.y))) : rng.range(0, 1);
-            if (d > bd) {
-              bd = d;
-              bi = j;
-            }
-          });
-          p = far.splice(far.indexOf(pool3[bi]), 1)[0];
-        }
-        placedAt.push(p);
-        const hidden = enc === 'ambush' && k < 3;
-        const id = placeFoe(foe, p, a.id, { ...(hidden ? { hidden: true } : {}), ...(k >= 4 && i.difficulty !== 'easy' ? { easy: false } : {}) });
-        if (id) {
-          hp += foe.health;
-          if (hidden) ids.push(id);
-        }
-      }
+        if (!foe) return;
+        const hidden = e.placement === 'hidden' && k < Math.max(2, Math.ceil(where.length * 0.7));
+        const wave2 = enc === 'waves' && k >= Math.ceil(where.length / 2);
+        const id = placeFoe(foe, p, a.id, { ...(hidden || wave2 ? { hidden: true } : {}), ...(k >= 4 && i.difficulty !== 'easy' ? { easy: false } : {}) });
+        if (!id) return;
+        hp += foe.health;
+        if (hidden) ids.push(id);
+        if (wave2) second.push(id);
+        else if (enc === 'waves' && (!leader || foe.tier !== 'common')) leader = id;
+      });
       if (ids.length) ambushes.push({ area: a.id, ids });
+      // Two waves: the second appears when the first wave's leader falls.
+      if (second.length && leader)
+        events.push({
+          id: `evt_wave_${a.id}`,
+          name: 'Second wave',
+          trigger: { kind: 'kill', thing: leader },
+          actions: second.map((t) => ({ do: 'show' as const, thing: t })),
+          once: true,
+        });
       areaHealth.set(a.id, hp);
       if (a.main) stats.pacing.push(hp);
     }
@@ -494,7 +604,7 @@ export function populate(i: PopulateInput): Placed {
   }
 
   // ---------------------------------------------------------------- secrets: a closet behind a wall that looks a little different
-  const secretsWanted = versus ? 0 : Math.round(RULES.complexity[i.complexity - 1].secrets * (i.size === 'small' ? 0.7 : i.size === 'huge' ? 1.6 : i.size === 'large' ? 1.3 : 1));
+  const secretsWanted = versus ? 0 : Math.round(RULES.complexity[i.complexity - 1].secrets * (i.size === 'small' ? 0.7 : i.size === 'huge' ? 1.6 : i.size === 'large' ? 1.3 : 1) * i.personality.secrets);
   const rewards = ['pickup_armor', 'power_mega', 'power_berserk', 'pickup_medkit', 'power_invuln'];
   const strongest = [...i.arms].sort((a, b) => b.tier - a.tier)[0];
   for (let s = 0; s < secretsWanted; s++) {

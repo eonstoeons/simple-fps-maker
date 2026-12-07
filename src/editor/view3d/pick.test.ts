@@ -156,3 +156,34 @@ describe('the face a tool acts on', () => {
     expect(pickFace(level, space, ray([4.5, 3, 4.5], [0.01, 1, 0]))).toMatchObject({ face: 'ceiling', floor: 0 });
   });
 });
+
+describe('the edge of the level (empty space beside open space, the map border): met where the game draws it', () => {
+  // A room x 2..9, y 2..7 with its west wall (x 2) erased to empty space: the floor at x 3 meets empty space.
+  const base = twoStoreys();
+  const ground = base.floors[0];
+  const cells = ground.cells.map((c, i) => (i % ground.width === 2 && Math.floor(i / ground.width) === 4 ? { ...c, kind: 'empty' as const } : c));
+  const level: Level = { ...base, floors: [{ ...ground, cells }] };
+  const space = buildSpace(level);
+
+  test('looking west through the gap in the wall: the face over empty space, not what is beyond it', () => {
+    const h = pickFace(level, space, ray([6.5, 4, 4.5], [-1, -0.05, 0]))!;
+    expect(h).toMatchObject({ face: 'wall', edge: true, cell: { x: 2, y: 4 }, front: { x: 3, y: 4 }, toward: 180, floor: 0 });
+    near(h.x, 3);
+    // A real wall next to it is still a wall.
+    expect(pickFace(level, space, ray([6.5, 4, 5.5], [-1, -0.05, 0]))).toMatchObject({ face: 'wall', edge: false, cell: { x: 2, y: 5 } });
+  });
+
+  test('the map border beside open floor is the edge too, with its cell off the map', () => {
+    const open = createLevel('Edge', 6, 4);
+    const f = { ...open.floors[0], cells: open.floors[0].cells.map((c) => ({ ...c, kind: 'floor' as const })) };
+    const l2: Level = { ...open, floors: [f] };
+    const h = pickFace(l2, buildSpace(l2), ray([3.5, 4, 1.5], [1, 0, 0]))!;
+    expect(h).toMatchObject({ face: 'wall', edge: true, cell: { x: 6, y: 1 }, toward: 0 });
+  });
+
+  test('from high above, a ray still goes down past empty space to the floor', () => {
+    // Down past the empty column at x 1 and the gap at x 2 (no face is drawn over a rooftop): onto the room's roof.
+    expect(pickFace(level, space, ray([1.5, 60, 4.5], [0.05, -1, 0]))).toMatchObject({ face: 'floor', roof: true, edge: undefined });
+    expect(pickFace(level, space, ray([5.5, 60, 4.5], [0.01, -1, 0]))).toMatchObject({ face: 'floor' });
+  });
+});

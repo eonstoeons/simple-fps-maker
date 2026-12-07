@@ -159,8 +159,18 @@ export interface MapMeshInfo {
   quads: number;
 }
 
-/** Build the static geometry of a whole map. */
-export function buildMapMesh(space: Space, layerOf: LayerOf, out = new MeshBuilder(4096), scaleOf: (textureId: string) => number = () => 1): MapMeshInfo {
+/**
+ * Build the static geometry of a whole map. `edgeLayer`: the editor's 3D view while building draws the faces
+ * towards empty space and the map's border (the edge of the level, nothing built there) with this picture
+ * instead of a wall's, so they never pass for a wall that could be selected; the game leaves it out.
+ */
+export function buildMapMesh(
+  space: Space,
+  layerOf: LayerOf,
+  out = new MeshBuilder(4096),
+  scaleOf: (textureId: string) => number = () => 1,
+  edgeLayer?: number,
+): MapMeshInfo {
   const { level, width, height } = space;
   const elevations = level.floors.map((f) => f.elevation);
   const lightOf = (cell: Cell | null) => (cell ? cell.light / 100 : 0.8);
@@ -268,7 +278,8 @@ export function buildMapMesh(space: Space, layerOf: LayerOf, out = new MeshBuild
               if (n && n.kind !== 'empty') tex = n.wall;
               else if (mine.kind !== 'empty') tex = mine.wall;
               else if (fCell && fCell.kind !== 'empty') tex = fCell.wall;
-              out.face(x, z, dx, dz, a * UNIT, end2 * UNIT, layerOf(tex), light * shade, outdoor, scaleOf(tex), fx);
+              if (voidSide && edgeLayer !== undefined) out.face(x, z, dx, dz, a * UNIT, end2 * UNIT, edgeLayer, 1, 0, 1, 0);
+              else out.face(x, z, dx, dz, a * UNIT, end2 * UNIT, layerOf(tex), light * shade, outdoor, scaleOf(tex), fx);
               a = end2;
             }
           }

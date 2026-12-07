@@ -125,7 +125,7 @@ export const THEMES: readonly ThemeProfile[] = [
     env: { skies: ['cloudy', 'dusk', 'night'], fog: '#2a2a28', fogDensity: 35, weather: ['none', 'wind', 'dust', 'storm'], rain: 0.3 },
     hazards: ['acid'], water: ['murky', 'sewer'],
     music: { moods: ['tense'], genres: ['survival'] },
-    scene: ['barricade_planks', 'deco_body_bag', 'deco_trash', 'deco_cone', 'deco_jerry_cans', 'deco_crates'],
+    scene: ['quarantine_barrier', 'deco_body_bag', 'deco_trash', 'deco_cone', 'deco_jerry_cans', 'deco_crates'],
     landmarks: ['deco_cargo_container', 'deco_street_light', 'deco_generator'],
     lamps: ['street_lamp', 'floodlight_wall', 'industrial_pendant', 'lantern'],
     doors: { plain: 'door_apartment', key: 'door_reinforced', exit: 'door_exit' }, outdoorWall: 'wall_brick',
@@ -326,7 +326,7 @@ export const THEMES: readonly ThemeProfile[] = [
     id: 'hell', name: 'Classic boomer / Hell', description: 'Fast and loud: lava, demons and techbases gone wrong.',
     packs: ['classic', 'horror', 'industrial'],
     presets: {
-      rooms: ['ritual', 'catacomb', 'chapel', 'arena', 'vault', 'trap_room', 'reactor', 'generator', 'crypt', 'tech_base'],
+      rooms: ['ritual', 'catacomb', 'chapel', 'arena', 'vault', 'trap_room', 'reactor', 'generator', 'crypt'],
       halls: ['arena', 'boss_arena', 'hangar', 'sunken_hall'], small: ['vault', 'crypt', 'generator'],
       outdoor: ['volcanic', 'lava_field'], caves: ['volcanic_cave', 'flesh_pit'], boss: ['boss_arena', 'flesh_pit', 'ritual'],
     },

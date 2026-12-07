@@ -27,14 +27,14 @@ function ascii(level: any): string {
 it('debug', () => {
   const out: string[] = [];
   const t0 = performance.now();
-  let n = 0;
-  for (const theme of ['horror', 'military', 'fantasy', 'wilderness']) {
+  const n0 = 0; let n = n0; void n;
+  for (const theme of ['scifi', 'horror', 'prehistoric']) {
     for (const mode of GEN_MODES) {
       for (const size of ['small', 'medium'] as const) {
         const t = performance.now();
-        const r = generateMap({ theme, mode, size, code: `TEST-${n++}`, complexity: 3 });
+        const r = generateMap({ theme, mode, size, code: `PERF-${size}1`, complexity: 1, setting: 'caves' });
         out.push(`${theme} ${mode} ${size}: ok=${r.ok} attempt=${r.attempt} score=${r.score.total} ${Math.round(performance.now() - t)}ms :: ${r.summary.line}\n  fail: ${r.check.failures.slice(0, 6).join(' | ')}\n  parts: ${JSON.stringify(r.score.parts)}`);
-        if (n <= 1 || !r.ok) out.push(ascii(r.level));
+        if (!r.ok) out.push(ascii(r.level));
       }
     }
   }

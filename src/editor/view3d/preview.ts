@@ -149,8 +149,26 @@ function markerImages(): LayerImage[] {
     make('v3d/exit', (g) => disc(g, '#ffcc33', '#3a2800')),
     make('v3d/exit_pin', (g) => pin(g, '#ffcc33')),
     make('v3d/thing', (g) => pin(g, '#f2a33a')),
+    // The edge of the level while building: dark, with diagonal hatching, never a wall's picture.
+    make(EDGE_LOOK, (g) => {
+      g.fillStyle = '#0d0f13';
+      g.fillRect(0, 0, 64, 64);
+      g.strokeStyle = '#4a3c18';
+      g.lineWidth = 5;
+      g.beginPath();
+      for (let k = -64; k < 128; k += 16) {
+        g.moveTo(k, 64);
+        g.lineTo(k + 64, 0);
+      }
+      g.stroke();
+      g.strokeStyle = '#7a6224';
+      g.lineWidth = 2;
+      g.strokeRect(1, 1, 62, 62);
+    }),
   ];
 }
+/** The picture the edge of the level gets while building (Preview.edges). */
+const EDGE_LOOK = 'v3d/edge';
 let markers: LayerImage[] | null = null;
 
 const wetLooks = new Map<WaterColor, LayerImage>();
@@ -182,6 +200,12 @@ export class Preview {
   ghostKind: Pick<Thing, 'type' | 'props'> | null = null;
   /** The highest ceiling (height steps): over it, the fog thins so the whole map shows from above. */
   private top = 0;
+  /**
+   * Build mode: the faces at the edge of the level (towards empty space or the map's border) get a look of
+   * their own, so they never pass for a wall that could be selected or deleted. Off, the view is as the game.
+   */
+  edges = false;
+  private builtEdges = false;
   /** Called when a picture the map needs has loaded: build again. */
   onPictures: () => void = () => {};
   builds = 0;
@@ -265,7 +289,7 @@ export class Preview {
     const scales: Record<string, number> = {};
     for (const a of assets) if (a.kind === 'texture' && a.scale && a.scale !== 1) scales[a.id] = a.scale;
     const scaleKey = JSON.stringify(scales);
-    let solid = !this.space || !prev || !sameCells(prev, level) || scaleKey !== this.scaleKey;
+    let solid = !this.space || !prev || !sameCells(prev, level) || scaleKey !== this.scaleKey || this.edges !== this.builtEdges;
     this.scaleKey = scaleKey;
     if (solid) this.space = buildSpace(level);
     const space = this.space!;
@@ -322,7 +346,8 @@ export class Preview {
     if (solid) {
       const mesh = this.solid;
       mesh.reset();
-      buildMapMesh(space, this.layerOf, mesh, (id) => scales[id] ?? 1);
+      this.builtEdges = this.edges;
+      buildMapMesh(space, this.layerOf, mesh, (id) => scales[id] ?? 1, this.edges && this.renderer.hasLayer(EDGE_LOOK) ? this.layerOf(EDGE_LOOK) : undefined);
       this.addDoors(level, mesh);
       this.addLifts(level, space, mesh);
       this.renderer.setStaticMesh(mesh);

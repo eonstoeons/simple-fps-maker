@@ -6,7 +6,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { collectErrors } from './helpers';
+import { collectErrors, markMapsFor, titleButton, type MpMode } from './helpers';
 
 // The online test: two browsers on one computer use plain local addresses (not mDNS names), so they find each other without a network.
 test.use({ launchOptions: { args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] } });
@@ -353,8 +353,10 @@ test.describe('weapons', () => {
       ])
         sfm.placeThing(x, y, 'start_dm', { angle: 0 });
     });
+    // Spec 1 §6.1: each mode has its own title button, shown when a map is for it.
+    await markMapsFor(page, 'deathmatch');
     expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-    await page.getByTestId('title-multiplayer').click();
+    await page.getByTestId(titleButton('deathmatch')).click();
     await expect(page.getByTestId('mp-screen')).toBeVisible();
     await page.getByTestId('mp-name').fill('Archer');
     await page.getByTestId('mp-bots-menu').click();
@@ -930,9 +932,11 @@ test.describe('shots and floors', () => {
 // ------------------------------------------------------------ online
 
 /** Open the title screen's Multiplayer menu with this player name. */
-async function openMultiplayer(page: Page, name: string): Promise<void> {
+async function openMultiplayer(page: Page, name: string, mode: MpMode = 'coop'): Promise<void> {
+  // Spec 1 §6.1: the title screen offers a mode only when a map is for it.
+  await markMapsFor(page, mode);
   expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-  await page.getByTestId('title-multiplayer').click();
+  await page.getByTestId(titleButton(mode)).click();
   await expect(page.getByTestId('mp-screen')).toBeVisible();
   await page.getByTestId('mp-name').fill(name);
 }

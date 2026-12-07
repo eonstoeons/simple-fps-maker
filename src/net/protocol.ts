@@ -127,6 +127,8 @@ export type NetEvent =
   | { k: 'revive' }
   /** You were revived where you lie (co-op), by this player, with this much health. */
   | { k: 'up'; by: number; hp: number }
+  /** NET: horde, between waves: refill your ammo (`all`: and health). */
+  | { k: 'refill'; all: boolean }
   /** What has happened on the map so far, for a player who joins it in progress (spec §7.2). */
   | { k: 'sync'; s: NetSync }
   | { k: 'finish' }
@@ -203,6 +205,7 @@ export const HOST_EVENTS: ReadonlySet<string> = new Set([
   'talk',
   'revive',
   'up',
+  'refill',
   'sync',
   'finish',
   'over',
@@ -300,6 +303,7 @@ export function hostEvent(raw: unknown): NetEvent | null {
   if ((e.k === 'addpk' || e.k === 'enemy') && (!num(e.x) || !num(e.y) || !num(e.z))) return null;
   if ((e.k === 'msg' || e.k === 'note') && typeof e.text !== 'string') return null;
   if (e.k === 'up' && (!num(e.hp) || !num(e.by))) return null;
+  if (e.k === 'refill' && typeof e.all !== 'boolean') return null;
   if (e.k === 'sync') {
     const y = record(e.s);
     const lists = ['keys', 'hidden', 'taken', 'dead', 'gone', 'sw', 'charge', 'enemies', 'drops'];

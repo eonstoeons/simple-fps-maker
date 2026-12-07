@@ -58,11 +58,28 @@ export interface DeathmatchSettings {
   weaponsStay: boolean;
   /** The map's enemies are there too. */
   enemies: boolean;
+  // --- NET builder (the owner's match settings). Missing in older projects: as they played before.
+  /** Seconds before a player comes back after dying (at least 1.2; bots 1.3 s more, at least 2.5). */
+  respawnTime: number;
+  /** Seconds a player who has just come back cannot be hurt (0: off); firing ends it. */
+  spawnProtection: number;
+  /** What everyone starts and comes back with: the game's starting weapons, a pistol only, or every weapon (full ammo). */
+  startWith: StartWith;
+  /** The map's power-ups are there. */
+  powerups: boolean;
+  /** Still tied when the time runs out: sudden death (the next kill wins), or a draw. */
+  tie: TieBreak;
 }
+
+export type StartWith = 'start' | 'pistol' | 'all';
+export type TieBreak = 'sudden' | 'draw';
+export type HordeRefill = 'none' | 'ammo' | 'all';
 
 export interface TeamSettings extends DeathmatchSettings {
   /** Shots hurt team mates. */
   friendlyFire: boolean;
+  /** NET builder: teams are evened out at the start (people spread first, bots fill in); a late joiner goes to the smaller team. */
+  autoBalance: boolean;
 }
 
 export interface CoopSettings {
@@ -101,6 +118,12 @@ export interface HordeSettings {
   enemies: EnemyId[];
   /** Down, not out: a player or bot who falls can be revived by a team mate for DOWNED_SECONDS; else out until the wave is beaten (older projects: off). */
   revive: boolean;
+  /** NET builder: between waves everyone gets their ammo (and health) back: none, ammo, or ammo and health. */
+  refill: HordeRefill;
+  /** NET builder: enemies get this much more health each wave, percent (0: the same every wave). */
+  toughen: number;
+  /** NET builder: the team's lives, shared (0: unlimited). Each player or bot out (not revived) uses one; with none left the horde wins. */
+  lives: number;
 }
 
 export interface MultiplayerSettings {
@@ -139,15 +162,31 @@ export const MP_LIMITS = {
   bots: [0, MAX_PLAYERS - 1],
   scaleHealth: [0, 100],
   scaleCount: [0, 100],
+  spawnProtection: [0, 3],
+  toughen: [0, 100],
+  lives: [0, 99],
 } as const;
 
 export const DEFAULT_MULTIPLAYER: MultiplayerSettings = {
   enabled: false,
   modes: { coop: true, deathmatch: true, team: true, horde: true },
-  deathmatch: { fragLimit: 20, timeLimit: 10, itemRespawn: 30, weaponsStay: true, enemies: false },
-  team: { fragLimit: 30, timeLimit: 10, itemRespawn: 30, weaponsStay: true, enemies: false, friendlyFire: false },
+  deathmatch: { fragLimit: 20, timeLimit: 10, itemRespawn: 30, weaponsStay: true, enemies: false, respawnTime: 2, spawnProtection: 2, startWith: 'start', powerups: true, tie: 'sudden' },
+  team: {
+    fragLimit: 30,
+    timeLimit: 10,
+    itemRespawn: 30,
+    weaponsStay: true,
+    enemies: false,
+    friendlyFire: false,
+    respawnTime: 2,
+    spawnProtection: 2,
+    startWith: 'start',
+    powerups: true,
+    tie: 'sudden',
+    autoBalance: true,
+  },
   coop: { friendlyFire: false, respawnTime: 5, keepWeapons: true, revive: true, scaleEnemies: true, scaleHealth: 20, scaleCount: 15 },
-  horde: { waves: 10, firstWave: 6, growth: 30, breakTime: 12, bossEvery: 5, enemies: ['soldier', 'zombie', 'demon', 'skitter'], revive: true },
+  horde: { waves: 10, firstWave: 6, growth: 30, breakTime: 12, bossEvery: 5, enemies: ['soldier', 'zombie', 'demon', 'skitter'], revive: true, refill: 'ammo', toughen: 10, lives: 0 },
   bots: { count: 3, skill: 'normal' },
   internet: true,
 };
@@ -178,6 +217,12 @@ export function normalizeMultiplayer(raw: unknown): MultiplayerSettings {
     itemRespawn: num(x.itemRespawn, MP_LIMITS.itemRespawn, base.itemRespawn),
     weaponsStay: bool(x.weaponsStay, base.weaponsStay),
     enemies: bool(x.enemies, base.enemies),
+    // NET: missing (older projects): as before (1.2 s back, no protection, the starting weapons, power-ups, a draw).
+    respawnTime: num(x.respawnTime, MP_LIMITS.respawnTime, 1),
+    spawnProtection: num(x.spawnProtection, MP_LIMITS.spawnProtection, 0),
+    startWith: x.startWith === 'pistol' || x.startWith === 'all' ? x.startWith : 'start',
+    powerups: bool(x.powerups, true),
+    tie: x.tie === 'sudden' ? 'sudden' : 'draw',
   });
   const enemies: EnemyId[] = Array.isArray(ho.enemies)
     ? [
@@ -190,7 +235,7 @@ export function normalizeMultiplayer(raw: unknown): MultiplayerSettings {
     enabled: r.enabled === true,
     modes: { coop: mo.coop !== false, deathmatch: mo.deathmatch !== false, team: mo.team !== false, horde: mo.horde !== false },
     deathmatch: match(dm, d.deathmatch),
-    team: { ...match(tm, d.team), friendlyFire: bool(tm.friendlyFire, d.team.friendlyFire) },
+    team: { ...match(tm, d.team), friendlyFire: bool(tm.friendlyFire, d.team.friendlyFire), autoBalance: bool(tm.autoBalance, false) },
     coop: {
       friendlyFire: bool(co.friendlyFire, d.coop.friendlyFire),
       respawnTime: num(co.respawnTime, MP_LIMITS.respawnTime, d.coop.respawnTime),
@@ -210,6 +255,9 @@ export function normalizeMultiplayer(raw: unknown): MultiplayerSettings {
       enemies: enemies.length ? enemies : ['zombie'],
       // Missing (made before it existed): off, so the game plays as it did.
       revive: bool(ho.revive, false),
+      refill: ho.refill === 'ammo' || ho.refill === 'all' ? ho.refill : 'none',
+      toughen: num(ho.toughen, MP_LIMITS.toughen, 0),
+      lives: num(ho.lives, MP_LIMITS.lives, 0),
     },
     bots: {
       count: num(bo.count, MP_LIMITS.bots, d.bots.count),

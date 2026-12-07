@@ -5,7 +5,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { collectErrors } from './helpers';
+import { collectErrors, markMapsFor, titleButton, type MpMode } from './helpers';
 
 test.use({ launchOptions: { args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] } });
 
@@ -311,9 +311,11 @@ test('CR2-3 (WPN-15): switching back and forth never makes a weapon fire sooner;
 
 // ------------------------------------------------------------------ WPN-11
 
-async function openMultiplayer(page: Page, name: string): Promise<void> {
+async function openMultiplayer(page: Page, name: string, mode: MpMode = 'coop'): Promise<void> {
+  // Spec 1 §6.1: the title screen offers a mode only when a map is for it.
+  await markMapsFor(page, mode);
   expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-  await page.getByTestId('title-multiplayer').click();
+  await page.getByTestId(titleButton(mode)).click();
   await expect(page.getByTestId('mp-screen')).toBeVisible();
   await page.getByTestId('mp-name').fill(name);
 }

@@ -12,7 +12,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { clickCell, collectErrors } from './helpers';
+import { clickCell, collectErrors, markMapsFor, titleButton } from './helpers';
 
 const SHOTS = process.env.SFM_SHOTS ?? 'test-results/friendly';
 const shot = (page: Page, name: string) => page.screenshot({ path: `${SHOTS}/friendly-${name}.png` });
@@ -161,8 +161,10 @@ test('a zombie and a soldier made friendly: they talk, never attack, are no enem
   await expect(page.getByTestId('editor')).toBeVisible();
 
   // Co-op with a bot.
+  // Spec 1 §6.1: each mode has its own title button, shown when a map is for it.
+  await markMapsFor(page, 'coop');
   expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-  await page.getByTestId('title-multiplayer').click();
+  await page.getByTestId(titleButton('coop')).click();
   await expect(page.getByTestId('mp-screen')).toBeVisible();
   await page.getByTestId('mp-name').fill('Tester');
   await page.getByTestId('mp-bots-menu').click();

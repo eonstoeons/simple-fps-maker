@@ -12,7 +12,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { clickCell, collectErrors, newProject, openTab } from './helpers';
+import { clickCell, collectErrors, newProject, openTab, markMapsFor, titleButton, type MpMode } from './helpers';
 
 const DIR = resolve('.agents/critic7-story');
 const SHOTS = resolve(DIR, 'shots');
@@ -350,8 +350,10 @@ test('STY-48: six kinds made Friendly by hand (zombie, soldier, Warlord, Demon l
   await expect(page.getByTestId('editor')).toBeVisible();
 
   // Co-op with bots, on Easy.
+  // Spec 1 §6.1: each mode has its own title button, shown when a map is for it.
+  await markMapsFor(page, 'coop');
   expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-  await page.getByTestId('title-multiplayer').click();
+  await page.getByTestId(titleButton('coop')).click();
   await page.getByTestId('mp-name').fill('Tester');
   await page.getByTestId('mp-bots-menu').click();
   await page.getByTestId('mp-mode-coop').click();
@@ -427,8 +429,10 @@ test('STY-48: Friendly off and on again with undo and redo keeps the name and li
   await expect(page.getByTestId('prop-npc-name')).toHaveValue('Friend soldier');
 
   for (const mode of ['horde', 'deathmatch']) {
+    // Spec 1 §6.1: each mode has its own title button, shown when a map is for it.
+    await markMapsFor(page, mode as MpMode);
     expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-    await page.getByTestId('title-multiplayer').click();
+    await page.getByTestId(titleButton(mode as MpMode)).click();
     await page.getByTestId('mp-name').fill('Tester');
     await page.getByTestId('mp-bots-menu').click();
     await page.getByTestId(`mp-mode-${mode}`).click();
@@ -866,13 +870,17 @@ test('STY-47: co-op with bots: Night\'s event runs on Tower and not on Beach; th
     ['Tower', true],
     ['Beach', false],
   ] as const) {
+    // Spec 1 §6.1: each mode has its own title button, shown when a map is for it.
+    await markMapsFor(page, 'coop');
     expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-    await page.getByTestId('title-multiplayer').click();
+    await page.getByTestId(titleButton('coop')).click();
     await page.getByTestId('mp-name').fill('Tester');
     await page.getByTestId('mp-bots-menu').click();
     await page.getByTestId('mp-mode-coop').click();
     await page.getByTestId('mp-mission').click();
-    await page.getByTestId('mp-map').selectOption({ label: m });
+    // Spec 1 §6.7: the map is picked from cards (radio buttons named after the map).
+    await page.getByTestId('mp-map').getByRole('radio', { name: m, exact: true }).click();
+    await expect(page.getByTestId('mp-map').getByRole('radio', { name: m, exact: true })).toHaveAttribute('aria-checked', 'true');
     await page.getByTestId('mp-start-bots').click();
     await expect(page.getByTestId('play-view')).toBeVisible();
     await playing(page);

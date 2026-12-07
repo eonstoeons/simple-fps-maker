@@ -6,7 +6,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { clickCell, collectErrors, newProject, openTab } from './helpers';
+import { clickCell, collectErrors, newProject, openTab, markMapsFor, titleButton, type MpMode } from './helpers';
 
 const DIR = resolve('.agents/critic7-story');
 const SHOTS = resolve(DIR, 'shots');
@@ -371,8 +371,10 @@ test('probe: horde and deathmatch with bots on the camp', async ({ page }) => {
   await page.getByTestId('gs-mp-advanced').check({ force: true });
   await page.keyboard.press('Escape');
   for (const mode of ['horde', 'deathmatch', 'coop']) {
+    // Spec 1 §6.1: each mode has its own title button, shown when a map is for it.
+    await markMapsFor(page, mode as MpMode);
     expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-    await page.getByTestId('title-multiplayer').click();
+    await page.getByTestId(titleButton(mode as MpMode)).click();
     await expect(page.getByTestId('mp-screen')).toBeVisible();
     await page.getByTestId('mp-name').fill('Tester');
     await page.getByTestId('mp-bots-menu').click();

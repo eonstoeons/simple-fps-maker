@@ -4,7 +4,7 @@
  * keeps screenshots in .agents/critic5-ss/shots.
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { collectErrors } from './helpers';
+import { collectErrors, markMapsFor, titleButton, type MpMode } from './helpers';
 
 const SHOTS = '.agents/critic5-ss/shots';
 
@@ -274,9 +274,11 @@ test('S3. a story screen opened by an answer, then pause: works normally after b
   expect(errors).toEqual([]);
 });
 
-async function openMultiplayer(page: Page, name: string) {
+async function openMultiplayer(page: Page, name: string, mode: MpMode = 'coop') {
+  // Spec 1 §6.1: the title screen offers a mode only when a map is for it.
+  await markMapsFor(page, mode);
   expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-  await page.getByTestId('title-multiplayer').click();
+  await page.getByTestId(titleButton(mode)).click();
   await expect(page.getByTestId('mp-screen')).toBeVisible();
   await page.getByTestId('mp-name').fill(name);
 }

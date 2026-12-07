@@ -1878,6 +1878,8 @@ export class Game {
     } else if (isItem(t.type)) {
       const resource = t.type.startsWith('pickup_') || t.type.startsWith('ammo_');
       if (!shown && resource && !keptByCount(t, this.rules.pickupCount)) return;
+      // NET: deathmatch and team with power-ups off.
+      if (isPower(t.type) && this.versusRules()?.powerups === false) return;
       const lift = liftAt(this.lifts, f, Math.floor(t.x), Math.floor(t.y)) ?? undefined;
       this.pickups.push({ id: t.id, type: t.type, x: t.x, y: t.y, z, sprite: info.sprite, light, taken: false, lift });
     }
@@ -1994,7 +1996,31 @@ export class Game {
     const reserve = {} as Record<AmmoType, number>;
     for (const a of AMMO_TYPES) reserve[a] = Math.min(AMMO_MAX[a], Math.round((this.settings.player.startAmmo[a] * this.rules.startAmmo) / 100));
     const weapon = owned.includes('pistol') ? 'pistol' : (owned.find((w) => !isMelee(w)) ?? owned[0]);
-    return { health: this.rules.startHealth, armor: 0, owned, mags, reserve, weapon };
+    return this.matchKit({ health: this.rules.startHealth, armor: 0, owned, mags, reserve, weapon });
+  }
+
+  /** NET: deathmatch and team "Start with": the game's starting weapons (as they are), a pistol only, or every weapon with full ammo. */
+  private matchKit(kit: PlayerCarry): PlayerCarry {
+    const w = this.versusRules()?.startWith;
+    if (w === 'pistol') return { ...kit, owned: ['pistol'], weapon: 'pistol', reserve: { ...kit.reserve, bullets: Math.max(kit.reserve.bullets, 50) } };
+    if (w === 'all') {
+      const reserve = { ...kit.reserve };
+      for (const a of AMMO_TYPES) reserve[a] = AMMO_MAX[a];
+      return { ...kit, owned: [...WEAPON_IDS], weapon: kit.owned.includes('pistol') ? 'pistol' : kit.weapon, reserve };
+    }
+    return kit;
+  }
+
+  /** NET: this deathmatch's or team game's own rules (null: another mode). */
+  private versusRules() {
+    if (!this.match || (this.mode !== 'deathmatch' && this.mode !== 'team')) return null;
+    return this.mode === 'team' ? this.match.settings.team : this.match.settings.deathmatch;
+  }
+
+  /** NET: spawn protection: this fighter cannot be hurt for the game's seconds (firing ends it). */
+  private protect(f: Fighter): void {
+    const s = this.versusRules()?.spawnProtection ?? 0;
+    f.safeUntil = s > 0 ? this.time + s : 0;
   }
 
   /** What the player has now, to take to the next map. */
@@ -4388,6 +4414,7 @@ export class Game {
     this.anim = { frames: def.frames, i: 0, t: 0 };
     this.flash = Math.max(this.flash, def.flash);
     this.shots++;
+    if (this.me) this.me.safeUntil = 0;
     this.playShot(def.id);
     if (!isMelee(def.id) && !def.quiet) this.noise = true;
     // A pack melee weapon's swing lands on its hit picture, a moment later.
@@ -5112,6 +5139,8 @@ export class Game {
   damage(amount: number): void {
     // Not a number (or not more than nothing): no damage.
     if (this.dead || !(amount > 0) || this.finished) return;
+    // NET: just came back (spawn protection, deathmatch and team).
+    if (this.me?.safeUntil && this.time < this.me.safeUntil) return;
     if (this.powers.has('invuln')) return;
     const scaled = Math.max(1, Math.round((amount * this.rules.playerDamage) / 100));
     if (this.rules.playerDamage <= 0) return;
@@ -6953,6 +6982,7 @@ export class Game {
     }
     f.painAge = 0;
     if (f.kind === 'bot') {
+      if (f.safeUntil && this.time < f.safeUntil) return;
       const soaked = Math.min(f.armor, Math.round(amount / 3));
       f.armor -= soaked;
       f.health -= amount - soaked;
@@ -7080,6 +7110,9 @@ export class Game {
     let list = this.mode === 'team' ? this.starts.filter((s) => s.team === f.team) : this.starts;
     if (!list.length) list = this.starts.filter((s) => s.team === -1);
     if (!list.length) list = this.starts;
+    // More players than the team has starts, all taken: the shared spots too, so nobody starts inside a team mate.
+    const taken = (s: { x: number; y: number }) => this.fighters.some((o) => o !== f && !o.dead && !o.left && Math.hypot(o.p.x - s.x, o.p.y - s.y) < 0.6);
+    if (this.mode === 'team' && list.every(taken)) list = [...list, ...this.starts.filter((s) => s.team === -1)];
     if (!list.length) {
       const found = findPlayerStart(this.level)!;
       const fl = this.level.floors.indexOf(found.floor);
@@ -7132,6 +7165,7 @@ export class Game {
       f.body.solid = f.kind !== 'local' && !f.left;
       this.placeAt(f, this.pickStart(f));
       if (f.kind === 'bot') this.kitBot(f);
+      this.protect(f);
     }
   }
 
@@ -7144,6 +7178,10 @@ export class Game {
     if (b) {
       // Bots fight with the game's own weapons: a weapon library weapon as the one it works like.
       b.owned = new Set(startWeapons(this.settings).map((w) => this.defs[w].base ?? w));
+      // NET: "Start with" (deathmatch and team).
+      const w = this.versusRules()?.startWith;
+      if (w === 'pistol') b.owned = new Set(['pistol']);
+      else if (w === 'all') b.owned = new Set([...WEAPON_IDS]);
       if (!b.owned.size) b.owned.add('pistol');
       b.foe = null;
       b.goal = null;
@@ -7166,6 +7204,7 @@ export class Game {
     f.body.solid = true;
     this.placeAt(f, this.pickStart(f));
     this.kitBot(f);
+    this.protect(f);
     this.effects.push({ kind: 'tele', x: f.p.x, y: f.p.y, z: f.p.z * UNIT, age: 0 });
   }
 
@@ -7176,6 +7215,7 @@ export class Game {
     const kit = this.freshKit();
     const p = this.player;
     this.placeAt(this.me, this.respawnSpot(this.me));
+    this.protect(this.me);
     this.dead = false;
     this.deadFor = 0;
     this.health = kit.health;
@@ -7215,6 +7255,7 @@ export class Game {
     const def = this.defs[w];
     f.shotAge = 0;
     f.shots++;
+    f.safeUntil = 0;
     this.playShot(def.id, f.p);
     if (!isMelee(def.id) && !def.quiet) this.noise = true;
     const eye = { x: f.p.x, y: f.p.y, z: f.p.eyeZ };
@@ -7328,7 +7369,24 @@ export class Game {
         game.net?.event({ k: 'msg', text });
       },
       over: () => game.matchOver(),
+      refill: (what) => game.refill(what),
     };
+  }
+
+  /** NET: horde, between waves: this player's ammo (and health) back, the bots' health, and each guest's (they refill themselves). */
+  private refill(what: 'ammo' | 'all'): void {
+    if (!this.dead) this.refillSelf(what);
+    for (const f of this.fighters) if (f.kind === 'bot' && !f.dead && what === 'all') f.health = Math.max(f.health, 100);
+    this.net?.event({ k: 'refill', all: what === 'all' });
+  }
+
+  private refillSelf(what: 'ammo' | 'all'): void {
+    const kit = this.freshKit();
+    for (const a of AMMO_TYPES) this.reserve[a] = Math.max(this.reserve[a], Math.min(AMMO_MAX[a] * this.backpack, Math.max(kit.reserve[a], AMMO_MAX[a])));
+    if (what === 'all') this.health = Math.max(this.health, MAX_HEALTH);
+    this.onMessage(what === 'all' ? 'Ammo and health refilled.' : 'Ammo refilled.');
+    this.hudKey = '';
+    this.updateHud();
   }
 
   /** Horde: one enemy comes in at an entry point no player can see (or the furthest one). */
@@ -7363,7 +7421,10 @@ export class Game {
     const x = best.x + Math.cos(a) * r;
     const y = best.y + Math.sin(a) * r;
     const id = `horde-${++this.hordeCount}`;
-    const stats = enemyStats(this.settings, kind, null, this.difficulty);
+    let stats = enemyStats(this.settings, kind, null, this.difficulty);
+    // NET: "Enemies get tougher each wave".
+    const tough = this.match ? 1 + ((this.match.settings.horde.toughen ?? 0) * Math.max(0, this.match.wave - 1)) / 100 : 1;
+    if (tough !== 1) stats = { ...stats, health: Math.max(1, Math.round(stats.health * tough)) };
     const e = makeEnemy(id, kind, stats, x, y, best.z, (a * 180) / Math.PI, false);
     this.enemies.push(e);
     if (kind === 'boss' || e.def.boss) this.bosses.set(id, e.def.name);
@@ -8526,6 +8587,9 @@ export class Game {
         return;
       case 'up':
         this.standUp(ev.by, ev.hp);
+        return;
+      case 'refill':
+        if (this.isGuest && !this.dead) this.refillSelf(ev.all ? 'all' : 'ammo');
         return;
       case 'sync':
         this.applySync(ev.s);

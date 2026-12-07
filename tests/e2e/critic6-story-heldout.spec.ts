@@ -9,7 +9,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { collectErrors, openTab } from './helpers';
+import { collectErrors, openTab, markMapsFor, titleButton } from './helpers';
 
 // Two players on one computer (co-op): plain local addresses, so they find each other without a network.
 test.use({ launchOptions: { args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] } });
@@ -467,8 +467,10 @@ test('STY-31: in deathmatch a "go to" from a time event and from walking into an
     sfm.story.addEvent('Away soon', { time: 0.5 }, [{ do: 'goto', episode: ids.e2 }]);
     sfm.story.addEvent('Away here', { enter: { x: 4, y: 4, w: 20, h: 10 } }, [{ do: 'goto', level: ids.yard }]);
   }, ids);
+  // Spec 1 §6.1: each mode has its own title button, shown when a map is for it.
+  await markMapsFor(page, 'deathmatch');
   expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-  await page.getByTestId('title-multiplayer').click();
+  await page.getByTestId(titleButton('deathmatch')).click();
   await page.getByTestId('mp-bots-menu').click();
   await page.getByTestId('mp-mode-deathmatch').click();
   await page.getByTestId('mp-bots').fill('1');
@@ -818,8 +820,10 @@ test('co-op, host and one guest: the host walks into a "go to Yard" area; both g
     sfm.switchMap(ids.gate);
     sfm.story.addEvent('To the yard', { enter: { x: 13, y: 4, w: 1, h: 10 } }, [{ do: 'goto', level: ids.yard }]);
   }, ids);
+  // Spec 1 §6.1: each mode has its own title button, shown when a map is for it.
+  await markMapsFor(page, 'coop');
   expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-  await page.getByTestId('title-multiplayer').click();
+  await page.getByTestId(titleButton('coop')).click();
   await page.getByTestId('mp-name').fill('Host');
   await page.getByTestId('mp-host-menu').click();
   await page.getByTestId('mp-mode-coop').click();
@@ -835,8 +839,10 @@ test('co-op, host and one guest: the host walks into a "go to Yard" area; both g
     await window.sfm.newProject('Guest', 'starter-room');
     window.sfm.setGameSettings({ multiplayer: { enabled: true, internet: false } });
   });
+  // Spec 1 §6.1: each mode has its own title button, shown when a map is for it.
+  await markMapsFor(guest, 'coop');
   expect(await guest.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-  await guest.getByTestId('title-multiplayer').click();
+  await guest.getByTestId(titleButton('coop')).click();
   await guest.getByTestId('mp-name').fill('Guest');
   await guest.getByTestId('mp-join-menu').click();
   await guest.getByTestId('mp-invite-input').fill(invite);

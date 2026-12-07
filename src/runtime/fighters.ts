@@ -48,6 +48,8 @@ export interface Fighter {
   kills: number;
   /** Seconds until it comes back after dying (bots, and the clock shown to people). */
   respawnIn: number;
+  /** NET: game time until which a fighter who has just come back cannot be hurt (spawn protection; firing ends it). */
+  safeUntil?: number;
   /** The fighter who last hurt it (slot), for the "killed by" message; −1: an enemy or the map. */
   lastHurtBy: number;
   /** Shots fired, as last reported (a change means a new shot: play its sound). */

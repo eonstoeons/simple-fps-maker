@@ -8,7 +8,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { collectErrors, openTab } from './helpers';
+import { collectErrors, openTab, markMapsFor, titleButton, type MpMode } from './helpers';
 
 // Two browsers on one computer (co-op): plain local addresses, so they find each other without a network.
 test.use({ launchOptions: { args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] } });
@@ -310,9 +310,11 @@ test.describe('in a web export opened with no network', () => {
 });
 
 test.describe('multiplayer', () => {
-  async function openMultiplayer(page: Page, name: string): Promise<void> {
+  async function openMultiplayer(page: Page, name: string, mode: MpMode = 'coop'): Promise<void> {
+    // Spec 1 §6.1: the title screen offers a mode only when a map is for it.
+    await markMapsFor(page, mode);
     expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-    await page.getByTestId('title-multiplayer').click();
+    await page.getByTestId(titleButton(mode)).click();
     await expect(page.getByTestId('mp-screen')).toBeVisible();
     await page.getByTestId('mp-name').fill(name);
   }
@@ -372,7 +374,7 @@ test.describe('multiplayer', () => {
     const errors = collectErrors(page);
     const ids = await branches(page, 'Deathmatch branches', { multiplayer: true });
     await page.evaluate((e3) => window.sfm.story.addEvent('Away at once', 'start', [{ do: 'goto', episode: e3 }]), ids.e3);
-    await openMultiplayer(page, 'Solo');
+    await openMultiplayer(page, 'Solo', 'deathmatch');
     await page.getByTestId('mp-bots-menu').click();
     await page.getByTestId('mp-mode-deathmatch').click();
     await page.getByTestId('mp-bots').fill('1');

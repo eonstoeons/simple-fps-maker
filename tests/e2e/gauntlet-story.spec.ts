@@ -7,7 +7,7 @@
  * and the sound URLs a playtest makes.
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { collectErrors } from './helpers';
+import { collectErrors, markMapsFor, titleButton, type MpMode } from './helpers';
 
 // The online co-op check runs two browsers on one computer: plain local addresses, so they find each other without a network.
 test.use({ launchOptions: { args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] } });
@@ -929,9 +929,11 @@ test.describe('title music and sound URLs', () => {
 });
 
 test.describe('online co-op', () => {
-  async function openMultiplayer(page: Page, name: string): Promise<void> {
+  async function openMultiplayer(page: Page, name: string, mode: MpMode = 'coop'): Promise<void> {
+    // Spec 1 §6.1: the title screen offers a mode only when a map is for it.
+    await markMapsFor(page, mode);
     expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-    await page.getByTestId('title-multiplayer').click();
+    await page.getByTestId(titleButton(mode)).click();
     await expect(page.getByTestId('mp-screen')).toBeVisible();
     await page.getByTestId('mp-name').fill(name);
   }

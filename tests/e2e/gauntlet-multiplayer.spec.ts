@@ -8,7 +8,7 @@
  *   the menu: cancelling a join frees it, and leaving it closes connections.
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { collectErrors } from './helpers';
+import { collectErrors, markMapsFor, titleButton, type MpMode } from './helpers';
 
 // Two browsers on one computer: plain local addresses (not mDNS names), so they find each other without a network.
 test.use({ launchOptions: { args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] } });
@@ -17,9 +17,11 @@ type St = NonNullable<Awaited<ReturnType<typeof st>>>;
 const st = (page: Page) => page.evaluate(() => window.sfm.play.state());
 const match = (page: Page) => page.evaluate(() => window.sfm.play.match());
 
-async function openMultiplayer(page: Page, name: string) {
+async function openMultiplayer(page: Page, name: string, mode: MpMode = 'coop') {
+  // Spec 1 §6.1: the title screen offers a mode only when a map is for it.
+  await markMapsFor(page, mode);
   expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-  await page.getByTestId('title-multiplayer').click();
+  await page.getByTestId(titleButton(mode)).click();
   await expect(page.getByTestId('mp-screen')).toBeVisible();
   await page.getByTestId('mp-name').fill(name);
 }
@@ -289,7 +291,7 @@ test('a buggy or cheating guest cannot crash the host, poison numbers, take far 
     const rifle = sfm.placeThing(23, 15, 'weapon_rifle')!;
     return { shotgun, rifle };
   });
-  await openMultiplayer(page, 'Hosty');
+  await openMultiplayer(page, 'Hosty', 'deathmatch');
   await page.getByTestId('mp-host-menu').click();
   await page.getByTestId('mp-mode-deathmatch').click();
   // The guest page keeps a handle on its data channels.
@@ -439,7 +441,7 @@ test('a cheating guest cannot hit too hard, too fast or through walls, fire rock
     const lever = sfm.placeThing(27, 5, 'switch', { angle: 270 })!;
     return { rifle: sfm.placeThing(23, 15, 'weapon_rifle')!, armorB: sfm.placeThing(26, 6, 'pickup_armor')!, lever };
   });
-  await openMultiplayer(page, 'Hosty');
+  await openMultiplayer(page, 'Hosty', 'deathmatch');
   await page.getByTestId('mp-host-menu').click();
   await page.getByTestId('mp-mode-deathmatch').click();
   const { ctx, guest } = await connectGuest(page, browser, keepChannels);
@@ -723,8 +725,10 @@ test('horde: bodies and drops do not pile up, and a bot that comes back is hurt 
     return { onExit, why, exitStays };
   });
   expect(tele).toEqual({ onExit: null, why: 'exit_in_the_way', exitStays: true });
+  // Spec 1 §6.1: each mode has its own title button, shown when a map is for it.
+  await markMapsFor(page, 'horde');
   expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-  await page.getByTestId('title-multiplayer').click();
+  await page.getByTestId(titleButton('horde')).click();
   await page.getByTestId('mp-name').fill('Tester');
   await page.getByTestId('mp-bots-menu').click();
   await page.getByTestId('mp-mode-horde').click();
@@ -833,7 +837,7 @@ async function honestMap(page: Page, name: string) {
     sfm.placeTeleporter(21, 6, 21, 14, { angle: 0 });
     sfm.placeThing(22, 14, 'pickup_armor');
   }, name);
-  await openMultiplayer(page, 'Hosty');
+  await openMultiplayer(page, 'Hosty', 'deathmatch');
   await page.getByTestId('mp-host-menu').click();
   await page.getByTestId('mp-mode-deathmatch').click();
 }
@@ -1038,7 +1042,7 @@ test('storeys and shut rooms: a guest is where the map puts it (not a floor up b
     sfm.switchFloor(0);
     return { armour };
   });
-  await openMultiplayer(page, 'Hosty');
+  await openMultiplayer(page, 'Hosty', 'deathmatch');
   await page.getByTestId('mp-host-menu').click();
   await page.getByTestId('mp-mode-deathmatch').click();
   const { ctx, guest } = await connectGuest(page, browser, keepChannels);
@@ -1114,8 +1118,10 @@ test('horde: drops nobody can reach go after a minute', async ({ page }) => {
       multiplayer: { enabled: true, internet: false, horde: { waves: 20, firstWave: 3, breakTime: 3, bossEvery: 0, enemies: ['soldier'] } },
     });
   });
+  // Spec 1 §6.1: each mode has its own title button, shown when a map is for it.
+  await markMapsFor(page, 'horde');
   expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-  await page.getByTestId('title-multiplayer').click();
+  await page.getByTestId(titleButton('horde')).click();
   await page.getByTestId('mp-name').fill('Tester');
   await page.getByTestId('mp-bots-menu').click();
   await page.getByTestId('mp-mode-horde').click();
@@ -1178,8 +1184,10 @@ test('the menu: cancelling a join frees it, and leaving it closes the invite and
     sfm.setGameSettings({ multiplayer: { enabled: true, internet: false } });
   });
   const openMenu = async () => {
+    // Spec 1 §6.1: each mode has its own title button, shown when a map is for it.
+    await markMapsFor(page, 'coop');
     expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-    await page.getByTestId('title-multiplayer').click();
+    await page.getByTestId(titleButton('coop')).click();
     await expect(page.getByTestId('mp-screen')).toBeVisible();
   };
   const pcStates = () => page.evaluate(() => (window as unknown as { __pcs: RTCPeerConnection[] }).__pcs.map((pc) => pc.signalingState));

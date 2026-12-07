@@ -54,3 +54,20 @@ export function collectErrors(page: Page): string[] {
   });
   return errors;
 }
+
+/** A multiplayer mode, as the title screen groups them (spec 1 §6.1). */
+export type MpMode = 'coop' | 'horde' | 'deathmatch' | 'team';
+
+/** The title screen's button for a mode: Co-op, Horde, or Multiplayer (Deathmatch and Team). */
+export const titleButton = (mode: MpMode): string => ({ coop: 'title-coop', horde: 'title-horde', deathmatch: 'title-multiplayer', team: 'title-multiplayer' })[mode];
+
+/**
+ * Mark every map of the open project for a multiplayer mode (Map properties → This map is for). Tests written before
+ * maps had types played every map in every mode; the title screen now only offers a mode that has maps.
+ */
+export async function markMapsFor(page: Page, mode: MpMode): Promise<void> {
+  await page.evaluate((m) => {
+    const sfm = window.sfm;
+    for (const l of sfm.getProject()!.levels) sfm.setMapTypes(l.id, { [m]: true });
+  }, mode);
+}

@@ -72,6 +72,10 @@ export interface MatchStatus {
   /** Who won, in words, once it is over. */
   result: string | null;
   scores: ScoreLine[];
+  /** NET: time ran out on a tie: the next kill wins. */
+  sudden?: boolean;
+  /** NET: horde team lives left (null: unlimited). */
+  livesLeft?: number | null;
 }
 
 /** What the match needs from the game. */
@@ -91,6 +95,8 @@ export interface MatchHost {
   announce(text: string): void;
   /** The match is over. */
   over(): void;
+  /** NET: horde, between waves: everyone's ammo (and health) back. */
+  refill?(what: 'ammo' | 'all'): void;
 }
 
 /** Enemies join the horde from this wave on, and how common they are. */
@@ -116,6 +122,11 @@ export class Match {
   teamScores: [number, number] = [0, 0];
   result: string | null = null;
   wave = 0;
+  /** NET: time ran out on a tie and sudden death is on: the next kill wins. */
+  sudden = false;
+  /** NET: horde team lives used, and who has already used one (until they are back). */
+  livesUsed = 0;
+  private outCounted = new Set<Fighter>();
   /** Horde: enemies of this wave still to come in, and the rest before the next wave. */
   toSpawn = 0;
   private spawnTimer = 0;
@@ -167,7 +178,16 @@ export class Match {
   respawnDelay(f: Fighter): number {
     if (this.mode === 'horde') return Infinity;
     if (this.mode === 'coop') return this.downable(f) ? DOWNED_SECONDS : this.settings.coop.respawnTime;
-    return f.kind === 'bot' ? 2.5 : 1.2;
+    // NET: the game's "Back after dying" (at least as quick as before: 1.2 s, bots 2.5 s).
+    const t = Math.max(1.2, (this.mode === 'team' ? this.settings.team : this.settings.deathmatch).respawnTime);
+    return f.kind === 'bot' ? Math.max(2.5, t + 1.3) : t;
+  }
+
+  /** NET: deathmatch and team: are the leaders level (for sudden death)? */
+  private tied(): boolean {
+    if (this.mode === 'team') return this.teamScores[0] === this.teamScores[1];
+    const list = [...this.host.fighters()].filter((f) => !f.left).sort((a, b) => b.frags - a.frags);
+    return list.length > 1 && list[0].frags === list[1].frags;
   }
 
   /** Down, not out is on in this game: co-op (spec §7.5) or horde (the owner's request), each with its own switch. */
@@ -197,9 +217,15 @@ export class Match {
     this.clock += dt;
     const h = this.host;
     const limit = this.limitSeconds();
-    if (limit && this.clock >= limit) {
-      this.end(this.leaderText(true));
-      return;
+    if (limit && !this.sudden && this.clock >= limit) {
+      // NET: a tie, with sudden death on: play on until the next kill.
+      if ((this.mode === 'deathmatch' || this.mode === 'team') && this.tied() && (this.mode === 'team' ? this.settings.team : this.settings.deathmatch).tie === 'sudden') {
+        this.sudden = true;
+        this.host.announce("Time's up on a tie: sudden death! The next kill wins.");
+      } else {
+        this.end(this.leaderText(true));
+        return;
+      }
     }
     for (const f of h.fighters()) {
       if (!f.dead || f.left || f.kind !== 'bot') continue;
@@ -223,6 +249,23 @@ export class Match {
       this.end(`Overrun on wave ${this.wave}.`);
       return;
     }
+    // NET: team lives: each player or bot out (not revived in time) uses one; none left, the horde wins.
+    for (const f of h.fighters()) {
+      if (!f.dead || f.left) {
+        this.outCounted.delete(f);
+        continue;
+      }
+      if (this.outCounted.has(f) || (this.downable(f) && f.deadTime < DOWNED_SECONDS)) continue;
+      this.outCounted.add(f);
+      if (hz.lives <= 0) continue;
+      this.livesUsed++;
+      if (this.livesUsed > hz.lives) {
+        this.end(`Out of lives on wave ${this.wave}.`);
+        return;
+      }
+      const left = hz.lives - this.livesUsed;
+      h.announce(left ? `${f.name} is out: ${left} team ${left === 1 ? 'life' : 'lives'} left.` : `${f.name} is out: no team lives left!`);
+    }
     if (this.toSpawn > 0 || this.bossDue) {
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0 && h.enemiesAlive() < HORDE_AT_ONCE) {
@@ -242,6 +285,8 @@ export class Match {
     this.phase = 'break';
     this.breakLeft = hz.breakTime;
     h.restoreItems();
+    // NET: "Refill between waves".
+    if (hz.refill !== 'none') h.refill?.(hz.refill);
     for (const f of h.fighters()) if (f.dead && !f.left) h.revive(f);
     h.announce(`Wave ${this.wave} beaten. The next one comes in ${hz.breakTime} seconds.`);
   }
@@ -287,6 +332,8 @@ export class Match {
       h.announce(`${victim.name} ${how || 'died'}.`);
     }
     this.checkLimits();
+    // NET: sudden death: the first kill that breaks the tie wins.
+    if (this.sudden && this.phase !== 'over' && !this.tied()) this.end(this.leaderText(true));
   }
 
   /** An enemy was killed (co-op and horde scores). */
@@ -332,7 +379,9 @@ export class Match {
     return {
       mode: this.mode,
       phase: this.phase,
-      timeLeft: limit ? Math.max(0, Math.ceil(limit - this.clock)) : null,
+      timeLeft: limit && !this.sudden ? Math.max(0, Math.ceil(limit - this.clock)) : null,
+      sudden: this.sudden,
+      livesLeft: this.mode === 'horde' && this.settings.horde.lives > 0 ? Math.max(0, this.settings.horde.lives - this.livesUsed) : null,
       wave: this.wave,
       waves: this.settings.horde.waves,
       enemiesLeft: this.mode === 'horde' ? this.toSpawn + (this.bossDue ? 1 : 0) + this.host.enemiesAlive() : this.host.enemiesAlive(),

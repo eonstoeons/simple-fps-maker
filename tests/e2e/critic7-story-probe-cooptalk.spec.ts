@@ -2,6 +2,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { markMapsFor, titleButton } from './helpers';
 
 const DIR = resolve('.agents/critic7-story');
 mkdirSync(resolve(DIR, 'shots'), { recursive: true });
@@ -22,8 +23,10 @@ test('probe: co-op talk to the zombie, soldier and warlord in turn, with Space a
   for (const mode of ['alone', 'coop']) {
     if (mode === 'alone') await page.getByTestId('play-button').click();
     else {
+      // Spec 1 §6.1: each mode has its own title button, shown when a map is for it.
+      await markMapsFor(page, 'coop');
       expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-      await page.getByTestId('title-multiplayer').click();
+      await page.getByTestId(titleButton('coop')).click();
       await page.getByTestId('mp-name').fill('Tester');
       await page.getByTestId('mp-bots-menu').click();
       await page.getByTestId('mp-mode-coop').click();

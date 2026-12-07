@@ -141,7 +141,7 @@ export function Sidebar() {
               >
                 <p className="panel-note">
                   Co-op players start at the Player Start and the Co-op starts. With no deathmatch or team starts, the game spreads players over the map itself.
-                  Choose which modes a map can be played in (Map properties) and which modes each object appears in (select it).{' '}
+                  Choose what each map is for (Map properties → This map is for) and which modes each object appears in (select it).{' '}
                   <button className="link-btn" data-testid="mp-settings-link" onClick={() => store.openDialog({ kind: 'game-settings', tab: 'multiplayer' })}>
                     Multiplayer settings
                   </button>

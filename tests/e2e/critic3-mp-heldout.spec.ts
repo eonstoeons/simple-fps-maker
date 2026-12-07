@@ -21,7 +21,7 @@
  *      or come back in room B, which they cannot leave?
  */
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { collectErrors } from './helpers';
+import { collectErrors, markMapsFor, titleButton, type MpMode } from './helpers';
 
 test.use({ launchOptions: { args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] } });
 
@@ -229,9 +229,11 @@ const raw = (guest: Page, list: unknown[]) =>
     for (const m of list) (sure as unknown as { raw: (d: string) => void }).raw(JSON.stringify(m));
   }, list);
 
-async function openMultiplayer(page: Page, name: string) {
+async function openMultiplayer(page: Page, name: string, mode: MpMode = 'coop') {
+  // Spec 1 §6.1: the title screen offers a mode only when a map is for it.
+  await markMapsFor(page, mode);
   expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-  await page.getByTestId('title-multiplayer').click();
+  await page.getByTestId(titleButton(mode)).click();
   await expect(page.getByTestId('mp-screen')).toBeVisible();
   await page.getByTestId('mp-name').fill(name);
 }
@@ -369,7 +371,7 @@ test('critic3 held-out 1: a cheating guest speaking protocol 3: forged weapons, 
     };
   });
   expect(ids.errors).toEqual([]);
-  await openMultiplayer(page, 'Hosty');
+  await openMultiplayer(page, 'Hosty', 'deathmatch');
   await page.getByTestId('mp-host-menu').click();
   await page.getByTestId('mp-mode-deathmatch').click();
   const { ctx, guest } = await connectGuest(page, browser);
@@ -742,7 +744,7 @@ test('critic3 held-out 2: a cheating guest that forges only its height cannot go
   console.log(`floors: ${JSON.stringify(ids.floors)}; teleporter ${JSON.stringify(ids.tele)}`);
   expect(ids.errors).toEqual([]);
   expect(ids.tele, 'a teleporter upstairs').not.toBeNull();
-  await openMultiplayer(page, 'Hosty');
+  await openMultiplayer(page, 'Hosty', 'deathmatch');
   await page.getByTestId('mp-host-menu').click();
   await page.getByTestId('mp-mode-deathmatch').click();
   const { ctx, guest } = await connectGuest(page, browser);
@@ -990,7 +992,7 @@ test('critic3 held-out 4: deathmatch at 0, 50 and 150 ms each way (jitter, 5% lo
     sfm.placeThing(7, 6, 'weapon_double');
     sfm.placeThing(7, 15, 'weapon_double');
   });
-  await openMultiplayer(page, 'Hosty');
+  await openMultiplayer(page, 'Hosty', 'deathmatch');
   await page.getByTestId('mp-host-menu').click();
   await page.getByTestId('mp-mode-deathmatch').click();
   const { ctx, guest } = await connectGuest(page, browser, driverInit);
@@ -1316,7 +1318,7 @@ test('critic3 held-out 6: horde on a 150 ms line (jitter, 5% loss): an honest gu
       player: { startAmmo: { bullets: 300, shells: 0, rockets: 0, heavy: 0, grenades: 0, cells: 0, arrows: 0, bolts: 0 } },
     });
   });
-  await openMultiplayer(page, 'Hosty');
+  await openMultiplayer(page, 'Hosty', 'horde');
   await page.getByTestId('mp-host-menu').click();
   await page.getByTestId('mp-mode-horde').click();
   const { ctx, guest } = await connectGuest(page, browser, driverInit);
@@ -1699,7 +1701,7 @@ test('critic3 held-out 9: deathmatch on a map with four start markers in the fir
     sfm.placeDoor(25, 7, { remote: true });
     sfm.linkSwitch(lever, 25, 7);
   });
-  await openMultiplayer(page, 'Hosty');
+  await openMultiplayer(page, 'Hosty', 'deathmatch');
   await page.getByTestId('mp-host-menu').click();
   await page.getByTestId('mp-mode-deathmatch').click();
   const { ctx, guest } = await connectGuest(page, browser, driverInit);

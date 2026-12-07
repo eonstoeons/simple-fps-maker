@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { cell, cellPoint, clickCell, collectErrors, dragCells, newProject, openTab } from './helpers';
+import { cell, cellPoint, clickCell, collectErrors, dragCells, newProject, openTab, markMapsFor, titleButton, type MpMode } from './helpers';
 
 // Two browsers on one computer: plain local addresses (not mDNS names), so they find each other without a network.
 test.use({ launchOptions: { args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] } });
@@ -168,10 +168,12 @@ test('a 512 × 512 map: made in the editor, painted at its far corner, played th
 
 const match = (page: Page) => page.evaluate(() => window.sfm.play.match());
 
-async function openMultiplayer(page: Page, name: string) {
+async function openMultiplayer(page: Page, name: string, mode: MpMode = 'coop') {
+  // Spec 1 §6.1: the title screen offers a mode only when a map is for it.
+  await markMapsFor(page, mode);
   const started = await page.evaluate(async () => (await window.sfm.play.startGame('maps', 60_000)) || window.sfm.lastError()?.message);
   expect(started).toBe(true);
-  await page.getByTestId('title-multiplayer').click();
+  await page.getByTestId(titleButton(mode)).click();
   await expect(page.getByTestId('mp-screen')).toBeVisible();
   await page.getByTestId('mp-name').fill(name);
 }

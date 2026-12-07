@@ -8,7 +8,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { clickCell, collectErrors, openTab } from './helpers';
+import { clickCell, collectErrors, openTab, markMapsFor, titleButton } from './helpers';
 
 const SHOTS = process.env.SFM_SHOTS ?? '.agents/checkpoints/shots';
 mkdirSync(SHOTS, { recursive: true });
@@ -293,9 +293,12 @@ test('co-op with a bot: a player who dies comes back at the highest checkpoint r
   test.setTimeout(120_000);
   const errors = collectErrors(page);
   await course(page);
-  await page.evaluate(() => window.sfm.setGameSettings({ multiplayer: { enabled: true, internet: false } }));
+  // Down, not out off: the bot would revive the player where they fell (tests/e2e/mpx-revive.spec.ts covers that).
+  await page.evaluate(() => window.sfm.setGameSettings({ multiplayer: { enabled: true, internet: false, coop: { revive: false } } }));
+  // Spec 1 §6.1: each mode has its own title button, shown when a map is for it.
+  await markMapsFor(page, 'coop');
   expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-  await page.getByTestId('title-multiplayer').click();
+  await page.getByTestId(titleButton('coop')).click();
   await expect(page.getByTestId('mp-screen')).toBeVisible();
   await page.getByTestId('mp-name').fill('Tester');
   await page.getByTestId('mp-bots-menu').click();

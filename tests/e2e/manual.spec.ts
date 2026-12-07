@@ -4,7 +4,7 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { cellPoint, openTab } from './helpers';
+import { cellPoint, openTab, markMapsFor, titleButton } from './helpers';
 
 const DIR = 'docs/manual/images';
 test.skip(!process.env.SFM_MANUAL, 'Only when making the manual (npm run manual:shots).');
@@ -440,8 +440,11 @@ test('manual pictures: multiplayer (Advanced mode)', async ({ page }) => {
   await shot(page, 'mp-settings', page.getByTestId('game-settings'));
   await page.getByTestId('game-settings-done').click();
   // The Multiplayer menu and a host's lobby with an invite.
+  // Spec 1 §6.1: each mode has its own title button, shown when a map is for it.
+  await markMapsFor(page, 'team');
+  await markMapsFor(page, 'deathmatch');
   expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-  await page.getByTestId('title-multiplayer').click();
+  await page.getByTestId(titleButton('team')).click();
   await page.getByTestId('mp-name').fill('Sam');
   await shot(page, 'mp-menu');
   await page.getByTestId('mp-host-menu').click();

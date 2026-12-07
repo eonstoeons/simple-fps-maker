@@ -4,7 +4,7 @@
  * and looks (GameMediaTabs.tsx). No code needed:
  * every number is a box with limits that keep the game playable.
  */
-import { RotateCcw } from 'lucide-react';
+import { RotateCcw, Search } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   AMMO_NAMES,
@@ -23,10 +23,15 @@ import {
   enemySettingsOf,
   holdsOneRound,
   isArchery,
+  isBow,
   isMelee,
   shotsWithReloads,
+  startWeapons,
+  weaponSettingsOf,
   withEnemySettings,
+  withWeaponSettings,
 } from '../../project/rules';
+import { PACK_WEAPON_LIST, findPackWeapons, type PackWeapon } from '../../assets/weaponPacks';
 import { CREATURE_GROUPS } from '../../assets/creatures';
 import { CREATURE_LIST, type Creature } from '../../assets/library';
 import { LibThumb } from './Sidebar';
@@ -116,6 +121,41 @@ const WEAPON_GROUPS: { name: string; tip: string; ids: readonly WeaponId[] }[] =
   { name: 'Bows', tip: 'Hold fire to draw, let go to shoot. The longer the draw, the harder and straighter the arrow.', ids: BOWS },
   { name: 'Crossbows', tip: 'They shoot at once and take a while to reload. The repeating crossbow holds several bolts.', ids: CROSSBOWS },
 ];
+
+/** The weapon library's groups ("Pistols", "Swords"…), in the packs' order. */
+const LIBRARY_GROUPS: { name: string; weapons: PackWeapon[] }[] = [...new Set(PACK_WEAPON_LIST.map((w) => w.group))].map((name) => ({
+  name,
+  weapons: PACK_WEAPON_LIST.filter((w) => w.group === name),
+}));
+
+/** Pack weapons placed on any map of the project, as "id,id…" (a string, so the editor store can compare it). */
+function placedPackWeapons(project: { levels: { floors: { things: { type: string }[] }[] }[] } | null | undefined): string {
+  const ids = new Set<string>();
+  for (const l of project?.levels ?? [])
+    for (const f of l.floors) for (const t of f.things) if (t.type.startsWith('weapon_') && PACK_IDS.has(t.type.slice(7))) ids.add(t.type.slice(7));
+  return [...ids].sort().join(',');
+}
+const PACK_IDS = new Set(PACK_WEAPON_LIST.map((w) => w.id));
+
+/**
+ * The weapons tab's rows, in groups: a search looks through every weapon; otherwise "show" picks the
+ * game's own weapons, the library weapons in use (numbers changed, starting, or on a map), every
+ * weapon, or one library group.
+ */
+function weaponTable(settings: GameSettings, q: string, show: string, used: ReadonlySet<string>): { name: string; tip: string; ids: readonly WeaponId[] }[] {
+  const lib = (keep: (w: PackWeapon) => boolean) =>
+    LIBRARY_GROUPS.map((g) => ({ name: g.name, tip: 'Weapon library', ids: g.weapons.filter(keep).map((w) => w.id as WeaponId) })).filter((g) => g.ids.length);
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length) {
+    const found = new Set(findPackWeapons({ search: q }).map((w) => w.id));
+    const own = WEAPON_GROUPS.map((g) => ({ ...g, ids: g.ids.filter((w) => words.every((x) => `${w} ${weaponThing(w).name}`.toLowerCase().includes(x))) }));
+    return [...own.filter((g) => g.ids.length), ...lib((w) => found.has(w.id))];
+  }
+  if (show === 'all') return [...WEAPON_GROUPS, ...lib(() => true)];
+  if (show === 'used') return lib((w) => !!settings.weapons[w.id as WeaponId] || used.has(w.id));
+  if (show.startsWith('group:')) return lib((w) => w.group === show.slice(6));
+  return WEAPON_GROUPS;
+}
 
 /** A bow's or crossbow's arrow and bolt settings (the "More" row). */
 const ARCHERY_FIELDS: { key: keyof ArcherySettings; label: string; tip: string; step: number; suffix?: string; bowOnly?: boolean }[] = [
@@ -348,6 +388,10 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
   const basics = useEditor((s) => s.settings.basics);
   const [tab, setTab] = useState<Tab>(first ?? 'difficulty');
   const [diff, setDiff] = useState<Difficulty>(settings?.difficulty.default ?? 'medium');
+  /** The Weapons tab: what to search for, and which weapons to show without a search. */
+  const [weaponQuery, setWeaponQuery] = useState('');
+  const [weaponShow, setWeaponShow] = useState('own');
+  const placed = useEditor((s) => placedPackWeapons(s.project));
   if (!settings) return null;
   const close = () => store.closeDialog();
   const update = (label: string, fn: (s: GameSettings) => GameSettings) => store.updateGameSettings(label, fn);
@@ -486,6 +530,45 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
 
       {tab === 'weapons' && (
         <div className="gs-body" data-testid="gs-weapons">
+          <div className="gs-weapons-find">
+            <label className="lib-search">
+              <Search size={14} />
+              <input
+                type="search"
+                placeholder="Search every weapon"
+                value={weaponQuery}
+                onChange={(e) => setWeaponQuery(e.target.value)}
+                data-testid="gs-weapons-search"
+                aria-label="Search every weapon"
+              />
+            </label>
+            <select
+              className="select"
+              value={weaponShow}
+              onChange={(e) => setWeaponShow(e.target.value)}
+              disabled={!!weaponQuery.trim()}
+              data-testid="gs-weapons-show"
+              aria-label="Show weapons"
+            >
+              <option value="own">The game's own weapons ({WEAPON_IDS.length})</option>
+              <option value="used">Library weapons in use ({weaponTable(settings, '', 'used', new Set(placed.split(',').filter(Boolean))).reduce((n, g) => n + g.ids.length, 0)})</option>
+              <option value="all">Every weapon ({WEAPON_IDS.length + PACK_WEAPON_LIST.length})</option>
+              <optgroup label="Weapon library">
+                {LIBRARY_GROUPS.map((g) => (
+                  <option key={g.name} value={`group:${g.name}`}>
+                    {g.name} ({g.weapons.length})
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+          </div>
+          <p className="muted" data-testid="gs-start-weapons">
+            Starts with:{' '}
+            {startWeapons(settings)
+              .map((w) => weaponThing(w).name)
+              .join(', ') || 'the knife (nothing is ticked)'}
+            .
+          </p>
           <table className={`gs-table${basics ? ' basics' : ''}`}>
             <thead>
               <tr>
@@ -513,7 +596,7 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
               </tr>
             </thead>
             <tbody>
-              {WEAPON_GROUPS.flatMap((g) => [
+              {weaponTable(settings, weaponQuery, weaponShow, new Set(placed.split(',').filter(Boolean))).flatMap((g) => [
                 <tr key={`group-${g.name}`} className="gs-group">
                   <th colSpan={8}>
                     {g.name}
@@ -521,12 +604,16 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
                   </th>
                 </tr>,
                 ...g.ids.flatMap((w) => {
-                  const ws = settings.weapons[w];
+                  const ws = weaponSettingsOf(settings, w);
                   const info = weaponThing(w);
+                  // A library weapon's numbers are stored only while they differ from its own (withWeaponSettings).
                   const set = (patch: Partial<WeaponSettings>, what: string) =>
-                    update(`Change ${info.name.toLowerCase()} ${what}`, (s) => ({ ...s, weapons: { ...s.weapons, [w]: { ...s.weapons[w], ...patch } } }));
+                    update(`Change ${info.name.toLowerCase()} ${what}`, (s) => ({
+                      ...s,
+                      weapons: withWeaponSettings(s.weapons, w, { ...weaponSettingsOf(s, w), ...patch }),
+                    }));
                   const knife = isMelee(w);
-                  const bow = BOWS.includes(w);
+                  const bow = isBow(w);
                   const ar = ws.archery;
                   const open = more.has(w);
                   const row = (

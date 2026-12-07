@@ -190,7 +190,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | API-8 | LOW | six play calls answer false with no reason | critic approved (critic 3) | gauntlet-api.spec.ts |
 | API-9 | MEDIUM | lift, secret, hazard, light-effect and water calls replace the owner's selection | critic approved | gauntlet-api.spec.ts |
 | API-10 | LOW | repeating a setting that is already so answers false | critic approved | gauntlet-api.spec.ts |
-| API-12 | HIGH | calls made while the owner holds the mouse answer true but do nothing | fixed again (guard covers every map gesture), awaiting a fresh critic | gauntlet-api.spec.ts |
+| API-12 | HIGH | calls made while the owner holds the mouse answer true but do nothing | REJECTED by critic 4: hold sticks when the release is never reported (Alt+Tab): scripts stay busy and hovering paints walls; Properties Light slider drag not covered | gauntlet-api.spec.ts |
 | API-13 | MEDIUM | misspelled object settings and event fields are accepted silently | critic approved | gauntlet-api.spec.ts |
 | API-D1 | LOW | three doc examples use textures that do not exist | critic approved | gauntlet-api.spec.ts (every HELP example) |
 | API-D2 | LOW | AI_GUIDE's page-URL check never matches (spaces are %20) | critic approved | docs |
@@ -202,7 +202,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | API-M2 | LOW | a null in a list throws a raw TypeError instead of a clear message | critic approved | gauntlet-api.spec.ts |
 | API-M3 | LOW | `buildLevel` silently changes widths; sky, fog and music ids are not checked | critic approved | gauntlet-api.spec.ts |
 | API-M4 | LOW | `play.simulate` with a huge time freezes the tab | critic approved | gauntlet-api.spec.ts |
-| API-14 | CRITICAL | a script's newProject (or openProject/importBackup) during the owner's held stroke loses the drawing; the stroke lands as an undo step in the new project, Ctrl+Z swaps back to the old project, then save reports a false conflict (API critic) | fixed again (guard covers every map gesture), awaiting a fresh critic | critic-api-heldout.spec.ts H1 |
+| API-14 | CRITICAL | a script's newProject (or openProject/importBackup) during the owner's held stroke loses the drawing; the stroke lands as an undo step in the new project, Ctrl+Z swaps back to the old project, then save reports a false conflict (API critic) | critic approved (critic 4) | critic-api-heldout.spec.ts H1 |
 | API-15 | MEDIUM | addArt has no size limit: 2048² blocks 3–5 s, 10000² runs for minutes; sparse arrays accepted as blank art; uneven rows accepted | critic approved (critic 3) | critic-api-heldout.spec.ts H6 |
 | API-16 | LOW | script-made dialogue lines, documents, sequences and buildLevel rooms are accepted then cut or changed on reopen (21 flags → 20, 81-letter names → 80, light 500 → 100, floorHeight 1e6 → 128…) | critic approved (critic 3) | critic-api-heldout.spec.ts H5 |
 | API-17 | LOW | water stays in memory on cells covered by paint('wall') or setLift, dropped on reopen | critic approved (critic 3) | critic-api repro-reload |
@@ -340,20 +340,27 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | EDT-34 | LOW | 29 filter pills crowd the Floors and Ceilings tabs: no texture visible at 1100×760 without scrolling; labels easy to miss | open | screenshot p1-floors-tab-1100.png |
 | EDT-35 | LOW | texture hover "descriptions" are raw tag lists, not short descriptions (Part 10) | open | screenshot p1-hover-card.png |
 | API-23 | LOW | sfm.story.addDocument still fills a new page with "Write the text here." (the editor now starts empty with a hint) | critic approved (critic 3) | critic2-editor |
-| API-24 | CRITICAL | `sfm.addArt` with a 100,000-letter name freezes the page for about 78 s right after the call returns | fixed, awaiting critic | critic3-api-heldout (probe) |
-| API-25 | HIGH | no busy guard during Room, Corridor or Select drags: createRoom/applyRoomStyle/select/switchMap/newProject run mid-drag; the room lands on another map or project (same cause as API-12/14) | fixed, awaiting critic | critic3-api-heldout HO5 |
-| API-26 | MEDIUM | applyRoomStyle furniture lands on lift cells and in water; problems() says nothing | fixed, awaiting critic | critic3-api-heldout HO2 |
-| API-27 | MEDIUM | AI_GUIDE recipe picks wrong ceilings (suspended → bare grid; light panel → dark sci-fi); owner words like "illuminated" match nothing and `[0].id` throws a raw TypeError | fixed, awaiting critic | critic3-api-heldout |
-| API-28 | MEDIUM | applyRoomStyle `{surfaces:['floor']}` also changes the light (80 → 40 + flicker), though documented as floor only | fixed, awaiting critic | critic3-api-heldout HO1 |
-| API-29 | LOW | values accepted then cut on reopen: 101st objective, 201st episode, 101st campaign, setLift to:500 → 128, lift raised to its top vanishes, music name 81, HUD credits 6001 cut silently | fixed, awaiting critic | critic3-api-heldout HO9 |
-| API-30 | LOW | applyRoomStyle with 1444 cells in one room takes 1.1–1.2 s (each entry flood-filled again) | fixed, awaiting critic | critic3-api-heldout HO3 |
-| API-31 | LOW | walls and ceilings of 'open' accepted by applyRoomStyle and paint; drawn as plain wall; problems() and repair miss them | fixed, awaiting critic | critic3-api-heldout HO4 |
-| API-32 | LOW | play.quickSave (dead) / play.quickLoad (none) / shell.skipStory fail with no lastError reason | fixed, awaiting critic | critic3-api-heldout HO8 |
-| API-33 | LOW | a dialogue line's `when` may name a thing that doesn't exist; accepted and never shown; checker silent | fixed, awaiting critic | critic3-api-heldout HO10 |
-| API-34 | LOW | CLI `--out` at an existing folder runs the script then prints raw "EISDIR" | fixed, awaiting critic | probe |
-| API-35 | LOW | after a script's project swap, the recovery dialog blames a closed or refreshed page | fixed, awaiting critic | probe |
-| API-36 | LOW | help('play') says "There is no sfm.play" | fixed, awaiting critic | probe |
-| API-37 | LOW | resetRoomTextures doesn't reset step faces | fixed, awaiting critic | probe |
+| API-24 | CRITICAL | `sfm.addArt` with a 100,000-letter name freezes the page for about 78 s right after the call returns | critic approved (critic 4) | critic3-api-heldout (probe) |
+| API-25 | HIGH | no busy guard during Room, Corridor or Select drags: createRoom/applyRoomStyle/select/switchMap/newProject run mid-drag; the room lands on another map or project (same cause as API-12/14) | critic approved (critic 4) | critic3-api-heldout HO5 |
+| API-26 | MEDIUM | applyRoomStyle furniture lands on lift cells and in water; problems() says nothing | critic approved (critic 4) | critic3-api-heldout HO2 |
+| API-27 | MEDIUM | AI_GUIDE recipe picks wrong ceilings (suspended → bare grid; light panel → dark sci-fi); owner words like "illuminated" match nothing and `[0].id` throws a raw TypeError | critic approved (critic 4) | critic3-api-heldout |
+| API-28 | MEDIUM | applyRoomStyle `{surfaces:['floor']}` also changes the light (80 → 40 + flicker), though documented as floor only | critic approved (critic 4) | critic3-api-heldout HO1 |
+| API-29 | LOW | values accepted then cut on reopen: 101st objective, 201st episode, 101st campaign, setLift to:500 → 128, lift raised to its top vanishes, music name 81, HUD credits 6001 cut silently | REJECTED by critic 4: 101st objective, 201st episode, 101st campaign, music name 81, HUD credits 6001, episode/campaign names >80 and descriptions >2000 still accepted then cut | critic3-api-heldout HO9 |
+| API-30 | LOW | applyRoomStyle with 1444 cells in one room takes 1.1–1.2 s (each entry flood-filled again) | critic approved (critic 4) | critic3-api-heldout HO3 |
+| API-31 | LOW | walls and ceilings of 'open' accepted by applyRoomStyle and paint; drawn as plain wall; problems() and repair miss them | REJECTED by critic 4: setTexture(wall|ceiling,"open"), setTexture(floor,"sky"), createRoom({wall:"open"}|{floor:"sky"}) and buildLevel still store them | critic3-api-heldout HO4 |
+| API-32 | LOW | play.quickSave (dead) / play.quickLoad (none) / shell.skipStory fail with no lastError reason | critic approved (critic 4) | critic3-api-heldout HO8 |
+| API-33 | LOW | a dialogue line's `when` may name a thing that doesn't exist; accepted and never shown; checker silent | REJECTED by critic 4: removing the thing a line waits for leaves problems() silent | critic3-api-heldout HO10 |
+| API-34 | LOW | CLI `--out` at an existing folder runs the script then prints raw "EISDIR" | critic approved (critic 4) | probe |
+| API-35 | LOW | after a script's project swap, the recovery dialog blames a closed or refreshed page | critic approved (critic 4) | probe |
+| API-36 | LOW | help('play') says "There is no sfm.play" | critic approved (critic 4) | probe |
+| API-37 | LOW | resetRoomTextures doesn't reset step faces | critic approved (critic 4) | probe |
+| API-38 | CRITICAL | softlock: applyRoomStyle/Restyle with furniture puts the style's middle piece in the middle of the room's bounding box, which can be a 1-cell corridor (76 of 204 styles); exit unreachable, checker silent | open | critic4-api-heldout C4-5 |
+| API-39 | HIGH | invisible lava: restyle, reset or replaceTexture on a lava floor changes the picture but keeps hazard:'lava'; checker silent | open | critic4-api-heldout C4-6 |
+| API-40 | HIGH | the API hold sticks after a release the browser never reports (Alt+Tab): every script call answers busy for ever and hovering the map keeps painting | open | critic4-api-heldout C4-2 |
+| API-41 | MEDIUM | right-click menu and Properties sliders act on the live selection: a script that changes the selection meanwhile redirects the owner's action (erase 80 cells of room B instead of 4; light goes to room B) | open | critic4-api-heldout C4-3, C4-4 |
+| API-42 | MEDIUM | design: "a room" is every area joined without a door, so rooms linked by connect() corridors restyle and select as one (106 cells); AI_GUIDE doesn't warn | open | probe |
+| API-43 | LOW | textures({search: 50,000 words, match:'any'}) freezes 2.6–2.9 s | open | critic4-api-heldout C4-8 |
+| API-44 | LOW | boss name of 100k letters accepted; 80 emoji refused as "160 letters"; restyle/reset replace sky ceilings (undocumented); replaceTexture({surface:'step'}) counts every floor cell | open | probes |
 
 ### GEN: found while building the asset library
 

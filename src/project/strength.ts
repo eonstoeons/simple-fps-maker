@@ -3,7 +3,8 @@
  * Strong, so nobody has to tune raw numbers to make a zombie tougher or a pistol
  * hit harder. Numbers that match none of them show as "Custom".
  */
-import { DEFAULT_ENEMIES, DEFAULT_WEAPONS, LIMITS } from './rules';
+import { DEFAULT_ENEMIES, DEFAULT_WEAPONS, LIMITS, packWeaponSettings } from './rules';
+import { getPackWeapon } from '../assets/weaponPacks';
 import type { EnemyId, EnemySettings, WeaponId, WeaponSettings } from './types';
 
 export type Strength = 'weak' | 'normal' | 'strong';
@@ -44,9 +45,10 @@ export function enemyAt(id: EnemyId, strength: Strength): EnemySettings {
   };
 }
 
-/** A weapon's numbers at a strength: damage and rate of fire change; magazine, reload, range and the rest stay as they are. */
+/** A weapon's numbers at a strength: damage and rate of fire change; magazine, reload, range and the rest stay as they are. Normal: a pack weapon's own numbers. */
 export function weaponAt(id: WeaponId, strength: Strength, now: WeaponSettings): WeaponSettings {
-  const d = DEFAULT_WEAPONS[id];
+  const pack = getPackWeapon(id);
+  const d = pack ? packWeaponSettings(pack) : DEFAULT_WEAPONS[id];
   if (strength === 'normal') return { ...now, damage: d.damage, shotsPerSecond: d.shotsPerSecond };
   const k = WEAPON_SCALE[strength];
   const L = LIMITS.weapon;

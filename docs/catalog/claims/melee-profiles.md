@@ -107,7 +107,7 @@ Chainsaws and other powered saws and cutters (the plasma cutter too). Frames: st
 - `rev`: the attack button just pressed (0.2 s), or play it for a moment when the player revs without touching anything.
 - Cutting, the attack button held: loop `cut0`, `cut1` (0.05 s each): the saw pushed forward, the chain blurred, sparks. Deal `dps` damage per second to whatever is within `reach` in front (or `damage` every 0.1 s).
 - `stop`: the motor off (0.3 s) when the weapon is put away or after a long while unused. The entry's `idle` frame is the same picture (the saw held with its motor off, for code that wants an idle).
-- Sounds: `sound.start` (chainsaw-start or switch), then the chainsaw-idle/run loop, chainsaw-rev, `sound.cut` (chainsaw-cut) while cutting, chainsaw-stop.
+- Sounds: `sound.preset` (a WEAPON_SOUNDS id: chainsaw or electric-saw) for the weapon; `sound.start` (chainsaw-start, or switch-toggle for switch weapons), then the chainsaw-idle/run loop, chainsaw-rev, `sound.cut` (chainsaw-cut, or electric-saw-loop) while cutting, chainsaw-stop. Every `sound.preset` in these packs is a WEAPON_SOUNDS id.
 
 ## Hit reactions and impact effects
 

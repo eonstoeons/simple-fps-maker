@@ -1008,6 +1008,91 @@ test('honest rifle fire at a host dodging round a pillar is believed, also on a 
   await ctx.close();
 });
 
+test('storeys and shut rooms: a guest is where the map puts it (not a floor up because it says so), and nobody starts behind a lever door', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const hostErrors = collectErrors(page);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  const ids = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Storeys', 'empty');
+    sfm.createRoom(4, 4, 16, 12); // A: inside x 5..18, y 5..14
+    sfm.createRoom(19, 4, 8, 12); // B: inside x 20..25, behind a door only a lever in A opens
+    sfm.placeDoor(19, 9, { remote: true });
+    sfm.linkSwitch(sfm.placeThing(8, 14, 'switch', { angle: 90 })!, 19, 9);
+    sfm.placePlayerStart(16, 10, 0);
+    sfm.setGameSettings({ multiplayer: { enabled: true, internet: false, deathmatch: { fragLimit: 0, timeLimit: 0 } } });
+    for (const [x, y] of [
+      [6, 6],
+      [6, 13],
+      [12, 6],
+    ])
+      sfm.placeThing(x, y, 'start_dm', { angle: 0 });
+    sfm.addFloor('top');
+    sfm.createRoom(4, 4, 10, 8); // U, upstairs and sealed, over part of A: inside x 5..12, y 5..10
+    const armour = sfm.placeThing(8, 8, 'pickup_armor')!;
+    sfm.placeThing(8, 5, 'switch', { angle: 270 });
+    sfm.switchFloor(0);
+    return { armour };
+  });
+  await openMultiplayer(page, 'Hosty');
+  await page.getByTestId('mp-host-menu').click();
+  await page.getByTestId('mp-mode-deathmatch').click();
+  const { ctx, guest } = await connectGuest(page, browser, keepChannels);
+  await startOnline(page, guest);
+  const me = (await match(guest))!.me;
+
+  // 1. Three made-up starts (deathmatch has six): where players can walk, never in B.
+  const starts: number[] = [(await st(guest))!.x];
+  for (let i = 0; i < 4; i++) {
+    await guest.evaluate(() => window.sfm.play.damage(1000));
+    await expect.poll(async () => (await st(guest))!.dead, { timeout: 5000 }).toBe(true);
+    await page.waitForTimeout(1600);
+    await guest.evaluate(() => window.sfm.play.respawn());
+    await expect.poll(async () => (await st(guest))!.dead, { timeout: 15_000 }).toBe(false);
+    starts.push((await st(guest))!.x);
+  }
+  expect(
+    starts.filter((x) => x > 19),
+    `guest starts ${JSON.stringify(starts)}: none in B`,
+  ).toEqual([]);
+
+  // 2. Under the host's room upstairs, saying it is up there: no hit on the host, no armour or lever up there.
+  const zUp = await page.evaluate(() => {
+    window.sfm.play.teleport(8.5, 9.5, 1);
+    window.sfm.play.setCondition(100, 0);
+    return window.sfm.play.state()!.z;
+  });
+  await guest.evaluate(() => window.sfm.play.teleport(8.5, 8.6));
+  await page.waitForTimeout(2500);
+  await guest.evaluate(() => window.sfm.play.holdTime(true));
+  const state = (x: number, y: number, z: number) => ({ t: 'st', st: { s: me, x, y, z, yaw: 0, pitch: 0, w: 1, hp: 100, ar: 0, d: 0, m: 0, n: 0 } });
+  const say = async (x: number, y: number, z: number) => {
+    for (let i = 0; i < 15; i++) {
+      await raw(guest, state(x, y, z));
+      await page.waitForTimeout(100);
+    }
+  };
+  await say(8.5, 8.6, zUp);
+  await rawMany(guest, [
+    { t: 'ev', ev: { k: 'hit', what: 'fighter', id: '0', a: 16, how: 'pistol', w: 'pistol', s: 7001 } },
+    { t: 'ev', ev: { k: 'take', id: ids.armour } },
+  ]);
+  await say(8.5, 6.3, zUp);
+  await raw(guest, { t: 'ev', ev: { k: 'use', x: 8.5, y: 6.3, z: zUp, yaw: -Math.PI / 2 } });
+  await page.waitForTimeout(1500);
+  const host = (await st(page))!;
+  expect(host.health, 'a hit from under the floor').toBe(100);
+  expect(host.pickups.find((p) => Math.floor(p.x) === 8 && Math.floor(p.y) === 8)?.taken, 'the armour upstairs').toBe(false);
+  expect(host.switches.find((s) => s.x === 8 && s.y === 5)?.on, 'the lever upstairs').toBe(false);
+  await guest.evaluate(() => window.sfm.play.holdTime(false));
+  expect(hostErrors).toEqual([]);
+  await ctx.close();
+});
+
 test('horde: drops nobody can reach go after a minute', async ({ page }) => {
   test.setTimeout(150_000);
   const errors = collectErrors(page);

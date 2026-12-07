@@ -60,6 +60,7 @@ import { getTexture, textureExists } from '../assets/builtin';
 import {
   replaceTextures,
   restyleRooms,
+  roomCells,
   selectionCells,
   SURFACE_DEFAULTS,
   type RestyleResult,
@@ -457,14 +458,16 @@ export const commands = {
     store.log('info', `Picked floor ${texName(c.floor)} and ceiling ${texName(c.ceiling)}.`, true);
   },
   /**
-   * Select the room at pos: all its open floor up to the walls, doors and windows round it, rugs,
-   * pools, steps and a room style's centre included (roomArea, as window.sfm's rooms: surfaces.ts).
-   * `add`: add it to what is selected (Shift+double-click).
+   * Select the room at pos: its open floor, rugs, pools, steps and a room style's centre included.
+   * What "a room" is comes from project/surfaces.ts (roomCells), the same as window.sfm's
+   * selectRoom and applyRoomStyle, so a click and a script always mean the same cells.
+   * `add`: add it to what is selected (Shift+double-click). Not open floor (a wall, a door): no room, so nothing is selected (or added).
    */
   selectRoom(pos: CellPos, add = false): void {
     const level = store.floor;
     if (!level) return;
-    const cells = roomArea(level, pos);
+    const cells = roomCells(level, pos)?.area ?? [];
+    if (!cells.length && add) return;
     const had = store.getState().selection.cells;
     store.setSelection({ cells: add ? [...new Set([...had, ...cells])] : cells });
   },

@@ -3,8 +3,10 @@
 // exactly the same (tools/webp-cache.py checks each one); the app is much smaller.
 //
 // The first-person weapon pictures (ROUND) are the one exception: their colours are
-// rounded first, to at most 2 steps of 255 away, which no one can see in the game (GEN-16:
-// blind comparison in tests/e2e/gauntlet-size.spec.ts) and makes them about 10% smaller.
+// rounded first, to at most 2 steps of 255 away (alpha, and so the hand codes, never
+// change). In the game at 1080p that moves a screen pixel by at most 3 of 255, which a
+// blind comparison could not see (GEN-16); it makes them about 10% smaller. Rounding by
+// 3 bits saves twice that, but tints flat greys a little, visibly: so not that.
 //
 // The PNG files are never changed: other tools keep writing them. Each WebP is made
 // once and kept in node_modules/.cache/sfm-webp, named by the PNG's SHA-256, so a

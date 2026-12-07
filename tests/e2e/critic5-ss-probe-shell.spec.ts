@@ -377,3 +377,34 @@ test('S4. online, one host and one guest: a question holds the host; nothing ope
   expect(errors.filter((e) => !/WebRTC|ICE|Failed to load resource/i.test(e))).toEqual([]);
   expect(guestErrors.filter((e) => !/WebRTC|ICE|Failed to load resource/i.test(e))).toEqual([]);
 });
+
+test('S5. quick save before a conversation that holds the game, then F5 and F9 during it: never stuck, and pause works after', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.addInitScript(() => localStorage.setItem('sfm.play.touch', 'off'));
+  const ids = await arena(page);
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  await page.keyboard.press('F5');
+  await page.waitForTimeout(300);
+  await page.evaluate((id) => window.sfm.play.talk(id), ids['unskippable question']);
+  await expect(page.getByTestId('dialogue-text')).toHaveAttribute('data-full', 'yes', { timeout: 8000 });
+  await page.keyboard.press('F5');
+  await page.waitForTimeout(300);
+  const msgF5 = await page.getByTestId('play-message').textContent().catch(() => null);
+  await page.keyboard.press('F9');
+  await page.waitForTimeout(600);
+  const afterF9 = { ...(await opened(page)), dialogue: await page.evaluate(() => window.sfm.play.dialogue()), frames: await page.evaluate(() => window.sfm.play.state()!.frames) };
+  await page.waitForTimeout(500);
+  const moving = (await page.evaluate(() => window.sfm.play.state()!.frames)) > afterF9.frames;
+  await page.screenshot({ path: `${SHOTS}/s5-after-F9-in-talk.png` });
+  // Whatever is on screen, the player can go on: answer if asked, then Esc pauses.
+  if (await page.getByTestId('dialogue-choice-0').count()) await page.getByTestId('dialogue-choice-0').click();
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  const end = await opened(page);
+  console.log(JSON.stringify({ msgF5, afterF9, moving, end }, null, 1));
+  expect(moving, 'the game runs after F9').toBe(true);
+  expect(end.menu, 'Esc pauses after').toBe(true);
+  expect(errors).toEqual([]);
+});

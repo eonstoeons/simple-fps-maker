@@ -1089,7 +1089,7 @@ sfm.select([{ x: 4, y: 4 }, { x: 5, y: 4 }])
 
 #### `selectRoom(x, y)`
 
-Select the room around a cell: the connected floor with the same height and texture.
+Select the room around a cell: its open floor up to the walls, doors and windows round it, rugs, pools and steps in it included.
 
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |

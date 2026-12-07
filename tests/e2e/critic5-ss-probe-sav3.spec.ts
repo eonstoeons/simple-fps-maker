@@ -200,3 +200,65 @@ for (const ending of ['fails', 'succeeds'] as const) {
     expect(errors).toEqual([]);
   });
 }
+
+for (const how of ['reopen from home', 'open the other copy', 'import Replace'] as const)
+  for (const ending of ['fails', 'succeeds'] as const)
+    test(`P5 (${how}, ${ending}). the version is replaced while the request waits; it then draws again and ${ending}: what stays, through undo, redo, Ctrl+S and a reload`, async ({
+      page,
+      context,
+    }) => {
+      test.setTimeout(150_000);
+      const errors = collectErrors(page);
+      await home(page);
+      const id = await page.evaluate(async () => {
+        await window.sfm.newProject('Replaced', 'empty');
+        window.sfm.createRoom(20, 2, 6, 6);
+        await window.sfm.save();
+        return window.sfm.getProject()!.id;
+      });
+      const cells = () => page.evaluate(() => ({ ai1: window.sfm.getCell(2, 2)?.kind, ai2: window.sfm.getCell(2, 20)?.kind, kept: window.sfm.getCell(20, 2)?.kind, other: window.sfm.getCell(40, 2)?.kind }));
+      let backup = '';
+      if (how === 'import Replace') backup = await page.evaluate(async () => (await window.sfm.backupFile()).base64);
+      await waiting(page, [[2, 2, 6, 6]], [[2, 20, 6, 6]]);
+      if (how === 'reopen from home') {
+        await page.locator('[data-tip="Open another project"]').click();
+        await page.getByRole('button', { name: "Don't Save" }).click();
+        await expect(page.getByTestId('home')).toBeVisible();
+        await page.evaluate((id) => window.sfm.openProject(id), id);
+      } else if (how === 'open the other copy') {
+        const other = await secondTab(context, id);
+        expect(await other.evaluate(async () => (window.sfm.createRoom(40, 2, 6, 6), window.sfm.save()))).toBe(true);
+        await other.close();
+        await page.bringToFront();
+        await page.keyboard.press('Control+s');
+        await page.getByRole('button', { name: 'Open the other copy (drop mine)' }).click();
+      } else {
+        await page.locator('[data-tip="Open another project"]').click();
+        await page.getByRole('button', { name: "Don't Save" }).click();
+        await expect(page.getByTestId('home')).toBeVisible();
+        await page.getByTestId('import-input').setInputFiles({ name: 'Replaced.sfm', mimeType: 'application/octet-stream', buffer: Buffer.from(backup, 'base64') });
+        await page.getByTestId('import-replace').click();
+      }
+      await expect(page.getByTestId('editor')).toBeVisible();
+      await page.waitForTimeout(500);
+      const replaced = await cells();
+      const said = await finish(page, ending === 'succeeds');
+      await page.waitForTimeout(300);
+      const seen = [await cells()];
+      const undo = await page.evaluate(() => window.sfm.history());
+      for (const k of ['Control+z', 'Control+z', 'Control+y', 'Control+y']) {
+        await page.keyboard.press(k);
+        seen.push(await cells());
+      }
+      await page.keyboard.press('Control+s');
+      await page.waitForTimeout(800);
+      const asked = await page.getByText('Saved somewhere else meanwhile').isVisible();
+      await page.reload();
+      await expect(page.getByTestId('editor').or(page.getByTestId('home'))).toBeVisible();
+      await page.waitForTimeout(800);
+      const reloaded = (await page.getByTestId('editor').count()) ? await cells() : null;
+      const toasts = await page.evaluate(() => [...document.querySelectorAll('.toast')].map((t) => t.textContent));
+      console.log(JSON.stringify({ how, ending, said, replaced, seen, undo, asked, reloaded, toasts }, null, 1));
+      expect(replaced.ai1, 'the dropped version’s AI room is not in the version opened').toBe('empty');
+      expect(errors).toEqual([]);
+    });

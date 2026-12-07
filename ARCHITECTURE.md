@@ -788,9 +788,11 @@ Built in 0.8.0, behind **Advanced mode** (`settings.multiplayer.enabled`).
   barrel, key, message, sound, music, story sequence, document, finish, over). Nothing that
   arrives is trusted: `guestEvent`/`guestState`/`hostEvent` in protocol.ts check shapes and
   numbers and pass only what that side may send. The host owns the facts about each guest
-  (`netTrust`): where it is (moved by its states round walls, no faster than a run or a
-  speed power-up the host saw it take, jumping only by a real teleporter pad, or to a start
-  once a death the host counted is over), whether it is dead, and what it has to shoot
+  (`netTrust`): where it is (moved by its states as a player walks, round walls, up steps,
+  ledges a jump reaches, lifts and falls, at the map's height, through doors open in the
+  last second (its states come late), no faster than a run or a speed power-up the host
+  saw it take, jumping only by a real teleporter pad it stood on, or to a start once a
+  death the host counted is over), whether it is dead, and what it has to shoot
   with (its start kit, or what it carried from the last map, plus pickups the host gave
   it; ammunition counted). Guests are drawn and hit there, and what a guest takes, uses,
   reads, heals at or exits by must be in reach and sight of it (an event waits a few

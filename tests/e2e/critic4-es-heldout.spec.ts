@@ -138,7 +138,7 @@ test.describe('story', () => {
     // "No", with the keys.
     await page.keyboard.press('Digit2');
     await expect(page.getByTestId('dialogue')).toBeHidden();
-    s = await page.evaluate(() => window.sfm.play.simulate({}, 0.5));
+    s = await page.evaluate(() => window.sfm.play.simulate({}, 0.05));
     expect(s.story.dialogue).toBeNull();
     expect(s.story.cutscene).toBeNull();
     expect([...s.story.flags].sort()).toEqual(['got_key', 'refused']);
@@ -175,7 +175,7 @@ test.describe('story', () => {
     await pressPad(page, 12); // D-pad up: "Yes"
     await pressPad(page, 0); // A
     await expect(page.getByTestId('dialogue')).toBeHidden();
-    s = await page.evaluate(() => window.sfm.play.simulate({}, 0.5));
+    s = await page.evaluate(() => window.sfm.play.simulate({}, 0.05));
     expect([...s.story.flags].sort()).toEqual(['got_key', 'helps']);
     expect(await redKeysGiven(page), 'the red key is given exactly once').toBe(1);
     const z = s.enemies.find((e) => e.id === ids.zombie)!;

@@ -11,6 +11,7 @@
  */
 import { DEFAULT_LIGHT, DEFAULT_TEXTURES, EMPTY_CELL } from './defaults';
 import { makeId } from './ids';
+import { roomArea } from './rooms';
 import { isWallThing } from './things';
 import {
   DEFAULT_CEILING_HEIGHT,
@@ -708,16 +709,10 @@ export function fillArea(floor: Floor, pos: CellPos, layer: FillLayer, texture: 
 }
 
 /**
- * The open area of the room around pos: the connected floor, not crossing
- * doors or windows. A door or window cell is just itself. Dropping a texture
- * on a room paints this area's floor or ceiling, or the walls round it.
+ * The room around pos (rooms.ts says what a room is: walls, doors, windows and openings up to two
+ * cells wide bound it). Dropping a texture on a room paints its floor or ceiling, or the walls round it.
  */
-export function roomArea(floor: Floor, pos: CellPos): number[] {
-  const c = cellAt(floor, pos.x, pos.y);
-  if (!c || c.kind !== 'floor') return [];
-  if (c.door || c.window) return [cellIndex(floor, pos.x, pos.y)];
-  return floodRegion(floor, pos, (n) => n.kind === 'floor' && !n.door && !n.window);
-}
+export { roomArea };
 
 /** Repaint the floor or ceiling of the room around pos (the area roomArea finds) with one texture. */
 export function paintRoom(floor: Floor, pos: CellPos, layer: 'floor' | 'ceiling', texture: string): Floor {

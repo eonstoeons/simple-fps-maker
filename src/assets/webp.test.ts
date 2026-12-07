@@ -1,6 +1,7 @@
 /**
  * GEN-14: the built-in pictures go into the build as lossless WebP data URLs (tools/vite-webp.mjs),
- * so the single-file app is much smaller. Each must give exactly the same RGBA pixels as its PNG.
+ * so the single-file app is much smaller. Each must give exactly the same RGBA pixels as its PNG
+ * (GEN-16: the weapon pictures' colours are rounded first, at most 2 steps of 255; tested below).
  * Python with Pillow (which the build uses too) decodes both here; tests/e2e/gauntlet-size.spec.ts
  * checks the same in the browser, from the built app itself.
  *
@@ -9,9 +10,9 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative, resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { builtinDataUrl, builtinWebp, cacheKey, fillCache, listPngs } from '../../tools/vite-webp.mjs';
+import { ROUND, builtinDataUrl, builtinWebp, cacheKey, fillCache, listPngs, roundBits } from '../../tools/vite-webp.mjs';
 
 const DIR = resolve('src/assets/builtin');
 const CACHE = resolve('node_modules/.cache/sfm-webp');
@@ -89,6 +90,67 @@ describe('built-in pictures as WebP (GEN-14)', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  }, 600_000);
+
+  it('GEN-16: weapon pictures have their colours rounded by at most 2 steps; alpha (the hand codes) and see-through pixels never change', async () => {
+    expect(ROUND).toEqual([['weapons/', 2]]);
+    expect(roundBits('weapons/packs/arms-bows/energybow.png')).toBe(2);
+    expect(roundBits('weapons\\pistol_idle.png'.split('\\').join(sep))).toBe(2);
+    expect(roundBits('creatures/animals-large/elephant.png')).toBe(0);
+    expect(roundBits('sprites/health.png')).toBe(0);
+    expect(cacheKey(Buffer.from('x'), 2)).not.toBe(cacheKey(Buffer.from('x')));
+    const all = listPngs(join(DIR, 'weapons')).sort();
+    const step = Math.max(1, Math.floor(all.length / 24));
+    const files = all.filter((_, i) => i % step === 0);
+    expect(
+      await fillCache(
+        files,
+        CACHE,
+        () => {},
+        () => 2,
+      ),
+    ).toBe('');
+    const dir = mkdtempSync(join(tmpdir(), 'sfm-webp-round-'));
+    try {
+      const pairs: [string, string][] = files.map((f, i) => {
+        const png = readFileSync(f);
+        const out = builtinDataUrl(png, CACHE, 2);
+        const file = join(dir, `${i}.${out.webp ? 'webp' : 'png'}`);
+        writeFileSync(file, Buffer.from(out.url.slice(out.url.indexOf(',') + 1), 'base64'));
+        return [f, file];
+      });
+      const list = join(dir, 'pairs.json');
+      writeFileSync(list, JSON.stringify(pairs));
+      const script = [
+        'import json, sys',
+        'from PIL import Image',
+        'worst, bad, rounded = 0, [], 0',
+        'for png, other in json.load(open(sys.argv[1], encoding="utf-8")):',
+        '    with Image.open(png) as a, Image.open(other) as b:',
+        '        a, b = a.convert("RGBA"), b.convert("RGBA")',
+        '        if a.size != b.size: bad.append(png); continue',
+        '        if a.tobytes() != b.tobytes(): rounded += 1',
+        '        for p, q in zip(a.getdata(), b.getdata()):',
+        '            if p[3] != q[3] or (p[3] == 0 and p != q): bad.append(png); break',
+        '            worst = max(worst, abs(p[0] - q[0]), abs(p[1] - q[1]), abs(p[2] - q[2]))',
+        'print(json.dumps({"worst": worst, "bad": bad, "rounded": rounded}))',
+      ].join('\n');
+      const r = spawnSync(PYTHON, ['-c', script, list], { encoding: 'utf8', maxBuffer: 1 << 24 });
+      if (r.error || r.status !== 0) throw new Error(`Python with Pillow is needed for this test: ${r.error ?? r.stderr}`);
+      const res = JSON.parse(r.stdout.trim().split('\n').pop()!);
+      expect(res.bad).toEqual([]);
+      expect(res.worst).toBeLessThanOrEqual(2);
+      expect(res.rounded).toBeGreaterThan(files.length / 2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    // The plugin uses the rounded copy for a weapon picture, the exact one elsewhere.
+    const plugin = builtinWebp();
+    (plugin.configResolved as unknown as (c: { root: string }) => void)({ root: process.cwd() });
+    const load = (id: string) => (plugin.load as unknown as (this: unknown, id: string) => { code: string } | null).call({}, id);
+    const weapon = files[0].replace(/\\/g, '/');
+    expect(load(`${weapon}?url`)?.code).toBe(`export default ${JSON.stringify(builtinDataUrl(readFileSync(weapon), CACHE, 2).url)};`);
+    expect(builtinWebp({ round: [] }).name).toBe('sfm-builtin-webp');
   }, 600_000);
 
   it('a picture stays PNG when its WebP copy would not be smaller', () => {

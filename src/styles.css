@@ -5999,6 +5999,20 @@ body.sfm-player {
 .tex-filters .lib-filter .lib-packs {
   margin-top: 2px;
 }
+/* The Weapons tab: the weapon library's group, and its cards after the game's own weapons (WeaponLibrary.tsx). */
+.weapon-group-pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+.weapon-group-pick .select {
+  flex: 1;
+  min-width: 0;
+}
+.weapon-library {
+  margin-top: 12px;
+}
 .lib-kinds .lib-packs {
   align-items: center;
   margin-top: 4px;

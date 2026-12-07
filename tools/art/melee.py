@@ -145,7 +145,7 @@ W('butterfly_knife', 'Butterfly knife', 'knife', KN, 0.24, ['urban', 'boomer'], 
   ('swing-knife', 1.15))
 W('switchblade', 'Switchblade', 'knife', KN, 0.22, ['urban', 'horror', 'boomer'], ['knife', 'folding', 'spring', 'horn'], (18, 38, 3.0, 1.1),
   ('knife', 1.15))
-W('stiletto', 'Stiletto', 'knife', KN, 0.28, ['historical', 'urban'], ['dagger', 'thin', 'thrusting', 'needle'], (20, 50, 2.9, 1.2), ('knife-stab', 1.1))
+W('stiletto', 'Stiletto', 'knife', KN, 0.28, ['historical', 'urban'], ['dagger', 'thin', 'thrusting', 'needle'], (20, 50, 2.9, 1.2), ('knife', 1.1))
 W('boot_knife', 'Boot knife', 'knife', KN, 0.22, ['military', 'urban'], ['knife', 'small', 'double edge', 'hidden'], (16, 36, 3.1, 1.05), ('swing-knife', 1.2))
 W('tanto', 'Tanto', 'knife', KN, 0.3, ['japanese', 'historical'], ['knife', 'japanese', 'short blade', 'wrapped'], (22, 46, 2.6, 1.2), ('knife', 1.0))
 W('cleaver', 'Cleaver', 'blunt', KN, 0.3, ['horror', 'urban', 'kitchen'], ['cleaver', 'kitchen', 'butcher', 'chopper'], (30, 58, 2.0, 1.15),
@@ -161,14 +161,14 @@ W('kitchen_knife', 'Kitchen knife', 'knife', IM, 0.28, ['horror', 'urban', 'kitc
   ('knife', 1.1))
 W('seax', 'Viking seax', 'knife', HI, 0.34, ['viking', 'historical'], ['knife', 'seax', 'broken back', 'inlay'], (26, 50, 2.4, 1.3), ('knife', 0.9))
 W('kris', 'Indonesian kris', 'knife', HI, 0.32, ['historical', 'asian'], ['dagger', 'kris', 'wavy', 'asymmetric guard'], (24, 48, 2.5, 1.25),
-  ('knife-stab', 0.95))
+  ('knife', 0.95))
 W('magic_dagger', 'Magic dagger', 'knife', FA, 0.28, ['fantasy'], ['dagger', 'magic', 'runes', 'violet', 'gem'], (26, 52, 2.6, 1.2),
-  ('magic', 1.2), glow='violet')
+  ('energy-blade', 1.2), glow='violet')
 W('glass_shard', 'Glass shard', 'knife', IM, 0.18, ['horror', 'urban'], ['glass', 'shard', 'rag', 'improvised'], (14, 30, 3.0, 1.0), ('swing-knife', 1.3))
 W('broken_bottle', 'Broken bottle', 'knife', IM, 0.2, ['urban', 'horror', 'boomer'], ['bottle', 'glass', 'jagged', 'improvised'], (14, 30, 2.8, 1.0),
   ('swing-knife', 1.3))
 W('screwdriver', 'Screwdriver', 'knife', IM, 0.2, ['urban', 'horror'], ['tool', 'screwdriver', 'stab', 'improvised'], (14, 34, 3.0, 1.1),
-  ('knife-stab', 1.2))
+  ('knife', 1.2))
 # ---- swords
 W('claymore', 'Claymore', 'heavy', SW, 0.6, ['scottish', 'historical', 'fantasy'], ['sword', 'two-handed', 'quatrefoil', 'long'], (60, 125, 0.95, 1.85),
   ('swing-heavy', 0.95), two=-0.11)
@@ -272,7 +272,7 @@ W('poleaxe', 'Poleaxe', 'polearm', PO, 0.55, ['medieval', 'knight'], ['polearm',
 W('fantasy_polearm', 'Fantasy polearm', 'polearm', PO, 0.55, ['fantasy'], ['polearm', 'crescent', 'gem', 'violet'], (55, 110, 1.05, 2.3),
   ('swing-polearm', 1.05), two=-0.4, slide=0.35, glow='violet')
 W('pitchfork', 'Pitchfork', 'polearm', IM, 0.5, ['rural', 'horror'], ['fork', 'farm', 'tines', 'improvised'], (34, 70, 1.3, 2.1), ('spear', 1.1), two=-0.4, slide=0.35)
-W('wizard_staff', "Wizard's staff", 'polearm', FA, 0.5, ['fantasy'], ['staff', 'magic', 'stone', 'blue'], (32, 70, 1.35, 1.9), ('magic', 1.0), two=-0.4, slide=0.35,
+W('wizard_staff', "Wizard's staff", 'polearm', FA, 0.5, ['fantasy'], ['staff', 'magic', 'stone', 'blue'], (32, 70, 1.35, 1.9), ('energy-blade', 1.0), two=-0.4, slide=0.35,
   glow='blue')
 W('shock_staff', 'Electric staff', 'polearm', SF, 0.5, ['scifi'], ['staff', 'electric', 'prongs', 'cyan'], (36, 76, 1.4, 2.0), ('shock-baton', 0.9),
   two=-0.4, slide=0.35, glow='cyan')
@@ -288,7 +288,7 @@ W('fire_extinguisher', 'Fire extinguisher', 'heavy', IM, 0.45, ['urban', 'office
 W('pickaxe', 'Pickaxe', 'heavy', IM, 0.5, ['mining', 'survival', 'horror'], ['pick', 'mining', 'two-handed', 'tool'], (52, 112, 0.95, 1.6), ('axe', 0.8),
   two=-0.22, slide=0.2)
 W('chair', 'Chair', 'heavy', IM, 0.6, ['urban', 'comedy', 'office'], ['chair', 'folding', 'metal', 'improvised'], (40, 84, 1.0, 1.6), ('blunt', 0.75),
-  two=-0.12)
+  two=-0.12, scale=0.85)
 W('road_sign', 'Road sign', 'heavy', IM, 0.6, ['urban', 'horror'], ['sign', 'post', 'octagon', 'improvised'], (46, 98, 0.85, 1.9), ('blunt', 0.7),
   two=-0.22, slide=0.35)
 W('rebar', 'Rebar', 'blunt', IM, 0.45, ['urban', 'industrial', 'horror'], ['rebar', 'rusty', 'concrete', 'improvised'], (28, 58, 1.7, 1.45),
@@ -315,19 +315,19 @@ W('kampilan', 'Filipino kampilan', 'heavy', HI, 0.6, ['filipino', 'historical'],
   ('swing-heavy', 1.0), two=-0.12)
 W('macuahuitl', 'Macuahuitl', 'blunt', HI, 0.5, ['aztec', 'historical'], ['club', 'obsidian', 'wooden', 'aztec'], (40, 82, 1.45, 1.45), ('blunt', 0.9))
 # ---- fantasy
-W('enchanted_sword', 'Enchanted sword', 'sword', FA, 0.52, ['fantasy'], ['sword', 'enchanted', 'runes', 'blue'], (46, 92, 1.75, 1.55), ('magic', 0.9),
+W('enchanted_sword', 'Enchanted sword', 'sword', FA, 0.52, ['fantasy'], ['sword', 'enchanted', 'runes', 'blue'], (46, 92, 1.75, 1.55), ('energy-blade', 0.9),
   glow='blue')
 W('cursed_sword', 'Cursed sword', 'sword', FA, 0.52, ['fantasy', 'horror'], ['sword', 'cursed', 'skull', 'jagged', 'green'], (50, 98, 1.6, 1.55),
   ('sword', 0.8), glow='toxic')
 W('dragonbone_sword', 'Dragonbone sword', 'heavy', FA, 0.6, ['fantasy'], ['sword', 'bone', 'teeth', 'two-handed'], (70, 150, 0.8, 1.95),
   ('swing-heavy', 0.85), two=-0.12)
-W('crystal_sword', 'Crystal sword', 'sword', FA, 0.5, ['fantasy'], ['sword', 'crystal', 'glass', 'cyan'], (44, 88, 1.8, 1.55), ('magic', 1.2),
+W('crystal_sword', 'Crystal sword', 'sword', FA, 0.5, ['fantasy'], ['sword', 'crystal', 'glass', 'cyan'], (44, 88, 1.8, 1.55), ('energy-blade', 1.2),
   glow='cyan')
 W('rune_blade', 'Rune blade', 'sword', FA, 0.5, ['fantasy', 'viking'], ['sword', 'runes', 'bronze', 'orange'], (46, 90, 1.7, 1.5), ('sword', 0.9),
   glow='orange')
 W('demon_blade', 'Demon blade', 'sword', FA, 0.52, ['fantasy', 'horror', 'hell'], ['sword', 'demon', 'horns', 'red'], (52, 102, 1.6, 1.55),
   ('sword', 0.75), glow='red')
-W('holy_sword', 'Holy sword', 'sword', FA, 0.55, ['fantasy'], ['sword', 'holy', 'gold', 'cross guard'], (50, 100, 1.65, 1.6), ('magic', 0.8),
+W('holy_sword', 'Holy sword', 'sword', FA, 0.55, ['fantasy'], ['sword', 'holy', 'gold', 'cross guard'], (50, 100, 1.65, 1.6), ('energy-blade', 0.8),
   glow='gold')
 W('shadow_blade', 'Shadow blade', 'sword', FA, 0.5, ['fantasy', 'horror'], ['sword', 'shadow', 'black', 'violet'], (44, 90, 1.95, 1.5),
   ('swing-sword', 0.8), glow='violet')
@@ -338,9 +338,9 @@ W('death_scythe', 'Scythe of death', 'heavy', FA, 0.6, ['fantasy', 'horror'], ['
 W('bone_axe', 'Bone weapon', 'blunt', FA, 0.42, ['fantasy', 'prehistoric', 'horror'], ['bone', 'jawbone', 'teeth', 'axe'], (36, 74, 1.55, 1.35),
   ('blunt', 0.9))
 W('living_blade', 'Living organic weapon', 'sword', FA, 0.5, ['horror', 'fantasy', 'alien'], ['blade', 'flesh', 'chitin', 'living'], (46, 94, 1.7, 1.5),
-  ('flesh-squelch', 1.0), glow='orange')
+  ('claw', 1.0), glow='orange')
 W('tentacle_whip', 'Tentacle weapon', 'blunt', FA, 0.5, ['horror', 'alien'], ['tentacle', 'whip', 'suckers', 'living'], (30, 66, 1.8, 1.9),
-  ('flesh-squelch', 1.2), glow='violet')
+  ('claw', 1.2), glow='violet')
 W('relic_axe', 'Ancient relic weapon', 'blunt', FA, 0.45, ['fantasy', 'ancient'], ['axe', 'relic', 'bronze', 'rings', 'stone'], (44, 88, 1.5, 1.4),
   ('axe', 0.8), glow='gold')
 # ---- science fiction
@@ -361,7 +361,7 @@ W('wrist_blade', 'Retractable blade', 'fist', SF, 0.36, ['scifi', 'cyberpunk'], 
 W('energy_scythe', 'Energy scythe', 'heavy', SF, 0.6, ['scifi'], ['scythe', 'energy', 'violet', 'two-handed'], (66, 140, 0.85, 2.1),
   ('energy-blade', 0.7), two=-0.38, slide=0.38, glow='violet')
 W('alien_blade', 'Alien organic blade', 'sword', SF, 0.45, ['scifi', 'alien', 'horror'], ['blade', 'alien', 'translucent', 'green'], (46, 92, 1.75, 1.45),
-  ('flesh-squelch', 0.9), glow='green')
+  ('claw', 0.9), glow='green')
 W('gravity_maul', 'Gravity maul', 'heavy', SF, 0.55, ['scifi'], ['hammer', 'gravity', 'floating plates', 'two-handed'], (76, 160, 0.72, 1.8),
   ('power-hammer', 0.8), two=-0.24, glow='violet', slide=0.3)
 # ---- dual
@@ -1919,7 +1919,7 @@ if IN_BLENDER:
         """A folding metal chair swung by the foot of one back leg (the handle): the seat and the back
         are its head, and it comes down seat-first on the strike."""
         frame = mat_fn('mel_chair_grey', (0.25, 0.27, 0.3), 0.8, 0.4)
-        X = -0.36  # the other back leg
+        X = 0.36  # the other back leg (on the back-of-the-hand side, so the chair reaches away from the eye)
         for k, x in enumerate((0.0, X)):
             tube_along(root, [(x, 0.0, -0.22), (x, 0.0, 0.62), (x, -0.025, 0.84)], 0.011, frame, name=f'back_leg{k}')
             tube_along(root, [(x, 0.33, 0.36), (x, 0.4, -0.22)], 0.01, frame, name=f'front_leg{k}')
@@ -3132,13 +3132,15 @@ if IN_BLENDER:
         'chainsaw': {
             'start1': ((0.16, 0.27, -0.27), (0.35, 0.05, 0.94), (-0.25, 0.95, -0.12), (0.34, 0.0, -0.5), (-0.24, 0.1, -0.45)),
             'start2': ((0.17, 0.26, -0.26), (0.38, 0.05, 0.93), (-0.22, 0.95, -0.1), (0.34, 0.0, -0.5), (-0.4, 0.05, -0.2)),
-            'start3': ((0.15, 0.29, -0.24), (-0.4, -0.05, 0.92), (-0.2, 0.95, 0.05), (0.33, 0.0, -0.5), (-0.24, 0.18, -0.45)),
-            'idle0': ((0.13, 0.31, -0.2), (-0.82, -0.12, 0.55), (-0.22, 0.93, 0.2), (0.32, 0.02, -0.48), (-0.26, 0.22, -0.4)),
-            'idle1': ((0.134, 0.312, -0.197), (-0.8, -0.13, 0.57), (-0.21, 0.93, 0.21), (0.32, 0.02, -0.48), (-0.26, 0.22, -0.4)),
-            'rev': ((0.13, 0.32, -0.18), (-0.8, -0.25, 0.55), (-0.2, 0.86, 0.44), (0.32, 0.04, -0.46), (-0.26, 0.24, -0.38)),
-            'cut0': ((0.08, 0.4, -0.17), (-0.85, -0.1, 0.5), (-0.25, 0.94, 0.15), (0.3, 0.1, -0.46), (-0.3, 0.3, -0.4)),
-            'cut1': ((0.083, 0.403, -0.168), (-0.84, -0.11, 0.51), (-0.24, 0.94, 0.16), (0.3, 0.1, -0.46), (-0.3, 0.3, -0.4)),
-            'stop': ((0.15, 0.28, -0.25), (-0.6, -0.05, 0.8), (-0.2, 0.96, -0.05), (0.33, 0.0, -0.5), (-0.22, 0.18, -0.46)),
+            # Running, the saw is rolled onto its left side (its top to the left) so the bar is seen from
+            # above and to the side, reaching up the screen, rather than edge-on behind the motor.
+            'start3': ((0.14, 0.3, -0.24), (-0.6, 0.0, 0.8), (-0.05, 0.97, 0.2), (0.34, 0.0, -0.5), (-0.15, 0.15, -0.45)),
+            'idle0': ((0.12, 0.32, -0.22), (-1, 0, 0.1), (0, 0.97, 0.25), (0.34, 0.0, -0.5), (-0.15, 0.15, -0.45)),
+            'idle1': ((0.123, 0.322, -0.218), (-0.99, 0.02, 0.12), (0.01, 0.97, 0.24), (0.34, 0.0, -0.5), (-0.15, 0.15, -0.45)),
+            'rev': ((0.12, 0.33, -0.21), (-0.98, -0.05, 0.15), (-0.02, 0.92, 0.4), (0.34, 0.0, -0.5), (-0.15, 0.15, -0.45)),
+            'cut0': ((0.08, 0.4, -0.2), (-1, 0, 0.1), (-0.05, 0.98, 0.18), (0.32, 0.08, -0.48), (-0.18, 0.22, -0.44)),
+            'cut1': ((0.083, 0.403, -0.198), (-0.99, 0.02, 0.12), (-0.04, 0.98, 0.19), (0.32, 0.08, -0.48), (-0.18, 0.22, -0.44)),
+            'stop': ((0.14, 0.3, -0.26), (-0.85, 0.0, 0.5), (0, 0.97, 0.1), (0.34, 0.0, -0.5), (-0.15, 0.15, -0.45)),
         },
     }
     POSES['energy'] = POSES['sword']
@@ -3650,7 +3652,8 @@ def finish_main(args):
         anims = anims_of(spec)
         sound = {'preset': spec['sound'][0], 'pitch': spec['sound'][1]}
         if spec['profile'] == 'chainsaw':
-            sound.update(start='chainsaw-start' if spec.get('start') == 'pull' else 'switch', cut='chainsaw-cut')
+            sound.update(start='chainsaw-start' if spec.get('start') == 'pull' else 'switch-toggle',
+                         cut='electric-saw-loop' if spec['sound'][0] == 'electric-saw' else 'chainsaw-cut')
         e = {'name': spec['name'], 'base': spec['base'], 'profile': spec['profile'], 'group': spec['group'], 'packs': spec['packs'], 'tags': spec['tags'],
              'stats': spec['stats'], 'frames': entry_frames, 'anims': anims}
         if spec['profile'] != 'chainsaw':
@@ -3893,8 +3896,9 @@ def profiles_doc():
           'damage per second to whatever is within `reach` in front (or `damage` every 0.1 s).',
           '- `stop`: the motor off (0.3 s) when the weapon is put away or after a long while unused. The entry\'s `idle` frame is the same picture '
           '(the saw held with its motor off, for code that wants an idle).',
-          '- Sounds: `sound.start` (chainsaw-start or switch), then the chainsaw-idle/run loop, chainsaw-rev, `sound.cut` (chainsaw-cut) while '
-          'cutting, chainsaw-stop.', '',
+          '- Sounds: `sound.preset` (a WEAPON_SOUNDS id: chainsaw or electric-saw) for the weapon; `sound.start` (chainsaw-start, or switch-toggle '
+          'for switch weapons), then the chainsaw-idle/run loop, chainsaw-rev, `sound.cut` (chainsaw-cut, or electric-saw-loop) while cutting, '
+          'chainsaw-stop. Every `sound.preset` in these packs is a WEAPON_SOUNDS id.', '',
           '## Hit reactions and impact effects', '',
           'Not drawn per weapon: on a hit, use the game\'s blood or spark puffs at `muzzle` (the blade\'s tip), the sound preset\'s hit variant '
           '(blade-hit-flesh, blunt-hit-flesh, ...), and a short camera kick; heavy hits a bigger kick.', '']

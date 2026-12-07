@@ -34,12 +34,10 @@ const notice = async (page: Page) => ((await page.getByTestId('notice-dialog').c
 const toasts = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.toast')].map((t) => (t.textContent ?? '').slice(0, 160)));
 
 test('B1. BMP files through the library import, the pixel art maker’s Import and the sprite sheet import: the size said is the real one', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(600_000);
   const errors = collectErrors(page);
   await home(page);
   await page.evaluate(() => window.sfm.newProject('BMPs', 'empty'));
-  await watchDecodes(page);
-  await openTab(page, 'library');
   const names = [
     'os2-small.bmp',
     'os2-wide.bmp',
@@ -59,7 +57,11 @@ test('B1. BMP files through the library import, the pixel art maker’s Import a
     const file = resolve(FILES, name);
     const row: Record<string, unknown> = {};
     for (const via of ['library', 'pixel art', 'sheet'] as const) {
-      await page.evaluate(() => ((window as unknown as { decoded: number[] }).decoded = []));
+      // A fresh page each time (nothing left open from the last one).
+      await page.reload();
+      await expect(page.getByTestId('editor')).toBeVisible();
+      await watchDecodes(page);
+      await openTab(page, 'library');
       if (via === 'library') {
         const chooser = page.waitForEvent('filechooser');
         await page.getByTestId('lib-import').click();
@@ -76,15 +78,7 @@ test('B1. BMP files through the library import, the pixel art maker’s Import a
       const said = (await notice(page)) ?? (await toasts(page)).filter((t) => /pixels|read|picture/i.test(t)).join(' | ');
       const opened = { pixelArt: await page.getByTestId('pixel-art').count(), sheet: await page.getByTestId('sprite-sheet').count() };
       row[via] = { said, opened, decoded: await page.evaluate(() => (window as unknown as { decoded: number[] }).decoded) };
-      if (await page.getByTestId('notice-dialog').count()) await page.getByTestId('notice-dialog').getByRole('button', { name: 'OK' }).click();
-      for (let i = 0; i < 3 && ((await page.getByTestId('pixel-art').count()) || (await page.getByTestId('sprite-sheet').count())); i++) {
-        await page.keyboard.press('Escape');
-        await page.waitForTimeout(200);
-        if (await page.getByTestId('pa-discard').count()) await page.getByTestId('pa-discard').click();
-        if (await page.getByRole('button', { name: /^(Discard|Close without saving|Don't Save)/ }).count())
-          await page.getByRole('button', { name: /^(Discard|Close without saving|Don't Save)/ }).first().click();
-      }
-      await page.evaluate(() => document.querySelectorAll('.toast').forEach((t) => t.remove()));
+      console.log(name, via, JSON.stringify(row[via]));
     }
     out[name] = row;
   }
@@ -183,8 +177,9 @@ for (const meanwhile of ['new texture', 'new sprite', 'open own texture', 'anima
       work.ink = await canvasInk(page);
     } else if (meanwhile === 'animation studio') {
       await page.getByTestId('lib-new-animation').click();
-      await page.waitForTimeout(500);
-      const c = page.locator('[data-testid="studio"] canvas').first();
+      await page.getByTestId('st-begin').click();
+      await page.getByTestId('st-name').fill('My walking man');
+      const c = page.getByTestId('st-canvas');
       const box = await c.boundingBox();
       if (box) {
         await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.4);
@@ -235,6 +230,7 @@ for (const meanwhile of ['new texture', 'new sprite', 'open own texture', 'anima
       adjust: await page.getByTestId('adjust-texture').count(),
       storyDoc: await page.getByTestId('story-doc-dialog').count(),
       paName: (await page.getByTestId('pa-name').count()) ? await page.getByTestId('pa-name').inputValue() : null,
+      stName: (await page.getByTestId('st-name').count()) ? await page.getByTestId('st-name').inputValue() : null,
       ink: await canvasInk(page),
       docText: await page.evaluate(() => window.sfm.getProject()!.story.documents.map((d) => d.pages.map((p) => (p as { text?: string }).text ?? p)).flat()),
     };

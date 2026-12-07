@@ -184,6 +184,128 @@ test('closing the tab asks while the Animation studio has an unsaved drawing', a
   expect(await closeAsks(page)).toBe(true);
 });
 
+/** A 64 × 16 picture of four coloured squares: a sprite sheet of four 16-pixel frames. */
+async function openSheet(page: Page) {
+  const png = await page.evaluate(async () => {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 16;
+    const g = c.getContext('2d')!;
+    ['#f00', '#0f0', '#00f', '#ff0'].forEach((col, i) => {
+      g.fillStyle = col;
+      g.fillRect(i * 16 + 2, 2, 12, 12);
+    });
+    const b = await new Promise<Blob>((r) => c.toBlob((x) => r(x!), 'image/png'));
+    return Array.from(new Uint8Array(await b.arrayBuffer()));
+  });
+  await openTab(page, 'library');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('lib-import-sheet').click();
+  await (await chooser).setFiles({ name: 'walker.png', mimeType: 'image/png', buffer: Buffer.from(png) });
+  await expect(page.getByTestId('sprite-sheet')).toBeVisible();
+}
+
+async function clickFrames(page: Page, n: number) {
+  const grid = (await page.getByTestId('sheet-grid').boundingBox())!;
+  for (let i = 0; i < n; i++) await page.mouse.click(grid.x + ((i + 0.5) * grid.width) / 4, grid.y + grid.height / 2);
+}
+
+test('the sprite sheet maker asks before frames set up are lost: Esc, Cancel and a click outside; Keep, Discard and Save', async ({ page }) => {
+  const errors = collectErrors(page);
+  await start(page);
+  const sheet = page.getByTestId('sprite-sheet');
+  const arts = () => page.evaluate(() => window.sfm.art().length);
+  const before = await arts();
+  // Nothing set up yet: Esc just closes.
+  await openSheet(page);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  // Four frames and a name, then each way of closing asks, and Keep keeps it all.
+  await openSheet(page);
+  await clickFrames(page, 4);
+  await page.getByTestId('sheet-name').fill('My walker');
+  for (const close of ['Escape', 'outside', 'cancel'] as const) {
+    if (close === 'Escape') await page.keyboard.press('Escape');
+    else if (close === 'outside') await page.mouse.click(5, 5);
+    else await page.getByTestId('sheet-cancel').click();
+    await expect(page.getByTestId('sheet-closing'), close).toBeVisible();
+    await expect(sheet).toBeVisible();
+    await page.getByTestId('sheet-keep').click();
+    await expect(page.getByTestId('sheet-closing')).toHaveCount(0);
+    await expect(page.getByTestId('sheet-frames').locator('.sheet-frame-chip')).toHaveCount(4);
+    await expect(page.getByTestId('sheet-name')).toHaveValue('My walker');
+  }
+  expect(await arts()).toBe(before);
+  // Save from the question: saved, and the window closes.
+  await page.keyboard.press('Escape');
+  await page.getByTestId('sheet-save-close').click();
+  await expect(sheet).toHaveCount(0);
+  expect(await arts()).toBe(before + 1);
+  expect(await page.evaluate(() => window.sfm.art().some((a) => a.name === 'My walker'))).toBe(true);
+  // Discard: nothing saved.
+  await openSheet(page);
+  await clickFrames(page, 2);
+  await page.mouse.click(5, 5);
+  await page.getByTestId('sheet-discard').click();
+  await expect(sheet).toHaveCount(0);
+  expect(await arts()).toBe(before + 1);
+  expect(errors).toEqual([]);
+});
+
+test('closing the tab asks while the sprite sheet maker has frames set up', async ({ page }) => {
+  await startSaved(page);
+  await openSheet(page);
+  await clickFrames(page, 3);
+  expect(await page.evaluate(() => window.sfm.isDirty())).toBe(false);
+  expect(await closeAsks(page)).toBe(true);
+});
+
+test('Adjust texture asks before changes are lost, and closing the tab warns while it has some', async ({ page }) => {
+  const errors = collectErrors(page);
+  await startSaved(page);
+  await openTab(page, 'floors');
+  const open = async () => {
+    await page.getByTestId('tex-floor_wood').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Make an adjusted copy…' }).click();
+    await expect(page.getByTestId('adjust-texture')).toBeVisible();
+  };
+  const textures = () => page.evaluate(() => window.sfm.art().filter((a) => a.kind === 'texture').length);
+  const before = await textures();
+  // No changes: Esc closes at once.
+  await open();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('adjust-texture')).toHaveCount(0);
+  // A new name: Esc, a click outside and Cancel ask; Keep keeps it; Discard throws it away.
+  await open();
+  await page.getByTestId('adjust-name').fill('Dark planks');
+  for (const close of ['Escape', 'outside', 'cancel'] as const) {
+    if (close === 'Escape') await page.keyboard.press('Escape');
+    else if (close === 'outside') await page.mouse.click(5, 5);
+    else await page.getByTestId('adjust-cancel').click();
+    await expect(page.getByTestId('adjust-closing'), close).toBeVisible();
+    await page.getByTestId('adjust-keep').click();
+    await expect(page.getByTestId('adjust-name')).toHaveValue('Dark planks');
+  }
+  await page.keyboard.press('Escape');
+  await page.getByTestId('adjust-discard').click();
+  await expect(page.getByTestId('adjust-texture')).toHaveCount(0);
+  expect(await textures()).toBe(before);
+  // Save from the question.
+  await open();
+  await page.getByTestId('adjust-name').fill('Dark planks');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('adjust-save-close').click();
+  await expect(page.getByTestId('adjust-texture')).toHaveCount(0);
+  expect(await textures()).toBe(before + 1);
+  expect(errors).toEqual([]);
+  // Changes not saved: closing the tab asks.
+  await page.keyboard.press('Control+s');
+  await expect.poll(() => page.evaluate(() => window.sfm.isDirty())).toBe(false);
+  await open();
+  await page.getByTestId('adjust-name').fill('Another');
+  expect(await closeAsks(page)).toBe(true);
+});
+
 test('closing the tab with everything saved does not ask', async ({ page }) => {
   await startSaved(page);
   await page.getByTestId('map-canvas').click({ position: { x: 5, y: 5 } }); // a user gesture
@@ -1033,65 +1155,254 @@ async function pickRoom(page: Page, x: number, y: number, add = false) {
 
 const floorsSelected = async (page: Page) => Number(/(\d+) floor/.exec((await page.locator('.prop-summary').textContent()) ?? '')?.[1] ?? 0);
 
-test('Floors and Ceilings: condition and kind buttons show only textures with those tags, and each says what it is', async ({ page }) => {
+test('"this room" is the whole room up to its walls and doors: a rug, a pool, steps and a style\'s centre are in it', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  const ids = await page.evaluate(async () => {
+    const s = window.sfm;
+    await s.newProject('Whole Rooms', 'empty');
+    s.createRoom(4, 4, 14, 12); // inside x 5..16, y 5..14
+    s.placePlayerStart(6, 6, 0);
+    const rug: { x: number; y: number }[] = [];
+    for (let x = 8; x <= 11; x++) for (let y = 8; y <= 10; y++) rug.push({ x, y });
+    const carpet = s.textures({ category: 'floor', search: 'carpet' })[0].id;
+    s.paint(rug, 'floor', carpet);
+    s.setWater({ x: 13, y: 11, w: 2, h: 2 }, { depth: 'shallow' });
+    // A raised step, and a door to a second room that is not part of this one.
+    s.select([{ x: 6, y: 13 }]);
+    s.setHeights({ floorHeight: 1 });
+    s.select([]);
+    s.createRoom(18, 4, 8, 12);
+    s.placeDoor(17, 8);
+    return { carpet };
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  await page.keyboard.press('v');
+  const selected = () => floorsSelected(page);
+  const inside = 12 * 10;
+  // Double-click on the rug, on the plain floor, in the pool: the same whole room each time.
+  for (const [x, y] of [
+    [9, 9],
+    [5, 5],
+    [13, 11],
+    [6, 13],
+  ] as const) {
+    await page.keyboard.press('Escape');
+    await pickRoom(page, x, y);
+    await expect.poll(selected, `double-click (${x}, ${y})`).toBe(inside);
+  }
+  // The right-click menu's "Select this room" agrees, and the paint bucket still fills only the same floor.
+  await page.keyboard.press('Escape');
+  const p = await cellPoint(page, 9, 9);
+  await page.mouse.click(p.x, p.y, { button: 'right' });
+  await page.getByRole('menuitem', { name: /^Select this room/ }).click();
+  await expect.poll(selected).toBe(inside);
+  expect(await page.evaluate(() => window.sfm.selectRoom(5, 5))).toBe(inside);
+  // A room style with a centre: Reset this room, from the rug, puts default textures on all of it.
+  await page.keyboard.press('Escape');
+  await page.mouse.click(p.x, p.y, { button: 'right' });
+  await page.getByRole('menuitem', { name: /^Reset this room/ }).click();
+  const floors = await page.evaluate(() => {
+    const out = new Set<string>();
+    for (let y = 5; y <= 14; y++) for (let x = 5; x <= 16; x++) out.add(window.sfm.getCell(x, y)!.floor);
+    return [...out];
+  });
+  expect(floors).toHaveLength(1);
+  expect(floors[0]).not.toBe(ids.carpet);
+  // The room next door, through the door, is not touched.
+  expect(await page.evaluate(() => window.sfm.getCell(20, 8)!.floor)).not.toBe(ids.carpet);
+  expect(errors).toEqual([]);
+});
+
+test("Restyle this room… from the middle of a room style's centre restyles the whole room, as sfm.applyRoomStyle does", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  const style = await page.evaluate(async () => {
+    const s = window.sfm;
+    await s.newProject('Style Centres', 'empty');
+    s.addRoomPreset(2, 2, 14, 14, 'terraform');
+    s.addRoomPreset(20, 2, 14, 14, 'terraform');
+    s.placePlayerStart(3, 3, 0);
+    return s.roomPresets().find((r) => r.id === 'lab')!;
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  // The centre of the first room: a cell with another floor than its edge.
+  const centre = await page.evaluate(() => {
+    for (let y = 3; y < 15; y++) for (let x = 3; x < 15; x++) if (window.sfm.getCell(x, y)!.floor !== window.sfm.getCell(3, 8)!.floor) return { x, y };
+    return null;
+  });
+  expect(centre).not.toBeNull();
+  await page.keyboard.press('v');
+  await page.keyboard.press('Escape');
+  const p = await cellPoint(page, centre!.x, centre!.y);
+  await page.mouse.click(p.x, p.y, { button: 'right' });
+  await page.getByRole('menuitem', { name: /^Restyle this room/ }).click();
+  await page.getByTestId('restyle-style').selectOption('lab');
+  await page.getByTestId('restyle-go').click();
+  // By hand in the first room; by window.sfm in the second: the same cells change.
+  await page.evaluate(() => window.sfm.applyRoomStyle({ x: 21, y: 8 }, 'lab'));
+  const diff = await page.evaluate(() => {
+    const bad: string[] = [];
+    for (let y = 2; y <= 16; y++)
+      for (let x = 2; x <= 16; x++) {
+        const a = window.sfm.getCell(x, y)!;
+        const b = window.sfm.getCell(x + 18, y)!;
+        if (a.floor !== b.floor || a.ceiling !== b.ceiling || a.wall !== b.wall) bad.push(`(${x}, ${y})`);
+      }
+    return bad;
+  });
+  expect(diff).toEqual([]);
+  expect(await page.evaluate(() => window.sfm.getCell(3, 8)!.floor)).toBe(style.floor);
+  expect(errors).toEqual([]);
+});
+
+/** Each filter button, textures it must show and textures it must not (another material or condition), checked by eye on the pictures. */
+const FLOOR_FILTERS: [string, string[], string[]][] = [
+  ['tex-condition-clean', ['floor_concrete_polished', 'floor_lab', 'floor_epoxy_white'], ['floor_tile_dirty', 'floor_carpet_moldy', 'floor_concrete_rebar']],
+  ['tex-condition-worn', ['floor_wood_painted', 'floor_linoleum', 'floor_carpet_damaged'], ['floor_concrete_polished', 'floor_badlands', 'floor_nest']],
+  ['tex-condition-damaged', ['floor_concrete_rebar', 'floor_tile_cracked', 'floor_carpet_burned'], ['floor_perforated', 'floor_concrete', 'floor_rock']],
+  ['tex-condition-dirty', ['floor_tile_dirty', 'floor_metal_rusted', 'floor_carpet_moldy'], ['floor_ash', 'floor_wasteland', 'floor_lab']],
+  ['tex-condition-bloody', ['floor_tile_blood', 'floor_carpet_bloody'], ['floor_tile', 'floor_lava']],
+  ['tex-condition-overgrown', ['floor_overgrown', 'floor_asphalt_cracked'], ['floor_moss', 'floor_swamp', 'floor_tundra']],
+  ['tex-structure-tiles', ['floor_tile', 'floor_tile_black', 'floor_mosaic', 'floor_vct'], ['floor_concrete', 'floor_wood', 'floor_carpet']],
+  ['tex-structure-wood', ['floor_wood', 'floor_parquet', 'floor_ship_deck', 'floor_barn'], ['floor_carpet_burned', 'floor_rushes', 'floor_cobble']],
+  [
+    'tex-structure-stone',
+    ['floor_stone', 'floor_marble', 'floor_cobble', 'floor_cathedral', 'floor_dungeon'],
+    ['floor_concrete_cracked', 'floor_gravel', 'floor_riverbed'],
+  ],
+  ['tex-structure-concrete', ['floor_concrete', 'floor_concrete_polished', 'floor_asphalt'], ['floor_tar', 'floor_sandstone', 'floor_brick_paving']],
+  ['tex-structure-metal', ['floor_metal', 'floor_grate', 'floor_catwalk', 'floor_tread_alu'], ['floor_cathedral', 'floor_concrete']],
+  [
+    'tex-structure-soft',
+    ['floor_carpet', 'floor_rubber', 'floor_tatami', 'floor_office_carpet'],
+    ['floor_dungeon', 'floor_grass_dead', 'floor_nest', 'floor_barn'],
+  ],
+  [
+    'tex-structure-ground',
+    ['floor_dirt', 'floor_grass', 'floor_sand', 'floor_snow', 'floor_rock'],
+    ['floor_concrete_polished', 'floor_damaged', 'floor_cryo', 'floor_overgrown'],
+  ],
+  [
+    'tex-structure-liquid',
+    ['floor_lava', 'floor_acid', 'floor_slime', 'floor_tar'],
+    ['floor_swamp', 'floor_basalt', 'floor_hive', 'floor_concrete_damp', 'floor_wood_rotten', 'floor_carpet_moldy'],
+  ],
+  ['tex-structure-organic', ['floor_flesh', 'floor_hive'], ['floor_epoxy', 'floor_epoxy_white']],
+];
+const CEILING_FILTERS: [string, string[], string[]][] = [
+  ['tex-condition-clean', ['ceil_lab', 'ceil_plaster'], ['ceil_mold', 'ceil_soot']],
+  ['tex-condition-worn', ['ceil_wood_rotten'], ['ceil_lab']],
+  ['tex-condition-damaged', ['ceil_collapsed', 'ceil_bullet', 'ceil_concrete_cracked'], ['ceil_concrete', 'ceil_lab']],
+  ['tex-condition-dirty', ['ceil_mold', 'ceil_rust'], ['ceil_lab', 'ceil_plaster']],
+  ['tex-condition-bloody', ['ceil_blood'], ['ceil_panels']],
+  ['tex-condition-overgrown', ['ceil_roots'], ['ceil_cave', 'ceil_canopy']],
+  ['tex-structure-panels', ['ceil_panels', 'ceil_tiles', 'ceil_tiles_black'], ['ceil_concrete', 'ceil_beams']],
+  ['tex-structure-beams', ['ceil_beams', 'ceil_wood', 'ceil_logs'], ['ceil_plaster', 'ceil_metal']],
+  ['tex-structure-plaster', ['ceil_plaster', 'ceil_popcorn', 'ceil_fresco', 'ceil_coffered'], ['ceil_concrete', 'ceil_wood', 'ceil_vault']],
+  ['tex-structure-stone', ['ceil_vault', 'ceil_dwarven', 'ceil_cathedral'], ['ceil_cave', 'ceil_concrete']],
+  ['tex-structure-concrete', ['ceil_concrete', 'ceil_waffle', 'ceil_garage'], ['ceil_pipes', 'ceil_vault']],
+  ['tex-structure-metal', ['ceil_metal', 'ceil_pipes', 'ceil_duct', 'ceil_vent'], ['ceil_plaster', 'ceil_wood']],
+  ['tex-structure-rock', ['ceil_cave', 'ceil_crystal', 'ceil_roots'], ['ceil_vault', 'ceil_concrete']],
+  ['tex-structure-open', ['ceil_skylight', 'ceil_canopy', 'ceil_tent'], ['ceil_temple', 'ceil_cathedral']],
+  ['tex-structure-organic', ['ceil_alien', 'ceil_infested'], ['ceil_station', 'ceil_webs']],
+];
+
+test('Floors and Ceilings: each condition and kind button shows its own textures and none of another material', async ({ page }) => {
   const errors = collectErrors(page);
   await start(page);
+  for (const [tab, checks] of [
+    ['floors', FLOOR_FILTERS],
+    ['ceilings', CEILING_FILTERS],
+  ] as const) {
+    await openTab(page, tab);
+    for (const [button, want, not] of checks) {
+      await page.getByTestId(button).click();
+      await expect(page.getByTestId(button)).toHaveAttribute('aria-pressed', 'true');
+      for (const id of want) await expect.soft(page.getByTestId(`tex-${id}`), `${tab} ${button} shows ${id}`).toBeVisible();
+      for (const id of not) await expect.soft(page.getByTestId(`tex-${id}`), `${tab} ${button} hides ${id}`).toHaveCount(0);
+      await page.getByTestId(button).click();
+      await expect(page.getByTestId(button)).toHaveAttribute('aria-pressed', 'false');
+    }
+  }
+  // Keyboard, and a condition with a kind: bloody carpet only.
   await openTab(page, 'floors');
-  const shown = () =>
-    page
-      .getByTestId('tex-grid-floor')
-      .locator('.tex-card')
-      .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.slice(4)).sort());
-  const tagged = (category: string, tags: string[]) =>
-    page.evaluate(
-      ([c, t]) =>
-        window.sfm
-          .textures({ category: c })
-          .filter((x) => x.tags.some((g) => t.includes(g)))
-          .map((x) => x.id)
-          .sort(),
-      [category, tags] as const,
-    );
-  const all = await shown();
-  const bloody = await tagged('floor', ['blood', 'bloodstained', 'gore', 'splatter', 'arterial', 'massacre', 'murder', 'slaughterhouse']);
-  expect(bloody.length).toBeGreaterThan(0);
-  // Keyboard: Tab to the button and press Enter.
   await page.getByTestId('tex-condition-bloody').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('tex-condition-bloody')).toHaveAttribute('aria-pressed', 'true');
-  expect(await shown()).toEqual(bloody);
-  // A kind as well: only bloody wood (or "Nothing here matches.").
-  await page.getByTestId('tex-structure-wood').click();
-  const wood = await tagged('floor', ['wood', 'planks', 'plank', 'floorboards', 'boards', 'parquet', 'hardwood', 'decking', 'laminate', 'bamboo', 'boardwalk']);
-  const both = bloody.filter((id) => wood.includes(id));
-  if (both.length) expect(await shown()).toEqual(both);
-  else await expect(page.getByTestId('tex-none')).toHaveText('Nothing here matches.');
-  await page.getByTestId('tex-structure-wood').click();
+  await page.getByTestId('tex-structure-soft').click();
+  await expect(page.getByTestId('tex-grid-floor').locator('.tex-card')).toHaveCount(1);
+  await expect(page.getByTestId('tex-floor_carpet_bloody')).toBeVisible();
+  // With a theme pack too: nothing outside the pack.
+  await page.getByTestId('tex-structure-soft').click();
   await page.getByTestId('tex-condition-bloody').click();
-  await expect(page.getByTestId('tex-condition-bloody')).toHaveAttribute('aria-pressed', 'false');
-  expect(await shown()).toEqual(all);
-  // Theme (the pack buttons) with a condition.
   await page.getByTestId('tex-condition-worn').click();
   await page.getByTestId('tex-pack-horror').click();
-  const worn = await tagged('floor', ['worn', 'old', 'weathered', 'chipped', 'peeling', 'sagging', 'abandoned', 'eroded', 'trampled']);
   const horror = await page.evaluate(() => window.sfm.textures({ category: 'floor', pack: 'horror' }).map((x) => x.id));
-  expect(await shown()).toEqual(worn.filter((id) => horror.includes(id)));
-  // Each texture says what it is on hover (from its own tags), for the mouse and for screen readers.
+  const shown = await page
+    .getByTestId('tex-grid-floor')
+    .locator('.tex-card')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.slice(4)));
+  expect(shown.length).toBeGreaterThan(0);
+  for (const id of shown) expect(horror, id).toContain(id);
   await page.getByTestId('tex-pack-horror').click();
   await page.getByTestId('tex-condition-worn').click();
-  const concrete = page.getByTestId('tex-floor_concrete');
-  await expect(concrete).toHaveAttribute('aria-description', /concrete, grey, crack, stain/);
-  await expect(concrete).toHaveAttribute('data-tip', /^Concrete Floor: concrete, grey, crack, stain · .*Click to paint/);
-  // Ceilings have their own kinds.
-  await openTab(page, 'ceilings');
-  await page.getByTestId('tex-condition-overgrown').click();
-  const ceilings = await page
-    .getByTestId('tex-grid-ceiling')
-    .locator('.tex-card')
-    .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.slice(4)).sort());
-  expect(ceilings).toEqual(await tagged('ceiling', ['overgrown', 'moss', 'weeds', 'lichen', 'roots', 'reclaimed', 'algae']));
-  await expect(page.getByTestId('tex-structure-beams')).toBeVisible();
-  await expect(page.getByTestId('tex-structure-wood')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('a texture says what it looks like in a short sentence on hover, for the mouse and screen readers', async ({ page }) => {
+  const errors = collectErrors(page);
+  await start(page);
+  await openTab(page, 'floors');
+  const polished = page.getByTestId('tex-floor_concrete_polished');
+  await expect(polished).toHaveAttribute('aria-description', 'Grey polished concrete, smooth, glossy and sealed. For showrooms and warehouses.');
+  await expect(polished).toHaveAttribute(
+    'data-tip',
+    'Grey polished concrete, smooth, glossy and sealed. For showrooms and warehouses. Click to paint, or drag onto the map.',
+  );
+  await expect(page.getByTestId('tex-floor_concrete')).toHaveAttribute('aria-description', 'Grey concrete floor, cracked and stained.');
+  // Nothing to add to the name: the name.
+  await expect(page.getByTestId('tex-floor_grate')).toHaveAttribute('data-tip', 'Metal Grating. Click to paint, or drag onto the map.');
+  await polished.hover();
+  await expect(page.getByText('Grey polished concrete, smooth, glossy and sealed.', { exact: false }).first()).toBeVisible();
+  // No tag lists anywhere: sentences, in every texture tab.
+  for (const tab of ['walls', 'floors', 'ceilings'] as const) {
+    await openTab(page, tab);
+    const tips = await page
+      .getByTestId('sidebar')
+      .locator('.tex-card[aria-description]')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('aria-description')!));
+    expect(tips.length, tab).toBeGreaterThan(20);
+    for (const t of tips) expect(t, tab).toMatch(/^[A-Z][^·]*\.$/);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('at 1100 × 760 the Floors tab shows textures without scrolling, its filters one labelled line each', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1100, height: 760 });
+  await start(page);
+  for (const tab of ['floors', 'ceilings', 'walls'] as const) {
+    await openTab(page, tab);
+    const first = page
+      .getByTestId(`tex-grid-${tab === 'walls' ? 'wall' : tab === 'floors' ? 'floor' : 'ceiling'}`)
+      .locator('.tex-card')
+      .first();
+    await expect(first, tab).toBeInViewport({ ratio: 1 });
+    const rows = page.locator('.tex-filters .lib-packs');
+    for (const row of await rows.all()) {
+      await expect(row).toHaveAttribute('aria-label', /.+/);
+      expect((await row.boundingBox())!.height, tab).toBeLessThan(40);
+    }
+  }
+  // A button out of sight in its row is still reached: the row scrolls to it.
+  await openTab(page, 'floors');
+  await page.getByTestId('tex-structure-organic').click();
+  await expect(page.getByTestId('tex-structure-organic')).toBeInViewport();
+  await expect(page.getByTestId('tex-floor_flesh')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('floors-1100.png') });
   expect(errors).toEqual([]);
 });
 
@@ -1364,10 +1675,12 @@ test('every creature genre shows all its creatures at once, quickly; the last ca
   await page.getByTestId('things-enemies-search').fill('');
   await page.getByTestId('creature-pack-all').click();
   await expect(page.getByTestId('thing-grid-enemies').locator('.thing-card')).toHaveCount(9);
-  const section = grid
+  const groupId = await grid
     .locator('section')
     .filter({ has: page.getByRole('button', { name: /^Show all/ }) })
-    .first();
+    .first()
+    .getAttribute('data-testid');
+  const section = page.getByTestId(groupId!);
   const more = section.getByRole('button', { name: /^Show all/ });
   const n = Number(/Show all (\d+)/.exec((await more.textContent()) ?? '')?.[1]);
   expect(await section.locator('.thing-card').count()).toBe(12);

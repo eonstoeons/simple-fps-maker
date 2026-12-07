@@ -7593,9 +7593,11 @@ export class Game {
       for (const a of AMMO_TYPES) t.ammo[a] += Math.ceil(AMMO_PICKUP[a] * scale);
     }
     if (pk.type === 'ammo_all')
-      // Each kind as much as it may carry, and every weapon it has loaded.
+      // Each kind as much as it may carry (rocks, javelins… only for thrown weapons it has), and every weapon it has loaded.
       for (const a of AMMO_TYPES) {
-        const mags = [...t.owned].filter((w) => WEAPON_AMMO[w] === a).reduce((n, w) => n + this.defs[w].magazine, 0);
+        const uses = [...t.owned].filter((w) => WEAPON_AMMO[w] === a);
+        if (THROWN_AMMO.includes(a) && !uses.length) continue;
+        const mags = uses.reduce((n, w) => n + this.defs[w].magazine, 0);
         t.ammo[a] = Math.max(t.ammo[a], Math.round(AMMO_MAX[a] * t.backpack) + mags);
       }
     if (pw === 'damage' || pw === 'berserk' || pw === 'speed') {

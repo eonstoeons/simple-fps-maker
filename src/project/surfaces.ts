@@ -4,16 +4,19 @@
  * - restyleRooms: give existing rooms a room style's look (presets.ts), and its furniture if asked.
  * - replaceTextures: swap one texture for another (or every missing one for a good one) on a
  *   floor, by surface, in some cells or all.
- * - roomCells / selectionCells: which cells "a room" is, for both.
+ * - roomCells / selectionCells: which cells "a room" is, for both. roomArea (rooms.ts, re-exported
+ *   here) is the one meaning of "a room" the editor and the API share: walls, doors, windows and
+ *   openings or corridors up to two cells wide bound it. It is settled there; change it only there.
  *
  * Pure functions on a Floor: the editor and window.sfm (api/automation.ts) both use them, each
  * inside one undo step.
  */
 import { BUILTIN_TEXTURES, texturesFor, type TextureInfo } from '../assets/builtin';
 import { DEFAULT_TEXTURES } from './defaults';
-import { cellAt, cellIndex, inBounds, roomArea, updateCells } from './ops';
-import { furnishRoom, getRoomPreset } from './presets';
-import { OPEN, SKY, type Cell, type CellPos, type Floor, type LightFx, type Rect } from './types';
+import { cellAt, cellIndex, inBounds, updateCells } from './ops';
+import { bodyReaches, furnishRoom, getRoomPreset, solidRadius } from './presets';
+import { roomArea } from './rooms';
+import { OPEN, SKY, type Cell, type CellPos, type Floor, type LightFx, type Rect, type Thing } from './types';
 
 /** Where a texture is shown: wall blocks, floors, ceilings, the faces of steps and frames (a floor cell's wall texture), doors. */
 export type Surface = 'wall' | 'floor' | 'ceiling' | 'step' | 'door';
@@ -71,6 +74,8 @@ export function searchTextures(f: TextureFilter = {}): TextureInfo[] {
   });
   return scored.sort((a, b) => b.score - a.score || a.i - b.i).map((x) => x.t);
 }
+
+export { roomArea };
 
 /** The packs the built-in textures come in. */
 export const texturePacks = (): string[] => [...new Set(BUILTIN_TEXTURES.flatMap((t) => t.packs ?? []))].sort();
@@ -208,10 +213,14 @@ export function restyleRooms(floor: Floor, rooms: readonly RoomCells[], look: Ro
           (j) => !inside.has(j) || out.cells[j].floorHeight === level,
         );
       };
-      const added = furnished.things.filter((t) => {
-        const i = Math.floor(t.y) * out.width + Math.floor(t.x);
-        return !before.has(t.id) && inside.has(i) && flat(i);
-      });
+      const added = keepTheWay(
+        out,
+        r.area,
+        furnished.things.filter((t) => {
+          const i = Math.floor(t.y) * out.width + Math.floor(t.x);
+          return !before.has(t.id) && inside.has(i) && flat(i);
+        }),
+      );
       furniture += added.length;
       if (added.length) out = { ...out, things: [...out.things, ...added] };
     }
@@ -219,57 +228,44 @@ export function restyleRooms(floor: Floor, rooms: readonly RoomCells[], look: Ro
   return { floor: out, cells, walls: wallCount, furniture };
 }
 
-/** The floor height most of a room stands at. */
-function groundLevel(floor: Floor, area: readonly number[]): number {
-  const count = new Map<number, number>();
-  for (const i of area) count.set(floor.cells[i].floorHeight, (count.get(floor.cells[i].floorHeight) ?? 0) + 1);
-  let best = 0;
-  let most = -1;
-  for (const [h, n] of count) if (n > most) [best, most] = [h, n];
-  return best;
-}
-
-export interface ReplaceOptions {
-  /** Only these surfaces (all when left out). */
-  surfaces?: readonly Surface[];
-  /** Only these cells (all when left out). */
-  cells?: Iterable<number>;
+/** The cells a solid thing stands in or reaches into (none for one that can be walked through). */
+function cellsTaken(floor: Floor, t: Thing): number[] {
+  const r = solidRadius(t);
+  if (r <= 0) return [];
+  const out: number[] = [];
+  const reach = Math.ceil(r);
+  for (let y = Math.floor(t.y) - reach; y <= Math.floor(t.y) + reach; y++)
+    for (let x = Math.floor(t.x) - reach; x <= Math.floor(t.x) + reach; x++)
+      if (inBounds(floor, x, y) && ((x === Math.floor(t.x) && y === Math.floor(t.y)) || bodyReaches(t.x, t.y, r, { x, y }))) out.push(y * floor.width + x);
+  return out;
 }
 
 /**
- * Replace a texture on a floor: every use of `from`, or (from null) every use of a texture that
- * does not exist (`exists` says which do). `to` is a texture, or one per surface. Returns the new
- * floor and how many uses changed on each surface.
+ * The new pieces of furniture that leave every way through a room open: each way in (a doorway,
+ * an opening, a corridor) stays joined to every other and to everything the player goes to in the
+ * room (the start, the exit, keys, pickups, switches), and nothing solid stands just inside a way
+ * in or on such a thing. A piece that would block is left out. Ways the room joins stay joined in
+ * the room itself, so every way across the map through it stays open too.
  */
-export function replaceTextures(
-  floor: Floor,
-  from: string | null,
-  to: string | ((s: Surface) => string),
-  exists: (id: string) => boolean,
-  o: ReplaceOptions = {},
-): { floor: Floor; counts: Record<Surface, number> } {
-  const counts: Record<Surface, number> = { wall: 0, floor: 0, ceiling: 0, step: 0, door: 0 };
-  const want = new Set(o.surfaces ?? SURFACES);
-  const target = (s: Surface) => (typeof to === 'string' ? to : to(s));
-  // Missing: an id that names no texture, as the map checker counts them: 'open' (a hole) anywhere but a
-  // floor and 'sky' anywhere but a ceiling are missing too.
-  const hit = (s: Surface, id: string) => (from === null ? !!id && (id === OPEN ? s !== 'floor' : id === SKY ? s !== 'ceiling' : !exists(id)) : id === from);
-  const swap = (s: Surface, id: string): string => {
-    if (!want.has(s) || !hit(s, id)) return id;
-    const next = target(s);
-    if (next !== id) counts[s]++;
-    return next;
+function keepTheWay(floor: Floor, area: readonly number[], pieces: readonly Thing[]): Thing[] {
+  if (!pieces.some((t) => solidRadius(t) > 0)) return [...pieces];
+  const W = floor.width;
+  const inside = new Set(area);
+  const walkable = (i: number) => floor.cells[i]?.kind === 'floor' && !floor.cells[i].window;
+  const near = (i: number) => {
+    const x = i % W;
+    return [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W].filter((j) => j >= 0 && j < floor.cells.length);
   };
-  const cells = o.cells ?? floor.cells.keys();
-  const out = updateCells(floor, cells, (c) => {
-    if (c.kind === 'empty') return c;
-    if (c.kind === 'wall') {
-      const wall = swap('wall', c.wall);
-      return wall === c.wall ? c : { ...c, wall };
-    }
-    const next: Cell = { ...c, wall: swap('step', c.wall), floor: swap('floor', c.floor), ceiling: swap('ceiling', c.ceiling) };
-    if (c.door) next.door = { ...c.door, texture: swap('door', c.door.texture) };
-    return next;
-  });
-  return { floor: out, counts };
-}
+  const ways = new Set<number>();
+  for (const i of area) for (const j of near(i)) if (!inside.has(j) && walkable(j)) ways.add(j);
+  const region = new Set([...area, ...ways]);
+  const blocked = new Set<number>();
+  for (const t of floor.things) for (const i of cellsTaken(floor, t)) blocked.add(i);
+  // What must stay reachable: the ways in, and the cells of what the player goes to.
+  const must = new Set(ways);
+  for (const t of floor.things) {
+    const i = Math.floor(t.y) * W + Math.floor(t.x);
+    if (inside.has(i) && t.type !== 'decoration' && !blocked.has(i)) must.add(i);
+  }
+  const doorstep = new Set<number>();
+  for (const w of ways) for (const j of 

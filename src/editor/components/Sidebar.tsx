@@ -29,7 +29,9 @@ import { textureCache } from '../map/textureCache';
 import { ArtThumb } from './ArtThumb';
 import { favouritesFirst, noteRecent, useCollections, useFavourites, useRecent } from '../favourites';
 import { BOWS, CROSSBOWS, isArchery } from '../../project/rules';
-import { CloseNote, FilterBar, libraryMatcher, packsOf, useCollectionItems, useLibraryFilter } from './LibraryFilter';
+import { CloseNote, FilterBar, libraryMatcher, packsOf, useCollectionItems, useLibraryFilter, type LibraryFilter } from './LibraryFilter';
+import { PackWeaponList, WeaponFilters, ownWeaponKind, useStripWheel } from './WeaponLibrary';
+import { PACK_WEAPON_LIST, type PackWeaponKind } from '../../assets/weaponPacks';
 import { thingSearchItem, type SearchItem } from '../search';
 import { LibraryPanel, importPicture, openMaker } from './LibraryPanel';
 import { setTextureDrag, TEXTURE_DRAG_TYPE } from '../map/MapCanvas';
@@ -122,7 +124,7 @@ export function Sidebar() {
             {(tab === 'walls' || tab === 'floors' || tab === 'ceilings') && <TexturesPanel key={tab} tab={tab} />}
             {tab === 'enemies' && <CreaturesPanel />}
             {tab === 'weapons' && (
-              <ThingGrid tab="weapons" intro="Click a weapon, then click open floor to place it, or drag it onto a room.">
+              <WeaponsPanel>
                 <p className="panel-note">
                   Damage, fire rate, magazines and which weapons players start with are in{' '}
                   <button className="link-btn" onClick={() => store.openDialog({ kind: 'game-settings', tab: 'weapons' })}>
@@ -130,7 +132,7 @@ export function Sidebar() {
                   </button>
                   .
                 </p>
-              </ThingGrid>
+              </WeaponsPanel>
             )}
             {tab === 'multiplayer' && (
               <ThingGrid
@@ -302,20 +304,7 @@ function TexturesPanel({ tab }: { tab: 'walls' | 'floors' | 'ceilings' }) {
   const [kinds, setKinds] = useState<KindFilter>({ condition: '', structure: '' });
   const kindOk = category === 'wall' ? () => true : kindTest(category, kinds);
   // The filter rows are one line each, scrolled sideways: the mouse wheel over one scrolls it.
-  const filtersRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = filtersRef.current;
-    if (!el) return;
-    const wheel = (e: WheelEvent) => {
-      const row = (e.target as HTMLElement).closest<HTMLElement>('.lib-packs');
-      if (!row || row.scrollWidth <= row.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
-      const before = row.scrollLeft;
-      row.scrollLeft += e.deltaY;
-      if (row.scrollLeft !== before) e.preventDefault();
-    };
-    el.addEventListener('wheel', wheel, { passive: false });
-    return () => el.removeEventListener('wheel', wheel);
-  }, []);
+  const filtersRef = useStripWheel();
   const q = filter.q || kinds.condition || kinds.structure;
   const of = (c: string) => BUILTIN_TEXTURES.filter((t) => t.category === c);
   const lists: { title?: string; items: readonly TextureItem[]; slot: 'wall' | 'floor' | 'ceiling' | 'door' | 'step'; tool: ToolId }[] =
@@ -535,6 +524,10 @@ function ThingGrid({
   intro,
   title,
   search = true,
+  packs,
+  filters,
+  keep,
+  after,
   children,
 }: {
   tab: 'weapons' | 'objects' | 'powerups' | 'enemies' | 'story' | 'multiplayer';
@@ -543,8 +536,17 @@ function ThingGrid({
   title?: string;
   /** Show a search box above the list. */
   search?: boolean;
+  /** Theme packs to offer as quick filters (one line, under the search). */
+  packs?: readonly string[];
+  /** More filter rows under the search, one line each. */
+  filters?: ReactNode;
+  /** Also keeps only the things this lets through. */
+  keep?: (t: (typeof PLACEABLE)[number]) => boolean;
+  /** More below the list, with the search and theme as typed and picked (the Weapons tab's weapon library). */
+  after?: (filter: LibraryFilter) => ReactNode;
   children?: ReactNode;
 }) {
+  const stripRef = useStripWheel();
   const current = useEditor((s) => s.brush.thing);
   const tool = useEditor((s) => s.tool);
   const [filter, setFilter] = useLibraryFilter();
@@ -557,7 +559,7 @@ function ThingGrid({
     collections,
     all.map((t) => THING_SEARCH.get(t.type)!),
   );
-  const list = all.filter((t) => test(THING_SEARCH.get(t.type)!));
+  const list = all.filter((t) => test(THING_SEARCH.get(t.type)!) && (!keep || keep(t)));
   const card = (t: (typeof PLACEABLE)[number]) => (
     <button
       key={t.type}
@@ -599,9 +601,16 @@ function ThingGrid({
     <>
       {title && <h3 className="sub-head">{title}</h3>}
       <p className="panel-note">{intro}</p>
-      {search && <FilterBar value={filter} onChange={setFilter} testId={`things-${tab}`} label={TAB_NAMES[tab]} showChoice={false} />}
+      {search && (packs || filters) ? (
+        <div className="tex-filters" ref={stripRef}>
+          <FilterBar value={filter} onChange={setFilter} testId={`things-${tab}`} label={TAB_NAMES[tab]} showChoice={false} packs={packs} />
+          {filters}
+        </div>
+      ) : (
+        search && <FilterBar value={filter} onChange={setFilter} testId={`things-${tab}`} label={TAB_NAMES[tab]} showChoice={false} />
+      )}
       {close && <CloseNote testId={`things-${tab}`} />}
-      {!list.length && (
+      {!list.length && !after && (
         <p className="panel-note side-empty" data-testid={`things-${tab}-none`}>
           Nothing here matches.
         </p>
@@ -621,10 +630,32 @@ function ThingGrid({
             })
           : list.map(card)}
       </div>
+      {after?.(filter)}
       {children}
     </>
   );
 }
+
+/** The Weapons tab: the game's own weapons, then the weapon library, under one search with theme, kind and group filters. */
+function WeaponsPanel({ children }: { children: ReactNode }) {
+  const [kind, setKind] = useState<PackWeaponKind | ''>('');
+  const [group, setGroup] = useState('');
+  return (
+    <ThingGrid
+      tab="weapons"
+      intro="Click a weapon, then click open floor to place it, or drag it onto a room. The weapon library below has over two hundred more."
+      packs={WEAPON_THEMES}
+      filters={<WeaponFilters kind={kind} group={group} onKind={setKind} onGroup={setGroup} />}
+      // A library group or theme shows only library weapons; a kind, the game's own of that kind too.
+      keep={(t) => !group && (!kind || (!!t.weapon && ownWeaponKind(t.weapon) === kind))}
+      after={(f) => <PackWeaponList filter={f} kind={kind} group={group} />}
+    >
+      {children}
+    </ThingGrid>
+  );
+}
+
+const WEAPON_THEMES = packsOf(PACK_WEAPON_LIST);
 
 /** Long object lists, in groups. */
 const THING_GROUPS: Partial<Record<string, { id: string; name: string; has: (t: (typeof PLACEABLE)[number]) => boolean }[]>> = {

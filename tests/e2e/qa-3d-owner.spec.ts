@@ -168,7 +168,16 @@ for (const mode of ['split', '3d'] as const)
         await hold(page, 's', 150);
         await hold(page, 'd', 120);
 
-        const steps: { name: string; at: [number, number, number]; yaw: number; pitch: number; stand?: [number, number]; expectCell?: string; item: RegExp; check: () => Promise<void> }[] = [
+        const steps: {
+          name: string;
+          at: [number, number, number];
+          yaw: number;
+          pitch: number;
+          stand?: [number, number];
+          expectCell?: string;
+          item: RegExp;
+          check: () => Promise<void>;
+        }[] = [
           {
             name: 'inner wall',
             stand: [8, 9],
@@ -238,7 +247,10 @@ for (const mode of ['split', '3d'] as const)
           // Exactly one thing went: one cell (or one object), nothing added, nothing turned into a wall.
           expect(d.added, `${s.name}: nothing new`).toEqual([]);
           expect(d.cells.length + d.gone.length, `${s.name}: exactly one change ${JSON.stringify(d)}`).toBe(1);
-          expect(d.cells.filter((c) => c.endsWith('->wall')), `${s.name}: no wall made`).toEqual([]);
+          expect(
+            d.cells.filter((c) => c.endsWith('->wall')),
+            `${s.name}: no wall made`,
+          ).toEqual([]);
           await shot(`${mode}-${how}${away ? '-away' : ''}-${s.name.replace(/ /g, '-')}`);
           // Hover the same pixel again: whatever is there now is real and deletable (no stuck "wall").
           await page.mouse.move(p.x + 2, p.y);
@@ -373,3 +385,61 @@ for (const where of ['bar', 'properties'] as const)
     await expect.poll(async () => (await hover(page)).cell).not.toBe('0:11,9');
     expect(errors).toEqual([]);
   });
+
+test('3D, Select: quick clicks between objects end on the last one; turned with the compass and deleted with Backspace; Delete again does nothing; the last object goes too', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await buildIn2D(page, 'Quick clicks');
+  await page.getByTestId('view-mode-3d').click();
+  await expect.poll(() => page.evaluate(() => window.sfm.view.sample()?.builds ?? 0)).toBeGreaterThan(0);
+  await standIn(page, '3d', 10, 10);
+  await face(page, 218, -10);
+  await tool(page, 'select');
+  const all = () =>
+    page.evaluate(() =>
+      window.sfm
+        .getLevel()!
+        .floors[0].things.filter((t) => t.type !== 'player_start')
+        .map((t) => ({ id: t.id, type: t.type, x: t.x, y: t.y, angle: t.angle })),
+    );
+  const start = await all();
+  const zombie = start.find((t) => t.type === 'enemy_zombie')!;
+  const medkit = start.find((t) => t.type === 'pickup_medkit')!;
+  const pz = await screenOf(page, zombie.x, zombie.y, 3);
+  const pm = await screenOf(page, medkit.x, medkit.y, 0.6);
+  // Quick clicks, back and forth: the zombie is selected at the end (Properties shows it), nothing moved.
+  for (const q of [pz, pm, pz, pm, pz]) await page.mouse.click(q.x, q.y);
+  await expect(page.getByTestId('compass')).toBeVisible();
+  expect(await all(), 'quick clicks moved nothing').toEqual(start);
+  // Turned to face north in Properties, then Backspace with the pointer over the view: the zombie goes, one step.
+  await page.getByTestId('compass-N').click();
+  await expect.poll(async () => (await all()).find((t) => t.id === zombie.id)?.angle).toBe(270);
+  await page.mouse.move(pz.x, pz.y);
+  await page.keyboard.press('Backspace');
+  await expect.poll(async () => (await all()).map((t) => t.id)).not.toContain(zombie.id);
+  // Delete again: nothing is selected, nothing else goes.
+  const left = await all();
+  await page.keyboard.press('Delete');
+  await expect(page.getByText(/Nothing is selected/).first()).toBeVisible();
+  expect(await all()).toEqual(left);
+  // Each object left, one by one, to the last.
+  for (const t of left) {
+    const p = await page.evaluate(([x, y]) => window.sfm.view.screenPoint(x, y, 0.6), [t.x, t.y] as const);
+    if (!p) {
+      // Out of sight from here: stand by it.
+      await standIn(page, '3d', Math.floor(t.x) - 2 < 5 ? Math.floor(t.x) + 2 : Math.floor(t.x) - 2, Math.floor(t.y));
+      await face(page, Math.floor(t.x) - 2 < 5 ? 180 : 0, -30);
+      await tool(page, 'select');
+    }
+    const q = await screenOf(page, t.x, t.y, 0.6);
+    await expect.poll(async () => (await hover(page)).aim).toBe('object');
+    await page.mouse.click(q.x, q.y);
+    await page.keyboard.press('Delete');
+    await expect.poll(async () => (await all()).map((u) => u.id)).not.toContain(t.id);
+  }
+  expect(await all()).toEqual([]);
+  expect(await page.evaluate(() => window.sfm.getLevel()!.floors[0].things.some((t) => t.type === 'player_start'))).toBe(true);
+  expect(errors).toEqual([]);
+});

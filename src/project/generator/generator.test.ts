@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { generateMap, normalizeOptions, codeFrom, nextCode, cleanCode, GEN_MODES, resolve } from './index';
+import { buildOnce, generateMap, normalizeOptions, codeFrom, nextCode, cleanCode, DEFAULT_CONTEXT, GEN_MODES, resolve } from './index';
+import { RULES } from './rules';
 import { allThemes, themeKit, unknownIds } from './catalog';
 import { THEMES } from './themes';
 import { scoreLevel } from './score';
@@ -103,5 +104,75 @@ describe('map generator', () => {
     for (const s of scores) expect(s).toBeGreaterThan(3);
     const generated = generateMap({ theme: 'horror', code: 'SCOR-0001', complexity: 3 });
     expect(generated.score.total).toBeGreaterThanOrEqual(6);
+  });
+
+  // The tells a reviewer used to pick generated maps from hand-made ones (blind comparison, round 1).
+  it('does not look machine-made: no repeated layouts, no even grid, no wall of one feature, height, varied ceilings', () => {
+    const themes = allThemes().map((t) => t.id);
+    const layouts = new Map<string, string>();
+    let flat = 0;
+    let ratio = 0;
+    let n = 0;
+    for (let k = 0; k < 52; k++) {
+      // The same code in every theme (the round-1 case), and new codes.
+      const code = k < 26 ? 'BLND-0001' : nextCode('LOOK-0001', k);
+      const o = { theme: themes[k % themes.length], size: k % 2 ? ('small' as const) : ('medium' as const), complexity: 1 + (k % 5), code, music: false };
+      const b = buildOnce(normalizeOptions(o), DEFAULT_CONTEXT, 0);
+      // 1. A layout never repeats, across themes or codes.
+      const key = JSON.stringify(b.plan.areas.map((a) => [a.rect.x, a.rect.y, a.rect.w, a.rect.h]));
+      expect(layouts.get(key), `${o.theme} ${code} has the layout of ${layouts.get(key)}`).toBeUndefined();
+      layouts.set(key, `${o.theme} ${code}`);
+      // 2. One anchor room well over the others.
+      const rooms = b.plan.areas.filter((a) => a.kind === 'room').map((a) => (a.rect.w - 2) * (a.rect.h - 2));
+      if (rooms.length >= 3) {
+        rooms.sort((p, q) => p - q);
+        ratio += rooms[rooms.length - 1] / rooms[Math.floor(rooms.length / 2)];
+        n++;
+      }
+      const f = b.level.floors[0];
+      const W = f.width;
+      // 3. A feature wall (a chalkboard, shelves, a window) never more than twice in a row.
+      for (const horiz of [true, false])
+        for (let a = 0; a < (horiz ? f.height : W); a++) {
+          let run = 0;
+          let tex = '';
+          for (let c = 0; c < (horiz ? W : f.height); c++) {
+            const cell = f.cells[horiz ? a * W + c : c * W + a];
+            const t = cell.kind === 'wall' && RULES.features.test(cell.wall) ? cell.wall : '';
+            run = t && t === tex ? run + 1 : t ? 1 : 0;
+            tex = t;
+            expect(run, `${t} ${o.theme} ${code}`).toBeLessThanOrEqual(RULES.featureRun);
+          }
+        }
+      // 4. More than one floor height; rooms of more than one ceiling height; corridors lower than rooms.
+      if (b.score.parts.height === 0) flat++;
+      const heads = new Set(
+        b.plan.areas
+          .filter((a) => a.kind === 'room')
+          .map((a) => {
+            const c = f.cells[(a.rect.y + 1) * W + a.rect.x + 1];
+            return c.ceilingHeight - c.floorHeight;
+          }),
+      );
+      if (b.plan.areas.filter((a) => a.kind === 'room').length >= 4) expect(heads.size, `${o.theme} ${code}`).toBeGreaterThan(1);
+      // 5. The exit is not in plain sight from the start.
+      const s = f.things.find((t) => t.type === 'player_start')!;
+      const e = f.things.find((t) => t.type === 'exit');
+      if (e) {
+        const m = Math.max(Math.abs(Math.floor(e.x) - Math.floor(s.x)), Math.abs(Math.floor(e.y) - Math.floor(s.y)));
+        let clear = true;
+        for (let j = 1; j < m && clear; j++) {
+          const c =
+            f.cells[
+              Math.round(Math.floor(s.y) + ((Math.floor(e.y) - Math.floor(s.y)) * j) / m) * W +
+                Math.round(Math.floor(s.x) + ((Math.floor(e.x) - Math.floor(s.x)) * j) / m)
+            ];
+          if (!c || c.kind !== 'floor' || c.door) clear = false;
+        }
+        expect(clear, `${o.theme} ${code}: the exit is in sight of the start`).toBe(false);
+      }
+    }
+    expect(flat).toBeLessThanOrEqual(2);
+    expect(ratio / n).toBeGreaterThanOrEqual(2);
   });
 });

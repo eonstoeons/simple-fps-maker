@@ -17,7 +17,7 @@ import type { GameEvent } from '../story';
 import type { AmmoType, Cell, CellPos, Difficulty, Floor, Thing, ThingType, WeaponId } from '../types';
 import type { Arm, Foe, ThemeKit } from './catalog';
 import { ENCOUNTERS, ROOM_ARCHETYPES, type EncounterId, type Personality, type Placement } from './archetypes';
-import type { Built } from './geometry';
+import { plainWall, type Built } from './geometry';
 import type { Plan } from './plan';
 import { RULES, type GenMode } from './rules';
 
@@ -298,22 +298,24 @@ export function populate(i: PopulateInput): Placed {
       options.map((id) => Math.max(0.1, ENCOUNTERS[id].weight) * (i.personality.encounters[id] ?? 1)),
     );
   };
-  /** Up to n spots from cands, each as far as it can be from those already taken (a spread-out squad). */
+  /**
+   * Up to n spots from cands, in loose groups as people would stand (not an even spread): most join someone already
+   * there, a cell or three away; now and then one starts a new group elsewhere. Never two on top of each other.
+   */
   const sample = (cands: CellPos[], n: number, taken: CellPos[] = []): CellPos[] => {
     const left = [...cands];
     const out: CellPos[] = [];
+    const gap = (q: CellPos) => {
+      const all = [...taken, ...out];
+      return all.length ? Math.min(...all.map((r) => Math.hypot(r.x - q.x, r.y - q.y))) : Infinity;
+    };
     while (out.length < n && left.length) {
-      let bi = 0;
-      let bd = -1;
-      left.forEach((q, j) => {
-        const all = [...taken, ...out];
-        const d = all.length ? Math.min(...all.map((r) => Math.hypot(r.x - q.x, r.y - q.y))) : rng.range(0, 1);
-        if (d > bd) {
-          bd = d;
-          bi = j;
-        }
-      });
-      out.push(left.splice(bi, 1)[0]);
+      const d = left.map(gap);
+      const near = d.map((v, j) => (v >= 1.4 && v <= 3.6 ? j : -1)).filter((j) => j >= 0);
+      const apart = d.map((v, j) => (v >= 2.5 ? j : -1)).filter((j) => j >= 0);
+      const roomy = d.map((v, j) => (v >= 1.4 ? j : -1)).filter((j) => j >= 0);
+      const from = out.length && near.length && rng.chance(0.65) ? near : apart.length ? apart : roomy.length ? roomy : d.map((_, j) => j);
+      out.push(left.splice(from[rng.int(0, from.length - 1)], 1)[0]);
     }
     return out;
   };
@@ -401,10 +403,19 @@ export function populate(i: PopulateInput): Placed {
   const areaHealth = new Map<number, number>();
   const areaCount = new Map<number, number>();
   const ambushes: { area: number; ids: string[] }[] = [];
+  // Quiet rooms: some of the rooms on the way hold nobody (a breath between fights, a place that is just a place). Side
+  // rooms keep their guards: what they hold is a reward.
+  const quietPool = areas.filter((a) => a.id !== startArea && a.role === 'path' && !plan.keys.some((k) => k.area === a.id));
+  const quiet = new Set(
+    [...quietPool]
+      .sort((p, q) => (hash(`${p.id}q${rngTag}`) % 997) - (hash(`${q.id}q${rngTag}`) % 997))
+      .slice(0, quietPool.length >= 2 ? Math.max(1, Math.round(quietPool.length * 0.25)) : 0)
+      .map((a) => a.id),
+  );
   if (enemiesWanted) {
     const density = RULES.density[i.difficulty] * (coop ? RULES.coop.enemies : 1) * (versus ? 0.4 : 1) * i.personality.enemies;
     for (const a of [...areas].sort((p, q) => p.depth - q.depth || p.id - q.id)) {
-      if (a.id === startArea || stats.enemies >= enemyCap) continue;
+      if (a.id === startArea || stats.enemies >= enemyCap || (!versus && quiet.has(a.id))) continue;
       if (plan.mirrored && a.rect.x >= half) continue;
       const t = a.depth / maxDepth;
       const intensity = versus ? 0.5 : (a.main ? pacingAt(t) : 0.45) + (a.role === 'exit' ? 0.3 : 0);
@@ -457,14 +468,16 @@ export function populate(i: PopulateInput): Placed {
     const bossArea = plan.boss ?? plan.exit;
     if (!versus && bossArea !== null && (i.boss || i.size === 'large' || i.size === 'huge')) {
       const kit = kitOf(bossArea);
-      const room = areas[bossArea].kind === 'room' ? built.looks[bossArea].ceilingHeight : 40;
-      const fits = kit.bosses.filter((b) => b.height + 1 <= room);
-      const foe = fits.length ? rng.pick(fits) : kit.foes.filter((x) => x.tier === 'heavy' || x.tier === 'tough').sort((p, q) => q.health - p.health)[0];
       const spot = byDist(spots(bossArea, { lane: true }), centreOf(bossArea))[0];
-      if (foe && spot) {
-        placeFoe(foe, spot, bossArea, { boss: true });
-        areaHealth.set(bossArea, (areaHealth.get(bossArea) ?? 0) + foe.health);
-      }
+      // The headroom where it stands (a cavern's ceiling rises and falls), not just the room's.
+      const sc = spot ? cell(spot.x, spot.y) : null;
+      const head = sc && sc.ceiling !== 'sky' ? sc.ceilingHeight - sc.floorHeight : 40;
+      const room = Math.min(head, areas[bossArea].kind === 'room' ? built.looks[bossArea].ceilingHeight : 40);
+      const fits = kit.bosses.filter((b) => b.height + 1 <= room);
+      const tough = kit.foes.filter((x) => (x.tier === 'heavy' || x.tier === 'tough') && x.height + 1 <= room).sort((p, q) => q.health - p.health);
+      const foe = fits.length ? rng.pick(fits) : tough[0];
+      // Its health counts (for the supplies) only if it is really there.
+      if (foe && spot && placeFoe(foe, spot, bossArea, { boss: true })) areaHealth.set(bossArea, (areaHealth.get(bossArea) ?? 0) + foe.health);
     }
   }
 
@@ -516,7 +529,9 @@ export function populate(i: PopulateInput): Placed {
 
   // ---------------------------------------------------------------- the exit
   if (plan.exit !== null) {
-    const ex = byDist(spots(plan.exit), entryOf(plan.exit), true)[0] ?? byDist(spots(plan.exit, { lane: true }), entryOf(plan.exit), true)[0];
+    // Far from the way in, and never in plain sight of the start.
+    const hidden = (ps: CellPos[]) => [...ps.filter((p) => !sees(start, p)), ...ps.filter((p) => sees(start, p))];
+    const ex = hidden(byDist(spots(plan.exit), entryOf(plan.exit), true))[0] ?? hidden(byDist(spots(plan.exit, { lane: true }), entryOf(plan.exit), true))[0];
     if (ex) {
       put('exit', ex);
       pool(ex, 3);
@@ -603,7 +618,9 @@ export function populate(i: PopulateInput): Placed {
     // One budget for the whole map: what one area got too much of, the next gets less of.
     let need = (versus ? 60 : hp * supplies) + carry;
     let guard = 0;
-    while (need > 0 && here.length && ammoKinds.length && guard++ < 8) {
+    // Small needs wait for the next fight (a pickup is not split): so many small fights do not add up to a flood.
+    const least = versus || !ammoKinds.length ? 0 : ammoKinds[0].d * 0.5;
+    while (need > least && here.length && ammoKinds.length && guard++ < 8) {
       const fit = ammoKinds.filter((k) => k.d <= Math.max(need * 1.3, ammoKinds[0].d));
       const k = fit[guard % fit.length];
       const p = here.shift()!;
@@ -735,7 +752,7 @@ export function populate(i: PopulateInput): Placed {
             edits.set(
               k,
               ring
-                ? { ...EMPTY_CELL, kind: 'wall', wall: look.wall }
+                ? { ...EMPTY_CELL, kind: 'wall', wall: plainWall(z, look.wall) }
                 : {
                     ...EMPTY_CELL,
                     kind: 'floor',
@@ -783,10 +800,19 @@ export function populate(i: PopulateInput): Placed {
     if (!hub) continue;
     const kit = built.zoneLooks[z].kit;
     const big = kit.landmarks.filter((x) => !getProp(x) || getProp(x)!.mount === 'stand');
-    const p = byDist(spots(hub.id), centreOf(hub.id))[0];
-    if (p && big.length && deco(rng.pick(big), p)) {
-      stats.landmarks++;
-      pool(p, 2, 10);
+    // In the hub and every other big room: off the middle (a third of the way to a corner), never dead centre.
+    const roomy = inZone.filter((a) => a === hub || a.big || (a.kind === 'room' && a.rect.w >= 10 && a.rect.h >= 10));
+    for (const a of roomy) {
+      const c = centreOf(a.id);
+      const toward = {
+        x: c.x + (rng.chance(0.5) ? -1 : 1) * a.rect.w * rng.range(0.15, 0.3),
+        y: c.y + (rng.chance(0.5) ? -1 : 1) * a.rect.h * rng.range(0.15, 0.3),
+      };
+      const p = byDist(spots(a.id), toward)[0];
+      if (p && big.length && deco(rng.pick(big), p)) {
+        stats.landmarks++;
+        pool(p, 2, 10);
+      }
     }
   }
   // Lamps: one or two per room against a wall, in pools of light.
@@ -803,7 +829,29 @@ export function populate(i: PopulateInput): Placed {
         if (!deco(lamp, p)) continue;
       } else if (!deco(lamp, p)) continue;
       stats.lamps++;
+      pool(p, 2, 14);
     }
+  }
+  // Dark corners: rooms are dimmer where two walls meet, away from their lamps (light and dark taking turns).
+  {
+    const idx: number[] = [];
+    for (const a of areas) {
+      if (a.kind !== 'room') continue;
+      const r = a.rect;
+      for (const [cx2, cy2, sx, sy] of [
+        [r.x + 1, r.y + 1, 1, 1],
+        [r.x + r.w - 2, r.y + 1, -1, 1],
+        [r.x + 1, r.y + r.h - 2, 1, -1],
+        [r.x + r.w - 2, r.y + r.h - 2, -1, -1],
+      ])
+        for (let dy = 0; dy < 2; dy++)
+          for (let dx = 0; dx < 2 - dy; dx++) {
+            const x = cx2 + dx * sx;
+            const y = cy2 + dy * sy;
+            if (built.owner[y * W + x] === a.id) idx.push(y * W + x);
+          }
+    }
+    f = updateCells(f, idx, (c) => (c.kind === 'floor' && !c.door ? { ...c, light: Math.max(6, c.light - 14) } : c));
   }
   // Staged scenes: a cluster of the theme's scene pieces, with a note to read (campaign and co-op).
   if (!versus) {

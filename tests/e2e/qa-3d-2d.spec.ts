@@ -95,7 +95,7 @@ test('§B: zoom under the pointer, pan, arrows (map vs 3D), box select, copy and
   const t = await cellPoint(page, 9, 7);
   await page.mouse.move(t.x, t.y, { steps: 4 });
   await page.mouse.click(t.x, t.y);
-  await expect.poll(async () => (await page.evaluate(() => window.sfm.getLevel()!.floors[0].things.filter((x) => x.type === 'enemy_zombie').length))).toBe(2);
+  await expect.poll(async () => await page.evaluate(() => window.sfm.getLevel()!.floors[0].things.filter((x) => x.type === 'enemy_zombie').length)).toBe(2);
   const pasted = await levelJson(page);
   await page.keyboard.press('Control+z');
   await expect.poll(() => levelJson(page)).toBe(before);
@@ -107,7 +107,12 @@ test('§B: zoom under the pointer, pan, arrows (map vs 3D), box select, copy and
   const zId = await page.evaluate(() => window.sfm.getLevel()!.floors[0].things.find((x) => x.type === 'enemy_zombie' && Math.floor(x.x) === 4)!.id);
   await dragCells(page, [4, 4], [6, 8]);
   await expect
-    .poll(async () => page.evaluate((id) => { const z = window.sfm.getLevel()!.floors[0].things.find((x) => x.id === id)!; return [Math.floor(z.x), Math.floor(z.y)]; }, zId))
+    .poll(async () =>
+      page.evaluate((id) => {
+        const z = window.sfm.getLevel()!.floors[0].things.find((x) => x.id === id)!;
+        return [Math.floor(z.x), Math.floor(z.y)];
+      }, zId),
+    )
     .toEqual([6, 8]);
   await page.getByTestId('compass-N').click();
   expect(await page.evaluate((id) => window.sfm.getLevel()!.floors[0].things.find((x) => x.id === id)!.angle, zId)).toBe(270);

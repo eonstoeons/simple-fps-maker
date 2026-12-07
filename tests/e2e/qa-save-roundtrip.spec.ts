@@ -117,8 +117,8 @@ test('a project with every recent feature: Save, close, reopen, and a backup fil
   for (const [k, v] of file1.files) expect(Buffer.compare(Buffer.from(file3.files.get(k)!), Buffer.from(v)), k).toBe(0);
   expect(await page.evaluate(() => window.sfm.save())).toBe(true);
   await page.reload();
-  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
-  if (await page.getByTestId('home').isVisible()) await page.getByRole('button', { name: 'Open QSV Rich (imported)' }).click();
+  // The app opens the last project by itself.
+  await expect.poll(() => page.evaluate(() => window.sfm.getProject()?.id ?? null), { timeout: 30_000 }).toBe(copy.id);
   await expect(page.getByTestId('editor')).toBeVisible();
   const copy2 = await page.evaluate(() => window.sfm.getProject()!);
   expect(copy2.id).toBe(copy.id);

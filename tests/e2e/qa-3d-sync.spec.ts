@@ -17,7 +17,12 @@ const hover = (page: Page) =>
 const cellOn = (page: Page, f: number, x: number, y: number) =>
   page.evaluate(([f, x, y]) => window.sfm.getLevel()!.floors[f].cells[y * window.sfm.getLevel()!.floors[f].width + x], [f, x, y] as const);
 const things = (page: Page) =>
-  page.evaluate(() => window.sfm.getLevel()!.floors.map((f, i) => f.things.map((t) => ({ f: i, id: t.id, type: t.type, x: t.x, y: t.y, angle: t.angle }))).flat());
+  page.evaluate(() =>
+    window.sfm
+      .getLevel()!
+      .floors.map((f, i) => f.things.map((t) => ({ f: i, id: t.id, type: t.type, x: t.x, y: t.y, angle: t.angle })))
+      .flat(),
+  );
 const levelJson = (page: Page) => page.evaluate(() => JSON.stringify(window.sfm.getLevel()!.floors.map((f) => ({ cells: f.cells, things: f.things }))));
 
 const cyan = (page: Page) =>
@@ -199,7 +204,10 @@ test('§D: made on the map is in 3D, made in 3D is on the map; moved both ways; 
   await page.mouse.click(p.x, p.y);
   await page.keyboard.press('Delete');
   await expect.poll(async () => (await things(page)).some((t) => t.id === up.id), { message: 'the zombie on Floor 2 went' }).toBe(false);
-  expect((await things(page)).filter((t) => t.f === 0), 'nothing on the ground floor went').toEqual(ground);
+  expect(
+    (await things(page)).filter((t) => t.f === 0),
+    'nothing on the ground floor went',
+  ).toEqual(ground);
 
   // 8. Views switched over and over (buttons and the 3 key): the map is the same, nothing doubled or lost.
   const settled = await levelJson(page);

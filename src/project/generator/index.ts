@@ -12,7 +12,7 @@ import { SKY, type Difficulty, type Environment, type Level, type WeatherKind } 
 import type { StoryDocument } from '../story';
 import type { MoodId } from '../../music/types';
 import { allThemes, themeById, themeKit, type ThemeKit } from './catalog';
-import { assignHeights, buildGeometry, mirrorFloor, placeRects, type AreaLook, type Built, type ZoneLook } from './geometry';
+import { assignHeights, buildGeometry, capFeatures, mirrorFloor, placeRects, type AreaLook, type Built, type ZoneLook } from './geometry';
 import { planMap, type Plan } from './plan';
 import { populate, type Placed } from './populate';
 import { RULES, type GenMode, type SizeId } from './rules';
@@ -315,13 +315,15 @@ function areaLooks(plan: Plan, zl: ZoneLook[], lookOf: number[], rng: Rng, dark:
           : role === 'side'
             ? Math.min(byJob, RULES.ceilings.room)
             : byJob;
+    // Each room its own ceiling height round its kind's (never under a wall's height).
+    const vary = role === 'boss' ? 0 : rng.pick(RULES.roomVary);
     out.push({
       preset: preset.id,
       wall: special ? z.accent : z.wall,
       floor: special ? z.alt : z.floor,
       ceiling: (role === 'hub' || role === 'mid') && preset.ceiling === SKY ? SKY : z.ceiling,
       light,
-      ceilingHeight: tall,
+      ceilingHeight: Math.max(RULES.ceilings.small, tall + vary),
     });
   }
   return out;
@@ -439,7 +441,7 @@ export function buildOnce(
     personality,
   });
   let floor = placed.floor;
-  if (plan.mirrored) floor = mirrorTeam(floor);
+  if (plan.mirrored) floor = capFeatures(mirrorTeam(floor), built.zoneLooks, rng.fork('features-mirrored'));
 
   const env = environmentFor(theme, o, rng.fork('environment'));
   level = { ...level, floors: [floor], environment: env, story: { ...level.story, events: placed.events } };

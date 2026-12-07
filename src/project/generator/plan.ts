@@ -264,8 +264,19 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
   // The plot grid: square, or a plot wider one way and narrower the other (about as many plots), so maps of one size
   // do not all have the same outline.
   const n0 = Math.max(2, Math.floor((side - margin * 2) / P));
-  const shapes: [number, number][] = [[n0, n0], ...(n0 >= 3 ? ([[n0 + 1, n0 - 1], [n0 - 1, n0 + 1]] as [number, number][]) : [])];
-  const [gc, gr] = rng.weighted(shapes, shapes.map((_, k) => (k === 0 ? 2 : 1)));
+  const shapes: [number, number][] = [
+    [n0, n0],
+    ...(n0 >= 3
+      ? ([
+          [n0 + 1, n0 - 1],
+          [n0 - 1, n0 + 1],
+        ] as [number, number][])
+      : []),
+  ];
+  const [gc, gr] = rng.weighted(
+    shapes,
+    shapes.map((_, k) => (k === 0 ? 2 : 1)),
+  );
   const cols = sketched ? Math.max(...sketch.map((row) => row.length)) : gc;
   const rows = sketched ? sketch.length : gr;
   // Each column and row its own size (12 at least: a room round its corridor band needs it); team maps mirror theirs.
@@ -306,7 +317,8 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
   const fill = versus ? Math.max(0.75, s.fill[o.complexity - 1]) : s.fill[o.complexity - 1];
   const want = Math.max(versus ? 4 : 3, Math.round(cols * rows * fill));
   // The middle a layout grows from: not always the exact middle (a hub off to one side, a T instead of a cross).
-  const jitter = (n: number) => (n >= 3 && !mirrored && !sketched && (o.layout === 'hub' || o.layout === 'branching' || o.layout === 'grid') ? rng.int(-1, 1) : 0);
+  const jitter = (n: number) =>
+    n >= 3 && !mirrored && !sketched && (o.layout === 'hub' || o.layout === 'branching' || o.layout === 'grid') ? rng.int(-1, 1) : 0;
   const centre = {
     c: Math.max(0, Math.min(cols - 1, Math.floor((cols - 1) / 2) + jitter(cols))),
     r: Math.max(0, Math.min(rows - 1, Math.floor((rows - 1) / 2) + jitter(rows))),

@@ -42,7 +42,11 @@ const stairs = (page: Page) =>
     const key = (i: number) => `${i % g.width},${Math.floor(i / g.width)}`;
     const raised = g.cells.flatMap((c, i) => (c.kind === 'floor' && c.floorHeight > 0 ? [key(i)] : []));
     const open = up.cells.flatMap((c, i) => (c.kind === 'floor' && c.floor === 'open' ? [key(i)] : []));
-    const emptyUp = up.cells.flatMap((c, i) => (c.kind === 'empty' && g.cells[i].kind === 'floor' && i % g.width > 4 && i % g.width < 13 && Math.floor(i / g.width) > 4 && Math.floor(i / g.width) < 13 ? [key(i)] : []));
+    const emptyUp = up.cells.flatMap((c, i) =>
+      c.kind === 'empty' && g.cells[i].kind === 'floor' && i % g.width > 4 && i % g.width < 13 && Math.floor(i / g.width) > 4 && Math.floor(i / g.width) < 13
+        ? [key(i)]
+        : [],
+    );
     const top = Math.max(0, ...g.cells.map((c) => (c.kind === 'floor' ? c.floorHeight : 0)));
     return { raised, open, emptyUp, top, rise: up.elevation - g.elevation, holesOverNothing: open.filter((k) => !raised.includes(k)) };
   });

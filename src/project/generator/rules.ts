@@ -29,10 +29,10 @@ export const RULES = {
   complexity: [
     {
       name: 'Simple',
-      hint: 'One floor level, few rooms, very clear paths.',
+      hint: 'One floor level with a few steps, few rooms, very clear paths.',
       keys: 0,
       loops: 0.15,
-      heights: [0],
+      heights: [0, 2],
       shapes: 0.1,
       secrets: 0,
       balconies: 0,
@@ -121,7 +121,16 @@ export const RULES = {
   /** Light levels (0–100) by the job of an area, before the theme's base. Contrast: bright and dark take turns. */
   light: { start: 12, hub: 15, exit: 18, boss: 5, key: 8, side: -12, path: 0, base: 10, mid: 15, corridor: -14, pool: 22, mainBoost: 6, secret: -18 },
   /** Ceiling heights (height steps) by kind of space. */
-  ceilings: { small: 8, room: 10, big: 16, hall: 20, corridor: 9, yard: 40, cave: [10, 18] as [number, number] },
+  /** Corridors lower than the rooms they join; rooms vary round their kind's height by one of `roomVary`. */
+  ceilings: { small: 8, room: 10, big: 16, hall: 20, corridor: 8, yard: 40, cave: [10, 18] as [number, number] },
+  roomVary: [-1, 0, 1, 2, 4],
+  /**
+   * Wall textures that show a thing (a chalkboard, shelves, a window, a console) rather than a material: never more
+   * than `featureRun` of them side by side along a wall, then the plain wall.
+   */
+  features:
+    /^wall_(chalkboard|bookshelf|command|computer|control|cryo|fusebox|holo|lockers|machinery|morgue|racking|reactor|shop_shelves|tapestry|win_|egypt_paint|fresco)/,
+  featureRun: 2,
   /** Detail: how many props of a staged scene, how many big pieces per zone. */
   detail: { scene: 4, landmarksPerZone: 1, lampsPerRoom: 2 },
   /** The quality scorer: what each part counts. */

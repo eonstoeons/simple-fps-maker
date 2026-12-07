@@ -137,7 +137,8 @@ export function placeRects(plan: Plan, rng: Rng, roomShare = 0): void {
     // least; the main path alternates roomier and tighter.
     const open = a.big || a.role === 'hub' || a.role === 'boss' || a.role === 'mid';
     const tight = a.role === 'side' || a.role === 'key';
-    const base = a === anchor ? 1 : open ? rng.range(0.6, 0.9) : tight ? rng.range(0.15, 0.55) : a.depth % 2 === 0 ? rng.range(0.45, 0.85) : rng.range(0.2, 0.6);
+    const base =
+      a === anchor ? 1 : open ? rng.range(0.6, 0.9) : tight ? rng.range(0.15, 0.55) : a.depth % 2 === 0 ? rng.range(0.45, 0.85) : rng.range(0.2, 0.6);
     const share = () => (a === anchor ? 1 : Math.max(0.05, Math.min(1, base + rng.range(-0.3, 0.3) + (open ? 0 : roomShare))));
     const span = (lo: number, hi: number, bandLo: number, bandHi: number) => {
       // The room's walls: from lo…bandLo-2 on one side to bandHi+2…hi on the other.
@@ -151,6 +152,74 @@ export function placeRects(plan: Plan, rng: Rng, roomShare = 0): void {
     const sy = span(pr.y + 2, pr.y + pr.h - 3, ayMin, ayMax);
     a.rect = { x: sx.a, y: sy.a, w: sx.b - sx.a + 1, h: sy.b - sy.a + 1 };
   }
+}
+
+/**
+ * Walls that show a thing (a chalkboard, shelves, a window, a console): at most RULES.featureRun side by side along a
+ * wall, then the zone's plain wall for a stretch; never on a pillar. Also run again on team maps once mirrored.
+ */
+export function capFeatures(f: Floor, zoneLooks: ZoneLook[], rng: Rng): Floor {
+  const W = f.width;
+  const plainFor = new Map<string, string>();
+  for (const z of zoneLooks) for (const t of zoneWalls(z)) if (RULES.features.test(t) && !plainFor.has(t)) plainFor.set(t, plainWall(z, t));
+  if (plainFor.size) {
+    const H = f.height;
+    const cells = f.cells.slice();
+    const feat = (x: number, y: number) => {
+      const c = x >= 0 && y >= 0 && x < W && y < H ? cells[y * W + x] : null;
+      return c && c.kind === 'wall' && plainFor.has(c.wall) ? c.wall : '';
+    };
+    const open = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && cells[y * W + x].kind === 'floor';
+    const plainAt = (x: number, y: number) => {
+      const c = cells[y * W + x];
+      cells[y * W + x] = { ...c, wall: plainFor.get(c.wall)! };
+    };
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) if (feat(x, y) && ((open(x - 1, y) && open(x + 1, y)) || (open(x, y - 1) && open(x, y + 1)))) plainAt(x, y);
+    const thin = (run: CellPos[]) => {
+      if (run.length <= RULES.featureRun) return;
+      let k = rng.int(0, 2);
+      const keep = new Set<number>();
+      while (k < run.length) {
+        const g = rng.int(1, RULES.featureRun);
+        for (let j = 0; j < g && k + j < run.length; j++) keep.add(k + j);
+        k += g + rng.int(2, 4);
+      }
+      run.forEach((p, j) => keep.has(j) || plainAt(p.x, p.y));
+    };
+    for (const horiz of [true, false]) {
+      const outer = horiz ? H : W;
+      const inner = horiz ? W : H;
+      for (let a = 0; a < outer; a++) {
+        let run: CellPos[] = [];
+        let tex = '';
+        for (let b = 0; b <= inner; b++) {
+          const x = horiz ? b : a;
+          const y = horiz ? a : b;
+          const t = b < inner ? feat(x, y) : '';
+          if (t && t === tex) run.push({ x, y });
+          else {
+            thin(run);
+            run = t ? [{ x, y }] : [];
+            tex = t;
+          }
+        }
+      }
+    }
+    f = { ...f, cells };
+  }
+  return f;
+}
+
+/** Every wall texture a zone's look can use. */
+function zoneWalls(z: ZoneLook): string[] {
+  const p = z.kit.presets;
+  return [z.wall, z.accent, ...[...p.halls, ...p.rooms, ...p.small, ...p.boss].map((x) => x.wall)];
+}
+
+/** A wall texture, or the zone's plain wall in place of one that shows a thing (a chalkboard, shelves, a window…). */
+export function plainWall(z: ZoneLook, tex: string): string {
+  return RULES.features.test(tex) ? (zoneWalls(z).find((t) => !RULES.features.test(t)) ?? z.cave.wall) : tex;
 }
 
 /** Two areas' plots that touch: which pair, and whether side by side (horizontal) or one above the other. */
@@ -459,7 +528,6 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
     const pLo = lo === a ? t.pa : t.pb;
     const band0 = t.horizontal ? pl.ay[pLo.r] : pl.ax[pLo.c];
     const w = l.width;
-    const off = Math.floor((BAND - w) / 2);
     const start = (x: Area) => {
       const pr = plotsRect(pl, x);
       return x.kind === 'yard' ? (t.horizontal ? pr.x + pr.w - 1 : pr.y + pr.h - 1) : t.horizontal ? x.rect.x + x.rect.w - 1 : x.rect.y + x.rect.h - 1;
@@ -475,8 +543,13 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
     const at = (k: number, q: number): CellPos => (t.horizontal ? { x: s0 + k, y: band0 + q } : { x: band0 + q, y: s0 + k });
     // Where the way runs across the band: straight, or with a dogleg or two (out of the band and back) on long flat
     // stretches. Its ends stay in the band, where the rooms' walls are opened for it.
-    let lat: (k: number) => number = () => off;
+    const room = BAND - w;
+    const e0 = rng.int(0, room);
+    // Between two rooms the far end may sit elsewhere in the band (a jog); at outdoor ground it stays put.
+    const e1 = lo.kind === 'room' && hi.kind === 'room' ? rng.int(0, room) : e0;
+    let lat: (k: number) => number = () => e0;
     let bridge: (k: number) => [number, number] | null = () => null;
+    const pos = (k: number, j: number): CellPos => at(k, lat(k) + j);
     const heightAt = (x: Area, p: CellPos) => {
       const c = cg.at(p.x, p.y);
       return x.kind === 'yard' && c && c.kind === 'floor' ? c.floorHeight : x.floorHeight;
@@ -488,13 +561,10 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
     const inner = n - 2;
     const rampAt = 1 + Math.max(0, Math.floor((inner - steps) / 2));
     {
-      const room = BAND - w;
-      const e0 = rng.int(0, room);
-      const e1 = rng.int(0, room);
       // Bends only where the floor is flat (never on the stairs), never right at a room, and not on gated ways.
       const flat = (k: number) => k >= 2 && k <= n - 3 && (dh === 0 || k < rampAt - 1 || k > rampAt + steps);
       const ks = Array.from({ length: n }, (_, k) => k).filter(flat);
-      if (l.kind === 'open' && ks.length >= 2 && rng.chance(0.75)) {
+      if (l.kind === 'open' && ks.length >= 2 && rng.chance(0.9)) {
         const two = ks.length >= 4 && rng.chance(0.5);
         const k1 = ks[rng.int(0, ks.length - (two ? 3 : 1))];
         const later = ks.filter((k) => k > k1 + (two ? 1 : 0));
@@ -524,11 +594,8 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
           lat = latOf;
           bridge = bridgeOf;
         }
-      } else {
-        lat = () => e0;
       }
     }
-    const pos = (k: number, j: number): CellPos => at(k, lat(k) + j);
     const zl = zoneLooks[lookOf[(b.zone > a.zone ? b : a).id]];
     const sill = dh === 0 && n >= 4 ? 1 : 0;
     const light = Math.max(8, zl.light + RULES.light.corridor + (a.main && b.main ? RULES.light.mainBoost : 0));
@@ -1001,6 +1068,80 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
       }
     return fl;
   }
+
+  // 8. Never all on one level: a map whose floor is all at one height gets a dais or a pit in its biggest rooms.
+  {
+    const half = plan.mirrored ? Math.floor(W / 2) : W;
+    const held = () => {
+      const bands = new Map<number, number>();
+      let open = 0;
+      for (let k = 0; k < f.cells.length; k++) {
+        const c = f.cells[k];
+        if (k % W < half && c.kind === 'floor' && !c.window && c.floor !== 'open') {
+          open++;
+          const b = Math.round(c.floorHeight / 4) + 0;
+          bands.set(b, (bands.get(b) ?? 0) + 1);
+        }
+      }
+      return [...bands.values()].filter((n) => n >= open * 0.04).length;
+    };
+    if (held() < 2) {
+      // Team maps: on the half that is kept (the other is its mirror).
+      const kept = (a: Area) => !plan.mirrored || a.rect.x + a.rect.w <= Math.floor(W / 2) - 1;
+      const rooms = plan.areas
+        .filter((a) => a.kind === 'room' && a.rect.w >= 7 && a.rect.h >= 7 && kept(a))
+        .sort((p, q) => q.rect.w * q.rect.h - p.rect.w * p.rect.h || p.id - q.id);
+      for (const a of rooms) {
+        if (held() >= 2) break;
+        const base = a.floorHeight;
+        const d = [2, -2].find((v) => Math.round((base + v) / 4) !== Math.round(base / 4)) ?? 2;
+        const z = zoneLooks[lookOf[a.id]];
+        const edits = new Map<number, Cell>();
+        for (let y = a.rect.y + 2; y <= a.rect.y + a.rect.h - 3; y++)
+          for (let x = a.rect.x + 2; x <= a.rect.x + a.rect.w - 3; x++) {
+            const c = cellOf(f, x, y);
+            if (!c || c.kind !== 'floor' || c.door || c.window || c.water || c.stairs !== undefined || c.floorHeight !== base || owner[y * W + x] !== a.id)
+              continue;
+            edits.set(y * W + x, { ...c, floor: z.alt, floorHeight: base + d, wall: z.kit.trim, ceilingHeight: c.ceilingHeight + Math.max(0, d) });
+          }
+        f = writeCellsAt(f, edits);
+        shapes++;
+      }
+      // Outdoor ground: raised terraces (one step up), clear of the crossing ways, on level ground only.
+      const yards = plan.areas.filter((a) => a.kind === 'yard' && kept(a)).sort((p, q) => q.rect.w * q.rect.h - p.rect.w * p.rect.h || p.id - q.id);
+      const tr = rng.fork('terraces');
+      for (let k = 0; k < 150 && yards.length && held() < 2; k++) {
+        const a = yards[k % yards.length];
+        const base = a.floorHeight;
+        const tw = tr.int(3, 8);
+        const th = tr.int(3, 8);
+        const x0 = tr.int(a.rect.x + 2, Math.max(a.rect.x + 2, a.rect.x + a.rect.w - tw - 3));
+        const y0 = tr.int(a.rect.y + 2, Math.max(a.rect.y + 2, a.rect.y + a.rect.h - th - 3));
+        let ok = true;
+        for (let y = y0 - 1; y <= y0 + th && ok; y++)
+          for (let x = x0 - 1; x <= x0 + tw && ok; x++) {
+            const c = cellOf(f, x, y);
+            // Level yard ground all round, and nothing else beside it (a corridor's end, a doorway): one step up from
+            // every side, so the ways across stay walkable.
+            if (!c || c.kind !== 'floor' || c.door || c.water || c.stairs !== undefined || c.floorHeight !== base || owner[y * W + x] !== a.id) ok = false;
+            else if (N4.some(([dx, dy]) => cellOf(f, x + dx, y + dy)?.kind === 'floor' && owner[(y + dy) * W + x + dx] !== a.id)) ok = false;
+          }
+        if (!ok) continue;
+        const z = zoneLooks[lookOf[a.id]];
+        const edits = new Map<number, Cell>();
+        for (let y = y0; y < y0 + th; y++)
+          for (let x = x0; x < x0 + tw; x++) {
+            const c = cellOf(f, x, y)!;
+            edits.set(y * W + x, { ...c, floorHeight: base + 2, ceilingHeight: c.ceilingHeight + 2, wall: z.cave.wall });
+          }
+        f = writeCellsAt(f, edits);
+        shapes++;
+      }
+    }
+  }
+
+  // 9. Walls that show a thing (a chalkboard, shelves, a window, a console): at most two side by side.
+  f = capFeatures(f, zoneLooks, rng.fork('features'));
 
   return { floor: f, looks, zoneLooks, openings, owner, lane, balconies, windows, shapes, lookOf };
 }

@@ -241,7 +241,7 @@
   "tesla": 4.2,
   "freeze": -2.6,
   "sonic": -0.7,
-  "gravity": -3.5,
+  "implosion": -3.5,
   "particle": 7.3,
   "bio": 4.4,
   "flamethrower": -4.1,
@@ -427,7 +427,7 @@
    ],
    -14.5
   ],
-  "imp": [
+  "cinderling": [
    [
     -9.4,
     -8.9

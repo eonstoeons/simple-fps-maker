@@ -10,9 +10,10 @@
 import { useMusicUrl } from './musicUrl';
 import { ArrowRight, Flag, Gauge, Play, RotateCcw, Settings2, Swords, Undo2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { gotoPos, makePlan, nextPos, KEEP_ALL, type CarryRules, type GamePlan, type PlanPos, type PlayTarget, targetKey } from '../project/campaign';
-import type { GotoTarget } from '../project/story';
+import { episodeAt, gotoPos, makePlan, nextPos, KEEP_ALL, type CarryRules, type GamePlan, type PlanPos, type PlayTarget, targetKey } from '../project/campaign';
+import { scopedStory, type GotoTarget } from '../project/story';
 import { DIFFICULTIES } from '../project/rules';
+import { renameCarry } from '../assets/renamed';
 import type { Difficulty, Level } from '../project/types';
 import type { LevelStats, PlayerCarry } from '../runtime/game';
 import { setDifficultyHook, setShell } from './active';
@@ -112,7 +113,8 @@ function readSave(projectId: string, target: string): Saved | null {
     if (!raw || raw.target !== target || !DIFFICULTIES.includes(raw.difficulty)) return null;
     // Older saves have no carry: Continue then starts the map with a fresh kit (and no journal, older still).
     const journal = Array.isArray(raw.journal) ? raw.journal.filter((d): d is string => typeof d === 'string').slice(0, 2000) : [];
-    return { ...raw, carry: savedCarry(raw.carry), keep: savedKeep(raw.keep), journal };
+    // A weapon that was given a new id keeps going under it (src/assets/renamed.ts).
+    return { ...raw, carry: savedCarry(renameCarry(raw.carry)), keep: savedKeep(raw.keep), journal };
   } catch {
     return null;
   }
@@ -296,7 +298,16 @@ export function GameShell({ bundle, target, startLevel = null, onExit, notReady,
   const journalRef = useRef(journal);
   journalRef.current = journal;
 
-  const level = levelOf(run.pos);
+  const mapHere = levelOf(run.pos);
+  // The episode this map is played in: its story items (dialogues, documents, sequences only for it, and the shared
+  // ones) and its own events, which run on each of its maps as the map's own do.
+  const episodeHere = episodeAt(project, plan, run.pos);
+  const storyHere = useMemo(() => scopedStory(project.story, episodeHere?.id ?? null), [project.story, episodeHere?.id]);
+  const epEvents = episodeHere?.story?.events;
+  const level = useMemo(
+    () => (mapHere && epEvents?.length ? { ...mapHere, story: { ...mapHere.story, events: [...mapHere.story.events, ...epEvents] } } : mapHere),
+    [mapHere, epEvents],
+  );
   /** The map a story "go to" leads to, for the end-of-map screen (null: nowhere in this game, so on in order). */
   const gotoInfo = (to: GotoTarget) => {
     const dest = gotoPos(project, plan, run.pos, to);
@@ -389,6 +400,7 @@ export function GameShell({ bundle, target, startLevel = null, onExit, notReady,
       key={run.n}
       bundle={bundle}
       level={level}
+      story={storyHere}
       carry={run.carry}
       keep={run.keep ?? KEEP_ALL}
       difficulty={difficulty}

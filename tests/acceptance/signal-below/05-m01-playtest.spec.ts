@@ -421,7 +421,8 @@ test('part 14: play MISSION 01 with the real controls, start to ending', async (
       mark('Keycard: kept or used up', null, s.keys.includes('red') ? 'the red key is still held after opening (kept; there is no setting for it)' : 'the red key is gone after opening (used up)');
       out.keyAfterUse = s.keys;
     }
-    await pilot.goTo(43, 36, 'into the restricted hallway', { fight: false });
+    // One step through the door is inside event 4's area; from there the player fights as soon as the hounds come.
+    await pilot.goTo(43, 35, 'into the restricted hallway');
     // No standing still here: the hounds are already running at the player. Read what is on screen, then fight.
     const msg = (await text(page, 'play-message')) || (pilot.seen.find((m) => /ALARM/.test(m)) ?? '');
     s = await pilot.state();
@@ -449,12 +450,33 @@ test('part 14: play MISSION 01 with the real controls, start to ending', async (
     note(`05: after F9: ${desc(back)}`);
     if (deaths === 1) mark('Quick load with F9 after a death', !back.dead, `after F9: ${desc(back)}`);
     if (back.dead && (await page.getByTestId('play-dead-load').isVisible().catch(() => false))) {
-      // The death screen's own button for the quick save.
-      await page.getByTestId('play-dead-load').click();
+      // The death screen's own button for the quick save. First as a player would: just click it.
+      const lockedAtDeath = await page.evaluate(() => document.pointerLockElement !== null);
+      const clicked = await page
+        .getByTestId('play-dead-load')
+        .click({ timeout: 4000 })
+        .then(() => 'clicked')
+        .catch((e: Error) => (/intercepts pointer events/.exec(e.message)?.[0] ? `the click did not reach it (${/<button[^>]*data-testid="([^"]+)"[^>]*>…<\/button> intercepts pointer events/.exec(e.message)?.[1] ?? 'another element'} got it)` : `no click (${e.message.split('\n')[0]})`));
       await page.waitForTimeout(1200);
       back = await pilot.state();
-      note(`05: after the death screen's "Load your save" button: ${desc(back)}`);
-      if (deaths === 1) mark(`The death screen's "Load your save" button`, !back.dead, desc(back));
+      note(`05: death screen: mouse still captured by the game: ${lockedAtDeath}; "Load your save": ${clicked}; then ${desc(back)}`);
+      if (deaths === 1) {
+        await shot(page, 'p14-18-died-load-click');
+        mark(`The death screen's "Load your save" button, clicked straight away`, !back.dead, `mouse captured at death: ${lockedAtDeath}; ${clicked}; ${desc(back)}`);
+      }
+      if (back.dead) {
+        // Esc frees the mouse; then the button (or the pause menu's Load, if Esc opened the menu).
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(400);
+        const menu = await page.getByTestId('play-menu').isVisible().catch(() => false);
+        if (menu) await page.getByTestId('play-quickload').click({ timeout: 4000 }).catch(() => {});
+        else await page.getByTestId('play-dead-load').click({ timeout: 4000 }).catch(() => {});
+        await page.waitForTimeout(1200);
+        back = await pilot.state();
+        note(`05: after Esc then ${menu ? "the pause menu's Load" : '"Load your save"'}: ${desc(back)}`);
+        if (deaths === 1) mark('Loading the quick save after a death: Esc, then the Load button', !back.dead, `${menu ? "Esc opened the pause menu; its Load" : "Esc freed the mouse; the death screen's button"}: ${desc(back)}`);
+        if (menu && !back.dead) await page.getByTestId('play-resume').click({ timeout: 2000 }).catch(() => {});
+      }
       await pilot.lock();
     } else if (back.dead) note(`05: the death screen has no "Load your save" button (saved at the door: ${savedAtDoor})`);
     if (back.dead) break;
@@ -504,6 +526,9 @@ test('part 14: play MISSION 01 with the real controls, start to ending', async (
       if (Date.now() - t0 > 40_000) break;
       await page.waitForTimeout(200);
     }
+    // The pilot watches a cutscene that starts while it walks (the ending starts at the exit): its captions and messages too.
+    for (const c of pilot.captions) if (!captions.includes(c)) captions.push(c);
+    if (!msg.includes('MISSION 01 COMPLETE')) msg = pilot.seen.find((m) => m.includes('MISSION 01 COMPLETE')) ?? msg;
     out.ending = { message: msg, captions, done: await text(page, 'play-done') };
     note(`05: ending: ${JSON.stringify(out.ending)}`);
     await shot(page, 'p14-21-done');

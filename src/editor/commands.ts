@@ -276,7 +276,17 @@ export const commands = {
     if (!floor) return false;
     const hand = o.hand ? handStairs(a, b) : null;
     const opts = hand?.opts ?? stairsOptions();
-    const ok = store.editLevel('Build stairs', (l) => buildStairs(l, l.floors.findIndex((x) => x.id === floor.id), a, b, opts).level);
+    const ok = store.editLevel(
+      'Build stairs',
+      (l) =>
+        buildStairs(
+          l,
+          l.floors.findIndex((x) => x.id === floor.id),
+          a,
+          b,
+          opts,
+        ).level,
+    );
     if (!ok && hand?.plan) tell(o, hand.plan.needs ? `${hand.label}.` : 'Nothing changed: those stairs are already there.');
     return ok;
   },
@@ -713,7 +723,14 @@ export const commands = {
       if (selection.cells.every((i) => of[i] >= 0)) {
         const picked = [...new Set(selection.cells.map((i) => runs[of[i]]))];
         const reps = picked.map((r) => ({ x: r.cells[0] % level.width, y: Math.floor(r.cells[0] / level.width) }));
-        return store.editLevel('Remove stairs', (l) => eraseWithStairs(l, l.floors.findIndex((x) => x.id === level.id), reps, []));
+        return store.editLevel('Remove stairs', (l) =>
+          eraseWithStairs(
+            l,
+            l.floors.findIndex((x) => x.id === level.id),
+            reps,
+            [],
+          ),
+        );
       }
     }
     let changed = false;

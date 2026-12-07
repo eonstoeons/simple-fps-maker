@@ -41,9 +41,9 @@ only seen in the library. *Mission:* where THE SIGNAL BELOW uses it (M02 and M03
 
 | Asked for | Name in the library | Exists | Usable | Mission | Substitute |
 |---|---|---|---|---|---|
-| Zombies | Zombie [enemy_zombie] (+19 undead: Runner, Shambler, Crawler, Zombie scientist, Toxic zombie, Zombie brute…) | yes | placed ×4 | M01, M02 | no |
+| Zombies | Zombie [enemy_zombie] (+19 undead: Runner, Lost clerk, Crawler, Zombie scientist, Toxic zombie, Zombie brute…) | yes | placed ×4 | M01, M02 | no |
 | Soldiers | Soldier [enemy_soldier], Heavy gunner [enemy_gunner] (+51 human enemies) | yes | placed (observation room) | M01 | no |
-| Demons | Fire demon [enemy_demon] (+19: Imp, Hell knight, Demon brute, Possessed scientist…) | yes | listed | M02, M03 | no |
+| Demons | Fire demon [enemy_demon] (+19: Cinderling, Hell knight, Demon brute, Possessed scientist…) | yes | listed | M02, M03 | no |
 | Spiders / skitters | Skitter [enemy_skitter], Skittering spider, Giant spider, Spider queen (boss) (13 "spider" matches) | yes | placed (hidden, maintenance) | M01, M02 | no |
 | Mutants | 22 "mutant" matches: Abomination, Failed experiment, Experimental hybrid, Mutant brute, Mutated scientist… | yes | listed | M02, M03 | no |
 | Others | Hellhound [enemy_hound], Stalker [enemy_alien], Bloater [enemy_bloater]; library aliens 25, robots 20 | yes | Hellhound placed ×2 (hidden ambush) | M01 | no |

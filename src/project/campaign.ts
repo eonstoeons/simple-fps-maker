@@ -11,8 +11,11 @@
  * `makePlan` turns "what to play" (a campaign, an episode, one map, or all the
  * maps in order) into the list the game goes through.
  */
-import { makeId } from './ids';
+import type { Dialogue } from './dialogue';
+import { makeId, renameIds } from './ids';
+import { duplicateMap } from './maps';
 import { DIFFICULTIES } from './rules';
+import { storyActions, type EpisodeStory, type StoryDocument, type StoryHolder, type StorySequence } from './story';
 import type { Difficulty, Project } from './types';
 
 export interface Episode {
@@ -31,6 +34,8 @@ export interface Episode {
   ending: string | null;
   /** Difficulty to start on when this episode is played on its own (null: the game's default). */
   difficulty: Difficulty | null;
+  /** Its own story: events on every one of its maps (missing: none). */
+  story?: EpisodeStory;
 }
 
 /** What the player keeps when going on. */
@@ -249,6 +254,114 @@ export function playTargetFor(project: Project, levelId: string): PlayTarget {
   return e ? { kind: 'episode', id: e.id } : { kind: 'maps' };
 }
 
+/**
+ * The episode a map is played in at `pos`: the plan's episode there, or (a map on its own, every map in order) the
+ * first episode with that map. Null: the map is in no episode.
+ */
+export function episodeAt(project: Project, plan: GamePlan, pos: PlanPos): Episode | null {
+  const pe = plan.episodes[pos.episode];
+  if (pe?.episode) return pe.episode;
+  const id = pe?.levels[pos.level];
+  return (id && project.episodes.find((e) => e.levels.includes(id))) || null;
+}
+
+const nameAfter = (base: string, taken: Set<string>): string => {
+  let n = base;
+  for (let i = 2; taken.has(n); i++) n = `${base} ${i}`;
+  taken.add(n);
+  return n;
+};
+
+/**
+ * A copy of an episode with its own copies of its maps, so the copy has a story of its own (events, cutscenes and
+ * objectives added to it stay out of the original). Its story items (dialogues, documents, sequences only for that
+ * episode) are copied for it too. Inside the copies, every reference to the episode, its maps and those items points
+ * at the copies ("go to" actions, people's dialogues, documents placed on the map). Null: no such episode.
+ */
+export function copyEpisode(project: Project, id: string, name: string): { project: Project; episode: Episode } | null {
+  const ep = project.episodes.find((e) => e.id === id);
+  if (!ep) return null;
+  const newId = makeId('eps');
+  const remap = new Map<string, string>([[id, newId]]);
+  const mapNames = new Set(project.levels.map((l) => l.name));
+  const copies = [...new Set(ep.levels)]
+    .map((lid) => project.levels.find((l) => l.id === lid))
+    .filter((l) => !!l)
+    .map((l) => {
+      const c = duplicateMap(l, nameAfter(`${l.name} (${name})`, mapNames));
+      remap.set(l.id, c.id);
+      return c;
+    });
+  // The episode's own dialogues, documents and sequences.
+  const st = project.story;
+  const own = <T extends { id: string; scope?: { episode: string } }>(list: T[], prefix: string): T[] =>
+    list
+      .filter((x) => x.scope?.episode === id)
+      .map((x) => {
+        const n = makeId(prefix);
+        remap.set(x.id, n);
+        return { ...structuredClone(x), id: n };
+      });
+  const dialogues = own<Dialogue>(st.dialogues, 'dlg').map((d) => {
+    // New line and choice ids, with the jumps between lines kept.
+    const lines = new Map(d.lines.map((l) => [l.id, makeId('lin')]));
+    return renameIds(
+      { ...d, lines: d.lines.map((l) => ({ ...l, choices: l.choices.map((c) => ({ ...c, id: makeId('chc') })) })) },
+      lines,
+    );
+  });
+  const documents = own<StoryDocument>(st.documents, 'doc');
+  const sequences = own<StorySequence>(st.sequences, 'seq');
+  const re = <T>(v: T): T => renameIds(v, remap);
+  const episode: Episode = {
+    ...re(structuredClone(ep)),
+    id: newId,
+    name,
+    levels: ep.levels.map((l) => remap.get(l) ?? l),
+    ...(ep.story ? { story: { events: re(ep.story.events).map((e) => ({ ...e, id: makeId('evt') })) } } : {}),
+  };
+  const story = {
+    ...st,
+    dialogues: [...st.dialogues, ...dialogues.map(re)],
+    documents: [...st.documents, ...documents.map(re)],
+    sequences: [...st.sequences, ...sequences.map(re)],
+  };
+  return { project: { ...project, levels: [...project.levels, ...copies.map(re)], story, episodes: [...project.episodes, episode] }, episode };
+}
+
+/** The project's maps and episodes, for going through every event (`storyActions`). */
+export function storyHolders(project: Pick<Project, 'levels' | 'episodes'>): StoryHolder[] {
+  return [...project.levels, ...project.episodes.flatMap((e) => (e.story ? [{ story: e.story }] : []))];
+}
+
+/** What points at an episode, for "Delete episode": campaigns with it, "go to" actions that lead there, story items only for it, the export. */
+export function episodeUsers(project: Project, id: string): string[] {
+  const out: string[] = [];
+  for (const c of project.campaigns) if (c.episodes.includes(id)) out.push(`the campaign "${c.name}"`);
+  let gotos = 0;
+  for (const a of storyActions(storyHolders(project), project.story)) if (a.do === 'goto' && a.episode === id) gotos++;
+  if (gotos) out.push(`${gotos} "go to" action${gotos === 1 ? '' : 's'}`);
+  const st = project.story;
+  const items = [...st.dialogues, ...st.documents, ...st.sequences].filter((x) => x.scope?.episode === id).length;
+  if (items) out.push(`${items} story item${items === 1 ? '' : 's'} only for it (they become shared)`);
+  if (project.settings.export.play === `episode:${id}`) out.push('the export (it plays every map instead)');
+  return out;
+}
+
+/**
+ * The project without an episode: out of its campaigns, "go to" actions that led there go nowhere (the checker says
+ * so), its story items are shared again, and an export of it plays every map instead.
+ */
+export function withoutEpisode(project: Project, id: string): Project {
+  const p = structuredClone(project);
+  p.episodes = p.episodes.filter((e) => e.id !== id);
+  p.campaigns = p.campaigns.map((c) => ({ ...c, episodes: c.episodes.filter((x) => x !== id) }));
+  for (const a of storyActions(storyHolders(p), p.story)) if (a.do === 'goto' && a.episode === id) a.episode = null;
+  for (const x of [...p.story.dialogues, ...p.story.documents, ...p.story.sequences]) if (x.scope?.episode === id) delete x.scope;
+  if (p.settings.export.play === `episode:${id}`) p.settings.export = { ...p.settings.export, play: 'maps' };
+  return p;
+}
+
 /** Maps that are in more than one episode of a campaign: each is played once per episode, and those episodes share its story. */
 export function mapsInTwoEpisodes(project: Project, c: Campaign): { level: string; episodes: Episode[] }[] {
   const out = new Map<string, Episode[]>();
@@ -282,6 +395,8 @@ export type Refs = {
   picture: (v: unknown) => string | null;
   sound: (v: unknown) => string | null;
   sequence: (v: unknown) => string | null;
+  /** An episode's own story (left out, or undefined: none). */
+  episodeStory?: (v: unknown) => EpisodeStory | undefined;
 };
 
 export function normalizeEpisodes(raw: unknown, levelIds: Set<string>, refs: Refs): Episode[] {
@@ -303,6 +418,8 @@ export function normalizeEpisodes(raw: unknown, levelIds: Set<string>, refs: Ref
       ending: refs.sequence(r.ending),
       difficulty: diff(r.difficulty),
     });
+    const story = refs.episodeStory?.(r.story);
+    if (story) out[out.length - 1].story = story;
   }
   return out;
 }

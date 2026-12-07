@@ -33,7 +33,7 @@ import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react
 import type { CarryRules } from '../project/campaign';
 import { ammoLow, hudOf, LOW_HEALTH } from '../project/hud';
 import { ALL_WEAPON_IDS, DIFFICULTIES } from '../project/rules';
-import type { ArtifactInfo, GotoTarget } from '../project/story';
+import type { ArtifactInfo, GotoTarget, Story } from '../project/story';
 import { defaultTouchLayout, type TouchLayout } from '../project/touch';
 import type { Difficulty, Level } from '../project/types';
 import { Game, type Hud, type LevelStats, type PlayerCarry, type QuickSave } from '../runtime/game';
@@ -188,6 +188,8 @@ function takeKeptSave(levelId: string): QuickSave | null {
 export interface SessionProps {
   bundle: GameBundle;
   level: Level;
+  /** The story library this map sees (its episode's view: shared items and the episode's own). Left out: the project's. */
+  story?: Story;
   carry: PlayerCarry | null;
   keep: CarryRules | null;
   difficulty: Difficulty;
@@ -249,7 +251,7 @@ export function Session(props: SessionProps) {
   const [feed, setFeed] = useState<{ id: number; text: string; at: number }[]>([]);
   const [deadFor, setDeadFor] = useState(0);
   const settings = bundle.project.settings;
-  const story = bundle.project.story;
+  const story = props.story ?? bundle.project.story;
   const prefsNow = usePrefs();
   const scheme: ControlScheme = prefsNow.scheme;
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -714,11 +716,13 @@ export function Session(props: SessionProps) {
       g.controls.rise = (has('jump') ? 1 : 0) - (has('down') ? 1 : 0);
     };
     const down = (e: KeyboardEvent) => {
+      // Taken before it got here (looked at before F5 and F9 are, just below, so those still save and load).
+      const taken = e.defaultPrevented;
       // F5 and F9 are the game's quick save and load: never the browser's reload, which would end the run.
       if (e.code === 'F5' || e.code === 'F9') e.preventDefault();
       // Already taken (a document or story screen took Android's Back, sent at the page), or a controller's button sent
       // for such a screen: one press does one thing, so not a pause as well.
-      if (e.defaultPrevented || isPadKey(e)) return;
+      if (taken || isPadKey(e)) return;
       // Keys typed into a text field are not the game's (a switch or slider in the pause menu still lets Esc close it).
       if (typingIn(e.target)) return;
       // The on-screen controls editor, opened from the pause menu: Esc (Android's Back) closes it. The game stays paused behind it.

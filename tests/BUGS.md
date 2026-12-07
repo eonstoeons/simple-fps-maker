@@ -221,7 +221,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | id | sev | bug | status | test |
 |---|---|---|---|---|
 | ENM-1 | HIGH | tall enemies look from above the ceiling: the Warlord never sees or attacks in a normal room | critic approved | gauntlet-enemies.spec.ts |
-| ENM-2 | HIGH | ranged enemies have a dead zone where they neither attack nor move | REJECTED by critic 4: cornered in a one-cell dead end (0.7-3 cells), 18 ranged kinds neither attack nor move (chase() only calls backOff); missile turret dead zone in the open | gauntlet-enemies.spec.ts |
+| ENM-2 | HIGH | ranged enemies have a dead zone where they neither attack nor move | fixed round 4, awaiting critic | gauntlet-enemies.spec.ts |
 | ENM-3 | HIGH | non-swimmers stick at deep water even when there is a dry way round | critic approved | gauntlet-enemies.spec.ts |
 | ENM-4 | HIGH | the Warlord cannot pass any 1-cell doorway or corridor | critic approved | gauntlet-enemies.spec.ts |
 | ENM-5 | MEDIUM | an enemy killed in mid-air floats down slowly; its ammo hangs in the air | critic approved | gauntlet-enemies.spec.ts |
@@ -242,14 +242,14 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | ENM-20 | MEDIUM | a crowd jams at the mouth of a 1-cell corridor: 3 of 6 never get through in 60 s (probably old) | critic approved | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
 | ENM-21 | MEDIUM | an enemy stays stuck for good on a solid prop in its path (distance map ignores props); seen in the fantasy and survival templates (probably old) | critic approved | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
 | ENM-22 | LOW | zombies queue in single file in open rooms and never go round the front one | critic approved | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
-| ENM-23 | LOW | the Warlord's head is cut off by the ceiling in an 8-step room | REJECTED by critic 4 (LOW): check rounds the height ("8 steps tall, room only 8 steps high"); "A elephant", "A warlord (boss)" wording | n/a |
+| ENM-23 | LOW | the Warlord's head is cut off by the ceiling in an 8-step room | fixed round 4, awaiting critic | n/a |
 | ENM-24 | LOW | `play.navDistance` answers -1 until the first game step | critic approved | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
 | ENM-25 | LOW | bots call `nav.next` without their position (bots.ts) and may stick at stair tops (untested) | critic approved | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
-| ENM-26 | LOW | in crowds, enemies end partly inside the player (8 Warlords: centre 0.52 from the player with a 0.62 body; T-rex 0.2 too close in a crowd of 40) | REJECTED by critic 4: big creatures come 0.5-0.8 closer in a crowd (T-rex 1.19 alone vs 0.69); builders' measure caps body at 0.45 | critic3-esw |
-| ENM-27 | LOW | enemies queued at 1-cell gaps jitter (4 of 40 reverse 15-27 times in 10 s) | REJECTED by critic 4: giants (Warlord, hell beast, alien queen, T-rex) still vibrate in 1-cell queues: 10-17 turns in 15 s (limit 5) | critic3-esw |
+| ENM-26 | LOW | in crowds, enemies end partly inside the player (8 Warlords: centre 0.52 from the player with a 0.62 body; T-rex 0.2 too close in a crowd of 40) | fixed round 4, awaiting critic | critic3-esw |
+| ENM-27 | LOW | enemies queued at 1-cell gaps jitter (4 of 40 reverse 15-27 times in 10 s) | fixed round 4, awaiting critic | critic3-esw |
 | ENM-28 | LOW | an enemy a door is put on is moved by distance, not connection: from a sealed pocket it can land two cells away through a wall in the player's room | critic approved (critic 4) | critic3-esw |
-| ENM-29 | MEDIUM | a flier (giant bat, hive drone) with a door put on it stays shut in the doorway for good; map check wrongly says it starts beside the door (outOfDoorway skips fliers) | open | critic4-es probe |
-| ENM-30 | MEDIUM | the hell crawler (2.4 steps) can't see or fight over a 3-step window sill; gauntlet-enemies "fights back through a large window" fails on it | open | gauntlet-enemies.spec.ts |
+| ENM-29 | MEDIUM | a flier (giant bat, hive drone) with a door put on it stays shut in the doorway for good; map check wrongly says it starts beside the door (outOfDoorway skips fliers) | fixed round 4, awaiting critic | critic4-es probe |
+| ENM-30 | MEDIUM | the hell crawler (2.4 steps) can't see or fight over a 3-step window sill; gauntlet-enemies "fights back through a large window" fails on it | fixed round 4, awaiting critic | gauntlet-enemies.spec.ts |
 
 (Enemy hunter's E12 is MP-4; E13 is MP-17; the skip part of E9 is STY-7.)
 
@@ -346,6 +346,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | EDT-35 | LOW | texture hover "descriptions" are raw tag lists, not short descriptions (Part 10) | fixed, awaiting critic | screenshot p1-hover-card.png |
 | EDT-36 | HIGH | owner: right-clicking a stair to remove it removes the floor there too (erase makes stair cells empty space, not plain floor); there is no "Remove stairs" | open | — |
 | EDT-37 | MEDIUM | owner (usability): building stairs, especially to the floor above, takes too many choices; make it Doom/Easy-FPS-Editor simple (drag from here to there, auto-fit, plain preview), docs/catalog/requests/stairs-simple-2026-12-07.md | open | — |
+| EDT-38 | MEDIUM | owner: put a "Level Exit" tool right under Player Start in the tool strip; reaching it ends the mission and goes on to the next map/chapter if there is one (exit exists only buried in the Objects tab) | open | — |
 | API-23 | LOW | sfm.story.addDocument still fills a new page with "Write the text here." (the editor now starts empty with a hint) | critic approved (critic 3) | critic2-editor |
 | API-24 | CRITICAL | `sfm.addArt` with a 100,000-letter name freezes the page for about 78 s right after the call returns | critic approved (critic 4) | critic3-api-heldout (probe) |
 | API-25 | HIGH | no busy guard during Room, Corridor or Select drags: createRoom/applyRoomStyle/select/switchMap/newProject run mid-drag; the room lands on another map or project (same cause as API-12/14) | critic approved (critic 4) | critic3-api-heldout HO5 |
@@ -422,6 +423,8 @@ Found by the story audit (docs/qa/STORY_AUDIT.md). Each test fails now, for the 
 | STY-40 | MEDIUM | the on-screen Skip button at a cutscene question relocks the mouse (relock() in Session.tsx ~1457), so clicking an answer does nothing; keys still work | fixed, awaiting critic | critic4-es-heldout "STY-25, by mouse" |
 | STY-41 | LOW | the map check ignores keys given by story "give" actions (dialogue gives a key → still warns locked-no-key and exit-unreachable) | open | critic4-es probe |
 | STY-42 | LOW | at 640x360 with large text, the over-the-action question box covers the cutscene Skip button | fixed, awaiting critic | c3copy-phone-caption-question.png |
+| STY-43 | MEDIUM | owner: "assign each event to the specific map selected": Story tab must say which map it shows (map picker there), list only that map's events/cutscenes/objectives, Move/Copy event to map; dialogues/documents show "Used on" with This map/All filter | open | — |
+| STY-44 | HIGH | owner: "character dialogue doesnt work" (+ "if im just doing it wrong make the process easier and simpler"): talking to a placed character in Playtest/export must work, and setting it up must be one obvious path (character Properties → Conversation, auto speaker, "E — Talk to <name>") | open | character-dialogue.spec.ts (to write) |
 
 ### Acceptance test: THE SIGNAL BELOW (2026-12-07)
 

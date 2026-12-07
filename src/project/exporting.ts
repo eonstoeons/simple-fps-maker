@@ -232,7 +232,7 @@ export function exportProblems(
       if (!last && !hasExit && !endsByEvent) warn(`"${level.name}" has no exit, so players cannot go on to the next map.`);
       // The last map needs an exit too, or the game can never be finished (multiplayer maps can do without).
       if (last && !hasExit && !endsByEvent && !s.multiplayer.enabled)
-        warn(`"${level.name}" has no exit, so players can never finish the game. Put a Level Exit on it (Objects tab).`);
+        warn(`"${level.name}" has no exit, so players can never finish the game. Put a Level Exit on it (the tool under Player Start).`);
     }),
   );
 

@@ -16,6 +16,7 @@
  */
 import { isSoundId, type SoundId } from '../project/media';
 import LEVELS from './sound-levels.json';
+import { soundPresetId } from '../assets/renamed';
 
 export type { EnemySound, SoundId } from '../project/media';
 
@@ -1886,9 +1887,9 @@ const GUNS: Record<string, Gun> = {
     },
     alt: 'charged',
   },
-  gravity: {
-    id: 'gravity',
-    name: 'Gravity gun',
+  implosion: {
+    id: 'implosion',
+    name: 'Implosion',
     group: 'Energy',
     about: 'A sucked-in swell and a deep falling wub (gravity, black-hole and portal weapons).',
     make: (fx, t) => {
@@ -2388,12 +2389,12 @@ export const WEAPON_SOUNDS: readonly { id: string; name: string; group: string; 
   }),
 );
 
-/** Is this a weapon sound preset? */
-export const isWeaponSound = (id: string): boolean => id in GUNS;
+/** Is this a weapon sound preset? (A renamed preset's old id counts: src/assets/renamed.ts.) */
+export const isWeaponSound = (id: string): boolean => soundPresetId(id) in GUNS;
 
 /** Loudness class of a weapon preset. */
 export function weaponClass(id: string): LoudnessClass {
-  const g = GUNS[id];
+  const g = GUNS[soundPresetId(id)];
   if (!g) return 'gun';
   return g.cls ?? (g.group === 'Melee' ? 'melee' : g.group === 'Energy' ? 'energy' : g.group === 'Magic' ? 'magic' : 'gun');
 }
@@ -2425,7 +2426,7 @@ export function playWeapon(
   preset: string,
   opts: { pitch?: number; alt?: boolean; gain?: number; delay?: number; rng?: Rand; classic?: Classic } = {},
 ): number {
-  const id = GUNS[preset] ? preset : 'pistol';
+  const id = GUNS[soundPresetId(preset)] ? soundPresetId(preset) : 'pistol';
   const g = GUNS[id];
   const fx = new Fx(ctx, dest, opts.rng);
   const pitch = Math.max(0.25, Math.min(4, opts.pitch ?? 1)) * fx.v(1, 0.025);

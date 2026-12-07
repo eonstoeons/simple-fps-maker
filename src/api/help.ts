@@ -1592,7 +1592,7 @@ export const HELP: Record<string, HelpEntry> = {
     args: [
       arg(
         'tool',
-        "'select' | 'hand' | 'wall' | 'floor' | 'ceiling' | 'erase' | 'room' | 'corridor' | 'fill' | 'door' | 'window' | 'stairs' | 'start' | 'thing' | 'pick'",
+        "'select' | 'hand' | 'wall' | 'floor' | 'ceiling' | 'erase' | 'room' | 'corridor' | 'fill' | 'door' | 'window' | 'stairs' | 'start' | 'exit' | 'thing' | 'pick'",
         'The tool.',
       ),
     ],

@@ -14,6 +14,7 @@ import type { TextureCache } from './textureCache';
 import { WADE_DEPTH } from '../../project/types';
 import { WATER_LOOKS } from '../../project/water';
 import { floorHazard } from '../../project/powers';
+import { floorStairs } from '../../project/stairs';
 
 export interface Ghost {
   /** Dashed outline of the shape being drawn. */
@@ -64,6 +65,7 @@ export const COLORS = {
   ledge: 'rgba(255,92,64,0.95)',
   ceilingStep: 'rgba(140,190,255,0.8)',
   start: '#46d98a',
+  exit: '#ffcc33',
   key: { red: '#e5484d', blue: '#3e8ef7', yellow: '#f5c400' } as Record<string, string>,
 };
 
@@ -217,6 +219,9 @@ export function drawMap(ctx: CanvasRenderingContext2D, p: DrawParams): void {
         ctx.fillRect(rx, ry, rw, rh);
       }
     }
+
+  // 2b. The floor below, over the whole map: its rooms outlined and its stairs marked.
+  if (below && !layers.ceilings) drawBelow(ctx, p, below, x0, y0, x1, y1);
 
   // 3. Doors, stairs arrows, heights.
   const fontPx = Math.max(8, Math.min(13, Math.round(z * 0.36)));
@@ -544,6 +549,94 @@ function drawStairArrow(
   }
 }
 
+/** Colours of the floor below: its room outlines, and its stairs. */
+export const BELOW_COLORS = { outline: 'rgba(110,205,255,0.85)', stairs: 'rgba(196,120,255,0.34)', stairsEdge: 'rgba(214,150,255,0.95)' };
+
+/**
+ * The floor below, drawn over this one so it is easy to line things up with it: the outline of its
+ * rooms (dashed, cool blue, over the whole map) and its stairs (violet, with an arrow up them and
+ * "stairs up from <floor>"). This floor's own cells stay solid under it.
+ */
+function drawBelow(ctx: CanvasRenderingContext2D, p: DrawParams, below: Floor, x0: number, y0: number, x1: number, y1: number): void {
+  const z = p.view.zoom;
+  const mx = p.view.x;
+  const my = p.view.y;
+  const W = below.width;
+  const open = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < below.height && below.cells[y * W + x].kind === 'floor';
+  ctx.strokeStyle = BELOW_COLORS.outline;
+  ctx.lineWidth = Math.max(1.5, z / 12);
+  ctx.setLineDash([Math.max(3, z / 4), Math.max(2, z / 6)]);
+  ctx.beginPath();
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++) {
+      if (!open(x, y)) continue;
+      const px = mx + x * z;
+      const py = my + y * z;
+      const edge = (ax: number, ay: number, bx: number, by: number) => {
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+      };
+      if (!open(x - 1, y)) edge(px, py, px, py + z);
+      if (!open(x + 1, y)) edge(px + z, py, px + z, py + z);
+      if (!open(x, y - 1)) edge(px, py, px + z, py);
+      if (!open(x, y + 1)) edge(px, py + z, px + z, py + z);
+    }
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  for (const run of floorStairs(below).runs) {
+    let ax = Infinity;
+    let ay = Infinity;
+    let bx = -Infinity;
+    let by = -Infinity;
+    for (const i of run.cells) {
+      const x = i % W;
+      const y = (i - x) / W;
+      ax = Math.min(ax, x);
+      ay = Math.min(ay, y);
+      bx = Math.max(bx, x);
+      by = Math.max(by, y);
+    }
+    if (bx < x0 || ax > x1 || by < y0 || ay > y1) continue;
+    ctx.fillStyle = BELOW_COLORS.stairs;
+    for (const i of run.cells) ctx.fillRect(mx + (i % W) * z, my + Math.floor(i / W) * z, z, z);
+    ctx.strokeStyle = BELOW_COLORS.stairsEdge;
+    ctx.lineWidth = Math.max(2, z / 10);
+    ctx.strokeRect(mx + ax * z, my + ay * z, (bx - ax + 1) * z, (by - ay + 1) * z);
+    // An arrow up the stairs, from the bottom stair to the top one.
+    const mid = (row: number[]) => row[Math.floor(row.length / 2)];
+    const from = mid(run.rows[0]);
+    const to = mid(run.rows[run.rows.length - 1]);
+    const fx = mx + ((from % W) + 0.5) * z;
+    const fy = my + (Math.floor(from / W) + 0.5) * z;
+    const tx = mx + ((to % W) + 0.5) * z;
+    const ty = my + (Math.floor(to / W) + 0.5) * z;
+    const a = Math.atan2(ty - fy, tx - fx);
+    const head = Math.max(5, z * 0.35);
+    ctx.lineWidth = Math.max(2, z / 8);
+    ctx.beginPath();
+    ctx.moveTo(fx, fy);
+    ctx.lineTo(tx, ty);
+    ctx.moveTo(tx - Math.cos(a - 0.5) * head, ty - Math.sin(a - 0.5) * head);
+    ctx.lineTo(tx, ty);
+    ctx.lineTo(tx - Math.cos(a + 0.5) * head, ty - Math.sin(a + 0.5) * head);
+    ctx.stroke();
+    if (z >= 8) {
+      const text = `stairs up from ${below.name}`;
+      const fontPx = Math.max(10, Math.min(13, Math.round(z * 0.4)));
+      ctx.font = `600 ${fontPx}px "JetBrains Mono", monospace`;
+      ctx.textBaseline = 'top';
+      const tw = ctx.measureText(text).width;
+      const lx = Math.min(fx, tx) - 2;
+      const ly = my + ay * z - fontPx - 8;
+      ctx.fillStyle = 'rgba(20,10,32,0.85)';
+      ctx.fillRect(lx, ly, tw + 8, fontPx + 6);
+      ctx.fillStyle = '#e8ccff';
+      ctx.fillText(text, lx + 4, ly + 3);
+    }
+  }
+}
+
 function drawCellSet(ctx: CanvasRenderingContext2D, p: DrawParams, cells: number[], fill: string, edge: string): void {
   const { level, view } = p;
   const z = view.zoom;
@@ -655,6 +748,39 @@ function drawPicture(ctx: CanvasRenderingContext2D, img: CanvasImageSource, box:
   ctx.drawImage(img, bx, by, bw, bh, cx - (bw * k) / 2, cy - (bh * k) / 2, bw * k, bh * k);
 }
 
+/** A level exit: a gold disc with a doorway and an arrow going out, as easy to see as the player start. */
+function drawExitMark(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.beginPath();
+  ctx.arc(cx + 1, cy + 2, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = COLORS.exit;
+  ctx.strokeStyle = '#3a2800';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.lineWidth = Math.max(1.5, r / 4.5);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  // The doorway, open on the right…
+  ctx.moveTo(cx + r * 0.05, cy - r * 0.55);
+  ctx.lineTo(cx - r * 0.5, cy - r * 0.55);
+  ctx.lineTo(cx - r * 0.5, cy + r * 0.55);
+  ctx.lineTo(cx + r * 0.05, cy + r * 0.55);
+  // …and the arrow going out of it.
+  ctx.moveTo(cx - r * 0.2, cy);
+  ctx.lineTo(cx + r * 0.6, cy);
+  ctx.moveTo(cx + r * 0.3, cy - r * 0.3);
+  ctx.lineTo(cx + r * 0.6, cy);
+  ctx.lineTo(cx + r * 0.3, cy + r * 0.3);
+  ctx.stroke();
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'miter';
+}
+
 function drawThing(ctx: CanvasRenderingContext2D, p: DrawParams, t: Thing, selected: boolean): void {
   const z = p.view.zoom;
   let cx = p.view.x + t.x * z;
@@ -674,6 +800,7 @@ function drawThing(ctx: CanvasRenderingContext2D, p: DrawParams, t: Thing, selec
     const sprite = getSprite(info.sprite);
     const img = sprite ? p.textures.get(sprite.id) : null;
     if (img && sprite) drawPicture(ctx, img, sprite.box, cx, cy, Math.max(10, z * 0.95));
+    if (t.type === 'exit') drawExitMark(ctx, cx, cy, r);
   } else if (t.type === 'teleport_dest') {
     // A violet ring with a notch showing which way the player will face.
     const a = (t.angle * Math.PI) / 180;

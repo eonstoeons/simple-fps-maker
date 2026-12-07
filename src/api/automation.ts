@@ -143,6 +143,7 @@ import { currentAngle, type WaterPatch } from '../project/water';
 import { PLACEABLE, isEnemy, isSwitch, isThingType, isWallThing, thingInfo, type WeaponId } from '../project/things';
 import { AMMO_NAMES, DIFFICULTIES, WEAPON_AMMO, WEAPON_IDS, isWeapon, weaponSettingsOf, withWeaponSettings } from '../project/rules';
 import { LEFT_OUT_WEAPONS, PACK_WEAPON_LIST, findPackWeapons, getPackWeapon, type PackWeaponKind } from '../assets/weaponPacks';
+import { renameSettingsPatch, thingTypeId, weaponId } from '../assets/renamed';
 import { AIM_STYLES } from '../project/aiming';
 import { BOSS_BARS, CROSSHAIRS, HUD_LIMITS, HUD_STYLES, hudOf, normalizeHud, type HudSettings } from '../project/hud';
 import { SKIES } from '../project/skies';
@@ -884,6 +885,9 @@ const api = {
   buildLevel(plan: LevelPlan, opts: { replace?: boolean } = {}): { mapId: string; notes: string[]; problems: { severity: string; message: string }[] } {
     const project = store.getState().project;
     if (!project) throw new Error('No project is open. Open or create a project first: await sfm.newProject(name, "empty").');
+    // Old ids of renamed creatures and weapons still work (src/assets/renamed.ts).
+    if (Array.isArray(plan.things))
+      plan = { ...plan, things: plan.things.map((t) => (isObject(t) && typeof t.type === 'string' ? { ...t, type: thingTypeId(t.type) } : t)) };
     // Textures, sizes, the atmosphere and objects' settings are checked here, so a typo throws with "did you mean" like every other call.
     if (!Array.isArray(plan.rooms)) bad(`sfm.buildLevel: plan.rooms must be a list of rooms [{ id, x, y, w, h, … }], not ${shown(plan.rooms)}.`);
     if (typeof plan.start !== 'string') bad(`sfm.buildLevel: plan.start must be the id of the room the player starts in, not ${shown(plan.start)}.`);
@@ -1071,6 +1075,8 @@ const api = {
     opts: { angle?: number; props?: Record<string, string | number | boolean> } = {},
   ): string | null {
     if ((type as string) === 'player_start') bad('The player start is placed with sfm.placePlayerStart(x, y, angle).');
+    // An old id of a renamed creature or weapon still works (src/assets/renamed.ts).
+    if (typeof type === 'string') type = thingTypeId(type) as typeof type;
     if (!isThingType(type))
       bad(
         `"${type}" is not an object type.${didYouMean(type, [...PLACEABLE.map((t) => t.type), ...CREATURE_LIST.map((c) => `enemy_${c.id}`), 'decoration'])} Use one from sfm.thingTypes(), 'enemy_' + an id from sfm.creatures(), or 'decoration'.`,
@@ -1355,6 +1361,8 @@ const api = {
   },
   /** Change game settings, e.g. setGameSettings({ enemies: { zombie: { health: 10 } } }). Missing parts stay as they are. */
   setGameSettings(patch: DeepPartial<Pick<GameSettings, (typeof SETTINGS_KEYS)[number]>>): void {
+    // Old ids of renamed creatures and weapons still work (src/assets/renamed.ts).
+    patch = renameSettingsPatch(patch);
     const base = needProject().settings;
     checkSettings(patch as Record<string, unknown>, base);
     if (patch.hands) checkHands(patch.hands as Partial<HandSettings>);
@@ -2413,6 +2421,7 @@ const api = {
     },
     /** Give a weapon: one of the game's own (pistol…) or from the weapon library (an id from sfm.weapons()). */
     give(weapon: WeaponId): GameState {
+      if (typeof weapon === 'string') weapon = weaponId(weapon) as WeaponId;
       if (!isWeapon(weapon)) {
         const left = typeof weapon === 'string' ? LEFT_OUT_WEAPONS.get(weapon) : undefined;
         if (left) bad(`"${weapon}" (${left.name}) is left out of the weapon library: ${left.message}.`);

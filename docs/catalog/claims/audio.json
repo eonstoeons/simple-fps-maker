@@ -70,7 +70,7 @@
     "name": "Energy firing",
     "cat": "Audio and music",
     "sub": "Weapons",
-    "covers": ["sound:pulse", "sound:particle", "sound:tesla", "sound:sonic", "sound:gravity", "sound:freeze", "sound:energy-bow"]
+    "covers": ["sound:pulse", "sound:particle", "sound:tesla", "sound:sonic", "sound:implosion", "sound:freeze", "sound:energy-bow"]
   },
   {
     "name": "Plasma firing",
@@ -458,7 +458,7 @@
     "name": "Demon scream",
     "cat": "Audio and music",
     "sub": "Enemies and wildlife",
-    "covers": ["sound:demon_sight", "sound:demon", "sound:imp"]
+    "covers": ["sound:demon_sight", "sound:demon", "sound:cinderling"]
   },
   {
     "name": "Demon attack",

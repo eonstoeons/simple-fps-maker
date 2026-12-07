@@ -25,6 +25,7 @@
 import weaponManifest from './builtin/weapons/weapons.json';
 import type { PackProblem } from './creatures';
 import type { WeaponFrame } from './builtin';
+import { soundPresetId, weaponId } from './renamed';
 
 /** The game's own weapons (knife, pistol… crudexbow): a pack weapon's base is one of these. */
 export const CLASSIC_WEAPON_IDS: readonly string[] = Object.keys((weaponManifest as { weapons: Record<string, unknown> }).weapons);
@@ -306,7 +307,7 @@ export function parseWeaponPack(
       stats,
       frames,
       pickupUrl,
-      sound: { preset: typeof sound.preset === 'string' ? sound.preset : base, pitch: num(sound.pitch) ? Math.max(0.25, Math.min(4, sound.pitch)) : 1 },
+      sound: { preset: typeof sound.preset === 'string' ? soundPresetId(sound.preset) : base, pitch: num(sound.pitch) ? Math.max(0.25, Math.min(4, sound.pitch)) : 1 },
       notes: typeof raw.notes === 'string' ? raw.notes : '',
       ...(anim ? { anim } : {}),
       ...(anims ? { anims } : {}),
@@ -424,8 +425,8 @@ const ammoPickups = new Map<string, PackAmmo>();
 export const PACK_WEAPONS: ReadonlyMap<string, PackWeapon> = weapons;
 /** Every pack weapon, in pack-file order (as the packs list them). */
 export const PACK_WEAPON_LIST: readonly PackWeapon[] = [...weapons.values()];
-/** A pack weapon by id (undefined for the game's own weapons and unknown ids). */
-export const getPackWeapon = (id: string): PackWeapon | undefined => weapons.get(id);
+/** A pack weapon by id (undefined for the game's own weapons and unknown ids; an old id of a renamed one finds it: src/assets/renamed.ts). */
+export const getPackWeapon = (id: string): PackWeapon | undefined => weapons.get(weaponId(id));
 /** Every pack ammunition pickup, by id (ammo_revolver…). */
 export const PACK_AMMO: ReadonlyMap<string, PackAmmo> = ammoPickups;
 /** Every picture URL of every pack (also pictures no weapon uses), to leave unused ones out of exported games. */

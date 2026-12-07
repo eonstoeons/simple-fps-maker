@@ -123,6 +123,40 @@ function drawIcon(g: CanvasRenderingContext2D, icon: SignIcon, cx: number, cy: n
   g.restore();
 }
 
+/**
+ * A sign's words as lines, and their letter size: the biggest size (34 down to 7) at which they fit the board, a line
+ * too long for it broken between words, so "RESTRICTED ACCESS" goes onto two lines rather than shrink to a smudge.
+ * `measure`: a line's width at a letter size.
+ */
+export function fitSignText(text: string, measure: (line: string, px: number) => number, maxW: number, maxH: number): { lines: string[]; px: number } {
+  const given = text.split('\n').filter((l, _i, a) => l.trim() || a.length === 1);
+  const wrap = (px: number) => {
+    const out: string[] = [];
+    for (const line of given) {
+      const words = line.trim().split(/\s+/).filter(Boolean);
+      if (!words.length) {
+        out.push(line);
+        continue;
+      }
+      let cur = words[0];
+      for (const w of words.slice(1)) {
+        if (measure(`${cur} ${w}`, px) <= maxW) cur += ` ${w}`;
+        else {
+          out.push(cur);
+          cur = w;
+        }
+      }
+      out.push(cur);
+    }
+    return out;
+  };
+  for (let px = 34; px > 7; px--) {
+    const lines = wrap(px);
+    if (px * lines.length * 1.05 <= maxH && lines.every((l) => measure(l, px) <= maxW)) return { lines, px };
+  }
+  return { lines: wrap(7), px: 7 };
+}
+
 /** Draw the board (128 × 64) at (0, top) of a canvas. */
 function drawBoard(g: CanvasRenderingContext2D, style: SignStyle, top: number, picture: CanvasImageSource | null): void {
   const W = 128;
@@ -155,17 +189,13 @@ function drawBoard(g: CanvasRenderingContext2D, style: SignStyle, top: number, p
   if (hasIcon) drawIcon(g, style.icon, 30, H / 2, iconSize, style.fg, style.bg);
   const left = hasIcon ? 52 : 10;
   const right = W - 10;
-  const lines = style.text.split('\n').filter((l, _i, a) => l.trim() || a.length === 1);
   const font = SIGN_FONTS.find((f) => f.id === style.font) ?? SIGN_FONTS[0];
-  const maxW = right - left;
-  const maxH = H - 16;
-  let px = 34;
-  const fits = () => {
-    g.font = font.css.replace('{px}', String(px));
-    const widest = Math.max(...lines.map((l) => g.measureText(l).width));
-    return widest <= maxW && px * lines.length * 1.05 <= maxH;
+  const measure = (line: string, size: number) => {
+    g.font = font.css.replace('{px}', String(size));
+    return g.measureText(line).width;
   };
-  while (px > 7 && !fits()) px--;
+  const { lines, px } = fitSignText(style.text, measure, right - left, H - 16);
+  g.font = font.css.replace('{px}', String(px));
   g.fillStyle = style.fg;
   g.textAlign = 'center';
   g.textBaseline = 'middle';

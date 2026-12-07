@@ -13,9 +13,9 @@
   "cat": "Enemies and monsters",
   "sub": "Undead",
   "covers": [
-   "creature:undead_shambler"
+   "creature:undead_lost_clerk"
   ],
-  "notes": "monsters pack; checked on review undead_shambler: pass 4 (final renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review undead_lost_clerk: pass 4 (final renders, 2026-12-06)."
  },
  {
   "name": "Fast zombie",
@@ -103,9 +103,9 @@
   "cat": "Enemies and monsters",
   "sub": "Undead",
   "covers": [
-   "creature:undead_shambler"
+   "creature:undead_lost_clerk"
   ],
-  "notes": "monsters pack; checked on review undead_shambler: pass 4 (final renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review undead_lost_clerk: pass 4 (final renders, 2026-12-06)."
  },
  {
   "name": "Zombie patient",
@@ -342,13 +342,13 @@
   "notes": "monsters pack; checked on review undead_executioner: pass 8 (final renders, 2026-12-06)."
  },
  {
-  "name": "Revenant",
+  "name": "Rustbound knight",
   "cat": "Enemies and monsters",
   "sub": "Undead",
   "covers": [
-   "creature:undead_revenant"
+   "creature:undead_rustbound_knight"
   ],
-  "notes": "monsters pack; checked on review undead_revenant: pass 5 (final renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review undead_rustbound_knight: pass 5 (final renders, 2026-12-06)."
  },
  {
   "name": "Other undead variants",
@@ -385,36 +385,36 @@
   "cat": "Enemies and monsters",
   "sub": "Demons and hellspawn",
   "covers": [
-   "creature:demon_imp"
+   "creature:demon_cinderling"
   ],
-  "notes": "monsters pack; checked on review demon_imp: pass 4 (final renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review demon_cinderling: pass 4 (final renders, 2026-12-06)."
  },
  {
-  "name": "Imp",
+  "name": "Cinderling",
   "cat": "Enemies and monsters",
   "sub": "Demons and hellspawn",
   "covers": [
-   "creature:demon_imp"
+   "creature:demon_cinderling"
   ],
-  "notes": "monsters pack; checked on review demon_imp: pass 4 (final renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review demon_cinderling: pass 4 (final renders, 2026-12-06)."
  },
  {
   "name": "Small demon",
   "cat": "Enemies and monsters",
   "sub": "Demons and hellspawn",
   "covers": [
-   "creature:demon_imp"
+   "creature:demon_cinderling"
   ],
-  "notes": "monsters pack; checked on review demon_imp: pass 4 (final renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review demon_cinderling: pass 4 (final renders, 2026-12-06)."
  },
  {
   "name": "Fire-spitting demon",
   "cat": "Enemies and monsters",
   "sub": "Demons and hellspawn",
   "covers": [
-   "creature:demon_imp"
+   "creature:demon_cinderling"
   ],
-  "notes": "monsters pack; checked on review demon_imp: pass 4 (final renders, 2026-12-06). The imp throws fireballs."
+  "notes": "monsters pack; checked on review demon_cinderling: pass 4 (final renders, 2026-12-06). The cinderling throws fireballs."
  },
  {
   "name": "Armored demon",
@@ -538,9 +538,9 @@
   "cat": "Enemies and monsters",
   "sub": "Demons and hellspawn",
   "covers": [
-   "creature:demon_bomb_imp"
+   "creature:demon_bomb_cinderling"
   ],
-  "notes": "monsters pack; checked on review demon_bomb_imp: pass 4 (final renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review demon_bomb_cinderling: pass 4 (final renders, 2026-12-06)."
  },
  {
   "name": "Possessed civilian",
@@ -673,9 +673,9 @@
   "cat": "Enemies and monsters",
   "sub": "Demons and hellspawn",
   "covers": [
-   "creature:demon_imp_swarm"
+   "creature:demon_cinder_swarm"
   ],
-  "notes": "monsters pack; checked on review demon_imp_swarm: pass 8 (final renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review demon_cinder_swarm: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Horned beast",

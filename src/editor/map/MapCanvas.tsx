@@ -272,7 +272,14 @@ export function MapCanvas() {
     }
     if (!stairs.length && !plain.length) return;
     const id = floor.id;
-    store.strokeLevel((l) => eraseWithStairs(l, l.floors.findIndex((x) => x.id === id), stairs, plain));
+    store.strokeLevel((l) =>
+      eraseWithStairs(
+        l,
+        l.floors.findIndex((x) => x.id === id),
+        stairs,
+        plain,
+      ),
+    );
   }
 
   // Dragging a texture or an object from a list onto the map lands on the drop: the API waits meanwhile
@@ -512,6 +519,18 @@ export function MapCanvas() {
         store.strokeLevel((l) => setMapPlayerStart(l, store.floor!.id, cell));
         drag.current = { kind: 'start', at: cell };
         return;
+      case 'exit': {
+        // On an exit already there: select it, and a drag moves it. Elsewhere: put a level exit down.
+        const t = thingAt(level, mx, my);
+        if (t?.type === 'exit') {
+          store.setSelection({ things: [t.id] });
+          store.beginStroke('Move object');
+          drag.current = { kind: 'thing', id: t.id, moved: false };
+          return;
+        }
+        commands.placeThing(cell, 'exit', { hand: true });
+        return;
+      }
       case 'thing': {
         const type = s.brush.thing;
         // A switch goes on the wall nearest the click.

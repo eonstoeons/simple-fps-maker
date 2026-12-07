@@ -1,6 +1,6 @@
 /** The bar above the map: the active tool's name, a hint, and its options. */
 import { Eraser, Focus, Grid3x3, Layers, Layers2, Maximize, Mountain, TriangleAlert, ZoomIn, ZoomOut } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { store, useEditor } from '../store';
 import { toolInfo } from '../tools';
 import { Segmented, Stepper } from './controls';
@@ -31,6 +31,13 @@ export function ToolOptionsBar() {
   const info = toolInfo(tool);
   const setB = store.setBrush.bind(store);
   const setO = store.setOptions.bind(store);
+  // The Stairs tool's extras stay folded away: dragging works without them. When one is changed, the button says so.
+  const [stairsMore, setStairsMore] = useState(false);
+  const stairsChanges = [
+    o.stairsDirection === 'up' ? 'up' : o.stairsDirection === 'down' ? 'down' : '',
+    o.stairsStep === 2 ? 'tall steps' : '',
+    o.stairsWidth > 1 ? `${o.stairsWidth} wide` : '',
+  ].filter(Boolean);
 
   let opts: ReactNode = null;
   switch (tool) {
@@ -140,35 +147,48 @@ export function ToolOptionsBar() {
           <Opt label="Side walls">
             <TexturePicker compact use="wall" value={brush.wall} onChange={(wall) => setB({ wall })} />
           </Opt>
-          <Opt label="Direction">
-            <Segmented
-              value={o.stairsDirection}
-              options={[
-                { value: 'up', label: 'Up', tip: 'One stair up per cell. Stairs that end at a room at another height meet it by themselves.' },
-                { value: 'down', label: 'Down', tip: 'One stair down per cell. Stairs that end at a room at another height meet it by themselves.' },
-                {
-                  value: 'next-floor',
-                  label: 'To floor above',
-                  tip: 'Climb exactly to the floor above. Drag to choose the direction; the stairs get as long as they need. To go down a floor, build the stairs on the floor below.',
-                },
-              ]}
-              onChange={(stairsDirection) => setO({ stairsDirection })}
-              testId="opt-stairs-dir"
-            />
-          </Opt>
-          <Opt label="Step height">
-            <Segmented
-              value={o.stairsStep}
-              options={[
-                { value: 1, label: 'Low', tip: '1 height step per stair: gentle, more stairs' },
-                { value: 2, label: 'Tall', tip: '2 height steps per stair: steep, fewer stairs' },
-              ]}
-              onChange={(stairsStep) => setO({ stairsStep })}
-            />
-          </Opt>
-          <Opt label="Width">
-            <Segmented value={o.stairsWidth} options={WIDTHS} onChange={(stairsWidth) => setO({ stairsWidth })} />
-          </Opt>
+          <button
+            className={`mini-btn${stairsMore ? ' on' : ''}`}
+            aria-expanded={stairsMore}
+            data-testid="opt-stairs-more"
+            data-tip="Optional: direction, step height and width. The stairs work without them: drag and let go."
+            onClick={() => setStairsMore(!stairsMore)}
+          >
+            {stairsMore ? 'Fewer options' : `Optional${stairsChanges.length ? `: ${stairsChanges.join(', ')}` : '…'}`}
+          </button>
+          {stairsMore && (
+            <>
+              <Opt label="Direction">
+                <Segmented
+                  value={o.stairsDirection === 'next-floor' ? 'auto' : o.stairsDirection}
+                  options={[
+                    {
+                      value: 'auto',
+                      label: 'Auto',
+                      tip: 'Fit themselves: up or down to a room at another height where you let go, or up to the floor above when it has floor there. Otherwise one stair up per cell.',
+                    },
+                    { value: 'up', label: 'Up', tip: 'One stair up per cell (they still meet a room at another height). Never to the floor above.' },
+                    { value: 'down', label: 'Down', tip: 'One stair down per cell (they still meet a room at another height).' },
+                  ]}
+                  onChange={(stairsDirection) => setO({ stairsDirection })}
+                  testId="opt-stairs-dir"
+                />
+              </Opt>
+              <Opt label="Step height">
+                <Segmented
+                  value={o.stairsStep}
+                  options={[
+                    { value: 1, label: 'Low', tip: '1 height step per stair: gentle, more stairs' },
+                    { value: 2, label: 'Tall', tip: '2 height steps per stair: steep, fewer stairs' },
+                  ]}
+                  onChange={(stairsStep) => setO({ stairsStep })}
+                />
+              </Opt>
+              <Opt label="Width">
+                <Segmented value={o.stairsWidth} options={WIDTHS} onChange={(stairsWidth) => setO({ stairsWidth })} />
+              </Opt>
+            </>
+          )}
         </>
       );
       break;
@@ -382,7 +402,7 @@ export function ViewControls() {
       {toggle('grid', <Grid3x3 size={15} />, 'Show the grid', 'Shift+G')}
       {toggle('heights', <Mountain size={15} />, 'Show floor heights (ceiling heights in ceiling view)', 'Shift+H')}
       {toggle('ceilings', <Layers size={15} />, 'Show ceilings instead of floors', 'Shift+C')}
-      {toggle('below', <Layers2 size={15} />, 'Show the floor below, faintly')}
+      {toggle('below', <Layers2 size={15} />, 'Show floor below: its rooms outlined in blue and its stairs in violet, over this floor')}
       {toggle('problems', <TriangleAlert size={15} />, 'Mark problem areas on the map')}
       <span className="vc-sep" />
       <button

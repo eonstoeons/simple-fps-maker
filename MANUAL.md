@@ -88,13 +88,14 @@ Everything you do can be undone with **Ctrl+Z** and redone with **Ctrl+Y**. Pres
 | Grab | M | Drag the map to move around it. It never changes the map. |
 | Room | R | Drag a rectangle to build a room with walls. Rooms that overlap join together. Choose a **Style** in the options bar and the room comes with that style's textures, light and furniture. There are almost 200 styles in groups: Modern, Industrial, Military, Medical and horror, Sci-fi, Fantasy and medieval, Ancient, Nature, Prehistoric, and Corridors and arenas (office, morgue, barracks, reactor room, throne room, royal tomb, forest, lake, fern forest, boss arena…). The furniture stands in the corners and along the walls, with the middle of each wall and the cell inside it left clear for doors. Some styles also give the middle of a room at least 4 × 4 inside its own floor: a raised dais, a sunken pit, a pool to wade or swim in, or a pit of lava or acid that hurts. A dry, level strip along the walls stays free to walk round it. **Plain room** makes an empty one. |
 | Corridor | H | Drag from one room to another; it cuts through the walls to connect them. |
-| Stairs | S | Drag in the direction the stairs should climb. Each cell is one stair. Drag them into a room at another height and they fit themselves to meet it: the preview says how ("4 stairs up: height 0 → 4, meets the room"), or turns red if the drag is too short even at the steepest. |
+| Stairs | S | Drag from where you are to where you want to get to, and let go. The stairs fit themselves: up or down to a room at another height, or up to the floor above when it has floor there (they cut the opening they need); over empty space, one stair up per cell. The preview says what you'll get ("4 steps up to the higher room", "10 steps up to Floor 2"), or how to fix a drag that is too short. Direction, step height and width are optional extras. To take stairs away, right-click them and choose **Remove stairs**: they go back to plain floor, and one undo brings them back. |
 | Door | D | Click a wall or a corridor gap to put a door there. Click an existing door to give it the key colour and texture chosen in the options bar. |
 | Window | W | Click a wall between two open spaces to cut a window. |
 | Wall, Floor, Ceiling | B, F, C | Paint cells with the chosen texture. |
 | Fill | G | Fill a connected area. |
 | Eraser | E | Clear cells back to empty space. To erase with the right mouse button whatever tool is chosen, turn on **Right-click erase** (the eraser button at the bottom right of the map, or Settings): then hold the right button and drag to erase many cells at once, with the brush size. It is off at first, so a right-click opens the map's menu; with it on, **Shift + right-click** opens the menu. |
 | Player Start | P | Click where the player begins; drag away to choose which way they face. |
+| Level Exit | X | Click open floor where the map ends. When the player walks onto it the mission is complete, and the game goes on to the next map or chapter if there is one. A map can have several exits; click one to select it, drag to move it. |
 | Place Object | O | Click open floor to place the object chosen in a library tab. The new object is selected, so its settings show at once. |
 | Pick Textures | I | Click a cell to copy its textures into your brushes. |
 
@@ -115,7 +116,7 @@ When a tool is chosen, its options appear in the bar above the map (sizes, heigh
 
 ### Floors and heights
 
-A map can have many floors, one above the other. The **floor strip** beside the map lists them: click a floor to edit it, **+ Above** and **+ Below** add one, and **⋯** (or a right-click) has the rest. With two or more floors, the map's corner names the floor you are editing. On a phone the strip folds into a small button in the map's corner. Stairs that climb to the next floor's height join the two floors.
+A map can have many floors, one above the other. The **floor strip** beside the map lists them: click a floor to edit it, **+ Above** and **+ Below** add one, and **⋯** (or a right-click) has the rest. With two or more floors, the map's corner names the floor you are editing. On a phone the strip folds into a small button in the map's corner. Stairs that climb to the next floor's height join the two floors. While you edit a floor, the floor below shows through: its rooms outlined in blue and its stairs in violet ("stairs up from Floor 1"), so you can line things up; the **Show floor below** switch under the map turns it off. Right-click there to remove stairs that come up from the floor below.
 
 Each cell has a floor height and a ceiling height (in steps; a standard wall is 8). The player can climb 2 steps at a time and needs 6 steps of headroom. Select cells and change their heights in the right panel.
 
@@ -380,7 +381,7 @@ The **Story** tab has six things to place on the map, and lists everything else 
 
 | Thing | What it is |
 | --- | --- |
-| **Wall sign** | A sign on a wall: EXIT, WARNING, DANGER, a floor number, an arrow, or your own words and colours. Place it beside a wall, like a switch. |
+| **Wall sign** | A sign on a wall: EXIT, WARNING, DANGER, a floor number, an arrow, or your own words and colours. Place it beside a wall, like a switch. A new sign starts as EXIT; type a room's name over it and it becomes a plain board (pick a Kind for another look). Long words go onto two or three lines. |
 | **Sign on a post** | A standing sign for big rooms and open ground. |
 | **Document** | A note, journal, diary, letter, medical or research report, classified file, audio log or newspaper the player can read. |
 | **Wall computer** | A screen on a wall. Using it shows one of your documents as a computer screen. |

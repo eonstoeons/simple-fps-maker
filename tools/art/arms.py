@@ -250,7 +250,7 @@ W('shock_gun', 'Shock gun', 'plasma', 'gun', OD, 0.45, ['scifi'], ['shock', 'ele
   (14, 6, 30, 1.6, 22), ('tesla', 1.0), pack=EN, rig='smg')
 W('poison_launcher', 'Poison launcher', 'grenade', 'gun', OD, 0.44, ['scifi', 'horror'], ['launcher', 'poison', 'gas', 'toxic', 'canisters'],
   (70, 1.2, 6, 2.2, 40), ('bio', 0.8), pack=EN, rig='grenade')
-W('gravity_gun', 'Gravity gun', 'plasma', 'gun', OD, 0.46, ['scifi'], ['gravity', 'experimental', 'rings', 'singularity', 'blue'],
+W('implosion_projector', 'Implosion projector', 'plasma', 'gun', OD, 0.46, ['scifi'], ['gravity', 'experimental', 'rings', 'singularity', 'blue'],
   (34, 1.4, 20, 2.2, 40), ('particle', 0.7), pack=EN, rig='plasma')
 W('tether_gun', 'Tether gun', 'crossbow', 'gun', OD, 0.45, ['scifi', 'urban'], ['tether', 'grapple', 'cable', 'line launcher', 'orange'],
   (60, 0.9, 1, 1.4, 30), ('harpoon', 1.2), pack=EN, rig='smg')
@@ -1678,7 +1678,7 @@ if IN_BLENDER:
     GRAV_SHELL = lambda: mat('arm_grav_shell', (0.16, 0.17, 0.24), 0.55, 0.35)
     GRAV_TRIM = lambda: mat('arm_grav_trim', (0.62, 0.6, 0.55), 0.8, 0.3)
 
-    def build_gravity_gun(root):
+    def build_implosion_projector(root):
         """A slate-blue gun with a lens of rings at the front round a black sphere: it pulls."""
         body = [(-0.09, 0.075), (0.1, 0.075), (0.13, 0.064), (0.13, 0.0), (0.1, -0.014), (0.0, -0.014), (-0.09, 0.004)]
         prism(root, body, 0.056, m=GRAV_SHELL(), bev=0.008, name='body')

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { store, useEditor } from '../store';
 import { TOOLS } from '../tools';
 import type { ToolId } from '../types';
-import { CeilingIcon, CorridorIcon, FloorIcon, RoomIcon, StairsIcon, StartIcon } from './icons';
+import { CeilingIcon, CorridorIcon, ExitIcon, FloorIcon, RoomIcon, StairsIcon, StartIcon } from './icons';
 
 const ICONS: Record<ToolId, ReactNode> = {
   select: <MousePointer2 size={18} />,
@@ -19,6 +19,7 @@ const ICONS: Record<ToolId, ReactNode> = {
   fill: <PaintBucket size={18} />,
   erase: <Eraser size={18} />,
   start: <StartIcon />,
+  exit: <ExitIcon />,
   thing: <PackagePlus size={18} />,
   pick: <Pipette size={18} />,
 };
@@ -28,7 +29,7 @@ const GROUPS: ToolId[][] = [
   ['select', 'hand'],
   ['room', 'corridor', 'stairs', 'door', 'window'],
   ['wall', 'floor', 'ceiling', 'fill', 'erase'],
-  ['start', 'thing', 'pick'],
+  ['start', 'exit', 'thing', 'pick'],
 ];
 
 export function ToolStrip() {

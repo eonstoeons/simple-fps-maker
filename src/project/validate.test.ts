@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createLevel } from './defaults';
 import { addFloor, editFloor, setMapPlayerStart } from './maps';
 import { createCorridor, createRoom, createStairs, paintCells, placeDoor, placeThing, setThingProps, toggleLink, updateCells } from './ops';
+import { newEvent } from './story';
 import { buildTemplateLevel } from './templates';
 import { MAX_FLOORS, OPEN, type Floor, type Level } from './types';
 import { canStep, reachableFromStart, validateLevel } from './validate';
@@ -174,6 +175,9 @@ describe('keys, switches and exits', () => {
     let l = twoRooms();
     l = on(l, 0, (f) => ({ ...f, things: f.things.filter((t) => t.type !== 'exit') }));
     expect(ids(l)).toContain('no-exit');
+    // A story event that ends the map finishes it too.
+    const ends = { ...newEvent('Out', 'time'), actions: [{ do: 'end' as const }] };
+    expect(ids({ ...l, story: { ...l.story, events: [ends] } })).not.toContain('no-exit');
   });
 
   it('warns when a locked door has no key before it', () => {

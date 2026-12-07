@@ -559,9 +559,9 @@
     "sub": "Fantasy, unusual and experimental weapons",
     "kind": "combat",
     "covers": [
-      "weapon:gravity_gun"
+      "weapon:implosion_projector"
     ],
-    "notes": "Named \"Gravity gun\". Pack: arms-energy."
+    "notes": "Named \"Implosion projector\". Pack: arms-energy."
   },
   {
     "name": "Tether weapon",

@@ -57,7 +57,7 @@ screen opens them again.
 | Move around the map | Drag the scroll bars along the bottom and right of the map, use the Grab tool (M), or hold Space and drag. The mouse wheel zooms |
 | Draw a room | Room tool (R), drag a rectangle |
 | Join two rooms | Corridor tool (H), drag from one room to the other; it cuts through walls |
-| Add stairs | Stairs tool (S), drag in the direction you want to climb. Choose "To floor above" to climb to the next floor |
+| Add stairs | Stairs tool (S): drag from where you are to where you want to get to. They fit themselves to a room at another height or the floor above. Right-click them to remove them |
 | Add a floor | The floor panel at the top-left of the map: **+ Floor** (on top) or **+ Below** (a basement). Click a floor to edit it. Shift+Page Up / Page Down |
 | Cut a hole to the floor below | Floors tab: paint with **Opening** |
 | Sky, rain, fog, darkness, music | Press Esc so nothing is selected; the properties panel then shows the map, with Atmosphere. Four skies (sunny, cloudy, dusk, night) light every place open to the sky |

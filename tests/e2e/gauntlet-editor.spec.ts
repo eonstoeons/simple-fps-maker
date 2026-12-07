@@ -6,8 +6,10 @@
  * and the layout at in-between window sizes.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
-import { cell, cellPoint, clickCell, collectErrors, dragCells, newProject, openTab } from './helpers';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { cell, cellPoint, clickCell, collectErrors, dragCells, newProject, openTab, problemIds } from './helpers';
 
 async function start(page: Page, name = 'Editor Gauntlet') {
   await page.goto('/');
@@ -1797,5 +1799,422 @@ test('a library weapon: found by search, placed, picked up in a playtest, starte
   await page.getByTestId('gs-weapons-show').selectOption('used');
   await expect(page.getByTestId(`gs-weapon-${w.id}-damage`)).toHaveValue('77');
   await expect(page.getByTestId(`gs-weapon-${w.id}-start`)).toBeChecked();
+  expect(errors).toEqual([]);
+});
+
+// ---------------------------------------------------------------- stairs: drag, fit, remove (as in Doom mapping)
+
+const STAIR_SHOTS = process.env.SFM_SHOTS ?? 'test-results/stairs-shots';
+
+/** Floor heights along a row (a word for cells that are not floor), on the floor being edited or floor `f`. */
+async function stairRow(page: Page, y: number, x0: number, x1: number, f?: number) {
+  return page.evaluate(
+    ([y, x0, x1, f]) => {
+      const level = window.sfm.getLevel()!;
+      const floor = f === -1 ? level.floors.find((fl) => window.sfm.floors().find((x) => x.current)!.id === fl.id)! : level.floors[f];
+      const out: (number | string)[] = [];
+      for (let x = x0; x <= x1; x++) {
+        const c = floor.cells[y * floor.width + x];
+        out.push(c.kind === 'floor' ? (c.floor === 'open' ? 'opening' : c.floorHeight) : c.kind);
+      }
+      return out;
+    },
+    [y, x0, x1, f ?? -1] as const,
+  );
+}
+
+/** A low room (x 5..12), a room four steps higher (x 20..25) and a corridor between them along y = 7. */
+async function twoHeights(page: Page) {
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Stairs', 'empty');
+    sfm.createRoom(4, 4, 10, 8);
+    sfm.createRoom(19, 4, 8, 8, { floorHeight: 4 });
+    sfm.connect({ x: 12, y: 7 }, { x: 20, y: 7 });
+    sfm.placePlayerStart(6, 7, 0);
+    sfm.setView({ zoom: 30, x: 20, y: 20 });
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+}
+
+/** Drag the Stairs tool from one cell to another with the mouse; a screenshot of the preview before letting go. */
+async function dragStairs(page: Page, from: [number, number], to: [number, number], shot?: string) {
+  await page.keyboard.press('s');
+  const a = await cellPoint(page, from[0], from[1]);
+  const b = await cellPoint(page, to[0], to[1]);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 10 });
+  if (shot) await page.screenshot({ path: `${STAIR_SHOTS}/${shot}` });
+  await page.mouse.up();
+}
+
+test('stairs dragged between two rooms fit themselves; right-click → Remove stairs leaves walkable floor, and undo brings them back', async ({ page }) => {
+  const errors = collectErrors(page);
+  await twoHeights(page);
+  // No settings: the optional extras stay folded away.
+  await page.keyboard.press('s');
+  await expect(page.getByTestId('opt-stairs-dir')).toHaveCount(0);
+  await expect(page.getByTestId('opt-stairs-more')).toBeVisible();
+  await dragStairs(page, [13, 7], [19, 7], 'after-1-drag-preview.png');
+  expect(await stairRow(page, 7, 12, 20)).toEqual([0, 0, 0, 0, 1, 2, 3, 4, 4]);
+  expect(await problemIds(page)).not.toContain('stairs-dead-end');
+
+  // Right-click a stair (right-click erase is off): "Remove stairs" comes first.
+  await clickCell(page, 17, 7, { button: 'right' });
+  const menu = page.locator('.context-menu');
+  await expect(menu).toBeVisible();
+  await expect(menu.locator('button').first()).toHaveText(/^Remove stairs/);
+  await page.screenshot({ path: `${STAIR_SHOTS}/after-2-menu-on-stair.png` });
+  await menu.getByRole('menuitem', { name: /^Remove stairs/ }).click();
+  // Plain floor at the low room's height: nothing turned into empty space.
+  expect(await stairRow(page, 7, 12, 20)).toEqual([0, 0, 0, 0, 0, 0, 0, 4, 4]);
+  await page.screenshot({ path: `${STAIR_SHOTS}/after-3-removed.png` });
+  await page.keyboard.press('Control+z');
+  expect(await stairRow(page, 7, 12, 20)).toEqual([0, 0, 0, 0, 1, 2, 3, 4, 4]);
+  expect(errors).toEqual([]);
+});
+
+test('the right-click eraser, Del and Erase take stairs back to plain floor first; erasing again makes empty space; a click selects the whole staircase', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await twoHeights(page);
+  await dragStairs(page, [13, 7], [19, 7]);
+  const built = [0, 0, 0, 0, 1, 2, 3, 4, 4];
+  const flat = [0, 0, 0, 0, 0, 0, 0, 4, 4];
+
+  // The right-click eraser: once flattens, again erases that cell.
+  await page.getByTestId('right-erase').click();
+  await clickCell(page, 16, 7, { button: 'right' });
+  expect(await stairRow(page, 7, 12, 20)).toEqual(flat);
+  await page.screenshot({ path: `${STAIR_SHOTS}/after-4-right-erase-flat.png` });
+  await clickCell(page, 16, 7, { button: 'right' });
+  expect(await stairRow(page, 7, 12, 20)).toEqual([0, 0, 0, 0, 'empty', 0, 0, 4, 4]);
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  expect(await stairRow(page, 7, 12, 20)).toEqual(built);
+  await page.getByTestId('right-erase').click();
+
+  // The Select tool: a click on a stair selects the staircase, and Properties says what it is.
+  await page.keyboard.press('v');
+  await clickCell(page, 17, 7);
+  await expect(page.getByTestId('properties').locator('.panel-head h2')).toHaveText('Stairs');
+  await expect(page.getByTestId('stairs-summary')).toHaveText('Stairs: 4 steps, height 0 → 4');
+  // They join two rooms: turned around they would reach neither.
+  await expect(page.getByTestId('stairs-turn')).toBeDisabled();
+  await page.screenshot({ path: `${STAIR_SHOTS}/after-5-selected-stairs.png` });
+  await page.getByTestId('map-canvas').focus();
+  await page.keyboard.press('Delete');
+  expect(await stairRow(page, 7, 12, 20)).toEqual(flat);
+  await page.keyboard.press('Delete');
+  expect(await stairRow(page, 7, 12, 20)).toEqual([0, 0, 0, 0, 'empty', 'empty', 'empty', 4, 4]);
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  expect(await stairRow(page, 7, 12, 20)).toEqual(built);
+
+  // Erase this cell (the menu) does the same.
+  await clickCell(page, 16, 7, { button: 'right' });
+  await page
+    .locator('.context-menu')
+    .getByRole('menuitem', { name: /^Erase this cell/ })
+    .click();
+  expect(await stairRow(page, 7, 12, 20)).toEqual(flat);
+  // Remove stairs in Properties, on stairs in a room that can be turned around.
+  await page.keyboard.press('Control+z');
+  await page.evaluate(() => window.sfm.createStairs({ x: 6, y: 9 }, { x: 10, y: 9 }));
+  await page.keyboard.press('v');
+  await clickCell(page, 8, 9);
+  await expect(page.getByTestId('stairs-summary')).toHaveText('Stairs: 5 steps, height 0 → 5');
+  await page.getByTestId('stairs-turn').click();
+  expect(await stairRow(page, 9, 5, 11)).toEqual([0, 5, 4, 3, 2, 1, 0]);
+  await page.getByTestId('stairs-remove').click();
+  expect(await stairRow(page, 9, 5, 11)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+  await page.keyboard.press('Control+z');
+  expect(await stairRow(page, 9, 5, 11)).toEqual([0, 5, 4, 3, 2, 1, 0]);
+  expect(errors).toEqual([]);
+});
+
+test('a drag too short says how to fix it; the floor brush left on "Opening" never makes stairs of holes', async ({ page }) => {
+  const errors = collectErrors(page);
+  await twoHeights(page);
+  await page.evaluate(() => window.sfm.createRoom(19, 4, 8, 8, { floorHeight: 8 }));
+  // Eight steps up in two cells cannot be climbed even at the steepest (two steps a stair).
+  await dragStairs(page, [18, 7], [19, 7], 'after-6-too-short.png');
+  await expect(page.getByTestId('toasts')).toContainText('Too short: start 2 cells further back');
+  expect(await stairRow(page, 7, 18, 19)).toEqual([0, 0]);
+  // ACC-2: the floor brush is Opening (left from cutting a stairwell): the stairs still get solid floor.
+  await openTab(page, 'floors');
+  await page.getByTestId('tex-search').fill('opening');
+  await page.getByTestId('tex-open').click();
+  await page.getByTestId('tex-search').fill('');
+  await dragStairs(page, [13, 7], [19, 7]);
+  expect(await stairRow(page, 7, 12, 20)).toEqual([0, 1, 2, 3, 5, 6, 7, 8, 8]);
+  expect(await problemIds(page)).not.toContain('open-pit');
+  expect(errors).toEqual([]);
+});
+
+test('stairs to the floor above: no settings, an opening is cut, the player walks up and down with the keys; from Floor 2 the floor below shows them and a right-click removes them', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Two storeys', 'empty');
+    sfm.createRoom(2, 2, 22, 10);
+    sfm.addFloor('top');
+    sfm.switchFloor(1);
+    sfm.createRoom(2, 2, 22, 10);
+    sfm.switchFloor(0);
+    sfm.placePlayerStart(4, 4, 0);
+    sfm.setView({ zoom: 30, x: 20, y: 20 });
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  await dragStairs(page, [4, 8], [15, 8], 'after-7-drag-to-floor-2.png');
+  expect(await stairRow(page, 8, 3, 16, 0)).toEqual([0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0]);
+  // Floor 2: an opening over the stairs, floor where they land.
+  expect(await stairRow(page, 8, 12, 16, 1)).toEqual(['opening', 'opening', 'opening', 0, 0]);
+  const serious = await page.evaluate(() =>
+    window.sfm
+      .problems()
+      .filter((p) => p.severity !== 'info')
+      .map((p) => p.id),
+  );
+  expect(serious).toEqual([]);
+
+  // Walk up to Floor 2 and back down with the W key.
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect(page.getByTestId('play-view')).toBeVisible();
+  await expect.poll(async () => (await page.evaluate(() => window.sfm.play.state()!.frames)) ?? 0).toBeGreaterThan(5);
+  const walk = async (angle: number, done: (s: { x: number; z: number; floor: number }) => boolean) => {
+    await page.evaluate((a) => window.sfm.play.face(a), angle);
+    await page.keyboard.down('w');
+    await expect.poll(async () => done(await page.evaluate(() => window.sfm.play.state()!)), { timeout: 15_000 }).toBe(true);
+    await page.keyboard.up('w');
+    return page.evaluate(() => window.sfm.play.state()!);
+  };
+  await page.evaluate(() => window.sfm.play.teleport(3.5, 8.5, 0));
+  const up = await walk(0, (s) => s.z >= 9.9 && s.x > 16);
+  expect(up.floor).toBe(1);
+  const down = await walk(180, (s) => s.z <= 0.1 && s.x < 6);
+  expect(down.floor).toBe(0);
+  await page.evaluate(() => window.sfm.play.stop());
+  await expect(page.getByTestId('editor')).toBeVisible();
+
+  // From Floor 2 the stairs below are outlined, and a right-click there removes them.
+  await page.evaluate(() => window.sfm.switchFloor(1));
+  await expect(page.getByTestId('layer-below')).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: `${STAIR_SHOTS}/after-8-floor-2-shows-stairs-below.png` });
+  await clickCell(page, 9, 8, { button: 'right' });
+  const item = page.locator('.context-menu').getByRole('menuitem', { name: /^Remove stairs \(from Ground floor\)/ });
+  await expect(item).toBeVisible();
+  await page.screenshot({ path: `${STAIR_SHOTS}/after-9-floor-2-menu.png` });
+  await item.click();
+  expect(await stairRow(page, 8, 3, 16, 0)).toEqual(Array(13).fill(0).concat([0]));
+  // The opening was only there for the stairs: it is floor again.
+  expect(await stairRow(page, 8, 12, 16, 1)).toEqual([0, 0, 0, 0, 0]);
+  await page.screenshot({ path: `${STAIR_SHOTS}/after-10-floor-2-removed.png` });
+  await page.keyboard.press('Control+z');
+  expect(await stairRow(page, 8, 3, 16, 0)).toEqual([0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0]);
+  expect(await stairRow(page, 8, 12, 16, 1)).toEqual(['opening', 'opening', 'opening', 0, 0]);
+  // Show floor below is a switch, kept after a reload.
+  await page.getByTestId('layer-below').click();
+  await expect(page.getByTestId('layer-below')).toHaveAttribute('aria-pressed', 'false');
+  await page.screenshot({ path: `${STAIR_SHOTS}/after-11-floor-2-below-off.png` });
+  await page.keyboard.press('Control+s');
+  await expect.poll(() => page.evaluate(() => window.sfm.isDirty())).toBe(false);
+  await page.reload();
+  await expect(page.getByTestId('editor')).toBeVisible();
+  await expect(page.getByTestId('layer-below')).toHaveAttribute('aria-pressed', 'false');
+  await page.getByTestId('layer-below').click();
+  expect(errors).toEqual([]);
+});
+
+test('an older project with stairs to a second floor opens, and its stairs are removed from either floor', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  // The courtyard house template's stairs were built as before: no extra data marks them.
+  await page.evaluate(async () => {
+    await window.sfm.newProject('Older stairs', 'courtyard-house');
+    await window.sfm.save();
+  });
+  await page.reload();
+  await expect(page.getByTestId('editor')).toBeVisible();
+  await page.evaluate(() => {
+    window.sfm.switchFloor(0);
+    window.sfm.setView({ zoom: 26, x: 0, y: -380 });
+  });
+  expect(await stairRow(page, 28, 8, 14, 0)).toEqual([0, 2, 4, 6, 8, 10, 0]);
+  await clickCell(page, 11, 28, { button: 'right' });
+  await page
+    .locator('.context-menu')
+    .getByRole('menuitem', { name: /^Remove stairs/ })
+    .click();
+  expect(await stairRow(page, 28, 8, 14, 0)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+  // The stairwell's opening upstairs is closed again.
+  expect(await stairRow(page, 28, 9, 13, 1)).toEqual([0, 0, 0, 0, 0]);
+  await page.keyboard.press('Control+z');
+  expect(await stairRow(page, 28, 9, 13, 1)).toEqual(['opening', 'opening', 'opening', 'opening', 0]);
+  // From the floor above as well.
+  await page.evaluate(() => window.sfm.switchFloor(1));
+  await clickCell(page, 10, 28, { button: 'right' });
+  await page
+    .locator('.context-menu')
+    .getByRole('menuitem', { name: /^Remove stairs \(from / })
+    .click();
+  expect(await stairRow(page, 28, 8, 14, 0)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+  expect(errors).toEqual([]);
+});
+
+// ---------------------------------------------------------------- the Level Exit tool, under Player Start
+
+/** Hold W (facing `angle`) until the map-complete screen shows. */
+async function walkToExit(page: Page, angle: number): Promise<void> {
+  await page.evaluate((a) => window.sfm.play.face(a), angle);
+  await page.keyboard.down('w');
+  await expect(page.getByTestId('play-done')).toBeVisible({ timeout: 20_000 });
+  await page.keyboard.up('w');
+}
+
+/** Click through story slides, episode cards and "episode complete" until map `id` is being played. */
+async function untilMap(page: Page, id: string): Promise<void> {
+  for (let i = 0; i < 16; i++) {
+    const sc = await page.evaluate(() => window.sfm.shell.screen());
+    const at = await page.evaluate(() => window.sfm.shell.position()?.levelId ?? null);
+    if (sc === 'play' && at === id && (await page.evaluate(() => (window.sfm.play.state()?.frames ?? 0) > 2))) return;
+    if (sc === 'episode-done') await page.getByTestId('episode-done-go').click();
+    else if (sc !== 'play') await page.evaluate(() => window.sfm.shell.skipStory());
+    await page.waitForTimeout(300);
+  }
+  expect(await page.evaluate(() => window.sfm.shell.position()?.levelId)).toBe(id);
+}
+
+test('the Level Exit tool under Player Start puts exits on open floor, the map check asks for one, and walking onto it goes on to the next episode, then the ending (also exported)', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(400_000);
+  const errors = collectErrors(page);
+  await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 120_000 });
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible({ timeout: 60_000 });
+  const A = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Start to exit', 'empty');
+    sfm.createRoom(4, 4, 20, 10);
+    sfm.setView({ zoom: 30, x: 20, y: 20 });
+    return sfm.getProject()!.levels[0].id;
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  // The tool comes right after Player Start, with X as its key.
+  const order = await page.locator('[data-testid="tool-strip"] [data-tool]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tool')));
+  expect(order.slice(order.indexOf('start'), order.indexOf('start') + 2)).toEqual(['start', 'exit']);
+  await page.locator('[data-tool="start"]').click();
+  await clickCell(page, 6, 8);
+  // No exit yet: the map check says so plainly.
+  const noExit = await page.evaluate(() => window.sfm.problems().find((p) => p.id === 'no-exit'));
+  expect(noExit?.message).toBe("No exit: the player can't finish this map.");
+  expect(noExit?.hint).toContain('Level Exit');
+  await page.keyboard.press('x');
+  await expect(page.locator('[data-tool="exit"]')).toHaveAttribute('aria-pressed', 'true');
+  const exits = () =>
+    page.evaluate(() =>
+      window.sfm
+        .getLevel()!
+        .floors[0].things.filter((t) => t.type === 'exit')
+        .map((t) => [t.x, t.y]),
+    );
+  // Not in a wall, not in empty space: the usual plain message.
+  await clickCell(page, 4, 8);
+  await expect(page.getByTestId('toasts')).toContainText('Objects cannot go inside a wall');
+  await clickCell(page, 1, 1);
+  await expect(page.getByTestId('toasts')).toContainText('Nothing is built there yet');
+  expect(await exits()).toEqual([]);
+  await clickCell(page, 12, 8);
+  expect(await exits()).toEqual([[12.5, 8.5]]);
+  expect(await problemIds(page)).not.toContain('no-exit');
+  // A click on it selects it; a drag moves it.
+  await dragCells(page, [12, 8], [16, 8]);
+  expect(await exits()).toEqual([[16.5, 8.5]]);
+  // Several exits are allowed; right-click → Delete takes one away.
+  await clickCell(page, 20, 10);
+  expect(await exits()).toHaveLength(2);
+  await clickCell(page, 20, 10, { button: 'right' });
+  await page
+    .locator('.context-menu')
+    .getByRole('menuitem', { name: /^Delete level exit/ })
+    .click();
+  expect(await exits()).toEqual([[16.5, 8.5]]);
+  await page.screenshot({ path: `${STAIR_SHOTS}/exit-1-start-and-exit-on-the-map.png` });
+
+  // Map B, the only map of episode 2, gets its start and exit with the tool strip too.
+  const ids = await page.evaluate((A) => {
+    const sfm = window.sfm;
+    const B = sfm.addMap('empty', 'Map B');
+    sfm.createRoom(4, 4, 20, 10);
+    sfm.setView({ zoom: 30, x: 20, y: 20 });
+    return { A, B };
+  }, A);
+  await page.locator('[data-tool="start"]').click();
+  await clickCell(page, 6, 8);
+  await page.locator('[data-tool="exit"]').click();
+  await clickCell(page, 14, 8);
+  const camp = await page.evaluate(({ A, B }) => {
+    const sfm = window.sfm;
+    const e1 = sfm.story.addEpisode('Episode One', [A]);
+    const e2 = sfm.story.addEpisode('Episode Two', [B]);
+    const c = sfm.story.addCampaign('Two chapters', [e1, e2]);
+    sfm.switchMap(A);
+    return c;
+  }, ids);
+
+  // Play map A, walk onto its exit with the keyboard, "Map complete", Next: map B of episode 2.
+  await page.getByTestId('play-button').click();
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0), { timeout: 30_000 }).toBeGreaterThan(5);
+  await walkToExit(page, 0);
+  await expect(page.getByTestId('play-done')).toContainText('Map complete');
+  await page.screenshot({ path: `${STAIR_SHOTS}/exit-2-map-complete.png` });
+  await page.getByTestId('play-next').click();
+  await untilMap(page, ids.B);
+  // The last map: its exit gives the ending.
+  await walkToExit(page, 0);
+  await expect(page.getByTestId('play-done')).toContainText('You finished the game!');
+  await expect(page.getByTestId('play-next')).toHaveCount(0);
+  await page.screenshot({ path: `${STAIR_SHOTS}/exit-3-the-end.png` });
+  await page.getByTestId('play-done-exit').click();
+  await expect(page.getByTestId('editor')).toBeVisible();
+
+  // The same in the exported game (Export → web page), opened from disk with no network.
+  const out = resolve('.agents/fix-editor/exports');
+  mkdirSync(out, { recursive: true });
+  await page.getByTestId('export-button').click();
+  await expect(page.getByTestId('export-dialog')).toBeVisible();
+  await page.getByTestId('export-target').selectOption(`campaign:${camp}`);
+  await page.getByTestId('export-platform-html').click();
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 240_000 }), page.getByTestId('export-go').click()]);
+  const file = resolve(out, `level-exit-${Date.now()}.html`);
+  await download.saveAs(file);
+  const ctx = await browser.newContext();
+  await ctx.setOffline(true);
+  const game = await ctx.newPage();
+  const gameErrors = collectErrors(game);
+  await game.goto(pathToFileURL(file).href);
+  await expect(game.getByTestId('title-screen')).toBeVisible({ timeout: 60_000 });
+  await game.getByTestId('title-new').click();
+  await untilMap(game, ids.A);
+  await walkToExit(game, 0);
+  await expect(game.getByTestId('play-done')).toContainText('Map complete');
+  await game.getByTestId('play-next').click();
+  await untilMap(game, ids.B);
+  await walkToExit(game, 0);
+  await expect(game.getByTestId('play-done')).toContainText('You finished the game!');
+  await game.screenshot({ path: `${STAIR_SHOTS}/exit-4-exported-game-the-end.png` });
+  expect(gameErrors).toEqual([]);
+  await ctx.close();
   expect(errors).toEqual([]);
 });

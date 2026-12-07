@@ -6,7 +6,18 @@ import { FilePlus2, MessageSquarePlus, Pencil } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { newDialogue, newLine } from '../../project/dialogue';
 import { PLAYER_COLORS, PLAYER_COLOR_NAMES } from '../../project/multiplayer';
-import { ARTIFACT_ARTS, SIGN_FONTS, SIGN_ICONS, SIGN_TEMPLATES, artifactInfo, docKindInfo, newDocument, signStyle, type SignSize } from '../../project/story';
+import {
+  ARTIFACT_ARTS,
+  SIGN_FONTS,
+  SIGN_ICONS,
+  SIGN_TEMPLATES,
+  artifactInfo,
+  docKindInfo,
+  newDocument,
+  signStyle,
+  signTemplateOf,
+  type SignSize,
+} from '../../project/story';
 import { thingInfo } from '../../project/things';
 import type { Thing } from '../../project/types';
 import { commands } from '../commands';
@@ -46,7 +57,8 @@ export function StoryThingProps({ thing }: { thing: Thing }) {
 function SignProps({ thing }: { thing: Thing }) {
   const st = signStyle(thing.props);
   const post = thing.type === 'sign_post';
-  const template = typeof thing.props.template === 'string' ? thing.props.template : 'exit';
+  // With no kind picked, the one its words give it (EXIT, or a plain board once they say something else).
+  const template = signTemplateOf(thing.props).id;
   const placed = useEditor((s) => s.justPlaced === thing.id);
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {

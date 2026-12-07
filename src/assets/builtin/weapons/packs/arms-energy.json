@@ -495,8 +495,8 @@
    },
    "notes": ""
   },
-  "gravity_gun": {
-   "name": "Gravity gun",
+  "implosion_projector": {
+   "name": "Implosion projector",
    "base": "plasma",
    "group": "Odd and experimental",
    "packs": [
@@ -518,7 +518,7 @@
    },
    "frames": {
     "idle": {
-     "file": "gravity_gun_idle.png",
+     "file": "implosion_projector_idle.png",
      "x": 265,
      "y": 218,
      "w": 289,
@@ -529,7 +529,7 @@
      ]
     },
     "fire1": {
-     "file": "gravity_gun_fire1.png",
+     "file": "implosion_projector_fire1.png",
      "x": 260,
      "y": 206,
      "w": 296,
@@ -540,7 +540,7 @@
      ]
     },
     "fire2": {
-     "file": "gravity_gun_fire2.png",
+     "file": "implosion_projector_fire2.png",
      "x": 251,
      "y": 197,
      "w": 308,
@@ -551,7 +551,7 @@
      ]
     },
     "aim": {
-     "file": "gravity_gun_aim.png",
+     "file": "implosion_projector_aim.png",
      "x": 168,
      "y": 187,
      "w": 304,
@@ -566,7 +566,7 @@
      ]
     },
     "aimfire": {
-     "file": "gravity_gun_aimfire.png",
+     "file": "implosion_projector_aimfire.png",
      "x": 176,
      "y": 183,
      "w": 288,
@@ -581,7 +581,7 @@
      ]
     },
     "reload1": {
-     "file": "gravity_gun_reload1.png",
+     "file": "implosion_projector_reload1.png",
      "x": 0,
      "y": 152,
      "w": 545,
@@ -592,7 +592,7 @@
      ]
     },
     "reload2": {
-     "file": "gravity_gun_reload2.png",
+     "file": "implosion_projector_reload2.png",
      "x": 0,
      "y": 183,
      "w": 545,
@@ -603,7 +603,7 @@
      ]
     }
    },
-   "pickup": "gravity_gun",
+   "pickup": "implosion_projector",
    "sound": {
     "preset": "particle",
     "pitch": 0.7

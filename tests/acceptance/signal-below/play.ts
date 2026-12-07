@@ -260,11 +260,25 @@ export class Pilot {
           const n = await this.state();
           if (n.story.dialogue && n.story.dialogue.n === d.n) await this.page.keyboard.press('Space');
         } else await this.page.waitForTimeout(300);
-      } else await this.page.waitForTimeout(200);
+      } else {
+        // A cutscene: watched (no key pressed: Space, Enter or Esc would skip it); its captions are written down.
+        const el = this.page.getByTestId('cutscene-caption');
+        const cap = (await el.count()) ? (await el.first().innerText({ timeout: 300 }).catch(() => '')).replace(/\s+/g, ' ').trim() : '';
+        if (cap && !this.captions.includes(cap)) {
+          this.captions.push(cap);
+          this.say(`cutscene caption: "${cap}"`);
+          await shot(this.page, `p14-caption-${this.captions.length}`);
+        }
+        await this.messages();
+        await this.page.waitForTimeout(150);
+      }
       s = await this.state();
     }
     return true;
   }
+
+  /** Cutscene captions seen while walking (story()). */
+  captions: string[] = [];
 
   /** Messages seen at the top of the screen, in order (read from the page). */
   seen: string[] = [];
@@ -497,7 +511,9 @@ export class Pilot {
       await turn(null);
     };
     await this.lock();
+    let tick = 0;
     while (Date.now() - t0 < maxSeconds * 1000) {
+      if (tick++ % 8 === 0) await this.messages();
       const s = await this.state();
       if (s.dead || s.finished) return release();
       if (s.story.dialogue || s.story.cutscene) {

@@ -460,8 +460,8 @@
    "boss": false,
    "notes": "A rotting dog with bare ribs and dull glowing eyes. Fast; bites and pounces."
   },
-  "undead_shambler": {
-   "name": "Shambler",
+  "undead_lost_clerk": {
+   "name": "Lost clerk",
    "group": "undead",
    "family": "Zombies",
    "tags": [
@@ -476,7 +476,7 @@
     "survival"
    ],
    "sheet": {
-    "file": "undead_shambler.png",
+    "file": "undead_lost_clerk.png",
     "cols": 8,
     "tiles": 1,
     "size": 1.0,
@@ -4012,12 +4012,12 @@
    "boss": false,
    "notes": "The ghost of a knight: the same great helm and long sword, but all pale, faintly glowing blue-white with mist trailing off it."
   },
-  "undead_revenant": {
-   "name": "Revenant",
+  "undead_rustbound_knight": {
+   "name": "Rustbound knight",
    "group": "undead",
    "family": "Knights",
    "tags": [
-    "revenant",
+    "rustbound",
     "undead",
     "knight",
     "skull",
@@ -4030,7 +4030,7 @@
     "ancient"
    ],
    "sheet": {
-    "file": "undead_revenant.png",
+    "file": "undead_rustbound_knight.png",
     "cols": 8,
     "tiles": 1,
     "size": 1.35,

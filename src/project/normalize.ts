@@ -10,13 +10,24 @@ import { TEXTURE_SCALES, normalizeAdjust, normalizeSheet, normalizeStudioLayers 
 import { normalizeSky } from './skies';
 import { DEFAULT_LIGHT, DEFAULT_TEXTURES, EMPTY_CELL, createLevel, defaultEnvironment, defaultFloorName } from './defaults';
 import { makeId } from './ids';
+import { renameOldIds } from '../assets/renamed';
 import { maxFloorsFor } from './maps';
 import { clampHeight, normAngle } from './ops';
 import { normalizeRules } from './rules';
 import { normalizeMapModes } from './multiplayer';
-import { normalizeCampaigns, normalizeEpisodes } from './campaign';
+import { normalizeCampaigns, normalizeEpisodes, storyHolders } from './campaign';
 import { normalizeExportSettings } from './exporting';
-import { dropMissingDialogueRefs, dropMissingGotos, dropMissingStoryRefs, normalizeLevelStory, normalizeStory, type AssetCheck } from './story';
+import {
+  dropMissingDialogueRefs,
+  dropMissingGotos,
+  dropMissingScopes,
+  dropMissingStoryRefs,
+  episodeStoryAsLevel,
+  normalizeEpisodeStory,
+  normalizeLevelStory,
+  normalizeStory,
+  type AssetCheck,
+} from './story';
 import { normalizeTouchSettings } from './touch';
 import { normalizeHud } from './hud';
 import { readRecipe } from './music';
@@ -416,6 +427,8 @@ function normAsset(raw: unknown, usedIds: Set<string>): AssetMeta | null {
 }
 
 export function normalizeProject(raw: unknown): NormalizeResult {
+  // Built-in creatures and weapons that were given new ids: old ones become new ones first (src/assets/renamed.ts).
+  raw = renameOldIds(raw);
   if (!isObj(raw)) throw new ProjectError('This file does not contain a Simple FPS Maker project.');
   const repairs: string[] = [];
   if (raw.format !== undefined && raw.format !== PROJECT_FORMAT) throw new ProjectError('This file is not a Simple FPS Maker project.');
@@ -507,9 +520,17 @@ export function normalizeProject(raw: unknown): NormalizeResult {
     picture: (v: unknown) => asset(v, 'picture'),
     sound: (v: unknown) => asset(v, 'sound'),
     sequence: (v: unknown) => (typeof v === 'string' && seqIds.has(v) ? v : null),
+    // An episode's own events, with their dialogues, documents and sequences still there.
+    episodeStory: (v: unknown) => {
+      const es = normalizeEpisodeStory(v, asset);
+      if (es) dropMissingStoryRefs(episodeStoryAsLevel(es), story);
+      return es;
+    },
   };
   const episodes = normalizeEpisodes(raw.episodes, new Set(levels.map((l) => l.id)), refs);
-  dropMissingGotos(levels, story, new Set(episodes.map((e) => e.id)), new Set(levels.map((l) => l.id)));
+  dropMissingGotos(storyHolders({ levels, episodes }), story, new Set(episodes.map((e) => e.id)), new Set(levels.map((l) => l.id)));
+  // Story items for a deleted episode are shared again.
+  dropMissingScopes(story, new Set(episodes.map((e) => e.id)));
   const campaigns = normalizeCampaigns(raw.campaigns, new Set(episodes.map((e) => e.id)), refs, rules.difficulty.default);
   const now = Date.now();
   const project: Project = {

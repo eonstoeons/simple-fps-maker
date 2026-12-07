@@ -67,6 +67,14 @@ export const StartIcon = (p: P) => (
   </Svg>
 );
 
+/** A doorway with an arrow going out of it: where the map ends. */
+export const ExitIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M13 4H6v16h7" />
+    <path d="M10 12h10M16.5 8.5 20 12l-3.5 3.5" />
+  </Svg>
+);
+
 export const LogoMark = ({ size = 26 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
     <rect x="1" y="1" width="30" height="30" rx="4" fill="#f2a33a" />

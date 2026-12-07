@@ -9,6 +9,7 @@
 
 import { BELL, GLASS, LOUDNESS, SOUND_LEVELS, beep, breath, classicSound, crackle, creak, drops, rumble, Fx, type Formant, type Rand } from './sound';
 import { isSoundId } from '../project/media';
+import { voicePresetId } from '../assets/renamed';
 
 export type VoiceKind = 'idle' | 'alert' | 'attack' | 'pain' | 'death' | 'step';
 export const VOICE_KINDS: readonly VoiceKind[] = ['idle', 'alert', 'attack', 'pain', 'death', 'step'];
@@ -1200,8 +1201,8 @@ export const VOICE_PRESETS: readonly VoicePreset[] = [
     },
   },
   {
-    id: 'imp',
-    name: 'Imp',
+    id: 'cinderling',
+    name: 'Cinderling',
     about: 'Hissing cackles, spitting shrieks.',
     arch: 'person',
     f: 330,
@@ -2969,8 +2970,8 @@ function horn(fx: Fx, t: number, v: Voice, len: number, vol: number, k = 1): voi
 const FALLBACK = 'demon';
 const CLASSIC_KIND: Record<Exclude<VoiceKind, 'step'>, string> = { idle: 'idle', alert: 'sight', attack: 'attack', pain: 'pain', death: 'death' };
 
-/** Is this a voice preset? */
-export const isVoicePreset = (id: string): boolean => id in VOICES;
+/** Is this a voice preset? (A renamed preset's old id counts: src/assets/renamed.ts.) */
+export const isVoicePreset = (id: string): boolean => voicePresetId(id) in VOICES;
 
 /** The variations of one kind of sound for a preset (a built-in enemy's own sound comes last). */
 function variants(v: Voice, kind: VoiceKind): readonly { call: Call; classic: boolean }[] {
@@ -2986,18 +2987,18 @@ function variants(v: Voice, kind: VoiceKind): readonly { call: Call; classic: bo
 
 /** How many variations a preset has of a kind of sound. */
 export function voiceVariants(preset: string, kind: VoiceKind): number {
-  return variants(VOICES[preset] ?? VOICES[FALLBACK], kind).length;
+  return variants(VOICES[voicePresetId(preset)] ?? VOICES[FALLBACK], kind).length;
 }
 
 /** Is variation `i` of a preset's kind a built-in enemy's own sound (played as it always was)? */
 export function isClassicVariant(preset: string, kind: VoiceKind, i: number): boolean {
-  const vs = variants(VOICES[preset] ?? VOICES[FALLBACK], kind);
+  const vs = variants(VOICES[voicePresetId(preset)] ?? VOICES[FALLBACK], kind);
   return vs[((i % vs.length) + vs.length) % vs.length].classic;
 }
 
 /** The loudness (dB) a preset's kind of sound is trimmed to. */
 export function voiceTarget(preset: string, kind: VoiceKind): number {
-  const v = VOICES[preset] ?? VOICES[FALLBACK];
+  const v = VOICES[voicePresetId(preset)] ?? VOICES[FALLBACK];
   return VOICE_LOUDNESS[kind] + (v.loud ?? 0);
 }
 
@@ -3012,7 +3013,7 @@ export function playVoiceWith(
   kind: VoiceKind,
   opts: { pitch?: number; gain?: number; rng?: Rand; variant?: number; delay?: number } = {},
 ): void {
-  const id = preset in VOICES ? preset : FALLBACK;
+  const id = voicePresetId(preset) in VOICES ? voicePresetId(preset) : FALLBACK;
   const v = VOICES[id];
   const fx = new Fx(ctx, dest, opts.rng);
   const pitch = Math.max(0.25, Math.min(4, opts.pitch ?? 1));

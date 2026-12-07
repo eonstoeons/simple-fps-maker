@@ -48,10 +48,10 @@
   "ok": true
  },
  {
-  "id": "gravity_gun",
+  "id": "implosion_projector",
   "problems": [],
   "hurt": 34,
-  "frame": "gravity_gun/fire1",
+  "frame": "implosion_projector/fire1",
   "pack": "arms-energy.json",
   "ok": true
  },

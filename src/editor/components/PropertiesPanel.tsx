@@ -30,6 +30,7 @@ import { AppearsInModes, AppearsOn, Compass, DeleteButton, HiddenToggle, Positio
 import { LibThumb } from './Sidebar';
 import { elevationRange, findPlayerStart } from '../../project/maps';
 import { commands } from '../commands';
+import { floorStairs, stairsJoin, type StairRun } from '../../project/stairs';
 import { store, useEditor } from '../store';
 import { Field, Segmented, Slider, Stepper, Toggle, escPutsBack, useBoxText } from './controls';
 import { TexturePicker } from './TexturePicker';
@@ -92,8 +93,14 @@ export function PropertiesPanel() {
       );
     else body = <ThingBody thing={thing} />;
   } else if (cells.length) {
-    title = cells.length === 1 ? 'Cell' : `${cells.length} Cells`;
-    body = <CellProps cells={cells} level={level} />;
+    const stairs = selectedStairs(level, selection.cells);
+    title = stairs ? 'Stairs' : cells.length === 1 ? 'Cell' : `${cells.length} Cells`;
+    body = (
+      <>
+        {stairs && <StairsProps map={map} floor={level} run={stairs} />}
+        <CellProps cells={cells} level={level} />
+      </>
+    );
   } else {
     body = <LevelProps level={map} floor={level} />;
   }
@@ -122,6 +129,50 @@ export function PropertiesPanel() {
 }
 
 // ---------------------------------------------------------------- cells
+
+/** The staircase the selection is, exactly (a click on stairs selects all of them), or null. */
+function selectedStairs(floor: Floor, cells: readonly number[]): StairRun | null {
+  if (!cells.length) return null;
+  const { runs, of } = floorStairs(floor);
+  const r = of[cells[0]];
+  if (r < 0 || runs[r].cells.length !== cells.length || !cells.every((i) => of[i] === r)) return null;
+  return runs[r];
+}
+
+/** "Stairs: 8 steps, height 0 → 8", with Remove stairs and Turn around. */
+function StairsProps({ map, floor, run }: { map: Level; floor: Floor; run: StairRun }) {
+  const f = map.floors.indexOf(floor);
+  const at = { x: run.cells[0] % floor.width, y: Math.floor(run.cells[0] / floor.width) };
+  const joins = stairsJoin(map, f, run);
+  return (
+    <div className="prop-sections">
+      <section className="prop-section" data-testid="stairs-props">
+        <p className="prop-summary" data-testid="stairs-summary">
+          Stairs: {run.steps} step{run.steps === 1 ? '' : 's'}, height {run.bottom} → {run.top}
+        </p>
+        <div className="prop-row-buttons">
+          <button
+            className="btn"
+            data-testid="stairs-remove"
+            data-tip={`Back to plain floor at height ${run.base}, the floor the stairs start from. Undo brings them back.`}
+            onClick={() => commands.removeStairs(at, f)}
+          >
+            Remove stairs
+          </button>
+          <button
+            className="btn"
+            data-testid="stairs-turn"
+            disabled={joins}
+            data-tip={joins ? 'These stairs join two places at different heights: turned around they would reach neither.' : 'Climb the other way'}
+            onClick={() => commands.turnStairs(at)}
+          >
+            Turn around
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
 
 function CellProps({ cells, level }: { cells: Cell[]; level: Floor }) {
   const walls = cells.filter((c) => c.kind === 'wall').length;

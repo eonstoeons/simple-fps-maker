@@ -208,7 +208,10 @@ function riseTo(level: Level, f: number): number | null {
  */
 export function removeStairs(level: Level, f: number, run: StairRun): Level {
   const floor = level.floors[f];
-  let next = replaceFloor(level, updateCells(floor, run.cells, (c) => ({ ...c, floorHeight: run.base, ceilingHeight: run.ceiling })));
+  let next = replaceFloor(
+    level,
+    updateCells(floor, run.cells, (c) => ({ ...c, floorHeight: run.base, ceilingHeight: run.ceiling })),
+  );
   const above = level.floors[f + 1];
   const rise = riseTo(level, f);
   if (!above || rise === null || run.top + PLAYER_HEIGHT <= rise) return next;
@@ -222,7 +225,7 @@ export function removeStairs(level: Level, f: number, run: StairRun): Level {
     const area: number[] = [];
     const round = new Map<string, number>();
     seen[start] = 1;
-    for (let q = [start]; q.length; ) {
+    for (let q = [start]; q.length;) {
       const i = q.pop()!;
       area.push(i);
       const x = i % W;
@@ -240,7 +243,8 @@ export function removeStairs(level: Level, f: number, run: StairRun): Level {
       }
     }
     if (!area.every((i) => under.has(i))) continue;
-    const floorTex = [...round].sort((a, b) => b[1] - a[1])[0]?.[0] ?? run.cells.map((i) => floor.cells[i].floor).find((t) => t !== OPEN) ?? DEFAULT_TEXTURES.floor;
+    const floorTex =
+      [...round].sort((a, b) => b[1] - a[1])[0]?.[0] ?? run.cells.map((i) => floor.cells[i].floor).find((t) => t !== OPEN) ?? DEFAULT_TEXTURES.floor;
     close.set(floorTex, [...(close.get(floorTex) ?? []), ...area]);
   }
   let up = above;
@@ -331,7 +335,15 @@ export function buildStairs(level: Level, f: number, a: CellPos, b: CellPos, o: 
     } else if (u.kind === 'wall' && c.floorHeight + PLAYER_HEIGHT > rise) walls.push(i);
   }
   let up = updateCells(above, floors, ({ water: _w, lift: _l, ...c }) => ({ ...c, floor: OPEN }));
-  up = updateCells(up, walls, (c) => ({ ...c, kind: 'floor', floor: OPEN, ceiling: o.ceiling, floorHeight: 0, ceilingHeight: HEIGHT_STEPS_PER_WALL, door: null }));
+  up = updateCells(up, walls, (c) => ({
+    ...c,
+    kind: 'floor',
+    floor: OPEN,
+    ceiling: o.ceiling,
+    floorHeight: 0,
+    ceilingHeight: HEIGHT_STEPS_PER_WALL,
+    door: null,
+  }));
   if (up !== above) next = replaceFloor(next, up);
   return { level: next, plan };
 }

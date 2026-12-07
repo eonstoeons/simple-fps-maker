@@ -489,13 +489,18 @@ export function planStairs(floor: Floor, a: CellPos, b: CellPos, o: StairsOption
 export function createStairs(floor: Floor, a: CellPos, b: CellPos, o: StairsOptions): Floor {
   const plan = planStairs(floor, a, b, o);
   const w = new CellWriter(floor);
+  // Stairs are walked on: never an opening (a floor brush left on "Opening" after cutting a stairwell).
+  // Then each stair keeps the floor it is built on, or takes the floor of the room they start from.
+  const solid = (c: Cell | null) => (c && c.kind === 'floor' && c.floor !== OPEN ? c.floor : null);
+  const start = solid(cellAt(floor, a.x, a.y)) ?? solid(cellAt(floor, a.x - (plan.axis === 'x' ? plan.sign : 0), a.y - (plan.axis === 'y' ? plan.sign : 0)));
+  const stepFloor = (cell: Cell) => (o.floor !== OPEN ? o.floor : (solid(cell) ?? start ?? DEFAULT_TEXTURES.floor));
   for (const c of plan.cells) {
     const cell = w.get(c.x, c.y)!;
     w.set(c.x, c.y, {
       ...cell,
       kind: 'floor',
       wall: o.step,
-      floor: o.floor,
+      floor: stepFloor(cell),
       ceiling: cell.kind === 'floor' ? cell.ceiling : o.ceiling,
       floorHeight: c.floorHeight,
       ceilingHeight: c.ceilingHeight,

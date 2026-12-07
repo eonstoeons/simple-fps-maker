@@ -22,7 +22,7 @@ export const TOOLS: readonly ToolInfo[] = [
     id: 'stairs',
     name: 'Stairs',
     key: 'S',
-    hint: 'Drag in the direction the stairs should climb. Each cell is one stair. Drag into a room at another height and they fit themselves to meet it.',
+    hint: 'Drag from where you are to where you want to get to, and let go: the stairs fit themselves to a room at another height or the floor above there. Right-click stairs to remove them.',
   },
   {
     id: 'door',
@@ -42,6 +42,12 @@ export const TOOLS: readonly ToolInfo[] = [
     hint: 'Click or drag to clear cells back to empty space. Right-click erase (the eraser button under the map) lets the right mouse button erase with any tool.',
   },
   { id: 'start', name: 'Player Start', key: 'P', hint: 'Click where the player begins. Drag away from it to choose which way they face.' },
+  {
+    id: 'exit',
+    name: 'Level Exit',
+    key: 'X',
+    hint: 'Click open floor where the map ends. When the player reaches it, the mission is complete and the game goes on to the next map or chapter, if there is one.',
+  },
   {
     id: 'thing',
     name: 'Place Object',

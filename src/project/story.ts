@@ -16,7 +16,7 @@
  * props (see SIGN_* and ARTIFACT_* below). Everything is plain JSON.
  */
 import type { SoundId } from './media';
-import { flagName, normalizeDialogues, type Dialogue, type Speaker } from './dialogue';
+import { flagName, normScope, normalizeDialogues, type Dialogue, type Speaker, type StoryScope } from './dialogue';
 import { makeId } from './ids';
 import { MAX_MAP_SIZE, type KeyColor } from './types';
 
@@ -110,6 +110,8 @@ export interface StoryDocument {
   background: string | null;
   /** A recording that can be played while reading (an audio log). */
   audio: string | null;
+  /** Only one episode's maps show it (left out: every map, in every episode). */
+  scope?: StoryScope;
 }
 
 export const DOC_KINDS: readonly { id: DocKind; name: string; style: DocStyle; art: string }[] = [
@@ -233,6 +235,8 @@ export interface StorySequence {
   rate: number;
   /** Players may skip it. */
   skippable: boolean;
+  /** Only one episode's maps play it (left out: every map; an episode's own intro and ending play whatever it says). */
+  scope?: StoryScope;
 }
 
 // ---------------------------------------------------------------- events and cutscenes
@@ -445,6 +449,7 @@ export interface Story {
 
 export type SignTemplate =
   | 'exit'
+  | 'room'
   | 'warning'
   | 'danger'
   | 'restricted'
@@ -480,6 +485,7 @@ export interface SignStyle {
 
 export const SIGN_TEMPLATES: readonly { id: SignTemplate; name: string; style: SignStyle }[] = [
   { id: 'exit', name: 'EXIT', style: { text: 'EXIT', fg: '#f4fff4', bg: '#1f8a3a', border: true, font: 'block', icon: 'exit' } },
+  { id: 'room', name: 'Room name (plain)', style: { text: 'OFFICE', fg: '#f1f4f7', bg: '#2d343c', border: true, font: 'block', icon: 'none' } },
   { id: 'warning', name: 'WARNING', style: { text: 'WARNING', fg: '#17140a', bg: '#f2c230', border: true, font: 'block', icon: 'warning' } },
   { id: 'danger', name: 'DANGER', style: { text: 'DANGER', fg: '#fff5f2', bg: '#b3221b', border: true, font: 'block', icon: 'skull' } },
   { id: 'restricted', name: 'RESTRICTED AREA', style: { text: 'RESTRICTED\nAREA', fg: '#fff5f2', bg: '#7d1d1a', border: true, font: 'block', icon: 'none' } },
@@ -529,9 +535,23 @@ export type SignSize = keyof typeof SIGN_SIZES;
 const str = (v: unknown, d: string) => (typeof v === 'string' ? v : d);
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
+/** Words that say "exit" (a few languages too). */
+const EXIT_WORDS = /\b(exit|way out|salida|sortie|ausgang|uscita|uitgang|utgang)\b|sa[ií]da|wyj[sś]cie|выход|出口|非常口/i;
+
+/**
+ * The template a sign's look comes from: the kind picked for it; with none picked (a new sign starts so), EXIT while its
+ * words say so (or it has none), else a plain board: "STORAGE" never wears the emergency exit's green and running figure.
+ */
+export function signTemplateOf(props: Record<string, string | number | boolean>): (typeof SIGN_TEMPLATES)[number] {
+  const picked = SIGN_TEMPLATES.find((s) => s.id === props.template);
+  if (picked) return picked;
+  const text = typeof props.text === 'string' ? props.text : '';
+  return !text.trim() || EXIT_WORDS.test(text) ? SIGN_TEMPLATES[0] : SIGN_TEMPLATES.find((s) => s.id === 'room')!;
+}
+
 /** A sign's look, from its object props (anything missing comes from its template). */
 export function signStyle(props: Record<string, string | number | boolean>): SignStyle & { size: SignSize; image: string | null } {
-  const t = SIGN_TEMPLATES.find((s) => s.id === props.template) ?? SIGN_TEMPLATES[0];
+  const t = signTemplateOf(props);
   const font = SIGN_FONTS.some((f) => f.id === props.font) ? (props.font as SignFont) : t.style.font;
   const icon = SIGN_ICONS.some((f) => f.id === props.icon) ? (props.icon as SignIcon) : t.style.icon;
   const size = (props.size as string) in SIGN_SIZES ? (props.size as SignSize) : 'medium';
@@ -772,8 +792,15 @@ function normDocument(raw: unknown, used: Set<string>, asset: AssetCheck): Story
     style: DOC_STYLES.some((s) => s.id === raw.style) ? (raw.style as DocStyle) : docKindInfo(kind).style,
     background: asset(raw.background, 'picture'),
     audio: asset(raw.audio, 'sound'),
+    ...scoped(raw.scope),
   };
 }
+
+/** `{ scope }` when a file gives one, else nothing (so older items read back exactly as they were). */
+const scoped = (raw: unknown): { scope?: StoryScope } => {
+  const scope = normScope(raw);
+  return scope ? { scope } : {};
+};
 
 function normSlide(raw: unknown, used: Set<string>, asset: AssetCheck): Slide | null {
   if (!isObj(raw)) return null;
@@ -811,6 +838,7 @@ function normSequence(raw: unknown, used: Set<string>, asset: AssetCheck): Story
     voice: text(raw.voice, 200),
     rate: num(raw.rate, 0.5, 2, 1),
     skippable: raw.skippable !== false,
+    ...scoped(raw.scope),
   };
 }
 
@@ -923,11 +951,10 @@ export function normStep(raw: unknown, allowSteps: boolean, asset: AssetCheck): 
   return null;
 }
 
-export function normalizeLevelStory(raw: unknown, asset: AssetCheck): LevelStory {
-  const r = isObj(raw) ? raw : {};
-  const used = new Set<string>();
+/** Events read back from a file (up to `max`). */
+function normEvents(raw: unknown, used: Set<string>, asset: AssetCheck, max: number): GameEvent[] {
   const events: GameEvent[] = [];
-  for (const e of Array.isArray(r.events) ? r.events.slice(0, 500) : []) {
+  for (const e of Array.isArray(raw) ? raw.slice(0, max) : []) {
     if (!isObj(e)) continue;
     events.push({
       id: idOr(e.id, 'evt', used),
@@ -937,6 +964,13 @@ export function normalizeLevelStory(raw: unknown, asset: AssetCheck): LevelStory
       once: e.once !== false,
     });
   }
+  return events;
+}
+
+export function normalizeLevelStory(raw: unknown, asset: AssetCheck): LevelStory {
+  const r = isObj(raw) ? raw : {};
+  const used = new Set<string>();
+  const events = normEvents(r.events, used, asset, 500);
   const cutscenes: Cutscene[] = [];
   for (const c of Array.isArray(r.cutscenes) ? r.cutscenes.slice(0, 200) : []) {
     if (!isObj(c)) continue;
@@ -1036,11 +1070,14 @@ export function dropMissingDialogueRefs(story: Story, cutscenes?: ReadonlySet<st
     }
 }
 
-/** Every action of a project's story: its maps' events and cutscene steps, and its dialogue lines and choices. */
-export function* storyActions(levels: readonly { story: LevelStory }[], story: Story): Generator<CutsceneStep> {
+/** What has events (a map, an episode) and maybe cutscenes (a map). */
+export type StoryHolder = { story: { events: readonly GameEvent[]; cutscenes?: readonly Cutscene[] } };
+
+/** Every action of a project's story: its maps' (and episodes') events and cutscene steps, and its dialogue lines and choices. */
+export function* storyActions(levels: readonly StoryHolder[], story: Story): Generator<CutsceneStep> {
   for (const l of levels) {
     for (const e of l.story.events) yield* e.actions;
-    for (const c of l.story.cutscenes) yield* c.steps;
+    for (const c of l.story.cutscenes ?? []) yield* c.steps;
   }
   for (const d of story.dialogues)
     for (const line of d.lines) {
@@ -1053,12 +1090,56 @@ export function* storyActions(levels: readonly { story: LevelStory }[], story: S
  * "Go to" actions that name an episode or a map no longer in the project: that part is cleared (the checker then
  * says the action goes nowhere). The action itself is kept, so nothing the creator made goes without a word.
  */
-export function dropMissingGotos(levels: readonly { story: LevelStory }[], story: Story, episodes: ReadonlySet<string>, maps: ReadonlySet<string>): void {
+export function dropMissingGotos(levels: readonly StoryHolder[], story: Story, episodes: ReadonlySet<string>, maps: ReadonlySet<string>): void {
   for (const a of storyActions(levels, story)) {
     if (a.do !== 'goto') continue;
     if (a.episode && !episodes.has(a.episode)) a.episode = null;
     if (a.level && !maps.has(a.level)) a.level = null;
   }
+}
+
+// ---------------------------------------------------------------- episodes: their own story, and story items for one episode
+
+/** An episode's own story: events that run on every one of its maps, as each map's own do (missing in older projects: none). */
+export interface EpisodeStory {
+  events: GameEvent[];
+}
+
+/** What an episode's events can wait for: nothing that belongs to one map. */
+export const EPISODE_TRIGGERS: readonly TriggerKind[] = ['start', 'time', 'all_killed', 'finish', 'flag'];
+/** What they can do: nothing that needs a place, an object or a cutscene of one map. */
+export const EPISODE_ACTIONS: readonly ActionKind[] = ['message', 'dialogue', 'sequence', 'document', 'sound', 'music', 'light', 'give', 'flag', 'end', 'goto'];
+
+/** An episode's story read back from a file; undefined when it has no events (as in older projects). */
+export function normalizeEpisodeStory(raw: unknown, asset: AssetCheck): EpisodeStory | undefined {
+  const r = isObj(raw) ? raw : {};
+  const events = normEvents(r.events, new Set(), asset, 200)
+    .filter((e) => EPISODE_TRIGGERS.includes(e.trigger.kind))
+    .map((e) => ({ ...e, actions: e.actions.filter((a) => EPISODE_ACTIONS.includes(a.do)) }));
+  return events.length ? { events } : undefined;
+}
+
+/** An episode's events as a map's story, for the checks and clean-ups made for maps' stories. */
+export function episodeStoryAsLevel(es: EpisodeStory): LevelStory {
+  return { intro: null, outro: null, events: es.events, cutscenes: [], objectives: [], chain: true };
+}
+
+/** May a story item (dialogue, document, sequence) play in `episode` (null: a map played outside any episode)? */
+export function inScope(item: { scope?: StoryScope }, episode: string | null): boolean {
+  return !item.scope || item.scope.episode === episode;
+}
+
+/** The story library a map sees when it is played in `episode`: shared items and that episode's own (the same object when none is scoped). */
+export function scopedStory(story: Story, episode: string | null): Story {
+  const all = [...story.dialogues, ...story.documents, ...story.sequences];
+  if (!all.some((x) => x.scope)) return story;
+  const ok = (x: { scope?: StoryScope }) => inScope(x, episode);
+  return { ...story, dialogues: story.dialogues.filter(ok), documents: story.documents.filter(ok), sequences: story.sequences.filter(ok) };
+}
+
+/** Story items for an episode that is no longer in the project: shared again (nothing is lost). */
+export function dropMissingScopes(story: Story, episodes: ReadonlySet<string>): void {
+  for (const x of [...story.dialogues, ...story.documents, ...story.sequences]) if (x.scope && !episodes.has(x.scope.episode)) delete x.scope;
 }
 
 /** A sound id an action refers to, if it is one of the game's own: "game:pistol" → "pistol". */

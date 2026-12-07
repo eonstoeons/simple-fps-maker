@@ -109,6 +109,20 @@ export interface Dialogue {
   /** Freeze the game while it plays (off: it plays over the action and goes on by itself). */
   pause: boolean;
   skippable: boolean;
+  /** Only one episode's maps can start it (left out: every map, in every episode). */
+  scope?: StoryScope;
+}
+
+/** Who a story item (dialogue, document, story sequence) is for: one episode's maps. Left out: every episode, as before. */
+export interface StoryScope {
+  episode: string;
+}
+
+/** A scope read back from a file (null: shared). The episode is checked later: a deleted one makes the item shared. */
+export function normScope(raw: unknown): StoryScope | null {
+  return typeof raw === 'object' && raw !== null && typeof (raw as { episode?: unknown }).episode === 'string' && (raw as { episode: string }).episode
+    ? { episode: (raw as { episode: string }).episode.slice(0, 80) }
+    : null;
 }
 
 // ---------------------------------------------------------------- defaults
@@ -347,12 +361,14 @@ function normDialogue(raw: unknown, used: Set<string>, asset: AssetCheck, speake
     if (l.next !== 'next' && l.next !== 'end' && !ids.has(l.next)) l.next = 'next';
     for (const c of l.choices) if (c.goto && !ids.has(c.goto)) c.goto = null;
   }
+  const scope = normScope(raw.scope);
   return {
     id: idOr(raw.id, 'dlg', used),
     name: text(raw.name, 80, 'Dialogue').trim() || 'Dialogue',
     lines,
     pause: raw.pause !== false,
     skippable: raw.skippable !== false,
+    ...(scope ? { scope } : {}),
   };
 }
 

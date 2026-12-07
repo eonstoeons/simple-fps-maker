@@ -24,7 +24,7 @@ Heavy gunner `gunner`, Hellhound `hellhound`, Bloater `bloater`.
 | `zombie`   | wet moans, groans, gurgling bites                       | every ordinary zombie, ghoul, infected person, possessed corpse      | 1 person; 0.8 brute; 0.7 giant; 1.1 fast or thin |
 | `screamer` | piercing shrieks and rasping breaths                    | screamers, banshees, fast infected, shrieking horrors                | 1; 0.85 big                                      |
 | `skeleton` | dry bone rattles, jaw clacks, a hollow hiss (no breath) | skeleton warriors, archers, champions, bone demons                   | 1; 0.8 brute; 0.7 giant                          |
-| `ghost`    | airy wails, whistling moans, whispers                   | ghosts, wraiths, specters, revenants, cursed spirits                 | 1; 0.8 for a big wraith                          |
+| `ghost`    | airy wails, whistling moans, whispers                   | ghosts, wraiths, specters, restless dead, cursed spirits             | 1; 0.8 for a big wraith                          |
 | `lich`     | a hollow, echoing growl and a magic shimmer             | liches, necromancers, skeleton mages, undead casters, cursed wizards | 1; 0.85 for a lord                               |
 
 ## Demons
@@ -32,7 +32,7 @@ Heavy gunner `gunner`, Hellhound `hellhound`, Bloater `bloater`.
 | id           | sounds like                                          | suits                                                                       | pitch hints                             |
 | ------------ | ---------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------- |
 | `demon`      | deep roars and snarls with a fiery crackle           | fire demons, demon warriors, hell knights, horned beasts, lava beasts       | 1 (person-sized); 0.8 large; 1.2 lesser |
-| `imp`        | hissing cackles, spitting shrieks                    | imps, small demons, fire-spitters, parasitic demons                         | 1; 1.3 tiny                             |
+| `cinderling` | hissing cackles, spitting shrieks                    | cinderlings, small demons, fire-spitters, parasitic demons                  | 1; 1.3 tiny                             |
 | `hellhound`  | snarls, snapping bites, yelps                        | demon hounds, undead hounds, zombie dogs                                    | 1; 0.85 big                             |
 | `demon-lord` | colossal roars with a sub-bass rumble                | demon lords, giant and ancient demons, boss demons, hell beasts             | 1 (huge); 0.8 colossal                  |
 | `shadow`     | whooshing breaths, reversed swells, hissing whispers | shadow demons, shadow creatures, abyssal stalkers, soul eaters, teleporters | 1                                       |

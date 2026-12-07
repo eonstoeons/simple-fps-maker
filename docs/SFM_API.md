@@ -2208,7 +2208,7 @@ Pick the editor's tool, as clicking it in the toolbar does.
 
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |
-| `tool` | `'select' \| 'hand' \| 'wall' \| 'floor' \| 'ceiling' \| 'erase' \| 'room' \| 'corridor' \| 'fill' \| 'door' \| 'window' \| 'stairs' \| 'start' \| 'thing' \| 'pick'` | required | The tool. |
+| `tool` | `'select' \| 'hand' \| 'wall' \| 'floor' \| 'ceiling' \| 'erase' \| 'room' \| 'corridor' \| 'fill' \| 'door' \| 'window' \| 'stairs' \| 'start' \| 'exit' \| 'thing' \| 'pick'` | required | The tool. |
 
 Returns: void
 

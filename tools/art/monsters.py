@@ -2119,7 +2119,7 @@ creature('robot_strider', 'robots', 'Walking turret', 'Walkers', build_robot_str
 # soldier's kit, riot armour, hazmat suit, burial shroud), so each reads at a glance.
 
 ZOMBIES = {
-    'shambler': dict(skin=(0.33, 0.34, 0.27), shirt=(0.28, 0.3, 0.36), pants=(0.16, 0.13, 0.1), outfit='civilian', gait='shamble', eye=(0.9, 0.85, 0.55)),
+    'lost_clerk': dict(skin=(0.33, 0.34, 0.27), shirt=(0.28, 0.3, 0.36), pants=(0.16, 0.13, 0.1), outfit='civilian', gait='shamble', eye=(0.9, 0.85, 0.55)),
     'scientist': dict(skin=(0.36, 0.37, 0.31), shirt=(0.15, 0.2, 0.3), pants=(0.12, 0.12, 0.13), outfit='labcoat', gait='shamble', eye=(0.9, 0.85, 0.55)),
     'worker': dict(skin=(0.31, 0.3, 0.25), shirt=(0.12, 0.16, 0.24), pants=(0.12, 0.16, 0.24), outfit='worker', gait='lurch', eye=(0.9, 0.85, 0.55)),
     'soldier': dict(skin=(0.3, 0.31, 0.25), shirt=(0.1, 0.12, 0.08), pants=(0.1, 0.12, 0.08), outfit='soldier', gait='march', eye=(0.9, 0.3, 0.1)),
@@ -2175,7 +2175,7 @@ def make_zombie(kind):
         if o in ('civilian', 'spitter'):
             for k, (x, z, s_) in enumerate(((-0.08, 0.3, 0.09), (0.1, 0.06, 0.1), (0.04, 0.42, 0.06))):
                 box(spine, (s_, 0.012, s_ * 0.8), (x, -0.115, z), m=gore if k != 1 else skin, bev=0.004, name=f'stain{k}')
-            box(spine, (0.06, 0.014, 0.18), (0.0, -0.116, 0.36), m=mt('tie', (0.35, 0.06, 0.05)), bev=0.004, name='tie') if kind == 'shambler' else None
+            box(spine, (0.06, 0.014, 0.18), (0.0, -0.116, 0.36), m=mt('tie', (0.35, 0.06, 0.05)), bev=0.004, name='tie') if kind == 'lost_clerk' else None
             for side in ('R', 'L'):
                 cyl(rig.joints['sh' + side], 0.075, 0.18, (0, 0, -0.07), m=shirt, seg=12, name='sleeve' + side, axis='Z')
         if o == 'labcoat':
@@ -2516,7 +2516,7 @@ def make_zombie(kind):
 
 CLAW = lambda r=0.3, cd=0.6: melee(r, 0.42, [('attack0', 0.32), ('attack1', 0.14, True), ('attack2', 0.34)], cd)
 ZOMBIE_INFO = {
-    'shambler': dict(name='Shambler', tags=['zombie', 'slow', 'civilian', 'office'], packs=['horror', 'urban', 'survival'], attacks=[CLAW()],
+    'lost_clerk': dict(name='Lost clerk', tags=['zombie', 'slow', 'civilian', 'office'], packs=['horror', 'urban', 'survival'], attacks=[CLAW()],
                      stats=st(60, 14, 1.1, 65, 12), notes='A slow office-worker zombie in a blood-stained shirt and tie. Reaches and claws.'),
     'scientist': dict(name='Zombie scientist', tags=['zombie', 'scientist', 'lab', 'lab coat'], packs=['horror', 'scifi'], attacks=[CLAW()],
                       stats=st(55, 13, 1.3, 65, 12), notes='A zombie in a bloodied lab coat, glasses and an ID badge.'),
@@ -3044,7 +3044,7 @@ def build_undead_knight(rig, kind='black'):
         steel = mt('steel', (0.45, 0.58, 0.64), rough=0.5, emit=(0.35, 0.55, 0.65), strength=0.3)
         edge = mt('edge', (0.6, 0.74, 0.8), rough=0.5, emit=(0.45, 0.65, 0.75), strength=0.35)
         cloth, soul = mt('cloth', (0.3, 0.38, 0.44), rough=0.8, emit=(0.2, 0.32, 0.4), strength=0.2), (0.6, 0.9, 1.0)
-    elif kind == 'revenant':  # rusted plate on a dead body, a bare skull under an open helm, red eye-lights
+    elif kind == 'rustbound':  # rusted plate on a dead body, a bare skull under an open helm, red eye-lights
         steel, edge = mt('steel', (0.26, 0.15, 0.08), 0.5, 0.75), mt('edge', (0.16, 0.12, 0.09), 0.6, 0.6)
         cloth, soul = mt('cloth', (0.12, 0.11, 0.08), rough=0.95), (1.0, 0.25, 0.08)
     elif kind == 'warden':  # verdigris bronze gone green with age, a grey hood over the helm, a grave lantern and a scythe
@@ -3068,7 +3068,7 @@ def build_undead_knight(rig, kind='black'):
     box(hips, (0.36, 0.24, 0.24), (0, 0, -0.08), m=steel, bev=0.04, name='tassets')
     box(hips, (0.18, 0.03, 0.46), (0, -0.13, -0.24), m=cloth, bev=0.005, name='tabard')
     box(spine, (0.36, 0.04, 0.7), (0, 0.16, 0.1), rot=(8, 0, 0), m=cloth, bev=0.01, name='cape')
-    if kind == 'revenant':  # an open, dented helm over a bare skull
+    if kind == 'rustbound':  # an open, dented helm over a bare skull
         head_skull(head, mt('bone', (0.55, 0.5, 0.4), rough=0.6), mt('socket', (0.02, 0.01, 0.01)), eye, r=0.1)
         ball(head, 0.112, (0, 0.012, 0.17), scale=(1.0, 1.05, 0.68), m=steel, name='open_helm')
         box(head, (0.022, 0.03, 0.075), (0, -0.112, 0.135), m=steel, bev=0.006, name='nasal')
@@ -3381,8 +3381,8 @@ def demon_tail(rig, hips, m, tip_m, length=0.3, r=0.035):
     prism(t1, [(0.0, -length * 0.9), (0.05, -length * 1.1), (0.0, -length * 1.35), (-0.05, -length * 1.1)], 0.012, rot=(0, 0, 90), m=tip_m, name='tail_tip')
 
 
-# --------------------------------------------------------------------- imp (and the exploding imp)
-def make_imp(kind):
+# --------------------------------------------------------------------- cinderling (and the exploding cinderling)
+def make_cinderling(kind):
     bomb = kind == 'bomb'
 
     def build(rig):
@@ -3434,18 +3434,18 @@ def make_imp(kind):
     return build, frames
 
 
-b, f = make_imp('imp')
-creature('demon_imp', 'demons', 'Imp', 'Lesser demons', b, f, 0.55, 0.85, tags=['imp', 'demon', 'small', 'fire', 'lesser demon'],
+b, f = make_cinderling('cinderling')
+creature('demon_cinderling', 'demons', 'Cinderling', 'Lesser demons', b, f, 0.55, 0.85, tags=['cinderling', 'demon', 'small', 'fire', 'lesser demon'],
          packs=['horror', 'boomer', 'fantasy'], radius=0.22, hit=4.4, stride=0.32, pain=0.6, keep=2,
          attacks=[fire('fire', cd=1.8, lo=1.4, t=(0.4, 0.14, 0.25), last='attack1'),
                   melee(0.22, 0.4, [('attack2', 0.2), ('attack3', 0.12, True), ('idle_r0', 0.2)], 0.6)],
-         stats=st(40, 10, 3.6, 85, 18), voice={'preset': 'imp', 'pitch': 1.0},
+         stats=st(40, 10, 3.6, 85, 18), voice={'preset': 'cinderling', 'pitch': 1.0},
          notes='A small orange-red demon with big ears, stubby horns, spines and a barbed tail. Quick; throws fireballs and claws.')
-b, f = make_imp('bomb')
-creature('demon_bomb_imp', 'demons', 'Exploding demon', 'Lesser demons', b, f, 0.58, 0.9, tags=['demon', 'exploding', 'kamikaze', 'imp', 'fire'],
+b, f = make_cinderling('bomb')
+creature('demon_bomb_cinderling', 'demons', 'Exploding demon', 'Lesser demons', b, f, 0.58, 0.9, tags=['demon', 'exploding', 'kamikaze', 'cinderling', 'fire'],
          packs=['horror', 'boomer'], radius=0.26, hit=4.6, stride=0.32, pain=0.2, burst={'damage': 3.0, 'radius': 2.4},
-         attacks=[melee(0.26, 0.2, [('attack0', 0.5), ('attack1', 0.1, True)], 0.5)], stats=st(30, 14, 3.8, 100, 18), voice={'preset': 'imp', 'pitch': 0.9},
-         notes='An imp swollen with fire, its belly cracked and glowing. Runs straight at you and bursts; shoot it from a distance.')
+         attacks=[melee(0.26, 0.2, [('attack0', 0.5), ('attack1', 0.1, True)], 0.5)], stats=st(30, 14, 3.8, 100, 18), voice={'preset': 'cinderling', 'pitch': 0.9},
+         notes='A cinderling swollen with fire, its belly cracked and glowing. Runs straight at you and bursts; shoot it from a distance.')
 
 
 # --------------------------------------------------------------------- hell knight
@@ -5099,7 +5099,7 @@ SWARMS = {
     'scorpions': dict(n=12, r=0.034, legs=True, body=(0.22, 0.14, 0.06), eye=None, spread=0.42, fly=False, extra='tail'),
     'larvae': dict(n=16, r=0.03, legs=False, body=(0.62, 0.56, 0.45), eye=None, spread=0.4, fly=False, extra='grub'),
     'aliens': dict(n=12, r=0.036, legs=True, body=(0.12, 0.25, 0.24), eye=(0.4, 1.0, 0.3), spread=0.42, fly=False, extra='spine'),
-    'imps': dict(n=12, r=0.036, legs=True, body=(0.4, 0.08, 0.05), eye=(1.0, 0.7, 0.1), spread=0.42, fly=False, extra='horns'),
+    'cinders': dict(n=12, r=0.036, legs=True, body=(0.4, 0.08, 0.05), eye=(1.0, 0.7, 0.1), spread=0.42, fly=False, extra='horns'),
     'hands': dict(n=11, r=0.05, legs=False, body=(0.4, 0.39, 0.31), eye=None, spread=0.42, fly=False, extra='hand'),
 }
 
@@ -5205,7 +5205,7 @@ SWARM_INFO = {
     'aliens': dict(id='alien_swarm', name='Alien swarm', fam='Swarms', tags=['alien', 'swarm', 'small', 'many', 'glowing eyes'], packs=['scifi', 'horror'],
                    stats=st(45, 7, 2.8, 95, 14), voice=('swarm', 1.1), pack='aliens', pool=GREEN,
                    notes='A pack of hand-sized teal alien crawlers with spiny backs and glowing green eyes, moving as one.'),
-    'imps': dict(id='demon_imp_swarm', name='Hellspawn swarm', fam='Swarms', tags=['demon', 'hellspawn', 'swarm', 'small', 'horns'], packs=['horror', 'boomer'],
+    'cinders': dict(id='demon_cinder_swarm', name='Hellspawn swarm', fam='Swarms', tags=['demon', 'hellspawn', 'swarm', 'small', 'horns'], packs=['horror', 'boomer'],
                  stats=st(50, 7, 2.6, 95, 14), voice=('swarm', 0.8), pack='demons', pool=BLOOD,
                  notes='A scurrying mob of tiny red horned hell-crawlers with yellow eyes. Pours over you, biting.'),
     'ticks': dict(id='bug_tick_swarm', name='Parasite swarm', fam='Swarms', tags=['ticks', 'parasites', 'swarm', 'blood'], packs=['horror', 'survival', 'scifi'],
@@ -5275,8 +5275,8 @@ creature('undead_ghost_knight', 'undead', 'Ghost knight', 'Knights', lambda rig:
          blood='none', tags=['knight', 'ghost', 'spirit', 'undead', 'armor', 'pale'], packs=['fantasy', 'horror', 'ancient'], radius=0.32, hit=7.0, stride=0.4,
          pain=0.2, attacks=[swipe(0.32, 0.75, 1.0, t=(0.45, 0.14, 0.32))], stats=st(160, 24, 2.0, 70, 18), voice={'preset': 'ghost', 'pitch': 0.7},
          notes='The ghost of a knight: the same great helm and long sword, but all pale, faintly glowing blue-white with mist trailing off it.')
-creature('undead_revenant', 'undead', 'Revenant', 'Knights', lambda rig: build_undead_knight(rig, 'revenant'), frames_undead_knight, 0.88, 1.35,
-         tags=['revenant', 'undead', 'knight', 'skull', 'rusted armor', 'sword'], packs=['fantasy', 'horror', 'ancient'], radius=0.32, hit=7.0, stride=0.4,
+creature('undead_rustbound_knight', 'undead', 'Rustbound knight', 'Knights', lambda rig: build_undead_knight(rig, 'rustbound'), frames_undead_knight, 0.88, 1.35,
+         tags=['rustbound', 'undead', 'knight', 'skull', 'rusted armor', 'sword'], packs=['fantasy', 'horror', 'ancient'], radius=0.32, hit=7.0, stride=0.4,
          pain=0.2, attacks=[swipe(0.32, 0.75, 0.9, t=(0.4, 0.14, 0.3))], stats=st(180, 24, 2.3, 85, 18), voice={'preset': 'skeleton', 'pitch': 0.7},
          notes='A dead knight that will not stay down: rusted, dented plate and a rotted cape over a bare skull with red eye-lights, under an open helm. '
                'Faster and angrier than the black knight; cuts with a long sword.')
@@ -7633,7 +7633,7 @@ def build_demon_parasite(rig):
 creature('demon_parasite', 'demons', 'Demonic parasite', 'Parasites', build_demon_parasite, frames_alien_parasite, 0.2, 0.75, pool=BLOOD,
          tags=['demon', 'parasite', 'leech', 'small', 'leaper', 'horns'], packs=['horror', 'boomer'], radius=0.18, hit=1.6, stride=0.2, pain=0.5,
          attacks=[leap([('attack0', 0.3), ('attack1', 0.35, True), ('attack2', 0.25)], lo=0, hi=3.0, cooldown=1.0)], stats=st(18, 8, 3.6, 95, 12),
-         voice={'preset': 'imp', 'pitch': 1.5}, icon='idle_r2', extra={'pool_at': 'body', 'pool_scale': 0.6},
+         voice={'preset': 'cinderling', 'pitch': 1.5}, icon='idle_r2', extra={'pool_at': 'body', 'pool_scale': 0.6},
          notes='A blood-red leech of hell the length of a forearm: bone spikes down its back with embers glowing between its plates, two curled horns, '
                'ember eyes and a burning round mouth full of teeth. Wriggles close, then springs at you.')
 

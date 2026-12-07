@@ -7,7 +7,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { resolve } from 'node:path';
-import { BACKUPS, backup, clickCell, collectErrors, home, importBackup, note, openTab, pickFloor, save, serious, shot } from './helpers';
+import { BACKUPS, backup, clickCell, collectErrors, importBackup, note, openTab, pickFloor, save, serious, shot } from './helpers';
 import { MAPS, PROJECT } from './names';
 
 /** Read-only digest of what Part 12 says must survive. */
@@ -63,6 +63,16 @@ function compare(a: Awaited<ReturnType<typeof digest>>, b: Awaited<ReturnType<ty
   return diff;
 }
 
+/** Close the project as an owner does: the toolbar's Open button, which goes to the home screen. */
+async function close(page: Page): Promise<void> {
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole('button', { name: 'Open', exact: true }).click();
+    if (await page.getByTestId('home').waitFor({ timeout: 10_000 }).then(() => true, () => false)) return;
+    note(`06: the toolbar's Open button did not show the home screen (try ${i + 1})`);
+  }
+  throw new Error("the toolbar's Open button did not go to the home screen");
+}
+
 async function reopen(page: Page): Promise<void> {
   await expect(page.getByTestId('home')).toBeVisible();
   const cards = page.getByTestId('project-card');
@@ -81,7 +91,7 @@ test('part 12: save, close, reopen; edit and play after reopening', async ({ pag
   await save(page);
 
   // Close (the Open button goes to the home screen) and reopen from the project's card.
-  await home(page);
+  await close(page);
   await shot(page, 'p12-01-home');
   await reopen(page);
   const after = await digest(page);
@@ -110,7 +120,7 @@ test('part 12: save, close, reopen; edit and play after reopening', async ({ pag
   await page.getByTestId('thing-pickup_vial').click();
   await clickCell(page, 24, 24);
   await save(page);
-  await home(page);
+  await close(page);
   await reopen(page);
   const after3 = await digest(page);
   const added = after3.thingList.filter((t) => !before.thingList.includes(t));
@@ -155,7 +165,7 @@ test('part 12: save, close, reopen; edit and play after reopening', async ({ pag
     await page.keyboard.press('Escape');
   }
   await expect(page.getByTestId('editor')).toBeVisible({ timeout: 30_000 });
-  await home(page);
+  await close(page);
   await reopen(page);
   await page.getByTestId('play-whole-game').click();
   await expect(page.getByTestId('title-screen')).toBeVisible({ timeout: 30_000 });

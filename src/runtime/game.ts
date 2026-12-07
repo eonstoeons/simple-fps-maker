@@ -1136,6 +1136,12 @@ export class Game {
   /** Flags that are on (set by dialogues and events; carried to the next map). */
   readonly flags = new Set<string>();
   private startFlags: string[] = [];
+  /**
+   * Flags brought on from earlier maps (or episodes) that this map has not turned on itself yet: turning one on here
+   * runs this map's events waiting for it, as if it had been off (an episode's own story does not depend on what an
+   * earlier one set).
+   */
+  private carriedFlags = new Set<string>();
   /** The exit was reached and "finish" events ran; waiting for their dialogue to end. */
   private finishNotified = false;
   private finishWaiting = false;
@@ -1329,6 +1335,7 @@ export class Game {
     );
     this.startFlags = [...(options.carry?.flags ?? [])];
     for (const f of this.startFlags) this.flags.add(f);
+    this.carriedFlags = new Set(this.startFlags);
     this.rain = options.rain ?? level.environment.rain;
     this.fx = new Effects(this.fxHost());
     this.weather = new Weather(this.weatherHost());
@@ -1984,6 +1991,7 @@ export class Game {
     this.talk.stopAll();
     this.flags.clear();
     for (const f of this.startFlags) this.flags.add(f);
+    this.carriedFlags = new Set(this.startFlags);
     this.finishNotified = false;
     this.finishWaiting = false;
     this.leaveTo = null;
@@ -2562,10 +2570,14 @@ export class Game {
     return true;
   }
 
-  /** Turn a flag on or off; turning one on runs the events waiting for it. */
+  /**
+   * Turn a flag on or off; turning one on runs the events waiting for it (also when it was on only because an earlier
+   * map or episode had turned it on).
+   */
   setFlag(name: string, on: boolean): void {
     if (!name) return;
-    const had = this.flags.has(name);
+    const had = this.flags.has(name) && !this.carriedFlags.has(name);
+    this.carriedFlags.delete(name);
     if (on) this.flags.add(name);
     else this.flags.delete(name);
     if (on && !had) this.storyRunner.notify('flag', { flag: name });
@@ -8578,6 +8590,7 @@ export class Game {
     for (const id of save.collected) this.collected.add(id);
     this.flags.clear();
     for (const f of save.flags ?? this.startFlags) this.flags.add(f);
+    this.carriedFlags = new Set(this.startFlags.filter((f) => this.flags.has(f)));
     this.storyRunner.load(save.story);
     this.storyStarted = true;
     // The music an event had changed to when the game was saved.

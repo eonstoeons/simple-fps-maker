@@ -14,6 +14,7 @@
 import { CREATURE_GROUPS, countsAsEnemy, frameCell, parseCreaturePack, type CreatureData, type CreatureGroup, type PackProblem } from './creatures';
 import { parsePropPack, type PropData } from './props';
 import spriteManifest from './builtin/sprites/sprites.json';
+import { creatureId } from './renamed';
 
 /** The game's own nine enemies: pack creatures may not use their ids. */
 export const CLASSIC_ENEMY_IDS: readonly string[] = ['soldier', 'zombie', 'demon', 'skitter', 'boss', 'alien', 'gunner', 'hound', 'bloater'];
@@ -128,7 +129,8 @@ export const CREATURE_LIST: readonly Creature[] = [...creatures.values()].sort(
     a.family.localeCompare(b.family) ||
     a.name.localeCompare(b.name),
 );
-export const getCreature = (id: string): Creature | undefined => creatures.get(id);
+/** A pack creature by id (an old id of a renamed one finds it too: src/assets/renamed.ts). */
+export const getCreature = (id: string): Creature | undefined => creatures.get(creatureId(id));
 
 /** Every pack prop, by id. */
 export const PROPS: ReadonlyMap<string, Prop> = props;

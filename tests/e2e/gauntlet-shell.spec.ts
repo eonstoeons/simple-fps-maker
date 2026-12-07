@@ -6,7 +6,7 @@ import { expect, test, type CDPSession, type Page, type Request } from '@playwri
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { collectErrors, newProject } from './helpers';
+import { clickCell, collectErrors, newProject, openTab } from './helpers';
 
 const escapeDown = (page: Page) => page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })));
 
@@ -1548,4 +1548,140 @@ test('export of one map: the title screen offers Continue after quitting', async
   await expect(game.getByTestId('title-continue')).toContainText(MAP_TWO);
   expect(gameErrors).toEqual([]);
   await ctx.close();
+});
+
+/**
+ * The real F5 and F9 keys in play: F5 saves (and says so); moved and hurt after it, F9 brings back where the player
+ * was and their health; killed, the death screen offers "Load your save", and F9 there loads it.
+ */
+async function quickKeys(game: Page): Promise<void> {
+  const st = () => game.evaluate(() => window.sfm.play.state()!);
+  const message = game.getByTestId('play-message');
+  await game.keyboard.press('F5');
+  await expect(message, 'after F5').toContainText('Game saved');
+  const saved = await st();
+  expect(saved.health).toBeGreaterThan(50);
+
+  await game.evaluate(() => {
+    window.sfm.play.teleport(15, 9);
+    window.sfm.play.setCondition(30);
+  });
+  const moved = await st();
+  expect(Math.hypot(moved.x - saved.x, moved.y - saved.y)).toBeGreaterThan(3);
+  expect(moved.health).toBe(30);
+  await game.keyboard.press('F9');
+  await expect(message, 'after F9').toContainText('Game loaded');
+  const back = await st();
+  expect(Math.hypot(back.x - saved.x, back.y - saved.y), 'F9 brings back where the player was').toBeLessThan(0.3);
+  expect(back.health, 'and their health').toBe(saved.health);
+
+  await game.evaluate(() => window.sfm.play.damage(10_000));
+  await expect(game.getByTestId('play-dead')).toBeVisible();
+  await expect(game.getByTestId('play-dead-load'), 'after a death').toContainText('Load your save');
+  await game.keyboard.press('F9');
+  await expect(game.getByTestId('play-dead')).toHaveCount(0);
+  const again = await st();
+  expect(again.dead).toBe(false);
+  expect(again.health).toBe(saved.health);
+  expect(Math.hypot(again.x - saved.x, again.y - saved.y)).toBeLessThan(0.3);
+}
+
+async function quickKeysProject(page: Page): Promise<void> {
+  await page.addInitScript(() => localStorage.setItem('sfm.play.touch', 'off'));
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Quick Keys', 'empty');
+    sfm.createRoom(4, 4, 20, 10, { roomHeight: 32 });
+    sfm.placePlayerStart(6, 8, 0);
+    sfm.placeThing(20, 8, 'exit');
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+}
+
+test('Playtest: the F5 and F9 keys save and load; after a death "Load your save" shows and F9 loads it', async ({ page }) => {
+  const errors = collectErrors(page);
+  await quickKeysProject(page);
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  await quickKeys(page);
+  expect(errors).toEqual([]);
+});
+
+test('exported game: the F5 and F9 keys save and load; after a death "Load your save" shows and F9 loads it', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ctx = await browser.newContext({ acceptDownloads: true });
+  const page = await ctx.newPage();
+  await quickKeysProject(page);
+  const file = await exportHtml(page, 'Quick Keys', null);
+  const game = await ctx.newPage();
+  const errors = collectErrors(game);
+  await game.goto(pathToFileURL(file).href);
+  await game.getByTestId('title-new').click();
+  await expect.poll(() => game.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  await quickKeys(game);
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
+
+test('a new wall sign with its own words is a plain board (no EXIT green or running figure) unless its words say exit', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.addInitScript(() => localStorage.setItem('sfm.play.touch', 'off'));
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Signs', 'empty');
+    sfm.createRoom(4, 4, 20, 10, { roomHeight: 32 });
+    sfm.placePlayerStart(6, 8, 0);
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  const look = async () => ({
+    kind: await page.getByTestId('prop-sign-template').inputValue(),
+    board: await page.getByTestId('prop-sign-bg').inputValue(),
+    symbol: await page.getByTestId('prop-sign-icon').inputValue(),
+  });
+  const words = page.getByTestId('prop-sign-text');
+  const sign = async (x: number, y: number, text: string) => {
+    await openTab(page, 'story');
+    await page.getByTestId('thing-sign').click();
+    await clickCell(page, x, y);
+    await expect(words).toBeFocused();
+    await words.fill(text);
+    await words.press('Tab');
+  };
+
+  // A new sign starts as EXIT; typed over with a room's name, it is a plain board with no picture.
+  await sign(23, 8, 'STORAGE');
+  expect(await look()).toEqual({ kind: 'room', board: '#2d343c', symbol: 'none' });
+  // Words that say exit keep (or give back) the exit look.
+  await words.fill('EMERGENCY EXIT');
+  await words.press('Tab');
+  expect(await look()).toEqual({ kind: 'exit', board: '#1f8a3a', symbol: 'exit' });
+  await words.fill('STORAGE');
+  await words.press('Tab');
+  // A kind picked stays, whatever the words.
+  await page.getByTestId('prop-sign-template').selectOption('warning');
+  await words.fill('WET FLOOR');
+  await words.press('Tab');
+  expect(await look()).toEqual({ kind: 'warning', board: '#f2c230', symbol: 'warning' });
+  await page.getByTestId('prop-sign-template').selectOption('room');
+  await words.fill('STORAGE');
+  await words.press('Tab');
+  await sign(23, 6, 'SECURITY OFFICE');
+  expect((await look()).symbol).toBe('none');
+  await sign(23, 10, 'RESTRICTED ACCESS');
+  expect((await look()).kind).toBe('room');
+
+  // In play, three and a half cells from the wall (a picture to look at: long words on two lines, not shrunk).
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  await page.evaluate(() => {
+    window.sfm.play.teleport(20.5, 8.5);
+    window.sfm.play.face(0);
+  });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: test.info().outputPath('signs-3.5-cells.png') });
+  expect(errors).toEqual([]);
 });

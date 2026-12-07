@@ -164,12 +164,12 @@
    "boss": false,
    "notes": "A lean crimson demon on bat wings, with a bladed tail. Hovers, hurls fire, swoops to claw."
   },
-  "demon_imp": {
-   "name": "Imp",
+  "demon_cinderling": {
+   "name": "Cinderling",
    "group": "demons",
    "family": "Lesser demons",
    "tags": [
-    "imp",
+    "cinderling",
     "demon",
     "small",
     "fire",
@@ -181,7 +181,7 @@
     "fantasy"
    ],
    "sheet": {
-    "file": "demon_imp.png",
+    "file": "demon_cinderling.png",
     "cols": 8,
     "tiles": 1,
     "size": 0.85,
@@ -324,13 +324,13 @@
    "temper": "hostile",
    "moves": "walk",
    "voice": {
-    "preset": "imp",
+    "preset": "cinderling",
     "pitch": 1.0
    },
    "boss": false,
    "notes": "A small orange-red demon with big ears, stubby horns, spines and a barbed tail. Quick; throws fireballs and claws."
   },
-  "demon_bomb_imp": {
+  "demon_bomb_cinderling": {
    "name": "Exploding demon",
    "group": "demons",
    "family": "Lesser demons",
@@ -338,7 +338,7 @@
     "demon",
     "exploding",
     "kamikaze",
-    "imp",
+    "cinderling",
     "fire"
    ],
    "packs": [
@@ -346,7 +346,7 @@
     "boomer"
    ],
    "sheet": {
-    "file": "demon_bomb_imp.png",
+    "file": "demon_bomb_cinderling.png",
     "cols": 8,
     "tiles": 1,
     "size": 0.9,
@@ -465,11 +465,11 @@
    "temper": "hostile",
    "moves": "walk",
    "voice": {
-    "preset": "imp",
+    "preset": "cinderling",
     "pitch": 0.9
    },
    "boss": false,
-   "notes": "An imp swollen with fire, its belly cracked and glowing. Runs straight at you and bursts; shoot it from a distance."
+   "notes": "A cinderling swollen with fire, its belly cracked and glowing. Runs straight at you and bursts; shoot it from a distance."
   },
   "demon_knight": {
    "name": "Hell knight",
@@ -1272,7 +1272,7 @@
    "boss": false,
    "notes": "A lumpy mass of flesh on six tentacles, with a row of yellow eyes over an upright toothed maw and two long whipping tentacles. Lashes out, or spits bile."
   },
-  "demon_imp_swarm": {
+  "demon_cinder_swarm": {
    "name": "Hellspawn swarm",
    "group": "demons",
    "family": "Swarms",
@@ -1288,7 +1288,7 @@
     "boomer"
    ],
    "sheet": {
-    "file": "demon_imp_swarm.png",
+    "file": "demon_cinder_swarm.png",
     "cols": 8,
     "tiles": 1,
     "size": 1.6,
@@ -2201,7 +2201,7 @@
    "temper": "hostile",
    "moves": "walk",
    "voice": {
-    "preset": "imp",
+    "preset": "cinderling",
     "pitch": 1.5
    },
    "boss": false,

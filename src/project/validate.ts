@@ -13,6 +13,7 @@ import { BUILTIN_TEXTURES } from '../assets/builtin';
 import { DIFFICULTIES, storyWords } from './rules';
 import { cellAt, doorAxis, inBounds, wallSides } from './ops';
 import { SPAN_PIT, buildSpace, cellSpan, reachableSpans, spanAt, type Space } from './space';
+import { deadEndStairs } from './stairs';
 import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT, SKY, type Cell, type CellPos, type Floor, type KeyColor, type Level, type Thing } from './types';
 import type { CutsceneStep, EventAction, Story } from './story';
 import { mapsInTwoEpisodes } from './campaign';
@@ -423,6 +424,23 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
     });
   }
 
+  // Stairs that lead nowhere: their top (or bottom) stair ends at a wall or empty space.
+  for (const d of deadEndStairs(level, space)) {
+    const floor = level.floors[d.floor];
+    add({
+      id: `stairs-dead-end:${d.at.x},${d.at.y}`,
+      floorId: floor.id,
+      severity: 'warning',
+      message:
+        d.end === 'top'
+          ? `Stairs${on(floor)} lead nowhere: their top step ends at a wall or empty space.`
+          : `Stairs${on(floor)} cannot be walked onto: their bottom step starts at a wall or empty space.`,
+      hint: 'Build a room (or a floor above) where they end and start, drag the stairs into one, or right-click them and choose Remove stairs.',
+      at: d.at,
+      cells: [d.at.y * floor.width + d.at.x],
+    });
+  }
+
   // Weapons and pickups: inside walls, or where the player cannot walk to.
   const reach = startOk ? reachableFromStart(level, space) : null;
   level.floors.forEach((floor, f) => {
@@ -664,12 +682,14 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
       }
     });
   });
-  if (openCount && !exits) {
+  // A story event that ends the map (or goes to another one) finishes it too.
+  const storyEnds = (level.story?.events ?? []).some((e) => e.actions.some((a) => a.do === 'end' || a.do === 'goto'));
+  if (openCount && !exits && !storyEnds) {
     add({
       id: 'no-exit',
       severity: 'info',
-      message: 'This map has no exit.',
-      hint: 'Place a Level Exit (Objects tab), or make a switch end the map, so players can finish it and go on to the next map.',
+      message: "No exit: the player can't finish this map.",
+      hint: 'Put a Level Exit with its tool (under Player Start), or make a switch or a story event end the map, so players can finish it and go on to the next map.',
     });
   } else if (exits && progress && !exitReached) {
     add({

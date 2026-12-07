@@ -27,6 +27,7 @@ export async function playFromTitle(): Promise<boolean> {
   const project = store.getState().project;
   if (!project || store.getState().play) return false;
   if (!store.startPlay(parseTarget(project.settings.export.play), true)) return false;
+  store.patchPlay((play) => ({ ...play, asGame: true }));
   await addShots(project);
   return true;
 }

@@ -182,9 +182,11 @@ export interface ShellProps {
   getPackage?: () => Promise<Uint8Array>;
   /** Test Multiplayer (the editor): the multiplayer setup first, with this map, mode and bots chosen. */
   multiplayer?: { mode: MatchMode; levelId: string; bots: number };
+  /** The game as players get it (exported, or Play from Title Screen): with several campaigns, Campaign Select (spec 1 §6.2). */
+  campaignSelect?: boolean;
 }
 
-export function GameShell({ bundle, target, startLevel = null, intros = true, onExit, notReady, getPackage, multiplayer }: ShellProps) {
+export function GameShell({ bundle, target, startLevel = null, intros = true, onExit, notReady, getPackage, multiplayer, campaignSelect }: ShellProps) {
   const project = bundle.project;
   const targetPlan = useMemo(() => makePlan(project, target), [project, target]);
   // Campaign Select (spec 1 §6.2): the campaign the player picked, when the game has several (absent: what it plays).
@@ -200,12 +202,12 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
   // The campaigns players can pick from: each with maps to play, when the game plays a campaign (not a playtest).
   const choices = useMemo(
     () =>
-      test || multiplayer || target.kind !== 'campaign'
+      !campaignSelect || test || multiplayer || target.kind !== 'campaign'
         ? []
         : project.campaigns
             .map((campaign) => ({ campaign, plan: makePlan(project, { kind: 'campaign', id: campaign.id }) }))
             .filter((x) => x.plan.episodes.length > 0),
-    [project, target, test, multiplayer],
+    [project, target, test, multiplayer, campaignSelect],
   );
   const chooser = choices.length > 1;
   /** Play this campaign from now on (Campaign Select, or Continue in the campaign the game was saved in). */
@@ -887,7 +889,7 @@ function CampaignSelect({
                 key={x.campaign.id}
                 className={`title-episode${x.campaign.id === c?.id ? ' on' : ''}`}
                 aria-pressed={x.campaign.id === c?.id}
-                data-testid={`campaign-card-${i}`}
+                data-testid={`campaign-select-card-${i}`}
                 onClick={() => {
                   if (x.campaign.id !== c?.id) setEpisode(0);
                   onPick(x.campaign.id);
@@ -909,7 +911,7 @@ function CampaignSelect({
           <div className="title-episodes">
             <span className="shell-label">Episode</span>
             {plan.episodes.map((e, i) => (
-              <button key={i} className={`title-episode${episode === i ? ' on' : ''}`} data-testid={`campaign-episode-${i}`} onClick={() => setEpisode(i)}>
+              <button key={i} className={`title-episode${episode === i ? ' on' : ''}`} data-testid={`campaign-select-episode-${i}`} onClick={() => setEpisode(i)}>
                 <span>
                   <strong>{e.name}</strong>
                   {e.episode?.description && <small>{e.episode.description}</small>}
@@ -918,12 +920,12 @@ function CampaignSelect({
             ))}
           </div>
         )}
-        {plan.difficulty.choose && <DifficultyPicker plan={plan} bundle={bundle} difficulty={difficulty} setDifficulty={setDifficulty} prefix="campaign" />}
+        {plan.difficulty.choose && <DifficultyPicker plan={plan} bundle={bundle} difficulty={difficulty} setDifficulty={setDifficulty} prefix="campaign-select" />}
         <div className="title-actions">
-          <button className="btn btn-primary" data-testid="campaign-play" onClick={() => onStart(episode)}>
+          <button className="btn btn-primary" data-testid="campaign-select-play" onClick={() => onStart(episode)}>
             <Play size={15} /> Play {c?.name ?? ''}
           </button>
-          <button className="btn" data-testid="campaign-back" onClick={onBack}>
+          <button className="btn" data-testid="campaign-select-back" onClick={onBack}>
             <Undo2 size={15} /> Back
           </button>
         </div>

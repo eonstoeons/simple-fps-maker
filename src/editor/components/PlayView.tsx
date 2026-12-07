@@ -31,6 +31,7 @@ export function PlayView() {
       notReady={notReady}
       getPackage={async () => (await store.packageBytes()).bytes}
       multiplayer={play.mp}
+      campaignSelect={!!play.asGame}
     />
   );
 }

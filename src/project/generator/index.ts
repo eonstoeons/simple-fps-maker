@@ -411,6 +411,7 @@ export function buildOnce(o: GenOptions, ctx: GenContext, attempt: number): Omit
     rng: rng.fork('geometry'),
     lookOf,
     personality,
+    propCap: Math.round(RULES.sizes[o.size].props * 0.6),
   });
 
   const arms = o.weapons === 'theme' ? kit.arms : o.weapons === 'any' ? allArms() : gameArms(ctx);
@@ -483,7 +484,7 @@ export function buildOnce(o: GenOptions, ctx: GenContext, attempt: number): Omit
         avoid: [],
       })
     : null;
-  const check = checkMap(level, o.mode, placed.stats, ids.docs);
+  const check = checkMap(level, o.mode, placed.stats, ids.docs, o.size);
   if (planProblems.length) check.failures.unshift(...planProblems.map((p) => `plan: ${p.message}`));
   check.ok = check.failures.length === 0;
   const score = scoreLevel(level, o.mode);

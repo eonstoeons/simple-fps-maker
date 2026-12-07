@@ -39,5 +39,5 @@ export function PlayerApp({ pkg, play }: { pkg: Uint8Array; play: string }) {
         <div className="play-center">Loading…</div>
       </div>
     );
-  return <GameShell bundle={bundle} target={parseTarget(play)} getPackage={() => Promise.resolve(pkg)} />;
+  return <GameShell bundle={bundle} target={parseTarget(play)} getPackage={() => Promise.resolve(pkg)} campaignSelect />;
 }

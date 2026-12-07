@@ -178,7 +178,6 @@ export function assignHeights(plan: Plan, levels: readonly number[], rng: Rng, y
   const h = new Map<number, number>([[plan.start, 0]]);
   plan.areas[plan.start].floorHeight = 0;
   const q = [plan.start];
-  const dropped = new Set<Link>();
   while (q.length) {
     const x = q.shift()!;
     for (const l of plan.links.filter((k) => k.a === x || k.b === x)) {
@@ -200,15 +199,24 @@ export function assignHeights(plan: Plan, levels: readonly number[], rng: Rng, y
       if (v < lo || v > hi) v = base;
       h.set(y, v);
       plan.areas[y].floorHeight = v;
-      for (const m of plan.links)
-        if ((m.a === y || m.b === y) && h.has(m.a === y ? m.b : m.a) && m !== l && m.kind === 'open') {
-          const n = h.get(m.a === y ? m.b : m.a)!;
-          if (Math.abs(n - v) > allowed(m)) dropped.add(m);
-        }
       q.push(y);
     }
   }
-  plan.links = plan.links.filter((l) => !dropped.has(l));
+  // Links whose two ends ended up too far apart in height (a loop closing on itself): the higher end comes down until
+  // every link can be climbed. Heights only ever go down, so this always settles; no link is ever given up.
+  for (let pass = 0; pass < 400; pass++) {
+    let moved = false;
+    for (const l of plan.links) {
+      const a = plan.areas[l.a];
+      const b = plan.areas[l.b];
+      const al = Math.floor(allowed(l) / 2) * 2;
+      if (Math.abs(a.floorHeight - b.floorHeight) <= al) continue;
+      const [high, low] = a.floorHeight > b.floorHeight ? [a, b] : [b, a];
+      high.floorHeight = low.floorHeight + al;
+      moved = true;
+    }
+    if (!moved) break;
+  }
 }
 
 const cellOf = (f: Floor, x: number, y: number) => f.cells[y * f.width + x];
@@ -261,6 +269,8 @@ export interface BuildInput {
   /** Area → which zone look it uses (a mixed-in theme's look is one more). */
   lookOf: number[];
   personality: Personality;
+  /** The most props the furnishing may leave (the rest of the size's budget is for what the filler places). */
+  propCap: number;
 }
 
 /** Build the map's ground floor from the plan. */
@@ -782,6 +792,12 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
     return !c || c.kind !== 'floor' || c.stairs !== undefined;
   };
   f = { ...f, things: f.things.filter((t) => !blocked(t)) };
+  // Keep within the size's budget of props (frame rate): a seeded choice of which to keep, in their own order.
+  if (f.things.length > i.propCap) {
+    const order = f.things.map((t, k) => ({ k, r: rng.next() + (solidRadius(t) > 0 ? 0 : 0.35) }));
+    const keep = new Set(order.sort((p, q) => p.r - q.r || p.k - q.k).slice(0, i.propCap).map((o) => o.k));
+    f = { ...f, things: f.things.filter((_, k) => keep.has(k)) };
+  }
 
   // 6. Doors.
   for (const o of openings) {

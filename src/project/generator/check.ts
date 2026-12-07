@@ -10,7 +10,7 @@ import { progressReach, validateLevel, type Problem } from '../validate';
 import type { Level } from '../types';
 import type { StoryDocument } from '../story';
 import type { Placed } from './populate';
-import { RULES, type GenMode } from './rules';
+import { RULES, type GenMode, type SizeId } from './rules';
 
 export interface CheckResult {
   ok: boolean;
@@ -44,7 +44,7 @@ const BREAKING = [
 
 const MUST_REACH = new Set(['exit', 'key_red', 'key_blue', 'key_yellow', 'start_coop', 'start_dm', 'start_red', 'start_blue', 'horde_spawn']);
 
-export function checkMap(level: Level, mode: GenMode, stats: Placed['stats'], documents: StoryDocument[] = []): CheckResult {
+export function checkMap(level: Level, mode: GenMode, stats: Placed['stats'], documents: StoryDocument[] = [], sizeId: SizeId = 'huge'): CheckResult {
   const failures: string[] = [];
   const story = { sequences: [], documents, speakers: [], dialogues: [] };
   const problems = validateLevel(level, (id) => !!getTexture(id), story);
@@ -87,8 +87,8 @@ export function checkMap(level: Level, mode: GenMode, stats: Placed['stats'], do
   }
 
   // Frame-rate budget: things on the map.
-  const size = Object.values(RULES.sizes).find((s) => s.map >= Math.max(level.width, level.height)) ?? RULES.sizes.huge;
-  const budget = size.props + size.enemies * 2;
+  const size = RULES.sizes[sizeId];
+  const budget = size.props + Math.round(size.enemies * (mode === 'coop' ? RULES.coop.enemies : 1)) * 2;
   if (f.things.length > budget) failures.push(`too many things (${f.things.length}, budget ${budget})`);
 
   return { ok: failures.length === 0, failures, problems: problems.filter((p) => p.severity !== 'error') };

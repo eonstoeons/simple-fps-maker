@@ -14,9 +14,9 @@ import { editFloor } from '../../project/maps';
 import { paintCells, removeThings } from '../../project/ops';
 import { eraseWithStairs, findStairs, stairsAt } from '../../project/stairs';
 import { thingInfo } from '../../project/things';
-import { OPEN, type Cell, type CellPos, type Floor, type Level } from '../../project/types';
+import { OPEN, SKY, type Cell, type CellPos, type Floor, type Level } from '../../project/types';
 
-export type PeelKind = 'objects' | 'wall' | 'door' | 'window' | 'lift' | 'stairs' | 'below' | 'over' | 'floor';
+export type PeelKind = 'objects' | 'wall' | 'door' | 'window' | 'lift' | 'stairs' | 'below' | 'over' | 'floor' | 'ceiling';
 
 export interface Peel {
   kind: PeelKind;
@@ -162,4 +162,24 @@ export function peelCell(
       edit: change(({ water: _w, ...x }) => ({ ...x, floor: OPEN })),
     };
   return { kind: 'floor', text: view === '3d' ? FLOOR_3D_TEXT : PEEL_FLOOR_TEXT, label: 'Erase', edit: empty };
+}
+
+/**
+ * The 3D view: a ceiling pointed at (from below, or a room's roof from above) is deleted by itself, never the
+ * floor under it: the room opens to the sky (or to the underside of what is built above). Null where there is
+ * no ceiling of this floor's own to take (open to the sky already, or not a room).
+ */
+export function peelCeiling(level: Level, f: number, at: CellPos): Peel | null {
+  const floor = level.floors[f];
+  if (!floor || !inside(floor, at)) return null;
+  const i = at.y * floor.width + at.x;
+  const c = floor.cells[i];
+  if (c.kind !== 'floor' || c.ceiling === SKY) return null;
+  const id = floor.id;
+  return {
+    kind: 'ceiling',
+    text: 'Erase: this ceiling (the room opens to the sky)',
+    label: 'Remove ceiling',
+    edit: (l) => editFloor(l, id, (fl) => ({ ...fl, cells: fl.cells.map((x, j) => (j === i ? { ...x, ceiling: SKY } : x)) })),
+  };
 }

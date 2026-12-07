@@ -118,6 +118,8 @@ export interface PlayState {
   intros: boolean;
   /** Test Multiplayer: the multiplayer setup opens first, with this map, mode and bots chosen (editor/playModes.ts). */
   mp?: { mode: MatchMode; levelId: string; bots: number };
+  /** TIDY: Play from Title Screen: the game as exported (Campaign Select when it has several campaigns). */
+  asGame?: boolean;
 }
 
 /** What "pick on the map" gave: a cell (and the exact point), an area, or an object. */

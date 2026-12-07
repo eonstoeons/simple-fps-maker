@@ -10,7 +10,7 @@ import { findMadeMusic, musicAsset } from '../music';
 import type { Difficulty, Level, Project } from '../types';
 import type { StoryDocument } from '../story';
 import { generateMap, nextCode, normalizeOptions, type GenContext, type GenOptions, type GenResult } from './index';
-import { pickMusic } from './music';
+import { pickMusic, type MusicPick } from './music';
 import { resolve } from './index';
 
 /** What the generator needs to know about a project: the weapons the player starts with and the ones the game uses. */
@@ -110,7 +110,7 @@ export function generateRun(raw: Partial<GenOptions>, run: RunOptions, ctx: GenC
         code: opts.code,
         avoid: used.slice(-1),
       });
-      const keepStyle = run.sameMusic && genre && pick.genre !== genre ? { ...pick, recipe: { ...pick.recipe, genre: genre as typeof pick.genre }, source: 'made' as const, track: null } : pick;
+      const keepStyle: MusicPick = run.sameMusic && genre && pick.genre !== genre ? { ...pick, recipe: { ...pick.recipe, genre: genre as typeof pick.genre }, source: 'made' as const, track: null } : pick;
       r = { ...r, music: keepStyle, summary: { ...r.summary, music: `${keepStyle.name} (${keepStyle.mood})` } };
       genre ??= keepStyle.genre;
       used.push(keepStyle.track ?? keepStyle.name);

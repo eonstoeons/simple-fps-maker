@@ -5,7 +5,7 @@
  * Every change is saved at once and can be undone.
  */
 import { ArrowDown, ArrowUp, Copy, Eye, MapPin, Play, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ACTIONS,
@@ -46,7 +46,7 @@ import { Field, Segmented, Toggle } from './controls';
 import { Modal } from './Dialogs';
 import { CommitNumber, CommitText, PickButton, PicturePick, PlainSelect, ScopeField, SequencePick, SoundPick, thingLabel, withScope } from './storyControls';
 import { flagName } from '../../project/dialogue';
-import { CutsceneWords, DialogueWords, DocumentWords, SequenceWords } from './StoryWords';
+import { CutsceneWords, DialogueWords, DocumentWords, MusicPick, SequenceWords } from './StoryWords';
 
 const close = () => store.closeDialog();
 /** Done in a window opened from another one (an event's "Edit lines"): back to that one. */
@@ -542,7 +542,7 @@ export function ActionFields({
         />
       );
     case 'music':
-      return <SoundPick value={a.asset} none="Silence" testId={`${testPrefix}-music`} onChange={(v) => onChange({ ...a, asset: v }, 'Choose music')} />;
+      return <MusicPick value={a.asset} testId={`${testPrefix}-music`} onPick={(v, label) => onChange({ ...a, asset: v }, label)} />;
     case 'light':
       return (
         <span className="pick-row" title="0% dark: the map's own light. 100% dark: black, but the flashlight, lamps and gunfire still light things.">
@@ -613,37 +613,6 @@ export function ActionFields({
   }
 }
 
-/** The darkness slider of a new action: added when the slider is let go (not on every step of a drag). */
-function DraftDarkness({ onAdd, testId = 'event-draft-light' }: { onAdd: (level: number) => void; testId?: string }) {
-  const [level, setLevel] = useState(50);
-  const ref = useRef<HTMLInputElement>(null);
-  const add = useRef(onAdd);
-  add.current = onAdd;
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    // The browser's own "change" comes once, when the slider is let go or a key moves it.
-    const done = () => add.current(Number(el.value));
-    el.addEventListener('change', done);
-    return () => el.removeEventListener('change', done);
-  }, []);
-  return (
-    <span className="pick-row" title="0% dark: the map's own light. 100% dark: black, but the flashlight, lamps and gunfire still light things.">
-      <input
-        ref={ref}
-        type="range"
-        min={0}
-        max={100}
-        value={level}
-        aria-label="How dark"
-        data-testid={testId}
-        onChange={(e) => setLevel(Number(e.target.value))}
-      />
-      <span className="pick-value">{level === 0 ? '0% dark (the map as built)' : `${level}% dark`}</span>
-    </span>
-  );
-}
-
 /** What the event does, in words, as saved: "When an enemy is defeated → show "…" (saved)"; amber when it does nothing yet. */
 function EventSummary({ ev, project, level }: { ev: GameEvent; project: Project; level?: Level }) {
   const w = eventWords(ev, project, level);
@@ -689,6 +658,9 @@ export function EventDialog({ id, episode }: { id: string; episode?: string }) {
   const [adding, setAdding] = useState<ActionKind>('message');
   // The chosen action's boxes show at once (the owner looked for the message box before pressing Add): filling one in adds the action.
   const [draft, setDraft] = useState(0);
+  // Picking a kind that needs nothing typed ("Finish the map", darkness, a sound…) adds it at once: the owner closed the window
+  // after picking, expecting it kept. The Add press that may follow (as before) then adds nothing more.
+  const [justAdded, setJustAdded] = useState(false);
   useCloseWhenGone(!ev);
   if (!ev) return null;
   const edit = (label: string, fn: (e: GameEvent) => GameEvent) =>
@@ -872,45 +844,52 @@ export function EventDialog({ id, episode }: { id: string; episode?: string }) {
             onChange={(k) => {
               setAdding(k);
               setDraft((n) => n + 1);
+              const now = READY_AS_IS.has(k);
+              if (now) edit('Add action', (e) => ({ ...e, actions: [...e.actions, blankStep(k) as EventAction] }));
+              setJustAdded(now);
             }}
           />
           <button
             className={`btn btn-small${READY_AS_IS.has(adding) ? ' btn-primary' : ''}`}
             data-testid="event-add-action"
             onClick={() => {
+              if (justAdded) {
+                setJustAdded(false);
+                return;
+              }
               edit('Add action', (e) => ({ ...e, actions: [...e.actions, blankStep(adding) as EventAction] }));
               setDraft((n) => n + 1);
             }}
           >
-            <Plus size={13} /> Add
+            {justAdded ? (
+              '✓ Added'
+            ) : (
+              <>
+                <Plus size={13} /> Add
+              </>
+            )}
           </button>
         </div>
         <div className="event-draft" key={`draft-${adding}-${draft}`} data-testid="event-draft">
           <div className="event-draft-fields">
-            {adding === 'end' ? null : adding === 'light' ? (
-              <DraftDarkness
-                onAdd={(level) => {
-                  edit('Add action', (e) => ({ ...e, actions: [...e.actions, { do: 'light', level }] }));
-                  setDraft((n) => n + 1);
-                }}
-              />
-            ) : (
+            {READY_AS_IS.has(adding) ? null : (
               <ActionFields
                 a={blankStep(adding)}
                 testPrefix="event-draft"
                 onChange={(next) => {
                   edit('Add action', (e) => ({ ...e, actions: [...e.actions, next as EventAction] }));
                   setDraft((n) => n + 1);
+                  setJustAdded(false);
                 }}
               />
             )}
           </div>
           <p className="panel-note tiny" data-testid="event-draft-note">
-            {adding === 'end'
-              ? `“${ACTIONS.find((x) => x.id === adding)?.name}” needs nothing else: press Add.`
-              : READY_AS_IS.has(adding)
-                ? 'Change it and it is added to the list above, or press Add to use it as it is.'
-                : 'Fill this in and it is added to the list above (or press Add).'}
+            {READY_AS_IS.has(adding)
+              ? justAdded
+                ? `“${ACTIONS.find((x) => x.id === adding)?.name}” is added to the list above: change it there.`
+                : `Press Add for another “${ACTIONS.find((x) => x.id === adding)?.name}”.`
+              : 'Fill this in and it is added to the list above (or press Add).'}
           </p>
         </div>
       </div>
@@ -1039,6 +1018,9 @@ export function CutsceneDialog({ id, back }: { id: string; back?: DialogState })
   const cut = useEditor((s) => s.project?.levels.find((l) => l.id === s.levelId)?.story.cutscenes.find((c) => c.id === id));
   const [adding, setAdding] = useState<StepKind>('camera');
   const [draft, setDraft] = useState(0);
+  // As in the event window: picking a step that needs nothing typed (a wait, a fade, darkness…) adds it at once, and the
+  // Add press that may follow adds nothing more.
+  const [justAdded, setJustAdded] = useState(false);
   useCloseWhenGone(!cut);
   if (!cut) return null;
   const edit = (label: string, fn: (c: Cutscene) => Cutscene) =>
@@ -1130,43 +1112,51 @@ export function CutsceneDialog({ id, back }: { id: string; back?: DialogState })
             onChange={(k) => {
               setAdding(k);
               setDraft((n) => n + 1);
+              const now = READY_AS_IS.has(k);
+              if (now) edit('Add step', (c) => ({ ...c, steps: [...c.steps, newStep(k, c.steps)] }));
+              setJustAdded(now);
             }}
           />
           <button
             className={`btn btn-small${READY_AS_IS.has(adding) ? ' btn-primary' : ''}`}
             data-testid="cutscene-add-step"
             onClick={() => {
+              if (justAdded) {
+                setJustAdded(false);
+                return;
+              }
               edit('Add step', (c) => ({ ...c, steps: [...c.steps, newStep(adding, c.steps)] }));
               setDraft((n) => n + 1);
             }}
           >
-            <Plus size={13} /> Add
+            {justAdded ? (
+              '✓ Added'
+            ) : (
+              <>
+                <Plus size={13} /> Add
+              </>
+            )}
           </button>
         </div>
         <div className="event-draft" key={`draft-${adding}-${draft}`} data-testid="cutscene-draft">
           <div className="event-draft-fields">
-            {adding === 'light' ? (
-              <DraftDarkness
-                testId="cutscene-draft-light"
-                onAdd={(level) => {
-                  edit('Add step', (c) => ({ ...c, steps: [...c.steps, { do: 'light', level }] }));
-                  setDraft((n) => n + 1);
-                }}
-              />
-            ) : (
+            {READY_AS_IS.has(adding) ? null : (
               <StepFields
                 s={newStep(adding, cut.steps)}
                 testPrefix="cutscene-draft"
                 onChange={(next) => {
                   edit('Add step', (c) => ({ ...c, steps: [...c.steps, next] }));
                   setDraft((n) => n + 1);
+                  setJustAdded(false);
                 }}
               />
             )}
           </div>
-          <p className="panel-note tiny">
+          <p className="panel-note tiny" data-testid="cutscene-draft-note">
             {READY_AS_IS.has(adding)
-              ? 'Change it and it is added to the list above, or press Add to use it as it is.'
+              ? justAdded
+                ? `“${STEPS.find((x) => x.id === adding)?.name}” is added to the list above: change it there.`
+                : `Press Add for another “${STEPS.find((x) => x.id === adding)?.name}”.`
               : 'Fill this in and it is added to the list above (or press Add).'}
           </p>
         </div>

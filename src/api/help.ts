@@ -894,7 +894,7 @@ export const HELP: Record<string, HelpEntry> = {
     returns: 'string | null: its id, or null when it cannot go there (a wall, empty space, no wall to hang on); sfm.lastError() says why.',
     example: "const sw = sfm.placeThing(4, 3, 'switch', { angle: 270 })",
     notes:
-      'Enemies face the player start unless angle is given. Wall objects (switch, button, sign, terminal, charger, medic_station…) need a wall beside the cell.',
+      "Enemies face the player start unless angle is given. Wall objects (switch, button, sign, terminal, charger, medic_station…) need a wall beside the cell. A 'checkpoint' gets the next number on the map by itself (props.order: 1, 2, 3…, across all floors); give props.order to put it at that number instead (the others move to make room).",
     fails: 'null',
   },
   things: {
@@ -1745,7 +1745,8 @@ export const HELP: Record<string, HelpEntry> = {
   },
   'play.state': {
     group: 'Play-testing (sfm.play)',
-    about: 'Everything about the running game: position, health, weapons, enemies, doors, lifts, water, finished…',
+    about:
+      'Everything about the running game: position, health, weapons, enemies, doors, lifts, water, finished…, and checkpoint (the number of the checkpoint reached, 0: none) with checkpoints (id, n, x, y, floor and lit for each).',
     args: [],
     returns: 'GameState | null (null: not playing)',
     example: 'const s = sfm.play.state(); s.health; s.enemies.filter((e) => e.health > 0).length; s.finished',

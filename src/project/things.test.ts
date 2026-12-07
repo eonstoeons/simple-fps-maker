@@ -53,6 +53,7 @@ describe('things catalogue', () => {
       'switch',
       'button',
       'exit',
+      'checkpoint',
       'barrel',
       'teleporter',
       'teleport_dest',

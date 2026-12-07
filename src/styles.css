@@ -10079,7 +10079,13 @@ p.music-style-note {
 }
 .editor.compact .view3d-hand {
   top: auto;
-  bottom: 64px;
+  bottom: 8px;
+  right: 8px;
+  flex-wrap: wrap;
+}
+/* A phone has no keys: the keys' list gives way to what is in hand (and its buttons). */
+.editor.compact .view3d.building .view3d-help {
+  display: none;
 }
 .view-mode {
   position: absolute;

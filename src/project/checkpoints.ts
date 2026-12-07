@@ -83,9 +83,7 @@ export function numberCheckpoints(level: Level, prev?: Level): Level {
   return {
     ...level,
     floors: level.floors.map((f) =>
-      f.things.some((t) => want.has(t))
-        ? { ...f, things: f.things.map((t) => (want.has(t) ? { ...t, props: { ...t.props, order: want.get(t)! } } : t)) }
-        : f,
+      f.things.some((t) => want.has(t)) ? { ...f, things: f.things.map((t) => (want.has(t) ? { ...t, props: { ...t.props, order: want.get(t)! } } : t)) } : f,
     ),
   };
 }

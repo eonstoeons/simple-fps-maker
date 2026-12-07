@@ -9,7 +9,7 @@
  * objects right in the 3D view (build.ts); a flat layer over the picture shows where they would go.
  */
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Box, Columns2, Grid3x3, Hammer, LocateFixed, Map as MapIcon, Move, RotateCcw } from 'lucide-react';
+import { Box, Columns2, Copy, Grid3x3, Hammer, LocateFixed, Map as MapIcon, Move, RotateCcw, RotateCw, Trash2, Undo2 } from 'lucide-react';
 import { thingInfo } from '../../project/things';
 import { UNIT } from '../../runtime/mesh';
 import { isTextEntry } from '../shortcuts';
@@ -146,7 +146,11 @@ export function View3D() {
             className={`mini-btn${b.snap ? ' on' : ''}`}
             data-testid="view3d-snap"
             aria-pressed={b.snap}
-            data-tip={b.snap ? 'Snap to the grid: objects go in the middle of a cell and turn in 45° steps. Click for free placing' : 'Free: objects go exactly where you point and turn smoothly. Click to snap to the grid'}
+            data-tip={
+              b.snap
+                ? 'Snap to the grid: objects go in the middle of a cell and turn in 45° steps. Click for free placing'
+                : 'Free: objects go exactly where you point and turn smoothly. Click to snap to the grid'
+            }
             data-key="G"
             onClick={() => view3d.setSnap(!b.snap)}
           >
@@ -175,9 +179,66 @@ export function View3D() {
         <div className="view3d-hand" data-testid="view3d-hand">
           <span data-testid="view3d-hand-name">{handText}</span>
           {!b.held && (
-            <button className="mini-btn" data-testid="view3d-choose" data-tip="Choose what to put down, in the library" onClick={() => store.setSidebarTab(tabFor(hand.type))}>
+            <button
+              className="mini-btn"
+              data-testid="view3d-choose"
+              data-tip="Choose what to put down, in the library"
+              onClick={() => store.setSidebarTab(tabFor(hand.type))}
+            >
               Choose…
             </button>
+          )}
+          {b.held && (
+            // The keys' jobs as buttons too (a phone or a tablet has no keys).
+            <>
+              <button
+                className="mini-btn icon"
+                data-testid="view3d-turn-left"
+                aria-label="Turn left"
+                data-tip="Turn it left"
+                data-key="["
+                onClick={() => turn(-1)}
+              >
+                <RotateCcw size={13} />
+              </button>
+              <button
+                className="mini-btn icon"
+                data-testid="view3d-turn-right"
+                aria-label="Turn right"
+                data-tip="Turn it right"
+                data-key="]"
+                onClick={() => turn(1)}
+              >
+                <RotateCw size={13} />
+              </button>
+              {b.held.kind === 'move' && (
+                <button
+                  className="mini-btn icon"
+                  data-testid="view3d-copy"
+                  aria-label="Copy"
+                  data-tip="Put down a copy of it (it stays where it was)"
+                  data-key="C"
+                  onClick={() => copy(null)}
+                >
+                  <Copy size={13} />
+                </button>
+              )}
+              {b.held.kind === 'move' && (
+                <button
+                  className="mini-btn icon danger"
+                  data-testid="view3d-delete"
+                  aria-label="Delete"
+                  data-tip="Delete it"
+                  data-key="Del"
+                  onClick={() => remove(null)}
+                >
+                  <Trash2 size={13} />
+                </button>
+              )}
+              <button className="mini-btn" data-testid="view3d-put-back" data-tip="Put it back where it was" data-key="Esc" onClick={cancel}>
+                <Undo2 size={13} /> Put back
+              </button>
+            </>
           )}
         </div>
       )}

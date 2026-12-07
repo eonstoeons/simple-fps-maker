@@ -136,7 +136,17 @@ The **3** key switches between them (not while you type in a text box). Your cho
 
 The first time you open it, the 3D view looks down on the whole map from high up. **Drag** to look round. With the pointer over the 3D view, **W A S D** move forward, left, back and right, **E** or **Space** goes up, **Q** goes down, **Shift** goes faster, and the **mouse wheel** moves forward and back. (With the pointer over the map, those keys pick tools as usual.) The camera can't get lost: it stays over the map and never goes under the floor. **Reset view** (or **R** over the 3D view) puts it back high over the middle of the map. Click a spot on the map, then press **Jump to map spot** to stand there at eye height. On a phone, drag with one finger to look; flying round with a finger is not there yet.
 
-The 3D view shows every floor of the map with its textures, sky, fog and light, doors closed and lifts at rest. Enemies, objects and pickups show as their pictures; the player start is a green disc with a green pin, the level exit its exit pad with a yellow pin. While you Playtest, the 3D view rests and comes back when you stop. Building in the 3D view itself (placing and moving things, painting walls) is coming; for now, build on the map.
+The 3D view shows every floor of the map with its textures, sky, fog and light, doors closed and lifts at rest. Enemies, objects and pickups show as their pictures; the player start is a green disc with a green pin, the level exit its exit pad with a yellow pin. While you Playtest, the 3D view rests and comes back when you stop.
+
+**Build mode: placing objects in 3D.** Press **Build** at the top of the 3D view (or **B** with the pointer over it). A small box shows what a click puts down: the object, enemy, weapon or decoration chosen in the library (**Choose…** opens its tab). Where you point, an outline shows the cell it would go in: **green** where it can go, **red** where it can't (in a wall, a window, empty space, a hole in the floor, on a roof, an enemy in a doorway), with the reason at the bottom of the screen if you click there anyway. It goes on the floor you point at, upstairs too.
+
+- **Click a floor** to put the object down there.
+- **Click an object** (or an enemy, or the player start) to pick it up. It follows the pointer; click again to put it down. **[** and **]**, or the **mouse wheel**, turn it. **Esc** (or **Put back**) puts it back where it was.
+- **Del** deletes the object you point at or hold (not the player start: move it instead). **C** takes a copy of it to put down somewhere else.
+- **Snap** (or **G**): **grid** puts objects in the middle of a cell and turns them in 45° steps, as the map does. **Free** puts them exactly where you point (to a hundredth of a cell) and turns them a few degrees at a time; two objects can then share a cell. Switches and signs always go in the middle of their cell, against a wall: point at the wall itself to put one on it.
+- **P** (pointer over the 3D view) plays from where the camera is, facing the way it looks, on the floor under it. Your player start does not move. When you stop, you are back where you were, still in Build mode.
+
+Each change is one step for **Undo** and **Redo**, and the map shows it at once. Dragging still looks round (right-drag always does); a click without moving places. On a phone, tap to place and to pick up; buttons for turning, copying, deleting and putting back appear while you hold something.
 
 ---
 
@@ -283,6 +293,20 @@ The Problems panel warns if a lift has no room for the player at the top.
 Put a **Teleporter** pad and a **Teleport destination** on the map (Objects tab). Select the teleporter and choose the destination under **Sends to**. The destination can be on another floor. The player arrives facing the way the destination faces (turn it in Properties). On the map, a dashed line joins a teleporter to where it goes.
 
 ![A teleporter's properties](docs/manual/images/teleporter.jpg)
+
+### Checkpoints
+
+A **Checkpoint** (Objects tab, or press **K**) is a place the player comes back to after dying.
+
+- **Numbers.** Checkpoints are numbered by themselves as you place them: 1, 2, 3… across all the floors of the map. The number shows on the map. Delete one and the later ones move down, so there is never a gap (Ctrl+Z puts it back). A copy you paste goes at the end. To change the order, select one and give it another number in Properties: the others move to make room.
+- **Facing.** Turn it in Properties (Facing): the player comes back facing that way.
+- **In the game** it is a ring on the floor with a numbered beacon. Walking onto it (or through it) lights it up, shows "Checkpoint 2" and saves the game there: health, armor, weapons, ammo, keys, flags, enemies killed, doors and the rest.
+- **How far along.** Only a higher number counts. Walking back past checkpoint 1 after reaching checkpoint 2 changes nothing, so the player never goes back further than they got.
+- **Dying.** The first button on the death screen is **Back to Checkpoint N** (Enter or a controller's A presses it). It puts the player on that checkpoint as things were when they reached it; anything picked up after it is gone again. **Load your save** (F9) and **Restart the map** are still there. Before the first checkpoint the death screen is as before.
+- A checkpoint belongs to its map: the next map starts without one. In an exported game, **Continue** on the title screen starts at the checkpoint reached.
+- **Co-op:** a player who dies comes back at the highest checkpoint anyone in the team reached. Deathmatch and horde leave checkpoints out.
+- **Events** can start when a checkpoint is reached (Story → event → "A checkpoint is reached": any one, or pick one on the map). When the player goes back to a checkpoint after dying, its events run again.
+- The map check warns about a checkpoint the player cannot walk to, and one on the player start.
 
 ### Exploding barrels
 
@@ -661,6 +685,7 @@ Good to know:
 | Keys | Does |
 | --- | --- |
 | V M R H S D W B F C G E P O I | Map tools (see [Building a map](#3-building-a-map)) |
+| K | Place checkpoints (see [Checkpoints](#checkpoints)) |
 | Ctrl+K | **Find a command:** type what you want to do ("zombie", "gloves", "export", "lab room") and press Enter. The magnifier button at the top right does the same. |
 | ? | The list of keys |
 | Ctrl+S | Save |
@@ -681,6 +706,9 @@ Good to know:
 | 3 | Switch the view: Map, Map + 3D, 3D |
 | W A S D, E or Space, Q, Shift (pointer over the 3D view) | Move the 3D camera: forward, left, back, right, up, down, faster. Drag to look; the wheel moves forward and back |
 | R (pointer over the 3D view) | Reset view: back high over the middle of the map |
+| B (pointer over the 3D view) | Build mode on or off: place, pick up and move objects in the 3D view |
+| G, C, Del, [ ], Esc (Build mode, pointer over the 3D view) | Snap to the grid or free; copy; delete; turn; put back what you hold |
+| P (pointer over the 3D view) | Play from here: Playtest from where the 3D camera is |
 
 **Game**
 

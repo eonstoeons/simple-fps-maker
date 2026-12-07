@@ -586,6 +586,9 @@ const SHORTCUTS: [string, string][] = [
   ['3', 'Switch the view: Map, Map + 3D, 3D'],
   ['W A S D, E or Space, Q, Shift (pointer over the 3D view)', 'Move the 3D camera: forward, left, back, right, up, down, faster. Drag to look; the wheel moves forward and back'],
   ['R (pointer over the 3D view)', 'Reset view: back high over the middle of the map'],
+  ['B (pointer over the 3D view)', 'Build mode on or off: place, pick up and move objects in the 3D view'],
+  ['G, C, Del, [ ], Esc (Build mode, pointer over the 3D view)', 'Snap to the grid or free; copy; delete; turn; put back what you hold'],
+  ['P (pointer over the 3D view)', 'Play from here: Playtest from where the 3D camera is'],
   ['Right-click', 'Menu for the cell under the mouse'],
   ['Double-click', 'Select a whole room (Select tool)'],
 ];

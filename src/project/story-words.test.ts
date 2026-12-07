@@ -36,8 +36,8 @@ describe('an event in plain words', () => {
     const { p, level } = project();
     const d = newDialogue('Guard', { lines: [newLine({ text: 'Halt! Who goes there?' })] });
     p.story.dialogues.push(d);
-    expect(actionWords({ do: 'message', text: 'The first one is down.', seconds: 4 }, p, level)).toBe('show "The first one is down."');
-    expect(actionWords({ do: 'message', text: '  ', seconds: 4 }, p, level)).toBe('show a message (no words yet)');
+    expect(actionWords({ do: 'message', text: 'The first one is down.' }, p, level)).toBe('show "The first one is down."');
+    expect(actionWords({ do: 'message', text: '  ' }, p, level)).toBe('show a message (no words yet)');
     expect(actionWords({ do: 'dialogue', id: d.id }, p, level)).toBe('start the dialogue "Guard" ("Halt! Who goes there?")');
     expect(actionWords({ do: 'dialogue', id: '' }, p, level)).toBe('start the dialogue (none chosen yet)');
     expect(actionWords({ do: 'document', id: 'nope' }, p, level)).toBe('show the document that was deleted');
@@ -52,7 +52,7 @@ describe('an event in plain words', () => {
 
   it('puts it together, and an event with no actions is empty', () => {
     const { p, level } = project();
-    const full = ev({ trigger: { kind: 'all_killed' }, actions: [{ do: 'message', text: 'Clear.', seconds: 4 }, { do: 'end' }] });
+    const full = ev({ trigger: { kind: 'all_killed' }, actions: [{ do: 'message', text: 'Clear.' }, { do: 'end' }] });
     expect(eventWords(full, p, level)).toMatchObject({ empty: false, text: 'When every enemy is defeated → show "Clear.", then finish the map' });
     expect(eventWords({ ...full, once: false }, p, level).text).toMatch(/\(every time\)$/);
     expect(eventWords(ev({}), p, level)).toMatchObject({ empty: true, text: 'When the map starts → nothing yet' });
@@ -63,8 +63,8 @@ describe('the map check: events that show nothing', () => {
   it('warns about an event with no actions, and one whose message has no words', () => {
     const { p, level } = project();
     const empty = ev({ name: 'Ambush' });
-    const mute = ev({ name: 'Radio', actions: [{ do: 'message', text: '', seconds: 4 }] });
-    const fine = ev({ name: 'Hello', actions: [{ do: 'message', text: 'Hi', seconds: 4 }] });
+    const mute = ev({ name: 'Radio', actions: [{ do: 'message', text: '' }] });
+    const fine = ev({ name: 'Hello', actions: [{ do: 'message', text: 'Hi' }] });
     level.story.events.push(empty, mute, fine);
     const probs = validateStory(level, p.story);
     expect(probs.find((x) => x.id === `event-empty:${empty.id}`)?.message).toBe('The event "Ambush" does nothing yet: it has no actions.');

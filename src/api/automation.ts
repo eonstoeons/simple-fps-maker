@@ -1145,7 +1145,8 @@ const api = {
     // A checkpoint gets the next number by itself; props.order then moves it to that number (the others make room).
     const order = type === 'checkpoint' ? props.order : undefined;
     if (order !== undefined) {
-      if (typeof order !== 'number' || !Number.isInteger(order) || order < 1) bad(`placeThing: props.order must be a whole number from 1, not ${shown(order)}.`);
+      if (typeof order !== 'number' || !Number.isInteger(order) || order < 1)
+        bad(`placeThing: props.order must be a whole number from 1, not ${shown(order)}.`);
       props = { ...props };
       delete props.order;
     }

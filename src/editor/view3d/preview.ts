@@ -330,16 +330,7 @@ export class Preview {
    * One placed thing: a standing picture, a pad on the floor or a plate on a wall (and the pictures it names).
    * `at`: Build mode's ghost, standing at that height (height steps), wherever it is.
    */
-  private placeThing(
-    level: Level,
-    space: Space,
-    f: number,
-    t: Thing,
-    stands: Stand[],
-    plates: Plate[],
-    named: Set<string>,
-    at?: { z: number },
-  ): void {
+  private placeThing(level: Level, space: Space, f: number, t: Thing, stands: Stand[], plates: Plate[], named: Set<string>, at?: { z: number }): void {
     if (isMarker(t.type) || t.type === 'teleport_dest') return;
     const floor = level.floors[f];
     const cell = at ? null : floor?.cells[Math.floor(t.y) * floor.width + Math.floor(t.x)];
@@ -518,7 +509,8 @@ export class Preview {
   /** What Build mode can point at: each object drawn, as an upright cylinder round it. */
   pillars(): { id: string; floor: number; pillar: Pillar }[] {
     const out: { id: string; floor: number; pillar: Pillar }[] = [];
-    for (const s of this.stands) out.push({ id: s.id, floor: s.floor, pillar: { x: s.x, y: s.y, r: Math.max(0.2, s.size * 0.35), y0: s.y0, y1: s.y0 + s.size } });
+    for (const s of this.stands)
+      out.push({ id: s.id, floor: s.floor, pillar: { x: s.x, y: s.y, r: Math.max(0.2, s.size * 0.35), y0: s.y0, y1: s.y0 + s.size } });
     for (const p of this.plates) {
       const xs = p.corners.map((c) => c[0]);
       const hs = p.corners.map((c) => c[1]);
@@ -531,7 +523,13 @@ export class Preview {
       out.push({
         id: p.id,
         floor: p.floor,
-        pillar: { x: (x0 + x1) / 2, y: (z0 + z1) / 2, r: Math.max(0.25, (x1 - x0) / 2, (z1 - z0) / 2), y0: h0 - 0.05, y1: Math.max(Math.max(...hs), h0 + 0.15) },
+        pillar: {
+          x: (x0 + x1) / 2,
+          y: (z0 + z1) / 2,
+          r: Math.max(0.25, (x1 - x0) / 2, (z1 - z0) / 2),
+          y0: h0 - 0.05,
+          y1: Math.max(Math.max(...hs), h0 + 0.15),
+        },
       });
     }
     return out;

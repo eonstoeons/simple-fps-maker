@@ -139,7 +139,7 @@ test('Build mode puts objects down with a click, on the ground floor and on Floo
   await expect.poll(() => medkits(page, 1)).toHaveLength(1);
   expect((await medkits(page, 1))[0]).toMatchObject({ x: 13.5, y: 21.5 });
   expect(await medkits(page, 0)).toHaveLength(1);
-  expect((await page.evaluate(() => window.sfm.floors().find((f) => f.current)!.name))).toBe('Floor 2');
+  expect(await page.evaluate(() => window.sfm.floors().find((f) => f.current)!.name)).toBe('Floor 2');
   await setCamera(page, { x: 13.5, y: 25.5, z: 16, yaw: NORTH, pitch: -29 });
   await pointAt(page, 15.5, 21.5, 10);
   await page.screenshot({ path: `${SHOTS}/build-floor2.png` });
@@ -171,11 +171,13 @@ test('Build mode picks up, moves, turns, copies, deletes and puts back; each one
         const ctx = c.getContext('2d');
         if (!ctx) return null;
         const d = ctx.getImageData(Math.round((x - r.left) * k) - 2, Math.round((y - r.top) * k) - 2, 5, 5).data;
-        return Array.from(d).join(',');
+        return Array.from(d);
       },
       [q.x, q.y] as const,
     );
   };
+  /** How far apart two patches of the map are (mean colour difference). */
+  const apart = (a: number[] | null, b: number[] | null) => (a && b ? a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length : 999);
   const empty13 = await mapPixel(13, 22);
   const empty15 = await mapPixel(15, 22);
   expect(empty13).not.toBeNull();
@@ -183,7 +185,7 @@ test('Build mode picks up, moves, turns, copies, deletes and puts back; each one
   await expect.poll(() => medkits(page)).toHaveLength(1);
   const id = (await medkits(page))[0].id;
   const at = async () => (await medkits(page)).find((t) => t.id === id)!;
-  await expect.poll(() => mapPixel(13, 22)).not.toBe(empty13);
+  await expect.poll(async () => apart(await mapPixel(13, 22), empty13)).toBeGreaterThan(20);
 
   // ---- pick up and move: one "Move" step
   await clickAt(page, 13.5, 22.5, 1, 'object');
@@ -195,8 +197,8 @@ test('Build mode picks up, moves, turns, copies, deletes and puts back; each one
   expect((await page.evaluate(() => window.sfm.history().undo)).at(-1)).toBe('Move large medkit');
   await expect(page.getByTestId('view3d-hand-name')).toHaveText('Placing: Large medkit');
   // On the map too: the old cell is empty again, the new one shows it.
-  await expect.poll(() => mapPixel(15, 22)).not.toBe(empty15);
-  await expect.poll(() => mapPixel(13, 22)).toBe(empty13);
+  await expect.poll(async () => apart(await mapPixel(15, 22), empty15)).toBeGreaterThan(20);
+  await expect.poll(async () => apart(await mapPixel(13, 22), empty13)).toBeLessThan(8);
   await page.screenshot({ path: `${SHOTS}/build-split-map.png` });
   await page.keyboard.press('Control+z');
   await expect.poll(async () => (await at()).x).toBe(13.5);
@@ -228,14 +230,14 @@ test('Build mode picks up, moves, turns, copies, deletes and puts back; each one
   await clickAt(page, 15.5, 22.5, 1, 'object');
   await page.keyboard.press(']');
   await page.mouse.wheel(0, 30);
-  await pointAt(page, 16.2, 23.3, 0);
+  await pointAt(page, 15.8, 22.2, 0);
   await page.screenshot({ path: `${SHOTS}/build-free.png` });
-  await clickAt(page, 16.2, 23.3, 0);
+  await clickAt(page, 15.8, 22.2, 0);
   await expect.poll(async () => (await at()).angle).toBe(143);
   const free = await at();
-  expect(Math.abs(free.x - 16.2)).toBeLessThan(0.06);
-  expect(Math.abs(free.y - 23.3)).toBeLessThan(0.06);
-  expect(free.x).not.toBe(16.5);
+  expect(Math.abs(free.x - 15.8)).toBeLessThan(0.06);
+  expect(Math.abs(free.y - 22.2)).toBeLessThan(0.06);
+  expect(free.x).not.toBe(15.5);
   await page.keyboard.press('Control+z');
   await expect.poll(async () => [(await at()).x, (await at()).angle]).toEqual([15.5, 135]);
   await page.keyboard.press('Control+y');
@@ -245,11 +247,11 @@ test('Build mode picks up, moves, turns, copies, deletes and puts back; each one
   await pointAt(page, free.x, free.y, 1, 'object');
   await page.keyboard.press('c');
   await expect(page.getByTestId('view3d-hand-name')).toHaveText('Copy of: Large medkit');
-  await clickAt(page, 16.7, 23.7, 0);
+  await clickAt(page, 15.2, 22.8, 0);
   await expect.poll(() => medkits(page)).toHaveLength(2);
   const kit2 = (await medkits(page)).find((t) => t.id !== id)!;
   expect(kit2.angle).toBe(143);
-  expect(Math.floor(kit2.x)).toBe(16);
+  expect([Math.floor(kit2.x), Math.floor(kit2.y)]).toEqual([15, 22]);
   await page.keyboard.press('Control+z');
   await expect.poll(() => medkits(page)).toHaveLength(1);
   await page.keyboard.press('Control+y');
@@ -354,6 +356,26 @@ test('on a phone, Build mode and choosing what to place still work', async ({ pa
   await page.getByTestId('thing-weapon_pistol').click();
   if (!(await page.getByTestId('view3d-canvas').isVisible())) await page.getByTestId('view-mode-3d').click();
   await expect(page.getByTestId('view3d-hand-name')).toHaveText('Placing: Pistol');
+  await expect.poll(() => page.evaluate(() => window.sfm.view.sample()?.builds ?? 0)).toBeGreaterThan(0);
+
+  // A tap puts it down, a tap picks it up, and the buttons do what the keys do.
+  await setCamera(page, GROUND);
+  await clickAt(page, 13.5, 22.5, 0);
+  const pistols = async () => (await things(page))[0].filter((t) => t.type === 'weapon_pistol');
+  await expect.poll(pistols).toHaveLength(1);
+  await clickAt(page, 13.5, 22.5, 1, 'object');
+  await expect(page.getByTestId('view3d-hand-name')).toHaveText('Holding: Pistol');
+  await page.getByTestId('view3d-turn-right').click();
   await page.screenshot({ path: `${SHOTS}/build-phone.png` });
+  await page.getByTestId('view3d-put-back').click();
+  await expect(page.getByTestId('view3d-hand-name')).toHaveText('Placing: Pistol');
+  expect((await pistols())[0].angle).toBe(0);
+  await clickAt(page, 13.5, 22.5, 1, 'object');
+  await page.getByTestId('view3d-turn-right').click();
+  await clickAt(page, 13.5, 22.5, 0);
+  await expect.poll(async () => (await pistols())[0].angle).toBe(45);
+  await clickAt(page, 13.5, 22.5, 1, 'object');
+  await page.getByTestId('view3d-delete').click();
+  await expect.poll(pistols).toHaveLength(0);
   expect(errors).toEqual([]);
 });

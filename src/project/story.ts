@@ -251,19 +251,7 @@ export interface Area {
 }
 
 export type TriggerKind =
-  | 'start'
-  | 'enter'
-  | 'use'
-  | 'door'
-  | 'kill'
-  | 'all_killed'
-  | 'pickup'
-  | 'read'
-  | 'artifact'
-  | 'time'
-  | 'finish'
-  | 'flag'
-  | 'checkpoint';
+  'start' | 'enter' | 'use' | 'door' | 'kill' | 'all_killed' | 'pickup' | 'read' | 'artifact' | 'time' | 'finish' | 'flag' | 'checkpoint';
 
 export interface Trigger {
   kind: TriggerKind;
@@ -886,7 +874,11 @@ function normTrigger(raw: unknown): Trigger {
     const a = normArea(r.area);
     if (a) t.area = a;
   }
-  if ((kind === 'use' || kind === 'kill' || kind === 'pickup' || kind === 'read' || kind === 'artifact' || kind === 'checkpoint') && typeof r.thing === 'string' && r.thing)
+  if (
+    (kind === 'use' || kind === 'kill' || kind === 'pickup' || kind === 'read' || kind === 'artifact' || kind === 'checkpoint') &&
+    typeof r.thing === 'string' &&
+    r.thing
+  )
     t.thing = r.thing;
   if (kind === 'door' && isObj(r.door) && typeof r.door.floor === 'string')
     t.door = { floor: r.door.floor, x: Math.round(num(r.door.x, 0, MAX_MAP_SIZE - 1, 0)), y: Math.round(num(r.door.y, 0, MAX_MAP_SIZE - 1, 0)) };

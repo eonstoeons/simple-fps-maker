@@ -6,6 +6,7 @@
  */
 import { Pencil } from 'lucide-react';
 import { useState } from 'react';
+import { MUSIC_LIBRARY } from '../../music';
 import { newDialogue, newLine, newSpeaker } from '../../project/dialogue';
 import { newCutscene, newDocument, newSequence, newSlide, type DocKind, type StoryDocument, type StorySequence } from '../../project/story';
 import { actionWords } from '../../project/story-words';
@@ -373,5 +374,46 @@ export function CutsceneWords({ id, onLink, testPrefix }: { id: string; onLink: 
       />
       {picker}
     </div>
+  );
+}
+
+/**
+ * "Play music": the project's own sounds and tunes, and the built-in tunes as well (a new project has none of its own,
+ * which left only "Silence"). A built-in tune picked here joins the project (My files) and is used, as one undo step.
+ */
+export function MusicPick({ value, onPick, testId }: { value: string | null; onPick: (id: string | null, label: string) => void; testId: string }) {
+  const assets = useEditor((s) => s.project?.assets ?? []);
+  const own = assets.filter((a) => a.kind === 'sound' || a.kind === 'music');
+  const pick = (v: string) => {
+    if (!v) return onPick(null, 'Stop the music');
+    if (!v.startsWith('tune:')) return onPick(v, 'Choose music');
+    const track = MUSIC_LIBRARY.find((t) => `tune:${t.id}` === v);
+    if (!track) return;
+    store.runApart(`Music: ${track.name}`, () => {
+      const id = store.addMadeMusic(track.recipe, track.name);
+      if (id) onPick(id, `Music: ${track.name}`);
+    });
+  };
+  return (
+    <select className="select" value={value ?? ''} data-testid={testId} onChange={(e) => pick(e.target.value)}>
+      <option value="">Silence</option>
+      {own.length > 0 && (
+        <optgroup label="Yours">
+          {own.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </optgroup>
+      )}
+      <optgroup label="Built-in tunes">
+        {MUSIC_LIBRARY.map((t) => (
+          <option key={t.id} value={`tune:${t.id}`}>
+            {t.name}
+          </option>
+        ))}
+      </optgroup>
+      {value && !own.some((a) => a.id === value) && <option value={value}>(missing)</option>}
+    </select>
   );
 }

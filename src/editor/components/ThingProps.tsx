@@ -733,11 +733,14 @@ function CheckpointProps({ thing }: { thing: Thing }) {
             <CheckpointPic size={64} n={n} />
           </span>
           <p className="prop-summary">
-            <strong data-testid="prop-checkpoint-name">Checkpoint {n}</strong>. Walking onto it saves the game there. After dying, the player can go back
-            to the highest-numbered checkpoint they reached; going back past a lower one changes nothing.
+            <strong data-testid="prop-checkpoint-name">Checkpoint {n}</strong>. Walking onto it saves the game there. After dying, the player can go back to the
+            highest-numbered checkpoint they reached; going back past a lower one changes nothing.
           </p>
         </div>
-        <Field label="Number" hint={`Checkpoint ${n} of ${total} on this map (all floors). Give it another number and the others move up or down to make room.`}>
+        <Field
+          label="Number"
+          hint={`Checkpoint ${n} of ${total} on this map (all floors). Give it another number and the others move up or down to make room.`}
+        >
           <Stepper
             value={n}
             min={1}

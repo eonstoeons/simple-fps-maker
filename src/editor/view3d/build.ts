@@ -90,7 +90,8 @@ export function aim(level: Level, space: Space, ray: Ray, pillars: readonly { id
   // A switch or a sign stays in the middle of its cell, against its wall, even when placing freely.
   const spot = snapSpot(surface.x, surface.y, b.snap || (!!hand && isWallThing(hand.type)));
   const base = { x: spot.x, y: spot.y, z: surface.z, floor: -1, id: null, angle: normAngle(hand?.angle ?? 0) };
-  if (surface.kind === 'wall') return { ...base, x: surface.x, y: surface.y, kind: 'wall', ok: false, why: 'Objects cannot go inside a wall. Point at open floor inside a room.' };
+  if (surface.kind === 'wall')
+    return { ...base, x: surface.x, y: surface.y, kind: 'wall', ok: false, why: 'Objects cannot go inside a wall. Point at open floor inside a room.' };
   if (surface.kind === 'ceiling') return { ...base, x: surface.x, y: surface.y, kind: 'ceiling', ok: false, why: 'That is a ceiling. Point at a floor.' };
   if (surface.roof || (space.flags[surface.span] & SPAN_ROOF) !== 0)
     return { ...base, kind: 'floor', ok: false, why: 'That is the top of a building. Objects go on a floor inside a room.' };
@@ -322,7 +323,9 @@ export function playFromHere(level: Level, space: Space | null, cam: ViewCamera)
   const inside = space && s >= 0 && cam.z < space.top[s] && (space.flags[s] & SPAN_ROOF) === 0;
   const f = inside ? space.floorOf[s] : -1;
   const floor = level.floors[f];
-  const why = !floor ? 'Fly into a room first: Play from here starts where the camera is, on the floor under it.' : placeRefusal(floor.cells[cy * floor.width + cx] ?? null);
+  const why = !floor
+    ? 'Fly into a room first: Play from here starts where the camera is, on the floor under it.'
+    : placeRefusal(floor.cells[cy * floor.width + cx] ?? null);
   if (why || !floor) {
     store.log('info', why ?? '', true);
     return false;

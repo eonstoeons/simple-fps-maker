@@ -1799,7 +1799,7 @@ Change game settings; the parts left out stay as they are. One undo step.
 
 Returns: void
 
-Unknown parts throw with the allowed names: enemies are soldier, zombie, demon, skitter, boss, alien, gunner, hound, bloater; weapons are the keys of gameSettings().weapons. A number out of its range (an enemy health of 0, a player speed of 500…) throws naming the range, and nothing changes; what is kept is what the game plays (whole numbers where it uses them).
+Unknown parts throw with the allowed names: enemies are soldier, zombie, demon, skitter, boss, alien, gunner, hound, bloater; weapons are the keys of gameSettings().weapons. A number out of its range (an enemy health of 0, a player speed of 500…) throws naming the range, and nothing changes; what is kept is what the game plays (whole numbers where it uses them). Multiplayer match rules (the game's defaults; the host can change them for one match on the setup screen): deathmatch and team { fragLimit (0: no limit), timeLimit (minutes, 0: no limit), respawnTime (s, at least 1.2), spawnProtection (0–3 s, firing ends it), startWith: 'start' | 'pistol' | 'all', powerups, tie: 'sudden' | 'draw' }, team { autoBalance }, horde { waves (0: endless), refill: 'none' | 'ammo' | 'all', toughen (% more health each wave), lives (0: unlimited), revive }, coop { revive, scaleEnemies, scaleHealth, scaleCount }. Example: sfm.setGameSettings({ multiplayer: { deathmatch: { fragLimit: 0, timeLimit: 0 } } }) plays until the host ends the match (Esc → End the match).
 
 ```js
 sfm.setGameSettings({ enemies: { zombie: { health: 40 } }, aim: { mode: 'hold' } })
@@ -3183,6 +3183,22 @@ Once the host pastes the reply, this player is in their lobby, or straight in th
 
 ```js
 const reply = await sfm.play.join(code)
+```
+
+#### `play.hurtFighter(slot, amount, by?)`
+
+Hurt a bot (or this computer’s player) in a multiplayer game this computer runs: to try down, not out (co-op and horde), where a team mate can revive them.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `slot` | `integer` | required | The slot (sfm.play.match().fighters). |
+| `amount` | `number` | required | Damage (armour takes a third, as for players). |
+| `by` | `integer` | optional | The slot of the fighter who did it, so a kill scores for them (to try play to score and sudden death). |
+
+Returns: boolean: false when not in a multiplayer game, nobody is in that slot, it is a player at another computer, or they are already down; sfm.lastError() says why.
+
+```js
+sfm.play.hurtFighter(1, 1000)
 ```
 
 #### `play.setRain(on)`

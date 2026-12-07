@@ -1,0 +1,796 @@
+/**
+ * The map generator's second step: turn the plan (plan.ts) into a real map with the editor's own operations (createRoom,
+ * placeDoor, furnishRoom, updateCells, paintCells). Rooms, outdoor ground and caverns go in their plots, links become
+ * corridors (with stairs where heights differ, and a one-step sill where the floor texture changes), tunnels or doors,
+ * and rooms get shapes: pillars, a raised or sunken middle, a balcony, a cut corner. Zones keep a small palette each.
+ */
+import type { Rng } from '../../music/rng';
+import { createRoom, furnishRoom, placeDoor, updateCells } from '../ops';
+import { solidRadius } from '../presets';
+import { SKY, type Cell, type CellPos, type Floor, type Rect } from '../types';
+import { EMPTY_CELL } from '../defaults';
+import type { ThemeKit } from './catalog';
+import type { Area, Link, Plan } from './plan';
+import { RULES } from './rules';
+
+export interface ZoneLook {
+  kit: ThemeKit;
+  wall: string;
+  accent: string;
+  floor: string;
+  alt: string;
+  corridor: string;
+  ceiling: string;
+  light: number;
+  outdoor: { floor: string; wall: string; preset: string };
+  cave: { wall: string; floor: string; ceiling: string; preset: string };
+}
+
+export interface AreaLook {
+  preset: string;
+  wall: string;
+  floor: string;
+  ceiling: string;
+  light: number;
+  ceilingHeight: number;
+}
+
+/** A doorway or opening made by a link: where it is, which areas it joins, and its door. */
+export interface Opening {
+  link: number;
+  at: CellPos;
+  /** The area whose wall it is in (or the yard side). */
+  area: number;
+  /** Cells of the corridor (for things placed along the way). */
+  corridor: CellPos[];
+  door: 'none' | 'plain' | 'key' | 'remote' | 'secret';
+}
+
+export interface Built {
+  floor: Floor;
+  looks: AreaLook[];
+  zoneLooks: ZoneLook[];
+  openings: Opening[];
+  /** Cell → area id (or -1: corridors, walls). */
+  owner: Int16Array;
+  /** Cells kept free for walking (the corridor bands through rooms). */
+  lane: Uint8Array;
+  /** Balcony cells by area (for perches and rewards). */
+  balconies: Map<number, CellPos[]>;
+  /** Windows cut so the player sees an area before reaching it. */
+  windows: CellPos[];
+  /** Rooms of each area that got a shape (for the summary and the score). */
+  shapes: number;
+}
+
+const N4: readonly [number, number][] = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
+const N8: readonly [number, number][] = [...N4, [1, 1], [1, -1], [-1, 1], [-1, -1]];
+
+/** Smooth seeded value noise in [-1, 1]: a lattice every `scale` cells, blended. */
+export function noiseField(rng: Rng, W: number, H: number, scale: number): Float32Array {
+  const gw = Math.ceil(W / scale) + 2;
+  const gh = Math.ceil(H / scale) + 2;
+  const g = Array.from({ length: gw * gh }, () => rng.range(-1, 1));
+  const out = new Float32Array(W * H);
+  const s = (t: number) => t * t * (3 - 2 * t);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const fx = x / scale;
+      const fy = y / scale;
+      const ix = Math.floor(fx);
+      const iy = Math.floor(fy);
+      const tx = s(fx - ix);
+      const ty = s(fy - iy);
+      const a = g[iy * gw + ix];
+      const b = g[iy * gw + ix + 1];
+      const c = g[(iy + 1) * gw + ix];
+      const d = g[(iy + 1) * gw + ix + 1];
+      out[y * W + x] = a + (b - a) * tx + (c - a) * ty + (a - b - c + d) * tx * ty;
+    }
+  return out;
+}
+
+/** The rectangle covering an area's plots. */
+export function plotsRect(plan: Plan, a: Area): Rect {
+  const c0 = Math.min(...a.plots.map((p) => p.c));
+  const c1 = Math.max(...a.plots.map((p) => p.c));
+  const r0 = Math.min(...a.plots.map((p) => p.r));
+  const r1 = Math.max(...a.plots.map((p) => p.r));
+  return { x: plan.margin + c0 * plan.P, y: plan.margin + r0 * plan.P, w: (c1 - c0 + 1) * plan.P, h: (r1 - r0 + 1) * plan.P };
+}
+
+const BAND = 3;
+
+/** Place each area's rectangle in its plots: rooms sized by their job (cramped and open take turns), yards and caverns fill them. */
+export function placeRects(plan: Plan, rng: Rng): void {
+  for (const a of plan.areas) {
+    const pr = plotsRect(plan, a);
+    if (a.kind !== 'room') {
+      a.rect = a.kind === 'cave' ? { x: pr.x + 1, y: pr.y + 1, w: pr.w - 2, h: pr.h - 2 } : pr;
+      continue;
+    }
+    const cs = [...new Set(a.plots.map((p) => p.c))];
+    const rs = [...new Set(a.plots.map((p) => p.r))];
+    const axMin = Math.min(...cs.map((c) => plan.ax[c]));
+    const axMax = Math.max(...cs.map((c) => plan.ax[c])) + BAND - 1;
+    const ayMin = Math.min(...rs.map((r) => plan.ay[r]));
+    const ayMax = Math.max(...rs.map((r) => plan.ay[r])) + BAND - 1;
+    // How much of the plot it takes: halls and the boss room the most, side rooms the least; the main path alternates.
+    const open = a.big || a.role === 'hub' || a.role === 'boss' || a.role === 'mid';
+    const tight = a.role === 'side' || a.role === 'key';
+    const share = open ? 1 : tight ? rng.range(0.15, 0.5) : a.depth % 2 === 0 ? rng.range(0.6, 1) : rng.range(0.25, 0.65);
+    const span = (lo: number, hi: number, bandLo: number, bandHi: number) => {
+      // The room's walls: from lo…bandLo-2 on one side to bandHi+2…hi on the other.
+      const minA = bandLo - 2;
+      const maxB = hi;
+      const a0 = Math.round(minA - (minA - lo) * share);
+      const b0 = Math.round(bandHi + 2 + (maxB - bandHi - 2) * share);
+      return { a: Math.max(lo, Math.min(minA, a0)), b: Math.min(hi, Math.max(bandHi + 2, b0)) };
+    };
+    const sx = span(pr.x + 2, pr.x + pr.w - 3, axMin, axMax);
+    const sy = span(pr.y + 2, pr.y + pr.h - 3, ayMin, ayMax);
+    a.rect = { x: sx.a, y: sy.a, w: sx.b - sx.a + 1, h: sy.b - sy.a + 1 };
+  }
+}
+
+/** Two areas' plots that touch: which pair, and whether side by side (horizontal) or one above the other. */
+function touching(a: Area, b: Area): { pa: { c: number; r: number }; pb: { c: number; r: number }; horizontal: boolean } {
+  for (const pa of a.plots)
+    for (const pb of b.plots) {
+      if (pa.r === pb.r && Math.abs(pa.c - pb.c) === 1) return { pa, pb, horizontal: true };
+      if (pa.c === pb.c && Math.abs(pa.r - pb.r) === 1) return { pa, pb, horizontal: false };
+    }
+  return { pa: a.plots[0], pb: b.plots[0], horizontal: a.plots[0].r === b.plots[0].r };
+}
+
+/** How far apart (in cells, wall to wall) two linked areas are along their link: how much height a ramp can climb. */
+function linkSpan(plan: Plan, a: Area, b: Area): number {
+  if (a.kind === 'yard' && b.kind === 'yard') return 0;
+  if (a.kind === 'cave' || b.kind === 'cave') return 8;
+  const t = touching(a, b);
+  const [lo, hi] = t.horizontal ? (t.pa.c < t.pb.c ? [a, b] : [b, a]) : t.pa.r < t.pb.r ? [a, b] : [b, a];
+  const end = (x: Area, far: boolean) => {
+    const pr = plotsRect(plan, x);
+    if (x.kind === 'yard') return t.horizontal ? (far ? pr.x : pr.x + pr.w - 1) : far ? pr.y : pr.y + pr.h - 1;
+    return t.horizontal ? (far ? x.rect.x : x.rect.x + x.rect.w - 1) : far ? x.rect.y : x.rect.y + x.rect.h - 1;
+  };
+  return end(hi, true) - end(lo, false);
+}
+
+/** Heights: each area gets a level; linked areas never differ by more than their link's stairs can climb. */
+export function assignHeights(plan: Plan, levels: readonly number[], rng: Rng, yardNoise: number): void {
+  const allowed = (l: Link) => {
+    const a = plan.areas[l.a];
+    const b = plan.areas[l.b];
+    if (a.kind === 'yard' && b.kind === 'yard') return l.kind === 'open' ? 0 : 0;
+    const span = linkSpan(plan, a, b);
+    const yard = a.kind === 'yard' || b.kind === 'yard' ? yardNoise : 0;
+    return Math.max(0, Math.min(8, 2 * (span - 3) - yard));
+  };
+  const h = new Map<number, number>([[plan.start, 0]]);
+  plan.areas[plan.start].floorHeight = 0;
+  const q = [plan.start];
+  const dropped = new Set<Link>();
+  while (q.length) {
+    const x = q.shift()!;
+    for (const l of plan.links.filter((k) => k.a === x || k.b === x)) {
+      const y = l.a === x ? l.b : l.a;
+      if (h.has(y)) continue;
+      let lo = -Infinity;
+      let hi = Infinity;
+      for (const m of plan.links)
+        if ((m.a === y || m.b === y) && h.has(m.a === y ? m.b : m.a)) {
+          const n = h.get(m.a === y ? m.b : m.a)!;
+          lo = Math.max(lo, n - allowed(m));
+          hi = Math.min(hi, n + allowed(m));
+        }
+      const base = h.get(x)!;
+      const want = levels.length > 1 ? rng.pick(levels) : levels[0];
+      let v = lo <= hi ? Math.max(lo, Math.min(hi, want)) : base;
+      // Snap to an even step so stairs stay regular.
+      v = Math.round(v / 2) * 2;
+      if (v < lo || v > hi) v = base;
+      h.set(y, v);
+      plan.areas[y].floorHeight = v;
+      for (const m of plan.links)
+        if ((m.a === y || m.b === y) && h.has(m.a === y ? m.b : m.a) && m !== l && m.kind === 'open') {
+          const n = h.get(m.a === y ? m.b : m.a)!;
+          if (Math.abs(n - v) > allowed(m)) dropped.add(m);
+        }
+      q.push(y);
+    }
+  }
+  plan.links = plan.links.filter((l) => !dropped.has(l));
+}
+
+const cellOf = (f: Floor, x: number, y: number) => f.cells[y * f.width + x];
+
+/** A mutable copy of a floor's cells, for bulk work; `done` gives the floor back. */
+class Cells {
+  cells: Cell[];
+  constructor(
+    readonly f: Floor,
+  ) {
+    this.cells = f.cells.slice();
+  }
+  get W() {
+    return this.f.width;
+  }
+  get H() {
+    return this.f.height;
+  }
+  in(x: number, y: number) {
+    return x >= 0 && y >= 0 && x < this.f.width && y < this.f.height;
+  }
+  at(x: number, y: number): Cell | null {
+    return this.in(x, y) ? this.cells[y * this.f.width + x] : null;
+  }
+  set(x: number, y: number, c: Cell) {
+    if (this.in(x, y)) this.cells[y * this.f.width + x] = c;
+  }
+  done(): Floor {
+    return { ...this.f, cells: this.cells };
+  }
+}
+
+const ground = (wall: string, floor: string, ceiling: string, floorHeight: number, ceilingHeight: number, light: number): Cell => ({
+  ...EMPTY_CELL,
+  kind: 'floor',
+  wall,
+  floor,
+  ceiling,
+  floorHeight,
+  ceilingHeight,
+  light,
+  door: null,
+});
+
+export interface BuildInput {
+  plan: Plan;
+  zoneLooks: ZoneLook[];
+  looks: AreaLook[];
+  complexity: number;
+  versus: boolean;
+  rng: Rng;
+}
+
+/** Build the map's ground floor from the plan. */
+export function buildGeometry(floor: Floor, i: BuildInput): Built {
+  const { plan, looks, zoneLooks, rng } = i;
+  const W = floor.width;
+  const owner = new Int16Array(W * floor.height).fill(-1);
+  const lane = new Uint8Array(W * floor.height);
+  const openings: Opening[] = [];
+  const balconies = new Map<number, CellPos[]>();
+  const windows: CellPos[] = [];
+  let shapes = 0;
+  const cx = RULES.complexity[i.complexity - 1];
+
+  // 1. Outdoor ground: every yard plot, gently rolling; walls between yards that are not joined.
+  const hills = noiseField(rng.fork('hills'), W, floor.height, 9);
+  const yardH = (a: Area, x: number, y: number) => a.floorHeight + Math.round(hills[y * W + x] * (i.complexity >= 2 ? 2 : 0));
+  let g = new Cells(floor);
+  for (const a of plan.areas) {
+    if (a.kind !== 'yard') continue;
+    const z = zoneLooks[a.zone];
+    const look = looks[a.id];
+    for (let y = a.rect.y; y < a.rect.y + a.rect.h; y++)
+      for (let x = a.rect.x; x < a.rect.x + a.rect.w; x++) {
+        const h = yardH(a, x, y);
+        g.set(x, y, ground(z.outdoor.wall, look.floor, SKY, h, h + RULES.ceilings.yard, look.light));
+        owner[y * W + x] = a.id;
+      }
+  }
+  // Yards next to each other but not joined (different zones, or no link): a wall on the later one's edge.
+  const linkOf = (a: number, b: number) => plan.links.findIndex((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a));
+  for (const a of plan.areas)
+    for (const b of plan.areas) {
+      if (a.kind !== 'yard' || b.kind !== 'yard' || a.id >= b.id) continue;
+      const t = touching(a, b);
+      if (Math.abs(t.pa.c - t.pb.c) + Math.abs(t.pa.r - t.pb.r) !== 1) continue;
+      const li = linkOf(a.id, b.id);
+      const l = li >= 0 ? plan.links[li] : null;
+      if (l && l.kind === 'open' && a.zone === b.zone) continue;
+      // The wall goes on the edge of the later zone's plot (the higher id if the same zone).
+      const late = b.zone > a.zone || (b.zone === a.zone && b.id > a.id) ? b : a;
+      const early = late === a ? b : a;
+      const tl = touching(late, early);
+      const pr = plotsRect(plan, late);
+      const cells: CellPos[] = [];
+      if (tl.horizontal) {
+        const x = tl.pa.c < tl.pb.c ? pr.x + pr.w - 1 : pr.x;
+        const y0 = plan.margin + tl.pa.r * plan.P;
+        for (let y = y0; y < y0 + plan.P; y++) cells.push({ x, y });
+      } else {
+        const y = tl.pa.r < tl.pb.r ? pr.y + pr.h - 1 : pr.y;
+        const x0 = plan.margin + tl.pa.c * plan.P;
+        for (let x = x0; x < x0 + plan.P; x++) cells.push({ x, y });
+      }
+      const wall = zoneLooks[late.zone].outdoor.wall;
+      for (const p of cells) {
+        g.set(p.x, p.y, { ...EMPTY_CELL, kind: 'wall', wall });
+        owner[p.y * W + p.x] = -1;
+      }
+      if (l) {
+        // A doorway in that wall at the link's axis (a gate, or a shortcut).
+        const at = tl.horizontal ? { x: cells[0].x, y: plan.ay[tl.pa.r] + 1 } : { x: plan.ax[tl.pa.c] + 1, y: cells[0].y };
+        const n1 = tl.horizontal ? [g.at(at.x - 1, at.y), g.at(at.x + 1, at.y)] : [g.at(at.x, at.y - 1), g.at(at.x, at.y + 1)];
+        const h = Math.max(...n1.map((c) => (c && c.kind === 'floor' ? c.floorHeight : 0)));
+        g.set(at.x, at.y, ground(wall, looks[late.id].floor, SKY, h, h + 8, looks[late.id].light));
+        openings.push({ link: li, at, area: late.id, corridor: [], door: l.kind === 'gate' ? 'key' : l.kind === 'shortcut' ? 'remote' : 'none' });
+      }
+    }
+  let f = g.done();
+
+  // 2. Rooms (walls and inside), and caverns.
+  for (const a of plan.areas) {
+    if (a.kind !== 'room') continue;
+    const look = looks[a.id];
+    f = createRoom(f, a.rect, { wall: look.wall, floor: look.floor, ceiling: look.ceiling, light: look.light, floorHeight: a.floorHeight, ceilingHeight: a.floorHeight + look.ceilingHeight });
+    for (let y = a.rect.y + 1; y < a.rect.y + a.rect.h - 1; y++) for (let x = a.rect.x + 1; x < a.rect.x + a.rect.w - 1; x++) owner[y * W + x] = a.id;
+  }
+  g = new Cells(f);
+  const caveNoise = noiseField(rng.fork('caves'), W, floor.height, 5);
+  const caveFloor = (a: Area, x: number, y: number) => a.floorHeight + Math.round(caveNoise[y * W + x]);
+  const caveCeil = (x: number, y: number, fh: number) => fh + Math.round(RULES.ceilings.cave[0] + (caveNoise[((y * 7) % floor.height) * W + x] * 0.5 + 0.5) * (RULES.ceilings.cave[1] - RULES.ceilings.cave[0]));
+  const carveCave = (a: Area, x: number, y: number) => {
+    const c = g.at(x, y);
+    if (!c || c.kind === 'floor') return;
+    const look = looks[a.id];
+    const fh = caveFloor(a, x, y);
+    g.set(x, y, ground(look.wall, look.floor, look.ceiling, fh, caveCeil(x, y, fh), look.light));
+    owner[y * W + x] = a.id;
+  };
+  for (const a of plan.areas) {
+    if (a.kind !== 'cave') continue;
+    // A cavern: blobs round the middle of its plot (where its tunnels meet), never touching the plot's edge.
+    const r = a.rect;
+    const cxm = plan.ax[a.plots[0].c] + 1;
+    const cym = plan.ay[a.plots[0].r] + 1;
+    const blobs = 3 + rng.int(0, 2) + (a.big ? 3 : 0);
+    const pts: { x: number; y: number; rad: number }[] = [{ x: cxm, y: cym, rad: rng.range(2.5, 3.8) }];
+    for (let k = 1; k < blobs; k++) {
+      const prev = rng.pick(pts);
+      pts.push({ x: prev.x + rng.range(-3.5, 3.5), y: prev.y + rng.range(-3.5, 3.5), rad: rng.range(1.8, 3.4) });
+    }
+    if (a.big) for (const p of a.plots.slice(1)) pts.push({ x: plan.ax[p.c] + 1, y: plan.ay[p.r] + 1, rad: 3.5 });
+    for (let y = r.y + 1; y < r.y + r.h - 1; y++)
+      for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (pts.some((p) => Math.hypot(x - p.x, y - p.y) <= p.rad)) carveCave(a, x, y);
+  }
+  f = g.done();
+
+  // 3. Links: corridors between rooms, paths from rooms to outdoor ground, tunnels between caverns.
+  const doorChance = i.versus ? 0 : i.complexity >= 2 ? 0.35 : 0.15;
+  plan.links.forEach((l, li) => {
+    const a = plan.areas[l.a];
+    const b = plan.areas[l.b];
+    if (a.kind === 'yard' && b.kind === 'yard') return; // joined ground or a doorway in a wall, done above
+    if (a.kind === 'cave' || b.kind === 'cave') {
+      f = tunnel(f, plan, l, li, a, b);
+      return;
+    }
+    f = corridor(f, plan, l, li, a, b);
+  });
+
+  function corridor(fl: Floor, pl: Plan, l: Link, li: number, a: Area, b: Area): Floor {
+    const t = touching(a, b);
+    const [lo, hi] = t.horizontal ? (t.pa.c < t.pb.c ? [a, b] : [b, a]) : t.pa.r < t.pb.r ? [a, b] : [b, a];
+    const pLo = lo === a ? t.pa : t.pb;
+    const band0 = t.horizontal ? pl.ay[pLo.r] : pl.ax[pLo.c];
+    const w = l.width;
+    const off = Math.floor((BAND - w) / 2);
+    const start = (x: Area) => {
+      const pr = plotsRect(pl, x);
+      return x.kind === 'yard' ? (t.horizontal ? pr.x + pr.w - 1 : pr.y + pr.h - 1) : t.horizontal ? x.rect.x + x.rect.w - 1 : x.rect.y + x.rect.h - 1;
+    };
+    const end = (x: Area) => {
+      const pr = plotsRect(pl, x);
+      return x.kind === 'yard' ? (t.horizontal ? pr.x : pr.y) : t.horizontal ? x.rect.x : x.rect.y;
+    };
+    const s0 = start(lo);
+    const s1 = end(hi);
+    const n = s1 - s0 + 1;
+    const cg = new Cells(fl);
+    const pos = (k: number, j: number): CellPos => (t.horizontal ? { x: s0 + k, y: band0 + off + j } : { x: band0 + off + j, y: s0 + k });
+    const heightAt = (x: Area, p: CellPos) => {
+      const c = cg.at(p.x, p.y);
+      return x.kind === 'yard' && c && c.kind === 'floor' ? c.floorHeight : x.floorHeight;
+    };
+    const hA = Math.max(...Array.from({ length: w }, (_, j) => heightAt(lo, pos(0, j))));
+    const hB = Math.max(...Array.from({ length: w }, (_, j) => heightAt(hi, pos(n - 1, j))));
+    const dh = hB - hA;
+    const steps = Math.ceil(Math.abs(dh) / 2);
+    const inner = n - 2;
+    const rampAt = 1 + Math.max(0, Math.floor((inner - steps) / 2));
+    const zl = zoneLooks[Math.max(a.zone, b.zone)];
+    const sill = dh === 0 && n >= 4 ? 1 : 0;
+    const light = Math.max(8, zl.light + RULES.light.corridor + (a.main && b.main ? RULES.light.mainBoost : 0));
+    // Stairs share a number per staircase (one corridor, one staircase).
+    let mark = 1;
+    for (const c of fl.cells) if (c.stairs && c.stairs >= mark) mark = c.stairs + 1;
+    const cells: CellPos[] = [];
+    for (let k = 0; k < n; k++) {
+      const taken = Math.max(0, Math.min(steps, k - rampAt + 1));
+      const h = k === 0 ? hA : k === n - 1 ? hB : hA + Math.sign(dh) * Math.min(Math.abs(dh), 2 * taken) + sill;
+      const ramp = k > 0 && k < n - 1 && dh !== 0;
+      for (let j = 0; j < w; j++) {
+        const p = pos(k, j);
+        const cur = cg.at(p.x, p.y);
+        if (!cur) continue;
+        const endCell = k === 0 || k === n - 1;
+        const side = k === 0 ? lo : k === n - 1 ? hi : null;
+        if (endCell && cur.kind === 'floor' && side?.kind === 'yard') {
+          lane[p.y * W + p.x] = 1;
+          continue; // outdoor ground already there
+        }
+        const room = side ? looks[side.id] : null;
+        const ceil = room && side!.kind === 'room' ? Math.min(side!.floorHeight + room.ceilingHeight, h + 8) : h + RULES.ceilings.corridor;
+        const cell: Cell = {
+          ...EMPTY_CELL,
+          kind: 'floor',
+          wall: ramp ? zl.kit.step : zl.kit.trim,
+          floor: room ? room.floor : zl.corridor,
+          ceiling: side?.kind === 'yard' ? SKY : room ? room.ceiling : zl.ceiling,
+          floorHeight: h,
+          ceilingHeight: Math.max(h + 6, ceil),
+          light: room ? room.light : light,
+          door: null,
+          ...(ramp ? { stairs: mark } : {}),
+        };
+        cg.set(p.x, p.y, cell);
+        lane[p.y * W + p.x] = 1;
+        cells.push(p);
+      }
+    }
+    // The band continues into each room, so nothing solid is put in the way.
+    for (const x of [lo, hi])
+      if (x.kind === 'room')
+        for (let k = 1; k < (t.horizontal ? x.rect.w : x.rect.h) - 1; k++)
+          for (let j = 0; j < w; j++) {
+            const p = t.horizontal ? { x: x.rect.x + k, y: band0 + off + j } : { x: band0 + off + j, y: x.rect.y + k };
+            lane[p.y * W + p.x] = 1;
+          }
+    // Walls along the corridor.
+    for (const p of cells)
+      for (const [dx, dy] of N8) {
+        const c = cg.at(p.x + dx, p.y + dy);
+        if (c && c.kind === 'empty') cg.set(p.x + dx, p.y + dy, { ...EMPTY_CELL, kind: 'wall', wall: zl.wall });
+      }
+    let out = cg.done();
+    // Doors: a gate's key door on the later zone's side, a shortcut's switch door on the earlier side, plain doors now and then.
+    const sideOf = (x: Area) => (x === lo ? 0 : n - 1);
+    const mid = Math.floor(w / 2);
+    const later = b.zone > a.zone ? b : b.zone < a.zone ? a : hi;
+    const earlier = later === a ? b : a;
+    let doorArea: Area | null = null;
+    let door: Opening['door'] = 'none';
+    if (l.kind === 'gate') {
+      doorArea = later.kind === 'room' ? later : earlier.kind === 'room' ? earlier : null;
+      door = 'key';
+    } else if (l.kind === 'shortcut') {
+      doorArea = earlier.kind === 'room' ? earlier : later.kind === 'room' ? later : null;
+      door = 'remote';
+    } else if (rng.chance(doorChance) && (hi.kind === 'room' || lo.kind === 'room') && w === 1) {
+      doorArea = hi.kind === 'room' ? hi : lo;
+      door = 'plain';
+    }
+    if (door !== 'none' && !doorArea) {
+      // Room to outdoor ground with a gate: the door goes in the middle of the corridor.
+      const k = Math.floor(n / 2);
+      const at = pos(k, mid);
+      openings.push({ link: li, at, area: later.id, corridor: cells, door });
+    } else if (doorArea) {
+      const at = pos(sideOf(doorArea), mid);
+      openings.push({ link: li, at, area: doorArea.id, corridor: cells, door });
+    } else {
+      openings.push({ link: li, at: pos(sideOf(hi), mid), area: hi.id, corridor: cells, door: 'none' });
+    }
+    // A door needs walls on both sides: a wider way is narrowed to one cell there.
+    const o = openings[openings.length - 1];
+    if (o.door !== 'none' && w > 1) {
+      const k = t.horizontal ? o.at.x - s0 : o.at.y - s0;
+      for (let j = 0; j < w; j++)
+        if (j !== mid) {
+          const p = pos(k, j);
+          out = updateCells(out, [p.y * W + p.x], () => ({ ...EMPTY_CELL, kind: 'wall', wall: zl.wall }));
+        }
+    }
+    return out;
+  }
+
+  function tunnel(fl: Floor, pl: Plan, l: Link, li: number, a: Area, b: Area): Floor {
+    const t = touching(a, b);
+    const ca = { x: pl.ax[t.pa.c] + 1, y: pl.ay[t.pa.r] + 1 };
+    const cb = { x: pl.ax[t.pb.c] + 1, y: pl.ay[t.pb.r] + 1 };
+    // A winding line from one middle to the other (straight for a gate, so its door sits in a neck).
+    const path: CellPos[] = [];
+    const straight = l.kind !== 'open';
+    let x = ca.x;
+    let y = ca.y;
+    let wob = 0;
+    path.push({ x, y });
+    while (x !== cb.x || y !== cb.y) {
+      if (t.horizontal) {
+        x += Math.sign(cb.x - x);
+        if (!straight && rng.chance(0.3)) wob = Math.max(-2, Math.min(2, wob + rng.int(-1, 1)));
+        const remaining = Math.abs(cb.x - x);
+        const targetY = remaining < 3 ? cb.y : ca.y + wob;
+        while (y !== targetY) {
+          y += Math.sign(targetY - y);
+          path.push({ x, y });
+        }
+      } else {
+        y += Math.sign(cb.y - y);
+        if (!straight && rng.chance(0.3)) wob = Math.max(-2, Math.min(2, wob + rng.int(-1, 1)));
+        const remaining = Math.abs(cb.y - y);
+        const targetX = remaining < 3 ? cb.x : ca.x + wob;
+        while (x !== targetX) {
+          x += Math.sign(targetX - x);
+          path.push({ x, y });
+        }
+      }
+      path.push({ x, y });
+    }
+    const cg = new Cells(fl);
+    const zl = zoneLooks[Math.max(a.zone, b.zone)];
+    const len = path.length;
+    const cave = (ar: Area) => (ar.kind === 'cave' ? looks[ar.id] : null);
+    const lookA = cave(a) ?? cave(b)!;
+    const hAt = (k: number) => {
+      const p0 = cg.at(path[0].x, path[0].y);
+      const p1 = cg.at(path[len - 1].x, path[len - 1].y);
+      const h0 = p0 && p0.kind === 'floor' ? p0.floorHeight : a.floorHeight;
+      const h1 = p1 && p1.kind === 'floor' ? p1.floorHeight : b.floorHeight;
+      return Math.round(h0 + ((h1 - h0) * k) / Math.max(1, len - 1));
+    };
+    const w = straight ? 1 : l.width;
+    const cells: CellPos[] = [];
+    path.forEach((p, k) => {
+      const h = hAt(k);
+      for (let dy = 0; dy < w; dy++)
+        for (let dx = 0; dx < w; dx++) {
+          const q = { x: p.x + dx, y: p.y + dy };
+          const c = cg.at(q.x, q.y);
+          if (!c) continue;
+          if (c.kind === 'floor' && owner[q.y * W + q.x] >= 0) {
+            lane[q.y * W + q.x] = 1;
+            continue;
+          }
+          if (c.kind === 'floor' && c.floorHeight === h) continue;
+          cg.set(q.x, q.y, ground(lookA.wall, lookA.floor, lookA.ceiling, h, h + 10, Math.max(10, zl.light - 10)));
+          lane[q.y * W + q.x] = 1;
+          cells.push(q);
+        }
+    });
+    for (const p of cells)
+      for (const [dx, dy] of N8) {
+        const c = cg.at(p.x + dx, p.y + dy);
+        if (c && c.kind === 'empty') cg.set(p.x + dx, p.y + dy, { ...EMPTY_CELL, kind: 'wall', wall: lookA.wall });
+      }
+    // A gate's door: in the middle of the tunnel, where it is one cell wide with rock either side.
+    if (l.kind !== 'open') {
+      const mids = cells.filter((p, k) => k > 2 && k < cells.length - 3);
+      const ok = mids.find((p) => {
+        const side = t.horizontal ? [cg.at(p.x, p.y - 1), cg.at(p.x, p.y + 1)] : [cg.at(p.x - 1, p.y), cg.at(p.x + 1, p.y)];
+        return side.every((c) => c && c.kind === 'wall');
+      });
+      if (ok) openings.push({ link: li, at: ok, area: b.zone > a.zone ? b.id : a.id, corridor: cells, door: l.kind === 'gate' ? 'key' : 'remote' });
+      else openings.push({ link: li, at: cells[Math.floor(cells.length / 2)] ?? path[0], area: b.id, corridor: cells, door: 'none' });
+    } else openings.push({ link: li, at: path[Math.floor(len / 2)], area: b.id, corridor: cells, door: 'none' });
+    return cg.done();
+  }
+
+  // 4. Room shapes: a cut corner, pillars, a raised or sunken middle, a balcony. Never on the walking lanes.
+  for (const a of plan.areas) {
+    if (a.kind !== 'room') continue;
+    const r = a.rect;
+    const x0 = r.x + 1;
+    const y0 = r.y + 1;
+    const x1 = r.x + r.w - 2;
+    const y1 = r.y + r.h - 2;
+    const iw = x1 - x0 + 1;
+    const ih = y1 - y0 + 1;
+    const look = looks[a.id];
+    const z = zoneLooks[a.zone];
+    const free = (x: number, y: number) => !lane[y * W + x] && cellOf(f, x, y)?.kind === 'floor' && !cellOf(f, x, y)?.door;
+    const nearOpening = (x: number, y: number) => N8.some(([dx, dy]) => openings.some((o) => o.at.x === x + dx && o.at.y === y + dy));
+    if (!rng.chance(cx.shapes) && a.role !== 'hub' && a.role !== 'boss') continue;
+    const edits = new Map<number, Cell>();
+    // Pillars in big rooms.
+    if (iw >= 8 && ih >= 8 && rng.chance(0.6)) {
+      const step = rng.pick([3, 4]);
+      for (let y = y0 + 2; y <= y1 - 2; y += step)
+        for (let x = x0 + 2; x <= x1 - 2; x += step)
+          if (free(x, y) && !nearOpening(x, y) && N4.every(([dx, dy]) => !lane[(y + dy) * W + x + dx]))
+            edits.set(y * W + x, { ...EMPTY_CELL, kind: 'wall', wall: z.kit.trim !== z.kit.step ? z.accent : z.accent });
+      shapes++;
+    } else if (iw >= 5 && ih >= 5) {
+      // A raised dais or a sunken pit in the middle, in another floor texture: a height change at the texture's edge.
+      const up = rng.chance(0.55) || a.role === 'boss';
+      const d = up ? 2 : -2;
+      for (let y = y0 + 1; y <= y1 - 1; y++)
+        for (let x = x0 + 1; x <= x1 - 1; x++) {
+          const c = cellOf(f, x, y);
+          if (!c || c.kind !== 'floor' || c.door) continue;
+          edits.set(y * W + x, { ...c, floor: z.alt, floorHeight: c.floorHeight + d, wall: z.kit.trim, ceilingHeight: Math.max(c.ceilingHeight, c.floorHeight + d + 6) });
+        }
+      shapes++;
+    }
+    // A cut corner (an L-shaped room), where no lane or opening is.
+    if (iw >= 7 && ih >= 7 && rng.chance(0.4)) {
+      const cw = Math.floor(iw / 3);
+      const ch = Math.floor(ih / 3);
+      const corners = [
+        [x0, y0],
+        [x1 - cw + 1, y0],
+        [x0, y1 - ch + 1],
+        [x1 - cw + 1, y1 - ch + 1],
+      ];
+      const [qx, qy] = rng.pick(corners);
+      let ok = true;
+      for (let y = qy - 1; y <= qy + ch && ok; y++) for (let x = qx - 1; x <= qx + cw && ok; x++) if (lane[y * W + x] || nearOpening(x, y)) ok = false;
+      if (ok) {
+        for (let y = qy; y < qy + ch; y++) for (let x = qx; x < qx + cw; x++) edits.set(y * W + x, { ...EMPTY_CELL, kind: 'wall', wall: look.wall });
+        shapes++;
+      }
+    }
+    // A balcony along a wall with no opening, reached by stairs at one end (tall rooms only).
+    if ((balconies.size < cx.balconies || a.role === 'boss') && cx.balconies > 0 && look.ceilingHeight >= 16 && iw >= 6 && ih >= 6) {
+      const sides = (['n', 's', 'w', 'e'] as const).filter((s) => {
+        const cells2 = s === 'n' || s === 's' ? Array.from({ length: iw }, (_, k) => ({ x: x0 + k, y: s === 'n' ? y0 : y1 })) : Array.from({ length: ih }, (_, k) => ({ x: s === 'w' ? x0 : x1, y: y0 + k }));
+        return cells2.every((p) => !lane[p.y * W + p.x] && !nearOpening(p.x, p.y) && !edits.has(p.y * W + p.x));
+      });
+      if (sides.length) {
+        const s = rng.pick(sides);
+        const horiz = s === 'n' || s === 's';
+        const len = horiz ? iw : ih;
+        const strip: CellPos[] = [];
+        for (let k = 0; k < len; k++)
+          for (let dpt = 0; dpt < 2; dpt++) {
+            const p = horiz ? { x: x0 + k, y: s === 'n' ? y0 + dpt : y1 - dpt } : { x: s === 'w' ? x0 + dpt : x1 - dpt, y: y0 + k };
+            strip.push(p);
+          }
+        const top = a.floorHeight + 8;
+        const out: CellPos[] = [];
+        for (const p of strip) {
+          const k = horiz ? p.x - x0 : p.y - y0;
+          const c = cellOf(f, p.x, p.y);
+          if (!c || c.kind !== 'floor' || lane[p.y * W + p.x]) continue;
+          // Stairs up at the start of the strip (4 steps of 2), then the balcony.
+          const h = k < 4 ? a.floorHeight + 2 * (k + 1) : top;
+          edits.set(p.y * W + p.x, { ...c, floorHeight: h, wall: z.kit.step, floor: k < 4 ? c.floor : z.alt, ...(k < 4 ? { stairs: 9000 + a.id } : {}) });
+          if (k >= 4) out.push(p);
+        }
+        balconies.set(a.id, out);
+        shapes++;
+      }
+    }
+    f = writeCellsAt(f, edits);
+  }
+
+  // 5. Furniture, from each room's preset, then anything solid in a lane or a doorway goes.
+  for (const a of plan.areas) {
+    if (a.kind !== 'room' || a.role === 'boss') continue;
+    f = furnishRoom(f, a.rect, looks[a.id].preset);
+  }
+  const blocked = (t: Floor['things'][number]) => {
+    const r = solidRadius(t);
+    if (r <= 0) return false;
+    const x = Math.floor(t.x);
+    const y = Math.floor(t.y);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (lane[(y + dy) * W + x + dx] || openings.some((o) => o.at.x === x + dx && o.at.y === y + dy)) return true;
+    const c = cellOf(f, x, y);
+    return !c || c.kind !== 'floor' || c.stairs !== undefined;
+  };
+  f = { ...f, things: f.things.filter((t) => !blocked(t)) };
+
+  // 6. Doors.
+  for (const o of openings) {
+    if (o.door === 'none') continue;
+    const z = zoneLooks[plan.areas[o.area].zone];
+    const tex = o.door === 'key' ? z.kit.doors.key : z.kit.doors.plain;
+    const link = plan.links[o.link];
+    f = placeDoor(f, o.at, { texture: tex, key: o.door === 'key' ? (link?.key ?? null) : null, remote: o.door === 'remote' });
+    f = updateCells(f, [o.at.y * W + o.at.x], (c) => ({ ...c, wall: z.kit.trim, light: Math.min(100, c.light + RULES.light.pool) }));
+  }
+
+  // 7. Water: shallow pools and a river in outdoor ground, pools in caverns, away from the lanes.
+  const wet = rng.fork('water');
+  const waterEdits = new Map<number, Cell>();
+  for (const a of plan.areas) {
+    if (a.kind === 'room' || a.role === 'start' || a.role === 'exit') continue;
+    if (!wet.chance(a.kind === 'cave' ? 0.35 : plan.setting === 'wilderness' ? 0.45 : 0.15)) continue;
+    const color = wet.pick(zoneLooks[a.zone].kit.theme.water.length ? zoneLooks[a.zone].kit.theme.water : ['clear' as const]);
+    const r = a.rect;
+    const ccx = r.x + wet.int(3, Math.max(3, r.w - 4));
+    const ccy = r.y + wet.int(3, Math.max(3, r.h - 4));
+    const rx = wet.range(1.6, 3.4);
+    const ry = wet.range(1.6, 3.4);
+    for (let y = Math.floor(ccy - ry); y <= ccy + ry; y++)
+      for (let x = Math.floor(ccx - rx); x <= ccx + rx; x++) {
+        if (((x - ccx) / rx) ** 2 + ((y - ccy) / ry) ** 2 > 1) continue;
+        const i2 = y * W + x;
+        const c = cellOf(f, x, y);
+        if (!c || c.kind !== 'floor' || c.door || lane[i2] || owner[i2] !== a.id || f.things.some((t) => Math.floor(t.x) === x && Math.floor(t.y) === y)) continue;
+        // Every neighbour must be open ground of the same area (no water against walls or doorways).
+        if (N8.some(([dx, dy]) => owner[(y + dy) * W + x + dx] !== a.id || cellOf(f, x + dx, y + dy)?.kind !== 'floor')) continue;
+        const depth = 2;
+        waterEdits.set(i2, { ...c, floorHeight: c.floorHeight - depth, water: { depth, color }, wall: c.wall });
+      }
+  }
+  f = writeCellsAt(f, waterEdits);
+
+  // 8. Seal: every empty cell beside open ground becomes wall, in the look of the ground beside it.
+  const sg = new Cells(f);
+  for (let y = 0; y < f.height; y++)
+    for (let x = 0; x < W; x++) {
+      const c = sg.at(x, y)!;
+      if (c.kind !== 'empty') continue;
+      let wall: string | null = null;
+      for (const [dx, dy] of N8) {
+        const n = sg.at(x + dx, y + dy);
+        if (n && n.kind === 'floor') {
+          const ow = owner[(y + dy) * W + x + dx];
+          wall = ow >= 0 && plan.areas[ow].kind === 'yard' ? zoneLooks[plan.areas[ow].zone].outdoor.wall : ow >= 0 ? looks[ow].wall : n.wall;
+          break;
+        }
+      }
+      if (wall) sg.set(x, y, { ...EMPTY_CELL, kind: 'wall', wall });
+    }
+  f = sg.done();
+
+  // 9. "See it before you reach it": a window from an earlier zone into the exit zone (or any later one).
+  if (!i.versus && plan.zones > 1) f = cutWindow(f);
+
+  function cutWindow(fl: Floor): Floor {
+    for (let y = 1; y < fl.height - 1; y++)
+      for (let x = 1; x < W - 1; x++) {
+        const c = cellOf(fl, x, y);
+        if (!c || c.kind !== 'wall') continue;
+        for (const [dx, dy] of [
+          [1, 0],
+          [0, 1],
+        ]) {
+          const a1 = owner[(y - dy) * W + x - dx];
+          const b1 = owner[(y + dy) * W + x + dx];
+          if (a1 < 0 || b1 < 0 || a1 === b1) continue;
+          const za = plan.areas[a1].zone;
+          const zb = plan.areas[b1].zone;
+          if (za === zb || Math.max(za, zb) !== plan.zones - 1) continue;
+          const ca = cellOf(fl, x - dx, y - dy);
+          const cb = cellOf(fl, x + dx, y + dy);
+          if (!ca || !cb || ca.kind !== 'floor' || cb.kind !== 'floor' || ca.door || cb.door) continue;
+          const sill = Math.max(ca.floorHeight, cb.floorHeight) + 3;
+          const top = Math.min(ca.ceilingHeight, cb.ceilingHeight, sill + 3);
+          if (top - sill < 2) continue;
+          windows.push({ x, y });
+          return updateCells(fl, [y * W + x], (cell) => ({ ...cell, kind: 'floor', floor: ca.floor, ceiling: ca.ceiling, floorHeight: sill, ceilingHeight: top, door: null, window: true }));
+        }
+      }
+    return fl;
+  }
+
+  return { floor: f, looks, zoneLooks, openings, owner, lane, balconies, windows, shapes };
+}
+
+/** Write cells by index (one copy). */
+function writeCellsAt(f: Floor, edits: Map<number, Cell>): Floor {
+  if (!edits.size) return f;
+  const cells = f.cells.slice();
+  for (const [i, c] of edits) cells[i] = c;
+  return { ...f, cells };
+}
+
+/** Copy the left half of a floor onto the right half, mirrored (team maps). Things on the right are dropped; the caller mirrors its own. */
+export function mirrorFloor(f: Floor): Floor {
+  const W = f.width;
+  const cells = f.cells.slice();
+  for (let y = 0; y < f.height; y++) for (let x = Math.ceil(W / 2); x < W; x++) cells[y * W + x] = f.cells[y * W + (W - 1 - x)];
+  const things = f.things.filter((t) => t.x < W / 2);
+  return { ...f, cells, things };
+}

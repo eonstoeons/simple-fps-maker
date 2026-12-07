@@ -50,7 +50,14 @@ describe('game rules', () => {
     expect(normalizeRules({})).toEqual({
       ...d,
       aim: { ...d.aim, mode: 'off' },
-      multiplayer: { ...d.multiplayer, coop: { ...d.multiplayer.coop, revive: false, scaleEnemies: false }, horde: { ...d.multiplayer.horde, revive: false } },
+      // And the match rules (NET): as before them (1.2 s back, no protection, the game's weapons, a draw on time, no refill…).
+      multiplayer: {
+        ...d.multiplayer,
+        deathmatch: { ...d.multiplayer.deathmatch, respawnTime: 1, spawnProtection: 0, startWith: 'start', powerups: true, tie: 'draw' },
+        team: { ...d.multiplayer.team, respawnTime: 1, spawnProtection: 0, startWith: 'start', powerups: true, tie: 'draw', autoBalance: false },
+        coop: { ...d.multiplayer.coop, revive: false, scaleEnemies: false },
+        horde: { ...d.multiplayer.horde, revive: false, refill: 'none', toughen: 0, lives: 0 },
+      },
     });
     // Damaged co-op numbers and switches are repaired (numbers to the default or the nearest allowed value; switches off).
     const co = normalizeRules({

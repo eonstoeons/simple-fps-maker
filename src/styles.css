@@ -10503,6 +10503,10 @@ p.music-style-note {
 .mpx-rule-unit {
   opacity: 0.75;
 }
+/* A switch's hidden box stays inside its own row when a long settings page scrolls (it sat over other rows). */
+.toggle {
+  position: relative;
+}
 .mpx-rules-box summary {
   cursor: pointer;
   font: 600 13px var(--ui);

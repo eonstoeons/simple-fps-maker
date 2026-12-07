@@ -1,0 +1,187 @@
+/**
+ * Looks a theme profile up in the built-in catalogs: which room presets, creatures, weapons, props and textures it can
+ * use, sorted into the groups the generator places by (common, tough, ranged and boss enemies; weapons by power).
+ * Results are cached per theme. Unknown ids in a profile are skipped, so a renamed asset never breaks a map.
+ */
+import { BUILTIN_DECORATIONS, BUILTIN_TEXTURES, getTexture } from '../../assets/builtin';
+import { CREATURE_LIST, PROP_LIST, getProp, type Creature } from '../../assets/library';
+import { LEFT_OUT_WEAPONS, PACK_WEAPON_LIST } from '../../assets/weaponPacks';
+import { getRoomPreset, type RoomPreset } from '../presets';
+import { CLASSIC_ENEMY_DEFAULTS, WEAPON_AMMO } from '../rules';
+import { CLASSIC_HEIGHTS } from '../validate';
+import type { AmmoType, ClassicEnemyId, WeaponId } from '../types';
+import { autoThemes, THEMES, type PackCounts, type ThemeProfile, type ThemeRooms } from './themes';
+
+export interface Foe {
+  /** The thing type: enemy_<id>. */
+  type: string;
+  id: string;
+  health: number;
+  /** Damage it deals in a hit. */
+  damage: number;
+  height: number;
+  ranged: boolean;
+  flies: boolean;
+  tier: 'common' | 'tough' | 'heavy' | 'boss';
+}
+
+export interface Arm {
+  id: string;
+  /** 0 melee … 5 the strongest. */
+  tier: number;
+  ammo: AmmoType | null;
+}
+
+export interface ThemeKit {
+  theme: ThemeProfile;
+  presets: Required<{ [K in keyof ThemeRooms]: RoomPreset[] }>;
+  foes: Foe[];
+  bosses: Foe[];
+  arms: Arm[];
+  scene: string[];
+  landmarks: string[];
+  lamps: string[];
+  trim: string;
+  step: string;
+  doors: { plain: string; key: string; exit: string };
+}
+
+const CLASSIC_RANGED: Partial<Record<ClassicEnemyId, boolean>> = { soldier: true, gunner: true, demon: true, alien: true, boss: true };
+
+const WEAPON_TIER: Record<string, number> = {
+  knife: 0,
+  axe: 0,
+  pistol: 1,
+  magnum: 2,
+  shortbow: 1,
+  crudebow: 1,
+  huntbow: 1,
+  recurve: 2,
+  longbow: 2,
+  compound: 2,
+  fantasybow: 3,
+  handxbow: 1,
+  crossbow: 2,
+  medievalxbow: 2,
+  crudexbow: 1,
+  huntxbow: 2,
+  repeater: 3,
+  heavyxbow: 3,
+  fantasyxbow: 3,
+  shotgun: 2,
+  smg: 2,
+  double: 3,
+  rifle: 3,
+  sniper: 4,
+  grenade: 4,
+  minigun: 4,
+  plasma: 4,
+  rocket: 5,
+};
+
+/** How many textures, props and creatures each pack has (for automatic themes and mix-ins). */
+export function packCounts(): PackCounts {
+  const out: PackCounts = {};
+  const bump = (p: string, k: 'textures' | 'props' | 'creatures') => ((out[p] ??= { textures: 0, props: 0, creatures: 0 })[k] += 1);
+  for (const t of BUILTIN_TEXTURES) for (const p of t.packs ?? []) if (t.category === 'wall' || t.category === 'floor') bump(p, 'textures');
+  for (const p of PROP_LIST) for (const k of p.packs) bump(k, 'props');
+  for (const c of CREATURE_LIST) for (const k of c.packs) bump(k, 'creatures');
+  return out;
+}
+
+let themeCache: ThemeProfile[] | null = null;
+/** Every theme: the hand-made profiles, then one per pack no profile covers. */
+export function allThemes(): ThemeProfile[] {
+  return (themeCache ??= [...THEMES, ...autoThemes(packCounts())]);
+}
+
+export const themeById = (id: string): ThemeProfile | undefined => allThemes().find((t) => t.id === id);
+
+const isProp = (id: string) => !!getProp(id) || BUILTIN_DECORATIONS.some((d) => d.id === id);
+const presets = (ids: readonly string[] | undefined) => (ids ?? []).map((id) => getRoomPreset(id)).filter((p): p is RoomPreset => !!p);
+
+function foeOf(c: Creature): Foe {
+  const ranged = c.def.attacks.some((a) => a.kind === 'burst' || a.kind === 'fireball' || a.kind === 'volley');
+  const tier = c.boss ? 'boss' : c.stats.health < 80 ? 'common' : c.stats.health < 250 ? 'tough' : 'heavy';
+  const damage = Math.max(1, ...c.def.attacks.map(() => c.stats.damage));
+  return { type: `enemy_${c.id}`, id: c.id, health: c.stats.health, damage, height: c.def.height, ranged, flies: c.moves === 'fly', tier };
+}
+
+function classicFoe(id: ClassicEnemyId): Foe {
+  const s = CLASSIC_ENEMY_DEFAULTS[id];
+  const tier = id === 'boss' ? 'boss' : s.health < 80 ? 'common' : s.health < 250 ? 'tough' : 'heavy';
+  return { type: `enemy_${id}`, id, health: s.health, damage: s.damage, height: CLASSIC_HEIGHTS[`enemy_${id}`] ?? 7, ranged: !!CLASSIC_RANGED[id], flies: false, tier };
+}
+
+const kits = new Map<string, ThemeKit>();
+
+/** Everything a theme can use, looked up once. */
+export function themeKit(theme: ThemeProfile): ThemeKit {
+  const had = kits.get(theme.id);
+  if (had) return had;
+  const packs = new Set(theme.packs);
+  const not = new Set(theme.creatures.not ?? []);
+  const fits = (c: Creature) =>
+    !not.has(c.id) &&
+    c.temper === 'hostile' &&
+    (c.moves === 'walk' || c.moves === 'fly') &&
+    ((theme.creatures.groups.includes(c.group) && c.packs.some((p) => packs.has(p))) || (theme.creatures.extra ?? []).includes(c.id));
+  const library = CREATURE_LIST.filter((c) => fits(c) && !c.boss).map(foeOf);
+  const foes = [...theme.creatures.classic.map(classicFoe), ...library].sort((a, b) => a.type.localeCompare(b.type));
+  // Fall back on the game's own enemies when a theme finds too few.
+  if (foes.filter((f) => f.tier === 'common').length < 2) foes.push(classicFoe('zombie'), classicFoe('skitter'), classicFoe('soldier'));
+  const bossIds = new Set([...(theme.creatures.boss ?? [])]);
+  const bosses = [
+    ...CREATURE_LIST.filter((c) => bossIds.has(c.id) && (c.moves === 'walk' || c.moves === 'fly')).map((c) => ({ ...foeOf(c), tier: 'boss' as const })),
+    ...CREATURE_LIST.filter((c) => c.boss && c.moves === 'walk' && c.packs.includes(theme.packs[0]) && !bossIds.has(c.id)).map(foeOf),
+  ];
+  if (!bosses.length) bosses.push(classicFoe('boss'));
+
+  const classicArms: Arm[] = theme.weapons.classic.map((id) => ({ id, tier: WEAPON_TIER[id] ?? 2, ammo: WEAPON_AMMO[id as WeaponId] ?? null }));
+  const packArms: Arm[] = PACK_WEAPON_LIST.filter(
+    (w) => !LEFT_OUT_WEAPONS.has(w.id) && theme.weapons.kinds.includes(w.kind) && w.packs.some((p) => packs.has(p)),
+  ).map((w) => ({ id: w.id, tier: w.kind === 'melee' ? 0 : (WEAPON_TIER[w.base] ?? 2), ammo: WEAPON_AMMO[w.id as WeaponId] ?? null }));
+  const arms = [...classicArms, ...packArms].sort((a, b) => a.tier - b.tier || a.id.localeCompare(b.id));
+
+  const trims = BUILTIN_TEXTURES.filter((t) => t.category === 'trim' && (t.packs ?? []).some((p) => packs.has(p)));
+  const step = trims.find((t) => t.id.startsWith('trim_stairs'))?.id ?? 'trim_step';
+  const trim = trims.find((t) => !t.id.startsWith('trim_stairs') && t.id !== 'trim_step')?.id ?? step;
+  const tex = (id: string, fallback: string) => (getTexture(id) ? id : fallback);
+  const p = theme.presets;
+  const rooms = presets(p.rooms);
+  const kit: ThemeKit = {
+    theme,
+    presets: {
+      rooms: rooms.length ? rooms : presets(['storage', 'office']),
+      halls: presets(p.halls).length ? presets(p.halls) : rooms,
+      small: presets(p.small).length ? presets(p.small) : rooms,
+      outdoor: presets(p.outdoor).length ? presets(p.outdoor) : presets(['yard', 'courtyard']),
+      caves: presets(p.caves).length ? presets(p.caves) : presets(['cave', 'cavern']),
+      boss: presets(p.boss).length ? presets(p.boss) : presets(p.halls).length ? presets(p.halls) : rooms,
+    },
+    foes,
+    bosses,
+    arms: arms.length ? arms : [{ id: 'pistol', tier: 1, ammo: 'bullets' }],
+    scene: theme.scene.filter(isProp),
+    landmarks: theme.landmarks.filter(isProp),
+    lamps: theme.lamps.filter(isProp),
+    trim,
+    step,
+    doors: { plain: tex(theme.doors.plain, 'door_metal'), key: tex(theme.doors.key, 'door_security'), exit: tex(theme.doors.exit, 'door_metal') },
+  };
+  kits.set(theme.id, kit);
+  return kit;
+}
+
+/** Ids in the hand-made profiles that are not in the catalogs (for tests). */
+export function unknownIds(): string[] {
+  const out: string[] = [];
+  for (const t of THEMES) {
+    for (const list of Object.values(t.presets)) for (const id of list ?? []) if (!getRoomPreset(id)) out.push(`${t.id}: room preset ${id}`);
+    for (const id of [...t.scene, ...t.landmarks, ...t.lamps]) if (!isProp(id)) out.push(`${t.id}: prop ${id}`);
+    for (const id of Object.values(t.doors)) if (!getTexture(id)) out.push(`${t.id}: door ${id}`);
+    if (!getTexture(t.outdoorWall)) out.push(`${t.id}: wall ${t.outdoorWall}`);
+    for (const id of [...(t.creatures.extra ?? []), ...(t.creatures.boss ?? [])]) if (!CREATURE_LIST.some((c) => c.id === id)) out.push(`${t.id}: creature ${id}`);
+  }
+  return out;
+}

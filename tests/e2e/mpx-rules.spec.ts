@@ -121,6 +121,14 @@ test('deathmatch with No limit (Game settings): goes on past 20 kills and 10 min
   expect(s.phase).toBe('playing');
   expect(s.timeLeft).toBeNull();
 
+  // Up again if a bot just got the player (the death screen covers the pause button).
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    if (p.state()!.dead) {
+      p.simulate({}, 1.5);
+      p.respawn();
+    }
+  });
   await page.getByTestId('play-pause').click();
   await page.getByTestId('mpx-end').click();
   await expect(page.getByTestId('mpx-end-confirm')).toBeVisible();
@@ -208,7 +216,7 @@ const playHorde = (page: Page, until: 'over' | 'wave3', step = 1) =>
 test('horde: 2 waves are won after wave 2, and the refill (ammo and health) comes between waves', async ({ page }) => {
   test.setTimeout(240_000);
   const errors = collectErrors(page);
-  await arena(page, { horde: { waves: 2, firstWave: 1, growth: 0, breakTime: 2, bossEvery: 0, enemies: ['zombie'], refill: 'all' } });
+  await arena(page, { horde: { waves: 2, firstWave: 1, growth: 0, breakTime: 3, bossEvery: 0, enemies: ['zombie'], refill: 'all' } });
   await withBots(page, 'horde', 2);
   const run = await playHorde(page, 'over');
   expect(run.status.phase).toBe('over');
@@ -225,7 +233,7 @@ test('horde: 2 waves are won after wave 2, and the refill (ammo and health) come
 test("horde: Endless (chosen for this match) keeps going past the game's number of waves", async ({ page }) => {
   test.setTimeout(240_000);
   const errors = collectErrors(page);
-  await arena(page, { horde: { waves: 2, firstWave: 1, growth: 0, breakTime: 2, bossEvery: 0, enemies: ['zombie'], refill: 'none' } });
+  await arena(page, { horde: { waves: 2, firstWave: 1, growth: 0, breakTime: 3, bossEvery: 0, enemies: ['zombie'], refill: 'none' } });
   await withBots(page, 'horde', 2, async () => {
     await expect(page.getByTestId('mp-rule-waves')).toHaveValue('2');
     await page.getByTestId('mp-rule-waves-none').check();

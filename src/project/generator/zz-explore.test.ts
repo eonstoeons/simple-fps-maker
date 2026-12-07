@@ -1,20 +1,17 @@
 import { test } from 'vitest';
-import { ROOM_PRESETS } from '../presets';
-import { PACK_WEAPON_LIST } from '../../assets/weaponPacks';
-import { CREATURE_LIST, PROP_LIST } from '../../assets/library';
-import { BUILTIN_TEXTURES } from '../../assets/builtin';
 import { writeFileSync } from 'fs';
+import { MUSIC_LIBRARY } from '../../music/library';
+import { DEFAULT_WEAPONS } from '../rules';
+import { getProp } from '../../assets/library';
 test('explore', () => {
   const out: string[] = [];
-  out.push('PRESETS');
-  for (const p of ROOM_PRESETS) out.push(`${p.group}|${p.id}|${p.wall}|${p.floor}|${p.ceiling}|${p.light}|${p.lightFx ?? ''}|${p.centre ? JSON.stringify(p.centre) : ''}`);
-  out.push('WEAPONS');
-  for (const w of PACK_WEAPON_LIST) out.push(`${w.id}|${w.kind}|${w.group}|${w.packs.join(',')}|${w.base}`);
-  out.push('CREATURES');
-  for (const c of CREATURE_LIST) out.push(`${c.id}|${c.group}|${c.temper}|${c.moves}|${c.boss}|${c.packs.join(',')}|${c.stats.health}|${c.def.radius}|${c.def.height}`);
-  out.push('PROPS');
-  for (const p of PROP_LIST) out.push(`${p.id}|${p.group}|${p.mount}|${p.solid}|${p.size}|${p.light ? 'L' : ''}|${p.packs.join(',')}`);
-  out.push('TEXTURES');
-  for (const t of BUILTIN_TEXTURES) out.push(`${t.id}|${t.category}|${(t.packs ?? []).join(',')}|${(t.tags ?? []).join(',')}`);
-  writeFileSync('.agents/generator/catalog.txt', out.join('\n'));
+  out.push(MUSIC_LIBRARY.map((t) => `${t.id}|${t.recipe.genre}|${t.recipe.mood}|${t.recipe.intensity}|${t.tags.slice(2).join(',')}`).join('\n'));
+  out.push(
+    Object.entries(DEFAULT_WEAPONS)
+      .filter(([, w]) => w.start)
+      .map(([k]) => k)
+      .join(','),
+  );
+  out.push(JSON.stringify(getProp('campfire')));
+  writeFileSync('.agents/generator/music.txt', out.join('\n'));
 });

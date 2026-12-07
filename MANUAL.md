@@ -840,6 +840,23 @@ In the game, hold **Tab** for the scores; **M** opens the map. After dying, pres
 - **Down, not out (co-op and horde):** a player or bot who falls is **down** for 15 seconds, with a note on everyone's screen. A team mate who stands next to them and presses **Use** (**E**) revives them with half health; bots do it too (the nearest free bot goes, when no enemy is close). Nobody comes: in co-op they come back at the last checkpoint the team reached (or beside the host); in horde they are out until the wave is beaten. Everyone down at once still ends a horde. Playing alone without bots, death is as before. Game settings → Multiplayer → Co-op and → Horde (**Players can revive each other**) turn it off.
 - **Tougher enemies for more players (co-op and horde):** each extra person gives enemies 20% more health (2 players: 1.2×, 4 players: 1.6×), and horde waves get 15% more enemies each (a wave of 10 is 13 with three players). Bots do not count. Both numbers can be changed, or it can be turned off, in Game settings → Multiplayer → Co-op. Projects made before this keep both off.
 
+### Match rules
+
+Set the game's own rules in **Game settings → Multiplayer**, under each mode. The host can change them for one match under **Match rules** on the setup screen (it starts from the game's; the game's own stay as they are).
+
+- **Play to score** (deathmatch: kills; team: the team's kills) and **Time limit** (minutes). Tick **No limit** for either. With both on No limit, the match goes on until the host ends it: **Esc → End the match** (a game with bots too). Whoever leads then wins.
+- **Tied when the time runs out:** **sudden death** (the next kill wins) or **a draw**.
+- **Back after dying:** seconds before a player comes back (at least 1.2).
+- **Spawn protection:** 0 to 3 seconds after coming back when nothing can hurt you. Firing ends it at once.
+- **Start with:** the game's starting weapons, **a pistol only**, or **every weapon** with full ammo.
+- **Power-ups:** off leaves the map's power-ups out of the match.
+- **Auto-balance teams** (team deathmatch): people are spread over Red and Blue first, then bots fill in, so the teams are even.
+- **Waves** (horde): a number, or tick **Endless**: waves keep coming until everyone is down.
+- **Refill between waves** (horde): nothing, ammo, or ammo and health, for everyone still standing.
+- **Enemies tougher each wave** (horde): each wave's enemies have this much more health than the first wave's (10%: wave 3 has 20% more).
+- **Team lives** (horde): **Unlimited**, or a number shared by the team: each player or bot who is out (not revived in time) uses one; when none are left, the horde wins.
+
+Games made before these rules keep playing as they did.
 ---
 
 ## 21. Dialogue and narration

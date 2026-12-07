@@ -89,6 +89,8 @@ test('the MULTIPLAYER switch hides and brings back multiplayer without deleting 
   await page.getByTestId('game-settings-tabs').getByText('Multiplayer').click();
   await page.getByTestId('gs-mp-horde-waves').fill('7');
   await page.getByTestId('gs-mp-horde-waves').press('Enter');
+  await page.getByTestId('gs-mp-horde-waves').blur();
+  await expect.poll(() => page.evaluate(() => window.sfm.gameSettings().multiplayer.horde.waves)).toBe(7);
   await page.getByTestId('gs-mp-advanced').uncheck({ force: true });
   await expect(page.getByTestId('gs-mp-off-note')).toBeVisible();
   await page.getByTestId('game-settings-done').click();

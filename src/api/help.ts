@@ -461,17 +461,17 @@ export const HELP: Record<string, HelpEntry> = {
           arg(
             'rooms',
             '{ … }[]',
-            'Rooms: { id, x, y, w, h, preset?, wall?, floor?, ceiling?, light?, floorHeight?, ceilingHeight? }. x, y, w, h include the walls. Rooms may share a wall but not overlap. A preset (see sfm.roomPresets()) gives a room its look and furniture.',
+            'Rooms: { id, x, y, w, h, preset?, wall?, floor?, ceiling?, light?, floorHeight?, ceilingHeight? }. x, y, w, h include the walls. Rooms may share a wall but not overlap. A preset (see sfm.roomPresets()) gives a room its look and furniture. light is 0 to 100; floorHeight -64 to 122 and ceilingHeight up to 128, at least 6 above the floor (in steps; 8 = one wall).',
           ),
           opt(
             'links',
             '{ … }[]',
-            "Links: { from, to, door?, key?, width?, wall?, floor?, ceiling? }. A corridor from room `from` to room `to`; door: true (or a door texture id) puts a door where it meets `to`; key: 'red' | 'blue' | 'yellow' locks it and puts the key in `from`.",
+            "Links: { from, to, door?, key?, width?, wall?, floor?, ceiling? }. A corridor from room `from` to room `to`, 1 to 3 cells wide; door: true (or a door texture id) puts a door where it meets `to`; key: 'red' | 'blue' | 'yellow' locks it and puts the key in `from`.",
           ),
           opt(
             'things',
             '{ … }[]',
-            "Objects: { type, room, count?, props? }. type is a thing type (enemy_zombie, weapon_shotgun, pickup_health…) or a decoration (deco_crate); they are spread over the room's free cells. Enemies face the start. props are the settings that type has (see setThingProps).",
+            "Objects: { type, room, count?, props? }. count is 1 to 50. type is a thing type (enemy_zombie, weapon_shotgun, pickup_health…) or a decoration (deco_crate); they are spread over the room's free cells. Enemies face the start. props are the settings that type has (see setThingProps).",
           ),
           arg(
             'start',
@@ -487,7 +487,7 @@ export const HELP: Record<string, HelpEntry> = {
     example:
       "sfm.buildLevel({\n  rooms: [\n    { id: 'lobby', x: 2, y: 2, w: 10, h: 8, preset: 'office' },\n    { id: 'lab', x: 16, y: 2, w: 12, h: 10, preset: 'lab' },\n  ],\n  links: [{ from: 'lobby', to: 'lab', door: true, key: 'red' }],\n  things: [{ type: 'enemy_zombie', room: 'lab', count: 3 }, { type: 'weapon_shotgun', room: 'lobby' }],\n  start: 'lobby',\n  exit: 'lab',\n})",
     notes:
-      'One undo step. Corridors run straight between rooms that face each other, else with one bend; they use the default look unless a link gives one. Unknown textures throw; an unknown room, preset or object is left out and named in notes. Check notes and problems, then play-test.',
+      'One undo step. Corridors run straight between rooms that face each other, else with one bend; they use the default look unless a link gives one. Unknown textures, a misspelt key in a room, link or object, and a number out of its range throw; an unknown room, preset or object is left out and named in notes. Check notes and problems, then play-test.',
   },
   connect: {
     group: 'Building',
@@ -1022,7 +1022,11 @@ export const HELP: Record<string, HelpEntry> = {
     args: [
       arg('name', 'string', 'Its name.'),
       arg('kind', "'texture' | 'sprite'", 'A texture for walls and floors, or a sprite for objects and looks.'),
-      arg('rows', 'string[][]', "Rows of colours '#rrggbb' ('' is see-through). As many rows as columns (16 or 32 is usual)."),
+      arg(
+        'rows',
+        'string[][]',
+        "Rows of colours '#rrggbb' ('' is see-through). As many rows as columns, every row the same (16 or 32 is usual; 4096 at most).",
+      ),
       opt('category', "'wall' | 'floor' | 'ceiling'", 'For a texture: which library list it shows in.'),
     ],
     returns: 'Promise<string | null>: its id.',
@@ -1175,6 +1179,8 @@ export const HELP: Record<string, HelpEntry> = {
     ],
     returns: 'string: the line id.',
     example: "const ask = sfm.addLine(d, 'Want me to open it?', { speaker: control })",
+    notes:
+      'Anything the game would change when the project is opened again throws: text over 2000 letters, more than 20 flags in set or 20 actions, audio that is not one of your sounds, more than 400 lines in a dialogue.',
   },
   setLine: {
     group: 'Dialogue',
@@ -1196,6 +1202,7 @@ export const HELP: Record<string, HelpEntry> = {
     ],
     returns: 'void',
     example: "sfm.setLine(d, ask, { next: 'end' })",
+    notes: 'The same limits as addLine.',
   },
   addChoice: {
     group: 'Dialogue',
@@ -1212,6 +1219,7 @@ export const HELP: Record<string, HelpEntry> = {
     ],
     returns: 'string: the choice id.',
     example: "sfm.addChoice(d, ask, 'Open it', { goto: yes })",
+    notes: 'Text up to 200 letters and up to 20 flags in set; more throws.',
   },
   triggerDialogue: {
     group: 'Dialogue',
@@ -1227,6 +1235,7 @@ export const HELP: Record<string, HelpEntry> = {
     ],
     returns: 'string: the event id.',
     example: 'sfm.triggerDialogue(d, { enter: { x: 12, y: 5, w: 2, h: 8 } })',
+    notes: 'A thingId must be an object on this map (sfm.things()); any other throws.',
   },
   dialogues: {
     group: 'Dialogue',
@@ -1247,6 +1256,8 @@ export const HELP: Record<string, HelpEntry> = {
     ],
     returns: 'string: its id.',
     example: "const intro = sfm.story.addSequence('Opening', [{ title: 'Night Shift', text: 'The lights went out.' }])",
+    notes:
+      'Anything the game would change when the project is opened again throws: a name over 80 letters, more than 200 slides, a title over 200 letters, text over 4000, seconds outside 1 to 120, a picture or sound that is not yours, text that is not a string.',
   },
   'story.addDocument': {
     group: 'Story (sfm.story)',
@@ -1263,7 +1274,8 @@ export const HELP: Record<string, HelpEntry> = {
     returns: 'string: its id.',
     example:
       "const diary = sfm.story.addDocument('Diary', { kind: 'diary', text: 'Day 14. The door will not open.' })\nsfm.placeThing(9, 8, 'document', { props: { doc: diary } })",
-    notes: 'Page text: "# " starts a heading, **bold**, *italic*, a blank line starts a paragraph.',
+    notes:
+      'Page text: "# " starts a heading, **bold**, *italic*, a blank line starts a paragraph. Anything the game would change when the project is opened again throws: a name over 80 letters, a title or author over 120, more than 100 pages, a page over 20000 letters, a picture or sound that is not yours.',
   },
   'story.addEvent': {
     group: 'Story (sfm.story)',
@@ -1286,7 +1298,7 @@ export const HELP: Record<string, HelpEntry> = {
     example:
       "sfm.story.addEvent('Lights out', { kind: 'enter', area: { floor, x: 15, y: 5, w: 2, h: 8 } }, [{ do: 'light', level: 5 }, { do: 'message', text: 'The lights die.' }])",
     notes:
-      'An area or door needs the floor id (sfm.floors()[i].id); the short forms fill it in from the floor being edited. Every part a trigger needs must be given (an area with x, y, w and h on the map; seconds from 0 to 3600), and each action takes only its own fields: anything else throws. So does anything the game would change when the project is opened again (a message over 600 letters, a light level over 100, a name over 80 letters, an id of nothing).',
+      'An area or door needs the floor id (sfm.floors()[i].id); the short forms fill it in from the floor being edited. Every part a trigger needs must be given (an area with x, y, w and h on the map; seconds from 0 to 3600), and each action takes only its own fields: anything else throws. So does anything the game would change when the project is opened again (a message over 600 letters, a light level over 100, a name over 80 letters, an id of nothing, an object that is not on this map).',
   },
   'story.addCutscene': {
     group: 'Story (sfm.story)',

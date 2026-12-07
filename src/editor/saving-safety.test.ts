@@ -1016,7 +1016,8 @@ describe('things that finish while the owner holds the mouse', () => {
       picture: () => s.saveArt({ name: 'Bricks', kind: 'texture', canvas: { width: 4, height: 4 } as HTMLCanvasElement }),
       sound: () => s.importSound(new Blob([new Uint8Array([1, 2, 3, 4]) as BlobPart]), 'beep.wav'),
       copied: () => s.copyAssetsFrom(c.id, [sound.id]),
-      broughtIn: () => s.importParts({ project: src, files: new Map(), repairs: [] }, { levels: [src.levels[0].id], episodes: [], sequences: [], documents: [] }),
+      broughtIn: () =>
+        s.importParts({ project: src, files: new Map(), repairs: [] }, { levels: [src.levels[0].id], episodes: [], sequences: [], documents: [] }),
     };
     const out: Record<string, unknown> = {};
     for (const [what, call] of Object.entries(calls)) {
@@ -1028,7 +1029,11 @@ describe('things that finish while the owner holds the mouse', () => {
       s.endStroke();
       const answer = await running;
       const now = s.getState().project!;
-      out[what] = { whileDrawing, done: answer !== null && answer !== 0, added: now.assets.length + now.levels.length > before.assets.length + before.levels.length };
+      out[what] = {
+        whileDrawing,
+        done: answer !== null && answer !== 0,
+        added: now.assets.length + now.levels.length > before.assets.length + before.levels.length,
+      };
     }
     const fine = { whileDrawing: true, done: true, added: true };
     expect(out).toEqual({ picture: fine, sound: fine, copied: fine, broughtIn: fine });
@@ -1110,7 +1115,15 @@ describe('picture sizes from the header', () => {
       return [(size >>> 24) & 255, (size >>> 16) & 255, (size >>> 8) & 255, size & 255, ...[...type].map((ch) => ch.charCodeAt(0)), ...body];
     };
     const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
-    const ftyp = box('ftyp', [...'avif'].map((ch) => ch.charCodeAt(0)).concat(u32(0), [...'avif'].map((ch) => ch.charCodeAt(0))));
+    const ftyp = box(
+      'ftyp',
+      [...'avif']
+        .map((ch) => ch.charCodeAt(0))
+        .concat(
+          u32(0),
+          [...'avif'].map((ch) => ch.charCodeAt(0)),
+        ),
+    );
     const meta = box('meta', [...u32(0), ...box('ispe', [...u32(0), ...u32(9000), ...u32(100)])]);
     // Picture data that happens to hold the same letters: not read.
     const mdat = box('mdat', [...'ispe'].map((ch) => ch.charCodeAt(0)).concat(u32(0), u32(99999), u32(99999)));

@@ -93,11 +93,17 @@ export function stick(x: number, y: number, deadZone: number): { x: number; y: n
   return { x: x * k, y: y * k, m: Math.min(1, (m - dz) / (1 - dz)) };
 }
 
+/**
+ * The buttons down at the last read, kept from one map to the next (each map reads the controller anew): A still held
+ * from the score screen that started this map is not a new press here, so it can't also skip the map's first story slide.
+ */
+let lastDown: boolean[] = [];
+
 export class Gamepads {
   settings: PadSettings = loadPadSettings();
   /** The controller in use (its name), or null. */
   connected: string | null = null;
-  private before: boolean[] = [];
+  private before: boolean[] = lastDown;
   /** Which controls the controller is holding, so it lets go of them (and only them) when released. */
   private held = { move: false, fire: false, aim: false, run: false, rise: false };
 
@@ -121,7 +127,7 @@ export class Gamepads {
     if (!p) {
       if (this.connected) this.release(g);
       this.connected = null;
-      this.before = [];
+      this.before = lastDown = [];
       return out;
     }
     this.connected = p.id;
@@ -176,7 +182,7 @@ export class Gamepads {
       if (pressed(B.lb) || pressed(B.left)) g.cycleWeapon(-1);
       if (pressed(B.up)) g.toggleFlashlight();
     } else if (g) this.release(g);
-    this.before = p.buttons.map((_, i) => down(i));
+    this.before = lastDown = p.buttons.map((_, i) => down(i));
     return out;
   }
 

@@ -28,6 +28,28 @@ export function blurControl(): void {
   if (el instanceof HTMLElement && el.closest('button, a[href], [role="button"]')) el.blur();
 }
 
+type ScreenKeys = (e: KeyboardEvent) => void;
+
+/** The keys of the screens open now (a story screen, a document, an artifact, a conversation): the last opened on top. */
+const screens: ScreenKeys[] = [];
+
+/**
+ * One listener for every screen's keys, added once when the player loads, so before the game's own key handler whatever
+ * order React adds listeners in. Each key goes to the top-most screen first; a screen that takes a key stops it there
+ * (stopImmediatePropagation), so the game never also sees it. Android's Back is an Escape the app sends at window
+ * itself, where listeners run in the order they were added: going through here, the screen still comes first.
+ */
+if (typeof window !== 'undefined') window.addEventListener('keydown', (e) => screens[screens.length - 1]?.(e), true);
+
+/** A screen's keys, while it is open. Returns what takes them away again (a useEffect's cleanup). */
+export function screenKeys(keys: ScreenKeys): () => void {
+  screens.push(keys);
+  return () => {
+    const i = screens.indexOf(keys);
+    if (i >= 0) screens.splice(i, 1);
+  };
+}
+
 const fromPad = new WeakSet<Event>();
 
 /** Was this key sent for a game controller's button (sendPadKey)? */
@@ -37,13 +59,17 @@ export function isPadKey(e: Event): boolean {
 
 /**
  * A controller button pressed as a key (down and up) for the screen that waits for one: a story screen, a document or
- * a conversation. Sent at the page, not at a focused button, so the screen takes it; the game's own key handler
- * leaves it alone, so the press never also pauses the game.
+ * a conversation, even one a cutscene opened. Sent at the page, not at a focused button, so the screen takes it; the
+ * game's own key handler leaves it alone, so the press never also pauses the game. Returns whether a screen took it
+ * (false with no screen open: then nothing is sent).
  */
-export function sendPadKey(code: string): void {
+export function sendPadKey(code: string): boolean {
+  if (!screens.length) return false;
+  let taken = false;
   for (const type of ['keydown', 'keyup']) {
     const e = new KeyboardEvent(type, { code, key: code, bubbles: true, cancelable: true });
     fromPad.add(e);
-    document.body.dispatchEvent(e);
+    if (!document.body.dispatchEvent(e) && type === 'keydown') taken = true;
   }
+  return taken;
 }

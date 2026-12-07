@@ -365,7 +365,7 @@ species('brown_bear', 'animals-bears', 'Brown bear', 'Bears', BEAR_BODY,
         stats=stats(260, 30, 3.6, 55, 18), voice=('bear', 1.0),
         notes='Shoulder hump, dished face. Ambles; rears up and swipes when provoked.')
 
-GRIZZLY_BODY = merged(BEAR, m=1.35, L=1.6, coat=dict(base='#6e4a2a', back='#b09068', neck='#8a6440', belly='#4e3420', muzzle='#a07a52', nose='#120c0a',
+GRIZZLY_BODY = merged(BEAR, m=1.35, L=1.6, coat=dict(base='#6e4a2a', back='#96764e', neck='#8a6440', belly='#4e3420', muzzle='#a07a52', nose='#120c0a',
                                                      claw='#e0d6c2', legs='#3e2816'),
                       neck=dict(hump=0.14))
 species('grizzly', 'animals-bears', 'Grizzly bear', 'Bears', GRIZZLY_BODY,
@@ -487,11 +487,11 @@ species('zebra', 'animals-large', 'Zebra', 'Large mammals', ZEBRA_BODY,
         stats=stats(130, 14, 5.4, 25, 20), voice=('donkey', 1.2),
         notes='Bold black and white stripes, upright striped mane, black muzzle. Herd grazer; bolts.')
 
-BUFFALO_BODY = merged(COW, m=1.55, L=1.6, D=0.58, W=0.8, coat=dict(base='#2a2624', belly='#2a2624', muzzle='#3a3432', nose='#141010', horn='#3a3430', horn_tip='#1a1614',
+BUFFALO_BODY = merged(COW, m=1.55, L=1.6, D=0.58, W=0.8, coat=dict(base='#2a2624', belly='#2a2624', muzzle='#3a3432', nose='#141010', horn='#6a625a', horn_tip='#24201c',
                                                                    ear='#2a2624', inner_ear='#4a3e38', hoof='#1a1614', tail_tip='#141010'),
                       neck=dict(len=0.3, angle=14, r0=0.25, r1=0.17, dewlap=0.0),
-                      head=dict(pitch=48, ears=dict(kind='side', size=(0.13, 0.08), at=(0.9, 0.2, 0.3), tilt=85, back=20)),
-                      horns=dict(kind='buffalo', size=1.3, at=(0.4, 0.2, 0.8), boss=True), gait=dict(kind='trot', stride=0.45, lift=0.12))
+                      head=dict(skull=(0.15, 0.15, 0.15), muzzle=(0.32, 0.17, 0.16), pitch=48, ears=dict(kind='side', size=(0.13, 0.08), at=(0.9, 0.2, 0.3), tilt=85, back=20)),
+                      horns=dict(kind='buffalo', size=1.6, at=(0.4, 0.2, 0.8), boss=True), gait=dict(kind='trot', stride=0.45, lift=0.12))
 species('buffalo', 'animals-large', 'Buffalo', 'Large mammals', BUFFALO_BODY,
         tags=['cattle', 'savanna', 'horns', 'charger'], packs=SURV, temper='defensive',
         stats=stats(420, 34, 4.2, 60, 14), voice=('cattle', 0.75), radius=0.6,
@@ -500,9 +500,9 @@ species('buffalo', 'animals-large', 'Buffalo', 'Large mammals', BUFFALO_BODY,
 BISON_BODY = merged(COW, m=1.9, L=1.5, D=0.62, W=0.82, rump=0.78, rumpD=0.72, belly=0.95,
                     coat=dict(base='#5a3c24', belly='#4e3420', muzzle='#2a1e16', nose='#100c0a', mane='#3a2414', mane_top='#5e3e22', horn='#1e1a16', hoof='#1a1614',
                               tail_tip='#2a1e16', face='#3a2414', legs='#3a2818'),
-                    neck=dict(len=0.24, angle=-10, r0=0.28, r1=0.2, dewlap=0.0, hump=0.2),
-                    head=dict(skull=(0.14, 0.13, 0.14), muzzle=(0.2, 0.15, 0.14), pitch=55, ears=dict(kind='side', size=(0.07, 0.05), at=(0.9, 0.2, 0.5), tilt=80, back=10)),
-                    shaggy=dict(size=1.0, legs=True), beard=dict(len=0.14, w=0.05), horns=dict(kind='bison', size=1.0, at=(0.7, 0.2, 0.7)),
+                    neck=dict(len=0.3, angle=-10, r0=0.28, r1=0.2, dewlap=0.0, hump=0.2),
+                    head=dict(skull=(0.17, 0.15, 0.17), muzzle=(0.22, 0.16, 0.15), pitch=55, ears=dict(kind='side', size=(0.07, 0.05), at=(0.9, 0.2, 0.5), tilt=80, back=10)),
+                    shaggy=dict(size=0.85, legs=True), beard=dict(len=0.14, w=0.05), horns=dict(kind='bison', size=1.5, at=(0.7, 0.2, 0.7)),
                     tail=dict(kind='tuft', len=0.45, r=0.025), gait=dict(kind='trot', stride=0.45, lift=0.12))
 species('bison', 'animals-large', 'Bison', 'Large mammals', BISON_BODY,
         tags=['cattle', 'prairie', 'herd', 'charger'], packs=SURV, temper='defensive',
@@ -510,11 +510,11 @@ species('bison', 'animals-large', 'Bison', 'Large mammals', BISON_BODY,
         notes='Huge shoulder hump, shaggy dark-brown front, short black horns and a beard. Low-headed; charges.')
 
 WILDEBEEST_BODY = merged(COW, m=1.45, L=1.45, D=0.5, W=0.68, rump=0.88, rumpD=0.82, belly=0.9,
-                         coat=dict(base='#6e6a66', belly='#5e5a56', muzzle='#1c1a18', face='#2a2624', nose='#100c0a', mane='#141210', horn='#2a2420', hoof='#1a1614',
+                         coat=dict(base='#6e6a66', belly='#5e5a56', muzzle='#1c1a18', face='#2a2624', nose='#100c0a', mane='#141210', horn='#4e4842', hoof='#1a1614',
                                    tail='#141210', tail_tip='#141210', pattern=dict(kind='stripes', color='#4e4a46', period=0.1, width=0.25, distort=2.0)),
                          neck=dict(len=0.34, angle=24, r0=0.2, r1=0.12, dewlap=0.0),
                          head=dict(skull=(0.1, 0.12, 0.11), muzzle=(0.34, 0.12, 0.13), pitch=68, ears=dict(kind='side', size=(0.11, 0.05), at=(0.85, 0.2, 0.45), tilt=75, back=10)),
-                         horns=dict(kind='wildebeest', size=1.1, at=(0.45, 0.2, 0.85)), mane=dict(kind='short', height=0.07), beard=dict(len=0.14, w=0.025),
+                         horns=dict(kind='wildebeest', size=1.4, at=(0.45, 0.2, 0.85)), mane=dict(kind='short', height=0.07), beard=dict(len=0.14, w=0.025),
                          legs=dict(r=0.05, front=(0.36, 0.42, 0.32), hind=(0.4, 0.44, 0.38)), tail=dict(kind='horse', len=0.55, r=0.03),
                          gait=dict(kind='trot', stride=0.55, lift=0.16))
 species('wildebeest', 'animals-large', 'Wildebeest', 'Large mammals', WILDEBEEST_BODY,
@@ -567,10 +567,10 @@ species('dromedary', 'animals-large', 'Dromedary', 'Large mammals', DROMEDARY_BO
 
 LLAMA = merged(CAMEL, L=1.1, D=0.42, W=0.66, rump=1.0,
                neck=dict(len=0.82, angle=82, r0=0.13, r1=0.09, flat=0.8, bend=0),
-               head=dict(skull=(0.075, 0.09, 0.08), muzzle=(0.13, 0.07, 0.07), drop=4, pitch=78,
-                         ears=dict(kind='point', size=(0.16, 0.05), at=(0.6, 0.3, 0.8), tilt=4, back=4)),
+               head=dict(skull=(0.095, 0.11, 0.1), muzzle=(0.16, 0.085, 0.085), drop=4, pitch=80,
+                         ears=dict(kind='point', size=(0.19, 0.06), at=(0.6, 0.3, 0.85), tilt=4, back=4)),
                legs=dict(foot='pad', r=0.045, front=(0.4, 0.44, 0.22), hind=(0.42, 0.42, 0.28)),
-               tail=dict(kind='stub', len=0.1, r=0.06, angle=150), wool=dict(fat=1.08, lumps=18, neck=True, cap=False),
+               tail=dict(kind='stub', len=0.1, r=0.06, angle=150), wool=dict(fat=1.08, lumps=10, neck=True, neck_fat=1.1, cap=False),
                gait=dict(kind='pace', stride=0.5, lift=0.14), attack='bite')
 LLAMA_BODY = merged(LLAMA, m=1.8, coat=dict(base='#ece4d4', belly='#ece4d4', extra='#ece4d4', muzzle='#e6dccb', nose='#3a2a20', eye='#140c08', claw='#3a2e24',
                                             ear='#6a4a2e', pattern=dict(kind='blotch', color='#6a4a2e', scale=2.4, level=0.56)))
@@ -580,7 +580,7 @@ species('llama', 'animals-large', 'Llama', 'Large mammals', LLAMA_BODY,
         notes='Tall white-and-brown woolly llama with long banana ears and an upright neck.')
 
 ALPACA_BODY = merged(LLAMA, m=1.45, neck=dict(len=0.6), head=dict(ears=dict(kind='point', size=(0.1, 0.05), at=(0.6, 0.3, 0.8), tilt=8, back=4)),
-                     wool=dict(fat=1.3, lumps=30, neck=True, cap=True),
+                     wool=dict(fat=1.25, lumps=24, neck=True, neck_fat=1.3, cap=True),
                      coat=dict(base='#d8b88a', belly='#d8b88a', extra='#dcbc90', muzzle='#c8a478', nose='#2a1e16', eye='#140c08', claw='#3a2e24'))
 species('alpaca', 'animals-large', 'Alpaca', 'Large mammals', ALPACA_BODY,
         tags=['camel', 'farm', 'wool', 'cute'], packs=['survival', 'urban'], temper='passive',
@@ -1957,7 +1957,7 @@ if IN_BLENDER:
         if N.get('dewlap'):
             blob(neck, 1.0, (0, -nl * 0.45, -r0 * 0.75), scale=(r1 * 0.35, nl * 0.45, N['dewlap']), rot=(-8, 0, 0), m=mt['neck'], name='dewlap')
         if N.get('hump'):
-            ball(chest, D * N['hump'] * 2.2, (0, -L * 0.1, D * 0.42), scale=(0.9, 1.3, 0.75), m=mt['trunk'], name='shoulder_hump')
+            ball(chest, D * N['hump'] * 2.4, (0, -L * 0.08, D * 0.36), scale=(1.0, 1.6, 0.72), m=mt['trunk'], name='shoulder_hump')
         H = S['head']
         if N.get('bend'):
             head = j('head', rig.joints['neck2'], (0, -nl * (1 - N.get('split', 0.5)), 0), (na + N['bend'] + H.get('pitch', 0), 0, 0))
@@ -2181,6 +2181,11 @@ if IN_BLENDER:
             if i < segs - 1:
                 t = j(f'tail{i + 1}', t, (0, 0, -sl), (T.get('bend', 0), 0, 0))
                 ball(t, rb, (0, 0, 0), m=mt['tail'], name=f'tail_knot{i}')
+                if kind == 'bushy':
+                    # fill the waist between two puffs so the brush reads as one piece
+                    fat = T.get('fat', 2.3)
+                    ball(t, 1.0, (0, 0, 0), scale=(rb * fat * 0.88, rb * fat * 0.96, sl * 0.5), m=mt['tail_tip'] if i + 1 == segs - 1 and T.get('tip_join') else mt['tail'],
+                         name=f'tail_fill{i}')
         if kind == 'tuft':
             ball(t, r0 * 2.0, (0, 0, -sl - r0 * 1.2), scale=(1.0, 1.0, 1.7), m=mt['tail_tip'], name='tail_tuft')
         if kind == 'thin' and S['coat'].get('tail_tip'):
@@ -2412,11 +2417,13 @@ if IN_BLENDER:
             y = rnd.uniform(-0.48, 0.48) * L
             a = rnd.uniform(-0.25, 1.25) * math.pi
             p = (math.cos(a) * W / 2 * f * 0.92, y, math.sin(a) * D / 2 * f * 0.92)
-            ball(rig.joints['body'], D * rnd.uniform(0.1, 0.15), p, m=m, name=f'wool_lump{k}')
+            p = tuple(c * 0.9 for c in p)  # half sunk, so the fleece is lumpy rather than spotted
+            ball(rig.joints['body'], D * rnd.uniform(0.09, 0.13), p, m=m, name=f'wool_lump{k}')
         if A.get('neck'):
             N = S['neck']
-            loft(rig.joints['neck'], [(0.05, 0, N['r0'] * 1.25, N['r0'] * 1.3), (-N['len'] * 0.6, 0, N['r1'] * 1.5, N['r1'] * 1.5),
-                                      (-N['len'] * 0.95, 0, N['r1'] * 1.3, N['r1'] * 1.3)], m, name='wool_neck')
+            nf = A.get('neck_fat', 1.3)
+            loft(rig.joints['neck'], [(0.05, 0, N['r0'] * nf, N['r0'] * nf), (-N['len'] * 0.55, 0, N['r1'] * nf * 1.12, N['r1'] * nf * 1.12),
+                                      (-N['len'] * 0.85, 0, N['r1'] * nf, N['r1'] * nf)], m, name='wool_neck')
         if A.get('cap'):
             sc, (sx_, sy_, sz_) = q['head_c'], q['skull']
             ball(rig.joints['head'], 1.0, tuple(sc + V(0, sy_ * 0.1, sz_ * 0.5)), scale=(sx_ * 1.05, sy_ * 0.9, sz_ * 0.75), m=m, name='wool_cap')

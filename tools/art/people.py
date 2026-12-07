@@ -936,8 +936,8 @@ P('ppl_rogue', 'Rogue', FAN, 'Medieval', body='woman', skin=3, hair=('short', 'b
 P('ppl_paladin', 'Paladin', FAN, 'Medieval', skin=6, hair=('short', 'black'), beard=('beard', 'black'), top=('long', 'silver'), legs=('trousers', 'silver'),
   feet=('boots', 'silver'), gloves='silver', wear=['plate:silver', 'tabard:white:gold', 'cape:white:gold'], hold='warhammer:silver:gold',
   off='shield_heater:gold:white', idle='look', tags=['paladin', 'holy', 'knight'], packs=['fantasy'], notes='Silver plate, a white cape, hammer and gold shield.')
-P('ppl_cultist', 'Cultist', FAN, 'Magic', skin=1, top=('long', 'black'), legs=('trousers', 'black'), feet=('shoes', 'black'), wear=['robe:black:red'],
-  hat='hood:black:dark', hold='candle', idle='pray', tags=['cultist', 'cult', 'robed'], packs=['horror', 'fantasy'], notes='A hooded figure with a candle.')
+P('ppl_cultist', 'Cultist', FAN, 'Magic', skin=1, top=('long', 'navy'), legs=('trousers', 'black'), feet=('shoes', 'black'), wear=['robe:navy:silver'],
+  hat='hood:navy:dark', hold='candle', idle='pray', tags=['cultist', 'cult', 'robed'], packs=['horror', 'fantasy'], notes='A hooded figure in a deep blue robe, with a candle.')
 P('ppl_fantasy_traveler', 'Fantasy traveler', FAN, 'Travellers', skin=4, hair=('short', 'darkbrown'), beard=('beard', 'darkbrown'), top=('long', 'green'),
   legs=('trousers', 'brown'), feet=('boots', 'leather'), wear=['cloak:brown:bronze:long', 'backpack:brown:tan:big', 'belt:leather'], hat='cowl:brown',
   hold='staff:wood', idle='look', tags=['traveller', 'wanderer'], packs=['fantasy'], notes='A long cloak, a bedroll pack and a walking staff.')
@@ -1243,7 +1243,9 @@ ppl_meso_craftsperson ppl_meso_farmer ppl_meso_palace_guard ppl_spartan ppl_phil
 ppl_greek_citizen ppl_legionary ppl_centurion ppl_senator ppl_gladiator ppl_roman_merchant ppl_roman_auxiliary ppl_viking_raider
 ppl_viking_shieldbearer ppl_jarl ppl_skald ppl_viking_trader ppl_viking_crew ppl_ashigaru ppl_japan_monk ppl_japan_merchant ppl_japan_villager
 ppl_pirate ppl_pirate_captain ppl_deckhand ppl_privateer ppl_naval_officer ppl_bronze_warrior ppl_swordsman ppl_spearman ppl_ancient_guard
-ppl_legion_enemy ppl_ronin'''.split()})
+ppl_legion_enemy ppl_ronin ppl_villager ppl_villager_woman ppl_knight ppl_guard ppl_blacksmith ppl_innkeeper ppl_priest ppl_noble ppl_king ppl_queen
+ppl_prince ppl_princess ppl_scribe ppl_druid ppl_ranger ppl_paladin ppl_fantasy_traveler ppl_adventurer ppl_wandering_merchant ppl_mage ppl_cleric
+ppl_barbarian ppl_space_explorer ppl_space_scientist ppl_space_engineer ppl_cyborg ppl_synthetic_human ppl_future_security ppl_swat'''.split()})
 
 
 
@@ -3976,9 +3978,10 @@ def wideness(ctx):
 def shield_guard(ctx, strike=False):
     """The left arm guarding with a shield across the body; broad people hold it further out."""
     w = wideness(ctx)
+    t = min(w, 0.08)  # untwisting the arm further tilts the shield sideways: broad chests get the lift and the stand-off instead
     if strike:
-        return {'shL': (-35 - 50 * w, 0, -70 + 90 * w), 'elL': (-70, 0, 0)}
-    return {'shL': (-25 - 60 * w, 0, -70 + 100 * w), 'elL': (-75, 0, 0)}
+        return {'shL': (-35 - 50 * w, 0, -70 + 90 * t), 'elL': (-70, 0, 0)}
+    return {'shL': (-25 - 60 * w, 0, -70 + 100 * t), 'elL': (-75, 0, 0)}
 
 
 def hold_pose(ctx):

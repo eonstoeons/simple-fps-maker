@@ -554,7 +554,9 @@ export const commands = {
         next.speed = Math.max(1, Math.min(64, next.speed));
         if (next.to === c.floorHeight) next.to = c.floorHeight + (lift.to !== undefined && lift.to < c.floorHeight ? -1 : 1);
         if (!next.touch) delete next.touch;
-        return { ...c, lift: next };
+        // A lift holds no water (the map would drop it when opened again).
+        const { water: _w, ...dry } = c;
+        return { ...dry, lift: next };
       }),
     );
   },

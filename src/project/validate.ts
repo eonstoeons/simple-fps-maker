@@ -812,7 +812,7 @@ export function validateStory(level: Level, story?: Story): Problem[] {
       id: `${kind}-missing:${id}`,
       severity: 'warning',
       message: what.length
-        ? `The ${kind} "${name}" points at ${andList(what)} that ${what.length === 1 ? 'was' : 'were'} deleted.`
+        ? `The ${kind} "${name}" points at ${andList(what)} that ${what.length === 1 ? 'does' : 'do'} not exist.`
         : `The ${kind} "${name}" has a step with nothing picked yet.`,
       hint: triggerGone
         ? 'Open it (Story tab) and pick what sets it off again. Until then it never happens.'

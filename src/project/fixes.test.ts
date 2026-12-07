@@ -50,7 +50,7 @@ describe('story checks', () => {
     const gone = on(l, 0, (f) => ({ ...f, things: f.things.filter((t) => t.id !== 't_15_3') }));
     const p = validateStory(gone).find((x) => x.id === `event-missing:${ev.id}`)!;
     expect(p.severity).toBe('warning');
-    expect(p.message).toBe('The event "Ambush" points at an object that was deleted.');
+    expect(p.message).toBe('The event "Ambush" points at an object that does not exist.');
     expect(p.hint).toContain('Until then that step does nothing.');
     // A door that is gone and a cutscene that is gone, together.
     const more = {
@@ -65,7 +65,7 @@ describe('story checks', () => {
         ],
       },
     };
-    expect(validateStory(more)[0].message).toBe('The event "Ambush" points at an object, a door and a cutscene that were deleted.');
+    expect(validateStory(more)[0].message).toBe('The event "Ambush" points at an object, a door and a cutscene that do not exist.');
   });
 
   it('says an event never happens when what sets it off is gone', () => {
@@ -73,7 +73,7 @@ describe('story checks', () => {
     const ev = newEvent('Killed', 'kill');
     ev.trigger.thing = 'thg_gone';
     const p = validateStory({ ...l, story: { ...l.story, events: [ev] } })[0];
-    expect(p.message).toBe('The event "Killed" points at an enemy that was deleted.');
+    expect(p.message).toBe('The event "Killed" points at an enemy that does not exist.');
     expect(p.hint).toContain('it never happens');
     // A door trigger on a cell that is no longer a door.
     const d = newEvent('Opened', 'door');
@@ -92,7 +92,7 @@ describe('story checks', () => {
     const probs = validateStory({ ...l, story: { ...l.story, events: [ev], cutscenes: [cut] } });
     expect(probs.map((p) => p.message)).toEqual([
       'The event "Half done" has a step with nothing picked yet.',
-      'The cutscene "Intro" points at an enemy that was deleted.',
+      'The cutscene "Intro" points at an enemy that does not exist.',
     ]);
   });
 
@@ -107,7 +107,7 @@ describe('story checks', () => {
     expect(storyIds(level)).toEqual([]);
     const probs = validateStory(level, emptyStory());
     expect(probs.map((p) => p.id)).toEqual([`event-missing:${ev.id}`, 'map-story-missing:intro']);
-    expect(probs[0].message).toBe('The event "Read" points at a document and a dialogue that were deleted.');
+    expect(probs[0].message).toBe('The event "Read" points at a document and a dialogue that do not exist.');
     const seq = newSequence('Opening');
     expect(storyIds({ ...level, story: { ...level.story, intro: seq.id, events: [] } }, { ...emptyStory(), sequences: [seq] })).toEqual([]);
   });

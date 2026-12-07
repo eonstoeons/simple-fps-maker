@@ -28,7 +28,7 @@ import type { DialogueView } from '../runtime/talk';
 import type { KeyColor, ThingType, WeaponId } from '../project/types';
 
 /** Raised when the messages change in a way older copies of the game would not understand. */
-export const NET_PROTOCOL = 2;
+export const NET_PROTOCOL = 3;
 
 /** One player's state. */
 export interface NetState {
@@ -78,7 +78,8 @@ export interface NetSnapshot {
 
 export type NetEvent =
   // guest → host
-  | { k: 'hit'; what: 'enemy' | 'barrel' | 'fighter'; id: string; a: number; how: string }
+  /** `w`: the weapon that fired, `s`: the shot's number (a shotgun's pellets share one). */
+  | { k: 'hit'; what: 'enemy' | 'barrel' | 'fighter'; id: string; a: number; how: string; w: string; s: number }
   /** A flying shot (rocket, grenade, plasma, arrow, bolt). `p`: how far a bow was drawn; `b`: the shooter's damage boost. */
   | { k: 'rocket'; x: number; y: number; z: number; vx: number; vy: number; vz: number; w?: WeaponId; p?: number; b?: number }
   | { k: 'use'; x: number; y: number; z: number; yaw: number }
@@ -186,7 +187,8 @@ export function guestEvent(raw: unknown): NetEvent | null {
   switch (e.k) {
     case 'hit':
       if ((e.what !== 'enemy' && e.what !== 'barrel' && e.what !== 'fighter') || !text(e.id, ID_MAX) || !num(e.a)) return null;
-      return { k: 'hit', what: e.what, id: e.id, a: clamp(e.a, 0, MAX_HIT), how: text(e.how, 40) ? e.how : '' };
+      if (!text(e.w, 40) || !int(e.s, 0, Number.MAX_SAFE_INTEGER)) return null;
+      return { k: 'hit', what: e.what, id: e.id, a: clamp(e.a, 0, MAX_HIT), how: text(e.how, 40) ? e.how : '', w: e.w, s: e.s };
     case 'rocket': {
       const { x, y, z, vx, vy, vz, w, p, b } = e;
       if (!num(x) || !num(y) || !num(z) || !num(vx) || !num(vy) || !num(vz)) return null;

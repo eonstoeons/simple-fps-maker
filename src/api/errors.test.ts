@@ -44,6 +44,13 @@ describe('lastError codes', () => {
     for (const c of used) expect(text).toContain(`'${c}'`);
   });
 
+  test('help knows only the calls, not what every object has', () => {
+    expect(() => helpText('constructor')).toThrow('There is no sfm.constructor.');
+    expect(() => helpText('toString')).toThrow('There is no sfm.toString.');
+    expect(() => helpText(5 as unknown as string)).toThrow('sfm.help(name) takes the name of a call as text');
+    expect(helpText('sfm.createRoom')).toContain('sfm.createRoom(');
+  });
+
   test('the API guide names every code', () => {
     const guide = readFileSync(new URL('../../docs/SFM_API.md', import.meta.url), 'utf8').split('## Reference')[0];
     expect([...used].filter((c) => !guide.includes(`\`${c}\``))).toEqual([]);

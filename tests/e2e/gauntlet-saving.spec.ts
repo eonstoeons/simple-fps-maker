@@ -153,6 +153,37 @@ test.describe('saving and opening', () => {
     await expect(page.getByTestId('notice-dialog')).toContainText('"Wide.png" is 8193 × 1 pixels. Pictures can be up to 8192 pixels across');
   });
 
+  test('the Animation studio gives the size of a picture too big, for a sheet and for a layer in a studio file', async ({ page }) => {
+    await page.evaluate(async () => {
+      await window.sfm.newProject('Big studio picture', 'empty');
+    });
+    const wide = `data:image/png;base64,${pngOf(8193, 16).toString('base64')}`;
+    const sheet = await page.evaluate(
+      (png) =>
+        window.studio.openSheet(png).then(
+          () => 'opened',
+          (e: Error) => e.message,
+        ),
+      wide,
+    );
+    expect(sheet).toBe('The sheet picture is 8193 × 16 pixels. Pictures can be up to 8192 pixels across: make it smaller and try again.');
+    await openTab(page, 'library');
+    await page.getByTestId('lib-new-animation').click();
+    await expect(page.getByTestId('st-start')).toBeVisible();
+    const file = JSON.stringify({
+      format: 'sfm-studio',
+      version: 1,
+      name: 'Huge',
+      sheet: { frameW: 16, frameH: 16, animations: [{ name: 'idle', frames: [0], fps: 8, loop: true }] },
+      studio: { kind: 'sprite', frames: 1, palette: [], layers: [{ name: 'Layer 1', visible: true, opacity: 1, png: wide }] },
+    });
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByTestId('st-open').click();
+    await (await chooser).setFiles([{ name: 'Huge.sfmsprite', mimeType: 'application/json', buffer: Buffer.from(file) }]);
+    await expect(page.getByText('A layer picture is 8193 × 16 pixels. Pictures can be up to 8192 pixels across').first()).toBeVisible();
+    await expect(page.getByTestId('st-start')).toBeVisible(); // nothing was opened
+  });
+
   test('importBackup of a file that needed repairs answers its id (it was imported)', async ({ page }) => {
     const r = await page.evaluate(async () => {
       const sfm = window.sfm;
@@ -284,6 +315,48 @@ test.describe('saving and opening', () => {
     await expect(page.getByTestId('project-card')).toHaveCount(1);
     expect(errors).toEqual([]);
   });
+});
+
+test('a script making or opening a project while browser storage is still opening waits for it', async ({ page }) => {
+  await page.addInitScript(() => {
+    // A fresh browser profile: storage takes two seconds to open.
+    const was = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'onsuccess')!;
+    Object.defineProperty(IDBOpenDBRequest.prototype, 'onsuccess', {
+      configurable: true,
+      get() {
+        return was.get!.call(this);
+      },
+      set(fn: ((ev: Event) => void) | null) {
+        was.set!.call(this, fn && ((ev: Event) => setTimeout(() => fn.call(this, ev), 2000)));
+      },
+    });
+  });
+  const early = async () => {
+    await page.waitForFunction(() => !!window.sfm);
+    await expect(page.getByText('Opening browser storage…')).toBeVisible();
+  };
+  await page.goto('/');
+  await early();
+  const made = await page.evaluate(() =>
+    window.sfm.newProject('Early', 'empty').then(
+      () => ({ name: window.sfm.getProject()?.name, id: window.sfm.getProject()?.id ?? '' }),
+      (e: Error) => ({ name: e.message, id: '' }),
+    ),
+  );
+  expect(made.name).toBe('Early');
+  await expect(page.getByTestId('editor')).toBeVisible();
+  await page.evaluate(() => localStorage.clear()); // not opened again by itself after the reload
+  await page.reload();
+  await early();
+  const opened = await page.evaluate(
+    (id) =>
+      window.sfm.openProject(id).then(
+        () => window.sfm.getProject()?.name,
+        (e: Error) => e.message,
+      ),
+    made.id,
+  );
+  expect(opened).toBe('Early');
 });
 
 test('a project open in two tabs: each is told, and a second save asks before replacing anything', async ({ page, context }) => {

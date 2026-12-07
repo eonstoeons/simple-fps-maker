@@ -238,7 +238,7 @@ test('story checks: a hidden enemy nothing shows, an event that lost its enemy, 
   const ev = await page.evaluate((id) => window.sfm.story.addEvent('Ambush', { kind: 'start' }, [{ do: 'show', thing: id }]), zombie);
   expect(await problemIds(page)).not.toContain('hidden-never-shown');
   await page.evaluate((id) => window.sfm.removeThing(id), zombie);
-  await expect(page.getByTestId('problem-event-missing')).toContainText('The event "Ambush" points at an object that was deleted.');
+  await expect(page.getByTestId('problem-event-missing')).toContainText('The event "Ambush" points at an object that does not exist.');
 
   // A document with no document chosen, then with one.
   const note = await page.evaluate(() => window.sfm.placeThing(8, 6, 'document')!);

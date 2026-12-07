@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { StoryDocument } from '../project/story';
 import { isPixelArt, pictureUrl, soundUrl, type GameBundle } from './bundle';
-import { pressesFocused } from './focusKeys';
+import { pressesFocused, screenKeys } from './focusKeys';
 import { usePrefs } from './prefs';
 import { RichText } from './richText';
 
@@ -64,8 +64,7 @@ export function DocumentReader({ bundle, doc, screen, onClose }: { bundle: GameB
         setPage((n) => Math.max(0, n - 1));
       }
     };
-    window.addEventListener('keydown', key, true);
-    return () => window.removeEventListener('keydown', key, true);
+    return screenKeys(key);
   }, [pages.length]);
 
   return (

@@ -103,7 +103,10 @@ Backup), and make a Backup again when you are done.
 - **You can keep working while the helper works.** A request can take a while
   (the helper may be waiting for an answer). Meanwhile you can draw, paint and
   save as usual. Each of your own changes gets its own undo step, and stays even
-  if the request fails: only the helper's changes are taken back.
+  if the request fails: only the helper's changes are taken back. While you hold
+  the mouse button down to draw, the helper changes nothing: its calls are
+  refused with the reason `busy`, and a project it was already opening waits
+  until you let go.
 - **Ctrl+Z ends a request that is still waiting.** If a request seems stuck,
   press Ctrl+Z. What it changed so far becomes one undo step (press Ctrl+Z again
   to take it back), and anything it does after that gets undo steps of its own.

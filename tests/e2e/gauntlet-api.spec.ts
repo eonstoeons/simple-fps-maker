@@ -3,6 +3,10 @@
  * a call does what it says, or answers false/null with the reason in sfm.lastError(), or throws a
  * clear message; it never changes anything silently. And every example in sfm.help() runs.
  */
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { cellPoint } from './helpers';
 
@@ -394,6 +398,335 @@ test('save says why it saved nothing; a sprite sheet that is too big is refused 
     }
   });
   expect(big).toMatch(/4100 × 16 pixels; a sprite sheet can be up to 4096/);
+});
+
+test('while the owner draws, every call that changes the project, a map, a floor, the selection or the view answers busy', async ({ page }) => {
+  await open(page, 'Held');
+  const before = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    sfm.createRoom(2, 2, 10, 8);
+    sfm.placeThing(5, 5, 'pickup_health');
+    const second = sfm.addMap('empty', 'Second');
+    sfm.switchMap(sfm.getProject()!.levels[0].id);
+    sfm.addFloor('top');
+    sfm.switchFloor(0);
+    sfm.setTool('wall');
+    const backup = (await sfm.backupFile()).base64;
+    return {
+      id: sfm.getProject()!.id,
+      map: sfm.getLevel()!.id,
+      second,
+      backup,
+      maps: sfm.getProject()!.levels.length,
+      floors: sfm.floors().length,
+      things: sfm.things().length,
+      projects: sfm.listProjects().length,
+    };
+  });
+  const p = await cellPoint(page, 30, 30);
+  const q = await cellPoint(page, 33, 30);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down(); // the owner paints walls
+  await page.mouse.move(q.x, q.y, { steps: 4 });
+  const during = await page.evaluate(
+    async ([second, backup]) => {
+      const sfm = window.sfm;
+      const calls: Record<string, () => unknown> = {
+        newProject: () => sfm.newProject('B', 'empty'),
+        openProject: () => sfm.openProject(sfm.listProjects()[0].id),
+        importBackup: () => sfm.importBackup(backup),
+        save: () => sfm.save(),
+        addMap: () => sfm.addMap('empty', 'Third'),
+        switchMap: () => sfm.switchMap(second!),
+        addFloor: () => sfm.addFloor('top'),
+        switchFloor: () => sfm.switchFloor(1),
+        createRoom: () => sfm.createRoom(14, 2, 8, 8),
+        buildLevel: () => sfm.buildLevel({ rooms: [{ id: 'a', x: 2, y: 2, w: 8, h: 8 }], start: 'a' }),
+        paint: () => sfm.paint([{ x: 40, y: 40 }], 'wall'),
+        select: () => sfm.select([{ x: 4, y: 4 }]),
+        selectRoom: () => sfm.selectRoom(4, 4),
+        setTool: () => sfm.setTool('select'),
+        setView: () => sfm.setView({ zoom: 24 }),
+        placeThing: () => sfm.placeThing(4, 4, 'pickup_health'),
+        removeThing: () => sfm.removeThing(sfm.things()[0].id),
+        addDocument: () => sfm.story.addDocument('Note', { text: 'Hello' }),
+        addDialogue: () => sfm.addDialogue('Talk'),
+        setGameSettings: () => sfm.setGameSettings({ enemies: { zombie: { health: 40 } } }),
+        setEnvironment: () => sfm.setEnvironment({ sky: 'night' }),
+        setMapMusic: () => sfm.setMapMusic('hospital-ward'),
+        makeMusic: () => sfm.makeMusic({ mood: 'tense' }),
+        addArt: () => sfm.addArt('Dot', 'sprite', [['#ff0000']]),
+        batch: () => sfm.batch('AI: two rooms', (s) => s.createRoom(14, 2, 8, 8)),
+        undo: () => sfm.undo(),
+      };
+      const out: Record<string, unknown> = {};
+      for (const [name, call] of Object.entries(calls)) {
+        try {
+          const answer = await call();
+          out[name] = { answer: answer ?? null, code: sfm.lastError()?.code };
+        } catch (e) {
+          out[name] = { threw: /drawing on the map/.test((e as Error).message), code: sfm.lastError()?.code };
+        }
+      }
+      // Reading goes on.
+      out.reads = [sfm.getProject()!.id, sfm.getLevel()!.id, sfm.floors().length, sfm.things().length];
+      return out;
+    },
+    [before.second, before.backup] as const,
+  );
+  await page.mouse.up();
+  for (const [name, r] of Object.entries(during)) if (name !== 'reads') expect(r, name).toMatchObject({ code: 'busy' });
+  expect(during.reads).toEqual([before.id, before.map, before.floors, before.things]);
+  // The owner's walls are in their project, as one undo step of theirs, and it saves.
+  const after = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    return {
+      id: sfm.getProject()!.id,
+      maps: sfm.getProject()!.levels.length,
+      floors: sfm.floors().length,
+      things: sfm.things().length,
+      walls: [30, 31, 32, 33].map((x) => sfm.getCell(x, 30)?.kind),
+      undo: sfm.history().undo.at(-1),
+      projects: sfm.listProjects().length,
+      saved: await sfm.save(),
+    };
+  });
+  expect(after).toMatchObject({ id: before.id, maps: before.maps, floors: before.floors, things: before.things, projects: before.projects, saved: true });
+  expect(after.walls).toEqual(['wall', 'wall', 'wall', 'wall']);
+  expect(after.undo).toMatch(/wall/i);
+});
+
+test('a project swap asked for just before the owner starts drawing waits until they let go', async ({ page }) => {
+  await open(page, 'First');
+  await page.evaluate(() => window.sfm.setTool('wall'));
+  const p = await cellPoint(page, 30, 30);
+  await page.mouse.move(p.x, p.y);
+  const press = (type: 'pointerdown' | 'pointerup') =>
+    page.evaluate(
+      ([type, x, y]) => {
+        const canvas = document.querySelector('[data-testid="map-canvas"]')!;
+        const init = { clientX: x, clientY: y, button: 0, buttons: type === 'pointerdown' ? 1 : 0, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+        canvas.dispatchEvent(new PointerEvent(type as string, { ...init, bubbles: true, cancelable: true }));
+      },
+      [type, p.x, p.y] as const,
+    );
+  // The call is asked for first; the owner presses the mouse in the same moment, before the recovery copy is written.
+  const mid = await page.evaluate(
+    async ([x, y]) => {
+      const w = window as unknown as { swap: Promise<void> };
+      w.swap = window.sfm.newProject('Second', 'empty');
+      const canvas = document.querySelector('[data-testid="map-canvas"]')!;
+      const init = { clientX: x, clientY: y, button: 0, buttons: 1, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+      canvas.dispatchEvent(new PointerEvent('pointerdown', { ...init, bubbles: true, cancelable: true }));
+      await new Promise((r) => setTimeout(r, 400));
+      return { name: window.sfm.getProject()!.name, wall: window.sfm.getCell(30, 30)?.kind };
+    },
+    [p.x, p.y] as const,
+  );
+  await press('pointerup');
+  await page.evaluate(() => (window as unknown as { swap: Promise<void> }).swap);
+  expect(mid).toEqual({ name: 'First', wall: 'wall' });
+  expect(await page.evaluate(() => [window.sfm.getProject()!.name, window.sfm.history().undo.length])).toEqual(['Second', 0]);
+});
+
+test('pixel art has a size limit and square rows; a bad row says which', async ({ page }) => {
+  await open(page, 'Art');
+  const r = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    const tryIt = async (rows: unknown) => {
+      const t0 = performance.now();
+      try {
+        await sfm.addArt('X', 'sprite', rows as string[][]);
+        return { ok: true, ms: performance.now() - t0 };
+      } catch (e) {
+        return { threw: (e as Error).message, code: sfm.lastError()?.code, ms: performance.now() - t0 };
+      }
+    };
+    return {
+      huge: await tryIt(new Array(10_000)),
+      million: await tryIt(new Array(1e6)),
+      holes: await tryIt(new Array(64)),
+      ragged: await tryIt([['#ff0000', '#ff0000'], ['#ff0000']]),
+      gap: await tryIt([['#ff0000', ''], new Array(2)]),
+      fine: await tryIt([
+        ['#ff0000', ''],
+        ['#00ff00', '#0000ff80'],
+      ]),
+      art: sfm.art().length,
+    };
+  });
+  expect(r.huge).toMatchObject({ code: 'bad_input' });
+  expect(r.huge.threw).toMatch(/rows has 10000 rows; a picture can be up to 4096 × 4096/);
+  expect(r.huge.ms).toBeLessThan(500);
+  expect(r.million.threw).toMatch(/rows has 1000000 rows/);
+  expect(r.million.code).toBe('bad_input');
+  expect(r.holes.threw).toMatch(/rows\[0\] must be a list of colours, not nothing/);
+  expect(r.ragged.threw).toMatch(/rows\[1\] has 1 colours, but there are 2 rows/);
+  expect(r.gap.threw).toMatch(/rows\[1\]\[0\] must be a colour/);
+  expect(r.fine).toMatchObject({ ok: true });
+  expect(r.art).toBe(1);
+});
+
+test('dialogue lines, documents, sequences and planned rooms are refused when reopening would change them', async ({ page }) => {
+  await open(page, 'Kept');
+  const r = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    const threw = (f: () => unknown) => {
+      try {
+        f();
+        return '';
+      } catch (e) {
+        return (e as Error).message;
+      }
+    };
+    const d = sfm.addDialogue('Talk');
+    const flags = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`f${i}`, true]));
+    const acts = Array.from({ length: 21 }, () => ({ do: 'message' as const, text: 'Hi' }));
+    const room = { id: 'a', x: 2, y: 2, w: 8, h: 8 };
+    const out = {
+      flags: threw(() => sfm.addLine(d, 'Hi', { set: flags })),
+      actions: threw(() => sfm.addLine(d, 'Hi', { actions: acts as never })),
+      audio: threw(() => sfm.addLine(d, 'Hi', { audio: 'snd_nope' })),
+      longLine: threw(() => sfm.addLine(d, 'x'.repeat(2001))),
+      docName: threw(() => sfm.story.addDocument('N'.repeat(81))),
+      docTitle: threw(() => sfm.story.addDocument('Doc', { title: 'T'.repeat(121) })),
+      page: threw(() => sfm.story.addDocument('Doc', { text: 'p'.repeat(20001) })),
+      pages: threw(() => sfm.story.addDocument('Doc', { pages: Array.from({ length: 101 }, () => 'page') as never })),
+      seqName: threw(() => sfm.story.addSequence('S'.repeat(81))),
+      slideTitle: threw(() => sfm.story.addSequence('Seq', [{ title: 'T'.repeat(201) }])),
+      seconds: threw(() => sfm.story.addSequence('Seq', [{ seconds: 0.5 }])),
+      slides: threw(() =>
+        sfm.story.addSequence(
+          'Seq',
+          Array.from({ length: 10_000 }, () => ({})),
+        ),
+      ),
+      textType: threw(() => sfm.story.addSequence('Seq', [{ text: 5 as never }])),
+      light: threw(() => sfm.buildLevel({ rooms: [{ ...room, light: 500 }], start: 'a' })),
+      high: threw(() => sfm.buildLevel({ rooms: [{ ...room, floorHeight: 1e6 }], start: 'a' })),
+      low: threw(() => sfm.buildLevel({ rooms: [{ ...room, ceilingHeight: -5 }], start: 'a' })),
+      maps: sfm.getProject()!.levels.length,
+      story: JSON.stringify([sfm.dialogues()[0].lines, sfm.getProject()!.story.documents, sfm.getProject()!.story.sequences]),
+    };
+    // What is accepted is stored as reopening keeps it.
+    const line = sfm.addLine(d, 'Hello', { set: { met: true } });
+    sfm.addChoice(d, line, 'Bye');
+    sfm.story.addDocument('Diary', { pages: [] });
+    sfm.story.addSequence('Intro', [{ title: 'Night', seconds: 3 }]);
+    sfm.buildLevel({ rooms: [{ ...room, light: 33.3, floorHeight: 2.2, ceilingHeight: 10 }], start: 'a' });
+    const map = sfm.getLevel()!.id;
+    const kept = () => JSON.stringify([sfm.getProject()!.story, sfm.getCell(4, 4)]);
+    const before = kept();
+    const id = sfm.getProject()!.id;
+    await sfm.save();
+    await sfm.newProject('Other', 'empty');
+    await sfm.openProject(id);
+    sfm.switchMap(map);
+    return { ...out, before, after: kept(), cell: sfm.getCell(4, 4) };
+  });
+  expect(r.flags).toMatch(/addLine: set has 21 entries; the game keeps only 20/);
+  expect(r.actions).toMatch(/addLine: actions has 21 entries; the game keeps only 20/);
+  expect(r.audio).toMatch(/addLine: opts\.audio must be one of your sounds, not "snd_nope"/);
+  expect(r.longLine).toMatch(/text is 2001 letters long; the game keeps up to 2000/);
+  expect(r.docName).toMatch(/story\.addDocument: name is 81 letters long; the game keeps up to 80/);
+  expect(r.docTitle).toMatch(/title is 121 letters long; the game keeps up to 120/);
+  expect(r.page).toMatch(/pages\[0\]\.text is 20001 letters long; the game keeps up to 20000/);
+  expect(r.pages).toMatch(/pages has 101 entries; the game keeps only 100/);
+  expect(r.seqName).toMatch(/story\.addSequence: name is 81 letters long/);
+  expect(r.slideTitle).toMatch(/slides\[0\]\.title is 201 letters long; the game keeps up to 200/);
+  expect(r.seconds).toMatch(/slides\[0\]\.seconds must be from 1 to 120, not 0\.5/);
+  expect(r.slides).toMatch(/slides has 10000 entries; the game keeps only 200/);
+  expect(r.textType).toMatch(/slides\[0\]\.text must be a string, not 5/);
+  expect(r.light).toMatch(/rooms\[0\]\.light must be from 0 to 100, not 500/);
+  expect(r.high).toMatch(/rooms\[0\]\.floorHeight must be from -64 to 122/);
+  expect(r.low).toMatch(/rooms\[0\]\.ceilingHeight must be at least 6/);
+  expect(r.maps).toBe(1);
+  expect(JSON.parse(r.story)).toEqual([[], [], []]);
+  expect(r.cell).toMatchObject({ light: 33, floorHeight: 2, ceilingHeight: 10 });
+  expect(JSON.parse(r.after)).toEqual(JSON.parse(r.before));
+});
+
+test('water goes when its cell becomes a wall, a doorway or a lift', async ({ page }) => {
+  await open(page, 'Wet');
+  const r = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    sfm.createRoom(2, 2, 12, 8);
+    sfm.setWater({ x: 3, y: 3, w: 10, h: 6 });
+    sfm.paint([{ x: 4, y: 4 }], 'wall');
+    sfm.setLift([{ x: 8, y: 4 }], { to: 16 });
+    const wet = (x: number, y: number) => !!sfm.getCell(x, y)?.water;
+    const now = [wet(4, 4), wet(8, 4), wet(6, 6)];
+    const id = sfm.getProject()!.id;
+    const level = JSON.stringify(sfm.getLevel()!.floors[0].cells);
+    await sfm.save();
+    await sfm.newProject('Other', 'empty');
+    await sfm.openProject(id);
+    return { now, same: JSON.stringify(sfm.getLevel()!.floors[0].cells) === level };
+  });
+  expect(r.now).toEqual([false, false, true]);
+  expect(r.same).toBe(true);
+});
+
+test('a misspelt plan key throws naming it; an event on an object that is not there is refused', async ({ page }) => {
+  await open(page, 'Typos', 'starter-room');
+  const r = await page.evaluate(() => {
+    const sfm = window.sfm;
+    const threw = (f: () => unknown) => {
+      try {
+        f();
+        return '';
+      } catch (e) {
+        return (e as Error).message;
+      }
+    };
+    const room = { id: 'a', x: 2, y: 2, w: 8, h: 8 };
+    const b = { id: 'b', x: 12, y: 2, w: 8, h: 8 };
+    const d = sfm.addDialogue('Talk');
+    const events = () => sfm.getLevel()!.story.events.length;
+    const was = events();
+    return {
+      prest: threw(() => sfm.buildLevel({ rooms: [{ ...room, prest: 'lab' } as never], start: 'a' })),
+      widht: threw(() => sfm.buildLevel({ rooms: [room, b], links: [{ from: 'a', to: 'b', widht: 2 } as never], start: 'a' })),
+      dor: threw(() => sfm.buildLevel({ rooms: [room, b], links: [{ from: 'a', to: 'b', dor: true } as never], start: 'a' })),
+      cuont: threw(() => sfm.buildLevel({ rooms: [room], things: [{ type: 'pickup_health', room: 'a', cuont: 3 } as never], start: 'a' })),
+      wide: threw(() => sfm.buildLevel({ rooms: [room, b], links: [{ from: 'a', to: 'b', width: 9 }], start: 'a' })),
+      use: threw(() => sfm.triggerDialogue(d, { use: 'thg_nope' })),
+      pickup: threw(() => sfm.story.addEvent('Take', { kind: 'pickup', thing: 'thg_nope' }, [])),
+      show: threw(() => sfm.story.addEvent('Show', 'start' as never, [{ do: 'show', thing: 'thg_nope' }])),
+      stored: events() - was,
+      maps: sfm.getProject()!.levels.length,
+    };
+  });
+  expect(r.prest).toMatch(/rooms\[0\] has no "prest". Did you mean "preset"\?/);
+  expect(r.widht).toMatch(/links\[0\] has no "widht". It takes: from, to, door, key, width/);
+  expect(r.dor).toMatch(/links\[0\] has no "dor". Did you mean "door"\?/);
+  expect(r.cuont).toMatch(/things\[0\] has no "cuont". It takes: type, room, count, props/);
+  expect(r.wide).toMatch(/links\[0\]\.width must be 1, 2 or 3 cells, not 9/);
+  expect(r.use).toMatch(/"thg_nope" is not an object on this map/);
+  expect(r.pickup).toMatch(/trigger\.thing "thg_nope" is not an object on this map/);
+  expect(r.show).toMatch(/actions\[0\]\.thing "thg_nope" is not an object on this map/);
+  expect(r.stored).toBe(0);
+  expect(r.maps).toBe(1);
+});
+
+test('the command-line tool: --help is an answer, a bad help name is a plain message, --out makes its folder', async () => {
+  const run = (args: string[]) => spawnSync(process.execPath, ['tools/sfm.mjs', ...args], { encoding: 'utf8' });
+  const help = run(['--help']);
+  expect(help.status).toBe(0);
+  expect(help.stdout).toContain('Usage:');
+  expect(run([]).status).toBe(1);
+  const app = resolve(process.env.SFM_APP ?? 'release/Simple FPS Maker.html');
+  test.skip(!existsSync(app), 'needs the built app');
+  const bad = run(['help', 'creatRoom', '--app', app]);
+  expect(bad.status).toBe(1);
+  expect(bad.stderr).toMatch(/There is no sfm\.creatRoom\. Did you mean 'createRoom'\?/);
+  expect(bad.stderr).not.toMatch(/\n\s+at /);
+  const dir = mkdtempSync(join(tmpdir(), 'sfm-out-'));
+  const out = join(dir, 'new', 'deeper', 'two-rooms.sfm');
+  const made = run(['run', 'tools/examples/two-rooms.js', '--out', out, '--app', app]);
+  expect(made.status, made.stderr).toBe(0);
+  expect(existsSync(out)).toBe(true);
+  rmSync(dir, { recursive: true, force: true });
 });
 
 /** Examples that answer false or null without that being a failure (nothing to show, not a multiplayer game). */

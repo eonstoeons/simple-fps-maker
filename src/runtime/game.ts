@@ -200,8 +200,13 @@ const MAX_CORPSES = 24;
  * plus cells; how long an event waits for the guest to get there, and how many wait per guest; most rockets a guest
  * has in the air; how long a weapon or ammo drop nobody takes stays in horde and deathmatch, and most of them.
  */
-const NET_SPEED_SLACK = 1.6;
-const NET_STEP_SLACK = 1.5;
+const NET_SPEED_SLACK = 1.1;
+const NET_STEP_SLACK = 0.4;
+/** Online: seconds of late states (or shots) that may come at once; where everyone was, every so often, for so many times (guests' late hits). */
+const NET_LAG = 0.35;
+const NET_FIRE_SLACK = 0.35;
+const NET_TRAIL_EVERY = 0.1;
+const NET_TRAIL = 9;
 const NET_HOLD = 3;
 const NET_HELD_MAX = 40;
 const NET_ROCKETS_MAX = 12;
@@ -411,20 +416,22 @@ interface NetTrust {
   /** When the place was last worked out (game time), and how far it may still go now (cells). */
   at: number;
   room: number;
-  /** Was dead at the last state (coming back may jump to a start). */
+  /** Dead as far as the host knows, since when, and brought back by the host (horde): coming back may jump to a start. */
   dead: boolean;
-  /** Weapons it started with or was given here; damage and berserk power-ups it took, and until when they last. */
+  deadAt: number;
+  revived: boolean;
+  /** When the host last hurt it (who did is Fighter.lastHurtBy). */
+  hurtAt: number;
+  /** Weapons it started with or took here, and its ammunition of each kind (counted by the host: never less than it has). */
   owned: Set<WeaponId>;
-  powers: Map<'damage' | 'berserk', number>;
-  /** Damage it may still do now (fills at its weapon's rate), and when that was worked out. */
-  dmg: number;
-  dmgAt: number;
-  /** Rockets it may still fire now, and when that was worked out. */
-  shots: number;
-  shotsAt: number;
-  /** The weapon it held before, and until when that one still counts (a switch and a shot can cross on the way). */
-  was: WeaponId;
-  wasUntil: number;
+  ammo: Record<AmmoType, number>;
+  /** Power-ups the host saw it take, and until when they last. */
+  powers: Map<'damage' | 'berserk' | 'speed', number>;
+  /** Its latest shots (by number): the weapon, and how many pellets hit. */
+  fired: Map<number, { w: WeaponId; hits: number }>;
+  /** Seconds of firing it has in hand (fills with time, each shot takes its weapon's rate), and when that was worked out. */
+  credit: number;
+  creditAt: number;
 }
 
 interface Teleporter {
@@ -581,6 +588,8 @@ export interface PlayerCarry {
   backpack?: number;
   /** Flags turned on by dialogues and events (they last for the whole game). */
   flags?: string[];
+  /** Online co-op host: what each guest (by slot) had to shoot with at the end of the map, as the host counted it. */
+  guests?: Record<number, { owned: WeaponId[]; ammo: Record<AmmoType, number> }>;
 }
 
 /** A quick save (F5): everything that changes while playing one map. Kept in memory; F9 goes back to it. */
@@ -1193,6 +1202,12 @@ export class Game {
    * real teleporter, or back to a start after dying), the weapons it was given, and what it may still shoot.
    */
   private netTrust = new Map<Fighter, NetTrust>();
+  /** Host: where players, bots and enemies were lately (newest first), and when that is next noted; the way map for guests' moves. */
+  private trail = new WeakMap<object, { x: number; y: number; z: number }[]>();
+  private trailAt = 0;
+  private guestNav: Nav | null = null;
+  /** Guest: the weapon of its latest shot (its hits name it). */
+  private firedWith: WeaponId = 'pistol';
   /** Host: when each weapon or ammo drop appeared (horde and deathmatch drops nobody takes go after a while). */
   private dropBorn = new WeakMap<Pickup, number>();
   /** Things to say about the match (kills, waves), shown like other messages. */
@@ -1824,6 +1839,9 @@ export class Game {
       weapon: this.switchTo ?? this.weapon,
       ...(this.backpack > 1 ? { backpack: this.backpack } : {}),
       ...(this.flags.size ? { flags: [...this.flags] } : {}),
+      ...(this.net?.role === 'host' && this.netTrust.size
+        ? { guests: Object.fromEntries([...this.netTrust].map(([f, t]) => [f.slot, { owned: [...t.owned], ammo: { ...t.ammo } }])) }
+        : {}),
     };
   }
 
@@ -4071,6 +4089,7 @@ export class Game {
   /** Where one shot (one pellet) goes and what it hurts: the nearest player, barrel, enemy or wall in its way. */
   private resolveShot(shooter: Fighter, def: WeaponDef, eye: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }): void {
     const mine = shooter === this.me;
+    if (mine) this.firedWith = def.id;
     {
       const wall = this.trace(eye, d, def.range);
       const reach = wall ? wall.dist : def.range;
@@ -4118,7 +4137,7 @@ export class Game {
         const hit = { x: eye.x + d.x * at, y: eye.y + d.y * at, z: eye.z + d.z * at, dist: at, sky: false };
         if (mine) this.lastHit = hit;
         this.addPuff(hit, d);
-        if (this.isGuest) this.net!.event({ k: 'hit', what: 'barrel', id: barrel.id, a: amount, how: '' });
+        if (this.isGuest) this.net!.event({ k: 'hit', what: 'barrel', id: barrel.id, a: amount, how: '', w: def.id, s: this.shots });
         else this.hurtBarrel(barrel, amount, false, shooter.slot);
         return;
       }
@@ -4126,7 +4145,7 @@ export class Game {
         const hit = { x: eye.x + d.x * at, y: eye.y + d.y * at, z: Math.max(target.z + 0.5, Math.min(target.z + target.def.height - 0.5, eye.z + d.z * at)) };
         if (mine) this.lastHit = { ...hit, dist: at, sky: false, enemy: target.id };
         if (target.def.blood !== 'none') this.effects.push({ kind: target.def.blood, x: hit.x - d.x * 0.1, y: hit.y - d.y * 0.1, z: hit.z * UNIT, age: 0 });
-        if (this.isGuest) this.net!.event({ k: 'hit', what: 'enemy', id: target.id, a: amount, how: '' });
+        if (this.isGuest) this.net!.event({ k: 'hit', what: 'enemy', id: target.id, a: amount, how: '', w: def.id, s: this.shots });
         else this.hurtEnemy(target, amount, shooter);
         return;
       }
@@ -6473,8 +6492,9 @@ export class Game {
     if (!this.net) return;
     if (this.net.role === 'host') {
       f.lastHurtBy = by ? by.slot : -1;
+      this.trustOf(f).hurtAt = this.time;
       this.net.event({ k: 'hurt', a: amount, by: by ? by.slot : -1, how, ...(kick ? { kick } : {}) }, f.slot);
-    } else if (by === this.me) this.net.event({ k: 'hit', what: 'fighter', id: String(f.slot), a: amount, how });
+    } else if (by === this.me) this.net.event({ k: 'hit', what: 'fighter', id: String(f.slot), a: amount, how, w: this.firedWith, s: this.shots });
   }
 
   /** A bot is down: score it. */
@@ -6637,6 +6657,7 @@ export class Game {
       return;
     }
     if (f.kind === 'remote') {
+      this.trustOf(f).revived = true;
       this.net?.event({ k: 'revive' }, f.slot);
       return;
     }
@@ -6866,18 +6887,24 @@ export class Game {
     if (l && l.touch && l.pos === l.rest && l.target === l.rest && Math.abs(z - l.pos) < 0.4 && callLift(l)) this.playAt('lift', x, y);
   }
 
-  /** Host: is (x, y) within `reach` cells of where the host believes this guest is (not where it says it is)? */
-  private nearFighter(f: Fighter, x: number, y: number, reach: number): boolean {
-    const at = this.netTrust.get(f) ?? f.goal ?? f.p;
-    return Math.hypot(at.x - x, at.y - y) <= reach;
+  /**
+   * Host: is (x, y) within `reach` cells of where the host believes this guest is (not where it says it is), with
+   * nothing solid between (`z`: the height there, in steps)?
+   */
+  private nearFighter(f: Fighter, x: number, y: number, reach: number, z?: number): boolean {
+    const t = this.netTrust.get(f);
+    const at = t ?? f.goal ?? f.p;
+    if (Math.hypot(at.x - x, at.y - y) > reach) return false;
+    if (!t || z === undefined) return true;
+    return this.lineClear(t.x, t.y, t.z + EYE_HEIGHT, x, y, z) || this.lineClear(t.x, t.y, t.z + 2, x, y, z);
   }
 
   /**
-   * Host: is a guest's event near the guest? If not, the guest may still be on its way (its state is late, or the
-   * host's idea of where it is catches up at a run): the event waits for its next states (see holdEvent).
+   * Host: is a guest's event near the guest, and in its sight? If not, the guest may still be on its way (its state is
+   * late, or the host's idea of where it is catches up at a run): the event waits for its next states (see holdEvent).
    */
-  private guestNear(f: Fighter, ev: NetEvent, heldAt: number, x: number, y: number, reach: number): boolean {
-    if (this.nearFighter(f, x, y, reach)) return true;
+  private guestNear(f: Fighter, ev: NetEvent, heldAt: number, x: number, y: number, reach: number, z?: number): boolean {
+    if (this.nearFighter(f, x, y, reach, z)) return true;
     this.holdEvent(f, ev, heldAt);
     return false;
   }
@@ -6891,11 +6918,24 @@ export class Game {
     if (mine < NET_HELD_MAX) this.heldEvents.push({ f, ev, at: since });
   }
 
-  /** Host: what it believes of a guest, from where the host put it and what everyone starts with. */
+  /**
+   * What a guest starts this map with, as far as shooting goes: a fresh kit, or (the next map of a campaign) what the
+   * host saw it carry at the end of the last one. Ammunition: all of a kind, spare and in its weapons.
+   */
+  private guestKit(slot: number, fresh = false): { owned: WeaponId[]; ammo: Record<AmmoType, number> } {
+    const kit = this.freshKit();
+    const ammo = {} as Record<AmmoType, number>;
+    for (const a of AMMO_TYPES) ammo[a] = kit.reserve[a] + kit.owned.filter((w) => WEAPON_AMMO[w] === a).reduce((n, w) => n + kit.mags[w], 0);
+    const c = fresh ? undefined : this.carry?.guests?.[slot];
+    if (!c) return { owned: kit.owned, ammo };
+    return { owned: this.keep && !this.keep.weapons ? kit.owned : c.owned, ammo: this.keep && !this.keep.ammo ? ammo : { ...ammo, ...c.ammo } };
+  }
+
+  /** Host: what it believes of a guest, from where the host put it and what it starts with. */
   private trustOf(f: Fighter): NetTrust {
     let t = this.netTrust.get(f);
     if (!t) {
-      const owned = new Set(this.freshKit().owned);
+      const kit = this.guestKit(f.slot);
       t = {
         x: f.p.x,
         y: f.p.y,
@@ -6903,14 +6943,15 @@ export class Game {
         at: this.time,
         room: 0,
         dead: f.dead,
-        owned,
+        deadAt: -Infinity,
+        revived: false,
+        hurtAt: -Infinity,
+        owned: new Set(kit.owned),
+        ammo: kit.ammo,
         powers: new Map(),
-        dmg: Infinity,
-        dmgAt: this.time,
-        shots: Infinity,
-        shotsAt: this.time,
-        was: f.weapon,
-        wasUntil: 0,
+        fired: new Map(),
+        credit: 0,
+        creditAt: this.time,
       };
       this.netTrust.set(f, t);
     }
@@ -6923,103 +6964,207 @@ export class Game {
     return [...this.starts, ...(found ? [found.thing] : [])].some((s) => Math.hypot(s.x - x, s.y - y) <= 3);
   }
 
+  /** Host: is this guest's power-up (one the host saw it take) still on? */
+  private guestHas(t: NetTrust, id: 'damage' | 'berserk' | 'speed'): boolean {
+    return (t.powers.get(id) ?? 0) > this.time;
+  }
+
   /**
-   * Host: a guest's state moves the host's idea of it no faster than a run (with room for a burst of late states),
-   * except by a teleporter it stood on, or to a start when it comes back after dying (or is first seen).
+   * Host: a guest's state moves the host's idea of it no faster than a run (a speed power-up it took: faster), with a
+   * little room for late states, and round walls (never through them). It jumps only by a teleporter pad it stood on,
+   * or to a start when it comes back after a death the host counted (once its wait is over), or when first seen.
    */
-  private moveTrust(f: Fighter, x: number, y: number, z: number, dead: boolean, weapon: WeaponId): void {
+  private moveTrust(f: Fighter, x: number, y: number, z: number, dead: boolean): void {
     const fresh = !this.netTrust.has(f);
     const t = this.trustOf(f);
-    if (weapon !== f.weapon) {
-      t.was = f.weapon;
-      t.wasUntil = this.time + 1;
-    }
-    const speed = this.settings.player.runSpeed * Math.max(1, this.settings.powerups.speed.amount) * NET_SPEED_SLACK;
-    t.room = Math.min(speed * 0.5 + NET_STEP_SLACK, t.room + (this.time - t.at) * speed + (fresh ? NET_STEP_SLACK : 0));
+    const fast = this.guestHas(t, 'speed') ? Math.max(1, this.settings.powerups.speed.amount) : 1;
+    const speed = this.settings.player.runSpeed * fast * NET_SPEED_SLACK;
+    t.room = Math.min(speed * NET_LAG + NET_STEP_SLACK, t.room + (this.time - t.at) * speed);
     t.at = this.time;
-    const far = Math.hypot(x - t.x, y - t.y);
-    const jump =
-      ((fresh || (t.dead && !dead)) && this.nearStart(x, y)) ||
-      this.teleporters.some((p) => {
-        const to = p.to ? this.dests.get(p.to) : undefined;
-        return !!to && Math.hypot(p.x - t.x, p.y - t.y) <= NET_STEP_SLACK && Math.hypot(to.x - x, to.y - y) <= NET_STEP_SLACK;
-      });
-    t.dead = dead;
-    t.z = z;
-    if (jump || far <= t.room) {
-      if (!jump) t.room -= far;
+    const snap = () => {
       t.x = x;
       t.y = y;
+      t.z = z;
+      t.room = 0;
+    };
+    if (dead) {
+      // Dead where it fell (counted as a death: see applyFighterState).
+      if (!t.dead) t.deadAt = this.time;
+      t.dead = true;
       return;
     }
-    // Further than it could have gone: as far as it could, towards there.
-    t.x += ((x - t.x) / far) * t.room;
-    t.y += ((y - t.y) / far) * t.room;
-    t.room = 0;
+    if (t.dead) {
+      // Back only at a start, once its wait is over (or the host brought it back, in horde).
+      const wait = this.match ? this.match.respawnDelay(f) : 0;
+      if (!this.nearStart(x, y) || (!t.revived && this.time - t.deadAt < wait - NET_LAG)) return;
+      t.dead = false;
+      t.revived = false;
+      t.powers.clear();
+      if (!(this.mode === 'coop' && this.match?.settings.coop.keepWeapons)) {
+        const kit = this.guestKit(f.slot, true);
+        t.owned = new Set(kit.owned);
+        t.ammo = kit.ammo;
+      }
+      return snap();
+    }
+    if (fresh && this.nearStart(x, y)) return snap();
+    for (const p of this.teleporters) {
+      const to = p.to ? this.dests.get(p.to) : undefined;
+      if (to && Math.hypot(p.x - t.x, p.y - t.y) <= 1 && Math.hypot(to.x - x, to.y - y) <= 1.5) return snap();
+    }
+    this.walkTrust(t, x, y, z);
+  }
+
+  /** Host: move the host's idea of a guest towards where it says it is, as far as it may go now: straight when the way is clear, else cell by cell round what is in the way. */
+  private walkTrust(t: NetTrust, x: number, y: number, z: number): void {
+    const to = { x, y, z };
+    for (let i = 0; i < 16 && t.room > 1e-3; i++) {
+      if (Math.hypot(x - t.x, y - t.y) < 1e-3) break;
+      const clear = this.lineClear(t.x, t.y, t.z + 2, x, y, z + 2) && this.lineClear(t.x, t.y, t.z + EYE_HEIGHT, x, y, z + EYE_HEIGHT);
+      const step = clear ? to : this.trustStep(t, to);
+      if (!step) break;
+      const d = Math.hypot(step.x - t.x, step.y - t.y);
+      const k = d > t.room ? t.room / d : 1;
+      t.x += (step.x - t.x) * k;
+      t.y += (step.y - t.y) * k;
+      t.room -= d * k;
+      if (clear) break;
+    }
+    // Its height: where it says once there; on the way, the floor under it nearest that.
+    if (Math.hypot(x - t.x, y - t.y) < 0.01) t.z = z;
+    else {
+      const k = spanAt(this.space, Math.floor(t.x), Math.floor(t.y), z + 0.01);
+      if (k >= 0) t.z = this.space.bottom[k];
+    }
+  }
+
+  /** Host: the next cell on the way from the host's idea of a guest to where it says it is (a way map grown from there, round walls and locked doors), or null: no way. */
+  private trustStep(t: NetTrust, to: { x: number; y: number; z: number }): { x: number; y: number } | null {
+    const src = spanAt(this.space, Math.floor(to.x), Math.floor(to.y), to.z + 0.01);
+    const from = spanAt(this.space, Math.floor(t.x), Math.floor(t.y), t.z + 0.01);
+    if (src < 0 || from < 0) return null;
+    const nav = (this.guestNav ??= new Nav(this.space, true));
+    if (nav.source !== src) nav.build(src, this.doorBlocked, 40);
+    if (nav.dist[from] === FAR) return null;
+    return nav.next(from, t);
+  }
+
+  /** Host: how hard each hit of this weapon may be for this guest (with the power-ups the host saw it take). */
+  private guestHitMost(t: NetTrust, def: WeaponDef): number {
+    const boost = this.guestHas(t, 'damage') ? Math.max(1, this.settings.powerups.damage.amount) : 1;
+    const berserk = isMelee(def.id) && this.guestHas(t, 'berserk') ? Math.max(1, this.settings.powerups.berserk.amount) : 1;
+    return def.damage * 1.15 * boost * berserk + 1;
+  }
+
+  /**
+   * Host: a guest fires shot number `s` (null: a flying shot, each one its own) with weapon `w`: one it has, with
+   * ammunition the host counted, no sooner than that weapon fires (NET_FIRE_SLACK seconds of late shots may come at
+   * once). A shot already counted is fine again (its other pellets, or a hit that waited).
+   */
+  private guestFired(f: Fighter, t: NetTrust, w: WeaponId, s: number | null): boolean {
+    const was = s === null ? undefined : t.fired.get(s);
+    if (was) return was.w === w;
+    if (f.dead || t.dead || !t.owned.has(w)) return false;
+    const def = this.defs[w];
+    const a = WEAPON_AMMO[w];
+    const uses = !!a && def.magazine > 0;
+    if (uses && t.ammo[a] < 1) return false;
+    t.credit = Math.min(def.rate + NET_FIRE_SLACK, t.credit + (this.time - t.creditAt));
+    t.creditAt = this.time;
+    if (t.credit < def.rate * 0.97) return false;
+    t.credit -= def.rate;
+    if (uses) t.ammo[a] -= 1;
+    if (s !== null) {
+      t.fired.set(s, { w, hits: 0 });
+      if (t.fired.size > 16) t.fired.delete(t.fired.keys().next().value!);
+    }
+    return true;
   }
 
   /**
    * Host: how much of a guest's hit to believe (0: none; −1: not yet, the host's idea of the guest is still catching
-   * up). The weapon it holds (or held a moment ago) caps each hit, with the most the power-ups give; its fire rate caps
-   * the damage a second (a few shots may come at once); the target must be in range and in sight of where the host
-   * believes the guest is.
+   * up). Shot `s` of weapon `w`, one it has (see guestFired); no more pellets than the weapon fires, each no harder than
+   * it hits; the target in range and in sight of where the host believes the guest is, now or a moment ago (lag).
    */
-  private guestHit(f: Fighter, a: number, x: number, y: number, z: number, h: number, r: number): number {
-    if (f.dead || !(a > 0)) return 0;
+  private guestHit(f: Fighter, w: string, s: number, a: number, target: object, x: number, y: number, z: number, h: number): number {
+    if (!(a > 0)) return 0;
     const t = this.trustOf(f);
-    const has = (id: 'damage' | 'berserk') => (t.powers.get(id) ?? 0) > this.time;
-    const boost = has('damage') ? Math.max(1, this.settings.powerups.damage.amount) : 1;
-    const berserk = has('berserk') ? Math.max(1, this.settings.powerups.berserk.amount) : 1;
-    const each = (d: WeaponDef) => d.damage * 1.15 * boost * (isMelee(d.id) ? berserk : 1) + 1;
-    const arms = [f.weapon, ...(this.time < t.wasUntil ? [t.was] : [])].map((w) => this.defs[w]).filter((d) => d && !d.projectile);
-    if (!arms.length) return 0;
-    const def = arms.reduce((b, d) => (each(d) > each(b) ? d : b));
-    const claim = f.goal ?? f.p;
-    const late = Math.hypot(claim.x - t.x, claim.y - t.y) > 0.5;
-    const eye = { x: t.x, y: t.y, z: t.z + EYE_HEIGHT };
-    if (Math.hypot(x - t.x, y - t.y) > Math.max(...arms.map((d) => d.range)) + r + NET_STEP_SLACK || !this.inSight(eye, x, y, z, h)) return late ? -1 : 0;
-    const shot = each(def) * def.pellets;
-    t.dmg = Math.min(shot * 3, t.dmg + ((this.time - t.dmgAt) * shot * 1.25) / Math.max(0.05, def.rate));
-    t.dmgAt = this.time;
-    const amount = Math.round(Math.min(a, each(def), t.dmg));
-    if (amount < 1) return 0;
-    t.dmg -= amount;
-    return amount;
+    // The weapon it names, if it has it; else the strongest it has stands in (a hit is never more than that one does).
+    const named = WEAPON_IDS.includes(w as WeaponId) ? this.defs[w as WeaponId] : null;
+    const shotOf = (d: WeaponDef) => this.guestHitMost(t, d) * d.pellets;
+    const def =
+      named && t.owned.has(named.id) && !named.projectile
+        ? named
+        : [...t.owned].map((x) => this.defs[x]).filter((d) => !d.projectile).sort((p, q) => shotOf(q) - shotOf(p))[0];
+    if (!def || !this.guestFired(f, t, def.id, s)) return 0;
+    const shot = t.fired.get(s)!;
+    if (shot.hits >= def.pellets) return 0;
+    if (!this.sawIt(f, t, target, x, y, z, h, def.range)) {
+      const claim = f.goal ?? f.p;
+      return Math.hypot(claim.x - t.x, claim.y - t.y) > 0.5 ? -1 : 0;
+    }
+    shot.hits++;
+    return Math.max(1, Math.round(Math.min(a, this.guestHitMost(t, def))));
   }
 
-  /** Host: can an eye at `eye` see any of something standing at (x, y, z), `h` tall (its middle or near its top)? */
-  private inSight(eye: { x: number; y: number; z: number }, x: number, y: number, z: number, h: number): boolean {
-    for (const tz of [z + h * 0.5, z + Math.max(0.2, h - 0.3)]) {
-      const len = Math.hypot(x - eye.x, y - eye.y, (tz - eye.z) * UNIT);
-      if (len < 0.5) return true;
-      const wall = this.trace(eye, { x: (x - eye.x) / len, y: (y - eye.y) / len, z: (tz - eye.z) / len }, len);
-      if (!wall || wall.dist >= len - 0.6) return true;
-    }
+  /** Host: could this guest have seen the target (at x, y, z, h tall, or where it was a moment ago) within `range`, from where the host believes it is or was? */
+  private sawIt(f: Fighter, t: NetTrust, target: object, x: number, y: number, z: number, h: number, range: number): boolean {
+    const was = this.trail.get(f) ?? [];
+    const from = [t, ...was.filter((_, i) => i % 2 === 1)];
+    const to = [{ x, y, z }, ...(this.trail.get(target) ?? [])];
+    for (const a of from)
+      for (const b of to)
+        if (Math.hypot(b.x - a.x, b.y - a.y) <= range + 1 && this.inSight({ x: a.x, y: a.y, z: a.z + EYE_HEIGHT }, b.x, b.y, b.z, h)) return true;
     return false;
   }
 
-  /** Host: may this guest fire one more of this weapon's flying shots? One it has, no faster than it fires, and not too many in the air. */
-  private guestShot(f: Fighter, def: WeaponDef): boolean {
-    if (f.dead) return false;
+  /** Can an eye at `eye` see any of something standing at (x, y, z), `h` tall (its middle or near its top)? */
+  private inSight(eye: { x: number; y: number; z: number }, x: number, y: number, z: number, h: number): boolean {
+    for (const tz of [z + h * 0.5, z + Math.max(0.2, h - 0.3)]) if (this.lineClear(eye.x, eye.y, eye.z, x, y, tz)) return true;
+    return false;
+  }
+
+  /** Host, online: where every player, bot and enemy was over the last moment (for guests' hits, which come late). */
+  private keepTrails(): void {
+    if (this.net?.role !== 'host' || this.time < this.trailAt) return;
+    this.trailAt = this.time + NET_TRAIL_EVERY;
+    const add = (o: object, x: number, y: number, z: number) => {
+      const l = this.trail.get(o) ?? [];
+      l.unshift({ x, y, z });
+      if (l.length > NET_TRAIL) l.length = NET_TRAIL;
+      this.trail.set(o, l);
+    };
+    for (const f of this.fighters) if (!f.left) f === this.me ? add(f, this.player.x, this.player.y, this.player.z) : add(f, f.p.x, f.p.y, f.p.z);
+    for (const e of this.enemies) if (e.mode !== 'dead') add(e, e.x, e.y, e.z);
+  }
+
+  /** Host: what a guest's pickup gives it, as far as shooting and running go (weapons, ammunition, power-ups): never less than it really gets. */
+  private guestTook(f: Fighter, pk: Pickup): void {
     const t = this.trustOf(f);
-    // What a guest brought from an earlier map of a campaign is not known here: then any weapon it holds.
-    if (!t.owned.has(def.id) && !(this.carry && f.weapon === def.id)) return false;
-    let mine = 0;
-    for (const r of this.rockets) if (r.owner === f.slot) mine++;
-    if (mine >= NET_ROCKETS_MAX) return false;
-    t.shots = Math.min(3, t.shots + ((this.time - t.shotsAt) * 1.25) / Math.max(0.05, def.rate));
-    t.shotsAt = this.time;
-    if (t.shots < 1) return false;
-    t.shots -= 1;
-    return true;
+    const info = thingInfo(pk.type);
+    const scale = Math.max(1, this.rules.ammoPickups / 100);
+    if (info.weapon) {
+      const w = info.weapon;
+      const a = WEAPON_AMMO[w];
+      if (a) t.ammo[a] += (t.owned.has(w) ? 0 : this.defs[w].magazine) + Math.ceil(WEAPON_PICKUP_AMMO[w] * scale);
+      t.owned.add(w);
+    } else if (info.ammo) t.ammo[info.ammo] += pk.amount ?? Math.ceil(AMMO_PICKUP[info.ammo] * scale);
+    const pw = powerOfThing(pk.type)?.id;
+    if (pk.type === 'ammo_all' || pw === 'backpack') for (const a of AMMO_TYPES) t.ammo[a] = Math.max(t.ammo[a], AMMO_MAX[a] * 3);
+    if (pw === 'damage' || pw === 'berserk' || pw === 'speed') {
+      const secs = this.settings.powerups[pw].seconds;
+      t.powers.set(pw, this.time + (secs > 0 ? secs + 2 : Infinity));
+    }
   }
 
   /** Host: a guest died. Its "I died" counts once a life, when its own state shows it dead too, and only the one who last hurt it scores. */
   private countDeath(f: Fighter): void {
-    const news = this.deathNews.get(f);
-    if (!news || this.deathCounted.has(f)) return;
+    if (this.deathCounted.has(f)) return;
+    // What it said of its death, if that came in time; else whoever hurt it last, lately (or nobody: its own doing).
+    const said = this.deathNews.get(f);
+    const lately = this.time - (this.netTrust.get(f)?.hurtAt ?? -Infinity) < 5;
+    const news = said && this.time - said.at <= 3 ? said : { by: lately ? f.lastHurtBy : -1, how: '' };
     this.deathNews.delete(f);
-    if (this.time - news.at > 3) return;
     this.deathCounted.add(f);
     f.deadTime = 0;
     const by = news.by >= 0 && (news.by === f.slot || news.by === f.lastHurtBy) ? this.fighter(news.by) : null;
@@ -7306,8 +7451,10 @@ export class Game {
     const y = Math.min(s.height, Math.max(0, st.y));
     const z = Math.min(s.maxHeight + 8, Math.max(s.minHeight - 8, st.z));
     // Where the host believes it is: what it takes, uses, hits or reaches is checked against that.
-    this.moveTrust(f, x, y, z, st.d === 1, WEAPON_IDS[st.w] ?? 'pistol');
-    this.applyFighterState(f, { ...st, x, y, z });
+    this.moveTrust(f, x, y, z, st.d === 1);
+    // Drawn, hit and dead where and as the host believes.
+    const t = this.trustOf(f);
+    this.applyFighterState(f, { ...st, x: t.x, y: t.y, z: t.z, d: t.dead ? 1 : 0 });
     // Events that came from further away than the guest was: try them again now.
     if (this.heldEvents.some((h) => h.f === f)) {
       const again = this.heldEvents.filter((h) => h.f === f);
@@ -7432,7 +7579,7 @@ export class Game {
     if (!this.guest) {
       // At the host: from a guest's own fighter, still in the game, doing things where it is (not across the map).
       if (!f || f.kind !== 'remote' || f.left) return;
-      if ((ev.k === 'use' || ev.k === 'rocket') && !this.guestNear(f, ev, heldAt, ev.x, ev.y, NET_REACH + 1)) return;
+      if (ev.k === 'use' && !this.guestNear(f, ev, heldAt, ev.x, ev.y, NET_REACH - 1, ev.z + EYE_HEIGHT)) return;
     }
     switch (ev.k) {
       // ---- at the host, from a guest
@@ -7447,10 +7594,10 @@ export class Game {
           : b
             ? { x: b.x, y: b.y, z: b.z, h: BARREL_H, r: BARREL_R }
             : t && t !== f
-              ? { x: t.p.x, y: t.p.y, z: t.p.z, h: PLAYER_HEIGHT, r: PLAYER_RADIUS }
+              ? { ...(t === this.me ? this.player : t.p), h: PLAYER_HEIGHT, r: PLAYER_RADIUS }
               : null;
         if (!at) return;
-        const a = this.guestHit(f, ev.a, at.x, at.y, at.z, at.h, at.r);
+        const a = this.guestHit(f, ev.w, ev.s, ev.a, (e ?? b ?? t)!, at.x, at.y, at.z, at.h);
         if (a < 0) return this.holdEvent(f, ev, heldAt);
         if (!a) return;
         if (e) this.hurtEnemy(e, a, f);
@@ -7464,12 +7611,18 @@ export class Game {
           // A guest's shot: the host flies it, with the host's own numbers for that weapon (only one whose shots fly).
           // A weapon it has (none named, or an unknown one: no shot), no faster than it fires, not too many in the air.
           const def = ev.w && WEAPON_IDS.includes(ev.w) ? this.defs[ev.w] : null;
-          if (!def?.projectile || !this.guestShot(f, def)) return;
+          if (!def?.projectile) return;
+          let mine = 0;
+          for (const r of this.rockets) if (r.owner === f.slot) mine++;
+          const t = this.trustOf(f);
+          const sp = Math.hypot(ev.vx, ev.vy, ev.vz * UNIT);
+          if (mine >= NET_ROCKETS_MAX || !(sp > 0) || !this.guestFired(f, t, def.id, null)) return;
           f.shotAge = 0;
-          // The guest's damage boost, no more than a damage power-up can give.
-          const boost = Number.isFinite(ev.b) ? Math.min(Math.max(1, ev.b!), Math.max(1, this.settings.powerups.damage.amount)) : 1;
-          const shot = this.makeShot(def, f.slot, { x: ev.x, y: ev.y, z: ev.z + 0.6 }, { x: 0, y: 0, z: 0 }, ev.p ?? 1, boost);
-          this.rockets.push({ ...shot, x: ev.x, y: ev.y, z: ev.z, vx: ev.vx, vy: ev.vy, vz: ev.vz });
+          // The guest's damage boost, only with a damage power-up the host saw it take, and no more than that gives.
+          const boost =
+            Number.isFinite(ev.b) && this.guestHas(t, 'damage') ? Math.min(Math.max(1, ev.b!), Math.max(1, this.settings.powerups.damage.amount)) : 1;
+          // From where the host believes its eyes are, the way it aimed, at the weapon's own speed.
+          this.rockets.push(this.makeShot(def, f.slot, { x: t.x, y: t.y, z: t.z + EYE_HEIGHT }, { x: ev.vx / sp, y: ev.vy / sp, z: ev.vz / sp }, ev.p ?? 1, boost));
         }
         this.noise = true;
         return;
@@ -7480,18 +7633,12 @@ export class Game {
       case 'take': {
         const pk = this.pickups.find((x) => x.id === ev.id);
         // Only an item the guest stands next to.
-        if (!f || !pk || pk.taken || !this.guestNear(f, ev, heldAt, pk.x, pk.y, NET_REACH)) return;
+        if (!f || !pk || pk.taken || !this.guestNear(f, ev, heldAt, pk.x, pk.y, NET_REACH, pk.z + 1)) return;
         const key = thingInfo(pk.type).key;
         this.net?.event({ k: 'give', id: pk.id }, from);
         if (key) this.shareKey(key);
-        // A weapon it now has (its flying shots count from here); a power-up that makes its hits count for more.
-        const arm = thingInfo(pk.type).weapon;
-        if (arm) this.trustOf(f).owned.add(arm);
-        const pw = powerOfThing(pk.type)?.id;
-        if (pw === 'damage' || pw === 'berserk') {
-          const secs = this.settings.powerups[pw].seconds;
-          this.trustOf(f).powers.set(pw, this.time + (secs > 0 ? secs + 2 : Infinity));
-        }
+        // What it now has to shoot with (and how fast it may run).
+        this.guestTook(f, pk);
         this.pickupGone(pk);
         this.storyRunner.notify('pickup', { thing: pk.id });
         return;
@@ -7506,8 +7653,8 @@ export class Game {
         // A guest used, read or took something: the map's events for it run here, and an artifact that is a key works for everyone.
         const u = this.usables.find((x) => x.id === ev.id);
         const w = u ? null : this.wallItems.find((x) => x.id === ev.id);
-        const at = u ?? (w ? { x: w.x + 0.5 + w.dx * 0.5, y: w.y + 0.5 + w.dy * 0.5 } : null);
-        if (!f || !at || !this.guestNear(f, ev, heldAt, at.x, at.y, NET_REACH + 1)) return;
+        const at = u ? { x: u.x, y: u.y, z: u.z + 2 } : w ? { x: w.x + 0.5 + w.dx * 0.4, y: w.y + 0.5 + w.dy * 0.4, z: w.z + 2 } : null;
+        if (!f || !at || !this.guestNear(f, ev, heldAt, at.x, at.y, NET_REACH, at.z)) return;
         if (ev.how === 'artifact') {
           if (!u?.artifact?.collect) return;
           if (u.artifact.key) this.shareKey(u.artifact.key);
@@ -7518,7 +7665,7 @@ export class Game {
       case 'heal': {
         // A guest uses a health station: the host keeps what each one holds.
         const w = this.wallItems.find((x) => x.id === ev.id && x.kind === 'medic');
-        if (!f || !w || !this.guestNear(f, ev, heldAt, w.x + 0.5 + w.dx * 0.5, w.y + 0.5 + w.dy * 0.5, NET_REACH + 1)) return;
+        if (!f || !w || !this.guestNear(f, ev, heldAt, w.x + 0.5 + w.dx * 0.4, w.y + 0.5 + w.dy * 0.4, NET_REACH, w.z + 2)) return;
         this.stationUsed(w, Math.max(0, Math.min(w.charge ?? 0, ev.need, MAX_HEALTH)), from);
         return;
       }
@@ -7527,7 +7674,7 @@ export class Game {
           // Only a guest at an exit ends the map (the nearest one to where the host believes it is).
           const at = this.netTrust.get(f) ?? f.goal ?? f.p;
           const pad = [...this.exits].sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y))[0];
-          if (pad && this.guestNear(f, ev, heldAt, pad.x, pad.y, NET_REACH)) this.finish();
+          if (pad && this.guestNear(f, ev, heldAt, pad.x, pad.y, NET_REACH, pad.z + 1)) this.finish();
         }
         return;
       case 'noise':
@@ -7689,6 +7836,7 @@ export class Game {
       this.jumpQueued = false;
     }
     this.tidyMatch();
+    this.keepTrails();
     this.tickNet(dt);
   }
 

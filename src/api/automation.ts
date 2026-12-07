@@ -40,6 +40,7 @@ import {
   newSequence,
   newSlide,
   normalizeLevelStory,
+  normalizeStory,
   TRIGGERS,
   type ArtifactInfo,
   type AssetCheck,
@@ -90,9 +91,13 @@ import { TEMPLATES, type TemplateId } from '../project/templates';
 import { buildLevel, type LevelPlan } from '../project/build';
 import { createPresetRoom, getRoomPreset, ROOM_PRESETS } from '../project/presets';
 import {
+  DEFAULT_FLOOR_HEIGHT,
+  MAX_HEIGHT,
   MAX_MAP_SIZE,
+  MIN_HEIGHT,
   MIN_MAP_SIZE,
   OPEN,
+  PLAYER_HEIGHT,
   type AmmoType,
   type Cell,
   type CellPos,
@@ -522,10 +527,12 @@ const api = {
   newProject(name: string, template: TemplateId = 'starter-room'): Promise<void> {
     const t = templateOf(template);
     // Unsaved changes of the open project get a recovery copy first: the app offers them back when it is opened again.
-    // The owner may start drawing while that copy is written: the new project waits until they let go.
-    return store.flushAutosave(true).then(strokeOver).then(() => store.createProject(name, t));
+    // The owner may start drawing while that copy is written: the new project waits until they let go (see readyToLeave).
+    return readyToLeave().then(() => store.createProject(name, t));
   },
   openProject(id: string): Promise<void> {
+    // A fresh browser profile may still be opening its storage: the list of projects comes with it.
+    if (!store.getState().ready) return store.storageReady().then(() => api.openProject(id));
     if (!store.getState().projects.some((p) => p.id === id))
       bad(
         `There is no project "${id}" in this browser.${didYouMean(
@@ -534,7 +541,7 @@ const api = {
         )} sfm.listProjects() lists them.`,
       );
     // Unsaved changes of the open project get a recovery copy first (see newProject).
-    return store.flushAutosave(true).then(strokeOver).then(() => store.openProject(id));
+    return readyToLeave().then(() => store.openProject(id));
   },
   save(): Promise<boolean> {
     const st = store.getState();
@@ -578,7 +585,7 @@ const api = {
         'Give a .sfm backup file (or an exported game .html), base64-encoded.',
       );
     }
-    await strokeOver();
+    await readyToLeave();
     await store.openProject(added.id);
     // Imported with repairs is still imported; the owner sees what was fixed (opening it closed that note).
     const open = store.getState();
@@ -702,18 +709,39 @@ const api = {
     const environment = plan.environment === undefined ? undefined : environmentPatch(plan.environment, 'sfm.buildLevel: plan.environment');
     const each = (list: unknown[] | undefined, what: string, like: string) =>
       (list ?? []).map((v, i) => (isObject(v) ? v : bad(`sfm.buildLevel: every ${what} must be an object ${like}, not ${shown(v)} (${what}s[${i}]).`)));
-    for (const r of each(plan.rooms, 'room', '{ id, x, y, w, h, … }') as unknown as LevelPlan['rooms'])
+    // A misspelt key throws (naming it), and light and heights are what the map keeps when it is opened again.
+    const rooms = (each(plan.rooms, 'room', '{ id, x, y, w, h, … }') as unknown as LevelPlan['rooms']).map((r, i) => {
+      const at = `sfm.buildLevel: rooms[${i}]`;
+      onlyKeys(r as unknown as Record<string, unknown>, PLAN_ROOM_KEYS, at);
       for (const k of ['wall', 'floor', 'ceiling'] as const) if (r[k] !== undefined) tex(r[k], k);
-    for (const l of each(plan.links, 'link', '{ from, to, door?, key?, … }') as unknown as NonNullable<LevelPlan['links']>) {
+      const whole = (k: 'light' | 'floorHeight' | 'ceilingHeight', range: [number, number]) =>
+        r[k] === undefined ? {} : { [k]: Math.round(num(r[k], `${at}.${k}`, range)) };
+      const look = {
+        ...whole('light', [0, 100]),
+        ...whole('floorHeight', [MIN_HEIGHT, MAX_HEIGHT - PLAYER_HEIGHT]),
+        ...whole('ceilingHeight', [MIN_HEIGHT, MAX_HEIGHT]),
+      };
+      const low = (look.floorHeight ?? DEFAULT_FLOOR_HEIGHT) + PLAYER_HEIGHT;
+      if (look.ceilingHeight !== undefined && look.ceilingHeight < low)
+        bad(`${at}.ceilingHeight must be at least ${low} (the floor height and the player's ${PLAYER_HEIGHT} steps), not ${r.ceilingHeight}.`);
+      return { ...r, ...look };
+    });
+    for (const [i, l] of (each(plan.links, 'link', '{ from, to, door?, key?, … }') as unknown as NonNullable<LevelPlan['links']>).entries()) {
+      onlyKeys(l as unknown as Record<string, unknown>, PLAN_LINK_KEYS, `sfm.buildLevel: links[${i}]`);
       for (const k of ['wall', 'floor', 'ceiling'] as const) if (l[k] !== undefined) tex(l[k], k);
       if (typeof l.door === 'string') tex(l.door, 'door');
+      if (l.width !== undefined && ![1, 2, 3].includes(int(l.width, `sfm.buildLevel: links[${i}].width`)))
+        bad(`sfm.buildLevel: links[${i}].width must be 1, 2 or 3 cells, not ${l.width}.`);
     }
     each(plan.things, 'thing', '{ type, room, count?, props? }').forEach((t, i) => {
+      onlyKeys(t, PLAN_THING_KEYS, `sfm.buildLevel: things[${i}]`);
+      if (t.count !== undefined && (int(t.count, `sfm.buildLevel: things[${i}].count`) < 1 || (t.count as number) > 50))
+        bad(`sfm.buildLevel: things[${i}].count must be from 1 to 50, not ${t.count}.`);
       if (t.props === undefined) return;
       if (!isObject(t.props)) bad(`sfm.buildLevel: things[${i}].props must be an object like { ambush: true }, not ${shown(t.props)}.`);
       checkProps(typeof t.type === 'string' && isThingType(t.type) ? t.type : 'decoration', t.props, `sfm.buildLevel: things[${i}].props`);
     });
-    const { level, notes } = buildLevel(environment ? { ...plan, environment } : plan);
+    const { level, notes } = buildLevel({ ...plan, rooms, ...(environment ? { environment } : {}) });
     const current = store.getState().levelId;
     let mapId = level.id;
     if (opts.replace && current) {
@@ -1334,24 +1362,35 @@ const api = {
   async addArt(name: string, kind: 'texture' | 'sprite', rows: string[][], category?: 'wall' | 'floor' | 'ceiling'): Promise<string | null> {
     const n = rows.length;
     if (!n) bad('addArt: rows is empty. Give rows of colours, e.g. 16 rows of 16 "#rrggbb" strings.');
-    rows.forEach((row, y) => {
+    // As big as a picture the project takes from a file (addSheet), and checked before anything is drawn.
+    const max = SHEET_LIMITS.maxImage;
+    if (n > max) bad(`addArt: rows has ${n} rows; a picture can be up to ${max} × ${max}. Pixel art is usually 16, 32 or 64 across.`);
+    // Every pixel is read once, straight into the picture (a hole in a list is not a colour).
+    const pixels = new Uint32Array(n * n);
+    const seen = new Map<string, number>([['', 0]]);
+    const little = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+    for (let y = 0; y < n; y++) {
+      const row = rows[y];
       if (!Array.isArray(row)) bad(`addArt: rows[${y}] must be a list of colours, not ${shown(row)}.`);
-      row.forEach((col, x) => {
-        if (col && (typeof col !== 'string' || !/^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(col)))
-          bad(`addArt: rows[${y}][${x}] must be a colour like "#a0785a" (or "" for see-through), not ${shown(col)}.`);
-      });
-    });
+      if (row.length !== n) bad(`addArt: rows[${y}] has ${row.length} colours, but there are ${n} rows. The picture is square: give every row ${n} colours.`);
+      for (let x = 0; x < n; x++) {
+        const col = row[x];
+        let v = seen.get(col);
+        if (v === undefined) {
+          const m = typeof col === 'string' ? /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(col) : null;
+          if (!m) bad(`addArt: rows[${y}][${x}] must be a colour like "#a0785a" (or "" for see-through), not ${shown(col)}.`);
+          const h = m[1].length === 3 ? [...m[1]].map((d) => d + d).join('') : m[1];
+          const [r, g, b, a] = [0, 2, 4, 6].map((i) => (i < h.length ? parseInt(h.slice(i, i + 2), 16) : 255));
+          v = little ? ((a << 24) | (b << 16) | (g << 8) | r) >>> 0 : ((r << 24) | (g << 16) | (b << 8) | a) >>> 0;
+          seen.set(col, v);
+        }
+        pixels[y * n + x] = v;
+      }
+    }
     const c = document.createElement('canvas');
     c.width = n;
     c.height = n;
-    const g = c.getContext('2d')!;
-    rows.forEach((row, y) =>
-      row.forEach((col, x) => {
-        if (!col) return;
-        g.fillStyle = col;
-        g.fillRect(x, y, 1, 1);
-      }),
-    );
+    c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer), n, n), 0, 0);
     return store.saveArt({ name, kind, category, canvas: c });
   },
   /** Objects on the floor being edited. */
@@ -1570,13 +1609,17 @@ const api = {
           pictures.map((a) => a.id),
         )} sfm.art() lists them; null for none.`,
       );
-    const sp = newSpeaker(name.trim().slice(0, 60), opts);
+    if (name.trim().length > 60) bad(`addSpeaker: name is ${name.trim().length} letters long; a speaker's name can have up to 60.`);
+    if (needProject().story.speakers.length >= 200) bad('addSpeaker: the project already has 200 speakers, as many as the game keeps.');
+    const sp = newSpeaker(name.trim(), opts);
     store.editStory('New speaker', (s) => ({ ...s, speakers: [...s.speakers, sp] }));
     return sp.id;
   },
   /** A new, empty dialogue (add lines with addLine). `pause`: freeze the game while it plays (default true). Returns its id. */
   addDialogue(name: string, opts: { pause?: boolean; skippable?: boolean } = {}): string {
-    const d = newDialogue(name.trim().slice(0, 80) || 'Dialogue', { pause: opts.pause !== false, skippable: opts.skippable !== false });
+    if (name.trim().length > 80) bad(`addDialogue: name is ${name.trim().length} letters long; a dialogue's name can have up to 80.`);
+    if (needProject().story.dialogues.length >= 500) bad('addDialogue: the project already has 500 dialogues, as many as the game keeps.');
+    const d = newDialogue(name.trim() || 'Dialogue', { pause: opts.pause !== false, skippable: opts.skippable !== false });
     store.editStory('New dialogue', (s) => ({ ...s, dialogues: [...s.dialogues, d] }));
     return d.id;
   },
@@ -1610,8 +1653,8 @@ const api = {
       );
     const line = newLine({
       speaker,
-      text: String(text).slice(0, 2000),
-      audio: opts.audio ?? null,
+      text: String(text),
+      audio: opts.audio == null ? null : soundOf(opts.audio, 'addLine: opts.audio'),
       voiced: opts.voiced !== false,
       when: conditionOf(opts.when),
       set: flagSets(opts.set),
@@ -1620,7 +1663,8 @@ const api = {
     });
     const at = opts.after ? d.lines.findIndex((l) => l.id === opts.after) : -1;
     if (opts.after && at < 0) bad(`"${opts.after}" is not a line of "${d.name}".`);
-    editDialogue(d.id, 'New line', (x) => ({ ...x, lines: at < 0 ? [...x.lines, line] : [...x.lines.slice(0, at + 1), line, ...x.lines.slice(at + 1)] }));
+    const kept = keptLine('addLine', d, line);
+    editDialogue(d.id, 'New line', (x) => ({ ...x, lines: at < 0 ? [...x.lines, kept] : [...x.lines.slice(0, at + 1), kept, ...x.lines.slice(at + 1)] }));
     return line.id;
   },
   /** Change a line: any of the addLine options, and `text`. */
@@ -1644,15 +1688,16 @@ const api = {
       bad(`"${patch.next}" is not a line of "${d.name}". Use 'next', 'end' or a line id.`);
     const next: DialogueLine = {
       ...line,
-      ...(patch.text !== undefined ? { text: String(patch.text).slice(0, 2000) } : {}),
+      ...(patch.text !== undefined ? { text: String(patch.text) } : {}),
       ...(patch.speaker !== undefined ? { speaker: patch.speaker === null ? null : findSpeaker(patch.speaker) } : {}),
-      ...(patch.audio !== undefined ? { audio: patch.audio } : {}),
+      ...(patch.audio !== undefined ? { audio: patch.audio === null ? null : soundOf(patch.audio, 'setLine: patch.audio') } : {}),
       ...(patch.voiced !== undefined ? { voiced: patch.voiced } : {}),
       ...(patch.when !== undefined ? { when: conditionOf(patch.when) } : {}),
       ...(patch.set !== undefined ? { set: flagSets(patch.set) } : {}),
       ...(patch.next !== undefined ? { next: patch.next } : {}),
     };
-    editDialogue(d.id, 'Change line', (x) => ({ ...x, lines: x.lines.map((l) => (l.id === lineId ? next : l)) }));
+    const kept = keptLine('setLine', d, next);
+    editDialogue(d.id, 'Change line', (x) => ({ ...x, lines: x.lines.map((l) => (l.id === lineId ? kept : l)) }));
   },
   /**
    * A choice the player can pick after a line; returns its id. `goto`: the line it leads to
@@ -1670,8 +1715,9 @@ const api = {
     if (line.choices.length >= 6) bad('A line can have at most 6 choices.');
     if (opts.goto && !d.lines.some((l) => l.id === opts.goto))
       bad(`"${opts.goto}" is not a line of "${d.name}". Add the line it leads to first, then the choice.`);
-    const c = newChoice(String(text).slice(0, 200), { goto: opts.goto ?? null, when: conditionOf(opts.when), set: flagSets(opts.set) });
-    editDialogue(d.id, 'New choice', (x) => ({ ...x, lines: x.lines.map((l) => (l.id === lineId ? { ...l, choices: [...l.choices, c] } : l)) }));
+    const c = newChoice(String(text), { goto: opts.goto ?? null, when: conditionOf(opts.when), set: flagSets(opts.set) });
+    const kept = keptLine('addChoice', d, { ...line, choices: [...line.choices, c] });
+    editDialogue(d.id, 'New choice', (x) => ({ ...x, lines: x.lines.map((l) => (l.id === lineId ? kept : l)) }));
     return c.id;
   },
   /**
@@ -1711,7 +1757,7 @@ const api = {
       });
       onlyKeys(patch, SEQUENCE_KEYS, 'story.addSequence: patch');
       if (patch.advance !== undefined) oneOfOr(patch.advance, ['click', 'timed', 'narration'], 'story.addSequence: patch.advance');
-      const q = { ...newSequence(name), ...patch, slides: slides.map((sl) => newSlide(sl)) };
+      const q = keptStoryPiece('story.addSequence', 'sequences', { ...newSequence(name), ...patch, slides: slides.map((sl) => newSlide(sl)) });
       store.editStory('New story sequence', (s) => ({ ...s, sequences: [...s.sequences, q] }));
       return q.id;
     },
@@ -1736,7 +1782,11 @@ const api = {
       if (pages !== undefined && !Array.isArray(pages))
         bad(`story.addDocument: pages must be a list like [{ text: '…', image: null }] or ['page 1', 'page 2'], not ${shown(pages)}.`);
       const pageList = text !== undefined ? [{ text, image: null }] : pages?.map((p, i) => pageOf(p, i));
-      const d: StoryDocument = { ...newDocument(name, (kind as DocKind | undefined) ?? 'note'), ...rest, ...(pageList ? { pages: pageList } : {}) };
+      const d = keptStoryPiece('story.addDocument', 'documents', {
+        ...newDocument(name, (kind as DocKind | undefined) ?? 'note'),
+        ...rest,
+        ...(pageList ? { pages: pageList } : {}),
+      } as StoryDocument);
       store.editStory('New document', (s) => ({ ...s, documents: [...s.documents, d] }));
       return d.id;
     },
@@ -2329,9 +2379,19 @@ function checkActions<T extends { do: string }>(list: unknown, what: string, kin
       bad(
         `${what}[${i}].id ${shown(a.id)} is not a ${a.do} of this ${a.do === 'cutscene' ? 'map' : 'project'}.${didYouMean(String(a.id), there)} Make it first and use the id it returns.`,
       );
+    if ((STEP_FIELDS[a.do as Step['do']] as readonly string[] | undefined)?.includes('thing') && a.thing !== undefined)
+      mapThing(a.thing, `${what}[${i}].thing`);
     const needsFloor = a.do === 'door' || a.do === 'camera';
     return (needsFloor && a.floor === undefined ? { ...a, floor: currentFloorId() } : a) as unknown as T;
   });
+}
+
+/** An object of this map (on any floor), by id: a trigger or step naming one that is not there could never happen. */
+function mapThing(v: unknown, what: string): string {
+  const ids = needLevel().floors.flatMap((f) => f.things.map((t) => t.id));
+  if (typeof v !== 'string' || !ids.includes(v))
+    bad(`${what} ${shown(v)} is not an object on this map.${didYouMean(String(v), ids)} sfm.things() lists the objects on the floor being edited.`);
+  return v;
 }
 
 /** The floor a trigger is on: a floor id of this map, or the floor being edited when left out. */
@@ -2390,8 +2450,7 @@ function checkTrigger(t: GameEvent['trigger']): GameEvent['trigger'] {
   if (need === 'door') return { kind: t.kind, door: triggerDoor(t.door, `${what}.door`, true) };
   if (need === 'seconds') return { kind: t.kind, seconds: triggerSeconds(t.seconds, `${what}.seconds`) };
   if (need === 'flag') return { kind: t.kind, flag: triggerFlag(t.flag, `${what}.flag`) };
-  if (need === 'thing' && t.thing != null && (typeof t.thing !== 'string' || !t.thing))
-    bad(`${what}.thing must be an object id (sfm.things()), or left out for any, not ${shown(t.thing)}.`);
+  if (need === 'thing' && t.thing != null) mapThing(t.thing, `${what}.thing`);
   return { ...t };
 }
 
@@ -2511,6 +2570,9 @@ function checkKept(call: string, given: unknown, next: unknown, normalize: (v: u
       if (got && v.startsWith(got)) bad(`${where} is ${v.length} letters long; the game keeps up to ${got.length}.`);
       bad(`${where} cannot be ${shown(v)}: the game keeps ${got === null ? 'none' : shown(got)} there.`);
     } else if (typeof v === 'boolean' && typeof got === 'boolean' && got !== v) bad(`${where} cannot be ${v}: the game keeps ${got} there.`);
+    // The wrong kind of value (a number for a text, text for a number…): the game would keep something else.
+    else if (v != null && typeof v !== 'object' && got !== undefined && typeof v !== typeof got && !(typeof v === 'string' && got === null))
+      bad(got === null ? `${where} cannot be ${shown(v)}: the game keeps none there.` : `${where} must be a ${typeof got}, not ${shown(v)}.`);
   };
   walk(given, []);
   return kept;
@@ -2524,6 +2586,35 @@ function assetCheck(): AssetCheck {
     const ok = want === 'picture' ? k === 'texture' || k === 'sprite' || k === 'sky' : k === 'sound' || k === 'music';
     return ok ? (v as string) : null;
   };
+}
+
+/** A new story sequence or document as the game keeps it when the project is opened again (or throw saying what it would change). */
+function keptStoryPiece<T extends StorySequence | StoryDocument>(call: string, list: 'sequences' | 'documents', item: T): T {
+  return checkKept(call, item, item, (v) => normalizeStory({ [list]: [v] }, assetCheck())[list][0]) as T;
+}
+
+/** A dialogue line (new or changed) as the game keeps it when the project is opened again (or throw saying what it would change). */
+function keptLine(call: string, d: Dialogue, line: DialogueLine): DialogueLine {
+  const { speakers } = needProject().story;
+  const isNew = !d.lines.some((x) => x.id === line.id);
+  if (isNew && d.lines.length >= 400) bad(`${call}: "${d.name}" already has 400 lines, as many as the game keeps in one dialogue.`);
+  const lines = (l: unknown) => (isNew ? [...d.lines, l] : d.lines.map((x) => (x.id === line.id ? l : x)));
+  return checkKept(call, line, line, (v) =>
+    normalizeStory({ speakers, dialogues: [{ ...d, lines: lines(v) }] }, assetCheck()).dialogues[0]?.lines.find((l) => l.id === line.id),
+  ) as DialogueLine;
+}
+
+/** One of the project's sounds (or tunes), by id. */
+function soundOf(id: unknown, what: string): string {
+  const sounds = needProject().assets.filter((a) => a.kind === 'sound' || a.kind === 'music');
+  if (typeof id !== 'string' || !sounds.some((a) => a.id === id))
+    bad(
+      `${what} must be one of your sounds, not ${shown(id)}.${didYouMean(
+        String(id),
+        sounds.map((a) => a.id),
+      )} sfm.sounds() lists them; null for none.`,
+    );
+  return id;
 }
 
 /** How many of each a map's story keeps when it is loaded (normalizeLevelStory). */
@@ -2565,8 +2656,7 @@ function triggerOf(on: TriggerSpec): GameEvent['trigger'] {
   if (kind === 'door') return { kind, door: triggerDoor(v, what, false) };
   if (kind === 'time') return { kind, seconds: triggerSeconds(v, `${what} (seconds after the map starts)`) };
   if (kind === 'flag') return { kind, flag: triggerFlag(v, what) };
-  if (typeof v !== 'string' || !v) bad(`${what} must be an object id (sfm.things()), not ${shown(v)}.`);
-  return { kind, thing: v };
+  return { kind, thing: mapThing(v, what) };
 }
 
 function needDialogue(id: string): Dialogue {
@@ -2727,12 +2817,30 @@ function startPlaying(target: PlayTarget, fromTitle: boolean): boolean {
   return fail('cannot_play', 'The game cannot start now.', 'Is a game already running? sfm.play.stop() ends it.');
 }
 
+/** The keys a buildLevel plan's rooms, links and things take (build.ts PlanRoom, PlanLink, PlanThing). */
+const PLAN_ROOM_KEYS = ['id', 'x', 'y', 'w', 'h', 'preset', 'wall', 'floor', 'ceiling', 'light', 'floorHeight', 'ceilingHeight'];
+const PLAN_LINK_KEYS = ['from', 'to', 'door', 'key', 'width', 'wall', 'floor', 'ceiling'];
+const PLAN_THING_KEYS = ['type', 'room', 'count', 'props'];
+
 /** Resolves once the owner lets go of the mouse (at once when they are not drawing). */
 function strokeOver(): Promise<void> {
   return new Promise((done) => {
     const check = () => (store.inStroke ? setTimeout(check, 30) : done());
     check();
   });
+}
+
+/**
+ * Before another project is opened: the open one's recovery copy is written, and when the owner
+ * drew meanwhile, it waits until they let go and writes it again, so nothing they drew is lost.
+ * It ends with the owner not drawing, and the caller opens the project at once after it.
+ */
+async function readyToLeave(): Promise<void> {
+  await store.flushAutosave(true);
+  while (store.inStroke) {
+    await strokeOver();
+    await store.flushAutosave(true);
+  }
 }
 
 /** Calls that only read: they work while the owner draws with the mouse. Every other call that is not the game's answers 'busy' then. */

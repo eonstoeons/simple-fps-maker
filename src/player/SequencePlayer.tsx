@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { StorySequence } from '../project/story';
 import { useMusicUrl } from './musicUrl';
 import { isPixelArt, pictureUrl, soundUrl, type GameBundle } from './bundle';
-import { pressesFocused } from './focusKeys';
+import { pressesFocused, screenKeys } from './focusKeys';
 import { usePrefs } from './prefs';
 import { RichText } from './richText';
 
@@ -166,14 +166,15 @@ export function SequencePlayer({ bundle, sequence, onDone }: { bundle: GameBundl
         e.preventDefault();
         e.stopImmediatePropagation();
         advanceRef.current();
-      } else if (e.code === 'Escape' && sequence.skippable) {
+      } else if (e.code === 'Escape') {
+        // Esc (Android's Back) skips a screen that can be skipped. On one that can't it does nothing: not a pause menu
+        // opened out of sight behind the story screen.
         e.preventDefault();
         e.stopImmediatePropagation();
-        finish();
+        if (sequence.skippable) finish();
       }
     };
-    window.addEventListener('keydown', key, true);
-    return () => window.removeEventListener('keydown', key, true);
+    return screenKeys(key);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sequence.id]);
 

@@ -413,9 +413,9 @@ console.log(sfm.help('createRoom'))
 
 Why the last call could not do what it was asked, or null after a success.
 
-Returns: { code, message, hint } | null. code is a fixed word such as 'empty_space', 'off_map', 'not_open_floor', 'nothing_changed' or 'bad_input'.
+Returns: { code, message, hint } | null. code is a fixed word such as 'empty_space', 'off_map', 'not_open_floor' or 'bad_input'; the notes list them all.
 
-Calls that cannot work here answer false or null and set this. Wrong input (an unknown texture, type, colour or option) throws an Error instead, and sets this too.
+Calls that cannot work here answer false or null and set this. Wrong input (an unknown texture, type, colour or option) throws an Error instead, and sets this too. The codes: 'off_map' (the place is not on the map), 'too_small' (a room smaller than the smallest one), 'empty_space' (nothing is built there), 'not_in_wall' (it must go in a wall), 'not_open_floor' (it must go on open floor), 'door_cell' (an enemy in a doorway), 'no_wall_beside' (no wall next to it to go on), 'no_wall_that_side' (no wall on the side asked), 'not_from_a_room' (a corridor between two points of empty space), 'same_point' (from a place to itself), 'exit_in_the_way' (the exit is on that cell), 'no_floor_above' (there is no floor above), 'no_such_floor' (no floor with that id), 'cannot_add_floor' (no more floors fit on this map), 'no_window_here' (a window needs open floor on two opposite sides), 'wrong_cell' (the cell is not the kind the call starts from), 'no_such_thing' (no object with that id on this map), 'not_a_switch' (the object is not a switch), 'not_a_door' (the cell is not a door or lift), 'nothing_selected' (no cells are selected), 'nothing_copied' (nothing was copied to paste), 'nothing_there' (only empty space there), 'nothing_given' (an empty list was given), 'no_such_problem' (no problem with that id), 'no_fix' (that problem has no one-click fix), 'cannot_fix' (the fix could not be made here), 'no_project' (no project is open), 'saving' (a save is still going on), 'import_failed' (the file could not be read), 'no_such_objective' (no objective with that id), 'not_ready' (the game cannot start yet; the message says what to fix), 'cannot_play' (the game cannot start now), 'already_playing' (a game is running already), 'timeout' (the game did not answer in time), 'not_here' (not in this game or mode), 'no_such_cutscene' (no cutscene with that id on this map), 'no_such_dialogue' (no dialogue with that id), 'no_dialogue' (no dialogue is on screen), 'no_choices' (the line on screen has no choices), 'no_such_choice' (no choice with that number), 'not_multiplayer' (only in a multiplayer match), 'not_dead' (the player is alive), 'too_soon' (the player cannot come back yet), 'busy' (the owner is drawing on the map with the mouse: every call that changes something does nothing until the button is let go), 'failed' (any other refusal; the message says why), 'bad_input' (wrong input: the call threw), 'error' (something else went wrong: the call threw).
 
 ```js
 if (!sfm.placeDoor(9, 4)) console.log(sfm.lastError().message)
@@ -826,9 +826,9 @@ A whole map from a short plan: named rooms, links between them (corridors, doors
 | `plan.width` | `integer` | `48` | Map width in cells, 8 to 256. |
 | `plan.height` | `integer` | `48` | Map height in cells, 8 to 256. |
 | `plan.environment` | `{ … }` | optional | Sky, fog, darkness, rain, as setEnvironment takes (and checked the same way). |
-| `plan.rooms` | `{ … }[]` | required | Rooms: { id, x, y, w, h, preset?, wall?, floor?, ceiling?, light?, floorHeight?, ceilingHeight? }. x, y, w, h include the walls. Rooms may share a wall but not overlap. A preset (see sfm.roomPresets()) gives a room its look and furniture. |
-| `plan.links` | `{ … }[]` | optional | Links: { from, to, door?, key?, width?, wall?, floor?, ceiling? }. A corridor from room `from` to room `to`; door: true (or a door texture id) puts a door where it meets `to`; key: 'red' \| 'blue' \| 'yellow' locks it and puts the key in `from`. |
-| `plan.things` | `{ … }[]` | optional | Objects: { type, room, count?, props? }. type is a thing type (enemy_zombie, weapon_shotgun, pickup_health…) or a decoration (deco_crate); they are spread over the room's free cells. Enemies face the start. props are the settings that type has (see setThingProps). |
+| `plan.rooms` | `{ … }[]` | required | Rooms: { id, x, y, w, h, preset?, wall?, floor?, ceiling?, light?, floorHeight?, ceilingHeight? }. x, y, w, h include the walls. Rooms may share a wall but not overlap. A preset (see sfm.roomPresets()) gives a room its look and furniture. light is 0 to 100; floorHeight -64 to 122 and ceilingHeight up to 128, at least 6 above the floor (in steps; 8 = one wall). |
+| `plan.links` | `{ … }[]` | optional | Links: { from, to, door?, key?, width?, wall?, floor?, ceiling? }. A corridor from room `from` to room `to`, 1 to 3 cells wide; door: true (or a door texture id) puts a door where it meets `to`; key: 'red' \| 'blue' \| 'yellow' locks it and puts the key in `from`. |
+| `plan.things` | `{ … }[]` | optional | Objects: { type, room, count?, props? }. count is 1 to 50. type is a thing type (enemy_zombie, weapon_shotgun, pickup_health…) or a decoration (deco_crate); they are spread over the room's free cells. Enemies face the start. props are the settings that type has (see setThingProps). |
 | `plan.start` | `string` | required | The room the player starts in (as near its middle as there is free, dry floor that does not hurt, facing the first link). Keys, objects and the exit also go only on such floor. |
 | `plan.exit` | `string` | optional | The room with the level exit (put at its spot farthest from the start). |
 | `opts` | `{ … }` | `{}` | Where it goes. |
@@ -836,7 +836,7 @@ A whole map from a short plan: named rooms, links between them (corridors, doors
 
 Returns: { mapId, notes, problems }: notes say in plain words what in the plan could not be done; problems are the map checker's (as sfm.problems()).
 
-One undo step. Corridors run straight between rooms that face each other, else with one bend; they use the default look unless a link gives one. Unknown textures throw; an unknown room, preset or object is left out and named in notes. Check notes and problems, then play-test.
+One undo step. Corridors run straight between rooms that face each other, else with one bend; they use the default look unless a link gives one. Unknown textures, a misspelt key in a room, link or object, and a number out of its range throw; an unknown room, preset or object is left out and named in notes. Check notes and problems, then play-test.
 
 ```js
 sfm.buildLevel({
@@ -1570,7 +1570,7 @@ Make a square pixel-art picture from rows of colours, as a texture or a sprite.
 | --- | --- | --- | --- |
 | `name` | `string` | required | Its name. |
 | `kind` | `'texture' \| 'sprite'` | required | A texture for walls and floors, or a sprite for objects and looks. |
-| `rows` | `string[][]` | required | Rows of colours '#rrggbb' ('' is see-through). As many rows as columns (16 or 32 is usual). |
+| `rows` | `string[][]` | required | Rows of colours '#rrggbb' ('' is see-through). As many rows as columns, every row the same (16 or 32 is usual; 4096 at most). |
 | `category` | `'wall' \| 'floor' \| 'ceiling'` | optional | For a texture: which library list it shows in. |
 
 Returns: Promise<string | null>: its id.
@@ -1786,6 +1786,8 @@ Add a line to a dialogue.
 
 Returns: string: the line id.
 
+Anything the game would change when the project is opened again throws: text over 2000 letters, more than 20 flags in set or 20 actions, audio that is not one of your sounds, more than 400 lines in a dialogue.
+
 ```js
 const ask = sfm.addLine(d, 'Want me to open it?', { speaker: control })
 ```
@@ -1809,6 +1811,8 @@ Change a line: any of the addLine options, and text.
 
 Returns: void
 
+The same limits as addLine.
+
 ```js
 sfm.setLine(d, ask, { next: 'end' })
 ```
@@ -1829,6 +1833,8 @@ A choice the player can pick after a line (up to 6 per line).
 
 Returns: string: the choice id.
 
+Text up to 200 letters and up to 20 flags in set; more throws.
+
 ```js
 sfm.addChoice(d, ask, 'Open it', { goto: yes })
 ```
@@ -1846,6 +1852,8 @@ Start a dialogue when something happens on the current map (makes an event).
 | `opts.name` | `string` | optional | The event's name. |
 
 Returns: string: the event id.
+
+A thingId must be an object on this map (sfm.things()); any other throws.
 
 ```js
 sfm.triggerDialogue(d, { enter: { x: 12, y: 5, w: 2, h: 8 } })
@@ -1875,6 +1883,8 @@ A story sequence: full-screen slides with text, shown as a map intro or outro, o
 
 Returns: string: its id.
 
+Anything the game would change when the project is opened again throws: a name over 80 letters, more than 200 slides, a title over 200 letters, text over 4000, seconds outside 1 to 120, a picture or sound that is not yours, text that is not a string.
+
 ```js
 const intro = sfm.story.addSequence('Opening', [{ title: 'Night Shift', text: 'The lights went out.' }])
 ```
@@ -1890,7 +1900,7 @@ A document the player can read: a note, diary, letter, computer message… Show 
 
 Returns: string: its id.
 
-Page text: "# " starts a heading, **bold**, *italic*, a blank line starts a paragraph.
+Page text: "# " starts a heading, **bold**, *italic*, a blank line starts a paragraph. Anything the game would change when the project is opened again throws: a name over 80 letters, a title or author over 120, more than 100 pages, a page over 20000 letters, a picture or sound that is not yours.
 
 ```js
 const diary = sfm.story.addDocument('Diary', { kind: 'diary', text: 'Day 14. The door will not open.' })
@@ -1910,7 +1920,7 @@ An event on the current map: when its trigger happens, its actions run.
 
 Returns: string: its id.
 
-An area or door needs the floor id (sfm.floors()[i].id); the short forms fill it in from the floor being edited. Every part a trigger needs must be given (an area with x, y, w and h on the map; seconds from 0 to 3600), and each action takes only its own fields: anything else throws. So does anything the game would change when the project is opened again (a message over 600 letters, a light level over 100, a name over 80 letters, an id of nothing).
+An area or door needs the floor id (sfm.floors()[i].id); the short forms fill it in from the floor being edited. Every part a trigger needs must be given (an area with x, y, w and h on the map; seconds from 0 to 3600), and each action takes only its own fields: anything else throws. So does anything the game would change when the project is opened again (a message over 600 letters, a light level over 100, a name over 80 letters, an id of nothing, an object that is not on this map).
 
 ```js
 sfm.story.addEvent('Lights out', { kind: 'enter', area: { floor, x: 15, y: 5, w: 2, h: 8 } }, [{ do: 'light', level: 5 }, { do: 'message', text: 'The lights die.' }])

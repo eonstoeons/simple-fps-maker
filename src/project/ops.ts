@@ -190,9 +190,12 @@ function paintOne(w: CellWriter, x: number, y: number, paint: Paint): void {
   const cell = w.get(x, y);
   if (!cell) return;
   switch (paint.mode) {
-    case 'wall':
-      w.set(x, y, { ...cell, kind: 'wall', wall: paint.texture, door: null });
+    case 'wall': {
+      // What only open floor keeps when the map is opened again (normalize.ts) goes with the floor.
+      const { water: _w, lift: _l, secret: _s, hazard: _h, window: _win, ...solid } = cell;
+      w.set(x, y, { ...solid, kind: 'wall', wall: paint.texture, door: null });
       return;
+    }
     case 'floor': {
       if (cell.kind === 'floor') {
         w.set(x, y, { ...cell, floor: paint.texture });
@@ -532,8 +535,10 @@ export function placeDoor(grid: Floor, pos: CellPos, o: DoorOptions): Floor {
   ceilingHeight = Math.min(ceilingHeight, floorHeight + HEIGHT_STEPS_PER_WALL);
   ceilingHeight = Math.max(ceilingHeight, floorHeight + PLAYER_HEIGHT);
   const w = new CellWriter(grid);
+  // A doorway holds no water and no lift (the map would drop them when opened again).
+  const { water: _w, lift: _l, ...doorway } = cell;
   w.set(pos.x, pos.y, {
-    ...cell,
+    ...doorway,
     kind: 'floor',
     floor,
     ceiling,

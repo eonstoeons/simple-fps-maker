@@ -30,8 +30,8 @@
  * warnings); 1 otherwise.
  */
 import { chromium } from '@playwright/test';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, extname, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, dirname, extname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const USAGE = `Usage:
@@ -61,8 +61,9 @@ function fail(message) {
 const args = parse(process.argv.slice(2));
 const [command, target] = args._;
 if (args.help || !command) {
+  // Asked for (--help): that is an answer, not a mistake. Nothing asked: say how, and fail.
   console.log(USAGE);
-  process.exit(command ? 0 : 1);
+  process.exit(args.help ? 0 : 1);
 }
 if (command !== 'run' && command !== 'help') fail(`Unknown command "${command}".`);
 if (command === 'run' && !target) fail('Give the script to run, e.g. npm run sfm -- run tools/examples/two-rooms.js');
@@ -95,7 +96,19 @@ async function main(page) {
   await page.waitForFunction(() => window.sfm && document.querySelector('[data-testid="home"]'), null, { timeout: 30_000 });
 
   if (command === 'help') {
-    console.log(await page.evaluate((name) => window.sfm.help(name), target));
+    // A name that is not a call gets the plain reason (with "did you mean"), not the page's stack.
+    const said = await page.evaluate((name) => {
+      try {
+        return { text: window.sfm.help(name) };
+      } catch (e) {
+        return { error: e instanceof Error ? e.message : String(e) };
+      }
+    }, target);
+    if (said.error !== undefined) {
+      console.error(`sfm: ${said.error}`);
+      return 1;
+    }
+    console.log(said.text);
     return 0;
   }
 
@@ -194,6 +207,7 @@ async function main(page) {
   // 5. The file.
   if (!args['no-save']) {
     const file = await page.evaluate(() => window.sfm.backupFile());
+    mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, Buffer.from(file.base64, 'base64'));
     console.log(`\nWrote ${out} (${Math.round(file.bytes / 1024)} KB). Open it in Simple FPS Maker with Open → Import.`);
   }

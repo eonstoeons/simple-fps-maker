@@ -57,7 +57,7 @@ export function pictureSize(b: Uint8Array): { w: number; h: number } | null {
     // AVIF (and HEIF): the sizes in the 'ispe' boxes of its 'meta' box (the picture, its alpha, a thumbnail).
     let w = 0;
     let h = 0;
-    for (let p = 0; p + 8 <= b.length; ) {
+    for (let p = 0; p + 8 <= b.length;) {
       let size = v.getUint32(p);
       if (size === 1 && p + 16 <= b.length) size = Number(v.getBigUint64(p + 8));
       else if (size === 0) size = b.length - p;

@@ -13,7 +13,7 @@ import { ChevronRight, FastForward, Radio, Volume2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { DialogueView } from '../runtime/talk';
 import { isPixelArt, pictureUrl, soundUrl, type GameBundle } from './bundle';
-import { pressesFocused } from './focusKeys';
+import { pressesFocused, screenKeys } from './focusKeys';
 import { TEXT_SPEEDS, usePrefs } from './prefs';
 import { canSpeak } from './SequencePlayer';
 import { playRecording, speakLine, type VoiceStop } from './voice';
@@ -169,8 +169,7 @@ export function DialogueBox({
         e.stopImmediatePropagation();
       }
     };
-    window.addEventListener('keydown', key, true);
-    return () => window.removeEventListener('keydown', key, true);
+    return screenKeys(key);
   }, [view.holds, active]);
 
   const portrait = !radio ? pictureUrl(bundle, speaker?.portrait) : null;

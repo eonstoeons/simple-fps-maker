@@ -528,6 +528,11 @@ export class EditorStore {
     );
   }
 
+  /** Waits while browser storage is still opening (see storage()); rejects with the reason when it is not there. */
+  async storageReady(): Promise<void> {
+    await this.storage();
+  }
+
   /** Make a project from a template, save it right away and open it. */
   async createProject(name: string, template: TemplateId): Promise<void> {
     const project = createProjectFromTemplate(name.trim() || 'Untitled Project', template);
@@ -3022,6 +3027,7 @@ export class EditorStore {
     if (!saved || !this.db) return;
     // Into the saved copy at once, as a save does: never over a save made in another tab or window since.
     const db = this.db;
+    const base = this.storedAt; // the stored version this tab has, as the call began
     const keepUnsaved = (why: string) => {
       if (this.state.savedProject === saved) this.set({ savedProject }); // the key is an unsaved change now
       void this.flushAutosave(true);
@@ -3029,7 +3035,7 @@ export class EditorStore {
     };
     try {
       const stored = await db.summary(saved.id);
-      if (stored && this.storedAt !== null && stored.updatedAt !== this.storedAt) {
+      if (stored && base !== null && stored.updatedAt !== base) {
         keepUnsaved('this project was saved in another tab or window meanwhile, and saving here asks which version to keep.');
         return;
       }
@@ -3040,6 +3046,7 @@ export class EditorStore {
         this.storedAt = out.updatedAt;
         const swap = (p: Project) => (p === saved ? out : p);
         for (const h of this.batch?.open ?? []) if (h.base) h.base = swap(h.base);
+        if (this.strokeBase) this.strokeBase = { ...this.strokeBase, project: swap(this.strokeBase.project) };
         this.set({
           project: swap(this.state.project),
           savedProject: this.state.savedProject && swap(this.state.savedProject),

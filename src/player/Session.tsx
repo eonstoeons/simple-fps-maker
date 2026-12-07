@@ -517,10 +517,12 @@ export function Session(props: SessionProps) {
           // story screens, documents and conversations take A (Enter), B (Esc) and the D-pad (arrows); A or B skips a
           // cutscene; A restarts after death and presses the score screen's main button. In play, the buttons play.
           for (const code of r.keys) {
+            // A screen waiting for the player goes first, even in a cutscene (one the cutscene opened, or its conversation):
+            // A goes on there as Enter does, rather than skipping the cutscene, which may not be skippable at all.
+            if (heldRef.current && sendPadKey(code)) continue;
             if (g.storyRunner.cutscene) {
               if (code === 'Enter' || code === 'Escape') g.skipCutscene();
-            } else if (heldRef.current) sendPadKey(code);
-            else if (code === 'Enter' && !pausedRef.current && !matchRef.current) {
+            } else if (code === 'Enter' && !heldRef.current && !pausedRef.current && !matchRef.current) {
               if (g.dead) doneRef.current.restart();
               else if (g.finished && doneRef.current.shown) doneRef.current.goNext();
             }
@@ -653,7 +655,9 @@ export function Session(props: SessionProps) {
       if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'KeyP') {
         e.preventDefault();
         if (g?.dead && e.code === 'Enter' && !matchRef.current) doneRef.current.restart();
-        else pause(!pausedRef.current);
+        // Not while a story screen, document or artifact is open (it takes its own keys): the menu would open out of sight
+        // behind it, and the game be paused when it closes.
+        else if (!overlayRef.current) pause(!pausedRef.current);
         return;
       }
       if (!g || g.paused || pausedRef.current) return;

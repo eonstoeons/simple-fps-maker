@@ -388,6 +388,162 @@ test('controller only: every screen that waits takes A and B, one press doing on
   expect(errors).toEqual([]);
 });
 
+test('controller only: a document, story screen or conversation a cutscene opens takes A and B, even in a cutscene that can’t be skipped', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await fakePad(page);
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Pad Scenes', 'empty');
+    sfm.createRoom(4, 4, 26, 10, { roomHeight: 32 });
+    sfm.placePlayerStart(6, 8, 0);
+    sfm.placeThing(24, 8, 'exit');
+    const doc = sfm.story.addDocument('Note', { title: 'A note', text: 'Read me.' });
+    const seq = sfm.story.addSequence('Memory', [{ title: 'Slide one' }, { title: 'Slide two' }], { skippable: false });
+    const talk = sfm.addDialogue('Talk', { skippable: false });
+    sfm.addLine(talk, 'First line.', { voiced: false });
+    sfm.addLine(talk, 'Second line.', { voiced: false });
+    const chat = sfm.addDialogue('Chat', { skippable: false });
+    sfm.addLine(chat, 'Line one.', { voiced: false });
+    sfm.addLine(chat, 'Line two.', { voiced: false });
+    const scene = (name: string, x: number, steps: Parameters<typeof sfm.story.addCutscene>[1], skippable: boolean) => {
+      const cut = sfm.story.addCutscene(name, steps, skippable);
+      sfm.story.addEvent(name, { enter: { x, y: 4, w: 1, h: 10 } } as never, [{ do: 'cutscene', id: cut }]);
+    };
+    const wait = { do: 'wait', seconds: 0.3 } as const;
+    scene('Doc', 10, [{ do: 'document', id: doc }, wait], false);
+    scene('Slides', 13, [{ do: 'sequence', id: seq }, wait], false);
+    scene('Talk', 16, [{ do: 'dialogue', id: talk }, wait], false);
+    scene(
+      'Chat',
+      19,
+      [
+        { do: 'dialogue', id: chat },
+        { do: 'wait', seconds: 30 },
+      ],
+      true,
+    );
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  /** Step into a cutscene's trigger, then let the game run (the screen it opens holds the game itself). */
+  const walkTo = (x: number) =>
+    page.evaluate((x) => {
+      const p = window.sfm.play;
+      p.holdTime(true);
+      p.teleport(x, 8.5);
+      p.simulate({}, 0.2);
+      p.holdTime(false);
+    }, x);
+  /** The screen is done with: the game runs again, the cutscene's last wait ends, and no pause menu ever opened. */
+  const sceneEnds = async (after: string) => {
+    await page.evaluate(() => window.sfm.play.holdTime(false));
+    await expect(page.getByTestId('cutscene'), `the cutscene after ${after}`).toHaveCount(0);
+    await expect(page.getByTestId('play-menu'), `the pause menu after ${after}`).toHaveCount(0);
+    expect((await page.evaluate(() => window.sfm.play.state()!)).paused, `paused after ${after}`).toBe(false);
+  };
+  const lineShown = (text: string) =>
+    expect(page.getByTestId('dialogue-text'))
+      .toHaveAttribute('data-full', 'yes')
+      .then(() => expect(page.getByTestId('dialogue-text')).toContainText(text));
+
+  // A document: A closes it.
+  await walkTo(10.5);
+  await expect(page.getByTestId('cutscene')).toBeVisible();
+  await expect(page.getByTestId('doc-reader')).toBeVisible();
+  await tap(page, PAD.a);
+  await expect(page.getByTestId('doc-reader')).toHaveCount(0);
+  await sceneEnds('A on a document in a cutscene');
+
+  // Story slides: B does nothing (they can't be skipped); A goes on one slide a press.
+  await walkTo(13.5);
+  await expect(page.getByTestId('cutscene')).toBeVisible();
+  await expect(page.getByTestId('story-slide-title')).toHaveText('Slide one');
+  await tap(page, PAD.b);
+  await expect(page.getByTestId('story-slide-title')).toHaveText('Slide one');
+  await tap(page, PAD.a);
+  await expect(page.getByTestId('story-slide-title')).toHaveText('Slide two');
+  await tap(page, PAD.a);
+  await expect(page.getByTestId('story-sequence')).toHaveCount(0);
+  await sceneEnds('A on story slides in a cutscene');
+
+  // A conversation that stops the game: A goes on one line a press.
+  await walkTo(16.5);
+  await expect(page.getByTestId('cutscene')).toBeVisible();
+  await lineShown('First line.');
+  await tap(page, PAD.a);
+  await lineShown('Second line.');
+  await tap(page, PAD.a);
+  await expect(page.getByTestId('dialogue')).toHaveCount(0);
+  await sceneEnds('A on a conversation in a cutscene');
+
+  // A cutscene that can be skipped, with a conversation: A goes on one line, as Enter does (it doesn't skip the cutscene).
+  await walkTo(19.5);
+  await expect(page.getByTestId('cutscene-skip')).toBeVisible();
+  await lineShown('Line one.');
+  await tap(page, PAD.a);
+  await lineShown('Line two.');
+  await expect(page.getByTestId('cutscene')).toBeVisible();
+  await tap(page, PAD.a);
+  await expect(page.getByTestId('dialogue')).toHaveCount(0);
+  await expect(page.getByTestId('cutscene'), 'the cutscene goes on after its conversation').toBeVisible();
+  // With no screen up, A skips the rest of it.
+  await tap(page, PAD.a);
+  await sceneEnds('A in a cutscene that can be skipped');
+  expect(errors).toEqual([]);
+});
+
+test('controller only: A held from the score screen into the next map doesn’t also skip the next map’s first story slide', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await fakePad(page);
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Pad Maps', 'empty');
+    sfm.createRoom(4, 4, 20, 10, { roomHeight: 32 });
+    sfm.placePlayerStart(6, 8, 0);
+    sfm.placeThing(16, 8, 'exit');
+    const first = sfm.getLevel()!.id;
+    sfm.addMap('empty', 'Second');
+    sfm.createRoom(4, 4, 20, 10, { roomHeight: 32 });
+    sfm.placePlayerStart(6, 8, 0);
+    sfm.placeThing(16, 8, 'exit');
+    sfm.story.setMapStory({ intro: sfm.story.addSequence('Arrival', [{ title: 'One' }, { title: 'Two' }], { skippable: false }) });
+    sfm.switchMap(first);
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.holdTime(true);
+    p.teleport(16.5, 8.5);
+    p.simulate({}, 0.3);
+  });
+  await expect(page.getByTestId('play-next')).toBeVisible();
+  // One press of A, held down until the next map has started and shows its story screen, then let go.
+  const setA = (on: boolean) =>
+    page.evaluate((on) => {
+      (window as unknown as { __pad: { buttons: unknown[] } }).__pad.buttons[0] = { pressed: on, touched: on, value: on ? 1 : 0 };
+    }, on);
+  await setA(true);
+  await expect(page.getByTestId('play-done')).toHaveCount(0);
+  await expect(page.getByTestId('story-slide-title')).toBeVisible();
+  await page.waitForTimeout(500);
+  await setA(false);
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId('story-slide-title'), 'the first slide, still').toHaveText('One');
+  // The next press goes on.
+  await tap(page, PAD.a);
+  await expect(page.getByTestId('story-slide-title')).toHaveText('Two');
+  expect(errors).toEqual([]);
+});
+
 test('Android Back on a document (Esc sent at window, as the app does) closes it and does not pause the game', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto('/');
@@ -423,6 +579,115 @@ test('Android Back on a document (Esc sent at window, as the app does) closes it
   // Back with nothing open still pauses.
   await escapeDown(page);
   await expect(page.getByTestId('play-menu')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Android Back (sent at window, as the .apk does) does one thing: a document read again or from the journal, story screens and conversations', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  const ids = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Back Twice', 'empty');
+    sfm.createRoom(4, 4, 22, 10, { roomHeight: 32 });
+    sfm.placePlayerStart(6, 8, 0);
+    const doc = sfm.story.addDocument('Note', { title: 'A note', text: 'Read me.' });
+    sfm.placeThing(8, 5, 'document', { props: { doc } });
+    const skip = sfm.story.addSequence('Flash', [{ title: 'Skip me' }, { title: 'Never seen' }], { skippable: true });
+    sfm.story.addEvent('Flash', { enter: { x: 12, y: 4, w: 1, h: 10 } } as never, [{ do: 'sequence', id: skip }]);
+    const keep = sfm.story.addSequence('Memory', [{ title: 'Slide one' }, { title: 'Slide two' }], { skippable: false });
+    sfm.story.addEvent('Memory', { enter: { x: 15, y: 4, w: 1, h: 10 } } as never, [{ do: 'sequence', id: keep }]);
+    const chat = sfm.addDialogue('Chat', { skippable: true });
+    sfm.addLine(chat, 'Skip this.', { voiced: false });
+    sfm.addLine(chat, 'And this.', { voiced: false });
+    return { doc, chat };
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  /** What the .apk app's MainActivity.onBackPressed sends: Escape down and up, at window, not cancelable. */
+  const appBack = () =>
+    page.evaluate(() => {
+      const o = { code: 'Escape', key: 'Escape', keyCode: 27, bubbles: true };
+      window.dispatchEvent(new KeyboardEvent('keydown', o));
+      window.dispatchEvent(new KeyboardEvent('keyup', o));
+    });
+  const playing = async (after: string) => {
+    await page.waitForTimeout(200);
+    await expect(page.getByTestId('play-menu'), `the pause menu after ${after}`).toHaveCount(0);
+    expect((await page.evaluate(() => window.sfm.play.state()!)).paused, `paused after ${after}`).toBe(false);
+  };
+  const readDoc = () =>
+    page.evaluate(() => {
+      const p = window.sfm.play;
+      p.holdTime(true);
+      p.teleport(8.5, 6.5);
+      p.face(270);
+      p.use(0.1);
+    });
+  const walkTo = (x: number) =>
+    page.evaluate((x) => {
+      const p = window.sfm.play;
+      p.holdTime(true);
+      p.teleport(x, 8.5);
+      p.simulate({}, 0.2);
+    }, x);
+
+  // A document, then the same document read again (the journal doesn't change): Back closes it, and that's all.
+  for (const time of ['first', 'again']) {
+    await readDoc();
+    await expect(page.getByTestId('doc-reader')).toBeVisible();
+    await appBack();
+    await expect(page.getByTestId('doc-reader')).toHaveCount(0);
+    await playing(`Back on a document read ${time}`);
+  }
+
+  // A document opened from the journal: Back closes it, back to the journal; the game stays paused.
+  await page.keyboard.press('Escape');
+  await page.getByTestId('play-journal').click();
+  await page.getByTestId(`journal-item-${ids.doc}`).click();
+  await expect(page.getByTestId('doc-reader')).toBeVisible();
+  await appBack();
+  await expect(page.getByTestId('doc-reader')).toHaveCount(0);
+  await page.waitForTimeout(200);
+  await expect(page.getByTestId('journal'), 'the journal, after Back on a document opened from it').toBeVisible();
+  expect((await page.evaluate(() => window.sfm.play.state()!)).paused).toBe(true);
+  await page.getByTestId('journal-close').click();
+  await page.getByTestId('play-resume').click();
+  await playing('closing the journal');
+
+  // A story screen that can be skipped: Back skips it, and that's all.
+  await walkTo(12.5);
+  await expect(page.getByTestId('story-slide-title')).toHaveText('Skip me');
+  await appBack();
+  await expect(page.getByTestId('story-sequence')).toHaveCount(0);
+  await playing('Back on a story screen that can be skipped');
+
+  // A conversation that can be skipped: Back skips it, and that's all.
+  expect(await page.evaluate((id) => window.sfm.play.talk(id), ids.chat)).toBe(true);
+  await expect(page.getByTestId('dialogue-text')).toContainText('Skip this.');
+  await appBack();
+  await expect(page.getByTestId('dialogue')).toHaveCount(0);
+  await playing('Back on a conversation that can be skipped');
+
+  // A story screen that can't be skipped: Back (and Esc, and P) do nothing, rather than open a pause menu out of sight
+  // behind it; when it ends, the game plays on.
+  await walkTo(15.5);
+  await expect(page.getByTestId('story-slide-title')).toHaveText('Slide one');
+  await appBack();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('KeyP');
+  await page.waitForTimeout(200);
+  await expect(page.getByTestId('story-slide-title')).toHaveText('Slide one');
+  await expect(page.getByTestId('play-menu')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('story-slide-title')).toHaveText('Slide two');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('story-sequence')).toHaveCount(0);
+  await playing('a story screen that can’t be skipped');
   expect(errors).toEqual([]);
 });
 

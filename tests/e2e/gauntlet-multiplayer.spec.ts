@@ -411,19 +411,17 @@ function keepChannels() {
   };
 }
 
-test('a cheating guest cannot hit too hard, too fast or through walls, fire rockets it has not got, or outrun the host to an item', async ({
-  page,
-  browser,
-}) => {
-  test.setTimeout(200_000);
+test('a cheating guest cannot hit too hard, too fast or through walls, fire rockets it has not got, or outrun the host', async ({ page, browser }) => {
+  test.setTimeout(240_000);
   const hostErrors = collectErrors(page);
   await page.goto('/');
   await expect(page.getByTestId('home')).toBeVisible();
   const ids = await page.evaluate(async () => {
     const sfm = window.sfm;
     await sfm.newProject('Cheating guest 2', 'empty');
-    sfm.createRoom(4, 4, 22, 14, { roomHeight: 32 }); // inside x 5..24, y 5..16
-    sfm.createRoom(28, 4, 6, 6, { roomHeight: 32 }); // a closed room: inside x 29..32, y 5..8
+    sfm.createRoom(4, 4, 22, 14, { roomHeight: 32 }); // A: inside x 5..24, y 5..16
+    sfm.createRoom(25, 4, 8, 6, { roomHeight: 32 }); // B, sealed, wall to wall with A: inside x 26..31, y 5..8
+    sfm.createRoom(28, 20, 6, 6, { roomHeight: 32 }); // C, sealed, far away: inside x 29..32, y 21..24
     sfm.placePlayerStart(6, 10, 0);
     sfm.setGameSettings({ multiplayer: { enabled: true, internet: false, deathmatch: { fragLimit: 0, timeLimit: 0 } } });
     for (const [x, y] of [
@@ -435,7 +433,8 @@ test('a cheating guest cannot hit too hard, too fast or through walls, fire rock
       sfm.placeThing(x, y, 'start_dm', { angle: 0 });
       sfm.placeThing(x + 1, y, 'weapon_rocket');
     }
-    return { rifle: sfm.placeThing(23, 15, 'weapon_rifle')! };
+    const lever = sfm.placeThing(27, 5, 'switch', { angle: 270 })!;
+    return { rifle: sfm.placeThing(23, 15, 'weapon_rifle')!, armorB: sfm.placeThing(26, 6, 'pickup_armor')!, lever };
   });
   await openMultiplayer(page, 'Hosty');
   await page.getByTestId('mp-host-menu').click();
@@ -444,6 +443,7 @@ test('a cheating guest cannot hit too hard, too fast or through walls, fire rock
   await startOnline(page, guest);
   const me = (await match(guest))!.me;
   const hostHp = async () => (await st(page))!.health;
+  const onHost = async () => (await match(page))!.fighters.find((f) => f.slot === me)!;
   const hostAt = (x: number, y: number) =>
     page.evaluate(
       ([x, y]) => {
@@ -452,75 +452,129 @@ test('a cheating guest cannot hit too hard, too fast or through walls, fire rock
       },
       [x, y],
     );
-  const hit = (a: number) => ({ t: 'ev', ev: { k: 'hit', what: 'fighter', id: '0', a, how: 'pistol' } });
+  let shot = 100;
+  const hit = (a: number, w = 'pistol', s = ++shot) => ({ t: 'ev', ev: { k: 'hit', what: 'fighter', id: '0', a, how: w, w, s } });
+  const state = (x: number, y: number, more: Record<string, number> = {}) => ({
+    t: 'st',
+    st: { s: me, x, y, z: 0, yaw: 0, pitch: 0, w: 1, hp: 100, ar: 0, d: 0, m: 1, n: 0, ...more },
+  });
 
-  // 1. One pistol hit "for 1000": no more than a pistol shot does (the host is in plain sight).
+  // 1. One pistol hit "for 1000": no more than a pistol shot does (the host in plain sight).
   await hostAt(15.5, 10.5);
   await page.waitForTimeout(1500);
   await raw(guest, hit(1000));
   await page.waitForTimeout(800);
   const h1 = await hostHp();
   expect(h1, 'host: a real-sized hit still counts').toBeLessThan(100);
-  expect(h1, 'host: a 1000-damage pistol hit').toBeGreaterThan(70);
+  expect(h1, 'host: a 1000-damage pistol hit').toBeGreaterThanOrEqual(100 - 17);
 
-  // 2. Thirty hits at once: no faster than a pistol fires.
+  // 2. A sniper rifle it has not got, "for 1000": no more than the pistol it has.
+  await hostAt(15.5, 10.5);
+  await page.waitForTimeout(1500);
+  await raw(guest, hit(1000, 'sniper'));
+  await page.waitForTimeout(800);
+  expect(await hostHp(), 'host: a 1000-damage hit from a sniper rifle the guest has not got').toBeGreaterThanOrEqual(100 - 17);
+
+  // 3. Thirty pistol shots at once: no faster than a pistol fires (two may come together).
   await hostAt(15.5, 10.5);
   await page.waitForTimeout(1500);
   await rawMany(
     guest,
-    Array.from({ length: 30 }, () => hit(10)),
+    Array.from({ length: 30 }, () => hit(14)),
   );
   await page.waitForTimeout(800);
-  const h2 = await st(page);
-  expect(h2!.dead, 'host: killed by a burst of 30 hits').toBe(false);
-  expect(h2!.health, 'host: health after a burst of 30 hits').toBeGreaterThan(20);
+  expect(await hostHp(), 'host: health after a burst of 30 pistol shots').toBeGreaterThanOrEqual(100 - 2 * 17);
 
-  // 3. The host behind walls, in the closed room: no hit lands.
-  await hostAt(30.5, 6.5);
+  // 4. The host behind walls, in a closed room: no hit lands.
+  await hostAt(30.5, 22.5);
   await page.waitForTimeout(1500);
   await raw(guest, hit(10));
   await page.waitForTimeout(800);
   expect(await hostHp(), 'host: hit through the walls').toBe(100);
 
-  // 4. Rockets: none without a weapon named, none from an unknown one, none from a launcher the guest has not got.
-  const g4 = (await st(guest))!;
-  const rocketFrom = (s: { x: number; y: number; z: number }, w?: string) => ({
+  // 5. Rockets: none without a weapon named, none from an unknown one or a launcher the guest has not got.
+  const g5 = (await st(guest))!;
+  const rocketFrom = (s: { x: number; y: number; z: number }, w?: string, more: Record<string, number> = {}) => ({
     t: 'ev',
-    ev: { k: 'rocket', x: s.x, y: s.y, z: s.z + 4, vx: 0.5, vy: 0, vz: 0, ...(w ? { w } : {}) },
+    ev: { k: 'rocket', x: s.x, y: s.y, z: s.z + 4, vx: 0.5, vy: 0, vz: 0, ...(w ? { w } : {}), ...more },
   });
-  await rawMany(guest, [rocketFrom(g4), rocketFrom(g4, 'nonsense'), rocketFrom(g4, 'rocket')]);
+  await rawMany(guest, [rocketFrom(g5), rocketFrom(g5, 'nonsense'), rocketFrom(g5, 'rocket')]);
   await page.waitForTimeout(400);
-  expect((await match(page))!.shots, 'host: rockets in the air from a guest without a launcher').toBe(0);
+  expect((await match(page))!.shots, 'host: rockets from a guest without a launcher').toBe(0);
 
-  // 5. The guest takes a launcher beside its start; then twenty of its rockets at once: no faster than it fires.
+  // 6. The guest takes a launcher beside its start; then twenty rockets at once: no faster than it fires.
+  //    One started inside the closed room, by the host, boosted fourfold without a power-up: it flies from the guest, at the launcher's own strength.
   await guest.evaluate(() => {
     const s = window.sfm.play.state()!;
     window.sfm.play.teleport(s.x + 1, s.y);
     window.sfm.play.simulate({}, 0.2);
   });
   await expect.poll(async () => (await st(guest))!.owned, { timeout: 5000 }).toContain('rocket');
-  await page.waitForTimeout(500);
-  const g5 = (await st(guest))!;
-  await rawMany(
-    guest,
-    Array.from({ length: 20 }, () => rocketFrom(g5, 'rocket')),
-  );
+  await page.waitForTimeout(1500);
+  await rawMany(guest, [
+    rocketFrom({ x: 30.5, y: 22.5, z: 0 }, 'rocket', { vx: 100, b: 4 }),
+    ...Array.from({ length: 20 }, () => rocketFrom((g5), 'rocket')),
+  ]);
   await page.waitForTimeout(400);
   const shots = (await match(page))!.shots;
   expect(shots, 'host: the guest can fire the launcher it took').toBeGreaterThanOrEqual(1);
-  expect(shots, 'host: rockets from a burst of 20').toBeLessThanOrEqual(3);
+  expect(shots, 'host: rockets from a burst of 21').toBeLessThanOrEqual(2);
+  await page.waitForTimeout(1500);
+  expect(await hostHp(), 'host: hurt in the closed room by a rocket started there').toBe(100);
 
-  // 6. One forged state beside the far rifle, then "take": the host does not believe the guest got there.
+  // The guest's own game stops (its states are the forged ones from here).
   await guest.evaluate(() => window.sfm.play.holdTime(true));
-  await page.waitForTimeout(300);
-  await raw(guest, { t: 'st', st: { s: me, x: 23.5, y: 15.5, z: g5.z, yaw: 0, pitch: 0, w: 1, hp: 100, ar: 0, d: 0, m: 0, n: 0 } });
+  await page.waitForTimeout(500);
+
+  // 7. One state 16 cells away, beside the far rifle, then "take": not believed (nor drawn there), and the rifle stays.
+  await raw(guest, state(23.5, 15.5));
   await raw(guest, { t: 'ev', ev: { k: 'take', id: ids.rifle } });
   await page.waitForTimeout(1500);
-  expect(
-    (await st(page))!.pickups.some((p) => p.type === 'weapon_rifle' && !p.taken),
-    'host: the far rifle is still there',
-  ).toBe(true);
-  expect((await st(guest))!.owned, 'guest: got the far rifle').not.toContain('rifle');
+  const f7 = await onHost();
+  expect(Math.hypot(f7.x - 23.5, f7.y - 15.5), 'host: draws the guest where it said it jumped to').toBeGreaterThan(5);
+  expect((await st(page))!.pickups.some((p) => p.type === 'weapon_rifle' && !p.taken), 'host: the far rifle is still there').toBe(true);
+
+  // 8. Running at 2.4 times a run: the host's idea of it keeps to a run (with a little room for late states).
+  for (let i = 0; i < 30; i++) {
+    await raw(guest, state(6.5, 10.5));
+    await page.waitForTimeout(100);
+  }
+  const t8 = Date.now();
+  for (let x = 6.5; x < 24.5; x += 17.3 / 20) {
+    await raw(guest, state(x, 10.5));
+    await page.waitForTimeout(50);
+  }
+  const secs = (Date.now() - t8) / 1000;
+  const f8 = await onHost();
+  expect(f8.x, `host: where the guest got to in ${secs.toFixed(2)} s`).toBeLessThanOrEqual(6.5 + 7.2 * 1.1 * secs + 3.7);
+  expect(f8.x, 'host: the guest ran').toBeGreaterThan(10);
+
+  // 9. Walking through the wall into the closed room B, then taking its armour and working its lever through the wall: none of it.
+  for (let i = 0; i <= 20; i++) {
+    await raw(guest, state(24.5 + Math.min(1, i / 10) * 2, 6.5));
+    await page.waitForTimeout(100);
+  }
+  await page.waitForTimeout(300);
+  expect((await onHost()).x, 'host: the guest walked through the wall').toBeLessThan(25);
+  await raw(guest, state(24.6, 6.5));
+  await page.waitForTimeout(800);
+  await raw(guest, { t: 'ev', ev: { k: 'take', id: ids.armorB } });
+  await raw(guest, { t: 'ev', ev: { k: 'use', x: 27.5, y: 5.6, z: 0, yaw: -Math.PI / 2 } });
+  await page.waitForTimeout(1500);
+  const h9 = (await st(page))!;
+  expect(h9.pickups.some((p) => p.type === 'pickup_armor' && !p.taken), 'host: the armour behind the wall is still there').toBe(true);
+  expect(h9.switches[0].on, 'host: the lever behind the wall').toBe(false);
+
+  // 10. "Dead" for a moment, then alive at a far start: a death the host counts, and no jump before the wait is over.
+  const deaths = async () => (await match(page))!.status!.scores.find((l) => l.name === 'Guesty')!.deaths;
+  const d0 = await deaths();
+  await raw(guest, state(24.6, 6.5, { d: 1, hp: 0 }));
+  await page.waitForTimeout(100);
+  await raw(guest, state(6.5, 15.5));
+  await page.waitForTimeout(300);
+  expect(await deaths(), 'host: deaths after a pretended death').toBe(d0 + 1);
+  const f10 = await onHost();
+  expect(f10.dead || Math.hypot(f10.x - 6.5, f10.y - 15.5) > 3, 'host: the guest came back at once, far away').toBe(true);
   await guest.evaluate(() => window.sfm.play.holdTime(false));
   expect.soft(hostErrors).toEqual([]);
   await ctx.close();
@@ -679,25 +733,17 @@ test('horde: bodies and drops do not pile up, and a bot that comes back is hurt 
     });
   let botBack = false;
   let takenMost = 0;
-  let firstDrops: string[] = [];
   let botHurtAfterComingBack = false;
   let botDied = false;
   for (let i = 0; i < 60 && !(botHurtAfterComingBack && (await page.evaluate(() => window.sfm.play.match()!.status!.wave)) >= 6); i++) {
     await killAll();
-    const { m, lying, taken } = await page.evaluate(() => {
+    const { m, taken } = await page.evaluate(() => {
       const p = window.sfm.play;
       p.simulate({}, 1);
       p.setCondition(100, 100);
-      // (Drops told apart by kind and place.)
-      const pk = p.state()!.pickups;
-      return {
-        m: p.match()!,
-        lying: pk.filter((x) => !x.taken).map((x) => `${x.type}@${x.x.toFixed(2)},${x.y.toFixed(2)}`),
-        taken: pk.filter((x) => x.taken).length,
-      };
+      return { m: p.match()!, taken: p.state()!.pickups.filter((x) => x.taken).length };
     });
     takenMost = Math.max(takenMost, taken);
-    if (!firstDrops.length) firstDrops = lying;
     const bot = m.fighters.find((f) => f.kind === 'bot')!;
     if (bot.dead) botDied = true;
     else if (botDied && !botBack) botBack = true;
@@ -712,23 +758,290 @@ test('horde: bodies and drops do not pile up, and a bot that comes back is hurt 
   expect(botDied, 'the bot died on the lava').toBe(true);
   expect(botHurtAfterComingBack, 'the bot that came back is hurt by the lava').toBe(true);
 
-  // Drops: the ones taken go from the list at once; the ones nobody takes go after a while (new ones keep coming).
+  // Drops that are taken go from the list at once (the ones nobody takes: see the next test).
   expect(takenMost, 'taken drops still in the list').toBe(0);
-  expect(firstDrops.length, 'drops seen lying about').toBeGreaterThan(0);
-  const still = await page.evaluate((firstDrops) => {
-    for (let i = 0; i < 70; i++) {
-      window.sfm.play.simulate({}, 1);
-      window.sfm.play.setCondition(100, 100);
+  expect(errors).toEqual([]);
+});
+
+/** For the guest page: a slow connection (`__lag` ms each way), and the damage of the hits it sends at the host (`__sent`). */
+function laggyChannels() {
+  const w = window as unknown as { __lag: number; __sent: number };
+  w.__lag = 0;
+  w.__sent = 0;
+  const late = new WeakSet<Event>();
+  const orig = RTCPeerConnection.prototype.createDataChannel;
+  RTCPeerConnection.prototype.createDataChannel = function (this: RTCPeerConnection, ...a: Parameters<typeof orig>) {
+    const c = orig.apply(this, a);
+    c.addEventListener('message', (e) => {
+      if (!w.__lag || late.has(e)) return;
+      e.stopImmediatePropagation();
+      setTimeout(() => {
+        const again = new MessageEvent('message', { data: e.data });
+        late.add(again);
+        c.dispatchEvent(again);
+      }, w.__lag);
+    });
+    const send = c.send.bind(c) as (d: string) => void;
+    c.send = ((d: string) => {
+      if (typeof d === 'string' && d.includes('"k":"hit"') && d.includes('"what":"fighter"')) w.__sent += JSON.parse(d).ev.a;
+      if (!w.__lag) return send(d);
+      setTimeout(() => c.readyState === 'open' && send(d), w.__lag);
+    }) as typeof c.send;
+    return c;
+  };
+}
+
+/** A deathmatch map for honest play: four starts, each with a double-barrel and a rifle beside it, a pillar, a speed power-up and a teleporter. */
+async function honestMap(page: Page, name: string) {
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.evaluate(async (name) => {
+    const sfm = window.sfm;
+    await sfm.newProject(name, 'empty');
+    sfm.createRoom(4, 4, 22, 14, { roomHeight: 32 }); // inside x 5..24, y 5..16
+    sfm.placePlayerStart(6, 10, 0);
+    sfm.setGameSettings({ multiplayer: { enabled: true, internet: false, deathmatch: { fragLimit: 0, timeLimit: 0 } } });
+    for (const [x, y] of [
+      [6, 6],
+      [6, 15],
+      [10, 6],
+      [10, 15],
+    ]) {
+      sfm.placeThing(x, y, 'start_dm', { angle: 0 });
+      sfm.placeThing(x + 1, y, 'weapon_double');
+      sfm.placeThing(x, y + (y < 10 ? 1 : -1), 'weapon_rifle');
     }
-    const now = new Set(
-      window.sfm.play
-        .state()!
-        .pickups.filter((x) => !x.taken)
-        .map((x) => `${x.type}@${x.x.toFixed(2)},${x.y.toFixed(2)}`),
+    sfm.paint([{ x: 16, y: 10 }], 'wall');
+    sfm.placeThing(13, 12, 'power_speed');
+    sfm.placeTeleporter(21, 6, 21, 14, { angle: 0 });
+    sfm.placeThing(22, 14, 'pickup_armor');
+  }, name);
+  await openMultiplayer(page, 'Hosty');
+  await page.getByTestId('mp-host-menu').click();
+  await page.getByTestId('mp-mode-deathmatch').click();
+}
+
+test('honest guests: a double-barrel right after a switch, a speed power-up, a teleporter and coming back after dying all work', async ({ page, browser }) => {
+  test.setTimeout(200_000);
+  const hostErrors = collectErrors(page);
+  await honestMap(page, 'Honest guest');
+  const { ctx, guest } = await connectGuest(page, browser, laggyChannels);
+  const guestErrors = collectErrors(guest);
+  await startOnline(page, guest);
+  const me = (await match(guest))!.me;
+  const onHost = async () => (await match(page))!.fighters.find((f) => f.slot === me)!;
+  const gp = async () => (await st(guest))!;
+  const drawnOff = async () => {
+    const [f, g] = [await onHost(), await gp()];
+    return Math.hypot(f.x - g.x, f.y - g.y);
+  };
+
+  // 1. The guest takes the double-barrel beside its start, switches to it and fires at once at the host two cells away.
+  await guest.evaluate(() => {
+    const s = window.sfm.play.state()!;
+    window.sfm.play.teleport(s.x + 1, s.y);
+    window.sfm.play.simulate({}, 0.2);
+  });
+  await expect.poll(async () => (await gp()).owned, { timeout: 5000 }).toContain('double');
+  const g1 = await gp();
+  await page.evaluate(
+    ([x, y]) => {
+      window.sfm.play.teleport(x, y);
+      window.sfm.play.setCondition(100, 0);
+    },
+    [g1.x + 2, g1.y],
+  );
+  await page.waitForTimeout(1500);
+  await guest.evaluate(() => {
+    window.sfm.play.slot(2);
+    window.sfm.play.slot(3);
+    window.sfm.play.face(0);
+    window.sfm.play.fire(0.6);
+  });
+  await page.waitForTimeout(1000);
+  const h1 = (await st(page))!;
+  expect(h1.dead || h1.health <= 40, `host: health after a double-barrel blast at two cells (${h1.health})`).toBe(true);
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    if (p.state()!.dead) {
+      p.simulate({}, 2);
+      p.respawn();
+    }
+    p.teleport(6.5, 13.5);
+  });
+
+  // 2. The guest takes a speed power-up and runs: the host keeps up with it.
+  await guest.evaluate(() => {
+    window.sfm.play.teleport(13.5, 12.5);
+    window.sfm.play.simulate({}, 0.1);
+  });
+  await page.waitForTimeout(2500);
+  await guest.evaluate(() => window.sfm.play.face(0));
+  for (let i = 0; i < 6; i++) {
+    await guest.evaluate(() => window.sfm.play.simulate({ forward: 1, run: true }, 0.1));
+    await guest.waitForTimeout(100);
+  }
+  await page.waitForTimeout(700);
+  expect(await drawnOff(), 'host: how far behind it draws the guest after a fast run').toBeLessThan(0.6);
+
+  // 3. The guest steps on the teleporter and takes the armour where it lands, at once.
+  await guest.evaluate(() => {
+    window.sfm.play.teleport(20.5, 6.5);
+    window.sfm.play.face(0);
+  });
+  await page.waitForTimeout(2500);
+  await guest.evaluate(() => {
+    window.sfm.play.simulate({ forward: 1 }, 0.3);
+    window.sfm.play.face(0);
+    window.sfm.play.simulate({ forward: 1 }, 0.3);
+  });
+  await expect.poll(async () => (await gp()).armor, { timeout: 4000 }).toBeGreaterThan(0);
+
+  // 4. The guest dies and comes back at a start: the host counts one death and draws it where it came back.
+  await guest.evaluate(() => window.sfm.play.damage(1000));
+  await page.waitForTimeout(2000);
+  expect(await guest.evaluate(() => window.sfm.play.respawn())).toBe(true);
+  await page.waitForTimeout(1500);
+  expect((await onHost()).dead, 'host: the guest is back').toBe(false);
+  expect(await drawnOff(), 'host: draws the guest where it came back').toBeLessThan(0.5);
+  expect((await match(page))!.status!.scores.find((l) => l.name === 'Guesty')!.deaths).toBe(1);
+  expect.soft(hostErrors).toEqual([]);
+  expect.soft(guestErrors).toEqual([]);
+  await ctx.close();
+});
+
+test('honest rifle fire at a host dodging round a pillar is believed, also on a slow connection', async ({ page, browser }) => {
+  test.setTimeout(200_000);
+  await honestMap(page, 'Dodging');
+  const { ctx, guest } = await connectGuest(page, browser, laggyChannels);
+  await startOnline(page, guest);
+  // The guest takes a rifle beside its start and stands west of the pillar; the host goes east of it.
+  await guest.evaluate(() => {
+    const s = window.sfm.play.state()!;
+    window.sfm.play.teleport(s.x, s.y + (s.y < 10 ? 1 : -1));
+    window.sfm.play.simulate({}, 0.2);
+  });
+  await expect.poll(async () => (await st(guest))!.owned, { timeout: 5000 }).toContain('rifle');
+  await guest.evaluate(() => {
+    window.sfm.play.teleport(9.5, 10.5);
+    window.sfm.play.slot(4);
+  });
+  await page.evaluate(() => {
+    window.sfm.play.teleport(17.5, 8.5);
+    window.sfm.play.face(180);
+    window.sfm.play.holdTime(true);
+  });
+  await page.waitForTimeout(3000);
+  for (const lag of [0, 50, 150]) {
+    await guest.evaluate((lag) => {
+      const w = window as unknown as { __lag: number; __sent: number };
+      w.__lag = lag;
+      w.__sent = 0;
+    }, lag);
+    await page.waitForTimeout(500);
+    // The host strafes up and down behind the pillar (its game stepped here, 20 times a second), counting the damage it takes.
+    const dodging = page.evaluate(
+      () =>
+        new Promise<number>((done) => {
+          const p = window.sfm.play;
+          let dir = 1;
+          let taken = 0;
+          let hp = p.setCondition(100, 0).health;
+          const end = performance.now() + 6000;
+          const id = setInterval(() => {
+            const s = p.simulate({ strafe: dir }, 0.05);
+            if (s.y > 12.5) dir = 1;
+            if (s.y < 8.5) dir = -1;
+            if (s.health < hp) taken += hp - s.health;
+            hp = s.health;
+            if (hp < 50 || s.dead) {
+              if (s.dead) p.respawn();
+              hp = p.setCondition(100, 0).health;
+            }
+            if (performance.now() > end) {
+              clearInterval(id);
+              done(taken);
+            }
+          }, 50);
+        }),
     );
-    return firstDrops.filter((k) => now.has(k)).length;
-  }, firstDrops);
-  expect(still, 'the first drops nobody took, 70 s later').toBe(0);
+    // The guest aims at the host as it sees it and fires, ten times a second, for five seconds.
+    for (let i = 0; i < 50; i++) {
+      await guest.evaluate(() => {
+        const m = window.sfm.play.match()!;
+        const g = window.sfm.play.state()!;
+        const h = m.fighters.find((f) => f.slot !== m.me)!;
+        window.sfm.play.setReserve('bullets', 200);
+        window.sfm.play.face((Math.atan2(h.y - g.y, h.x - g.x) * 180) / Math.PI);
+        window.sfm.play.fire(0.1);
+      });
+      await guest.waitForTimeout(100);
+    }
+    const taken = await dodging;
+    const sent = await guest.evaluate(() => (window as unknown as { __sent: number }).__sent);
+    expect(sent, `lag ${lag} ms: damage the guest sent`).toBeGreaterThan(100);
+    expect(taken / sent, `lag ${lag} ms: damage taken ${taken} of ${sent} sent`).toBeGreaterThanOrEqual(0.97);
+  }
+  await ctx.close();
+});
+
+test('horde: drops nobody can reach go after a minute', async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Horde drops', 'empty');
+    sfm.createRoom(4, 4, 22, 14, { roomHeight: 32 }); // A: inside x 5..24, y 5..16
+    sfm.createRoom(28, 4, 6, 6, { roomHeight: 32 }); // B, sealed: inside x 29..32, y 5..8
+    sfm.placePlayerStart(6, 10, 0);
+    sfm.placeTeleporter(6, 12, 30, 6);
+    for (const [x, y] of [
+      [20, 6],
+      [20, 15],
+    ])
+      sfm.placeThing(x, y, 'horde_spawn');
+    sfm.setGameSettings({
+      multiplayer: { enabled: true, internet: false, horde: { waves: 20, firstWave: 3, breakTime: 3, bossEvery: 0, enemies: ['soldier'] } },
+    });
+  });
+  expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
+  await page.getByTestId('title-multiplayer').click();
+  await page.getByTestId('mp-name').fill('Tester');
+  await page.getByTestId('mp-bots-menu').click();
+  await page.getByTestId('mp-mode-horde').click();
+  await page.getByTestId('mp-bots').fill('1');
+  await page.getByTestId('mp-start-bots').click();
+  await expect(page.getByTestId('play-view')).toBeVisible();
+  // A soldier (it drops bullets) is put where the teleporter lands, in the sealed room, and the player lands on it; the player, full of bullets, leaves them.
+  const dropped = await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.holdTime(true);
+    for (let i = 0; i < 40 && !p.state()!.enemies.some((e) => e.mode !== 'dead'); i++) p.simulate({}, 0.5);
+    const e = p.state()!.enemies.find((x) => x.mode !== 'dead')!;
+    p.setReserve('bullets', 9999);
+    p.moveEnemy(e.id, 30.5, 6.5);
+    p.teleport(6.5, 10.5);
+    p.simulate({}, 0.05);
+    p.teleport(6.5, 12.5);
+    p.simulate({}, 0.05);
+    p.teleport(6.5, 10.5);
+    p.simulate({}, 0.05);
+    return p.state()!.pickups.filter((x) => !x.taken && x.x > 28).length;
+  });
+  expect(dropped, 'drops in the sealed room').toBeGreaterThan(0);
+  const left = async (secs: number) =>
+    page.evaluate((secs) => {
+      const p = window.sfm.play;
+      for (let i = 0; i < secs; i++) {
+        p.simulate({}, 1);
+        p.setCondition(100, 100);
+      }
+      return p.state()!.pickups.filter((x) => !x.taken && x.x > 28).length;
+    }, secs);
+  expect(await left(50), 'drops in the sealed room after 50 s').toBe(dropped);
+  expect(await left(15), 'drops in the sealed room after 65 s').toBe(0);
   expect(errors).toEqual([]);
 });
 

@@ -80,7 +80,11 @@ describe('what a guest may tell the host', () => {
       { k: 'hit', what: 'fighter', id: '0', a: 'x', how: 'pistol' },
       { k: 'hit', what: 'fighter', id: '0', a: NaN, how: 'pistol' },
       { k: 'hit', what: 'fighter', id: '0', a: Infinity, how: 'pistol' },
-      { k: 'hit', what: 'player', id: '0', a: 10, how: 'pistol' },
+      { k: 'hit', what: 'player', id: '0', a: 10, how: 'pistol', w: 'pistol', s: 1 },
+      // A hit names the weapon and the shot it came from.
+      { k: 'hit', what: 'fighter', id: '0', a: 10, how: 'pistol' },
+      { k: 'hit', what: 'fighter', id: '0', a: 10, how: 'pistol', w: 'pistol', s: -1 },
+      { k: 'hit', what: 'fighter', id: '0', a: 10, how: 'pistol', w: 5, s: 1 },
       { k: 'use', x: 1, y: null, z: 0, yaw: 0 },
       { k: 'take', id: 7 },
       { k: 'died', by: 'host', how: '' },
@@ -92,14 +96,24 @@ describe('what a guest may tell the host', () => {
   });
 
   it('keeps damage between 0 and the most one hit may do, and passes on only the parts it knows', () => {
-    expect(guestEvent({ k: 'hit', what: 'enemy', id: 'z1', a: 1e9, how: 'pistol', extra: 'x' })).toEqual({
+    expect(guestEvent({ k: 'hit', what: 'enemy', id: 'z1', a: 1e9, how: 'pistol', w: 'pistol', s: 3, extra: 'x' })).toEqual({
       k: 'hit',
       what: 'enemy',
       id: 'z1',
       a: MAX_HIT,
       how: 'pistol',
+      w: 'pistol',
+      s: 3,
     });
-    expect(guestEvent({ k: 'hit', what: 'barrel', id: 'b1', a: -50 })).toEqual({ k: 'hit', what: 'barrel', id: 'b1', a: 0, how: '' });
+    expect(guestEvent({ k: 'hit', what: 'barrel', id: 'b1', a: -50, w: 'shotgun', s: 0 })).toEqual({
+      k: 'hit',
+      what: 'barrel',
+      id: 'b1',
+      a: 0,
+      how: '',
+      w: 'shotgun',
+      s: 0,
+    });
     const r = guestEvent({ k: 'rocket', x: 1, y: 2, z: 0, vx: 1e6, vy: 0, vz: 0, w: 'rocket', p: 9, b: 4 });
     expect(r).toMatchObject({ k: 'rocket', vx: 100, p: 1, b: 4 });
   });

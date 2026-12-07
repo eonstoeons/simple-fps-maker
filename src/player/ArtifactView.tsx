@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { BUILTIN_SPRITES } from '../assets/builtin';
 import type { ArtifactInfo } from '../project/story';
 import { isPixelArt, pictureUrl, type GameBundle } from './bundle';
-import { pressesFocused } from './focusKeys';
+import { pressesFocused, screenKeys } from './focusKeys';
 import { RichText } from './richText';
 
 export function ArtifactView({ bundle, info, onTake, onClose }: { bundle: GameBundle; info: ArtifactInfo; onTake: () => void; onClose: () => void }) {
@@ -29,8 +29,7 @@ export function ArtifactView({ bundle, info, onTake, onClose }: { bundle: GameBu
         else ref.current.onClose();
       }
     };
-    window.addEventListener('keydown', key, true);
-    return () => window.removeEventListener('keydown', key, true);
+    return screenKeys(key);
   }, []);
   return (
     <div className="artifact-wrap" data-testid="artifact-view" role="dialog" aria-label={info.name} onClick={onClose}>

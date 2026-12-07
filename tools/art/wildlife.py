@@ -4195,7 +4195,10 @@ CHECKED = {
     'ant_swarm': 1, 'termite_swarm': 1, 'slug': 1, 'caterpillar': 1, 'crow': 2, 'raven': 2, 'eagle': 2, 'vulture': 2, 'pigeon': 2, 'penguin': 2, 'hawk':
     1, 'falcon': 1, 'kestrel': 1, 'condor': 1, 'owl': 1, 'magpie': 1, 'parrot': 1, 'macaw': 1, 'cockatoo': 1, 'toucan': 1, 'pheasant': 1, 'woodpecker': 1,
     'seagull': 1, 'albatross': 1, 'swan': 1, 'heron': 1, 'crane': 1, 'stork': 1, 'flamingo': 1, 'pelican': 1, 'peacock': 1, 'ostrich': 1, 'emu': 1,
-    'snail': 1, 'songbird': 1, 'dove': 1, 'quail': 1, 'kingfisher': 1,
+    'snail': 1, 'songbird': 1, 'dove': 1, 'quail': 1, 'kingfisher': 1, 'hummingbird': 1,
+    'puffin': 1, 'cassowary': 1, 'great_white_shark': 1, 'reef_shark': 1, 'tiger_shark': 1, 'hammerhead_shark': 1,
+    'whale_shark': 1, 'swordfish': 1, 'marlin': 1, 'tuna': 1, 'fish': 1, 'salmon': 1,
+    'piranha': 1, 'barracuda': 1, 'anglerfish': 1, 'lanternfish': 1, 'clownfish': 1, 'lionfish': 1,
 }
 for _sid, _p in CHECKED.items():
     SPECIES[_sid]['checked'] = _p
@@ -4676,8 +4679,4 @@ if BLENDER:
     main_blender()
 elif __name__ == '__main__':
     if '--sheets' in sys.argv:
-        main_sheets(sys.argv[1:])
-    elif '--claims' in sys.argv:
-        main_claims()
-    else:
-        print(__doc__)
+        main_sheets(sy

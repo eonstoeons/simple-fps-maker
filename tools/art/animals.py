@@ -1184,7 +1184,7 @@ species('wallaby', 'animals-australian', 'Wallaby', 'Australian and unusual mamm
         stats=stats(40, 8, 5.2, 15, 18), voice=('deer', 1.2),
         notes='Small grey-brown wallaby with a pale cheek stripe and dark paws and tail tip.')
 
-KOALA_BODY = merged(BEAR, m=0.55, scale=1.4, L=1.3, D=0.62, W=0.9, rump=0.95, rumpD=0.95,
+KOALA_BODY = merged(BEAR, m=0.4, scale=1.4, L=1.3, D=0.62, W=0.9, rump=0.95, rumpD=0.95,
                     neck=dict(len=0.12, angle=20, r0=0.22, r1=0.2, hump=0.0),
                     head=dict(skull=(0.21, 0.19, 0.19), muzzle=(0.06, 0.12, 0.12), taper=0.9, drop=20, nose='dark', nose_size=2.0, teeth=None,
                               ears=dict(kind='round', size=(0.17, 0.19), at=(0.75, 0.2, 0.6), tilt=50, back=-5, thick=0.25)),
@@ -3846,7 +3846,21 @@ NOT_MAMMALS = {
     'Giant spider crab': (['giant_spider_crab', 'spider_crab'], 'marine life'),
 }
 # The review pass each animal was last checked at (its review sheet in tools/art/out/animals).
-REVIEWED = {}
+# Pass 3 (2026-12-06): every frame of the final default-sample render on a contact sheet, plus the pack line-up.
+_PASS3 = 'pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up'
+REVIEWED = {sid: _PASS3 for sid in (
+    'lion', 'tiger', 'leopard', 'jaguar', 'cheetah', 'snow_leopard', 'panther', 'cougar', 'lynx', 'caracal', 'bobcat', 'wolf', 'fox', 'arctic_fox',
+    'coyote', 'jackal', 'hyena', 'african_wild_dog', 'dog', 'dingo', 'brown_bear', 'grizzly', 'black_bear', 'polar_bear', 'panda', 'spectacled_bear',
+    'elephant', 'rhino', 'hippo', 'giraffe', 'zebra', 'buffalo', 'bison', 'wildebeest', 'antelope', 'gazelle', 'camel', 'dromedary', 'llama',
+    'alpaca', 'highland_cattle', 'wild_boar', 'deer', 'elk', 'moose', 'reindeer', 'fallow_deer', 'horse', 'donkey', 'mule', 'cow', 'bull', 'ox',
+    'sheep', 'ram', 'goat', 'pig', 'chicken', 'rooster', 'turkey', 'duck', 'goose', 'rabbit', 'hare', 'squirrel', 'chipmunk', 'rat', 'mouse',
+    'hamster', 'hedgehog', 'mole', 'bat', 'raccoon', 'skunk', 'weasel', 'ferret', 'badger', 'mink', 'otter', 'beaver', 'mongoose', 'meerkat',
+    'armadillo', 'porcupine', 'sloth', 'gorilla', 'chimpanzee', 'orangutan', 'gibbon', 'monkey', 'macaque', 'baboon', 'mandrill', 'lemur', 'kangaroo',
+    'wallaby', 'koala', 'wombat', 'tasmanian_devil', 'platypus', 'echidna', 'tapir', 'okapi', 'capybara', 'anteater', 'pangolin', 'hyrax', 'aardvark',
+    'whale', 'blue_whale', 'humpback', 'orca', 'dolphin', 'porpoise', 'manatee', 'dugong', 'seal', 'sea_lion', 'walrus', 'rabid_wolf', 'feral_dog',
+    'maneater_bear', 'razorback', 'vampire_bat', 'giant_bat', 'plague_rat', 'giant_rat', 'mutant_stag', 'alien_prowler', 'swamp_beast',
+    'cave_stalker', 'feral_cat', 'mutant_bull', 'rabid_baboon', 'mountain_lion', 'giant_worm', 'giant_leech',
+)}
 
 
 def claims_main():

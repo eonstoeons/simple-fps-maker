@@ -75,7 +75,7 @@
   {"name": "Classic SMG", "cat": "Weapons", "covers": ["weapon:classic_smg"]},
   {"name": "Bolt-action rifle", "cat": "Weapons", "covers": ["weapon:classic_rifle"], "notes": "Iron sights (stats.scope 0), loaded with a stripper clip."},
   {"name": "Classic historical rifle", "cat": "Weapons", "covers": ["weapon:classic_rifle"]},
-  {"name": "Lever-action rifle", "cat": "Weapons", "covers": ["weapon:lever_rifle"], "notes": "Peep sight on the receiver (stats.scope 0); loaded through the side gate."},
+  {"name": "Lever-action rifle", "cat": "Weapons", "covers": ["weapon:lever_rifle"], "notes": "Peep sight on the receiver (stats.scope 0); worked by its lever."},
   {"name": "Hunting rifle", "cat": "Weapons", "covers": ["weapon:hunting_rifle"]},
   {"name": "Marksman rifle", "cat": "Weapons", "covers": ["weapon:marksman_rifle"]},
   {"name": "Designated marksman rifle", "cat": "Weapons", "covers": ["weapon:marksman_rifle"]},

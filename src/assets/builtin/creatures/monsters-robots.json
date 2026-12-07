@@ -1005,7 +1005,7 @@
     "file": "robot_spider.png",
     "cols": 8,
     "tiles": 1,
-    "size": 1.45,
+    "size": 1.6,
     "height": 0.52,
     "frames": [
      "idle_r0",

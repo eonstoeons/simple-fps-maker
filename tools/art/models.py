@@ -6664,8 +6664,11 @@ def fa_pump(root, s):
         parts['mag'] = mag
     else:
         sh = empty('load_shell', root, (0, 0.0, -0.016))
-        cyl(sh, 0.0108, 0.052, (0, 0.02, 0), m=SHELL(), seg=16, name='load_shell_hull')
-        cyl(sh, 0.0113, 0.012, (0, -0.012, 0), m=BRASS(), seg=16, name='load_shell_base')
+        if s.get('rifle'):  # a rifle cartridge (lever-action rifle)
+            cartridge(sh, (0, 0.012, 0), 0.0055, 0.06, axis='Y', tip=FA_LEAD, name='load_shell_round')
+        else:
+            cyl(sh, 0.0108, 0.052, (0, 0.02, 0), m=SHELL(), seg=16, name='load_shell_hull')
+            cyl(sh, 0.0113, 0.012, (0, -0.012, 0), m=BRASS(), seg=16, name='load_shell_base')
         parts['load_shell'] = sh
     if s.get('action') == 'semi':
         box(root, (0.002, 0.07, 0.008), (-0.0178, 0.04, 0.042), m=FA_BORE(), bev=0, name='charger_slot')
@@ -6759,7 +6762,7 @@ fa_add_shotgun('heavy_shotgun', dict(box_mag=True, barrel=0.54, bore_r=0.0145, p
 fa_add_shotgun('drum_shotgun', dict(action='semi', box_mag=True, drum=True, barrel=0.46, pump_y=0.23, stock='fixed', stock_m=FA_OD, fore='poly',
                                     fore_m=FA_OD, grip_m=POLY, receiver_m=FA_PARK, mag_m=FA_OD, sights='ghost', shield=0.16), flash=0.095)
 fa_add_shotgun('slug_shotgun',dict(barrel=0.52, tube=0.42, pump_y=0.22, stock='wood', stock_m=STOCK_GREEN, fore='poly', fore_m=STOCK_GREEN, receiver_m=BLUED,
-                                    sights='rifle'), flash=0.08)
+                                    sights='ghost'), flash=0.08)  # a ghost ring: rifle sights sit too low over a wooden stock to aim through
 
 
 # ---- lever-action rifle and shotgun: the pump gun's body with a lever for a trigger guard, loaded through a gate on the right
@@ -6801,15 +6804,13 @@ LEVER_FRAMES = {
 
 
 def fa_lever_reloads(wid, s):
-    """Rounds pushed into the gate on the right (the gun rolled to show it), then the lever worked."""
+    """Rounds pushed in under the receiver (the gun rolled to show its underside), then the lever worked."""
     right = lambda: hold(wid, 'R', elbow=(0.22, -0.05, -0.3))
-    x, by, z = 0.03, -0.044, 0.016
-    push = lambda: dict(side='L', parent='new_round', own_space=True, hug=0, at=(x, by - 0.028, z), up=(0, -1, 0), back=(1, 0, 0.3), elbow=(-0.15, 0.05, -0.42),
-                        view_elbow=True, thumb=(x, by - 0.01, z + 0.004), thumb_dir=(0, 1, 0), cup=0.35)
-    roll = dict(off=(-0.11, 0.1, 0.03), rot=(8, -25, -15))  # moved left of the camera, so its right side (the gate) shows
+    # Rounds pushed in under the receiver as on the pump guns (the round and the hand moved forward, clear of the lever).
+    fwd = lambda sp: (sp[0], sp[1], (sp[2][0], sp[2][1] + 0.06, sp[2][2]), sp[3]) if sp[0] == 'move' else sp
     return [
-        dict(roll, set=[('show', 'new_round')], holds=[right(), push()]),
-        dict(roll, set=[('show', 'new_round'), ('move', 'new_round', (-0.006, 0.025, 0), (0, 0, 0))], holds=[right(), push()]),
+        dict(fr, set=[fwd(sp) for sp in fr['set']], holds=[right()] + fr['holds'][1:]) for fr in RELOADS['shotgun'][:2]
+    ] + [
         dict(off=(-0.01, 0.0, 0.02), rot=(4, 10, 4), set=[('pivot', 'lever', 'lever_pin', (40, 0, 0))],
              holds=[right(), hold(wid, 'L', elbow=(-0.16, 0.1 + s.get('pump_y', 0.24) - 0.24, -0.34))]),
     ]
@@ -8029,10 +8030,10 @@ def s_mag():
 def fa_gatling_reloads(wid):
     left = lambda: hold(wid, 'L', elbow=(-0.3, 0.0, -0.38))
     crank = hold(wid, 'R', elbow=(0.26, -0.05, -0.42))
-    top = dict(side='L', parent='mag', hug=0, at=(0, -0.01, 0.235), up=(0, 1, 0), back=(-0.3, 0, 1), elbow=(-0.24, 0.1, -0.35), view_elbow=True,
+    top = dict(side='L', parent='mag', hug=0, at=(0, -0.01, 0.235), up=(0, 1, 0), back=(-0.3, 0, 1), elbow=(-0.4, 0.15, -0.25), view_elbow=True,
                thumb='fist', cup=0.35)
     return [
-        dict(off=(0.0, 0.03, -0.02), rot=(8, 0, 10), set=[('move', 'mag', (0, 0, 0.1), (0, 0, 0))], holds=[crank, top]),
+        dict(off=(0.0, 0.03, -0.02), rot=(8, 0, 10), set=[('move', 'mag', (0, 0, 0.05), (0, 0, 0))], holds=[crank, top]),
         dict(off=(0.0, 0.03, -0.02), rot=(8, 0, 10), set=[('move', 'mag', (0, 0, 0.025), (0, 0, 0))], holds=[crank, top]),
         dict(off=(0.0, 0.0, -0.01), rot=(3, 0, 6), set=[('turn', 'crank', (60, 0, 0))], holds=[crank, left()]),
     ]

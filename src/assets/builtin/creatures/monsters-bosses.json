@@ -23,7 +23,7 @@
     "file": "boss_demon_lord.png",
     "cols": 8,
     "tiles": 2,
-    "size": 3.2,
+    "size": 4.2,
     "height": 2.3,
     "frames": [
      "idle_r0",
@@ -2599,7 +2599,7 @@
     "file": "boss_tentacle.png",
     "cols": 8,
     "tiles": 3,
-    "size": 4.4,
+    "size": 4.9,
     "height": 2.5,
     "frames": [
      "idle_r0",
@@ -2802,7 +2802,7 @@
     "file": "boss_corrupted_guardian.png",
     "cols": 8,
     "tiles": 2,
-    "size": 3.4,
+    "size": 4.2,
     "height": 2.6,
     "frames": [
      "idle_r0",
@@ -2997,7 +2997,7 @@
     "file": "boss_titan_beetle.png",
     "cols": 8,
     "tiles": 3,
-    "size": 3.6,
+    "size": 4.2,
     "height": 1.9,
     "frames": [
      "idle_r0",

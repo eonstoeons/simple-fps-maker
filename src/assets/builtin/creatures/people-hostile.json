@@ -2125,6 +2125,146 @@
    "boss": false,
    "notes": "A deserter: rolled sleeves, war paint, a black bandana."
   },
+  "ppl_enemy_commander": {
+   "name": "Enemy commander",
+   "group": "humans",
+   "family": "Hostile officers",
+   "tags": [
+    "commander",
+    "officer",
+    "leader"
+   ],
+   "packs": [
+    "military"
+   ],
+   "sheet": {
+    "file": "ppl_enemy_commander.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.769,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.28,
+    "height": 6.2,
+    "stride": 0.41,
+    "painChance": 0.3,
+    "keepAway": 3,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "burst",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.1,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.4
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 100,
+      "cooldown": 1.2
+     }
+    ],
+    "drop": {
+     "type": "ammo_bullets",
+     "amount": 6
+    }
+   },
+   "stats": {
+    "health": 90,
+    "damage": 12,
+    "speed": 1.8,
+    "aggression": 60,
+    "sight": 20
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "human",
+    "pitch": 0.9
+   },
+   "boss": false,
+   "notes": "An eyepatched commander in a black greatcoat and crimson beret, with a heavy revolver."
+  },
   "ppl_elite_soldier": {
    "name": "Elite soldier",
    "group": "humans",
@@ -4030,6 +4170,145 @@
    },
    "boss": false,
    "notes": "A hooded cultist with a ritual dagger."
+  },
+  "ppl_rogue_android": {
+   "name": "Rogue android",
+   "group": "humans",
+   "family": "Synthetics",
+   "tags": [
+    "android",
+    "robot",
+    "synthetic"
+   ],
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "sheet": {
+    "file": "ppl_rogue_android.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.792,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.28,
+    "height": 6.3,
+    "stride": 0.42,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.07,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 40,
+    "damage": 10,
+    "speed": 2.4,
+    "aggression": 70,
+    "sight": 14
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "android",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A synthetic gone wrong: fast heavy punches."
   },
   "ppl_enemy_officer": {
    "name": "Military officer",
@@ -7332,6 +7611,144 @@
    },
    "boss": false,
    "notes": "A masterless swordsman under a straw hat."
+  },
+  "ppl_bronze_raider": {
+   "name": "Bronze Age raider (hostile)",
+   "group": "humans",
+   "family": "Ancient enemies",
+   "tags": [
+    "bronze age",
+    "raider",
+    "enemy"
+   ],
+   "packs": [
+    "ancient"
+   ],
+   "sheet": {
+    "file": "ppl_bronze_raider.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.915,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.34,
+    "height": 7.3,
+    "stride": 0.45,
+    "painChance": 0.35,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.35
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.32
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.33,
+      "cooldown": 1.1
+     }
+    ]
+   },
+   "stats": {
+    "health": 70,
+    "damage": 12,
+    "speed": 2.2,
+    "aggression": 65,
+    "sight": 14
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "gunner",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A hostile raider in furs and a horned iron helmet, with a bronze axe and a round shield."
   }
  }
 }

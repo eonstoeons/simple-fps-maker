@@ -98,9 +98,9 @@
     },
     "reload2": {
      "file": "scifi_pistol_reload2.png",
-     "x": 92,
+     "x": 91,
      "y": 37,
-     "w": 378,
+     "w": 379,
      "h": 363,
      "muzzle": [
       253,
@@ -224,9 +224,9 @@
     },
     "reload2": {
      "file": "energy_pistol_reload2.png",
-     "x": 92,
+     "x": 91,
      "y": 7,
-     "w": 378,
+     "w": 379,
      "h": 393,
      "muzzle": [
       252,
@@ -288,9 +288,9 @@
     "fire1": {
      "file": "laser_pistol_fire1.png",
      "x": 269,
-     "y": 175,
+     "y": 174,
      "w": 279,
-     "h": 225,
+     "h": 226,
      "muzzle": [
       307,
       232
@@ -324,10 +324,10 @@
     },
     "aimfire": {
      "file": "laser_pistol_aimfire.png",
-     "x": 206,
-     "y": 183,
-     "w": 184,
-     "h": 217,
+     "x": 205,
+     "y": 182,
+     "w": 185,
+     "h": 218,
      "muzzle": [
       320,
       204
@@ -350,9 +350,9 @@
     },
     "reload2": {
      "file": "laser_pistol_reload2.png",
-     "x": 92,
+     "x": 91,
      "y": 36,
-     "w": 378,
+     "w": 379,
      "h": 364,
      "muzzle": [
       244,
@@ -362,9 +362,9 @@
     "reload3": {
      "file": "laser_pistol_reload3.png",
      "x": 0,
-     "y": 153,
+     "y": 152,
      "w": 500,
-     "h": 247,
+     "h": 248,
      "muzzle": [
       141,
       190
@@ -424,9 +424,9 @@
     "fire2": {
      "file": "scifi_shotgun_fire2.png",
      "x": 287,
-     "y": 220,
+     "y": 219,
      "w": 350,
-     "h": 180,
+     "h": 181,
      "muzzle": [
       301,
       237
@@ -538,9 +538,9 @@
     "idle": {
      "file": "scifi_smg_idle.png",
      "x": 280,
-     "y": 210,
+     "y": 209,
      "w": 339,
-     "h": 190,
+     "h": 191,
      "muzzle": [
       312,
       232
@@ -685,9 +685,9 @@
     "fire2": {
      "file": "scifi_rifle_fire2.png",
      "x": 214,
-     "y": 205,
+     "y": 204,
      "w": 346,
-     "h": 195,
+     "h": 196,
      "muzzle": [
       301,
       232
@@ -712,7 +712,7 @@
      "file": "scifi_rifle_aimfire.png",
      "x": 165,
      "y": 172,
-     "w": 239,
+     "w": 240,
      "h": 228,
      "muzzle": [
       320,
@@ -799,9 +799,9 @@
     },
     "fire1": {
      "file": "laser_rifle_fire1.png",
-     "x": 218,
+     "x": 217,
      "y": 208,
-     "w": 382,
+     "w": 383,
      "h": 192,
      "muzzle": [
       304,
@@ -936,9 +936,9 @@
     },
     "fire2": {
      "file": "scifi_sniper_fire2.png",
-     "x": 218,
+     "x": 217,
      "y": 154,
-     "w": 386,
+     "w": 388,
      "h": 246,
      "muzzle": [
       291,
@@ -1073,9 +1073,9 @@
     },
     "aim": {
      "file": "scifi_launcher_aim.png",
-     "x": 271,
+     "x": 252,
      "y": 170,
-     "w": 369,
+     "w": 388,
      "h": 230,
      "muzzle": [
       360,
@@ -1088,9 +1088,9 @@
     },
     "aimfire": {
      "file": "scifi_launcher_aimfire.png",
-     "x": 255,
+     "x": 236,
      "y": 110,
-     "w": 385,
+     "w": 404,
      "h": 290,
      "muzzle": [
       362,
@@ -1215,9 +1215,9 @@
     "aimfire": {
      "file": "energy_cannon_aimfire.png",
      "x": 9,
-     "y": 192,
+     "y": 191,
      "w": 412,
-     "h": 208,
+     "h": 209,
      "muzzle": [
       320,
       248

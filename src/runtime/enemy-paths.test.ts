@@ -167,7 +167,7 @@ describe('distance maps', () => {
 });
 
 /** A flat open world with no walls: the brain's view of the game. */
-function world(player: { x: number; y: number }) {
+function world(player: { x: number; y: number }, lineClear: EnemyHost['lineClear'] = () => true) {
   const p: PlayerState = { x: player.x, y: player.y, z: 0, vz: 0, yaw: 0, pitch: 0, onGround: true, eyeZ: 5 };
   const target: Target = { p, dead: false };
   let seed = 11;
@@ -177,7 +177,7 @@ function world(player: { x: number; y: number }) {
     target: () => target,
     nav: { dist: new Int32Array([5]), next: () => null, away: () => null } as unknown as Nav,
     rand: () => (seed = (seed * 16807) % 2147483647) / 2147483647,
-    lineClear: () => true,
+    lineClear,
     moveEnemy: (e, dx, dy) => {
       e.x += dx;
       e.y += dy;
@@ -239,6 +239,42 @@ describe('the enemy brain', () => {
     }
     expect(leapt).toBe(false);
     expect(e.x).toBe(12.5);
+  });
+
+  // A wall from x 12 to 13, with a large window in it from height 3 to 7 (the only way through).
+  const windowLine: EnemyHost['lineClear'] = (ax, _ay, az, bx, _by, bz) => {
+    for (let i = 0; i <= 400; i++) {
+      const x = ax + ((bx - ax) * i) / 400;
+      const z = az + ((bz - az) * i) / 400;
+      if (x >= 12 && x < 13 && (z < 3 || z >= 7)) return false;
+    }
+    return true;
+  };
+
+  it('the Warlord behind a window sees the player through it, and shoots through it rather than over it', () => {
+    const w = world({ x: 9.5, y: 8.5 }, windowLine);
+    const e = makeEnemy('e', 'boss', stats(3), 17.5, 8.5, 0, 180, false);
+    expect(windowLine(e.x, e.y, enemyEye(e, 0.85), w.p.x, w.p.y, w.p.eyeZ), 'its eyes (11 steps up) are above the window').toBe(false);
+    expect(w.brain.sees(e, w.p)).toBe(true);
+    const chest = w.p.z + 6 * 0.55;
+    const z = w.brain.shootFrom(e, w.p, 0.7, chest);
+    expect(z).not.toBeNull();
+    expect(windowLine(e.x, e.y, z!, w.p.x, w.p.y, chest), `the shot from height ${z} goes through the window`).toBe(true);
+    w.brain.wake(e);
+    for (let i = 0; i < 60 * 10 && !w.thrown.length; i++) w.brain.update(e, 1 / 60);
+    expect(w.thrown.length, 'it fired at the player').toBeGreaterThan(0);
+  });
+
+  it('a hound does not pounce at a player behind a window (it would only hit the wall)', () => {
+    const w = world({ x: 10.5, y: 8.5 }, windowLine);
+    const e = makeEnemy('e', 'hound', stats(0.01), 13.6, 8.5, 0, 180, false);
+    w.brain.wake(e);
+    let leapt = false;
+    for (let i = 0; i < 60 * 5; i++) {
+      w.brain.update(e, 1 / 60);
+      leapt ||= !!e.leap;
+    }
+    expect(leapt).toBe(false);
   });
 
   it('a tall enemy looks and shoots from under the ceiling', () => {

@@ -3612,7 +3612,8 @@ def finish_main(args):
         for frame in frames_of(wid):
             src = os.path.join(renders, f'view_{wid}_{frame}.png')
             info = meta['view'][wid][frame]
-            small = finish_view(Image.open(src), Image.open(src[:-4] + '_id.png'), spec.get('colors', 48))
+            colors = spec.get('colors', 48)
+            small = finish_view(Image.open(src), Image.open(src[:-4] + '_id.png'), colors)
             if small.size != (BASE_W, BASE_H):
                 raise SystemExit(f'{wid} {frame}: rendered at {small.size} (a preview?), expected {(BASE_W, BASE_H)}')
             bb = small.getchannel('A').getbbox()
@@ -3621,6 +3622,12 @@ def finish_main(args):
             crop = small.crop(bb)
             fname = f'{wid}_{frame}.png'
             sizes[fname] = save_pal(crop, os.path.join(folder, fname))
+            while sizes[fname] > 12000 and colors > 24:  # keep every frame well under 15 KB: fewer colours
+                colors -= 8
+                small = finish_view(Image.open(src), Image.open(src[:-4] + '_id.png'), colors)
+                bb = small.getchannel('A').getbbox()
+                crop = small.crop(bb)
+                sizes[fname] = save_pal(crop, os.path.join(folder, fname))
             mx, my = info['muzzle']
             entry_frames[frame] = {'file': fname, 'x': bb[0], 'y': bb[1], 'w': crop.width, 'h': crop.height,
                                    'muzzle': [round(mx * BASE_W), round(my * BASE_H)]}

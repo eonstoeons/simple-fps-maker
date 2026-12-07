@@ -953,6 +953,7 @@ export function Session(props: SessionProps) {
     'play-view',
     touch ? 'touch' : '',
     cutscene ? 'in-cutscene' : '',
+    paused ? 'paused' : '',
     `hud-${hudSet.style}`,
     prefsNow.hudColors !== 'normal' ? `hud-cb-${prefsNow.hudColors}` : '',
     prefsNow.contrast ? 'hud-contrast' : '',

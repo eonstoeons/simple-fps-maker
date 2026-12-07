@@ -77,8 +77,8 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 |---|---|---|---|---|
 | SAV-1 | CRITICAL | an edit made while a save is being written is thrown away and marked saved | critic approved | saving-safety.test.ts, gauntlet-saving.spec.ts |
 | SAV-2 | CRITICAL | unsaved changes outside the maps (name, settings, story, art, episodes) are never offered after a crash | critic approved | saving-safety.test.ts |
-| SAV-3 | CRITICAL | a failed async AI batch wipes the owner's own edits made during it | reopened: Ctrl+S "Open the other copy (drop mine)" during a waiting request, then the request fails/succeeds: editor returns to the dropped copy and the next Ctrl+S silently overwrites the other tab (loadIntoEditor does not end the batch) | gauntlet-saving.spec.ts |
-| SAV-4 | CRITICAL | two tabs on one project: the last save silently wins and deletes the other's recovery copy and art | reopened: two tabs saving at the same moment are both told saved and one room is lost (summary read and save write are separate transactions) | saving-safety.test.ts |
+| SAV-3 | CRITICAL | a failed async AI batch wipes the owner's own edits made during it | fixed again, awaiting a fresh critic | gauntlet-saving.spec.ts |
+| SAV-4 | CRITICAL | two tabs on one project: the last save silently wins and deletes the other's recovery copy and art | fixed again, awaiting a fresh critic | saving-safety.test.ts |
 | SAV-5 | CRITICAL | `sfm.newProject`/`openProject`/`importBackup` throw away unsaved changes | critic approved | gauntlet-saving.spec.ts |
 | SAV-6 | CRITICAL | bringing in a map loses its dialogues, silently | critic approved | saving-safety.test.ts |
 | SAV-7 | CRITICAL | F5 during a cutscene or on the score screen reloads the page and loses the run | critic approved | gauntlet-saving.spec.ts |
@@ -94,7 +94,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | SAV-17 | CRITICAL | an AI batch that never finishes leaves the editor with no undo (API hunter A14) | critic approved | gauntlet-saving.spec.ts |
 | SAV-18 | HIGH | a huge or hostile .zip is unpacked whole before any size check (found by the builder; now capped at 256 MB a file, 1 GB in all) | critic approved | saving-safety.test.ts |
 | SAV-19 | CRITICAL | a file with thousands of maps or giant maps is loaded without limit (found by the builder; now 500 maps and a cell budget, with a repair note) | critic approved | saving-safety.test.ts |
-| SAV-20 | MEDIUM | a picture over 8192 pixels is decoded before being refused (found by the builder) | reopened (narrow): a JPEG with stray 00 bytes before its frame header passes the size check, is decoded at 8193 px and refused with the wrong reason | saving-safety.test.ts |
+| SAV-20 | MEDIUM | a picture over 8192 pixels is decoded before being refused (found by the builder) | fixed again, awaiting a fresh critic | saving-safety.test.ts |
 | SAV-21 | MEDIUM | saving art, copying assets or importing parts writes into a different project if one is opened during the wait (found by the builder) | critic approved | saving-safety.test.ts |
 | SAV-22 | LOW | `sfm.save()` answers false on a two-tab conflict with no `lastError` | critic approved | gauntlet-api.spec.ts |
 | SAV-23 | CRITICAL | after a two-tab conflict, Recover then Save silently replaces the newer saved work (saving critic held-out 2) | critic approved | saving-safety.test.ts, gauntlet-saving.spec.ts |
@@ -105,7 +105,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | SAV-28 | LOW | release/Scripted Example.sfm (pre-aiming) opens with minigun aim on/zoom changed by the new default; aiming stays off so it plays the same | open | critic2 report |
 | SAV-29 | LOW | the studio's sheet-PNG path refuses a too-big picture with "could not be read. Use a PNG" (wrong reason) | critic approved | needs a test |
 | SAV-30 | LOW | AI_GUIDE.md "What to expect" doesn't say the owner can keep working during a request, or that Ctrl+Z ends a waiting one | critic approved | docs |
-| SAV-31 | CRITICAL | "Copy from another project" (and likely Import parts) closes whatever window is open when it finishes: an unsaved pixel-art drawing opened meanwhile is lost (CopyAssetsDialog.tsx:47 closeDialog after await) | open | critic3-ss |
+| SAV-31 | CRITICAL | "Copy from another project" (and likely Import parts) closes whatever window is open when it finishes: an unsaved pixel-art drawing opened meanwhile is lost (CopyAssetsDialog.tsx:47 closeDialog after await) | fixed, awaiting critic | critic3-ss |
 
 ### MP: multiplayer
 
@@ -213,7 +213,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | id | sev | bug | status | test |
 |---|---|---|---|---|
 | ENM-1 | HIGH | tall enemies look from above the ceiling: the Warlord never sees or attacks in a normal room | critic approved | gauntlet-enemies.spec.ts |
-| ENM-2 | HIGH | ranged enemies have a dead zone where they neither attack nor move | reopened: 18 of 67 ranged kinds never fight back through a big window (Warlord, 7 library bosses look from eye height above the window; fliers hover and never attack) | gauntlet-enemies.spec.ts |
+| ENM-2 | HIGH | ranged enemies have a dead zone where they neither attack nor move | fixed again, awaiting a fresh critic | gauntlet-enemies.spec.ts |
 | ENM-3 | HIGH | non-swimmers stick at deep water even when there is a dry way round | critic approved | gauntlet-enemies.spec.ts |
 | ENM-4 | HIGH | the Warlord cannot pass any 1-cell doorway or corridor | critic approved | gauntlet-enemies.spec.ts |
 | ENM-5 | MEDIUM | an enemy killed in mid-air floats down slowly; its ammo hangs in the air | critic approved | gauntlet-enemies.spec.ts |
@@ -234,12 +234,12 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | ENM-20 | MEDIUM | a crowd jams at the mouth of a 1-cell corridor: 3 of 6 never get through in 60 s (probably old) | critic approved | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
 | ENM-21 | MEDIUM | an enemy stays stuck for good on a solid prop in its path (distance map ignores props); seen in the fantasy and survival templates (probably old) | critic approved | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
 | ENM-22 | LOW | zombies queue in single file in open rooms and never go round the front one | critic approved | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
-| ENM-23 | LOW | the Warlord's head is cut off by the ceiling in an 8-step room | declined design accepted, but the promised manual advice (14+ step rooms for the Warlord) does not exist: add it or a map-check hint | n/a |
+| ENM-23 | LOW | the Warlord's head is cut off by the ceiling in an 8-step room | advice added to MANUAL.md and an enemy-too-tall map check; awaiting a fresh critic | n/a |
 | ENM-24 | LOW | `play.navDistance` answers -1 until the first game step | critic approved | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
 | ENM-25 | LOW | bots call `nav.next` without their position (bots.ts) and may stick at stair tops (untested) | critic approved | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
-| ENM-26 | LOW | in crowds, enemies end partly inside the player (8 Warlords: centre 0.52 from the player with a 0.62 body; T-rex 0.2 too close in a crowd of 40) | open | critic3-esw |
-| ENM-27 | LOW | enemies queued at 1-cell gaps jitter (4 of 40 reverse 15-27 times in 10 s) | open | critic3-esw |
-| ENM-28 | LOW | an enemy a door is put on is moved by distance, not connection: from a sealed pocket it can land two cells away through a wall in the player's room | open | critic3-esw |
+| ENM-26 | LOW | in crowds, enemies end partly inside the player (8 Warlords: centre 0.52 from the player with a 0.62 body; T-rex 0.2 too close in a crowd of 40) | fixed, awaiting critic | critic3-esw |
+| ENM-27 | LOW | enemies queued at 1-cell gaps jitter (4 of 40 reverse 15-27 times in 10 s) | fixed, awaiting critic | critic3-esw |
+| ENM-28 | LOW | an enemy a door is put on is moved by distance, not connection: from a sealed pocket it can land two cells away through a wall in the player's room | fixed, awaiting critic | critic3-esw |
 
 (Enemy hunter's E12 is MP-4; E13 is MP-17; the skip part of E9 is STY-7.)
 
@@ -260,8 +260,8 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | RND-12 | LOW | `play.face` does not limit the pitch | critic approved | gauntlet-renderer.spec.ts |
 | RND-13 | HIGH | a graphics-card restore that fails leaves a black, frozen game with no message (renderer stays lost, Session hides "restoring…") (critic2-cr) | fixed, awaiting critic | critic2-cr-heldout.spec.ts CR2-6 |
 | RND-14 | MEDIUM | regression from the RND-10 fix: a size-2 Work light in a default room lights only the room upstairs, or nothing with no storey above (old build lit it) | fixed, awaiting critic | critic2-cr-heldout.spec.ts CR2-7 |
-| RND-15 | LOW | if the browser never gives the graphics context back, "restoring…" stays on screen for ever (render builder) | open | needs a test |
-| RND-16 | MEDIUM | in a room two walls high (roomHeight 16) the plaster ceiling renders dark sky-blue at night; a one-wall room is fine (likely the roof span top sits at the ceiling height, lit as outdoors, drawn both sides) | open | textures agent, ceiling-marks spec |
+| RND-15 | LOW | if the browser never gives the graphics context back, "restoring…" stays on screen for ever (render builder) | fixed, awaiting critic | needs a test |
+| RND-16 | MEDIUM | in a room two walls high (roomHeight 16) the plaster ceiling renders dark sky-blue at night; a one-wall room is fine (likely the roof span top sits at the ceiling height, lit as outdoors, drawn both sides) | fixed, awaiting critic | textures agent, ceiling-marks spec |
 
 ### SH: player shell and exported games
 
@@ -288,8 +288,9 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | SH-23 | MEDIUM | one A on the score screen also skips the first slide of the next map's intro (each map's new Gamepads doesn't know A is held) | critic approved | critic2-shell-heldout.spec.ts 2 |
 | SH-24 | MEDIUM | Back/Esc on a story screen that can't be skipped opens the pause menu hidden behind it; the game is paused when the story ends | critic approved | critic2-shell probe2 |
 | SH-25 | LOW | in a skippable cutscene, one A skips the whole cutscene including its conversation; keyboard Enter goes one line | critic approved | needs a test |
-| SH-26 | MEDIUM | Esc or Android Back on a conversation that can't be skipped opens the pause menu under the dialogue box; on a phone the menu's buttons are covered and answers can be tapped while paused (controller Start is ignored there) | open | critic3-ss shots/b1-Back-at-window.png |
-| SH-27 | LOW | key repeat runs through story screens that can't be skipped (SequencePlayer ignores e.repeat): holding Enter from the score screen skips the next map's intro | open | critic3-ss B3 |
+| SH-26 | MEDIUM | Esc or Android Back on a conversation that can't be skipped opens the pause menu under the dialogue box; on a phone the menu's buttons are covered and answers can be tapped while paused (controller Start is ignored there) | fixed, awaiting critic | critic3-ss shots/b1-Back-at-window.png |
+| SH-27 | LOW | key repeat runs through story screens that can't be skipped (SequencePlayer ignores e.repeat): holding Enter from the score screen skips the next map's intro | fixed, awaiting critic | critic3-ss B3 |
+| SH-28 | LOW | while paused, an over-the-action conversation box (one that does not stop the game) shows above the pause menu (menu z-index 3, box 5) | fixed, awaiting critic | shell builder |
 
 (Shell hunter's SH-4, SH-7, SH-9 and SH-11 are STY-6, STY-13, SAV-7 and STY-12.)
 
@@ -300,7 +301,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | EDT-3 | CRITICAL | Esc or a click outside the pixel art maker throws the drawing away without asking | critic approved | gauntlet-editor.spec.ts |
 | EDT-4 | CRITICAL | Esc closes a story window and loses the words being typed | critic approved | gauntlet-editor.spec.ts |
 | EDT-5 | CRITICAL | closing the tab does not warn about an unsaved drawing or animation | critic approved | gauntlet-editor.spec.ts |
-| EDT-6 | CRITICAL | Ctrl+S while typing in a box saves the old value | reopened: five name boxes (map, floor, boss, person, destination) drop a space typed just before Ctrl+S ("Castle " Ctrl+S "Gate" -> "CastleGate") | gauntlet-editor.spec.ts |
+| EDT-6 | CRITICAL | Ctrl+S while typing in a box saves the old value | fixed again, awaiting a fresh critic | gauntlet-editor.spec.ts |
 | EDT-7 | CRITICAL | after undoing a map resize, Delete erases cells that were never selected | critic approved | gauntlet-editor.spec.ts |
 | EDT-1 | HIGH | "Pick doors" silently swallows every map click once its switch is off screen | critic approved | gauntlet-editor.spec.ts |
 | EDT-2 | HIGH | switching maps during "drag an area" kills every keyboard shortcut | critic approved | gauntlet-editor.spec.ts |
@@ -323,9 +324,10 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | EDT-24 | LOW | compact: the "Created project" toast is cut off at the left edge (old; now up to 1099 px) | critic approved | needs a test |
 | EDT-25 | LOW | a new note page starts with real text "Write the text here.", so typing is added after it (old) | critic approved | needs a test |
 | EDT-26 | LOW | Ctrl+O and Ctrl+N still work while a drawing window is open; the project can close underneath it (the drawing stays, nothing lost) (editor builder) | open | needs a test |
-| EDT-27 | CRITICAL | Animation studio "Open…" replaces an unsaved animation without asking; undo cleared, Esc then closes without asking (old code, StudioDialog.tsx st-open-file) | open | critic2-editor-heldout.spec.ts 7 |
-| EDT-28 | LOW | a focused, closed drop-down still changes on letters that aren't tool keys ("n" sets Weather to None) | open | critic2-editor |
-| EDT-29 | LOW | at 1100x760 the project name is cut with "…" where the old build showed it whole | open | critic2-editor ab/1100 |
+| EDT-27 | CRITICAL | Animation studio "Open…" replaces an unsaved animation without asking; undo cleared, Esc then closes without asking (old code, StudioDialog.tsx st-open-file) | fixed, awaiting critic | critic2-editor-heldout.spec.ts 7 |
+| EDT-28 | LOW | a focused, closed drop-down still changes on letters that aren't tool keys ("n" sets Weather to None) | fixed, awaiting critic | critic2-editor |
+| EDT-29 | LOW | at 1100x760 the project name is cut with "…" where the old build showed it whole | fixed, awaiting critic | critic2-editor ab/1100 |
+| EDT-30 | MEDIUM | creatures.spec: the editor Creatures tab sci-fi genre filter does not show the test turret card (seen by the enemies builder; cause not confirmed) | with the editor builder | creatures.spec.ts |
 | API-23 | LOW | sfm.story.addDocument still fills a new page with "Write the text here." (the editor now starts empty with a hint) | fixed, awaiting critic | critic2-editor |
 
 ### GEN: found while building the asset library

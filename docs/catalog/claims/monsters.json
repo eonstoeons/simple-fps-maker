@@ -33,7 +33,7 @@
   "covers": [
    "creature:undead_crawler"
   ],
-  "notes": "monsters pack; checked on review undead_crawler: pass 3 (preview renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review undead_crawler: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Armored zombie",
@@ -69,7 +69,7 @@
   "covers": [
    "creature:undead_brute"
   ],
-  "notes": "monsters pack; checked on review undead_brute: pass 2 (preview renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review undead_brute: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Zombie soldier",
@@ -123,7 +123,7 @@
   "covers": [
    "creature:undead_brute"
   ],
-  "notes": "monsters pack; checked on review undead_brute: pass 2 (preview renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review undead_brute: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Large undead brute",
@@ -132,7 +132,7 @@
   "covers": [
    "creature:undead_brute"
   ],
-  "notes": "monsters pack; checked on review undead_brute: pass 2 (preview renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review undead_brute: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Giant zombie",
@@ -141,7 +141,7 @@
   "covers": [
    "creature:undead_brute"
   ],
-  "notes": "monsters pack; checked on review undead_brute: pass 2 (preview renders, 2026-12-06). The zombie brute is the big zombie."
+  "notes": "monsters pack; checked on review undead_brute: pass 8 (final renders, 2026-12-06). The zombie brute is the big zombie."
  },
  {
   "name": "Screamer",
@@ -267,7 +267,7 @@
   "covers": [
    "creature:undead_skeleton_mage"
   ],
-  "notes": "monsters pack; checked on review undead_skeleton_mage: pass 3 (preview renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review undead_skeleton_mage: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Skeleton",
@@ -303,7 +303,7 @@
   "covers": [
    "creature:undead_lich"
   ],
-  "notes": "monsters pack; checked on review undead_lich: pass 3 (preview renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review undead_lich: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Wraith",
@@ -333,6 +333,15 @@
   "notes": "monsters pack; checked on review undead_knight: pass 4 (final renders, 2026-12-06)."
  },
  {
+  "name": "Undead executioner",
+  "cat": "Enemies and monsters",
+  "sub": "Undead",
+  "covers": [
+   "creature:undead_executioner"
+  ],
+  "notes": "monsters pack; checked on review undead_executioner: pass 8 (final renders, 2026-12-06)."
+ },
+ {
   "name": "Revenant",
   "cat": "Enemies and monsters",
   "sub": "Undead",
@@ -347,9 +356,20 @@
   "sub": "Undead",
   "covers": [
    "creature:undead_shroud",
+   "creature:undead_ghost_knight",
+   "creature:undead_paladin",
    "creature:undead_skeleton_brute"
   ],
-  "notes": "monsters pack; checked on review undead_shroud: pass 4 (final renders, 2026-12-06); undead_skeleton_brute: pass 4 (final renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review undead_shroud: pass 4 (final renders, 2026-12-06); undead_ghost_knight: pass 8 (final renders, 2026-12-06); undead_paladin: pass 8 (final renders, 2026-12-06); undead_skeleton_brute: pass 4 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Crawling corpse swarm",
+  "cat": "Enemies and monsters",
+  "sub": "Undead",
+  "covers": [
+   "creature:undead_hand_swarm"
+  ],
+  "notes": "monsters pack; checked on review undead_hand_swarm: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Lesser demon",
@@ -484,7 +504,7 @@
   "covers": [
    "creature:demon_shadow"
   ],
-  "notes": "monsters pack; checked on review demon_shadow: pass 3 (preview renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review demon_shadow: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Shadow creature",
@@ -493,7 +513,7 @@
   "covers": [
    "creature:demon_shadow"
   ],
-  "notes": "monsters pack; checked on review demon_shadow: pass 3 (preview renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review demon_shadow: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Abyssal stalker",
@@ -502,7 +522,7 @@
   "covers": [
    "creature:demon_shadow"
   ],
-  "notes": "monsters pack; checked on review demon_shadow: pass 3 (preview renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review demon_shadow: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Exploding demon",
@@ -586,6 +606,15 @@
   "notes": "monsters pack; checked on review undead_ghost: pass 4 (final renders, 2026-12-06)."
  },
  {
+  "name": "Demon caster",
+  "cat": "Enemies and monsters",
+  "sub": "Demons and hellspawn",
+  "covers": [
+   "creature:demon_sorcerer"
+  ],
+  "notes": "monsters pack; checked on review demon_sorcerer: pass 8 (final renders, 2026-12-06)."
+ },
+ {
   "name": "Lava beast",
   "cat": "Enemies and monsters",
   "sub": "Demons and hellspawn",
@@ -595,6 +624,15 @@
   "notes": "monsters pack; checked on review boss_hell_beast: pass 4 (final renders, 2026-12-06). A boss: the hell beast is a giant horned beast with lava cracks."
  },
  {
+  "name": "Hellspawn swarm",
+  "cat": "Enemies and monsters",
+  "sub": "Demons and hellspawn",
+  "covers": [
+   "creature:demon_imp_swarm"
+  ],
+  "notes": "monsters pack; checked on review demon_imp_swarm: pass 8 (final renders, 2026-12-06)."
+ },
+ {
   "name": "Horned beast",
   "cat": "Enemies and monsters",
   "sub": "Demons and hellspawn",
@@ -602,6 +640,15 @@
    "creature:boss_hell_beast"
   ],
   "notes": "monsters pack; checked on review boss_hell_beast: pass 4 (final renders, 2026-12-06). A boss: the hell beast."
+ },
+ {
+  "name": "Soul eater",
+  "cat": "Enemies and monsters",
+  "sub": "Demons and hellspawn",
+  "covers": [
+   "creature:demon_soul_eater"
+  ],
+  "notes": "monsters pack; checked on review demon_soul_eater: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Giant spider",
@@ -647,6 +694,15 @@
    "creature:bug_jumping_spider"
   ],
   "notes": "monsters pack; checked on review bug_jumping_spider: pass 4 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Giant scorpion",
+  "cat": "Enemies and monsters",
+  "sub": "Insects and arachnids",
+  "covers": [
+   "creature:bug_giant_scorpion"
+  ],
+  "notes": "monsters pack; checked on review bug_giant_scorpion: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Giant beetle",
@@ -766,6 +822,51 @@
   "notes": "monsters pack; checked on review bug_spiderling: pass 4 (final renders, 2026-12-06)."
  },
  {
+  "name": "Spider swarm",
+  "cat": "Enemies and monsters",
+  "sub": "Insects and arachnids",
+  "covers": [
+   "creature:bug_spider_swarm"
+  ],
+  "notes": "monsters pack; checked on review bug_spider_swarm: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Insect swarm",
+  "cat": "Enemies and monsters",
+  "sub": "Insects and arachnids",
+  "covers": [
+   "creature:bug_fly_swarm"
+  ],
+  "notes": "monsters pack; checked on review bug_fly_swarm: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Parasite swarm",
+  "cat": "Enemies and monsters",
+  "sub": "Insects and arachnids",
+  "covers": [
+   "creature:bug_tick_swarm"
+  ],
+  "notes": "monsters pack; checked on review bug_tick_swarm: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Scorpion swarm",
+  "cat": "Enemies and monsters",
+  "sub": "Insects and arachnids",
+  "covers": [
+   "creature:bug_scorpion_swarm"
+  ],
+  "notes": "monsters pack; checked on review bug_scorpion_swarm: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Flesh-eating larvae",
+  "cat": "Enemies and monsters",
+  "sub": "Insects and arachnids",
+  "covers": [
+   "creature:bug_larva_swarm"
+  ],
+  "notes": "monsters pack; checked on review bug_larva_swarm: pass 8 (final renders, 2026-12-06)."
+ },
+ {
   "name": "Other oversized insects",
   "cat": "Enemies and monsters",
   "sub": "Insects and arachnids",
@@ -777,13 +878,31 @@
   "notes": "monsters pack; checked on review bug_mutant_roach: pass 4 (final renders, 2026-12-06); bug_giant_beetle: pass 4 (final renders, 2026-12-06); bug_giant_hornet: pass 4 (final renders, 2026-12-06)."
  },
  {
+  "name": "Nest guardian",
+  "cat": "Enemies and monsters",
+  "sub": "Insects and arachnids",
+  "covers": [
+   "creature:bug_nest_guardian"
+  ],
+  "notes": "monsters pack; checked on review bug_nest_guardian: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Insectoid hunter",
+  "cat": "Enemies and monsters",
+  "sub": "Insects and arachnids",
+  "covers": [
+   "creature:bug_insectoid"
+  ],
+  "notes": "monsters pack; checked on review bug_insectoid: pass 8 (final renders, 2026-12-06)."
+ },
+ {
   "name": "Alien warrior",
   "cat": "Enemies and monsters",
   "sub": "Alien creatures",
   "covers": [
    "creature:alien_trooper"
   ],
-  "notes": "monsters pack; checked on review alien_trooper: pass 4 (final renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review alien_trooper: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Alien infantry",
@@ -792,7 +911,7 @@
   "covers": [
    "creature:alien_trooper"
   ],
-  "notes": "monsters pack; checked on review alien_trooper: pass 4 (final renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review alien_trooper: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Alien brute",
@@ -828,7 +947,7 @@
   "covers": [
    "creature:alien_drone"
   ],
-  "notes": "monsters pack; checked on review alien_drone: pass 2 (preview renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review alien_drone: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Alien crawler",
@@ -837,7 +956,7 @@
   "covers": [
    "creature:alien_crawler"
   ],
-  "notes": "monsters pack; checked on review alien_crawler: pass 2 (preview renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review alien_crawler: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Crawling alien",
@@ -846,7 +965,7 @@
   "covers": [
    "creature:alien_crawler"
   ],
-  "notes": "monsters pack; checked on review alien_crawler: pass 2 (preview renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review alien_crawler: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Alien ambusher",
@@ -855,7 +974,7 @@
   "covers": [
    "creature:alien_crawler"
   ],
-  "notes": "monsters pack; checked on review alien_crawler: pass 2 (preview renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review alien_crawler: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Alien stalker",
@@ -894,6 +1013,42 @@
   "notes": "monsters pack; checked on review alien_parasite: pass 4 (final renders, 2026-12-06)."
  },
  {
+  "name": "Alien sniper",
+  "cat": "Enemies and monsters",
+  "sub": "Alien creatures",
+  "covers": [
+   "creature:alien_sniper"
+  ],
+  "notes": "monsters pack; checked on review alien_sniper: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Alien scout",
+  "cat": "Enemies and monsters",
+  "sub": "Alien creatures",
+  "covers": [
+   "creature:alien_scout"
+  ],
+  "notes": "monsters pack; checked on review alien_scout: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Alien commander",
+  "cat": "Enemies and monsters",
+  "sub": "Alien creatures",
+  "covers": [
+   "creature:alien_commander"
+  ],
+  "notes": "monsters pack; checked on review alien_commander: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Alien sentinel",
+  "cat": "Enemies and monsters",
+  "sub": "Alien creatures",
+  "covers": [
+   "creature:alien_sentinel"
+  ],
+  "notes": "monsters pack; checked on review alien_sentinel: pass 8 (final renders, 2026-12-06)."
+ },
+ {
   "name": "Alien spitter",
   "cat": "Enemies and monsters",
   "sub": "Alien creatures",
@@ -912,6 +1067,78 @@
   "notes": "monsters pack; checked on review alien_spitter: pass 4 (final renders, 2026-12-06)."
  },
  {
+  "name": "Alien swarm",
+  "cat": "Enemies and monsters",
+  "sub": "Alien creatures",
+  "covers": [
+   "creature:alien_swarm"
+  ],
+  "notes": "monsters pack; checked on review alien_swarm: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Mimic",
+  "cat": "Enemies and monsters",
+  "sub": "Alien creatures",
+  "covers": [
+   "creature:alien_mimic"
+  ],
+  "notes": "monsters pack; checked on review alien_mimic: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Parasite host",
+  "cat": "Enemies and monsters",
+  "sub": "Alien creatures",
+  "covers": [
+   "creature:alien_parasite_host"
+  ],
+  "notes": "monsters pack; checked on review alien_parasite_host: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Alien queen",
+  "cat": "Enemies and monsters",
+  "sub": "Alien creatures",
+  "covers": [
+   "creature:boss_alien_queen"
+  ],
+  "notes": "monsters pack; checked on review boss_alien_queen: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Alien broodmother",
+  "cat": "Enemies and monsters",
+  "sub": "Alien creatures",
+  "covers": [
+   "creature:boss_alien_queen"
+  ],
+  "notes": "monsters pack; checked on review boss_alien_queen: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Alien boss",
+  "cat": "Enemies and monsters",
+  "sub": "Alien creatures",
+  "covers": [
+   "creature:boss_alien_queen"
+  ],
+  "notes": "monsters pack; checked on review boss_alien_queen: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Alien hunter",
+  "cat": "Enemies and monsters",
+  "sub": "Alien creatures",
+  "covers": [
+   "creature:alien_hunter"
+  ],
+  "notes": "monsters pack; checked on review alien_hunter: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Alien infiltrator",
+  "cat": "Enemies and monsters",
+  "sub": "Alien creatures",
+  "covers": [
+   "creature:alien_infiltrator"
+  ],
+  "notes": "monsters pack; checked on review alien_infiltrator: pass 8 (final renders, 2026-12-06)."
+ },
+ {
   "name": "Tentacle monster",
   "cat": "Enemies and monsters",
   "sub": "Alien creatures",
@@ -928,6 +1155,42 @@
    "creature:alien_brute"
   ],
   "notes": "monsters pack; checked on review alien_brute: pass 4 (final renders, 2026-12-06). The alien brute (a huge armoured alien) serves as the hive guardian."
+ },
+ {
+  "name": "Telepathic creature",
+  "cat": "Enemies and monsters",
+  "sub": "Alien creatures",
+  "covers": [
+   "creature:alien_telepath"
+  ],
+  "notes": "monsters pack; checked on review alien_telepath: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Alien overlord",
+  "cat": "Enemies and monsters",
+  "sub": "Alien creatures",
+  "covers": [
+   "creature:alien_commander"
+  ],
+  "notes": "monsters pack; checked on review alien_commander: pass 8 (final renders, 2026-12-06). The alien commander (an officer in gold-bronze armour with a red cape and a tall crest) serves as the alien overlord."
+ },
+ {
+  "name": "Symbiotic creature",
+  "cat": "Enemies and monsters",
+  "sub": "Alien creatures",
+  "covers": [
+   "creature:alien_parasite_host"
+  ],
+  "notes": "monsters pack; checked on review alien_parasite_host: pass 8 (final renders, 2026-12-06). The parasite host (a man with an alien growth living on him) serves as a symbiotic creature."
+ },
+ {
+  "name": "Biomechanical monster",
+  "cat": "Enemies and monsters",
+  "sub": "Alien creatures",
+  "covers": [
+   "creature:alien_biomech"
+  ],
+  "notes": "monsters pack; checked on review alien_biomech: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Failed experiment",
@@ -1098,7 +1361,7 @@
   "covers": [
    "creature:mutant_abomination"
   ],
-  "notes": "monsters pack; checked on review mutant_abomination: pass 2 (preview renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review mutant_abomination: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Abomination",
@@ -1107,7 +1370,25 @@
   "covers": [
    "creature:mutant_abomination"
   ],
-  "notes": "monsters pack; checked on review mutant_abomination: pass 2 (preview renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review mutant_abomination: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Fungal humanoid",
+  "cat": "Enemies and monsters",
+  "sub": "Mutants and experiments",
+  "covers": [
+   "creature:mutant_fungal"
+  ],
+  "notes": "monsters pack; checked on review mutant_fungal: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Failed clone",
+  "cat": "Enemies and monsters",
+  "sub": "Mutants and experiments",
+  "covers": [
+   "creature:mutant_clone"
+  ],
+  "notes": "monsters pack; checked on review mutant_clone: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Experimental super-soldier",
@@ -1137,6 +1418,24 @@
   "notes": "monsters pack; checked on review boss_mutant_titan: pass 4 (final renders, 2026-12-06)."
  },
  {
+  "name": "Stitched monster",
+  "cat": "Enemies and monsters",
+  "sub": "Mutants and experiments",
+  "covers": [
+   "creature:mutant_stitched"
+  ],
+  "notes": "monsters pack; checked on review mutant_stitched: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Biological weapon",
+  "cat": "Enemies and monsters",
+  "sub": "Mutants and experiments",
+  "covers": [
+   "creature:mutant_bioweapon"
+  ],
+  "notes": "monsters pack; checked on review mutant_bioweapon: pass 8 (final renders, 2026-12-06)."
+ },
+ {
   "name": "Giant laboratory specimen",
   "cat": "Enemies and monsters",
   "sub": "Mutants and experiments",
@@ -1152,7 +1451,7 @@
   "covers": [
    "creature:mutant_abomination"
   ],
-  "notes": "monsters pack; checked on review mutant_abomination: pass 2 (preview renders, 2026-12-06). The abomination (fused flesh on six human arms) serves as a genetic monster."
+  "notes": "monsters pack; checked on review mutant_abomination: pass 8 (final renders, 2026-12-06). The abomination (fused flesh on six human arms) serves as a genetic monster."
  },
  {
   "name": "Fast mutation",
@@ -1171,6 +1470,15 @@
    "creature:mutant_sludge"
   ],
   "notes": "monsters pack; checked on review mutant_sludge: pass 4 (final renders, 2026-12-06). The sludge creature (a shapeless heap of glowing slime) serves as an unstable organism."
+ },
+ {
+  "name": "Experimental hybrid",
+  "cat": "Enemies and monsters",
+  "sub": "Mutants and experiments",
+  "covers": [
+   "creature:mutant_hybrid"
+  ],
+  "notes": "monsters pack; checked on review mutant_hybrid: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Security robot",
@@ -1260,7 +1568,7 @@
   "covers": [
    "creature:robot_spider"
   ],
-  "notes": "monsters pack; checked on review robot_spider: pass 2 (preview renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review robot_spider: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Automated turret",
@@ -1479,6 +1787,24 @@
   "notes": "monsters pack; checked on review robot_platform: pass 5 (final renders, 2026-12-06). It flies (the game has flying creatures now)."
  },
  {
+  "name": "Factory robot",
+  "cat": "Enemies and monsters",
+  "sub": "Robots and machines",
+  "covers": [
+   "creature:robot_factory"
+  ],
+  "notes": "monsters pack; checked on review robot_factory: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Cybernetic hunter",
+  "cat": "Enemies and monsters",
+  "sub": "Robots and machines",
+  "covers": [
+   "creature:robot_hunter"
+  ],
+  "notes": "monsters pack; checked on review robot_hunter: pass 8 (final renders, 2026-12-06)."
+ },
+ {
   "name": "Experimental war machine",
   "cat": "Enemies and monsters",
   "sub": "Robots and machines",
@@ -1521,7 +1847,7 @@
   "covers": [
    "creature:fantasy_ogre"
   ],
-  "notes": "monsters pack; checked on review fantasy_ogre: pass 2 (preview renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review fantasy_ogre: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Minotaur",
@@ -1614,6 +1940,24 @@
   "notes": "monsters pack; checked on review fantasy_fire_elemental: pass 5 (final renders, 2026-12-06)."
  },
  {
+  "name": "Ice elemental",
+  "cat": "Enemies and monsters",
+  "sub": "Fantasy creatures",
+  "covers": [
+   "creature:fantasy_ice_elemental"
+  ],
+  "notes": "monsters pack; checked on review fantasy_ice_elemental: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Shadow elemental",
+  "cat": "Enemies and monsters",
+  "sub": "Fantasy creatures",
+  "covers": [
+   "creature:fantasy_shadow_elemental"
+  ],
+  "notes": "monsters pack; checked on review fantasy_shadow_elemental: pass 8 (final renders, 2026-12-06)."
+ },
+ {
   "name": "Vampire",
   "cat": "Enemies and monsters",
   "sub": "Fantasy creatures",
@@ -1641,6 +1985,78 @@
   "notes": "monsters pack; checked on review fantasy_lizardman: pass 4 (final renders, 2026-12-06)."
  },
  {
+  "name": "Ghost knight",
+  "cat": "Enemies and monsters",
+  "sub": "Fantasy creatures",
+  "covers": [
+   "creature:undead_ghost_knight"
+  ],
+  "notes": "monsters pack; checked on review undead_ghost_knight: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Undead paladin",
+  "cat": "Enemies and monsters",
+  "sub": "Fantasy creatures",
+  "covers": [
+   "creature:undead_paladin"
+  ],
+  "notes": "monsters pack; checked on review undead_paladin: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Necromancer",
+  "cat": "Enemies and monsters",
+  "sub": "Fantasy creatures",
+  "covers": [
+   "creature:fantasy_necromancer"
+  ],
+  "notes": "monsters pack; checked on review fantasy_necromancer: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Warlock",
+  "cat": "Enemies and monsters",
+  "sub": "Fantasy creatures",
+  "covers": [
+   "creature:fantasy_warlock"
+  ],
+  "notes": "monsters pack; checked on review fantasy_warlock: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Dark sorcerer",
+  "cat": "Enemies and monsters",
+  "sub": "Fantasy creatures",
+  "covers": [
+   "creature:fantasy_warlock"
+  ],
+  "notes": "monsters pack; checked on review fantasy_warlock: pass 8 (final renders, 2026-12-06). The warlock is the dark sorcerer."
+ },
+ {
+  "name": "Cursed wizard",
+  "cat": "Enemies and monsters",
+  "sub": "Fantasy creatures",
+  "covers": [
+   "creature:fantasy_wizard"
+  ],
+  "notes": "monsters pack; checked on review fantasy_wizard: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Demon sorcerer",
+  "cat": "Enemies and monsters",
+  "sub": "Fantasy creatures",
+  "covers": [
+   "creature:demon_sorcerer"
+  ],
+  "notes": "monsters pack; checked on review demon_sorcerer: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Cultist priest",
+  "cat": "Enemies and monsters",
+  "sub": "Fantasy creatures",
+  "covers": [
+   "creature:fantasy_cult_priest"
+  ],
+  "notes": "monsters pack; checked on review fantasy_cult_priest: pass 8 (final renders, 2026-12-06)."
+ },
+ {
   "name": "Cultist archer",
   "cat": "Enemies and monsters",
   "sub": "Fantasy creatures",
@@ -1648,6 +2064,15 @@
    "creature:fantasy_cult_archer"
   ],
   "notes": "monsters pack; checked on review fantasy_cult_archer: pass 4 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Gargoyle",
+  "cat": "Enemies and monsters",
+  "sub": "Fantasy creatures",
+  "covers": [
+   "creature:fantasy_gargoyle"
+  ],
+  "notes": "monsters pack; checked on review fantasy_gargoyle: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Dwarven warrior",
@@ -1686,6 +2111,42 @@
    "creature:fantasy_lizardman"
   ],
   "notes": "monsters pack; checked on review fantasy_minotaur: pass 4 (final renders, 2026-12-06); fantasy_harpy: pass 4 (final renders, 2026-12-06); fantasy_lizardman: pass 4 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Giant",
+  "cat": "Enemies and monsters",
+  "sub": "Fantasy creatures",
+  "covers": [
+   "creature:fantasy_giant"
+  ],
+  "notes": "monsters pack; checked on review fantasy_giant: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Ancient beast",
+  "cat": "Enemies and monsters",
+  "sub": "Fantasy creatures",
+  "covers": [
+   "creature:fantasy_ancient_beast"
+  ],
+  "notes": "monsters pack; checked on review fantasy_ancient_beast: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Giant beast",
+  "cat": "Enemies and monsters",
+  "sub": "Fantasy creatures",
+  "covers": [
+   "creature:fantasy_ancient_beast"
+  ],
+  "notes": "monsters pack; checked on review fantasy_ancient_beast: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Wyvern",
+  "cat": "Enemies and monsters",
+  "sub": "Fantasy creatures",
+  "covers": [
+   "creature:fantasy_wyvern"
+  ],
+  "notes": "monsters pack; checked on review fantasy_wyvern: pass 8 (final renders, 2026-12-06)."
  },
  {
   "name": "Mutant brute",
@@ -1742,6 +2203,15 @@
   "notes": "monsters pack; checked on review boss_ai_core: pass 4 (final renders, 2026-12-06)."
  },
  {
+  "name": "Colossal undead creature",
+  "cat": "Enemies and monsters",
+  "sub": "Bosses",
+  "covers": [
+   "creature:boss_bone_colossus"
+  ],
+  "notes": "monsters pack; checked on review boss_bone_colossus: pass 8 (final renders, 2026-12-06)."
+ },
+ {
   "name": "Cult leader",
   "cat": "Enemies and monsters",
   "sub": "Bosses",
@@ -1749,6 +2219,33 @@
    "creature:boss_cult_leader"
   ],
   "notes": "monsters pack; checked on review boss_cult_leader: pass 5 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Hive mind",
+  "cat": "Enemies and monsters",
+  "sub": "Bosses",
+  "covers": [
+   "creature:boss_hive_mind"
+  ],
+  "notes": "monsters pack; checked on review boss_hive_mind: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Living reactor",
+  "cat": "Enemies and monsters",
+  "sub": "Bosses",
+  "covers": [
+   "creature:boss_reactor"
+  ],
+  "notes": "monsters pack; checked on review boss_reactor: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Biomechanical horror",
+  "cat": "Enemies and monsters",
+  "sub": "Bosses",
+  "covers": [
+   "creature:boss_reactor"
+  ],
+  "notes": "monsters pack; checked on review boss_reactor: pass 8 (final renders, 2026-12-06). The living reactor (a walking machine with flesh grown over its metal) serves as the biomechanical horror."
  },
  {
   "name": "Experimental super-organism",

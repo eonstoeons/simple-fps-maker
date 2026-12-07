@@ -267,9 +267,15 @@ export function StudioDialog() {
   const s = useSession();
   const d = s.doc;
   const [asking, setAsking] = useState<Ask | null>(null);
+  // This window's own entry: closing it (after "Save and close" has waited for the save) never closes
+  // another window opened meanwhile, and does nothing once this one is gone.
+  const me = useEditor((st) => (st.dialog?.kind === 'studio' ? st.dialog : st.dialogBehind?.kind === 'studio' ? st.dialogBehind : null));
   const reallyClose = () => {
+    const st = store.getState();
+    if (me && st.dialog !== me && st.dialogBehind !== me) return;
     studio.close();
-    store.closeDialog();
+    if (me) store.closeDialogIf(me);
+    else store.closeDialog();
   };
   // Esc, a click outside and Close never close with unsaved work: they ask, and while the question shows they
   // leave it showing. Only "Close without saving" throws the drawing away. The session is read live.

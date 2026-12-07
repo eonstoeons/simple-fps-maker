@@ -245,7 +245,7 @@
   "covers": [
    "creature:diplodocus"
   ],
-  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Apatosaurus",
@@ -254,7 +254,7 @@
   "covers": [
    "creature:apatosaurus"
   ],
-  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Brontosaurus",
@@ -263,7 +263,7 @@
   "covers": [
    "creature:apatosaurus"
   ],
-  "notes": "Brontosaurus and Apatosaurus are near-identical apatosaurines; the Apatosaurus stands in. dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "Brontosaurus and Apatosaurus are near-identical apatosaurines; the Apatosaurus stands in. dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Parasaurolophus",
@@ -380,7 +380,7 @@
   "covers": [
    "creature:argentinosaurus"
   ],
-  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Other herbivores",
@@ -398,7 +398,7 @@
    "creature:camarasaurus",
    "creature:argentinosaurus"
   ],
-  "notes": "The rest of the herbivore set. dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1, 2 (review sheets, 2026-12-06)."
+  "notes": "The rest of the herbivore set. dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Pteranodon",
@@ -407,7 +407,7 @@
   "covers": [
    "creature:pteranodon"
   ],
-  "notes": "dinos-sea-and-sky pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-sea-and-sky pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Quetzalcoatlus",
@@ -416,7 +416,7 @@
   "covers": [
    "creature:quetzalcoatlus"
   ],
-  "notes": "dinos-sea-and-sky pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-sea-and-sky pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Dimorphodon",
@@ -425,7 +425,7 @@
   "covers": [
    "creature:dimorphodon"
   ],
-  "notes": "dinos-sea-and-sky pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-sea-and-sky pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Rhamphorhynchus",
@@ -434,7 +434,7 @@
   "covers": [
    "creature:rhamphorhynchus"
   ],
-  "notes": "dinos-sea-and-sky pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-sea-and-sky pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Pterodactylus",
@@ -443,7 +443,7 @@
   "covers": [
    "creature:pterodactylus"
   ],
-  "notes": "dinos-sea-and-sky pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-sea-and-sky pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Mosasaurus",
@@ -518,7 +518,7 @@
    "creature:pterodactylus",
    "creature:quetzalcoatlus"
   ],
-  "notes": "The pterosaur set. dinos-sea-and-sky pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "The pterosaur set. dinos-sea-and-sky pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Other prehistoric marine reptiles",
@@ -560,11 +560,38 @@
   "notes": "dinos-megafauna pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
+  "name": "Saber-toothed cat/Smilodon",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Prehistoric mammals and megafauna",
+  "covers": [
+   "creature:smilodon"
+  ],
+  "notes": "dinos-megafauna pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Dire wolf",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Prehistoric mammals and megafauna",
+  "covers": [
+   "creature:dire_wolf"
+  ],
+  "notes": "dinos-megafauna pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
+ },
+ {
   "name": "Giant ground sloth/Megatherium",
   "cat": "Dinosaurs and prehistoric creatures",
   "sub": "Prehistoric mammals and megafauna",
   "covers": [
    "creature:ground_sloth"
+  ],
+  "notes": "dinos-megafauna pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Megaloceros",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Prehistoric mammals and megafauna",
+  "covers": [
+   "creature:megaloceros"
   ],
   "notes": "dinos-megafauna pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
@@ -583,6 +610,15 @@
   "sub": "Prehistoric mammals and megafauna",
   "covers": [
    "creature:short_faced_bear"
+  ],
+  "notes": "dinos-megafauna pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Glyptodon",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Prehistoric mammals and megafauna",
+  "covers": [
+   "creature:glyptodon"
   ],
   "notes": "dinos-megafauna pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
@@ -614,6 +650,69 @@
   "notes": "dinos-megafauna pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
+  "name": "Giant beaver",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Prehistoric mammals and megafauna",
+  "covers": [
+   "creature:giant_beaver"
+  ],
+  "notes": "dinos-megafauna pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Prehistoric horse",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Prehistoric mammals and megafauna",
+  "covers": [
+   "creature:hipparion"
+  ],
+  "notes": "A three-toed Hipparion-type horse. dinos-megafauna pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Ancient crocodilians",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Prehistoric mammals and megafauna",
+  "covers": [
+   "creature:deinosuchus"
+  ],
+  "notes": "Deinosuchus, the giant Cretaceous alligator (walks, and swims in deep water). dinos-megafauna pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Doedicurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Prehistoric mammals and megafauna",
+  "covers": [
+   "creature:doedicurus"
+  ],
+  "notes": "dinos-megafauna pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Macrauchenia",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Prehistoric mammals and megafauna",
+  "covers": [
+   "creature:macrauchenia"
+  ],
+  "notes": "dinos-megafauna pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Cave hyena",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Prehistoric mammals and megafauna",
+  "covers": [
+   "creature:cave_hyena"
+  ],
+  "notes": "dinos-megafauna pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Irish elk",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Prehistoric mammals and megafauna",
+  "covers": [
+   "creature:megaloceros"
+  ],
+  "notes": "The Irish elk is Megaloceros; same creature as the Megaloceros entry. dinos-megafauna pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
+ },
+ {
   "name": "Giant bear",
   "cat": "Dinosaurs and prehistoric creatures",
   "sub": "Prehistoric mammals and megafauna",
@@ -628,8 +727,15 @@
   "cat": "Dinosaurs and prehistoric creatures",
   "sub": "Prehistoric mammals and megafauna",
   "covers": [
+   "creature:glyptodon",
+   "creature:doedicurus",
    "creature:andrewsarchus",
    "creature:paraceratherium",
+   "creature:giant_beaver",
+   "creature:macrauchenia",
+   "creature:cave_hyena",
+   "creature:hipparion",
+   "creature:deinosuchus",
    "creature:terror_bird"
   ],
   "notes": "The rest of the megafauna set. dinos-megafauna pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."

@@ -148,8 +148,73 @@ test.describe('touch', () => {
   });
 });
 
+/**
+ * An over-the-action conversation (the game goes on) when the game is paused: it waits out of sight, the pause menu is
+ * on top with no button covered, and on resume the conversation is back on the same line.
+ */
+async function pausedOverTalk(page: Page, phone: boolean): Promise<void> {
+  const errors = collectErrors(page);
+  if (phone) await page.addInitScript(() => localStorage.setItem('sfm.play.touch', 'on'));
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  const talk = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Over Talk', 'empty');
+    sfm.createRoom(4, 4, 20, 10, { roomHeight: 32 });
+    sfm.placePlayerStart(6, 8, 0);
+    const talk = sfm.addDialogue('Radio', { pause: false });
+    sfm.addLine(talk, 'This line goes on while you play, so it stays on the screen for a good few seconds before the next one comes.', {
+      voiced: false,
+    });
+    sfm.addLine(talk, 'The next line.', { voiced: false });
+    return talk;
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  expect(await page.evaluate((id) => window.sfm.play.talk(id), talk)).toBe(true);
+  const box = page.getByTestId('dialogue');
+  await expect(box).toHaveClass(/\bover\b/);
+  await expect(page.getByTestId('dialogue-text')).toHaveAttribute('data-full', 'yes');
+  const said = (await page.getByTestId('dialogue-text').textContent())!;
+
+  // Paused: the menu is on top, the conversation out of sight, and nothing over any menu button.
+  if (phone) await page.getByTestId('touch-pause').tap();
+  else await page.keyboard.press('Escape');
+  await expect(page.getByTestId('play-menu')).toBeVisible();
+  await expect(box).toBeHidden();
+  const covered = await page.evaluate(() => {
+    const out: string[] = [];
+    for (const b of document.querySelectorAll<HTMLElement>('[data-testid="play-menu"] button')) {
+      b.scrollIntoView({ block: 'center' });
+      const r = b.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      if (!hit || !b.contains(hit)) out.push(`${b.textContent?.trim()} (under ${hit ? hit.className || hit.tagName : 'nothing'})`);
+    }
+    return out;
+  });
+  expect(covered, 'pause menu buttons with something over them').toEqual([]);
+
+  // Resumed: the conversation is back as it was, on the same line.
+  if (phone) await page.getByTestId('play-resume').tap();
+  else await page.keyboard.press('Escape');
+  await expect(page.getByTestId('play-menu')).toHaveCount(0);
+  await expect(box).toBeVisible();
+  await expect(page.getByTestId('dialogue-text')).toHaveText(said);
+  expect(errors).toEqual([]);
+}
+
+test('desktop: paused during an over-the-action conversation, the pause menu is on top; the conversation comes back as it was', async ({ page }) => {
+  await pausedOverTalk(page, false);
+});
+
 test.describe('phone, 844×390', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+
+  test('paused during an over-the-action conversation, the pause menu is on top; the conversation comes back as it was', async ({ page }) => {
+    await pausedOverTalk(page, true);
+  });
 
   test('a conversation that can’t be skipped: Esc, P and Back (at window, at the focus) open no pause menu under it; the game plays on after', async ({
     page,

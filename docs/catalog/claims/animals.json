@@ -1,11 +1,148 @@
 [
  {
+  "name": "Wolf",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:rabid_wolf",
+   "creature:wolf"
+  ],
+  "notes": "Rabid wolf (hostile, mangy, frothing); the plain wolf is defensive. Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Wild dog",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:feral_dog"
+  ],
+  "notes": "Feral mongrel that hunts in packs. Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Bear",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:maneater_bear"
+  ],
+  "notes": "Huge scarred man-eating grizzly. Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Boar",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:razorback"
+  ],
+  "notes": "Giant red-eyed boar with a bristle crest. Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Bat",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:vampire_bat"
+  ],
+  "notes": "Hostile flying vampire bat. Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Giant bat",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:giant_bat"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Rat",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:plague_rat"
+  ],
+  "notes": "Diseased sewer rat that swarms. Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Giant rat",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:giant_rat"
+  ],
+  "notes": "Dog-sized rat. Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Mutated wildlife",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:mutant_stag"
+  ],
+  "notes": "Mutated stag with growths and glowing eyes. Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Predatory alien animal",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:alien_prowler"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Swamp creature",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:swamp_beast"
+  ],
+  "notes": "Moss-grown bear-shaped swamp beast. Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Cave predator",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:cave_stalker"
+  ],
+  "notes": "Pale blind cave cat. Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Feral cat",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:feral_cat"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Mutated livestock",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:mutant_bull"
+  ],
+  "notes": "Tumour-covered mutated bull. Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Hostile primate",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:rabid_baboon"
+  ],
+  "notes": "Rabid baboon. Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
   "name": "Giant worm",
   "cat": "Enemies and monsters",
   "sub": "Animal threats",
   "covers": [
    "creature:giant_worm"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Giant leech",
@@ -13,7 +150,17 @@
   "sub": "Animal threats",
   "covers": [
    "creature:giant_leech"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Mountain lion",
+  "cat": "Enemies and monsters",
+  "sub": "Animal threats",
+  "covers": [
+   "creature:mountain_lion"
+  ],
+  "notes": "Hostile scarred mountain lion (the Big cats cougar is the calm one). Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Scorpion",
@@ -34,12 +181,22 @@
   "notes": "Venomous spider from the insects pack (monsters-insects)."
  },
  {
+  "name": "Lion",
+  "cat": "Animals and wildlife",
+  "sub": "Big cats",
+  "covers": [
+   "creature:lion"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
   "name": "Tiger",
   "cat": "Animals and wildlife",
   "sub": "Big cats",
   "covers": [
    "creature:tiger"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Leopard",
@@ -47,7 +204,8 @@
   "sub": "Big cats",
   "covers": [
    "creature:leopard"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Jaguar",
@@ -55,7 +213,8 @@
   "sub": "Big cats",
   "covers": [
    "creature:jaguar"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Cheetah",
@@ -63,7 +222,8 @@
   "sub": "Big cats",
   "covers": [
    "creature:cheetah"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Snow leopard",
@@ -71,7 +231,8 @@
   "sub": "Big cats",
   "covers": [
    "creature:snow_leopard"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Panther",
@@ -80,16 +241,17 @@
   "covers": [
    "creature:panther"
   ],
-  "notes": "Black leopard."
+  "notes": "Black leopard. Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Cougar/mountain lion",
   "cat": "Animals and wildlife",
   "sub": "Big cats",
   "covers": [
-   "creature:cougar"
+   "creature:cougar",
+   "creature:mountain_lion"
   ],
-  "notes": "Calm cougar, plus the hostile mountain lion from Animal threats."
+  "notes": "Calm cougar, plus the hostile mountain lion from Animal threats. Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Lynx",
@@ -97,7 +259,8 @@
   "sub": "Big cats",
   "covers": [
    "creature:lynx"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Caracal",
@@ -105,7 +268,8 @@
   "sub": "Big cats",
   "covers": [
    "creature:caracal"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Bobcat",
@@ -113,7 +277,8 @@
   "sub": "Big cats",
   "covers": [
    "creature:bobcat"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Wolf",
@@ -121,7 +286,44 @@
   "sub": "Canids",
   "covers": [
    "creature:wolf"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Fox",
+  "cat": "Animals and wildlife",
+  "sub": "Canids",
+  "covers": [
+   "creature:fox"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Arctic fox",
+  "cat": "Animals and wildlife",
+  "sub": "Canids",
+  "covers": [
+   "creature:arctic_fox"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Coyote",
+  "cat": "Animals and wildlife",
+  "sub": "Canids",
+  "covers": [
+   "creature:coyote"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Jackal",
+  "cat": "Animals and wildlife",
+  "sub": "Canids",
+  "covers": [
+   "creature:jackal"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Hyena",
@@ -129,7 +331,8 @@
   "sub": "Canids",
   "covers": [
    "creature:hyena"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "African wild dog",
@@ -137,7 +340,8 @@
   "sub": "Canids",
   "covers": [
    "creature:african_wild_dog"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Domestic dog",
@@ -145,7 +349,28 @@
   "sub": "Canids",
   "covers": [
    "creature:dog"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Dingo",
+  "cat": "Animals and wildlife",
+  "sub": "Canids",
+  "covers": [
+   "creature:dingo"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Wild dog",
+  "cat": "Animals and wildlife",
+  "sub": "Canids",
+  "covers": [
+   "creature:feral_dog",
+   "creature:african_wild_dog",
+   "creature:dingo"
+  ],
+  "notes": "Feral dog, African wild dog and dingo. Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Brown bear",
@@ -153,7 +378,8 @@
   "sub": "Bears",
   "covers": [
    "creature:brown_bear"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Black bear",
@@ -161,7 +387,8 @@
   "sub": "Bears",
   "covers": [
    "creature:black_bear"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Polar bear",
@@ -169,7 +396,8 @@
   "sub": "Bears",
   "covers": [
    "creature:polar_bear"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Panda",
@@ -177,7 +405,8 @@
   "sub": "Bears",
   "covers": [
    "creature:panda"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Spectacled bear",
@@ -185,7 +414,17 @@
   "sub": "Bears",
   "covers": [
    "creature:spectacled_bear"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Grizzly bear",
+  "cat": "Animals and wildlife",
+  "sub": "Bears",
+  "covers": [
+   "creature:grizzly"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Elephant",
@@ -193,7 +432,8 @@
   "sub": "Large mammals",
   "covers": [
    "creature:elephant"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Rhinoceros",
@@ -201,7 +441,8 @@
   "sub": "Large mammals",
   "covers": [
    "creature:rhino"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Hippopotamus",
@@ -209,7 +450,8 @@
   "sub": "Large mammals",
   "covers": [
    "creature:hippo"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Giraffe",
@@ -217,7 +459,8 @@
   "sub": "Large mammals",
   "covers": [
    "creature:giraffe"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Zebra",
@@ -225,7 +468,35 @@
   "sub": "Large mammals",
   "covers": [
    "creature:zebra"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Buffalo",
+  "cat": "Animals and wildlife",
+  "sub": "Large mammals",
+  "covers": [
+   "creature:buffalo"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Bison",
+  "cat": "Animals and wildlife",
+  "sub": "Large mammals",
+  "covers": [
+   "creature:bison"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Wildebeest",
+  "cat": "Animals and wildlife",
+  "sub": "Large mammals",
+  "covers": [
+   "creature:wildebeest"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Antelope",
@@ -233,7 +504,8 @@
   "sub": "Large mammals",
   "covers": [
    "creature:antelope"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Gazelle",
@@ -241,7 +513,8 @@
   "sub": "Large mammals",
   "covers": [
    "creature:gazelle"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Camel",
@@ -249,7 +522,8 @@
   "sub": "Large mammals",
   "covers": [
    "creature:camel"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Dromedary",
@@ -257,16 +531,38 @@
   "sub": "Large mammals",
   "covers": [
    "creature:dromedary"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Llama",
+  "cat": "Animals and wildlife",
+  "sub": "Large mammals",
+  "covers": [
+   "creature:llama"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Alpaca",
+  "cat": "Animals and wildlife",
+  "sub": "Large mammals",
+  "covers": [
+   "creature:alpaca"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Cattle",
   "cat": "Animals and wildlife",
   "sub": "Large mammals",
   "covers": [
-   "creature:highland_cattle"
+   "creature:highland_cattle",
+   "creature:cow",
+   "creature:bull",
+   "creature:ox"
   ],
-  "notes": "Shaggy highland cattle, plus the farm cow, bull and ox."
+  "notes": "Shaggy highland cattle, plus the farm cow, bull and ox. Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Wild boar",
@@ -274,7 +570,8 @@
   "sub": "Large mammals",
   "covers": [
    "creature:wild_boar"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Deer",
@@ -282,7 +579,8 @@
   "sub": "Deer family",
   "covers": [
    "creature:deer"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Elk",
@@ -290,7 +588,17 @@
   "sub": "Deer family",
   "covers": [
    "creature:elk"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Moose",
+  "cat": "Animals and wildlife",
+  "sub": "Deer family",
+  "covers": [
+   "creature:moose"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Reindeer",
@@ -298,7 +606,8 @@
   "sub": "Deer family",
   "covers": [
    "creature:reindeer"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Caribou",
@@ -307,7 +616,7 @@
   "covers": [
    "creature:reindeer"
   ],
-  "notes": "Caribou and reindeer are the same animal: one asset."
+  "notes": "Caribou and reindeer are the same animal: one asset. Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Fallow deer",
@@ -315,7 +624,98 @@
   "sub": "Deer family",
   "covers": [
    "creature:fallow_deer"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Horse",
+  "cat": "Animals and wildlife",
+  "sub": "Farm animals",
+  "covers": [
+   "creature:horse"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Donkey",
+  "cat": "Animals and wildlife",
+  "sub": "Farm animals",
+  "covers": [
+   "creature:donkey"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Mule",
+  "cat": "Animals and wildlife",
+  "sub": "Farm animals",
+  "covers": [
+   "creature:mule"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Cow",
+  "cat": "Animals and wildlife",
+  "sub": "Farm animals",
+  "covers": [
+   "creature:cow"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Bull",
+  "cat": "Animals and wildlife",
+  "sub": "Farm animals",
+  "covers": [
+   "creature:bull"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Ox",
+  "cat": "Animals and wildlife",
+  "sub": "Farm animals",
+  "covers": [
+   "creature:ox"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Sheep",
+  "cat": "Animals and wildlife",
+  "sub": "Farm animals",
+  "covers": [
+   "creature:sheep"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Ram",
+  "cat": "Animals and wildlife",
+  "sub": "Farm animals",
+  "covers": [
+   "creature:ram"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Goat",
+  "cat": "Animals and wildlife",
+  "sub": "Farm animals",
+  "covers": [
+   "creature:goat"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Pig",
+  "cat": "Animals and wildlife",
+  "sub": "Farm animals",
+  "covers": [
+   "creature:pig"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Boar",
@@ -324,7 +724,34 @@
   "covers": [
    "creature:wild_boar"
   ],
-  "notes": "A boar looks the same on a farm or in the wild: shares the wild boar."
+  "notes": "A boar looks the same on a farm or in the wild: shares the wild boar. Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Chicken",
+  "cat": "Animals and wildlife",
+  "sub": "Farm animals",
+  "covers": [
+   "creature:chicken"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Rooster",
+  "cat": "Animals and wildlife",
+  "sub": "Farm animals",
+  "covers": [
+   "creature:rooster"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Turkey",
+  "cat": "Animals and wildlife",
+  "sub": "Farm animals",
+  "covers": [
+   "creature:turkey"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Duck",
@@ -332,7 +759,17 @@
   "sub": "Farm animals",
   "covers": [
    "creature:duck"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Goose",
+  "cat": "Animals and wildlife",
+  "sub": "Farm animals",
+  "covers": [
+   "creature:goose"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Rabbit",
@@ -340,7 +777,188 @@
   "sub": "Small mammals",
   "covers": [
    "creature:rabbit"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Hare",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:hare"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Squirrel",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:squirrel"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Chipmunk",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:chipmunk"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Rat",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:rat"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Mouse",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:mouse"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Hamster",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:hamster"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Hedgehog",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:hedgehog"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Mole",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:mole"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Bat",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:bat"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Raccoon",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:raccoon"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Skunk",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:skunk"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Badger",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:badger"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Otter",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:otter"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Beaver",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:beaver"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Weasel",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:weasel"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Ferret",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:ferret"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Mink",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:mink"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Mongoose",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:mongoose"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Meerkat",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:meerkat"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Armadillo",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:armadillo"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Porcupine",
@@ -348,7 +966,71 @@
   "sub": "Small mammals",
   "covers": [
    "creature:porcupine"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Sloth",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:sloth"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Monkey",
+  "cat": "Animals and wildlife",
+  "sub": "Small mammals",
+  "covers": [
+   "creature:monkey"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Gorilla",
+  "cat": "Animals and wildlife",
+  "sub": "Primates",
+  "covers": [
+   "creature:gorilla"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Chimpanzee",
+  "cat": "Animals and wildlife",
+  "sub": "Primates",
+  "covers": [
+   "creature:chimpanzee"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Orangutan",
+  "cat": "Animals and wildlife",
+  "sub": "Primates",
+  "covers": [
+   "creature:orangutan"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Baboon",
+  "cat": "Animals and wildlife",
+  "sub": "Primates",
+  "covers": [
+   "creature:baboon"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Macaque",
+  "cat": "Animals and wildlife",
+  "sub": "Primates",
+  "covers": [
+   "creature:macaque"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Lemur",
@@ -356,15 +1038,154 @@
   "sub": "Primates",
   "covers": [
    "creature:lemur"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Mandrill",
+  "cat": "Animals and wildlife",
+  "sub": "Primates",
+  "covers": [
+   "creature:mandrill"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Gibbon",
+  "cat": "Animals and wildlife",
+  "sub": "Primates",
+  "covers": [
+   "creature:gibbon"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Kangaroo",
+  "cat": "Animals and wildlife",
+  "sub": "Australian and unusual mammals",
+  "covers": [
+   "creature:kangaroo"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Wallaby",
+  "cat": "Animals and wildlife",
+  "sub": "Australian and unusual mammals",
+  "covers": [
+   "creature:wallaby"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Koala",
+  "cat": "Animals and wildlife",
+  "sub": "Australian and unusual mammals",
+  "covers": [
+   "creature:koala"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Wombat",
+  "cat": "Animals and wildlife",
+  "sub": "Australian and unusual mammals",
+  "covers": [
+   "creature:wombat"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Tasmanian devil",
+  "cat": "Animals and wildlife",
+  "sub": "Australian and unusual mammals",
+  "covers": [
+   "creature:tasmanian_devil"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Platypus",
+  "cat": "Animals and wildlife",
+  "sub": "Australian and unusual mammals",
+  "covers": [
+   "creature:platypus"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Echidna",
+  "cat": "Animals and wildlife",
+  "sub": "Australian and unusual mammals",
+  "covers": [
+   "creature:echidna"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Whale",
   "cat": "Animals and wildlife",
   "sub": "Marine mammals",
   "covers": [
-   "creature:whale"
-  ]
+   "creature:whale",
+   "creature:blue_whale",
+   "creature:humpback"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Blue whale",
+  "cat": "Animals and wildlife",
+  "sub": "Marine mammals",
+  "covers": [
+   "creature:blue_whale"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Humpback whale",
+  "cat": "Animals and wildlife",
+  "sub": "Marine mammals",
+  "covers": [
+   "creature:humpback"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Orca",
+  "cat": "Animals and wildlife",
+  "sub": "Marine mammals",
+  "covers": [
+   "creature:orca"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Dolphin",
+  "cat": "Animals and wildlife",
+  "sub": "Marine mammals",
+  "covers": [
+   "creature:dolphin"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Porpoise",
+  "cat": "Animals and wildlife",
+  "sub": "Marine mammals",
+  "covers": [
+   "creature:porpoise"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Seal",
+  "cat": "Animals and wildlife",
+  "sub": "Marine mammals",
+  "covers": [
+   "creature:seal"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Sea lion",
@@ -372,7 +1193,8 @@
   "sub": "Marine mammals",
   "covers": [
    "creature:sea_lion"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Walrus",
@@ -380,7 +1202,89 @@
   "sub": "Marine mammals",
   "covers": [
    "creature:walrus"
-  ]
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Manatee",
+  "cat": "Animals and wildlife",
+  "sub": "Marine mammals",
+  "covers": [
+   "creature:manatee"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Dugong",
+  "cat": "Animals and wildlife",
+  "sub": "Marine mammals",
+  "covers": [
+   "creature:dugong"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Tapir",
+  "cat": "Animals and wildlife",
+  "sub": "Other wildlife",
+  "covers": [
+   "creature:tapir"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Okapi",
+  "cat": "Animals and wildlife",
+  "sub": "Other wildlife",
+  "covers": [
+   "creature:okapi"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Capybara",
+  "cat": "Animals and wildlife",
+  "sub": "Other wildlife",
+  "covers": [
+   "creature:capybara"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Anteater",
+  "cat": "Animals and wildlife",
+  "sub": "Other wildlife",
+  "covers": [
+   "creature:anteater"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Pangolin",
+  "cat": "Animals and wildlife",
+  "sub": "Other wildlife",
+  "covers": [
+   "creature:pangolin"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Hyrax",
+  "cat": "Animals and wildlife",
+  "sub": "Other wildlife",
+  "covers": [
+   "creature:hyrax"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
+ },
+ {
+  "name": "Aardvark",
+  "cat": "Animals and wildlife",
+  "sub": "Other wildlife",
+  "covers": [
+   "creature:aardvark"
+  ],
+  "notes": "Review sheets checked: pass 3, 2026-12-06: every frame on its review sheet, and the pack line-up."
  },
  {
   "name": "Snake",
@@ -422,13 +1326,19 @@
   "name": "Raven",
   "cat": "Enemies and monsters",
   "sub": "Animal threats",
-  "blocked": "Not a mammal: it belongs to the birds artists (tools/art/animals.py only builds mammals and farm birds), and no birds pack has one yet. Claim it once theirs exists."
+  "covers": [
+   "creature:raven"
+  ],
+  "notes": "Made by the birds pack (wildlife-birds)."
  },
  {
   "name": "Eagle",
   "cat": "Enemies and monsters",
   "sub": "Animal threats",
-  "blocked": "Not a mammal: it belongs to the birds artists (tools/art/animals.py only builds mammals and farm birds), and no birds pack has one yet. Claim it once theirs exists."
+  "covers": [
+   "creature:eagle"
+  ],
+  "notes": "Made by the birds pack (wildlife-birds)."
  },
  {
   "name": "Shark",

@@ -1614,3 +1614,91 @@ test('critic3 held-out 8: co-op on a 150 ms line: an honest guest who slips thro
   expect.soft(guestErrors).toEqual([]);
   await ctx.close();
 });
+
+test('critic3 held-out 9: deathmatch on a map with four start markers in the first room: no player starts (or comes back) in the closed room behind a lever door, and the host follows the guest round the first room', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const hostErrors = collectErrors(page);
+  await page.addInitScript(hostInit);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  // Critic 1's held-out 1 map: room A with four deathmatch starts, room B behind a door only a lever in A opens.
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('First room', 'empty');
+    sfm.createRoom(4, 4, 22, 14, { roomHeight: 32 }); // A: inside x 5..24, y 5..16
+    sfm.createRoom(25, 4, 8, 14, { roomHeight: 32 }); // B: inside x 26..32, behind the lever door
+    sfm.placePlayerStart(20, 14, 0);
+    sfm.setGameSettings({ multiplayer: { enabled: true, internet: false, deathmatch: { fragLimit: 0, timeLimit: 0 } } });
+    for (const [x, y] of [
+      [6, 6],
+      [6, 15],
+      [10, 6],
+      [10, 15],
+    ])
+      sfm.placeThing(x, y, 'start_dm', { angle: 0 });
+    const lever = sfm.placeThing(8, 5, 'switch', { angle: 270 })!;
+    sfm.placeDoor(25, 7, { remote: true });
+    sfm.linkSwitch(lever, 25, 7);
+  });
+  await openMultiplayer(page, 'Hosty');
+  await page.getByTestId('mp-host-menu').click();
+  await page.getByTestId('mp-mode-deathmatch').click();
+  const { ctx, guest } = await connectGuest(page, browser);
+  const guestErrors = collectErrors(guest);
+  await startOnline(page, guest);
+  const me = (await match(guest)).me;
+  const onHost = async () => {
+    const f = (await match(page)).fighters.find((f) => f.slot === me)!;
+    return [+f.x.toFixed(2), +f.y.toFixed(2)];
+  };
+  const own = async () => {
+    const s = await st(guest);
+    return [+s.x.toFixed(2), +s.y.toFixed(2)];
+  };
+  const starts: number[][] = [await own()];
+  const hostStart = await st(page);
+  // The guest dies and comes back four times (the host stays at its own start).
+  for (let i = 0; i < 4; i++) {
+    await guest.evaluate(() => window.sfm.play.damage(1000));
+    await expect.poll(async () => (await st(guest)).dead, { timeout: 5000 }).toBe(true);
+    await page.waitForTimeout(1600);
+    await guest.evaluate(() => window.sfm.play.respawn());
+    await expect.poll(async () => (await st(guest)).dead, { timeout: 15_000 }).toBe(false);
+    await page.waitForTimeout(500);
+    starts.push(await own());
+  }
+  const inB = starts.filter(([x]) => x > 25);
+  console.log(`host started at ${hostStart.x.toFixed(1)}, ${hostStart.y.toFixed(1)}; the guest started and came back at ${JSON.stringify(starts)}; in the closed room: ${inB.length}`);
+  expect.soft(inB, 'guest starts in the closed room B (it cannot leave: the lever is in A)').toEqual([]);
+
+  // In room A, the host follows the guest's own moves. (The host opens the lever door first, so a guest in B is
+  // believed when it comes out.)
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.teleport(8.5, 5.6);
+    p.face(270);
+    p.use(0.05);
+    p.teleport(20.5, 14.5);
+  });
+  await page.waitForTimeout(1500);
+  await guestTo(guest, 12.5, 10.5, 4000);
+  const log: string[] = [];
+  let near = false;
+  if ((await own())[0] === 12.5) {
+    await drive(guest, { secs: 3, to: [8.5, 6.5], stop: true });
+    for (let i = 0; i < 12 && !near; i++) {
+      await page.waitForTimeout(250);
+      const h = await onHost();
+      log.push(`${i * 250} ms: host draws ${JSON.stringify(h)}`);
+      near = Math.hypot(h[0] - 8.5, h[1] - 6.5) < 0.3;
+    }
+  } else log.push('the guest could not be put in room A');
+  console.log(log.join(' | '));
+  expect.soft(near, 'the host draws the guest where it walked in room A').toBe(true);
+  expect.soft(hostErrors).toEqual([]);
+  expect.soft(guestErrors).toEqual([]);
+  await ctx.close();
+});

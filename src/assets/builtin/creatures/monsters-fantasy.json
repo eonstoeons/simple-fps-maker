@@ -462,7 +462,7 @@
     "file": "fantasy_ogre.png",
     "cols": 8,
     "tiles": 1,
-    "size": 1.5,
+    "size": 1.62,
     "height": 1.0,
     "frames": [
      "idle_r0",
@@ -3880,6 +3880,174 @@
    },
    "boss": false,
    "notes": "A huge olive-green snake with dark blotches down its back, a cream belly and gold eyes, its head raised high over its coils. Flicks its tongue, draws back and strikes with long fangs."
+  },
+  "fantasy_basilisk": {
+   "name": "Basilisk",
+   "group": "fantasy",
+   "family": "Serpents",
+   "tags": [
+    "basilisk",
+    "serpent",
+    "snake",
+    "crown",
+    "gaze",
+    "reptile"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "fantasy_basilisk.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 1.55,
+    "height": 0.55,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.5,
+    "height": 5.4,
+    "stride": 0.3,
+    "painChance": 0.2,
+    "keepAway": 4,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.49,
+      "cooldown": 1.0
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.5
+       },
+       {
+        "frame": "attack4",
+        "time": 0.2,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2.0,
+      "maxRange": 100,
+      "cooldown": 3.0,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 340,
+    "damage": 28,
+    "speed": 2.0,
+    "aggression": 75,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "snake",
+    "pitch": 0.55
+   },
+   "boss": false,
+   "notes": "The king of serpents: a great slate-green snake with a crown of bone spikes round its head, a ridge of spikes down its back, red frills behind its jaws and burning yellow eyes. Bites, or rears up and stares a bolt of light at you."
   },
   "fantasy_giant": {
    "name": "Giant",

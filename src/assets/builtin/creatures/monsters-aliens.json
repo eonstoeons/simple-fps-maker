@@ -943,7 +943,7 @@
     "file": "alien_flyer.png",
     "cols": 8,
     "tiles": 1,
-    "size": 2.3,
+    "size": 1.45,
     "height": 0.3,
     "frames": [
      "idle_r0",
@@ -1249,7 +1249,7 @@
     "file": "alien_swarm.png",
     "cols": 8,
     "tiles": 1,
-    "size": 1.15,
+    "size": 1.6,
     "height": 0.12,
     "frames": [
      "idle_r0",
@@ -1990,6 +1990,173 @@
    },
    "boss": false,
    "notes": "A small, quick alien with sandy skin, teal shell plates, two feelers on its head, a satchel and a short carbine. Runs in, fires quick pairs of bolts, and goes down easily."
+  },
+  "alien_worm": {
+   "name": "Alien worm",
+   "group": "aliens",
+   "family": "Alien worms",
+   "tags": [
+    "alien",
+    "worm",
+    "teeth",
+    "acid",
+    "glowing"
+   ],
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "sheet": {
+    "file": "alien_worm.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.4,
+    "height": 0.45,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.45,
+    "height": 4.6,
+    "stride": 0.3,
+    "painChance": 0.3,
+    "keepAway": 3,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.29,
+      "cooldown": 1.0
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.5
+       },
+       {
+        "frame": "attack4",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.6,
+      "maxRange": 100,
+      "cooldown": 2.6,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 220,
+    "damage": 20,
+    "speed": 1.6,
+    "aggression": 75,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "parasite",
+    "pitch": 0.6
+   },
+   "boss": false,
+   "notes": "A fat violet alien worm ringed with dark ridges and dotted with green lights, rearing up on its front end. Its round mouth is lined with teeth and glows green inside. Lunges to bite, or spits acid."
   },
   "alien_parasite_host": {
    "name": "Parasite host",
@@ -3020,7 +3187,7 @@
     "file": "alien_colossus.png",
     "cols": 8,
     "tiles": 2,
-    "size": 3.0,
+    "size": 3.3,
     "height": 2.4,
     "frames": [
      "idle_r0",

@@ -3320,7 +3320,7 @@
     "file": "undead_crawler.png",
     "cols": 8,
     "tiles": 1,
-    "size": 1.5,
+    "size": 1.65,
     "height": 0.3,
     "frames": [
      "idle_r0",
@@ -3461,7 +3461,7 @@
     "file": "undead_brute.png",
     "cols": 8,
     "tiles": 1,
-    "size": 1.45,
+    "size": 1.6,
     "height": 1.05,
     "frames": [
      "idle_r0",
@@ -3747,7 +3747,7 @@
     "file": "undead_paladin.png",
     "cols": 8,
     "tiles": 1,
-    "size": 1.15,
+    "size": 1.35,
     "height": 0.88,
     "frames": [
      "idle_r0",
@@ -3890,7 +3890,7 @@
     "file": "undead_ghost_knight.png",
     "cols": 8,
     "tiles": 1,
-    "size": 1.15,
+    "size": 1.35,
     "height": 0.88,
     "frames": [
      "idle_r0",
@@ -4460,7 +4460,7 @@
     "file": "undead_warden.png",
     "cols": 8,
     "tiles": 1,
-    "size": 1.4,
+    "size": 1.75,
     "height": 1.01,
     "frames": [
      "idle_r0",

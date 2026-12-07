@@ -1013,12 +1013,12 @@ async function twoRooms(page: Page) {
   await expect(page.getByTestId('editor')).toBeVisible();
 }
 
-/** Floor, ceiling and wall textures of a room (a floor cell in it, and its top-left wall corner). */
+/** Floor, ceiling and wall textures of a room of twoRooms: a floor cell in it, and its top-left wall corner. */
 const looks = (page: Page, x: number, y: number) =>
   page.evaluate(
     ([px, py]) => {
       const c = window.sfm.getCell(px, py)!;
-      return { floor: c.floor, ceiling: c.ceiling, wall: window.sfm.getCell(px - 1, py - 1)!.kind === 'wall' ? window.sfm.getCell(px - 1, py - 1)!.wall : '' };
+      return { floor: c.floor, ceiling: c.ceiling, wall: window.sfm.getCell(px < 16 ? 6 : 18, 6)!.wall };
     },
     [x, y] as const,
   );
@@ -1221,7 +1221,7 @@ test("Restyle rooms… gives the selected rooms a style's floor, ceiling and wal
   expect(await looks(page, 9, 9)).toEqual({ floor: lab.floor, ceiling: lab.ceiling, wall: lab.wall });
   expect(await looks(page, 21, 9)).toEqual(plain);
   expect(await things()).toBe(count);
-  expect((await page.evaluate(() => window.sfm.history().undo)).at(-1)).toBe('Room style: lab');
+  expect((await page.evaluate(() => window.sfm.history().undo)).at(-1)).toBe(`Room style: ${lab.name.toLowerCase()}`);
   await page.keyboard.press('Control+z');
   expect(await looks(page, 9, 9)).toEqual(plain);
   // Only the floor, with its furniture: from the command palette, keyboard only.
@@ -1300,9 +1300,48 @@ test('room looks are kept after save, reload and export to web', async ({ page }
   await page.getByRole('button', { name: 'Open', exact: true }).click();
   await expect(page.getByTestId('home')).toBeVisible();
   await page.getByTestId('import-input').setInputFiles(file);
+  // The game is this same project: kept as a copy beside it.
+  await page.getByRole('button', { name: 'Import as a copy' }).click();
   await expect(page.getByTestId('editor')).toBeVisible();
   await expect.poll(() => page.evaluate((p) => window.sfm.getProject()!.id !== p, id)).toBe(true);
   expect(await looks(page, 9, 9)).toEqual(want.a);
   expect(await looks(page, 21, 9)).toEqual(want.b);
+  expect(errors).toEqual([]);
+});
+
+test('picking a creature genre shows every creature of it, none hidden behind "Show all"', async ({ page }) => {
+  const errors = collectErrors(page);
+  await start(page);
+  await openTab(page, 'enemies');
+  const scifi = await page.evaluate(() =>
+    window.sfm
+      .creatures({ pack: 'scifi' })
+      .map((c) => c.type)
+      .sort(),
+  );
+  expect(scifi.length).toBeGreaterThan(12);
+  await page.getByTestId('creature-pack-scifi').click();
+  await expect(page.getByTestId('creature-pack-scifi')).toHaveAttribute('aria-pressed', 'true');
+  const grid = page.getByTestId('creature-grid');
+  // Each group shows all its sci-fi creatures (a group of more than 60 would still offer "Show all").
+  for (const section of await grid.locator('section').all()) {
+    const n = Number(/\((\d+)\)/.exec((await section.locator('h3').textContent()) ?? '')?.[1]);
+    expect(await section.locator('.thing-card').count()).toBe(n <= 60 ? n : 12);
+    if (n <= 60) await expect(section.getByRole('button', { name: /^Show all/ })).toHaveCount(0);
+  }
+  const shown = (await grid.locator('.thing-card').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.slice(6)))).sort();
+  expect(shown).toEqual(scifi);
+  // The last of them can be scrolled to, and a search within the genre narrows it further.
+  const last = page.getByTestId(`thing-${scifi.at(-1)}`);
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  const name = await page.evaluate((t) => window.sfm.creatures({ pack: 'scifi' }).find((c) => c.type === t)!.name, scifi.at(-1)!);
+  await page.getByTestId('things-enemies-search').fill(name);
+  await expect(page.getByTestId(`thing-${scifi.at(-1)}`)).toBeVisible();
+  // All genres again: big groups show their first dozen.
+  await page.getByTestId('things-enemies-search').fill('');
+  await page.getByTestId('creature-pack-all').click();
+  const robots = page.getByTestId('creature-group-robots');
+  if (await robots.getByRole('button', { name: /^Show all/ }).count()) expect(await robots.locator('.thing-card').count()).toBe(12);
   expect(errors).toEqual([]);
 });

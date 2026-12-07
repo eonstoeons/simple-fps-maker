@@ -753,7 +753,7 @@ quad('ground_sloth', dict(u=1.5, front=(0.4, 0.36, 0.1), hind=(0.42, 0.38, 0.12)
 GLYPTO = dict(front=(0.3, 0.26, 0.08), hind=(0.32, 0.3, 0.1), fr=0.12, hr=0.14, foot='claw', tl=1.3, front_w=0.3, hind_w=0.3, belly=-0.82, back=0.98,
               girth=girth((0.62, 0.55), (0.78, 0.7), (0.72, 0.64), (0.4, 0.36), back_end=(0.45, 0.4)), neck=[(0.15, 0.2, 0.18, -15)], neck_at=(-0.32, -0.12),
               head=GLYPTO_HEAD, head_pitch=-6, tail=(6, 1.1, 0.2, [-10, 0, 0, 0, 0, 0]), stride=0.35, jaw_open=20)
-GLYPTO_SHELL = ('scutes', 0.3, 0.88, 16, (90, 75, 60, 45, 30, 15, 0, -12), 0.075, 'scute', 0.12)  # the studded shell
+GLYPTO_SHELL = ('scutes', 0.3, 0.88, 16, (90, 75, 60, 45, 30, 15, 0, -12), 0.08, 'scute', 0.85, 0.42)  # the studded shell
 GLYPTO_COL = {'main': (0.2, 0.16, 0.1), 'belly': (0.12, 0.1, 0.075), 'back': (0.2, 0.16, 0.1), 'scute': (0.44, 0.36, 0.23), 'leg': (0.12, 0.1, 0.075)}
 quad('glyptodon', dict(u=0.95, extras=[GLYPTO_SHELL, ('scutes', 0.02, 0.3, 7, (90, 45, 0), 0.04, 'scute', 0.3)],
                        **GLYPTO),
@@ -804,10 +804,10 @@ quad('macrauchenia', dict(u=1.3, front=(0.48, 0.44, 0.2), hind=(0.48, 0.44, 0.26
      radius=0.6, voice='horse', pitch=0.8, notes='A camel-like grazer with a long neck and a short trunk; dodges and kicks.')
 quad('megaloceros', dict(u=1.4, front=(0.46, 0.44, 0.2), hind=(0.46, 0.44, 0.26), girth=girth((0.17, 0.24), (0.21, 0.28), (0.21, 0.3), (0.16, 0.24)),
                          neck=[(0.3, 0.15, 0.12, 40), (0.26, 0.12, 0.1, 0)], head=DEER_HEAD, head_pitch=-40, tail=(3, 0.15, 0.04, [-60, 0, 0]),
-                         extras=[('antlers', 1.25)], **{**HOOVED, 'fr': 0.06, 'hr': 0.07}),
+                         extras=[('antlers', 1.25)], head_up=1.0, **{**HOOVED, 'fr': 0.06, 'hr': 0.07}),
      name='Giant deer', pack='megafauna', family='Ice Age mammals', tags=['deer', 'irish elk', 'antlers', 'ice age', 'herbivore'],
      col={'main': (0.32, 0.2, 0.1), 'belly': (0.5, 0.42, 0.3), 'back': (0.24, 0.14, 0.07), 'antler': (0.42, 0.35, 0.25), 'dark': (0.04, 0.03, 0.025)},
-     attack='gore', temper='defensive', graze='ground', stats={'health': 350, 'damage': 30, 'speed': 5.0, 'aggression': 45, 'sight': 26},
+     attack='gore', temper='defensive', graze='high', stats={'health': 350, 'damage': 30, 'speed': 5.0, 'aggression': 45, 'sight': 26},
      radius=0.6, voice='elk', pitch=0.8, notes='The "Irish elk": a deer as tall as a moose, with antlers three and a half metres across.')
 quad('deinosuchus', dict(u=0.85, front=(0.38, 0.34, 0.16), hind=(0.42, 0.4, 0.2), fr=0.11, hr=0.13, foot='croc', sprawl=0.5, front_w=0.3, hind_w=0.3, tl=3.0,
                          girth=girth((0.5, 0.3), (0.6, 0.36), (0.55, 0.33), (0.4, 0.27)), neck=[(0.45, 0.4, 0.34, 0)], neck_at=(-0.3, 0.0), head=CROC_HEAD,
@@ -1463,8 +1463,9 @@ def x_spikes(rig, S, C, h, f0, f1, n, length, angle=40, up=25, col='horn', back=
 
 
 @extra
-def x_scutes(rig, S, C, h, f0, f1, n, angles, size, col='scute', flat=0.5):
-    """Rows of low bony studs over the back and sides (armour, crocodile scutes)."""
+def x_scutes(rig, S, C, h, f0, f1, n, angles, size, col='scute', flat=0.5, tip=0.15):
+    """Rows of low bony studs over the back and sides (armour, crocodile scutes). 'flat' is how far
+    a stud stands out of the skin, 'tip' how blunt it is."""
     for k, (jn, c, hw, hh, f) in enumerate(spine(rig, f0, f1, n)):
         for a in angles:
             ar = R(a)
@@ -1472,7 +1473,7 @@ def x_scutes(rig, S, C, h, f0, f1, n, angles, size, col='scute', flat=0.5):
                 p = c + Vector((sx * hw * math.cos(ar) * 0.96, 0, hh * math.sin(ar) * 0.96))
                 nrm = Vector((sx * math.cos(ar) / max(hw, 1e-6), 0, math.sin(ar) / max(hh, 1e-6))).normalized()
                 L = size * h
-                rod(jn, tuple(p - nrm * L * 0.2), tuple(p + nrm * L * flat), L * 0.55, C[col], r2=L * 0.15, seg=6, name=f'scute{k}{a}{sx}')
+                rod(jn, tuple(p - nrm * L * 0.2), tuple(p + nrm * L * flat), L * 0.55, C[col], r2=L * tip, seg=6, name=f'scute{k}{a}{sx}')
 
 
 @extra
@@ -1981,11 +1982,15 @@ def quad_frames(S, info, rig):
     F['death1'] = add(legs_at(info, ('HR', 'HL')), {'legFR': (60, 0, 0), 'kneeFR': (-120, 0, 0), 'wristFR': (80, 0, 0), 'legFL': (55, 0, 0), 'kneeFL': (-110, 0, 0),
                                                     'wristFL': (70, 0, 0), 'body': (14, 0, 0), '@body': (0, 0, -0.18 * u), 'head': (10, 0, 0), 'jaw': (jaw_open * 0.6, 0, 0)},
                       necks_down(6), chain_pose('tail', nt, (-2, 0, 2)), P.get('pose', {}))
-    F['death2'] = add({'root': (0, 50, min(35, P.get('lie_yaw', 72))), '@body': (0, 0, -0.15 * u), 'head': (10, 0, 0), 'jaw': (jaw_open * 0.6, 0, 0)}, fold_all, necks_down(4),
+    # 'head_up': how much of the body's roll the head takes back as it falls (big antlers would
+    # otherwise dig into the ground and prop the body up off it).
+    hu = P.get('head_up', 0.0)
+    F['death2'] = add({'root': (0, 50, min(35, P.get('lie_yaw', 72))), '@body': (0, 0, -0.15 * u), 'head': (10, -50 * hu, 0), 'jaw': (jaw_open * 0.6, 0, 0)},
+                      fold_all, necks_down(4),
                       chain_pose('tail', nt, (-2, 0, -1)), P.get('pose', {}))
     # 'lie_yaw': how far round the body lies; the longest animals lie more end-on, so the dead body
     # is not what makes their picture wide.
-    lie = add({'root': (0, 88, P.get('lie_yaw', 72)), 'head': (8, 0, 0), 'show': ('pool',)}, fold_all, {f'neck{i}': (4, 0, 6) for i in range(nn)}, chain_pose('tail', nt, (0, 0, -2)),
+    lie = add({'root': (0, 88, P.get('lie_yaw', 72)), 'head': (8, -88 * hu, 0), 'show': ('pool',)}, fold_all, {f'neck{i}': (4, 0, 6) for i in range(nn)}, chain_pose('tail', nt, (0, 0, -2)),
               P.get('pose', {}))
     F['death3'] = add(lie, {'jaw': (jaw_open * 0.6, 0, 0)})
     F['death4'] = add(lie, {'jaw': (jaw_open * 0.3, 0, 0), 'head': (4, 0, 4)})

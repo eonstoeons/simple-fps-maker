@@ -641,7 +641,7 @@
     "cols": 8,
     "tiles": 1,
     "size": 1.05,
-    "height": 0.605,
+    "height": 0.536,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -717,7 +717,7 @@
    },
    "def": {
     "radius": 0.45,
-    "height": 5.1,
+    "height": 4.5,
     "stride": 0.114,
     "painChance": 0.3,
     "keepAway": 0,
@@ -802,7 +802,7 @@
     "cols": 8,
     "tiles": 1,
     "size": 1.02,
-    "height": 0.584,
+    "height": 0.506,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -878,7 +878,7 @@
    },
    "def": {
     "radius": 0.35,
-    "height": 4.8,
+    "height": 4.1,
     "stride": 0.097,
     "painChance": 0.3,
     "keepAway": 0,
@@ -963,7 +963,7 @@
     "cols": 8,
     "tiles": 1,
     "size": 0.87,
-    "height": 0.639,
+    "height": 0.571,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -1039,7 +1039,7 @@
    },
    "def": {
     "radius": 0.35,
-    "height": 4.5,
+    "height": 4.0,
     "stride": 0.094,
     "painChance": 0.3,
     "keepAway": 0,
@@ -1562,7 +1562,7 @@
     "cols": 8,
     "tiles": 2,
     "size": 1.61,
-    "height": 0.428,
+    "height": 0.442,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -1658,7 +1658,7 @@
    },
    "def": {
     "radius": 0.9,
-    "height": 5.5,
+    "height": 5.7,
     "stride": 0.076,
     "painChance": 0.3,
     "keepAway": 0,
@@ -1723,7 +1723,7 @@
     "cols": 8,
     "tiles": 2,
     "size": 2.01,
-    "height": 0.415,
+    "height": 0.429,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -1819,7 +1819,7 @@
    },
    "def": {
     "radius": 1.0,
-    "height": 6.7,
+    "height": 6.9,
     "stride": 0.092,
     "painChance": 0.3,
     "keepAway": 0,
@@ -2162,6 +2162,788 @@
    },
    "boss": false,
    "notes": "The biggest land mammal ever: a hornless rhino five metres tall at the shoulder that browses tree tops."
+  },
+  "giant_beaver": {
+   "name": "Giant beaver",
+   "group": "dinosaurs",
+   "family": "Ice Age mammals",
+   "tags": [
+    "beaver",
+    "rodent",
+    "swimmer",
+    "ice age",
+    "herbivore"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "giant_beaver.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.91,
+    "height": 0.406,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.45,
+    "height": 3.0,
+    "stride": 0.057,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.99,
+      "cooldown": 0.8
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 90,
+    "damage": 12,
+    "speed": 3.0,
+    "aggression": 30,
+    "sight": 16
+   },
+   "temper": "passive",
+   "moves": "walk",
+   "voice": {
+    "preset": "rodent",
+    "pitch": 0.6
+   },
+   "boss": false,
+   "notes": "A beaver as big as a bear, with huge orange front teeth; swims, grazes, bites if cornered."
+  },
+  "hipparion": {
+   "name": "Prehistoric horse",
+   "group": "dinosaurs",
+   "family": "Prehistoric mammals",
+   "tags": [
+    "horse",
+    "hipparion",
+    "three-toed",
+    "herbivore",
+    "herd"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "hipparion.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.08,
+    "height": 0.679,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.4,
+    "height": 5.9,
+    "stride": 0.087,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.35
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.04,
+      "cooldown": 1.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 80,
+    "damage": 10,
+    "speed": 6.5,
+    "aggression": 20,
+    "sight": 22
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "horse",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "A small three-toed horse with a dark mane; grazes in herds and bolts at danger."
+  },
+  "macrauchenia": {
+   "name": "Macrauchenia",
+   "group": "dinosaurs",
+   "family": "Prehistoric mammals",
+   "tags": [
+    "litoptern",
+    "trunk",
+    "herbivore",
+    "ice age"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "macrauchenia.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 1.68,
+    "height": 0.751,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.6,
+    "height": 10.1,
+    "stride": 0.134,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.35
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.24,
+      "cooldown": 1.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 250,
+    "damage": 16,
+    "speed": 4.5,
+    "aggression": 25,
+    "sight": 22
+   },
+   "temper": "passive",
+   "moves": "walk",
+   "voice": {
+    "preset": "horse",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "A camel-like grazer with a long neck and a short trunk; dodges and kicks."
+  },
+  "megaloceros": {
+   "name": "Giant deer",
+   "group": "dinosaurs",
+   "family": "Ice Age mammals",
+   "tags": [
+    "deer",
+    "irish elk",
+    "antlers",
+    "ice age",
+    "herbivore"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "megaloceros.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.56,
+    "height": 0.658,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.6,
+    "height": 13.5,
+    "stride": 0.144,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.34,
+      "cooldown": 1.2
+     }
+    ]
+   },
+   "stats": {
+    "health": 350,
+    "damage": 30,
+    "speed": 5.0,
+    "aggression": 45,
+    "sight": 26
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "elk",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "The \"Irish elk\": a deer as tall as a moose, with antlers three and a half metres across."
+  },
+  "deinosuchus": {
+   "name": "Deinosuchus",
+   "group": "dinosaurs",
+   "family": "Prehistoric reptiles",
+   "tags": [
+    "crocodilian",
+    "alligator",
+    "swimmer",
+    "predator",
+    "cretaceous",
+    "giant"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "deinosuchus.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 4.17,
+    "height": 0.166,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.9,
+    "height": 5.5,
+    "stride": 0.097,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.44,
+      "cooldown": 0.8
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 1100,
+    "damage": 45,
+    "speed": 3.2,
+    "aggression": 80,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "crocodile",
+    "pitch": 0.55
+   },
+   "boss": false,
+   "notes": "A giant alligator, ten metres long, that ambushed dinosaurs at the water's edge."
   }
  }
 }

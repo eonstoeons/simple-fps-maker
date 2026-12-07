@@ -140,7 +140,7 @@ WEAPONS.update({
                       'Fires one heavy slug (stats.pellets 1) with rifle sights.'),
     'lever_shotgun': w(SG, 'Lever-action shotgun', 'shotgun', 'Lever-action guns', ['western', 'horror', 'survival'],
                        ['lever action', 'western', 'walnut', 'tube magazine'], st(11, 1.0, 5, 2.2, 30), ANIM_PUMP, ('shotgun', 1.0), 0.44,
-                       'Worked by its lever (fire2, fire3); loaded through the gate on the right.'),
+                       'Worked by its lever (fire2, fire3); loaded from underneath.'),
     'sawed_off': w(SG, 'Sawed-off shotgun', 'double', 'Break-action shotguns', ['urban', 'horror', 'boomer'],
                    ['double barrel', 'sawn-off', 'short', 'pistol grip', 'side by side'], st(9, 0.75, 2, 1.5, 14), ANIM_BREAK, ('double', 1.1), 0.3,
                    'Very short barrels and stock: wide spread, close range.'),
@@ -211,7 +211,7 @@ ANIM_BOLT = [['fire1', 0.07], ['fire2', 0.25], ['fire3', 0.45]]
 WEAPONS.update({
     'lever_rifle': w(PR, 'Lever-action rifle', 'sniper', 'Lever-action guns', ['western', 'survival', 'horror'],
                      ['lever action', 'western', 'iron sights', 'peep sight', 'walnut', 'tube magazine'], dict(st(55, 1.4, 8, 2.6, 70), scope=0), ANIM_BOLT,
-                     ('sniper', 1.2), 0.46, 'Iron sights (stats.scope 0); worked by its lever (fire2, fire3); loaded through the gate on the right.'),
+                     ('sniper', 1.2), 0.46, 'Iron sights (stats.scope 0); worked by its lever (fire2, fire3); loaded from underneath.'),
     'classic_rifle': w(PR, 'Bolt-action rifle', 'sniper', 'Bolt-action rifles', ['military', 'boomer', 'survival'],
                        ['bolt action', 'historical', 'military', 'wood', 'iron sights', 'stripper clip'], dict(st(85, 0.8, 5, 2.6, 90), scope=0), ANIM_BOLT,
                        ('sniper', 1.05), 0.52, 'Iron sights (stats.scope 0: it aims through its sights, not a scope).'),

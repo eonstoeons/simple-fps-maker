@@ -1983,8 +1983,8 @@ export class Game {
     b.x = p.x;
     b.y = p.y;
     // In the air (a jump, or knocked up by a blow), they still take up the floor they will land on:
-    // enemies do not walk in under them, to be inside them when they come down.
-    const floor = p.onGround ? p.z : this.floorBelow(p.x, p.y, p.z);
+    // enemies do not walk in under them, to be inside them when they come down. (Not swimming: fish pass below.)
+    const floor = p.onGround || (this.hasWater && waterIn(this.space, p.x, p.y, p.z)) ? p.z : this.floorBelow(p.x, p.y, p.z);
     b.z = floor;
     b.h = PLAYER_HEIGHT + (p.z - floor);
     b.solid = !this.dead;

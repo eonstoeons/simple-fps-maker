@@ -824,7 +824,7 @@
     "file": "demon_shadow.png",
     "cols": 8,
     "tiles": 1,
-    "size": 1.3,
+    "size": 1.42,
     "height": 1.05,
     "frames": [
      "idle_r0",
@@ -1291,7 +1291,7 @@
     "file": "demon_imp_swarm.png",
     "cols": 8,
     "tiles": 1,
-    "size": 1.15,
+    "size": 1.6,
     "height": 0.12,
     "frames": [
      "idle_r0",
@@ -1895,6 +1895,174 @@
    },
    "boss": false,
    "notes": "A red-skinned horned demon in black and orange robes, with a staff carrying a burning iron brazier. Throws fireballs and burns anyone close."
+  },
+  "demon_hell_crawler": {
+   "name": "Hell crawler",
+   "group": "demons",
+   "family": "Hell crawlers",
+   "tags": [
+    "demon",
+    "centipede",
+    "crawler",
+    "bone",
+    "fire",
+    "hellspawn"
+   ],
+   "packs": [
+    "horror",
+    "boomer"
+   ],
+   "sheet": {
+    "file": "demon_hell_crawler.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.45,
+    "height": 0.2,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.4,
+    "height": 2.4,
+    "stride": 0.3,
+    "painChance": 0.25,
+    "keepAway": 3,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.19,
+      "cooldown": 0.8
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.45
+       },
+       {
+        "frame": "attack4",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.25
+       }
+      ],
+      "minRange": 1.6,
+      "maxRange": 100,
+      "cooldown": 2.4,
+      "missile": "fire"
+     }
+    ]
+   },
+   "stats": {
+    "health": 160,
+    "damage": 18,
+    "speed": 3.0,
+    "aggression": 80,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "demon",
+    "pitch": 1.3
+   },
+   "boss": false,
+   "notes": "A demonic centipede: black-red armour plates with fire glowing between them, bone legs, a spiked back and a horned skull for a head with ember eyes and bone mandibles. Bites, or rears and spits fire."
   },
   "demon_parasite": {
    "name": "Demonic parasite",

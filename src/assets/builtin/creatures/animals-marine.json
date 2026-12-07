@@ -1115,6 +1115,146 @@
    "boss": false,
    "notes": "Sandy-grey dugong with a down-turned snout and a whale-like forked tail."
   },
+  "seal": {
+   "name": "Seal",
+   "group": "animals",
+   "family": "Marine mammals",
+   "tags": [
+    "seal",
+    "coast",
+    "ocean",
+    "ice"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "seal.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.8462,
+    "height": 0.258,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.24,
+    "height": 2.0,
+    "stride": 0.081,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.2
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.22
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.88,
+      "cooldown": 0.6
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 60,
+    "damage": 8,
+    "speed": 1.8,
+    "aggression": 10,
+    "sight": 12
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "seal",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "Grey spotted seal with a round head and no ear flaps. Humps along on land; swims."
+  },
   "sea_lion": {
    "name": "Sea lion",
    "group": "animals",

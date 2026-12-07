@@ -425,9 +425,9 @@
     "fire2": {
      "file": "lightning_staff_fire2.png",
      "x": 295,
-     "y": 43,
+     "y": 42,
      "w": 308,
-     "h": 357,
+     "h": 358,
      "muzzle": [
       316,
       50
@@ -476,9 +476,9 @@
     },
     "reload2": {
      "file": "lightning_staff_reload2.png",
-     "x": 337,
+     "x": 336,
      "y": 0,
-     "w": 303,
+     "w": 304,
      "h": 400,
      "muzzle": [
       345,
@@ -563,9 +563,9 @@
     "aim": {
      "file": "soul_staff_aim.png",
      "x": 294,
-     "y": 188,
+     "y": 189,
      "w": 222,
-     "h": 212,
+     "h": 211,
      "muzzle": [
       320,
       201
@@ -579,7 +579,7 @@
      "file": "soul_staff_aimfire.png",
      "x": 292,
      "y": 181,
-     "w": 188,
+     "w": 189,
      "h": 219,
      "muzzle": [
       320,
@@ -728,9 +728,9 @@
     },
     "reload2": {
      "file": "elemental_staff_reload2.png",
-     "x": 357,
+     "x": 356,
      "y": 0,
-     "w": 283,
+     "w": 284,
      "h": 400,
      "muzzle": [
       351,
@@ -779,9 +779,9 @@
    "frames": {
     "idle": {
      "file": "arcane_wand_idle.png",
-     "x": 375,
+     "x": 374,
      "y": 152,
-     "w": 265,
+     "w": 266,
      "h": 248,
      "muzzle": [
       379,
@@ -791,9 +791,9 @@
     "fire1": {
      "file": "arcane_wand_fire1.png",
      "x": 299,
-     "y": 186,
+     "y": 185,
      "w": 292,
-     "h": 214,
+     "h": 215,
      "muzzle": [
       328,
       208
@@ -812,9 +812,9 @@
     },
     "aim": {
      "file": "arcane_wand_aim.png",
-     "x": 316,
+     "x": 315,
      "y": 197,
-     "w": 319,
+     "w": 320,
      "h": 203,
      "muzzle": [
       320,
@@ -827,9 +827,9 @@
     },
     "aimfire": {
      "file": "arcane_wand_aimfire.png",
-     "x": 287,
+     "x": 286,
      "y": 177,
-     "w": 319,
+     "w": 320,
      "h": 223,
      "muzzle": [
       320,
@@ -927,9 +927,9 @@
     },
     "fire2": {
      "file": "blood_scepter_fire2.png",
-     "x": 301,
+     "x": 302,
      "y": 147,
-     "w": 312,
+     "w": 311,
      "h": 253,
      "muzzle": [
       328,
@@ -1042,9 +1042,9 @@
     },
     "fire1": {
      "file": "rune_launcher_fire1.png",
-     "x": 246,
+     "x": 247,
      "y": 161,
-     "w": 394,
+     "w": 393,
      "h": 239,
      "muzzle": [
       292,
@@ -1080,9 +1080,9 @@
     "aimfire": {
      "file": "rune_launcher_aimfire.png",
      "x": 152,
-     "y": 178,
+     "y": 177,
      "w": 336,
-     "h": 222,
+     "h": 223,
      "muzzle": [
       320,
       222
@@ -1232,9 +1232,9 @@
     "reload2": {
      "file": "crystal_cannon_reload2.png",
      "x": 0,
-     "y": 122,
+     "y": 121,
      "w": 640,
-     "h": 278,
+     "h": 279,
      "muzzle": [
       126,
       192
@@ -1244,7 +1244,7 @@
      "file": "crystal_cannon_reload3.png",
      "x": 249,
      "y": 168,
-     "w": 297,
+     "w": 298,
      "h": 232,
      "muzzle": [
       275,
@@ -1359,10 +1359,10 @@
     },
     "reload2": {
      "file": "relic_weapon_reload2.png",
-     "x": 92,
-     "y": 16,
-     "w": 378,
-     "h": 384,
+     "x": 91,
+     "y": 15,
+     "w": 379,
+     "h": 385,
      "muzzle": [
       252,
       93
@@ -1486,9 +1486,9 @@
     },
     "reload2": {
      "file": "cursed_revolver_reload2.png",
-     "x": 159,
+     "x": 158,
      "y": 0,
-     "w": 305,
+     "w": 306,
      "h": 400,
      "muzzle": [
       183,

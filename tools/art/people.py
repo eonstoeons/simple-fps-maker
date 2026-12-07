@@ -1249,7 +1249,7 @@ ppl_barbarian ppl_space_explorer ppl_space_scientist ppl_space_engineer ppl_cybo
 CHECKED.update({_p: 'pass 4' for _p in '''ppl_knight ppl_riot_officer ppl_egypt_soldier ppl_ghost ppl_riot_police ppl_shield_soldier ppl_dark_knight ppl_meso_soldier ppl_meso_palace_guard
 ppl_ancient_warrior ppl_spartan ppl_legionary ppl_roman_auxiliary ppl_viking_raider ppl_tribal_warrior ppl_spearman ppl_ancient_guard
 ppl_bronze_raider ppl_paladin ppl_dwarf ppl_enemy_commander ppl_rogue_android ppl_roman_citizen ppl_ancient_hunter ppl_cultist ppl_spirit ppl_hologram
-ppl_apparition'''.split()})
+ppl_apparition ppl_royal_guard ppl_legion_enemy ppl_ancient_guardian'''.split()})
 
 
 
@@ -3754,7 +3754,7 @@ def i_shield(kind):
         round_kind = kind in ('round', 'viking', 'hoplon', 'buckler', 'parma', 'ringed', 'wicker_round')
         # Broad chests lift the arm further, which leans the shield's top inwards: lean it back.
         lean = 100 * max(0.0, wideness(ctx) - 0.04)
-        root = stand if round_kind else empty('shield_face', stand, (0.0, 0.1, 0.0), (90 - lean, 0, 0))
+        root = stand if round_kind else empty('shield_face', stand, (0.0, 0.1, 0.0), (90 + lean, 0, 0))
         f = lambda cc: cmat(cc, 'metal') if is_metal(cc) else (cmat(cc, 'plastic') if kind in ('riot', 'ballistic') else wearm(cc))
         if kind in ('round', 'viking', 'hoplon', 'buckler', 'parma', 'ringed', 'wicker_round'):
             r = {'round': 0.36, 'viking': 0.42, 'hoplon': 0.45, 'buckler': 0.17, 'parma': 0.26, 'ringed': 0.36, 'wicker_round': 0.36}[kind]

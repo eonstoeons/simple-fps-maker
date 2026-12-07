@@ -777,7 +777,8 @@ function CreaturesPanel() {
   const { test, close } = libraryMatcher(filter, favs, collections, pool);
   const classicList = pack ? [] : classic.filter((t) => test(THING_SEARCH.get(t.type)!));
   const creatures = CREATURE_LIST.filter((c) => (!pack || c.packs.includes(pack)) && test(CREATURE_SEARCH.get(c.id)!));
-  const searching = !!(filter.q || filter.show);
+  // A genre narrows the list like a search: each group shows all it has (up to SEARCH_SHOWS), as in Decorations.
+  const searching = !!(filter.q || filter.show || pack);
   const placing = (type: string) => tool === 'thing' && current === type;
   const card = (t: (typeof PLACEABLE)[number]) => (
     <button

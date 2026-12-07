@@ -1140,7 +1140,7 @@
     "cols": 8,
     "tiles": 3,
     "size": 7.82,
-    "height": 0.197,
+    "height": 0.201,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -1235,9 +1235,9 @@
     ]
    },
    "def": {
-    "radius": 0.78,
-    "height": 12.3,
-    "stride": 0.196,
+    "radius": 0.79,
+    "height": 12.6,
+    "stride": 0.2,
     "painChance": 0.3,
     "keepAway": 0,
     "blood": "blood",
@@ -1260,7 +1260,7 @@
        }
       ],
       "minRange": 0,
-      "maxRange": 1.42,
+      "maxRange": 1.43,
       "cooldown": 1.6
      }
     ]
@@ -1301,7 +1301,7 @@
     "cols": 8,
     "tiles": 3,
     "size": 7.82,
-    "height": 0.218,
+    "height": 0.217,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -1620,7 +1620,7 @@
     "cols": 8,
     "tiles": 3,
     "size": 7.82,
-    "height": 0.335,
+    "height": 0.407,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -1715,9 +1715,9 @@
     ]
    },
    "def": {
-    "radius": 0.89,
-    "height": 21.0,
-    "stride": 0.297,
+    "radius": 0.92,
+    "height": 25.4,
+    "stride": 0.309,
     "painChance": 0.3,
     "keepAway": 0,
     "blood": "blood",
@@ -1740,7 +1740,7 @@
        }
       ],
       "minRange": 0,
-      "maxRange": 1.53,
+      "maxRange": 1.56,
       "cooldown": 1.6
      }
     ]

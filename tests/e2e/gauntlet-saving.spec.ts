@@ -1,6 +1,6 @@
 /** Saving, undo and project data through window.sfm, the mouse and the keyboard: the owner's work is never lost. */
 import { crc32, deflateSync } from 'node:zlib';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { collectErrors, dragCells, openTab } from './helpers';
 
 /** How many recovery copies of a project the browser holds (one per tab that left unsaved changes). */
@@ -50,6 +50,16 @@ function pngOf(w: number, h: number): Buffer {
 async function home(page: Page): Promise<void> {
   await page.goto('/');
   await expect(page.getByTestId('home')).toBeVisible();
+}
+
+/** A second tab with project `id` open (it may open it by itself first: the last project opened). */
+async function secondTab(context: BrowserContext, id: string): Promise<Page> {
+  const other = await context.newPage();
+  await other.goto('/');
+  await other.waitForFunction(() => !!window.sfm);
+  await other.evaluate((id) => window.sfm.openProject(id), id);
+  await expect(other.getByTestId('editor')).toBeVisible();
+  return other;
 }
 
 /** Slow storage: every transaction takes `ms` (two seconds) to finish. */
@@ -422,9 +432,7 @@ test.describe('the open project replaced by another version while an AI request 
         await window.sfm.newProject('Other copy', 'empty');
         return window.sfm.getProject()!.id;
       });
-      const other = await context.newPage();
-      await home(other);
-      await other.evaluate((id) => window.sfm.openProject(id), id);
+      const other = await secondTab(context, id);
       await waitingRequest(page);
       expect(
         await other.evaluate(async () => {
@@ -491,9 +499,7 @@ test('two tabs saving at the same moment: one is saved, the other is asked, and 
     await window.sfm.newProject('Same moment', 'empty');
     return window.sfm.getProject()!.id;
   });
-  const other = await context.newPage();
-  await home(other);
-  await other.evaluate((id) => window.sfm.openProject(id), id);
+  const other = await secondTab(context, id);
   // The other tab saves when this one tells it to; this one saves right after telling it.
   for (const p of [page, other])
     await p.evaluate(() => {

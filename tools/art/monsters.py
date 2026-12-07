@@ -3983,7 +3983,7 @@ def frames_alien_flyer():
     return frames
 
 
-creature('alien_flyer', 'aliens', 'Sky ray', 'Alien fliers', build_alien_flyer, frames_alien_flyer, 0.3, 2.3, pool=GREEN, blood='ichor', moves='fly',
+creature('alien_flyer', 'aliens', 'Sky ray', 'Alien fliers', build_alien_flyer, frames_alien_flyer, 0.3, 1.45, pool=GREEN, blood='ichor', moves='fly',
          fly={'height': 6}, tags=['alien', 'flying', 'ray', 'flier', 'shock'], packs=['scifi'], radius=0.34, hit=2.8, stride=0.4, pain=0.4, keep=3,
          attacks=[fire('bolt', cd=2.2, lo=1.6, t=(0.45, 0.14, 0.25), last='attack1'), melee(0.34, 0.4, [('attack2', 0.16, True), ('idle_r0', 0.25)], 0.8)],
          stats=st(45, 10, 3.6, 70, 24), voice={'preset': 'alien', 'pitch': 1.2}, icon='idle_r1', extra={'pool_at': 'body'},
@@ -4815,7 +4815,7 @@ def frames_boss_demon_lord():
     return humanoid_set(stance, walks, [wind, cleave, follow, throw0, throw1, stomp0, stomp1], pain, deaths)
 
 
-creature('boss_demon_lord', 'bosses', 'Demon lord', 'Demon bosses', build_boss_demon_lord, frames_boss_demon_lord, 2.3, 3.6, tiles=2,
+creature('boss_demon_lord', 'bosses', 'Demon lord', 'Demon bosses', build_boss_demon_lord, frames_boss_demon_lord, 2.3, 4.2, tiles=2,
          tags=['boss', 'demon', 'lord', 'giant', 'wings', 'flaming sword', 'hell'], packs=['horror', 'boomer', 'fantasy'], radius=0.85, hit=18.0, stride=0.9,
          pain=0.05, boss=True, keep=4,
          attacks=[melee(0.85, 1.4, [('attack0', 0.6), ('attack1', 0.16, True), ('attack2', 0.45)], 1.4),
@@ -7115,7 +7115,7 @@ creature('fantasy_basilisk', 'fantasy', 'Basilisk', 'Serpents', b, f, 0.55, 1.55
                'behind its jaws and burning yellow eyes. Bites, or rears up and stares a bolt of light at you.')
 
 b, f = make_long('centipede')
-creature('bug_centipede', 'insects', 'Cave centipede', 'Centipedes', b, f, 0.14, 1.25, pool=ICHOR, blood='ichor',
+creature('bug_centipede', 'insects', 'Cave centipede', 'Centipedes', b, f, 0.14, 1.4, pool=ICHOR, blood='ichor',
          tags=['centipede', 'cave', 'many legs', 'venom', 'insect'], packs=['horror', 'survival', 'ancient'], radius=0.35, hit=1.8, stride=0.3, pain=0.3,
          attacks=[melee(0.35, 0.5, [('attack0', 0.3), ('attack1', 0.12, True), ('attack2', 0.25)], 0.7)],
          stats=st(90, 14, 3.4, 80, 14), voice={'preset': 'insect', 'pitch': 0.8}, extra={'pool_at': 'seg4', 'pool_scale': 1.0},
@@ -7123,7 +7123,7 @@ creature('bug_centipede', 'insects', 'Cave centipede', 'Centipedes', b, f, 0.14,
                'and poison claws under its head. Very fast; rears and bites.')
 
 b, f = make_long('crawler')
-creature('demon_hell_crawler', 'demons', 'Hell crawler', 'Hell crawlers', b, f, 0.2, 1.45, pool=BLOOD,
+creature('demon_hell_crawler', 'demons', 'Hell crawler', 'Hell crawlers', b, f, 0.2, 1.6, pool=BLOOD,
          tags=['demon', 'centipede', 'crawler', 'bone', 'fire', 'hellspawn'], packs=['horror', 'boomer'], radius=0.4, hit=2.4, stride=0.3, pain=0.25, keep=3,
          attacks=[melee(0.4, 0.55, [('attack0', 0.3), ('attack1', 0.12, True), ('attack2', 0.25)], 0.8),
                   shoot('fireball', [('attack3', 0.45), ('attack4', 0.16, True), ('attack3', 0.25)], lo=1.6, cooldown=2.4, missile='fire')],
@@ -7762,7 +7762,7 @@ def build_mutant_crawler(rig):
     box(jaw, (0.08, 0.06, 0.03), (0, -0.04, -0.01), m=raw, bev=0.01, name='mouth')
 
 
-creature('mutant_crawler', 'mutants', 'Crawling mutant', 'Mutated humans', build_mutant_crawler, frames_undead_crawler, 0.32, 1.7,
+creature('mutant_crawler', 'mutants', 'Crawling mutant', 'Mutated humans', build_mutant_crawler, frames_undead_crawler, 0.32, 1.9,
          tags=['mutant', 'crawler', 'legless', 'crawling', 'tumours', 'three arms'], packs=['horror', 'survival', 'scifi'], radius=0.32, hit=2.8, stride=0.32,
          pain=0.35, attacks=[CLAW(0.32, 0.7)], stats=st(60, 14, 1.3, 75, 12), voice={'preset': 'mutant', 'pitch': 1.1}, icon='idle_r1',
          notes='A legless mutant dragging itself along on long, overgrown arms: a swollen back with tumours and bone spurs, glowing green sores, '

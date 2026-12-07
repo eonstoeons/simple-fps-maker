@@ -90,7 +90,7 @@ export function RoomTextureActions({ part }: { part: Part }) {
         className="btn btn-small"
         data-testid="tex-apply-rooms"
         disabled={!selected || picked === OPEN}
-        aria-label={`Apply ${textureName(picked)} to the ${where} of the selected rooms`}
+        aria-description={`Puts ${textureName(picked)} on the ${where} of the selected rooms`}
         data-tip={
           selected
             ? `Put ${textureName(picked)} on the ${where} of the selected rooms`
@@ -168,7 +168,7 @@ export function ReplaceTextureDialog({ part: first, from: firstFrom, to: firstTo
       }
     >
       <p className="muted small">
-        Every {PART_NAMES[part].toLowerCase().replace(/s$/, '')} that has one texture gets another. Undo puts them all back in one step.
+        Wherever the texture is on {PART_NAMES[part].toLowerCase()}, the one you choose goes in its place. Undo puts it all back in one step.
       </p>
       <Field label="Replace on">
         <select className="select" value={part} data-testid="replace-texture-part" onChange={(e) => setPart(e.target.value as Part)}>

@@ -89,7 +89,7 @@
   "covers": [
    "creature:ppl_shield_soldier"
   ],
-  "notes": "Reviewed on sheet (pass 3)."
+  "notes": "Reviewed on sheet (pass 4)."
  },
  {
   "name": "Riot officer",
@@ -99,7 +99,7 @@
   "covers": [
    "creature:ppl_riot_officer"
   ],
-  "notes": "Reviewed on sheet (pass 3)."
+  "notes": "Reviewed on sheet (pass 4)."
  },
  {
   "name": "Special-forces operator",
@@ -160,6 +160,16 @@
    "creature:ppl_rogue_marine"
   ],
   "notes": "Reviewed on sheet (pass 3)."
+ },
+ {
+  "name": "Enemy commander",
+  "cat": "Enemies and monsters",
+  "sub": "Human and military enemies",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_enemy_commander"
+  ],
+  "notes": "Reviewed on sheet (pass 4)."
  },
  {
   "name": "Elite soldier",
@@ -280,6 +290,16 @@
    "creature:ppl_cultist_hostile"
   ],
   "notes": "Reviewed on sheet (pass 3)."
+ },
+ {
+  "name": "Rogue android",
+  "cat": "Enemies and monsters",
+  "sub": "Human and military enemies",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_rogue_android"
+  ],
+  "notes": "Reviewed on sheet (pass 4)."
  },
  {
   "name": "Military officer",
@@ -410,10 +430,11 @@
    "creature:ppl_ancient_warrior",
    "creature:ppl_legion_enemy",
    "creature:ppl_ronin",
+   "creature:ppl_bronze_raider",
    "creature:ppl_berserker",
    "creature:ppl_tomb_guardian"
   ],
-  "notes": "Reviewed on sheet (pass 2, pass 3)."
+  "notes": "Reviewed on sheet (pass 2, pass 3, pass 4)."
  },
  {
   "name": "Fantasy enemy faction",
@@ -426,7 +447,7 @@
    "creature:ppl_dark_mage",
    "creature:ppl_dark_halberdier"
   ],
-  "notes": "The dark legion. Reviewed on sheet (pass 3)."
+  "notes": "The dark legion. Reviewed on sheet (pass 3, pass 4)."
  },
  {
   "name": "Civilian",
@@ -980,7 +1001,7 @@
   "covers": [
    "creature:ppl_riot_police"
   ],
-  "notes": "Reviewed on sheet (pass 3)."
+  "notes": "Reviewed on sheet (pass 4)."
  },
  {
   "name": "Private military contractor",
@@ -1162,7 +1183,7 @@
   "covers": [
    "creature:ppl_knight"
   ],
-  "notes": "Reviewed on sheet (pass 3)."
+  "notes": "Reviewed on sheet (pass 4)."
  },
  {
   "name": "Guard",
@@ -1352,7 +1373,17 @@
   "covers": [
    "creature:ppl_paladin"
   ],
-  "notes": "Reviewed on sheet (pass 3)."
+  "notes": "Reviewed on sheet (pass 4)."
+ },
+ {
+  "name": "Cultist",
+  "cat": "Characters and NPCs",
+  "sub": "Medieval and fantasy",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_cultist"
+  ],
+  "notes": "Reviewed on sheet (pass 4)."
  },
  {
   "name": "Pharaoh (Egypt)",
@@ -1392,7 +1423,7 @@
   "covers": [
    "creature:ppl_egypt_soldier"
   ],
-  "notes": "Reviewed on sheet (pass 3)."
+  "notes": "Reviewed on sheet (pass 4)."
  },
  {
   "name": "Artisan (Egypt)",
@@ -1492,7 +1523,7 @@
   "covers": [
    "creature:ppl_meso_soldier"
   ],
-  "notes": "Reviewed on sheet (pass 3)."
+  "notes": "Reviewed on sheet (pass 4)."
  },
  {
   "name": "Merchant (Mesopotamia)",
@@ -1532,7 +1563,7 @@
   "covers": [
    "creature:ppl_meso_palace_guard"
   ],
-  "notes": "Reviewed on sheet (pass 3)."
+  "notes": "Reviewed on sheet (pass 4)."
  },
  {
   "name": "Hoplite (Greece)",
@@ -1552,7 +1583,7 @@
   "covers": [
    "creature:ppl_spartan"
   ],
-  "notes": "Reviewed on sheet (pass 3)."
+  "notes": "Reviewed on sheet (pass 4)."
  },
  {
   "name": "Philosopher (Greece)",
@@ -1612,7 +1643,7 @@
   "covers": [
    "creature:ppl_legionary"
   ],
-  "notes": "Reviewed on sheet (pass 3)."
+  "notes": "Reviewed on sheet (pass 4)."
  },
  {
   "name": "Centurion (Rome)",
@@ -1655,6 +1686,16 @@
   "notes": "Reviewed on sheet (pass 3)."
  },
  {
+  "name": "Citizen (Rome)",
+  "cat": "Characters and NPCs",
+  "sub": "Ancient Rome",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_roman_citizen"
+  ],
+  "notes": "Reviewed on sheet (pass 4)."
+ },
+ {
   "name": "Auxiliary soldier (Rome)",
   "cat": "Characters and NPCs",
   "sub": "Ancient Rome",
@@ -1662,7 +1703,7 @@
   "covers": [
    "creature:ppl_roman_auxiliary"
   ],
-  "notes": "Reviewed on sheet (pass 3)."
+  "notes": "Reviewed on sheet (pass 4)."
  },
  {
   "name": "Raider (Viking)",
@@ -1672,7 +1713,7 @@
   "covers": [
    "creature:ppl_viking_raider"
   ],
-  "notes": "Reviewed on sheet (pass 3)."
+  "notes": "Reviewed on sheet (pass 4)."
  },
  {
   "name": "Shield-bearer (Viking)",
@@ -1852,7 +1893,7 @@
   "covers": [
    "creature:ppl_dwarf"
   ],
-  "notes": "Reviewed on sheet (pass 3)."
+  "notes": "Reviewed on sheet (pass 4)."
  },
  {
   "name": "Elf",
@@ -1885,6 +1926,16 @@
   "notes": "Made by the monsters pack (hostile); there is no friendly goblin."
  },
  {
+  "name": "Royal guard",
+  "cat": "Characters and NPCs",
+  "sub": "Fantasy folk",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_royal_guard"
+  ],
+  "notes": "Reviewed on sheet (pass 4)."
+ },
+ {
   "name": "Adventurer",
   "cat": "Characters and NPCs",
   "sub": "Fantasy folk",
@@ -1903,6 +1954,46 @@
    "creature:ppl_wandering_merchant"
   ],
   "notes": "Reviewed on sheet (pass 3)."
+ },
+ {
+  "name": "Spirit",
+  "cat": "Characters and NPCs",
+  "sub": "Fantasy folk",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_spirit"
+  ],
+  "notes": "Reviewed on sheet (pass 4)."
+ },
+ {
+  "name": "Ghost",
+  "cat": "Characters and NPCs",
+  "sub": "Fantasy folk",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_ghost"
+  ],
+  "notes": "Reviewed on sheet (pass 4)."
+ },
+ {
+  "name": "Ancient guardian",
+  "cat": "Characters and NPCs",
+  "sub": "Fantasy folk",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_ancient_guardian"
+  ],
+  "notes": "Reviewed on sheet (pass 4)."
+ },
+ {
+  "name": "AI hologram",
+  "cat": "Characters and NPCs",
+  "sub": "Synthetic and supernatural",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_hologram"
+  ],
+  "notes": "Reviewed on sheet (pass 4)."
  },
  {
   "name": "Synthetic human",
@@ -1943,6 +2034,16 @@
    "creature:ppl_digital_avatar"
   ],
   "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Ghostly apparition",
+  "cat": "Characters and NPCs",
+  "sub": "Synthetic and supernatural",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_apparition"
+  ],
+  "notes": "Reviewed on sheet (pass 4)."
  },
  {
   "name": "Possessed character",
@@ -2126,7 +2227,7 @@
    "creature:ppl_meso_soldier",
    "creature:ppl_roman_auxiliary"
   ],
-  "notes": "Reviewed on sheet (pass 3)."
+  "notes": "Reviewed on sheet (pass 4)."
  },
  {
   "name": "Spearman",
@@ -2136,7 +2237,7 @@
   "covers": [
    "creature:ppl_spearman"
   ],
-  "notes": "Reviewed on sheet (pass 3)."
+  "notes": "Reviewed on sheet (pass 4)."
  },
  {
   "name": "Swordsman",
@@ -2149,6 +2250,16 @@
   "notes": "Reviewed on sheet (pass 3)."
  },
  {
+  "name": "Tribal warrior",
+  "cat": "Characters and NPCs",
+  "sub": "Historical and ancient characters",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_tribal_warrior"
+  ],
+  "notes": "Reviewed on sheet (pass 4)."
+ },
+ {
   "name": "Ancient guard",
   "cat": "Characters and NPCs",
   "sub": "Historical and ancient characters",
@@ -2156,7 +2267,7 @@
   "covers": [
    "creature:ppl_ancient_guard"
   ],
-  "notes": "Reviewed on sheet (pass 3)."
+  "notes": "Reviewed on sheet (pass 4)."
  },
  {
   "name": "Royal figure",
@@ -2233,7 +2344,7 @@
    "creature:ppl_elf",
    "creature:ppl_dwarf"
   ],
-  "notes": "Reviewed on sheet (pass 2, pass 3)."
+  "notes": "Reviewed on sheet (pass 2, pass 4)."
  },
  {
   "name": "Astronaut",
@@ -2324,6 +2435,16 @@
    "creature:ppl_hazmat"
   ],
   "notes": "Reviewed on sheet (pass 3)."
+ },
+ {
+  "name": "Ancient hunter",
+  "cat": "Characters and NPCs",
+  "sub": "Historical and ancient characters",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_ancient_hunter"
+  ],
+  "notes": "Reviewed on sheet (pass 4)."
  },
  {
   "name": "Space explorer",

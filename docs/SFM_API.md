@@ -1319,7 +1319,7 @@ Give existing rooms a room style's look (sfm.roomPresets()): floor, ceiling, wal
 
 Returns: { style, rooms, cells, walls, furniture }: the style id (null for a look of your own), open floor cells and wall cells changed, objects added; or null when a room is not there (sfm.lastError() says why).
 
-A wall between two rooms is one cell: its other side changes too. The faces of steps and raised floors take the walls' texture, as in a room just built. Doors, windows, holes in the floor, floors that hurt (lava, acid, slime keep their look), heights, water and objects stay; a style's raised or sunken centre is only made by addRoomPreset. Furniture goes only inside the room (never in a corridor), keeps off doorways, lifts, water, hazards, holes and stairs, and a piece that would block a way through the room (to a door, an opening, the start, the exit or a key) is left out.
+A wall between two rooms is one cell: its other side changes too. The faces of steps and raised floors take the walls' texture, as in a room just built. Doors, windows, holes in the floor, floors that hurt (lava, acid, slime keep their look), heights, water and objects stay; a style's raised or sunken centre is only made by addRoomPreset. Furniture goes only inside the room (never in a corridor), keeps off doorways, lifts, water, hazards, holes and stairs, and a piece that would block a way through the room (to a door, an opening, the start, the exit or a key) is left out. A ceiling open to the sky gets the style's ceiling like any other (it is closed over): to keep it open, leave 'ceiling' out of opts.surfaces, or open it again with setTexture('ceiling', 'sky').
 
 ```js
 sfm.applyRoomStyle({ x: 13, y: 2, w: 3, h: 10 }, 'abandoned_hospital') // a corridor, its walls on the rectangle's edge
@@ -1337,7 +1337,7 @@ Put rooms' floor, ceiling and walls back to the default textures: the ones a new
 
 Returns: { rooms, cells, walls }: cells changed; or null when a room is not there (sfm.lastError() says why).
 
-Maps and templates have no textures of their own to go back to: the default is the built-in one every new room starts with (with walls, the faces of steps go back to wall_concrete too). Light, doors, objects and holes in the floor stay.
+Maps and templates have no textures of their own to go back to: the default is the built-in one every new room starts with (with walls, the faces of steps go back to wall_concrete too). A ceiling open to the sky is closed over with ceil_panels too: to keep it open, leave 'ceiling' out of opts.surfaces. Light, doors, objects and holes in the floor stay.
 
 ```js
 sfm.resetRoomTextures({ x: 6, y: 6 })

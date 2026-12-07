@@ -136,7 +136,10 @@ test('E1 tool strip, X key, several exits, move, delete, map check, shortcuts', 
   });
   const fix = page.getByRole('button', { name: /Fix it/ }).first();
   if (await fix.count()) {
-    await page.getByTestId('bottom-tab-problems').click().catch(() => {});
+    // Adapted (FXA): the Problems tab was already open with the Fix it button showing; clicking an open tab
+    // folds the panel away (as in 0.9.0), which hid the button. Open it only when it is not open.
+    const tab = page.getByTestId('bottom-tab-problems');
+    if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click().catch(() => {});
     await fix.click();
     console.log('E1 exits after Fix it', JSON.stringify(await exits(page)));
   }
@@ -188,6 +191,10 @@ test('E2 campaign: two maps in episode 1, one in episode 2; playtest and exporte
   }, ids);
   console.log('E2 problems per map', JSON.stringify(await page.evaluate(() => window.sfm.problems().map((p) => `${p.severity}:${p.id}`))));
   await page.getByTestId('play-button').click();
+  // Adapted (FXA): Play on an episode's first map shows the episode's title card first, on purpose (commit 4d468a8,
+  // the Play button's tip says so); Begin goes past it.
+  await expect(page.getByTestId('episode-card-title')).toHaveText('Episode One');
+  await page.getByTestId('episode-card-go').click();
   await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0), { timeout: 30_000 }).toBeGreaterThan(5);
   console.log('E2 at start', await page.evaluate(() => JSON.stringify(window.sfm.shell.position())));
   console.log('E2 A done', await walkToExit(page, 0), await page.getByTestId('play-done').innerText().catch(() => ''));

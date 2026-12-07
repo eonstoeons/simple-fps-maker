@@ -3752,6 +3752,16 @@ function conditionOf(c: Condition | null | undefined): Condition | null {
           things.filter((t) => t.type.startsWith('enemy_')).map((t) => t.id),
         )} Give the id placeThing answered for the enemy, e.g. { if: 'killed', thing: boss }.`,
       );
+    // Only an enemy can be defeated: a line waiting for a medkit or a crate would never show (C5-14, FXB).
+    const t = things.find((x) => x.id === ok.thing)!;
+    const info = thingInfo(t.type) as ReturnType<typeof thingInfo> | undefined;
+    if (!info?.enemy)
+      bad(
+        `when.thing: "${ok.thing}" is ${info ? `a ${info.name.toLowerCase()}` : 'an object'}, which cannot be defeated, so the line would never show.${didYouMean(
+          ok.thing,
+          things.filter((x) => thingInfo(x.type)?.enemy).map((x) => x.id),
+        )} Give the id placeThing answered for an enemy, e.g. { if: 'killed', thing: boss }.`,
+      );
   }
   return ok;
 }

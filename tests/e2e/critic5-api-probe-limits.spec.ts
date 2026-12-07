@@ -217,16 +217,19 @@ test('L3 API-33: a line waiting for an enemy that is not there, or for an object
     sfm.switchMap(first);
     t('an enemy on another map', () => sfm.addLine(d, 'e', { when: { if: 'killed', thing: far } }));
     // The far enemy is removed afterwards, on its own map.
+    // Adapted (FXB): the checker names lines waiting for an enemy that is not on this map in ONE warning per
+    // dialogue ("has a line that waits…", "has 2 lines or choices that wait…"), so a line already named does not
+    // add a problem, and a second one changes that warning's count. "Named" is read from that warning, not from
+    // the number of problems.
+    const waiting = () => sfm.problems().find((p) => p.id === `dialogue-thing-gone:${d}`)?.message ?? '';
     const other = sfm.getProject()!.levels[1].id;
-    const before = sfm.problems().length;
     sfm.switchMap(other);
     sfm.removeThing(far);
     sfm.switchMap(first);
-    out['the far enemy removed on its map'] = sfm.problems().length > before ? 'named' : 'checker silent';
+    out['the far enemy removed on its map'] = /has a line that waits for an enemy that is not on this map/.test(waiting()) ? 'named' : 'checker silent';
     // The zombie this map's line waits for is removed.
-    const before2 = sfm.problems().length;
     sfm.removeThing(zombie);
-    out['the zombie removed'] = sfm.problems().length > before2 ? 'named' : 'checker silent';
+    out['the zombie removed'] = /has 2 lines or choices that wait for an enemy that is not on this map/.test(waiting()) ? 'named' : 'checker silent';
     return out;
   });
   log.L3 = r;

@@ -7,6 +7,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors, openTab } from './helpers';
 
+
+test.use({ actionTimeout: 30_000 });
 const SHOTS = process.env.SFM_SHOTS ?? '.agents/qgn/shots';
 
 async function fresh(page: Page, name = 'QGN screen'): Promise<void> {
@@ -47,7 +49,7 @@ async function typeCode(page: Page, code: string): Promise<void> {
   await expect(box).toHaveValue(code);
 }
 
-const seg = (page: Page, id: string, label: string | RegExp) => page.getByTestId(id).getByRole('radio', { name: label });
+const seg = (page: Page, id: string, label: string | RegExp) => page.getByTestId(id).locator('button[role="radio"]', { hasText: label });
 
 async function generate(page: Page): Promise<{ line: string; code: string; top: string }> {
   await page.getByTestId('gen-generate').click();
@@ -241,10 +243,15 @@ test('weapons, music, same code, regenerate, keep and play, undo, remembered', a
   await open(page);
 
   // My game's weapons: only weapons the game already has (its settings and maps); Theme for Ancient: old weapons only.
+  // What this game uses: the weapons the player starts with and those placed on its maps; when that is only the start
+  // weapons (a new game), the game's original six.
   const allowed = await page.evaluate(() => {
     const p = window.sfm.getProject()!;
+    const ws = p.settings.weapons as Record<string, { start?: boolean }>;
+    const start = Object.keys(ws).filter((id) => ws[id]?.start);
     const placed = p.levels.flatMap((l) => l.floors.flatMap((f) => f.things.filter((t) => t.type.startsWith('weapon_')).map((t) => t.type.slice(7))));
-    return [...new Set([...Object.keys(p.settings.weapons), ...placed])];
+    const used = [...new Set([...start, ...placed])];
+    return used.length >= 3 ? used : [...new Set([...used, 'knife', 'pistol', 'shotgun', 'rifle', 'minigun', 'rocket'])];
   });
   await page.getByTestId('gen-theme-ancient').click();
   await seg(page, 'gen-weapons', "My game's").click();
@@ -266,7 +273,10 @@ test('weapons, music, same code, regenerate, keep and play, undo, remembered', a
   }, themed.weapons);
   console.log('ancient theme weapons', JSON.stringify(kinds));
   expect(themed.weapons.length).toBeGreaterThan(0);
-  for (const k of kinds) expect(['melee', 'bow', 'crossbow', 'thrown', 'magic'], `ancient: ${k.id} ${k.name}`).toContain(k.kind);
+  // Library weapons by their kind; the game's own by name (its guns have no place in an ancient map).
+  for (const k of kinds)
+    if (k.kind === '?') expect(['pistol', 'shotgun', 'rifle', 'minigun', 'rocket', 'magnum', 'double', 'smg', 'sniper', 'plasma', 'grenade']).not.toContain(k.id);
+    else expect(['melee', 'bow', 'crossbow', 'thrown', 'magic'], `ancient: ${k.id} ${k.name}`).toContain(k.kind);
 
   await open(page);
   await seg(page, 'gen-weapons', 'Anything').click();

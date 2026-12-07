@@ -215,6 +215,9 @@ test.describe('phone', () => {
     await expect(page.getByTestId('touch-controls')).toHaveCount(0);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     // Start again the way a phone player does: a tap on Restart.
+    // Adapted (FXC): since ACC-13 (on purpose) the death screen's buttons take a press only 0.7 s after the death, so a
+    // late shot is not a Restart. The tap waits for the button to take it; it is still a real tap on Restart.
+    await expect(page.getByTestId('play-dead-restart')).toBeEnabled();
     const box = (await page.getByTestId('play-dead-restart').boundingBox())!;
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2, id: 3 }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });

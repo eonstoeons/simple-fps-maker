@@ -273,10 +273,20 @@ test('score screen: Enter on the focused Quit leaves (not the main button); deat
   });
   await expect(page.getByTestId('play-done')).toBeVisible();
   await page.getByTestId('play-done-exit').focus();
+  // Adapted (FXC): played from the editor (Play from Title), this button has always been "Back to the editor" (GameShell
+  // exitLabel, since abfb006): it leaves to the editor, not the title screen (an exported game's says "Quit to the title
+  // screen", tested in critic-shell-export). What this guards is unchanged: Enter on the focused Quit does Quit, not the
+  // main button, and nothing starts after it.
+  await expect(page.getByTestId('play-done-exit')).toContainText('Back to the editor');
   await page.keyboard.press('Enter');
-  await expect.poll(() => page.evaluate(() => window.sfm.shell?.screen?.() ?? 'gone')).toBe('title');
+  await expect.poll(() => page.evaluate(() => window.sfm.shell?.screen?.() ?? 'gone')).toBe('gone');
   await page.waitForTimeout(400);
-  expect(await page.evaluate(() => window.sfm.shell.screen()), 'Quit went to the title, and Enter did not also start a game').toBe('title');
+  await expect(page.getByTestId('play-done')).toHaveCount(0);
+  await expect(page.getByTestId('editor')).toBeVisible();
+  expect(
+    await page.evaluate(() => ({ screen: window.sfm.shell.screen(), playing: !!window.sfm.play.state() })),
+    'Quit went back to the editor, and Enter did not also start a game',
+  ).toEqual({ screen: null, playing: false });
   expect(errors).toEqual([]);
 });
 

@@ -332,6 +332,8 @@ export class EditorStore {
   private readonly tabId = makeId('tab');
   private channel: BroadcastChannel | null = null;
   private readonly otherTabs = new Map<string, string | null>();
+  /** Lets go of this tab's "project open here" lock (holdOpenLock). */
+  private openLock: (() => void) | null = null;
   private autosaveTimer: ReturnType<typeof setTimeout> | null = null;
   private autosaveDue = 0;
   private highlightTimer: ReturnType<typeof setTimeout> | null = null;
@@ -635,6 +637,7 @@ export class EditorStore {
     });
     localStorage.setItem(LS_LAST, project.id);
     this.tell({ kind: 'open', id: project.id });
+    this.holdOpenLock(project.id);
     void this.loadArt(project);
     // The map view is fitted by MapCanvas once it knows its real size.
   }
@@ -1514,6 +1517,7 @@ export class EditorStore {
       localStorage.removeItem(LS_LAST);
       this.storedAt = null;
       this.tell({ kind: 'open', id: null });
+      this.holdOpenLock(null);
       // A tune or sound being listened to stops with the project.
       this.previewSound(null);
       this.set({ screen: 'home', project: null, savedProject: null, levelId: null, floorId: null, past: [], future: [] });
@@ -1744,13 +1748,32 @@ export class EditorStore {
     return (await this.tabsWith(id)).size > 0;
   }
 
+  /**
+   * While a project is open here, this tab holds a browser lock named after it and the tab. The browser lets
+   * go of it when the tab closes or crashes, and keeps it while the tab is busy for a while (an export, a big
+   * picture) and cannot answer the others in time: so a busy tab is never taken for a closed one (FXB-1).
+   */
+  private holdOpenLock(id: string | null): void {
+    this.openLock?.();
+    this.openLock = null;
+    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+    if (!id || !locks?.request) return;
+    const held = new Promise<void>((r) => (this.openLock = r));
+    locks.request(`sfm-open~${id}~${this.tabId}`, () => held).catch(() => {});
+  }
+
   /** The other tabs that have this project open now. (Asks them, as a tab that closed may not have said so.) */
   private async tabsWith(id: string): Promise<Set<string>> {
     if (!this.channel) return new Set();
     this.otherTabs.clear();
     this.tell({ kind: 'hello', id: null });
     await new Promise((r) => setTimeout(r, 250));
-    return new Set([...this.otherTabs].filter(([, open]) => open === id).map(([tab]) => tab));
+    const out = new Set([...this.otherTabs].filter(([, open]) => open === id).map(([tab]) => tab));
+    // And those too busy to answer: their lock is still held (holdOpenLock).
+    const prefix = `sfm-open~${id}~`;
+    const state = await navigator.locks?.query?.().catch(() => null);
+    for (const l of state?.held ?? []) if (l.name?.startsWith(prefix) && l.name.slice(prefix.length) !== this.tabId) out.add(l.name.slice(prefix.length));
+    return out;
   }
 
   /**

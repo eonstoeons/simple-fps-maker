@@ -7417,8 +7417,13 @@ export class Game {
     // A little spread so several from one entry do not stand inside each other.
     const a = this.rand() * Math.PI * 2;
     const r = this.rand() * 0.45;
-    const x = best.x + Math.cos(a) * r;
-    const y = best.y + Math.sin(a) * r;
+    let x = best.x + Math.cos(a) * r;
+    let y = best.y + Math.sin(a) * r;
+    // QGN-2: never partly in a wall (an entry beside one): a body that starts in a wall never moves, and the wave never ends.
+    if (!this.mover.probe(x, y, best.z, Math.min(enemyDef(kind)?.radius ?? 0.3, WALK_RADIUS))) {
+      x = best.x;
+      y = best.y;
+    }
     const id = `horde-${++this.hordeCount}`;
     let stats = enemyStats(this.settings, kind, null, this.difficulty);
     // NET: "Enemies get tougher each wave".

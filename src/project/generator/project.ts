@@ -7,6 +7,7 @@
 import { newEpisode } from '../campaign';
 import { makeId } from '../ids';
 import { findMadeMusic, musicAsset } from '../music';
+import { isClassicWeapon } from '../rules';
 import type { Difficulty, Level, Project } from '../types';
 import type { StoryDocument } from '../story';
 import type { GenreId } from '../../music';
@@ -20,7 +21,10 @@ export function contextOf(project: Project | null): GenContext {
   const startArms = Object.keys(ws).filter((id) => ws[id]?.start);
   const placed = new Set<string>();
   for (const l of project.levels) for (const f of l.floors) for (const t of f.things) if (t.type.startsWith('weapon_')) placed.add(t.type.slice(7));
-  const gameArms = [...new Set([...startArms, ...placed, ...Object.keys(ws)])];
+  // QGN-1: the game's own weapons are always in the settings, so only the pack weapons there count (the creator set them up).
+  const used = [...new Set([...startArms, ...placed, ...Object.keys(ws).filter((id) => !isClassicWeapon(id))])];
+  // A new game (only its start weapons so far): the game's original six.
+  const gameArms = used.length >= 3 ? used : [...new Set([...used, ...DEFAULT_CONTEXT.gameArms])];
   return { startArms: startArms.length ? startArms : ['knife', 'pistol'], gameArms };
 }
 

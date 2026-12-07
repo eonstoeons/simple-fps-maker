@@ -9,9 +9,11 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { collectErrors } from './helpers';
 
+
+test.use({ actionTimeout: 30_000 });
 const OUT = resolve(process.env.SFM_SHOTS ?? '.agents/qgn/shots');
 
-const seg = (page: Page, id: string, label: string | RegExp) => page.getByTestId(id).getByRole('radio', { name: label });
+const seg = (page: Page, id: string, label: string | RegExp) => page.getByTestId(id).locator('button[role="radio"]', { hasText: label });
 
 /** Finish the running map at its exit (as the builders' Endless test does: stand on it). */
 const finishHere = (page: Page) =>

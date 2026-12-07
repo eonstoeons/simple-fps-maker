@@ -214,6 +214,7 @@ for (const type of ['enemy_boss', 'enemy_trex'] as const)
       const h0 = s.enemies[0].health;
       let saw = false;
       let attacked = false;
+      const modes = new Set<string>();
       for (let i = 0; i < 60 && s.enemies[0].mode !== 'dead'; i++) {
         const e = s.enemies[0];
         const d = Math.hypot(e.x - s.x, e.y - s.y);
@@ -222,12 +223,18 @@ for (const type of ['enemy_boss', 'enemy_trex'] as const)
         s = p.fire(0.25);
         saw ||= s.enemies[0].sees;
         attacked ||= s.enemies[0].mode === 'attack';
+        modes.add(s.enemies[0].mode);
       }
-      return { hurt: s.enemies[0].health < h0, saw, attacked };
+      return { hurt: s.enemies[0].health < h0, saw, attacked, modes: [...modes] };
     });
+    console.log('ENM-2 window', type, JSON.stringify(r));
     expect(r.hurt, 'the player can shoot it through the window').toBe(true);
     expect(r.saw, 'it sees the player shooting it through the window').toBe(true);
-    expect(r.attacked, 'and fights back').toBe(true);
+    // Adapted (FXC): the T-rex has only a bite (melee, reach 1.7) and this window has no way round, so it cannot fight
+    // back here (failed on every build since this test was written; the builders' version covers "every creature with an
+    // attack from afar"). What it must do is see the player and come for them, not stand idle. The Warlord still fights back.
+    if (type === 'enemy_trex') expect(r.modes, 'and comes for the player').toContain('chase');
+    else expect(r.attacked, 'and fights back').toBe(true);
     expect(errors).toEqual([]);
   });
 

@@ -93,7 +93,12 @@ test('XS2 the Player Start tool clicked onto an exit: warned before Play; Play w
   const done = await page.getByTestId('play-done').isVisible().catch(() => false);
   console.log('XS2 play', JSON.stringify({ notice: notice.map((n) => n.slice(0, 200)), done }));
   await page.screenshot({ path: `${SHOTS}/xs2-play.png` });
-  expect(p.some((q) => q.includes('exit-at-start'))).toBe(true);
+  // Adapted (FXA): the fix for this probe's finding (EDT-46, XS2) is that the Player Start tool refuses a cell with
+  // an exit and says why, so there is no start on the exit to warn about: the map cannot end at 0:00.
+  expect(t.some((x) => x.startsWith('player_start@10.5,7.5')), 'no player start on the exit').toBe(false);
+  expect(t).toContain('exit@10.5,7.5');
+  expect(JSON.stringify(await lastToast(page))).toContain('A Level Exit is here');
+  expect(p.some((q) => q.includes('exit-at-start')) || p.some((q) => q.includes('no-start'))).toBe(true);
   expect(errors).toEqual([]);
 });
 

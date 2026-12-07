@@ -113,6 +113,10 @@ test('the Level Exit tool under Player Start puts exits on open floor, the map c
 
   // Play map A, walk onto its exit with the keyboard, "Map complete", Next: map B of episode 2.
   await page.getByTestId('play-button').click();
+  // Adapted (FXA), as the gauntlet original was (commit 4d468a8): Play on an episode's first map shows the
+  // episode's title card first, on purpose (the Play button's tip says so); Begin goes past it.
+  await expect(page.getByTestId('episode-card-title')).toHaveText('Episode One');
+  await page.getByTestId('episode-card-go').click();
   await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0), { timeout: 30_000 }).toBeGreaterThan(5);
   await walkToExit(page, 0);
   await expect(page.getByTestId('play-done')).toContainText('Map complete');

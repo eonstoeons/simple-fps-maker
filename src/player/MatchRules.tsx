@@ -3,7 +3,15 @@
  * "Play to score: 20 or No limit", "Time limit", "Waves: 10 or Endless", and a few extras. The same fields are in
  * Game settings → Multiplayer (the game's defaults) and on the match setup screen (the host's choice for one match).
  */
-import { MP_LIMITS, type DeathmatchSettings, type HordeSettings, type MatchMode, type MatchRules, type MultiplayerSettings, type TeamSettings } from '../project/multiplayer';
+import {
+  MP_LIMITS,
+  type DeathmatchSettings,
+  type HordeSettings,
+  type MatchMode,
+  type MatchRules,
+  type MultiplayerSettings,
+  type TeamSettings,
+} from '../project/multiplayer';
 
 export const matchRulesOf = (mp: MultiplayerSettings): MatchRules => structuredClone({ deathmatch: mp.deathmatch, team: mp.team, horde: mp.horde });
 
@@ -121,7 +129,19 @@ function Pick<T extends string>({
   );
 }
 
-function Check({ label, value, testId, disabled, onChange }: { label: string; value: boolean; testId: string; disabled?: boolean; onChange: (v: boolean) => void }) {
+function Check({
+  label,
+  value,
+  testId,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: boolean;
+  testId: string;
+  disabled?: boolean;
+  onChange: (v: boolean) => void;
+}) {
   return (
     <label className="mpx-rule mpx-rule-check">
       <input type="checkbox" checked={value} disabled={disabled} data-testid={testId} onChange={(e) => onChange(e.target.checked)} />
@@ -232,7 +252,17 @@ export function VersusRules<S extends DeathmatchSettings | TeamSettings>({
 }
 
 /** Horde: waves or endless, refill between waves, tougher each wave, team lives. */
-export function HordeRules({ value, prefix, disabled, onChange }: { value: HordeSettings; prefix: string; disabled?: boolean; onChange: (v: HordeSettings) => void }) {
+export function HordeRules({
+  value,
+  prefix,
+  disabled,
+  onChange,
+}: {
+  value: HordeSettings;
+  prefix: string;
+  disabled?: boolean;
+  onChange: (v: HordeSettings) => void;
+}) {
   const set = (patch: Partial<HordeSettings>) => onChange({ ...value, ...patch });
   return (
     <div className="mpx-rules" data-testid={`${prefix}-rules`}>
@@ -297,7 +327,9 @@ export function ModeRules({
   onChange: (v: MatchRules) => void;
 }) {
   if (mode === 'deathmatch')
-    return <VersusRules value={value.deathmatch} team={false} prefix={prefix} disabled={disabled} onChange={(deathmatch) => onChange({ ...value, deathmatch })} />;
+    return (
+      <VersusRules value={value.deathmatch} team={false} prefix={prefix} disabled={disabled} onChange={(deathmatch) => onChange({ ...value, deathmatch })} />
+    );
   if (mode === 'team') return <VersusRules value={value.team} team prefix={prefix} disabled={disabled} onChange={(team) => onChange({ ...value, team })} />;
   if (mode === 'horde') return <HordeRules value={value.horde} prefix={prefix} disabled={disabled} onChange={(horde) => onChange({ ...value, horde })} />;
   return null;

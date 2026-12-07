@@ -2798,6 +2798,44 @@ kbd {
   width: 44px;
   padding: 6px 3px;
 }
+/* FXA: a window too short for one column of tools (under 760 px: the strip needs 671 px, the bars 89) shows
+   them in two (three when very short), so every tool is on screen rather than hidden at the foot of the strip. */
+@media (max-height: 759px) {
+  .tool-strip,
+  .editor.compact .tool-strip {
+    width: auto;
+  }
+  .tool-group {
+    display: grid;
+    grid-template-columns: repeat(2, 38px);
+  }
+}
+@media (max-height: 500px) {
+  .tool-strip,
+  .editor.compact .tool-strip {
+    gap: 4px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  .tool-group {
+    grid-template-columns: repeat(3, 38px);
+    padding-bottom: 4px;
+  }
+}
+/* FXA: on a phone the toolbar wraps onto a second row, so Export, Commands and Settings are on screen. */
+@media (max-width: 600px) {
+  .editor.compact {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .editor.compact .toolbar {
+    flex-wrap: wrap;
+    min-height: 48px;
+    overflow-x: visible;
+  }
+  .editor.compact .toolbar > .tb-group {
+    height: 44px;
+  }
+}
 .editor.compact .tool-options {
   /* On a touch screen the options scroll sideways with a swipe (with a mouse they wrap: below). */
   overflow-x: auto;

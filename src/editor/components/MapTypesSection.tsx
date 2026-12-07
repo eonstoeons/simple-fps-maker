@@ -58,17 +58,20 @@ const setCard = (id: string, patch: Partial<Pick<Level, 'picture' | 'description
 function MapCard({ level }: { level: Level }) {
   const assets = useEditor((s) => s.project?.assets ?? []);
   const [shot, setShot] = useState<string | null>(() => cachedShot(level));
+  // FXA: not while a playtest runs (drawing one needs a graphics context and a whole map built beside the game's).
+  const playing = useEditor((s) => !!s.play);
   useEffect(() => {
     if (level.picture) return;
     let live = true;
     setShot(cachedShot(level));
+    if (playing) return;
     // A moment after the last change, so drawing does not slow editing down.
     const t = setTimeout(() => void mapShot(level, assets).then((u) => live && setShot(u)), 600);
     return () => {
       live = false;
       clearTimeout(t);
     };
-  }, [level, assets, level.picture]);
+  }, [level, assets, level.picture, playing]);
   const own = level.picture ? store.art.get(level.picture) : null;
   const url = level.picture ? (own ? own.toDataURL() : null) : shot;
   return (

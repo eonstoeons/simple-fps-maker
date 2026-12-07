@@ -443,7 +443,12 @@ export function populate(i: PopulateInput): Placed {
         if (!foe) return;
         const hidden = e.placement === 'hidden' && k < Math.max(2, Math.ceil(where.length * 0.7));
         const wave2 = enc === 'waves' && k >= Math.ceil(where.length / 2);
-        const id = placeFoe(foe, p, a.id, { ...(hidden || wave2 ? { hidden: true } : {}), ...(k >= 4 && i.difficulty !== 'easy' ? { easy: false } : {}) });
+        // Easy has fewer of them, but never one the story waits for (an ambush, a wave, a wave's leader).
+        const named = hidden || enc === 'waves';
+        const id = placeFoe(foe, p, a.id, {
+          ...(hidden || wave2 ? { hidden: true } : {}),
+          ...(k >= 4 && !named && i.difficulty !== 'easy' ? { easy: false } : {}),
+        });
         if (!id) return;
         hp += foe.health;
         if (hidden) ids.push(id);
@@ -529,9 +534,22 @@ export function populate(i: PopulateInput): Placed {
 
   // ---------------------------------------------------------------- the exit
   if (plan.exit !== null) {
-    // Far from the way in, and never in plain sight of the start.
-    const hidden = (ps: CellPos[]) => [...ps.filter((p) => !sees(start, p)), ...ps.filter((p) => sees(start, p))];
-    const ex = hidden(byDist(spots(plan.exit), entryOf(plan.exit), true))[0] ?? hidden(byDist(spots(plan.exit, { lane: true }), entryOf(plan.exit), true))[0];
+    // Far from the way in, never in plain sight of the start, and on level floor (not at the foot of a dais or a step,
+    // where a player coming off the higher floor stands too high to reach it).
+    const level = (p: CellPos) => {
+      const h = cell(p.x, p.y)!.floorHeight;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const c = cell(p.x + dx, p.y + dy);
+          if (c?.kind === 'floor' && c.floorHeight !== h) return false;
+        }
+      return true;
+    };
+    // Off the way through first; then level floor matters most, then being out of sight.
+    const off = byDist(spots(plan.exit), entryOf(plan.exit), true);
+    const onLane = byDist(spots(plan.exit, { lane: true }), entryOf(plan.exit), true).filter((p) => !off.some((q) => q.x === p.x && q.y === p.y));
+    const rank = (p: CellPos, k: number) => (level(p) ? 0 : 4) + (k >= off.length ? 2 : 0) + (sees(start, p) ? 1 : 0);
+    const ex = [...off, ...onLane].map((p, k) => ({ p, k, r: rank(p, k) })).sort((a, b) => a.r - b.r || a.k - b.k)[0]?.p;
     if (ex) {
       put('exit', ex);
       pool(ex, 3);

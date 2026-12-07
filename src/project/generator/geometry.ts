@@ -1089,7 +1089,7 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
       // Team maps: on the half that is kept (the other is its mirror).
       const kept = (a: Area) => !plan.mirrored || a.rect.x + a.rect.w <= Math.floor(W / 2) - 1;
       const rooms = plan.areas
-        .filter((a) => a.kind === 'room' && a.rect.w >= 7 && a.rect.h >= 7 && kept(a))
+        .filter((a) => a.kind === 'room' && a.rect.w >= 7 && a.rect.h >= 7 && kept(a) && (a.id !== plan.exit || a.rect.w * a.rect.h >= 120))
         .sort((p, q) => q.rect.w * q.rect.h - p.rect.w * p.rect.h || p.id - q.id);
       for (const a of rooms) {
         if (held() >= 2) break;

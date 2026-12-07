@@ -15,6 +15,9 @@ export type MenuItem =
 export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; items: MenuItem[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
+  // FXA: a menu opened by holding a finger down, moved to fit the screen, can open under that finger: lifting
+  // it must not choose the item there. An item works once pressed on the menu (or from the keyboard).
+  const pressed = useRef(false);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -54,7 +57,16 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
   });
 
   return createPortal(
-    <div className="context-menu" ref={ref} style={pos} role="menu" onContextMenu={(e) => e.preventDefault()}>
+    <div
+      className="context-menu"
+      ref={ref}
+      style={pos}
+      role="menu"
+      onContextMenu={(e) => e.preventDefault()}
+      onPointerDown={() => {
+        pressed.current = true;
+      }}
+    >
       {clean.map((it, i) =>
         it.separator ? (
           <div key={i} className="context-sep" />
@@ -64,7 +76,8 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
             role="menuitem"
             className={`context-item${it.danger ? ' danger' : ''}`}
             disabled={it.disabled}
-            onClick={() => {
+            onClick={(e) => {
+              if (e.detail !== 0 && !pressed.current) return;
               onClose();
               it.action?.();
             }}

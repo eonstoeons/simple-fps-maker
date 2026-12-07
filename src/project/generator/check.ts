@@ -40,6 +40,7 @@ const BREAKING = [
   'remote-no-switch',
   'switch-bad-link',
   'prop-off-wall',
+  'story-enemy-left-out',
 ];
 
 const MUST_REACH = new Set(['exit', 'key_red', 'key_blue', 'key_yellow', 'start_coop', 'start_dm', 'start_red', 'start_blue', 'horde_spawn']);

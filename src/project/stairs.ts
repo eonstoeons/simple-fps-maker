@@ -59,6 +59,14 @@ function runOn(floor: Floor, pos: CellPos, axis: 'x' | 'y'): StairRun | null {
     const c = i < 0 ? null : floor.cells[i];
     return stairCell(c) ? c.floorHeight : null;
   };
+  /** The stair numbers of two cells (see Cell.stairs) say they belong to different staircases. */
+  const apart = (k: number, o: number): boolean => {
+    const i = idx(k, o);
+    const j = idx(k);
+    const s = i < 0 ? undefined : floor.cells[i].stairs;
+    const t = j < 0 ? undefined : floor.cells[j].stairs;
+    return !!s && !!t && s !== t;
+  };
   let dir = 0;
   const rises = (from: number | null, to: number | null): boolean => {
     if (from === null || to === null) return false;
@@ -76,7 +84,7 @@ function runOn(floor: Floor, pos: CellPos, axis: 'x' | 'y'): StairRun | null {
 
   // Lanes: rows beside it with the very same stair heights.
   const lane = (o: number) => {
-    for (let k = lo + 1; k < hi; k++) if (h(k, o) !== h(k)) return false;
+    for (let k = lo + 1; k < hi; k++) if (h(k, o) !== h(k) || apart(k, o)) return false;
     return true;
   };
   let left = 0;
@@ -88,7 +96,8 @@ function runOn(floor: Floor, pos: CellPos, axis: 'x' | 'y'): StairRun | null {
   const endIn = (k: number, out: number) => {
     const v = h(k);
     for (let o = -left; o <= right; o++) if (h(k, o) !== v) return false;
-    return h(k, -left - 1) !== v && h(k, right + 1) !== v && h(k + out) !== v;
+    const level = (o: number) => h(k, o) === v && !apart(k, o);
+    return !level(-left - 1) && !level(right + 1) && h(k + out) !== v;
   };
   const climb = dir as 1 | -1;
   const lowK = climb > 0 ? lo : hi;
@@ -107,8 +116,16 @@ function runOn(floor: Floor, pos: CellPos, axis: 'x' | 'y'): StairRun | null {
   const bottom = h(lowK)!;
   const top = h(highK)!;
   const below = h(lowK - climb);
-  // Back to the floor they start from; stairs that start at a wall go back to the floor they lead onto.
-  const base = !lowIn || below !== null || highIn ? bottom : top;
+  // Back to the floor they start from. Stairs that start at a wall (or a window) go back to the floor
+  // beside them when that is all one height, else to the floor they lead onto.
+  let beside: number | null = null;
+  if (lowIn && below === null) {
+    const seen = new Set<number | null>();
+    for (let k = lowK; k !== highK + climb; k += climb) for (const o of [-left - 1, right + 1]) seen.add(h(k, o));
+    seen.delete(null);
+    if (seen.size === 1) beside = [...seen][0];
+  }
+  const base = beside ?? (!lowIn || below !== null || highIn ? bottom : top);
   const ref = !lowIn ? floor.cells[idx(lowK)] : below === null && !highIn ? floor.cells[idx(highK)] : null;
   const ceiling = Math.max(base + PLAYER_HEIGHT, ref ? ref.ceilingHeight : base + HEIGHT_STEPS_PER_WALL);
   return {
@@ -189,9 +206,24 @@ export function stairsAt(level: Level, f: number, pos: CellPos): { floor: number
     const floor = level.floors[g];
     if (!floor) continue;
     const run = findStairs(floor, pos);
-    if (run) out.push({ floor: g, run });
+    if (run && (g === f || reachesUp(level, g, run))) out.push({ floor: g, run });
   }
   return out;
+}
+
+/**
+ * Stairs on floor g come up into the floor above: it has an opening over them, or their top is less
+ * than a player's height under it. Stairs that stay in a room below do not.
+ */
+export function reachesUp(level: Level, g: number, run: StairRun): boolean {
+  const above = level.floors[g + 1];
+  return !!above && comesUpInto(level.floors[g], above, run);
+}
+
+/** reachesUp for a staircase on floor `below` and the floor right above it. */
+export function comesUpInto(below: Floor, above: Floor, run: StairRun): boolean {
+  if (run.top + PLAYER_HEIGHT > above.elevation - below.elevation) return true;
+  return run.cells.some((i) => above.cells[i]?.kind === 'floor' && above.cells[i].floor === OPEN);
 }
 
 /** Height of floor f+1's floor above floor f, in floor f's heights. */
@@ -208,9 +240,17 @@ function riseTo(level: Level, f: number): number | null {
  */
 export function removeStairs(level: Level, f: number, run: StairRun): Level {
   const floor = level.floors[f];
+  // Where another staircase crosses these, its stair stays (no hole in it).
+  const W0 = floor.width;
+  const other = run.axis === 'x' ? 'y' : 'x';
+  const flat = run.cells.filter((i) => {
+    const x = i % W0;
+    const cross = runOn(floor, { x, y: (i - x) / W0 }, other);
+    return !cross || !cross.cells.includes(i);
+  });
   let next = replaceFloor(
     level,
-    updateCells(floor, run.cells, (c) => ({ ...c, floorHeight: run.base, ceilingHeight: run.ceiling })),
+    updateCells(floor, flat, ({ stairs: _s, ...c }) => ({ ...c, floorHeight: run.base, ceilingHeight: run.ceiling })),
   );
   const above = level.floors[f + 1];
   const rise = riseTo(level, f);
@@ -256,12 +296,17 @@ export function removeStairs(level: Level, f: number, run: StairRun): Level {
  * The eraser on floor f: the staircases at `stairs` (one cell of each) go back to plain floor first,
  * like taking away the top thing; the `plain` cells are erased to empty space.
  */
-export function eraseWithStairs(level: Level, f: number, stairs: readonly CellPos[], plain: readonly CellPos[]): Level {
+export function eraseWithStairs(level: Level, f: number, stairs: readonly CellPos[], plain: readonly CellPos[], below: readonly CellPos[] = []): Level {
   if (f < 0) return level;
   let next = level;
   for (const p of stairs) {
     const run = findStairs(next.floors[f], p);
     if (run) next = removeStairs(next, f, run);
+  }
+  // Over stairs that come up from the floor below (the opening they climb through): those stairs go.
+  for (const p of below) {
+    const run = f > 0 ? findStairs(next.floors[f - 1], p) : null;
+    if (run && reachesUp(next, f - 1, run)) next = removeStairs(next, f - 1, run);
   }
   return plain.length ? replaceFloor(next, paintCells(next.floors[f], plain, { mode: 'erase' })) : next;
 }
@@ -306,9 +351,58 @@ function dragEnd(a: CellPos, b: CellPos): CellPos {
 export function stairsUpTo(level: Level, f: number, a: CellPos, b: CellPos): number | undefined {
   const above = level.floors[f + 1];
   if (!above) return undefined;
-  const end = dragEnd(a, b);
-  const u = cellAt(above, end.x, end.y);
+  const end = stairsEnd(level, f, a, b);
+  const step = dragStep(a, end);
+  let u = cellAt(above, end.x, end.y);
+  // Ending under an opening: they come up through it onto the floor just past it.
+  if (hole(u)) u = cellAt(above, end.x + step.x, end.y + step.y);
   return stairCell(u) ? above.elevation - level.floors[f].elevation + u.floorHeight : undefined;
+}
+
+const hole = (c: Cell | null | undefined): boolean => !!c && c.kind === 'floor' && c.floor === OPEN;
+
+/** One cell along a stairs drag, the way it goes. */
+function dragStep(a: CellPos, end: CellPos): CellPos {
+  return end.x !== a.x ? { x: Math.sign(end.x - a.x), y: 0 } : { x: 0, y: Math.sign(end.y - a.y) || 1 };
+}
+
+/**
+ * Where stairs dragged on floor f from a to b end: where the drag ends (along the line the stairs run
+ * on), or, dragged into an opening in the floor above, at its far edge when there is floor past it to
+ * step onto, so they come up through the opening.
+ */
+export function stairsEnd(level: Level, f: number, a: CellPos, b: CellPos): CellPos {
+  const end = dragEnd(a, b);
+  const above = level.floors[f + 1];
+  if (!above || !hole(cellAt(above, end.x, end.y))) return end;
+  const step = dragStep(a, end);
+  let e = end;
+  while (hole(cellAt(above, e.x + step.x, e.y + step.y))) e = { x: e.x + step.x, y: e.y + step.y };
+  return stairCell(cellAt(above, e.x + step.x, e.y + step.y)) ? e : end;
+}
+
+/** Stairs dragged on floor f end under an opening in the floor above with no floor past it to step onto. */
+export function stairsUnderHole(level: Level, f: number, a: CellPos, b: CellPos): boolean {
+  const above = level.floors[f + 1];
+  const end = stairsEnd(level, f, a, b);
+  const step = dragStep(a, end);
+  return !!above && hole(cellAt(above, end.x, end.y)) && !stairCell(cellAt(above, end.x + step.x, end.y + step.y));
+}
+
+/**
+ * What stairs about to be built go through: doors they take away, lifts that stop being lifts, and
+ * windows they leave in place (a window cannot be walked through, so the stairs are cut there).
+ */
+export function stairsCrossing(floor: Floor, plan: StairsPlan): { doors: CellPos[]; lifts: CellPos[]; windows: CellPos[] } {
+  const out = { doors: [] as CellPos[], lifts: [] as CellPos[], windows: [] as CellPos[] };
+  for (const p of plan.cells) {
+    const c = cellAt(floor, p.x, p.y);
+    if (!c || c.kind !== 'floor') continue;
+    if (c.window) out.windows.push({ x: p.x, y: p.y });
+    else if (c.door) out.doors.push({ x: p.x, y: p.y });
+    else if (c.lift) out.lifts.push({ x: p.x, y: p.y });
+  }
+  return out;
 }
 
 /**

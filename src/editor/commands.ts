@@ -71,7 +71,7 @@ import {
 import { editFloor as editFloorOf, findPlayerStart, setMapPlayerStart } from '../project/maps';
 import { newDocument } from '../project/story';
 import { createPresetRoom, getRoomPreset } from '../project/presets';
-import { buildStairs, eraseWithStairs, findStairs, floorStairs, removeStairs, stairsUpTo, turnStairs } from '../project/stairs';
+import { buildStairs, eraseWithStairs, findStairs, floorStairs, removeStairs, stairsCrossing, stairsEnd, stairsUnderHole, stairsUpTo, turnStairs } from '../project/stairs';
 import { replaceLevel, store } from './store';
 
 const s = () => store.getState();
@@ -174,19 +174,27 @@ export function handStairs(a: CellPos, b: CellPos) {
   const floor = store.floor;
   const f = level && floor ? level.floors.indexOf(floor) : -1;
   const auto = s().options.stairsDirection === 'auto';
-  const opts = { ...stairsOptions(), meet: true, upTo: auto && level && f >= 0 ? stairsUpTo(level, f, a, b) : undefined };
-  const plan = floor ? planStairs(floor, a, b, opts) : null;
+  // Dragged into an opening in the floor above: they run on to its far edge and come up through it.
+  const end = auto && level && f >= 0 ? stairsEnd(level, f, a, b) : b;
+  const opts = { ...stairsOptions(), meet: true, upTo: auto && level && f >= 0 ? stairsUpTo(level, f, a, end) : undefined };
+  const plan = floor ? planStairs(floor, a, end, opts) : null;
   const above = level && f >= 0 ? level.floors[f + 1] : undefined;
-  return { opts, plan, label: plan ? stairsLabel(plan, above?.name ?? 'the floor above') : '' };
+  let label = plan ? stairsLabel(plan, above?.name ?? 'the floor above') : '';
+  if (plan && !plan.needs && !plan.above && level && f >= 0 && stairsUnderHole(level, f, a, end))
+    label += `: they end under the opening in ${above?.name ?? 'the floor above'}, with no floor past it to step onto`;
+  return { opts, plan, end, label };
 }
 
 /** "8 steps up to the higher room", "10 steps up to Floor 2", or how to fix a drag that is too short. */
 export function stairsLabel(plan: StairsPlan, aboveName: string): string {
   const cells = (n: number) => `${n} cell${n === 1 ? '' : 's'}`;
-  if (plan.needs)
-    return plan.above
-      ? `Too short: drag ${cells(plan.short ?? 1)} more to reach ${aboveName}`
-      : `Too short: start ${cells(plan.short ?? 1)} further back to reach the room at height ${plan.endHeight}`;
+  if (plan.needs) {
+    const n = cells(plan.short ?? 1);
+    if (plan.above) return `Too short: drag ${n} more to reach ${aboveName}`;
+    if (plan.turned) return `Too short: drag ${n} further to get down to height ${plan.endHeight}`;
+    if ((plan.room ?? 0) >= (plan.short ?? 1)) return `Too short: start ${n} further back to reach the room at height ${plan.endHeight}`;
+    return `Too short: the stairs need ${n} more to reach height ${plan.endHeight}, and there is no floor for them behind where you started`;
+  }
   const up = plan.endHeight >= plan.startHeight;
   const n = `${plan.steps} step${plan.steps === 1 ? '' : 's'} ${up ? 'up' : 'down'}`;
   const heights = `(height ${plan.startHeight} → ${plan.endHeight})`;
@@ -276,6 +284,8 @@ export const commands = {
     if (!floor) return false;
     const hand = o.hand ? handStairs(a, b) : null;
     const opts = hand?.opts ?? stairsOptions();
+    const end = hand?.end ?? b;
+    const crossed = hand?.plan ? stairsCrossing(floor, hand.plan) : null;
     const ok = store.editLevel(
       'Build stairs',
       (l) =>
@@ -283,11 +293,20 @@ export const commands = {
           l,
           l.floors.findIndex((x) => x.id === floor.id),
           a,
-          b,
+          end,
           opts,
         ).level,
     );
     if (!ok && hand?.plan) tell(o, hand.plan.needs ? `${hand.label}.` : 'Nothing changed: those stairs are already there.');
+    if (ok && crossed) {
+      const at = (p: CellPos[]) => p.map((q) => `${q.x}, ${q.y}`).join('; ');
+      const said: string[] = [];
+      if (crossed.doors.length) said.push(`The stairs took the door at ${at(crossed.doors)} away.`);
+      if (crossed.lifts.length) said.push(`The stairs replaced the lift at ${at(crossed.lifts)}.`);
+      if (crossed.windows.length)
+        said.push(`The window at ${at(crossed.windows)} stays, so there is no way through it: make it a door with the Door tool, or build the stairs beside it.`);
+      if (said.length) tell(o, `${said.join(' ')} Ctrl+Z undoes it.`);
+    }
     return ok;
   },
   /**
@@ -401,6 +420,10 @@ export const commands = {
     const refusal = placeRefusal(cell, type);
     if (refusal) {
       tell(opts, refusal);
+      return false;
+    }
+    if (type === 'exit' && floor.things.some((t) => t.type === 'player_start' && Math.floor(t.x) === pos.x && Math.floor(t.y) === pos.y)) {
+      tell(opts, 'The player starts here, so the map would end at once. Put the Level Exit where the map should end.');
       return false;
     }
     if (type === 'decoration' && !opts.props?.art) {

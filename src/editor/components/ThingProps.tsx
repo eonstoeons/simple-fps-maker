@@ -10,6 +10,7 @@ import { PLAY_MODES, modesValue, type PlayMode } from '../../project/multiplayer
 import { isEnemy, isStoryThing, isWallThing, thingInfo } from '../../project/things';
 import { powerOfThing } from '../../project/powers';
 import { StoryThingProps } from './StoryThingProps';
+import { ConversationEditor, TalkerName } from './ConversationEditor';
 import type { EnemySettings, Thing } from '../../project/types';
 import { wallSides } from '../../project/ops';
 import { commands } from '../commands';
@@ -305,10 +306,35 @@ function OverrideNumber({
   );
 }
 
+/**
+ * "Friendly": an enemy or creature that does not fight. It strolls about, can be talked to, and counts as no enemy
+ * (isFoe). Turning it on drops its boss bar and ambush, which a friend does not have (undo brings them back).
+ */
+export function FriendlyToggle({ thing }: { thing: Thing }) {
+  const on = thing.props.friendly === true;
+  return (
+    <Field
+      plain
+      label="Friendly"
+      hint="It never attacks: it strolls about and the player can talk to it (E). It does not count as an enemy (kills, “every enemy is defeated”, the difficulty's enemy count)."
+    >
+      <Toggle
+        checked={on}
+        onChange={(v) =>
+          commands.setThingProps(thing.id, v ? { friendly: true, boss: undefined, ambush: undefined } : { friendly: undefined }, v ? 'Make it friendly' : 'Make it an enemy')
+        }
+        label={on ? 'Yes' : 'No'}
+        testId="prop-enemy-friendly"
+      />
+    </Field>
+  );
+}
+
 function EnemyProps({ thing }: { thing: Thing }) {
   const info = thingInfo(thing.type);
   const base = useEditor((s) => s.project?.settings.enemies[info.enemy!]);
   if (!base) return null;
+  const friend = thing.props.friendly === true;
   return (
     <div className="prop-sections">
       <section className="prop-section">
@@ -316,32 +342,46 @@ function EnemyProps({ thing }: { thing: Thing }) {
           <span className="thing-card-pic">
             <SpriteThumb id={info.sprite} size={64} />
           </span>
-          <p className="prop-summary">{info.hint}</p>
+          <p className="prop-summary">{friend ? 'Friendly: it never attacks, and does not count as an enemy.' : info.hint}</p>
         </div>
         <Position thing={thing} />
         <Compass thing={thing} hint="Which way it looks while it waits. It notices the player in front of it, and anyone shooting nearby." />
-        <BossFields thing={thing} />
-        <Field plain label="Ambush" hint="Waits silently until it sees the player: gunfire does not wake it.">
-          <Toggle
-            checked={thing.props.ambush === true}
-            onChange={(on) => commands.setThingProps(thing.id, { ambush: on ? true : undefined }, on ? 'Set ambush' : 'Clear ambush')}
-            label={thing.props.ambush === true ? 'On' : 'Off'}
-            testId="prop-enemy-ambush"
-          />
-        </Field>
+        <FriendlyToggle thing={thing} />
+        {!friend && <BossFields thing={thing} />}
+        {!friend && (
+          <Field plain label="Ambush" hint="Waits silently until it sees the player: gunfire does not wake it.">
+            <Toggle
+              checked={thing.props.ambush === true}
+              onChange={(on) => commands.setThingProps(thing.id, { ambush: on ? true : undefined }, on ? 'Set ambush' : 'Clear ambush')}
+              label={thing.props.ambush === true ? 'On' : 'Off'}
+              testId="prop-enemy-ambush"
+            />
+          </Field>
+        )}
       </section>
+      {/* A friend can be talked to: their name and what they say. */}
+      {friend && (
+        <>
+          <section className="prop-section">
+            <TalkerName thing={thing} placeholder={info.name} />
+          </section>
+          <ConversationEditor thing={thing} />
+        </>
+      )}
       <section className="prop-section">
         <h3>This {info.name.toLowerCase()}</h3>
         <p className="panel-note">Empty boxes use the numbers in Game settings → Enemies. Difficulty then makes them stronger or weaker.</p>
         <OverrideNumber thing={thing} field="health" label="Health" hint="How much damage it takes to kill." base={base.health} step={1} />
-        <OverrideNumber
-          thing={thing}
-          field="damage"
-          label="Damage"
-          hint="Damage per hit (per bullet for the soldier, per fireball for the demon)."
-          base={base.damage}
-          step={1}
-        />
+        {!friend && (
+          <OverrideNumber
+            thing={thing}
+            field="damage"
+            label="Damage"
+            hint="Damage per hit (per bullet for the soldier, per fireball for the demon)."
+            base={base.damage}
+            step={1}
+          />
+        )}
         <OverrideNumber
           thing={thing}
           field="speed"
@@ -350,14 +390,16 @@ function EnemyProps({ thing }: { thing: Thing }) {
           base={base.speed}
           step={0.1}
         />
-        <OverrideNumber
-          thing={thing}
-          field="aggression"
-          label="Aggression"
-          hint="0 to 100: how quickly it reacts and how often it attacks."
-          base={base.aggression}
-          step={1}
-        />
+        {!friend && (
+          <OverrideNumber
+            thing={thing}
+            field="aggression"
+            label="Aggression"
+            hint="0 to 100: how quickly it reacts and how often it attacks."
+            base={base.aggression}
+            step={1}
+          />
+        )}
         <OverrideNumber thing={thing} field="sight" label="Sight" hint="How far it can see the player, in map cells." base={base.sight} step={1} />
         <button className="mini-btn" onClick={() => store.openDialog({ kind: 'game-settings', tab: 'enemies' })}>
           <Settings2 size={13} /> Game settings for all enemies

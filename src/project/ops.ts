@@ -70,6 +70,7 @@ export function cellsEqual(a: Cell, b: Cell): boolean {
     !!a.secret === !!b.secret &&
     a.hazard === b.hazard &&
     a.lightFx === b.lightFx &&
+    a.stairs === b.stairs &&
     sameWater(a.water, b.water)
   );
 }
@@ -384,6 +385,16 @@ export interface StairsPlan {
   needs: number;
   /** When too short (`needs`): how many more cells the stairs need. */
   short?: number;
+  /**
+   * When too short: free floor at the starting height behind where the drag starts, so
+   * starting further back is a fix only when it is at least `short` (not into a wall).
+   */
+  room?: number;
+  /**
+   * Dragged down from a higher floor into the lower one it ends in: the stairs are on the lower
+   * floor, from the edge of the higher one (the same stairs as dragged up the other way).
+   */
+  turned?: boolean;
   /** The stairs climb to `upTo` (the floor above) rather than to an area on this floor. */
   above?: boolean;
 }
@@ -416,7 +427,7 @@ function stairsMeet(floor: Floor, a: CellPos, axis: 'x' | 'y', sign: 1 | -1, len
  * the room they are drawn out of. With `meet`, stairs that end at an area at
  * another height are worked out to reach it (see StairsOptions.meet).
  */
-export function planStairs(floor: Floor, a: CellPos, b: CellPos, o: StairsOptions): StairsPlan {
+export function planStairs(floor: Floor, a: CellPos, b: CellPos, o: StairsOptions, turn = true): StairsPlan {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const axis: 'x' | 'y' = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
@@ -454,7 +465,24 @@ export function planStairs(floor: Floor, a: CellPos, b: CellPos, o: StairsOption
     const need = Math.ceil(Math.abs(diff) / rise);
     const steepest = Math.ceil(Math.abs(diff) / MAX_STEP_UP);
     const plan = { startHeight, endHeight: target, axis, sign, meets: true, needs: 0, above: up };
-    if (meet.length < steepest) return { ...plan, cells: [], steps: steepest, meets: false, needs: steepest, short: steepest - meet.length };
+    // Down from the higher floor into the lower one the drag ends in: the stairs go on the lower floor,
+    // from the edge of the higher one, as the same stairs dragged up the other way (never dug into it).
+    const end = axis === 'x' ? cellAt(floor, a.x + delta, a.y) : cellAt(floor, a.x, a.y + delta);
+    if (turn && met && dir < 0 && end && end.kind === 'floor' && !end.window && end.floor !== OPEN && end.floorHeight === met.height) {
+      const back = planStairs(floor, axis === 'x' ? { x: a.x + delta, y: a.y } : { x: a.x, y: a.y + delta }, a, { ...o, upTo: undefined }, false);
+      if (back.endHeight === startHeight && (back.cells.length || back.needs))
+        return { ...back, startHeight, endHeight: back.startHeight, axis, sign, turned: true, room: undefined };
+    }
+    if (meet.length < steepest) {
+      const short = steepest - meet.length;
+      let room = 0;
+      for (let k = 1; k <= short; k++) {
+        const c = axis === 'x' ? cellAt(floor, a.x - k * sign, a.y) : cellAt(floor, a.x, a.y - k * sign);
+        if (!isOpen(c) || c!.door || c!.window || c!.floor === OPEN || c!.floorHeight !== startHeight) break;
+        room = k;
+      }
+      return { ...plan, cells: [], steps: steepest, meets: false, needs: steepest, short, room };
+    }
     const cells: StairsPlan['cells'] = [];
     // Room for stairs of the chosen height: level floor first, then the stairs, ending at the area.
     // Too little room: steeper stairs spread evenly (never more than a player can climb).
@@ -494,10 +522,18 @@ export function createStairs(floor: Floor, a: CellPos, b: CellPos, o: StairsOpti
   const solid = (c: Cell | null) => (c && c.kind === 'floor' && c.floor !== OPEN ? c.floor : null);
   const start = solid(cellAt(floor, a.x, a.y)) ?? solid(cellAt(floor, a.x - (plan.axis === 'x' ? plan.sign : 0), a.y - (plan.axis === 'y' ? plan.sign : 0)));
   const stepFloor = (cell: Cell) => (o.floor !== OPEN ? o.floor : (solid(cell) ?? start ?? DEFAULT_TEXTURES.floor));
+  // The cells of one staircase share a number, so stairs built side by side stay two staircases.
+  let mark = 1;
+  for (const c of floor.cells) if (c.stairs && c.stairs >= mark) mark = c.stairs + 1;
   for (const c of plan.cells) {
     const cell = w.get(c.x, c.y)!;
+    // A window stays a window (its sill and lintel): stairs do not cut through it (see stairsCrossing).
+    if (cell.kind === 'floor' && cell.window) continue;
+    // A lift under the stairs stops being one: its cells would move apart.
+    const { lift: _lift, ...kept } = cell;
     w.set(c.x, c.y, {
-      ...cell,
+      ...kept,
+      stairs: mark,
       kind: 'floor',
       wall: o.step,
       floor: stepFloor(cell),

@@ -26,7 +26,7 @@ import { PROP_LIST, getProp, type Creature, type Prop } from '../../assets/libra
 import { LIMITS, enemySettingsOf } from '../../project/rules';
 import { WEATHER_KINDS, WEATHER_NAMES, type EnemySettings, type Thing, type WeatherKind } from '../../project/types';
 import { MATCH_MODES, MODE_NAMES, mapModes } from '../../project/multiplayer';
-import { AppearsInModes, AppearsOn, Compass, DeleteButton, HiddenToggle, Position, ThingBody } from './ThingProps';
+import { AppearsInModes, AppearsOn, Compass, DeleteButton, FriendlyToggle, HiddenToggle, Position, ThingBody } from './ThingProps';
 import { LibThumb } from './Sidebar';
 import { elevationRange, findPlayerStart } from '../../project/maps';
 import { commands } from '../commands';
@@ -923,6 +923,10 @@ function CreatureProps({ thing, creature: c }: { thing: Thing; creature: Creatur
   const base = enemySettingsOf(settings, c.id);
   const boss = c.boss || thing.props.boss === true;
   const moves = c.moves === 'fly' ? ' It flies.' : c.moves === 'swim' ? ' It swims, and stays in deep water.' : c.moves === 'static' ? ' It never moves.' : '';
+  // Made friendly in its Properties (a creature not friendly by nature): it talks and fights no one, as a friendly one.
+  const friend = c.temper !== 'friendly' && thing.props.friendly === true;
+  const temper = friend ? 'friendly' : c.temper;
+  const foe = c.counts && !friend;
   return (
     <div className="prop-sections" data-testid="prop-creature">
       <section className="prop-section">
@@ -931,13 +935,14 @@ function CreatureProps({ thing, creature: c }: { thing: Thing; creature: Creatur
             <LibThumb id={`enemy_${c.id}`} size={64} />
           </span>
           <p className="prop-summary" data-testid="prop-creature-summary">
-            {c.name} ({c.family}). {TEMPER_TEXT[c.temper]}
+            {c.name} ({c.family}). {TEMPER_TEXT[temper]}
             {moves}
           </p>
         </div>
         <Position thing={thing} />
         <Compass thing={thing} hint="Which way it looks at first. It notices the player in front of it." />
-        {c.counts && (
+        {c.temper !== 'friendly' && <FriendlyToggle thing={thing} />}
+        {foe && (
           <>
             <Field plain label="Boss" hint="A boss shows a health bar with its name at the top of the screen while it fights.">
               <Toggle
@@ -980,7 +985,7 @@ function CreatureProps({ thing, creature: c }: { thing: Thing; creature: Creatur
         )}
       </section>
       {/* Friendly people and creatures can be talked to: their name and what they say. */}
-      {c.temper === 'friendly' && (
+      {temper === 'friendly' && (
         <>
           <section className="prop-section">
             <TalkerName thing={thing} placeholder={c.name} />
@@ -992,7 +997,7 @@ function CreatureProps({ thing, creature: c }: { thing: Thing; creature: Creatur
         <h3>This {c.name.toLowerCase()}</h3>
         <p className="panel-note">Empty boxes use the numbers in Game settings → Enemies. Difficulty then makes them stronger or weaker.</p>
         <CreatureNumber thing={thing} field="health" label="Health" hint="How much damage it takes to kill." base={base.health} step={1} />
-        {c.temper !== 'friendly' && <CreatureNumber thing={thing} field="damage" label="Damage" hint="Damage per hit." base={base.damage} step={1} />}
+        {temper !== 'friendly' && <CreatureNumber thing={thing} field="damage" label="Damage" hint="Damage per hit." base={base.damage} step={1} />}
         {c.moves !== 'static' && (
           <CreatureNumber
             thing={thing}
@@ -1003,7 +1008,7 @@ function CreatureProps({ thing, creature: c }: { thing: Thing; creature: Creatur
             step={0.1}
           />
         )}
-        {c.counts && (
+        {foe && (
           <CreatureNumber
             thing={thing}
             field="aggression"

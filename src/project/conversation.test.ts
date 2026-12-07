@@ -58,10 +58,15 @@ describe('a conversation written in the Properties panel', () => {
   });
 
   it('who can talk, their name, and the speaker made for them', () => {
-    expect(canTalk('npc')).toBe(true);
-    expect(canTalk('enemy_ppl_scientist')).toBe(true);
-    expect(canTalk('enemy_ppl_rifleman')).toBe(false);
-    expect(canTalk('enemy_soldier')).toBe(false);
+    expect(canTalk({ type: 'npc', props: {} })).toBe(true);
+    expect(canTalk({ type: 'enemy_ppl_scientist', props: {} })).toBe(true);
+    expect(canTalk({ type: 'enemy_ppl_rifleman', props: {} })).toBe(false);
+    expect(canTalk({ type: 'enemy_soldier', props: {} })).toBe(false);
+    // An enemy made friendly in its Properties, by the enemy's name until it has its own.
+    expect(canTalk({ type: 'enemy_soldier', props: { friendly: true } })).toBe(true);
+    expect(canTalk({ type: 'enemy_ppl_rifleman', props: { friendly: true } })).toBe(true);
+    expect(talkerName({ type: 'enemy_zombie', props: { friendly: true } })).toBe('Zombie');
+    expect(talkerName({ type: 'enemy_zombie', props: { friendly: true, name: 'Gus' } })).toBe('Gus');
     expect(talkerName({ type: 'npc', props: {} })).toBe('Someone');
     expect(talkerName({ type: 'npc', props: { name: ' Mara ' } })).toBe('Mara');
     expect(talkerName({ type: 'enemy_ppl_scientist', props: {} })).toBe('Scientist');

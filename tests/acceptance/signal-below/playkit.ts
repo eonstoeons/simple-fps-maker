@@ -4,6 +4,7 @@
  * read through sfm.play.state() (read-only).
  */
 import { expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { note, shot } from './helpers';
 import { meanLuma } from './luma';
 import type { Pilot, S } from './play';
@@ -110,8 +111,14 @@ export class Run {
   /** Do something dangerous; on a death, load the quick save and do it again (up to `tries` times). */
   async survive(where: string, fn: () => Promise<unknown>, tries = 3): Promise<boolean> {
     for (let i = 0; i < tries; i++) {
+      const fired0 = (await this.pilot.state()).story.fired.length;
       await fn();
       const s = await this.pilot.state();
+      // A restart from the death screen sets the map back to its start (its events again from nothing).
+      if (s.story.fired.length < fired0) {
+        await shot(this.page, `${this.pilot.shotPrefix}-restarted`);
+        throw new Error(`${where}: the map started again from the beginning (events ${fired0} → ${s.story.fired.length}) after a death; the run cannot go on`);
+      }
       if (!s.dead) return true;
       if (!(await this.comeBack(where))) return false;
     }
@@ -175,11 +182,10 @@ export class Run {
     return pilot.log.slice(before).filter((l) => l.startsWith('dialogue') || l.startsWith('answer'));
   }
 
-  /** How bright the game view is now (mean luma of a screenshot of the view, 0-255). */
-  async brightness(): Promise<number> {
-    const b = (await this.page.getByTestId('play-view').boundingBox())!;
-    const png = await this.page.screenshot({ clip: { x: b.x + b.width * 0.2, y: b.y + b.height * 0.2, width: b.width * 0.6, height: b.height * 0.5 } });
-    return meanLuma(png);
+  /** How bright the game view is: a screenshot saved under `name`, measured over its middle (mean luma, 0-255). */
+  async brightness(name: string): Promise<number> {
+    const file = await shot(this.page, name);
+    return meanLuma(readFileSync(file), [0.25, 0.25, 0.75, 0.75]);
   }
 
   /** The end screen: its title, the next map and anything the game says about it. */

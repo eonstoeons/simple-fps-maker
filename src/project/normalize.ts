@@ -130,7 +130,7 @@ const ASSET_KINDS: readonly AssetKind[] = ['texture', 'sky', 'sprite', 'sound', 
  * cells but only a few hundred different ones, so this keeps memory small.
  */
 export function cellKey(c: Cell): string {
-  return `${c.kind}|${c.wall}|${c.floor}|${c.ceiling}|${c.floorHeight}|${c.ceilingHeight}|${c.light}|${c.door ? `${c.door.key}|${c.door.texture}|${c.door.remote ? 1 : 0}` : ''}${c.window ? '|w' : ''}${c.lift ? `|l${c.lift.to},${c.lift.wait},${c.lift.speed},${c.lift.touch ? 1 : 0}` : ''}${c.secret ? '|s' : ''}${c.hazard ? `|h${c.hazard}` : ''}${c.lightFx ? `|f${c.lightFx}` : ''}${c.water ? `|W${JSON.stringify(c.water)}` : ''}`;
+  return `${c.kind}|${c.wall}|${c.floor}|${c.ceiling}|${c.floorHeight}|${c.ceilingHeight}|${c.light}|${c.door ? `${c.door.key}|${c.door.texture}|${c.door.remote ? 1 : 0}` : ''}${c.window ? '|w' : ''}${c.lift ? `|l${c.lift.to},${c.lift.wait},${c.lift.speed},${c.lift.touch ? 1 : 0}` : ''}${c.secret ? '|s' : ''}${c.hazard ? `|h${c.hazard}` : ''}${c.lightFx ? `|f${c.lightFx}` : ''}${c.water ? `|W${JSON.stringify(c.water)}` : ''}${c.stairs ? `|S${c.stairs}` : ''}`;
 }
 
 class CellInterner {
@@ -186,6 +186,7 @@ function normCell(raw: unknown, note: (msg: string) => void): Cell {
   if (raw.secret === true && kind === 'floor') cell.secret = true;
   if (kind === 'floor' && (HAZARD_KINDS.includes(raw.hazard as HazardKind) || raw.hazard === 'none')) cell.hazard = raw.hazard as HazardKind | 'none';
   if (LIGHT_FX.includes(raw.lightFx as LightFx)) cell.lightFx = raw.lightFx as LightFx;
+  if (kind === 'floor' && Number.isInteger(raw.stairs) && (raw.stairs as number) > 0) cell.stairs = raw.stairs as number;
   if (kind === 'floor' && !door && !cell.window && !cell.lift) {
     const w = normWater(raw.water);
     if (w) cell.water = w;
@@ -512,7 +513,7 @@ export function normalizeProject(raw: unknown): NormalizeResult {
   for (const l of levels)
     for (const f of l.floors)
       for (const t of f.things) {
-        if (typeof t.props.dialogue === 'string' && !(canTalk(t.type) && talkIds.has(t.props.dialogue))) delete t.props.dialogue;
+        if (typeof t.props.dialogue === 'string' && !(canTalk(t) && talkIds.has(t.props.dialogue))) delete t.props.dialogue;
         if (t.type !== 'npc') continue;
         if (typeof t.props.art === 'string' && t.props.art && kindOf.get(t.props.art) !== 'sprite' && !npcCreature(t.props.art)) delete t.props.art;
       }

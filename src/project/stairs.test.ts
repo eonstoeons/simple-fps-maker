@@ -4,7 +4,23 @@ import { createLevel } from './defaults';
 import { addFloor, editFloor } from './maps';
 import { cellAt, createCorridor, createRoom, createStairs, placeThing, type StairsOptions } from './ops';
 import { buildSpace } from './space';
-import { buildStairs, deadEndStairs, eraseWithStairs, findStairs, floorStairs, removeStairs, stairsJoin, stairsUpTo, turnStairs } from './stairs';
+import {
+  buildStairs,
+  deadEndStairs,
+  eraseWithStairs,
+  findStairs,
+  floorStairs,
+  removeStairs,
+  stairsAt,
+  stairsCrossing,
+  stairsEnd,
+  stairsJoin,
+  stairsUpTo,
+  turnStairs,
+} from './stairs';
+import { createProject } from './defaults';
+import { parseProjectJson, serializeProject } from './normalize';
+import { paintCells, placeDoor, placeWindow, planStairs, updateCells } from './ops';
 import { buildTemplateLevel } from './templates';
 import { OPEN, type Floor, type Level } from './types';
 import { reachableFromStart, validateLevel } from './validate';
@@ -182,5 +198,138 @@ describe('the floor brush on an opening', () => {
     let g = createRoom(createLevel('t', 20, 14).floors[0], { x: 0, y: 0, w: 6, h: 10 }, tex);
     g = createStairs(g, { x: 5, y: 4 }, { x: 9, y: 4 }, { ...stairs, floor: OPEN });
     for (let x = 5; x <= 9; x++) expect(cellAt(g, x, 4)!.floor).toBe('floor_concrete');
+  });
+});
+
+describe('stairs: the harder cases', () => {
+  const lift = { to: 6, wait: 2, speed: 8 };
+  it('never counts a door, window or lift cell as a stair (they split stairs, they are not steps)', () => {
+    let f = createRoom(createLevel('t', 20, 14).floors[0], { x: 0, y: 0, w: 16, h: 12 }, tex);
+    f = createStairs(f, { x: 3, y: 5 }, { x: 8, y: 5 }, stairs);
+    expect(row(f, 5, 2, 9)).toEqual([0, 1, 2, 3, 4, 5, 6, 0]);
+    const i = 5 * f.width + 5;
+    const kinds: [string, (c: Floor['cells'][number]) => Floor['cells'][number]][] = [
+      ['door', (c) => ({ ...c, door: { key: null, texture: 'door_metal' } })],
+      ['window', (c) => ({ ...c, window: true })],
+      ['lift', (c) => ({ ...c, lift })],
+    ];
+    for (const [name, change] of kinds) {
+      const g = updateCells(f, [i], change);
+      expect(findStairs(g, { x: 5, y: 5 }), name).toBeNull();
+      expect(floorStairs(g).of[i], name).toBe(-1);
+      for (const run of floorStairs(g).runs) expect(run.cells, name).not.toContain(i);
+      // The stairs before it stop short of it.
+      expect(findStairs(g, { x: 3, y: 5 })?.cells.map((j) => at(g, j).x), name).toEqual([3, 4]);
+    }
+  });
+
+  it('dragged down from the higher room into the corridor: the same stairs as dragged up, never dug into the higher room', () => {
+    const f = twoRooms();
+    const up = planStairs(f, { x: 9, y: 5 }, { x: 15, y: 5 }, { ...stairs, meet: true });
+    const down = planStairs(f, { x: 15, y: 5 }, { x: 9, y: 5 }, { ...stairs, meet: true });
+    expect(down).toMatchObject({ turned: true, needs: 0, startHeight: 4, endHeight: 0 });
+    expect(down.cells.map((c) => [c.x, c.floorHeight])).toEqual(up.cells.map((c) => [c.x, c.floorHeight]));
+    const built = createStairs(f, { x: 15, y: 5 }, { x: 9, y: 5 }, { ...stairs, meet: true });
+    expect(row(built, 5, 15, 18)).toEqual([4, 4, 4, 4]);
+    // Too short down: drag further, which gives more room (never "start further back" into the higher room).
+    const short = planStairs(f, { x: 15, y: 5 }, { x: 14, y: 5 }, { ...stairs, meet: true });
+    expect(short).toMatchObject({ turned: true, needs: 2, short: 1 });
+    // Too short up with a wall right behind the start: starting further back is no fix.
+    const walled = planStairs(f, { x: 13, y: 5 }, { x: 15, y: 5 }, { ...stairs, meet: true, stepHeight: 2 });
+    expect(walled.needs).toBe(0);
+    const tight = planStairs(f, { x: 1, y: 5 }, { x: 2, y: 5 }, { ...stairs, meet: true });
+    expect(tight.room ?? 0).toBe(0);
+  });
+
+  it('stairs dragged inside an opening in the floor above come up through it onto the floor past it', () => {
+    let l = createLevel('t', 26, 16);
+    l = on(l, 0, (fl) => createRoom(fl, { x: 2, y: 2, w: 22, h: 12 }, tex));
+    l = addFloor(l, 'top').level;
+    l = on(l, 1, (fl) => createRoom(fl, { x: 2, y: 2, w: 22, h: 12 }, tex));
+    l = on(l, 1, (fl) => paintCells(fl, [10, 11, 12, 13, 14].map((x) => ({ x, y: 8 })), { mode: 'floor', texture: OPEN }));
+    const a = { x: 10, y: 8 };
+    expect(stairsEnd(l, 0, a, { x: 14, y: 8 })).toEqual({ x: 14, y: 8 });
+    // Ending in the middle of it: they run on to its far edge.
+    expect(stairsEnd(l, 0, a, { x: 12, y: 8 })).toEqual({ x: 14, y: 8 });
+    const upTo = stairsUpTo(l, 0, a, { x: 14, y: 8 });
+    expect(upTo).toBe(10);
+    const { level } = buildStairs(l, 0, a, { x: 14, y: 8 }, { ...stairs, meet: true, upTo });
+    expect(row(level.floors[0], 8, 9, 15)).toEqual([0, 2, 4, 6, 8, 10, 0]);
+    expect(reachableFromStart(setMapPlayerStart(level, level.floors[0].id, { x: 4, y: 4 })).floor[1]).toBeTruthy();
+  });
+
+  it('a window on the way stays (no stairs cut through it), a lift stops being one, a door is taken away; each is reported', () => {
+    let f = createRoom(createLevel('t', 24, 14).floors[0], { x: 2, y: 2, w: 10, h: 10 }, tex);
+    f = createRoom(f, { x: 11, y: 2, w: 10, h: 10 }, tex);
+    f = placeWindow(f, { x: 11, y: 6 }, 'small') as Floor;
+    const sill = cellAt(f, 11, 6)!;
+    const plan = planStairs(f, { x: 7, y: 6 }, { x: 15, y: 6 }, { ...stairs, meet: true });
+    expect(stairsCrossing(f, plan)).toEqual({ doors: [], lifts: [], windows: [{ x: 11, y: 6 }] });
+    const g = createStairs(f, { x: 7, y: 6 }, { x: 15, y: 6 }, { ...stairs, meet: true });
+    expect(cellAt(g, 11, 6)).toEqual(sill);
+    // Removing each half takes it back to the floor round it, not a platform.
+    let l = { ...createLevel('t', 24, 14) };
+    l = { ...l, floors: [g] };
+    for (const x of [9, 14]) l = removeStairs(l, 0, findStairs(l.floors[0], { x, y: 6 })!);
+    expect(row(l.floors[0], 6, 6, 16).filter((h) => typeof h === 'number' && h > 0)).toEqual([cellAt(f, 11, 6)!.floorHeight].filter((h) => h > 0));
+    expect(row(l.floors[0], 6, 12, 15)).toEqual([0, 0, 0, 0]);
+    // A lift and a door.
+    let m = createRoom(createLevel('t', 24, 14).floors[0], { x: 2, y: 2, w: 12, h: 10 }, tex);
+    m = updateCells(m, [8 * m.width + 7, 8 * m.width + 8], (c) => ({ ...c, lift }));
+    m = createRoom(m, { x: 13, y: 2, w: 10, h: 10 }, tex);
+    m = placeDoor(m, { x: 13, y: 5 }, { texture: 'door_metal', key: null });
+    expect(stairsCrossing(m, planStairs(m, { x: 4, y: 8 }, { x: 11, y: 8 }, stairs)).lifts).toEqual([
+      { x: 7, y: 8 },
+      { x: 8, y: 8 },
+    ]);
+    expect(stairsCrossing(m, planStairs(m, { x: 10, y: 5 }, { x: 17, y: 5 }, stairs)).doors).toEqual([{ x: 13, y: 5 }]);
+    const n = createStairs(m, { x: 4, y: 8 }, { x: 11, y: 8 }, stairs);
+    expect([cellAt(n, 7, 8)!.lift, cellAt(n, 8, 8)!.lift]).toEqual([undefined, undefined]);
+  });
+
+  it('two staircases built side by side stay two (removing one keeps the other), also after saving', () => {
+    let f = createRoom(createLevel('t', 26, 16).floors[0], { x: 2, y: 2, w: 24, h: 14 }, tex);
+    f = createStairs(f, { x: 6, y: 6 }, { x: 12, y: 6 }, stairs);
+    f = createStairs(f, { x: 6, y: 7 }, { x: 12, y: 7 }, stairs);
+    let l: Level = { ...createLevel('t', 26, 16), floors: [f] };
+    const saved = parseProjectJson(serializeProject(createProject('p', l))).project.levels[0];
+    for (const level of [l, saved]) {
+      expect(findStairs(level.floors[0], { x: 9, y: 6 })!.cells).toHaveLength(7);
+      const after = removeStairs(level, 0, findStairs(level.floors[0], { x: 9, y: 6 })!);
+      expect(row(after.floors[0], 6, 6, 12)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+      expect(row(after.floors[0], 7, 6, 12)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    }
+    // Built two wide in one drag: one staircase.
+    l = { ...l, floors: [createStairs(createRoom(createLevel('t', 26, 16).floors[0], { x: 2, y: 2, w: 24, h: 14 }, tex), { x: 6, y: 6 }, { x: 12, y: 6 }, { ...stairs, width: 2 })] };
+    expect(findStairs(l.floors[0], { x: 9, y: 6 })!.cells).toHaveLength(14);
+  });
+
+  it('crossing staircases: removing one leaves the other whole', () => {
+    let f = createRoom(createLevel('t', 26, 20).floors[0], { x: 1, y: 1, w: 24, h: 18 }, tex);
+    f = createStairs(f, { x: 6, y: 8 }, { x: 10, y: 8 }, stairs);
+    f = createStairs(f, { x: 8, y: 5 }, { x: 8, y: 11 }, stairs);
+    const l: Level = { ...createLevel('t', 26, 20), floors: [f] };
+    const col = (fl: Floor) => Array.from({ length: 7 }, (_, k) => cellAt(fl, 8, 5 + k)!.floorHeight);
+    const before = col(f);
+    const after = removeStairs(l, 0, findStairs(f, { x: 6, y: 8 })!);
+    expect(col(after.floors[0])).toEqual(before);
+  });
+
+  it('from the floor above: only stairs that come up to it are offered, and the eraser over their opening removes them', () => {
+    let l = createLevel('t', 26, 16);
+    l = on(l, 0, (fl) => createRoom(fl, { x: 2, y: 2, w: 22, h: 12 }, tex));
+    l = addFloor(l, 'top').level;
+    l = on(l, 1, (fl) => createRoom(fl, { x: 2, y: 2, w: 22, h: 12 }, tex));
+    // Low stairs staying in the room below: not offered from above.
+    const low = on(l, 0, (fl) => createStairs(fl, { x: 5, y: 5 }, { x: 7, y: 5 }, stairs));
+    expect(stairsAt(low, 1, { x: 6, y: 5 })).toEqual([]);
+    // Stairs up to Floor 2.
+    const { level } = buildStairs(l, 0, { x: 4, y: 8 }, { x: 15, y: 8 }, { ...stairs, meet: true, upTo: stairsUpTo(l, 0, { x: 4, y: 8 }, { x: 15, y: 8 }) });
+    expect(stairsAt(level, 1, { x: 10, y: 8 }).map((s) => s.floor)).toEqual([0]);
+    expect(cellAt(level.floors[1], 10, 8)!.floor).toBe(OPEN);
+    const erased = eraseWithStairs(level, 1, [], [], [{ x: 10, y: 8 }]);
+    expect(row(erased.floors[0], 8, 4, 15).every((h) => h === 0)).toBe(true);
+    expect(row(erased.floors[1], 8, 8, 15).every((h) => h === 0)).toBe(true);
+    expect(cellAt(erased.floors[1], 10, 8)!.floor).not.toBe(OPEN);
   });
 });

@@ -45,7 +45,8 @@ describe('objective objects (ACC-4)', () => {
     expect(ids('kill').sort()).toEqual(['t-boss', 't-zombie']);
     expect(ids('take').sort()).toEqual(['t-gun', 't-red']);
     expect(ids('read')).toEqual(['t-journal']);
-    expect(targetGroup({ type: 'npc' })).toBe('person');
+    expect(targetGroup({ type: 'npc', props: {} })).toBe('person');
+    expect(targetGroup({ type: 'enemy_zombie', props: { friendly: true } })).toBe('person');
   });
 
   it('names a document by its title and keeps the floor and cell at the end; the object chosen before stays listed', () => {

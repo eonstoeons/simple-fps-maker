@@ -307,8 +307,11 @@ const CAMPAIGN_KEYS = [
 
 /** Settings every placed object can have: on each difficulty (false: left out), the multiplayer modes, hidden until an event shows it. */
 const COMMON_PROPS = ['easy', 'medium', 'hard', 'insane', 'modes', 'hidden'] as const;
-/** `dialogue`: what a friendly creature from the library says when the player talks to it (E). */
-const ENEMY_PROPS: readonly (keyof EnemySettings | 'ambush' | 'boss' | 'name' | 'dialogue')[] = [
+/**
+ * `friendly`: it does not fight or count as an enemy, and can be talked to (isFriendly). `dialogue`: what a friendly
+ * one (a library person, or one made friendly) says when the player talks to it (E).
+ */
+const ENEMY_PROPS: readonly (keyof EnemySettings | 'ambush' | 'boss' | 'name' | 'dialogue' | 'friendly')[] = [
   'health',
   'damage',
   'speed',
@@ -318,6 +321,7 @@ const ENEMY_PROPS: readonly (keyof EnemySettings | 'ambush' | 'boss' | 'name' | 
   'boss',
   'name',
   'dialogue',
+  'friendly',
 ];
 const SIGN_PROPS: readonly (keyof SignStyle | 'template' | 'size' | 'image')[] = ['template', 'text', 'fg', 'bg', 'border', 'font', 'icon', 'size', 'image'];
 const ARTIFACT_PROPS: readonly (keyof ArtifactInfo)[] = ['name', 'text', 'detail', 'art', 'image', 'collect', 'key', 'sequence', 'sound'];

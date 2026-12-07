@@ -259,18 +259,26 @@ export function MapCanvas() {
       return;
     }
     const floor = store.floor!;
+    const level = store.level!;
+    const f = level.floors.indexOf(floor);
     const spared = (d.spared ??= new Set());
     const stairs: CellPos[] = [];
     const plain: CellPos[] = [];
+    const below: CellPos[] = [];
     for (const p of pts) {
       if (!inMap(floor, p) || spared.has(p.y * floor.width + p.x)) continue;
       const run = findStairs(floor, p);
+      // Over the opening that stairs from the floor below come up through: those stairs go first.
+      const under = !run && cellAt(floor, p.x, p.y)?.floor === OPEN ? stairsAt(level, f, p).find((s) => s.floor === f - 1)?.run : undefined;
       if (run && !stairs.some((q) => run.cells.includes(q.y * floor.width + q.x))) {
         stairs.push(p);
         for (const i of run.cells) spared.add(i);
+      } else if (under) {
+        below.push(p);
+        for (const i of under.cells) spared.add(i);
       } else if (!run) plain.push(p);
     }
-    if (!stairs.length && !plain.length) return;
+    if (!stairs.length && !plain.length && !below.length) return;
     const id = floor.id;
     store.strokeLevel((l) =>
       eraseWithStairs(
@@ -278,6 +286,7 @@ export function MapCanvas() {
         l.floors.findIndex((x) => x.id === id),
         stairs,
         plain,
+        below,
       ),
     );
   }

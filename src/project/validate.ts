@@ -10,7 +10,7 @@ import { getProp } from '../assets/library';
 import { isDeep } from './water';
 import { HAZARD_TEXTURES, floorHazard } from './powers';
 import { BUILTIN_TEXTURES } from '../assets/builtin';
-import { DIFFICULTIES, storyWords } from './rules';
+import { DIFFICULTIES, isFoe, storyWords } from './rules';
 import { cellAt, doorAxis, inBounds, wallSides } from './ops';
 import { SPAN_PIT, buildSpace, cellSpan, reachableSpans, spanAt, type Space } from './space';
 import { deadEndStairs } from './stairs';
@@ -176,6 +176,24 @@ export function storyOpenedDoors(level: Level, story?: Story): Set<string> {
   return out;
 }
 
+/**
+ * Keys the story gives on this map: an event, a cutscene, or a line or answer of a dialogue something here starts
+ * (a person's "Give the player something"). As with doors the story opens, the checker cannot tell when that
+ * happens, so it counts them as had from the start.
+ */
+export function storyGivenKeys(level: Level, story?: Story): Set<KeyColor> {
+  const out = new Set<KeyColor>();
+  const add = (a: { do: string; item?: unknown }) => {
+    if (a.do !== 'give' || typeof a.item !== 'string' || !a.item.startsWith('key_')) return;
+    const k = a.item.slice(4);
+    if (k === 'red' || k === 'blue' || k === 'yellow') out.add(k);
+  };
+  for (const e of level.story?.events ?? []) e.actions.forEach(add);
+  for (const c of level.story?.cutscenes ?? []) c.steps.forEach(add);
+  for (const d of startedDialogues(level, story)) for (const a of talkActions(d)) add(a);
+  return out;
+}
+
 type Talk = Story['dialogues'][number];
 
 /** What a dialogue's lines and choices do. */
@@ -191,7 +209,7 @@ export function startedDialogues(level: Level, story?: Story): Talk[] {
     const d = a.do === 'dialogue' && typeof a.id === 'string' ? talks.get(a.id) : undefined;
     if (d && !started.includes(d)) started.push(d);
   };
-  for (const f of level.floors) for (const t of f.things) if (canTalk(t.type)) start({ do: 'dialogue', id: t.props.dialogue });
+  for (const f of level.floors) for (const t of f.things) if (canTalk(t)) start({ do: 'dialogue', id: t.props.dialogue });
   for (const e of level.story?.events ?? []) e.actions.forEach(start);
   for (const c of level.story?.cutscenes ?? []) c.steps.forEach(start);
   for (let i = 0; i < started.length; i++) talkActions(started[i]).forEach(start);
@@ -233,8 +251,8 @@ export function progressReach(level: Level, space: Space, start: number, story?:
       if (isSwitch(t.type) && t.links?.length) switches.push({ span, f, links: t.links });
     }
   });
-  const have = new Set<KeyColor>();
-  // Doors an event opens count as open (the checker cannot tell when an event happens).
+  // Doors an event opens count as open, and keys the story gives as had (the checker cannot tell when an event happens).
+  const have = storyGivenKeys(level, story);
   const opened = storyOpenedDoors(level, story);
   const tele = teleportLinks(level, space);
   for (;;) {
@@ -322,6 +340,18 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
         at: { x: sx, y: sy },
       });
     } else startOk = true;
+    // An exit the player stands on when the map begins ends it at once.
+    const atStart = floor.things.find((t) => t.type === 'exit' && Math.hypot(t.x - thing.x, t.y - thing.y) < 1);
+    if (atStart) {
+      add({
+        id: 'exit-at-start',
+        floorId: floor.id,
+        severity: 'warning',
+        message: 'A Level Exit is right where the player starts, so the map ends the moment it begins.',
+        hint: 'Move the exit (or the player start) to another spot: select it and drag it.',
+        at: { x: Math.floor(atStart.x), y: Math.floor(atStart.y) },
+      });
+    }
     if (starts.length > 1) {
       add({
         id: 'many-starts',
@@ -677,7 +707,7 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
           floorId: floor.id,
           severity: 'warning',
           message: `A ${k}-key door${on(floor)} can never be opened: the player cannot get to a ${k} key first.`,
-          hint: `Place a ${k[0].toUpperCase() + k.slice(1)} Key (Objects tab) somewhere the player reaches before this door.`,
+          hint: `Place a ${k[0].toUpperCase() + k.slice(1)} Key (Objects tab) somewhere the player reaches before this door, or give one from an event or a person's answer (Give the player something).`,
           at: p,
           cells: [i],
         });
@@ -1072,7 +1102,7 @@ export function validateStory(level: Level, story?: Story): Problem[] {
   // out there): there it happens as soon as the map starts, as in the game. (The enemy count never leaves out the last one.)
   const cleared = ls.events.filter((e) => e.trigger.kind === 'all_killed');
   const none = DIFFICULTIES.filter(
-    (d) => !level.floors.some((f) => f.things.some((t) => isEnemy(t.type) && t.props[d] !== false && creatureOf(t.type)?.counts !== false)),
+    (d) => !level.floors.some((f) => f.things.some((t) => isFoe(t) && t.props[d] !== false)),
   );
   if (cleared.length && none.length) {
     const who = cleared.length === 1 ? `The event "${cleared[0].name}" waits` : `The events ${andList(cleared.map((e) => `"${e.name}"`))} wait`;

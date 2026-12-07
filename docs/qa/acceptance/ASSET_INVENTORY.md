@@ -41,13 +41,14 @@ only seen in the library. *Mission:* where THE SIGNAL BELOW uses it (M02 and M03
 
 | Asked for | Name in the library | Exists | Usable | Mission | Substitute |
 |---|---|---|---|---|---|
-| Zombies | Zombie [enemy_zombie] (+19 undead: Runner, Lost clerk, Crawler, Zombie scientist, Toxic zombie, Zombie brute…) | yes | placed ×4 | M01, M02 | no |
+| Zombies | Zombie [enemy_zombie] (+19 undead: Runner, Lost clerk, Crawler, Zombie scientist, Toxic zombie, Zombie brute…) | yes | placed ×4 (M01); phase B: M02 zombie ×4 (2 hidden), Zombie scientist, Zombie patient, Runner (hidden), Zombie worker; M03 zombie ×2, Zombie patient | M01, M02, M03 | no |
 | Soldiers | Soldier [enemy_soldier], Heavy gunner [enemy_gunner] (+51 human enemies) | yes | placed (observation room) | M01 | no |
-| Demons | Fire demon [enemy_demon] (+19: Cinderling, Hell knight, Demon brute, Possessed scientist…) | yes | listed | M02, M03 | no |
-| Spiders / skitters | Skitter [enemy_skitter], Skittering spider, Giant spider, Spider queen (boss) (13 "spider" matches) | yes | placed (hidden, maintenance) | M01, M02 | no |
-| Mutants | 22 "mutant" matches: Abomination, Failed experiment, Experimental hybrid, Mutant brute, Mutated scientist… | yes | listed | M02, M03 | no |
+| Demons | Fire demon [enemy_demon] (+19: Cinderling, Hell knight, Demon brute, Possessed scientist…) | yes | phase B: Fire demon (M02 generator room; M03 final access), Hell knight and Possessed scientist ×2 (M03) | M02, M03 | no |
+| Spiders / skitters | Skitter [enemy_skitter], Skittering spider, Giant spider, Spider queen (boss) (13 "spider" matches) | yes | placed (hidden, maintenance, M01); phase B: M02 skitter ×3 (hidden), Skittering spider ×2 (one hidden); M03 skitter ×4, Skittering spider ×2 | M01, M02, M03 | no |
+| Mutants | 22 "mutant" matches: Abomination, Failed experiment, Experimental hybrid, Mutant brute, Mutated scientist… | yes | phase B: Failed experiment (M02, M03), Mutant brute as the M02 mini-boss, Abomination (M03) | M02, M03 | no |
 | Others | Hellhound [enemy_hound], Stalker [enemy_alien], Bloater [enemy_bloater]; library aliens 25, robots 20 | yes | Hellhound placed ×2 (hidden ambush) | M01 | no |
-| Bosses | Warlord [enemy_boss] (classic) + 15 library bosses: Hive mind, Giant tentacle creature, Living reactor, Corrupted AI core, Demon lord, Spider queen… Any enemy can also be made a boss (Properties → Boss) | yes | listed | M02 mini-boss, M03 final | no |
+| Bosses | Warlord [enemy_boss] (classic) + 15 library bosses: Hive mind, Giant tentacle creature, Living reactor, Corrupted AI core, Demon lord, Spider queen… Any enemy can also be made a boss (Properties → Boss) | yes | phase B: Mutant brute made a boss in Properties (SPECIMEN 09-B, M02); Living reactor (THE SOURCE, M03; a library boss: its Boss switch is "Always") | M02 mini-boss, M03 final | no |
+| Friendly people | Creatures → People: Researcher [enemy_ppl_researcher] and others; they talk through Properties → "What they say" (STY-44) | yes | phase B: RESEARCHER HALE (M02 B1 observation room) | M02 | no |
 
 ## Environment
 

@@ -7,7 +7,7 @@
  * the toolbar's Play and with Continue in the export.
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { collectErrors, openTab } from './helpers';
@@ -230,27 +230,43 @@ test('STY-43: a map picked in the Maps tab is the Story tab\'s map; an event mad
   expect(ev.actions).toEqual([{ do: 'message', text: 'The yard is quiet.' }]);
   expect(await page.evaluate((g) => window.sfm.getProject()!.levels.find((l) => l.id === g)!.story.events.map((e) => e.name), ids.gate)).not.toContain(ev.name);
 
-  const messageOn = async (map: string): Promise<string> => {
-    await pickMap(page, map);
-    await page.getByTestId('play-map-only').click();
-    await through(page);
-    await page.evaluate(() => window.sfm.play.skipCutscene());
-    await page.waitForTimeout(1500);
-    const m = (await page.getByTestId('play-message').textContent().catch(() => '')) ?? '';
-    await backToEditor(page);
-    return m;
+  // Which of the map's events ran: "this map only" (Shift+F5), a second of play, the game's list of events that ran.
+  const t0 = Date.now();
+  const log: string[] = [];
+  const mark = (m: string) => {
+    log.push(`${((Date.now() - t0) / 1000).toFixed(1)}s ${m}`);
+    writeFileSync('.agents/critic6-story/m43-steps.log', log.join(String.fromCharCode(10)));
   };
-  expect(await messageOn('Yard')).toContain('The yard is quiet.');
-  expect(await messageOn('Gate')).not.toContain('The yard is quiet.');
+  const ranOn = async (map: string, id: string): Promise<{ ran: boolean; message: string }> => {
+    mark(`ranOn ${map}: pick`);
+    await pickMap(page, map);
+    mark(`ranOn ${map}: play this map only`);
+    // A map in no episode has no "this map only" button (Play plays it straight in): Shift+F5 does it on every map.
+    await page.locator('body').click({ position: { x: 5, y: 300 } }).catch(() => {});
+    await page.keyboard.press('Shift+F5');
+    await through(page);
+    mark(`ranOn ${map}: playing`);
+    await page.evaluate(() => window.sfm.play.simulate({}, 1));
+    const ran = await page.evaluate((id) => window.sfm.play.state()!.story.fired.includes(id), id);
+    const message = (await page.getByTestId('play-message').textContent({ timeout: 1500 }).catch(() => '')) ?? '';
+    await backToEditor(page);
+    mark(`ranOn ${map}: back (${ran})`);
+    return { ran, message };
+  };
+  const yard1 = await ranOn('Yard', ev.id);
+  expect(yard1.ran).toBe(true);
+  expect(yard1.message, 'the owner sees it').toContain('The yard is quiet.');
+  expect((await ranOn('Gate', ev.id)).ran).toBe(false);
 
   // Moved to Gate with its ⋯ menu (from the Story tab, on Yard).
   await pickMap(page, 'Yard');
   await openTab(page, 'story');
   await page.getByTestId(`story-events-more-${ev.id}`).click();
   await page.getByRole('menuitem', { name: 'Move to map: Gate' }).click();
-  await expect(page.getByTestId('story-events')).not.toContainText(ev.name);
-  expect(await messageOn('Gate')).toContain('The yard is quiet.');
-  expect(await messageOn('Yard')).not.toContain('The yard is quiet.');
+  await expect(page.getByTestId(`story-events-open-${ev.id}`)).toHaveCount(0);
+  mark('moved');
+  expect((await ranOn('Gate', ev.id)).ran).toBe(true);
+  expect((await ranOn('Yard', ev.id)).ran).toBe(false);
 
   // Gate's "Dawn" event copied to Loose, which has no "Dawn" cutscene: it says so first; the copy plays without error.
   await pickMap(page, 'Gate');
@@ -261,11 +277,49 @@ test('STY-43: a map picked in the Maps tab is the Story tab\'s map; an event mad
   await expect(page.getByTestId('confirm-dialog')).toContainText('Dawn');
   await page.screenshot({ path: `${SHOTS}/m43-copy-warns.png` });
   await page.getByTestId('confirm-ok').click();
-  await messageOn('Loose');
+  mark('copied');
+  const copyId = await page.evaluate((l) => window.sfm.getProject()!.levels.find((x) => x.id === l)!.story.events[0].id, ids.loose);
+  expect(copyId).not.toBe(dawnEvent);
+  expect((await ranOn('Loose', copyId)).ran).toBe(true);
   // Undo takes the copy back.
   await pickMap(page, 'Gate');
   await page.keyboard.press('Control+z');
   expect(await page.evaluate((l) => window.sfm.getProject()!.levels.find((x) => x.id === l)!.story.events.length, ids.loose)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('STY-43: an event upstairs (floor 2 of Gate) moved to Yard, which has 2 floors, stays upstairs; copied to Loose (1 floor) it says the floor is missing', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  const errors = collectErrors(page);
+  const ids = await world(page, 'Upstairs');
+  const ev = await page.evaluate(
+    ([yard, gate]) => {
+      const sfm = window.sfm;
+      sfm.switchMap(yard);
+      sfm.addFloor('top');
+      sfm.switchMap(gate);
+      sfm.addFloor('top');
+      const f = sfm.floors()[1].id;
+      return sfm.story.addEvent('Upstairs', { kind: 'enter', area: { floor: f, x: 6, y: 6, w: 2, h: 2 } }, [{ do: 'message', text: 'Upstairs.' }]);
+    },
+    [ids.yard, ids.gate] as const,
+  );
+  await openTab(page, 'story');
+  await page.getByTestId(`story-events-more-${ev}`).click();
+  await page.getByRole('menuitem', { name: 'Copy to map: Loose' }).click();
+  await expect(page.getByTestId('confirm-dialog')).toContainText('that floor');
+  await page.getByTestId('confirm-ok').click();
+  await page.getByTestId(`story-events-more-${ev}`).click();
+  await page.getByRole('menuitem', { name: 'Move to map: Yard' }).click();
+  await expect(page.getByTestId('confirm-dialog')).toHaveCount(0);
+  const where = await page.evaluate((y) => {
+    const l = window.sfm.getProject()!.levels.find((x) => x.id === y)!;
+    const e = l.story.events.find((x) => x.name === 'Upstairs')!;
+    return { floor: l.floors.findIndex((f) => f.id === e.trigger.area?.floor), area: e.trigger.area && { x: e.trigger.area.x, y: e.trigger.area.y } };
+  }, ids.yard);
+  expect(where, 'on the 2nd floor of Yard, same cells').toEqual({ floor: 1, area: { x: 6, y: 6 } });
   expect(errors).toEqual([]);
 });
 
@@ -395,18 +449,25 @@ test.describe('exported, offline', () => {
   const talkTo = async (game: Page) => {
     await game.evaluate(() => {
       window.sfm.play.holdTime(true);
-      window.sfm.play.teleport(9.5, 10.4);
-      window.sfm.play.face(90);
+      window.sfm.play.teleport(8.3, 11.5);
+      window.sfm.play.face(0);
       window.sfm.play.simulate({}, 0.1);
       window.sfm.play.holdTime(false);
     });
+    await game.waitForTimeout(300);
+    await game.screenshot({ path: `${SHOTS}/m35-export-talk-${Date.now()}.png` });
     await expect(game.getByTestId('play-prompt')).toContainText('Talk to');
-    await game.keyboard.press('KeyE');
-    await game.waitForTimeout(600);
-    return {
-      said: (await game.getByTestId('dialogue-text').textContent().catch(() => null)) ?? null,
-      message: (await game.getByTestId('play-message').textContent().catch(() => null)) ?? null,
-    };
+    // E held for a moment (a key down and up within one frame of a slow headless game can be missed).
+    await game.keyboard.down('KeyE');
+    await game.waitForTimeout(200);
+    await game.keyboard.up('KeyE');
+    await game.waitForTimeout(400);
+    // Both at once: a message fades after a few seconds.
+    const [said, message] = await Promise.all([
+      game.getByTestId('dialogue-text').textContent({ timeout: 1500 }).catch(() => null),
+      game.getByTestId('play-message').textContent({ timeout: 1500 }).catch(() => null),
+    ]);
+    return { said: said ?? null, message: message ?? null };
   };
 
   test('STY-35 "only in Episode Two" and STY-34 across Continue: the gate warden has nothing to say, the tower warden talks; quit in the tower, Continue, the lever opens the gate', async ({
@@ -416,7 +477,10 @@ test.describe('exported, offline', () => {
     const { game, errors, close } = await open(browser);
     await game.getByTestId('title-new').click();
     expect(await through(game)).toEqual(['story: Saga intro', 'card: Episode One', 'story: One intro']);
-    await game.evaluate(() => window.sfm.play.skipCutscene());
+    // Gate's dawn cutscene starts with the map: skip it (Esc) once it is on.
+    await expect.poll(() => game.evaluate(() => window.sfm.play.state()?.story.cutscene ?? null)).not.toBeNull();
+    await game.keyboard.press('Escape');
+    await expect.poll(() => game.evaluate(() => window.sfm.play.state()?.story.cutscene ?? null)).toBeNull();
     const atGate = await talkTo(game);
     expect(atGate.said, 'the warden on Gate (episode 1)').toBeNull();
     expect(atGate.message).toContain('has nothing to say');
@@ -427,7 +491,8 @@ test.describe('exported, offline', () => {
     await game.getByTestId('play-next').click();
     await through(game);
     const atTower = await talkTo(game);
-    expect(atTower.said, 'the warden in the tower (episode 2)').toContain('Only the tower warden speaks.');
+    expect(atTower.said, 'the warden in the tower (episode 2) starts talking').toContain('Only the');
+    await expect(game.getByTestId('dialogue-text')).toHaveText('Only the tower warden speaks.');
     await game.keyboard.press('KeyE');
     await expect(game.getByTestId('dialogue')).toHaveCount(0);
     // Quit before the lever, Continue.

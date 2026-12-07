@@ -29,6 +29,8 @@ import {
   weaponSettingsOf,
   enemyStats,
   keptByCount,
+  isFoe,
+  isFriendly,
   thinnedEnemies,
 } from '../project/rules';
 import { SPAN_ROOF, SPAN_SKY, bandAt, buildSpace, canStepSpans, columnIndex, reachableSpans, spanAt, standHeight, type Space } from '../project/space';
@@ -63,6 +65,7 @@ import {
   countsAsFoe,
   enemyDef,
   enemySheet,
+  friendlyDef,
   playCreatureVoice,
   type EnemySheet,
   type VoiceKind,
@@ -728,12 +731,6 @@ export interface GameOptions {
 }
 
 /** The clothes colour of a person to talk to (an index into the multiplayer colours). */
-/** A placed enemy_<id> counts as an enemy: a classic one, or a hostile or defensive library creature. */
-function countsThing(type: ThingType): boolean {
-  const d = enemyDef(type.slice(6));
-  return !!d && countsAsFoe(d);
-}
-
 function npcColor(t: Thing): number {
   const c = typeof t.props.color === 'number' ? Math.round(t.props.color) : 7;
   return Math.max(0, Math.min(7, c));
@@ -1599,7 +1596,7 @@ export class Game {
           continue;
         }
         if (!appearsInMode(t, this.mode)) continue;
-        if (t.type !== 'npc' && canTalk(t.type) && typeof t.props.dialogue === 'string' && t.props.dialogue) this.talkers.set(t.id, this.talkerOf(t));
+        if (t.type !== 'npc' && canTalk(t) && typeof t.props.dialogue === 'string' && t.props.dialogue) this.talkers.set(t.id, this.talkerOf(t));
         if (isEnemy(t.type) && !enemiesHere) {
           enemySpots.push({ x: t.x, y: t.y, z: standHeight(this.space, f, t.x, t.y) });
           continue;
@@ -1646,10 +1643,13 @@ export class Game {
       if (!enemyDef(info.enemy)) return;
       const stats = enemyStats(this.settings, info.enemy, t, this.difficulty);
       const made = makeEnemy(t.id, info.enemy, stats, t.x, t.y, z, t.angle, t.props.ambush === true);
+      // Made friendly in its Properties: no attacks, and it counts as no enemy (see isFoe).
+      const friend = isFriendly(t);
+      if (friend) made.def = friendlyDef(made.def);
       this.outOfDoorway(made);
       this.enemies.push(made);
       // A boss shows a health bar while it fights: the Warlord and library bosses always, any other enemy when marked as a boss.
-      if (info.enemy === 'boss' || enemyDef(info.enemy)?.boss || t.props.boss === true) {
+      if (!friend && (info.enemy === 'boss' || enemyDef(info.enemy)?.boss || t.props.boss === true)) {
         const name = typeof t.props.name === 'string' && t.props.name.trim() ? t.props.name.trim() : info.name.replace(/ \(boss\)$/, '');
         this.bosses.set(t.id, name);
       }
@@ -2529,7 +2529,7 @@ export class Game {
       enemiesLeft: () =>
         game.enemies.filter((e) => e.mode !== 'dead' && countsAsFoe(e.def)).length +
         // Hidden ones count until killed (a body an event cleared away does not).
-        [...game.hiddenThings.values()].filter((h) => isEnemy(h.thing.type) && countsThing(h.thing.type) && h.enemy?.mode !== 'dead').length,
+        [...game.hiddenThings.values()].filter((h) => isFoe(h.thing) && h.enemy?.mode !== 'dead').length,
       act: (a) => game.act(a),
       camera: (): Cam => ({ x: game.player.x, y: game.player.y, z: game.player.eyeZ * UNIT, yaw: game.player.yaw, pitch: game.player.pitch }),
       eyeAt: (f, x, y) => (standHeight(game.space, f, x, y) + EYE_HEIGHT) * UNIT,

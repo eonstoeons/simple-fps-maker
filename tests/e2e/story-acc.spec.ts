@@ -4,7 +4,8 @@
  * - ACC-3: a key can be hidden until an event shows it (editor, Playtest and the exported game);
  * - ACC-4: an objective's object list holds only what an objective can be about, suited to its goal, with a search,
  *   documents by their title;
- * - an episode's own events (Story tab → Story for: the episode) run on each of its maps.
+ * - an episode's own events (Story tab → Story for: the episode) run on each of its maps, in a co-op game too, where
+ *   story items of another episode stay out as they do alone ("Plays in").
  */
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -155,14 +156,14 @@ test('ACC-4: an objective lists only what suits its goal, in groups, documents b
   expect((await options()).slice(1)).toEqual(['Personal journal (document) · 9,11']);
   await pick.selectOption({ label: 'Personal journal (document) · 9,11' });
   await shot(page, 'acc4-objective-search');
-  expect(await page.evaluate(() => window.sfm.getLevel()!.story.objectives[0].thing)).toBe(
+  expect(await page.evaluate(() => window.sfm.getLevel()!.story.objectives?.[0]?.thing)).toBe(
     await page.evaluate(() => window.sfm.things().find((t) => t.type === 'document')!.id),
   );
   expect(errors).toEqual([]);
 });
 
-test("an episode's own event (Story for: the episode) runs on each of its maps", async ({ page }) => {
-  test.setTimeout(120_000);
+test("an episode's own event (Story for: the episode) runs on each of its maps, alone and in co-op", async ({ page }) => {
+  test.setTimeout(180_000);
   const errors = collectErrors(page);
   const [first, second] = await rooms(page, ['Gate', 'Yard']);
   await page.evaluate(([a, b]) => window.sfm.story.addEpisode('Night', [a, b]), [first, second]);
@@ -197,7 +198,36 @@ test("an episode's own event (Story for: the episode) runs on each of its maps",
   // Play the second map (further into the episode: straight in): the episode's event runs there.
   await page.getByTestId('story-map-pick').selectOption({ label: 'Yard' });
   expect(await page.evaluate(() => window.sfm.getLevel()!.name)).toBe('Yard');
+  // Yard also opens a log that plays only in another episode ("Day"): in Night it does not open.
+  await page.evaluate(() => {
+    const sfm = window.sfm;
+    const day = sfm.story.addEpisode('Day', []);
+    const log = sfm.story.addDocument('Day log', { title: 'Day log', text: 'Sunny.' });
+    sfm.story.setScope(log, day);
+    sfm.story.addEvent('Read the log', { kind: 'start' }, [{ do: 'document', id: log }]);
+  });
   await page.getByTestId('play-button').click();
   await expect(page.getByTestId('play-message')).toContainText('Night falls.', { timeout: 15_000 });
+  await page.waitForTimeout(1000);
+  await expect(page.getByTestId('doc-reader')).toHaveCount(0);
+  await page.evaluate(() => window.sfm.play.stop());
+  await expect(page.getByTestId('editor')).toBeVisible();
+
+  // The same in a co-op game with a bot.
+  await page.evaluate(() => window.sfm.setGameSettings({ multiplayer: { enabled: true, internet: false } } as never));
+  expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
+  await page.getByTestId('title-multiplayer').click();
+  await expect(page.getByTestId('mp-screen')).toBeVisible();
+  await page.getByTestId('mp-name').fill('Tester');
+  await page.getByTestId('mp-bots-menu').click();
+  await page.getByTestId('mp-mode-coop').click();
+  await page.getByTestId('mp-mission').click();
+  await page.getByTestId('mp-map').selectOption({ label: 'Yard' });
+  await page.getByTestId('mp-start-bots').click();
+  await expect(page.getByTestId('play-view')).toBeVisible();
+  await expect(page.getByTestId('play-message')).toContainText('Night falls.', { timeout: 15_000 });
+  await shot(page, 'episode-event-coop');
+  await page.waitForTimeout(1000);
+  await expect(page.getByTestId('doc-reader')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

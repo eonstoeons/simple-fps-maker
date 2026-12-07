@@ -14,7 +14,7 @@ import type { TextureCache } from './textureCache';
 import { WADE_DEPTH } from '../../project/types';
 import { WATER_LOOKS } from '../../project/water';
 import { floorHazard } from '../../project/powers';
-import { floorStairs } from '../../project/stairs';
+import { comesUpInto, floorStairs } from '../../project/stairs';
 
 export interface Ghost {
   /** Dashed outline of the shape being drawn. */
@@ -585,6 +585,8 @@ function drawBelow(ctx: CanvasRenderingContext2D, p: DrawParams, below: Floor, x
   ctx.setLineDash([]);
 
   for (const run of floorStairs(below).runs) {
+    // Only stairs that come up to this floor: stairs that stay in a room below are part of that room.
+    if (!comesUpInto(below, p.level, run)) continue;
     let ax = Infinity;
     let ay = Infinity;
     let bx = -Infinity;
@@ -999,9 +1001,12 @@ function drawGhost(ctx: CanvasRenderingContext2D, p: DrawParams, g: Ghost): void
   }
   if (g.label && g.labelAt) {
     ctx.font = '600 12px "Barlow", sans-serif';
-    const tx = p.view.x + (g.labelAt.x + 1) * z + 8;
-    const ty = p.view.y + (g.labelAt.y + 1) * z + 6;
     const w = ctx.measureText(g.label).width + 14;
+    // Right of and below the cell, or left of and above it when that would run off the map view.
+    let tx = p.view.x + (g.labelAt.x + 1) * z + 8;
+    let ty = p.view.y + (g.labelAt.y + 1) * z + 6;
+    if (tx + w > p.width - 4) tx = Math.max(4, Math.min(p.view.x + g.labelAt.x * z - 8, p.width - 4) - w);
+    if (ty + 22 > p.height - 4) ty = Math.max(4, p.view.y + g.labelAt.y * z - 28);
     ctx.fillStyle = 'rgba(10,11,13,0.92)';
     ctx.fillRect(tx, ty, w, 22);
     ctx.fillStyle = color;

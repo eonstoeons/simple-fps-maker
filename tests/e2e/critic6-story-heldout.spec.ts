@@ -50,6 +50,16 @@ async function through(page: Page): Promise<string[]> {
   return seen;
 }
 
+/**
+ * The toolbar's Play. Since B4 (STY-45), on the first map of an episode it shows the campaign intro, the card and the
+ * episode intro first, as players see them: click through them (what was seen is returned).
+ */
+async function playHere(page: Page): Promise<string[]> {
+  await page.getByTestId('play-button').click();
+  await expect.poll(() => page.evaluate(() => window.sfm.shell.screen())).not.toBeNull();
+  return through(page);
+}
+
 /** The score screen: its title and the "Next map" button's words (null: none). */
 async function scoreScreen(page: Page): Promise<{ title: string; next: string | null }> {
   await expect(page.getByTestId('play-done')).toBeVisible({ timeout: 15_000 });
@@ -229,7 +239,7 @@ test('STY-30/36/38: maps, episodes and a campaign made by clicking; the checker 
   // Play on the first map: map, map, then episode one's ending, its score, episode two's card and intro, Tower.
   await openTab(page, 'maps');
   await page.getByTestId('map-row').first().click();
-  await page.getByTestId('play-button').click();
+  await playHere(page);
   await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
   await toExit(page);
   expect(await scoreScreen(page)).toEqual({ title: 'Map complete', next: 'Next map: Yard' });
@@ -304,7 +314,7 @@ test('STY-31: choices made in the dialogue editor go to an episode (ending, card
     [0, 'Tower', ['story: One ending', 'episode-done: Next: Episode Two', 'card: Episode Two', 'story: Two intro'], ids.tower],
     [1, 'Yard', [], ids.yard],
   ] as const) {
-    await page.getByTestId('play-button').click();
+    await playHere(page);
     await expect(page.getByTestId(`dialogue-choice-${i}`)).toBeVisible({ timeout: 15_000 });
     await page.waitForTimeout(200);
     await page.getByTestId(`dialogue-choice-${i}`).click();
@@ -325,7 +335,7 @@ test('STY-31: choices made in the dialogue editor go to an episode (ending, card
     sfm.addLine(radio, 'Over and out.', { voiced: false });
     sfm.triggerDialogue(radio, 'start');
   }, ids);
-  await page.getByTestId('play-button').click();
+  await playHere(page);
   await expect(page.getByTestId('dialogue-text')).toContainText('Get to the tower', { timeout: 15_000 });
   await page.evaluate(() => window.sfm.play.dialogueNext());
   await page.evaluate(() => window.sfm.play.dialogueNext());
@@ -354,7 +364,7 @@ test('STY-31: an event that goes to a map in another episode with a story in bet
   expect(ev).toEqual([{ do: 'goto', episode: null, level: ids.tower, transition: expect.stringMatching(/^seq_/) }]);
   // Make it fire at once.
   await page.evaluate((ids) => window.sfm.story.addEvent('Now', 'start', [{ do: 'goto', level: ids.tower, transition: window.sfm.getProject()!.story.sequences.find((s) => s.name === 'Bridge')!.id }]), ids);
-  await page.getByTestId('play-button').click();
+  await playHere(page);
   expect(await scoreScreen(page)).toEqual({ title: 'Map complete', next: 'Next map: Tower' });
   await page.getByTestId('play-next').click();
   expect(await through(page)).toEqual(['story: One ending', 'episode-done: Next: Episode Two', 'story: Bridge', 'card: Episode Two', 'story: Two intro']);
@@ -371,7 +381,7 @@ test('STY-31: an event that goes to a map in another episode with a story in bet
     ]);
     sfm.story.addEvent('Back down', 'start', [{ do: 'cutscene', id: cut }]);
   }, ids);
-  await page.getByTestId('play-button').click();
+  await playHere(page);
   await expect(page.getByTestId('cutscene-skip')).toBeVisible({ timeout: 15_000 });
   await page.waitForTimeout(300);
   await page.getByTestId('cutscene-skip').click();
@@ -392,7 +402,7 @@ test('STY-31: two quick answers count once (the first); F9 on the score screen a
   await page.addInitScript(() => localStorage.setItem('sfm.play.touch', 'off'));
   const ids = await saga(page, 'Quick answers');
   await crossroads(page, ids);
-  await page.getByTestId('play-button').click();
+  await playHere(page);
   await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
   await page.keyboard.press('F5');
   await expect(page.getByTestId('play-message')).toContainText('Game saved');
@@ -416,7 +426,7 @@ test('STY-31: two quick answers count once (the first); F9 on the score screen a
   // Keys 2 then 1 at once on the next try: "Into the yard" only (the second key is not taken as another answer).
   await page.evaluate(() => window.sfm.play.stop());
   await page.evaluate((g) => window.sfm.switchMap(g), ids.gate);
-  await page.getByTestId('play-button').click();
+  await playHere(page);
   await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
   await walkInto(page, 12.5);
   await expect(page.getByTestId('dialogue-text')).toHaveAttribute('data-full', 'yes', { timeout: 10_000 });
@@ -561,7 +571,7 @@ test('STY-33: a cutscene step that starts a cutscene, a line that plays one, a g
   expect(copied.dialogues).toEqual(made.dialogues);
   // The copy plays the cutscene inside the cutscene, then goes on to Episode Two.
   await page.evaluate((y) => window.sfm.switchMap(y), ids.yard);
-  await page.getByTestId('play-button').click();
+  await playHere(page);
   await expect(page.getByTestId('cutscene')).toBeVisible({ timeout: 15_000 });
   const seen = new Set<string>();
   for (let i = 0; i < 40 && !(await page.getByTestId('play-done').isVisible()); i++) {
@@ -1022,7 +1032,7 @@ test('NEW BUG: a choice that goes to an episode left out of the campaign goes to
   const ids = await saga(page, 'Outside the campaign');
   await crossroads(page, ids);
   const warned = await page.evaluate(() => window.sfm.problems().filter((p) => /attic|Episode Three|campaign/i.test(p.message)).length);
-  await page.getByTestId('play-button').click();
+  await playHere(page);
   await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
   await walkInto(page, 12.5);
   await expect(page.getByTestId('dialogue-choice-2')).toBeVisible({ timeout: 10_000 });
@@ -1047,7 +1057,7 @@ test('NEW BUG: a choice that gives a red key and a shotgun and goes to the next 
     sfm.addChoice(talk, q, 'Thanks', { actions: [{ do: 'give', item: 'key_red' }, { do: 'give', item: 'weapon_shotgun' }, { do: 'goto', level: ids.yard }] });
     sfm.triggerDialogue(talk, 'start');
   }, ids);
-  await page.getByTestId('play-button').click();
+  await playHere(page);
   await expect(page.getByTestId('dialogue-choice-0')).toBeVisible({ timeout: 15_000 });
   await page.waitForTimeout(200);
   await page.getByTestId('dialogue-choice-0').click();
@@ -1075,12 +1085,14 @@ test('NEW BUG: a choice whose episode was deleted shows "The end" in the editor,
   const talk = await crossroads(page, ids, 'start');
   await openTab(page, 'campaigns');
   await page.getByRole('button', { name: 'Delete Episode Two' }).click();
+  // Since B4 (STY-35) it asks first when a campaign or a "go to" uses it.
+  if (await page.getByTestId('confirm-dialog').waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.getByTestId('confirm-ok').click();
   await openTab(page, 'story');
   await page.getByTestId(`story-dialogues-open-${talk}`).click();
   const shown = await page.getByTestId('dlg-line-0-choice-0-goto').evaluate((s: HTMLSelectElement) => s.options[s.selectedIndex]?.text ?? '');
   await page.getByTestId('dlg-line-0-choice-0-goto').screenshot({ path: `${SHOTS}/newbug-deleted-episode-shows-the-end.png` });
   await page.getByTestId('story-dialogue-done').click();
-  await page.getByTestId('play-button').click();
+  await playHere(page);
   await expect(page.getByTestId('dialogue-choice-0')).toBeVisible({ timeout: 15_000 });
   await page.waitForTimeout(200);
   await page.getByTestId('dialogue-choice-0').click();
@@ -1093,7 +1105,7 @@ test('NEW BUG: a choice whose episode was deleted shows "The end" in the editor,
     await window.sfm.openProject((await window.sfm.importBackup(b.base64))!);
   });
   await page.evaluate((g) => window.sfm.switchMap(g), ids.gate);
-  await page.getByTestId('play-button').click();
+  await playHere(page);
   await expect(page.getByTestId('dialogue-choice-0')).toBeVisible({ timeout: 15_000 });
   await page.waitForTimeout(200);
   await page.getByTestId('dialogue-choice-0').click();

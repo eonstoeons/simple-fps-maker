@@ -550,7 +550,7 @@ A map in two episodes of one campaign is played twice, and both episodes share i
 
 **Copy** beside an episode makes copies of its maps too, so changing the copy never changes the original. **Delete** asks first when a campaign or a "go to" uses the episode; its maps stay, and a "go to" that led there goes on to the next map instead (the map checker points it out).
 
-A dialogue, document or story sequence plays in every episode unless you choose otherwise: **Plays in** (in its window, once there are episodes) can make it **Only in** one episode. In the others it does not start (a person with that conversation has nothing to say), and the map checker says where it is still used.
+A dialogue, document or story sequence plays in every episode unless you choose otherwise: **Plays in** (in its window, once there are episodes) can make it **Only in** one episode. In the others it does not start (a person with that conversation has nothing to say), and the map checker says where it is still used. A co-op game goes by the episode its map is in, as a game alone does.
 
 ### Going to another episode or map
 

@@ -21,8 +21,8 @@ export const TARGET_GROUPS: readonly { id: TargetGroup; name: string }[] = [
 ];
 
 /** Which group a placed object is in, or null when no objective would be about it. */
-export function targetGroup(t: Pick<Thing, 'type'>): TargetGroup | null {
-  if (canTalk(t.type)) return 'person';
+export function targetGroup(t: Pick<Thing, 'type' | 'props'>): TargetGroup | null {
+  if (canTalk(t)) return 'person';
   if (isEnemy(t.type)) return 'enemy';
   if (t.type.startsWith('key_')) return 'key';
   if (isItem(t.type)) return 'pickup';

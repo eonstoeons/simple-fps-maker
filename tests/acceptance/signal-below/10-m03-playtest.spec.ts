@@ -39,10 +39,12 @@ test('MISSION 03 played with the real controls, start to all three endings', asy
   const fired = (s: S) => s.story.fired.map((id) => lvl.events[id] ?? id);
   const pilot = new Pilot(page, await readGrid(page));
   pilot.tagName = '10';
+  pilot.strafe = true; // dodge while shooting (runs 10#1-3 stood still and lost to the corridor and the hell knight)
   pilot.shotPrefix = 'b10';
   const run = new Run(page, pilot, '10');
   const door = (s: S, x: number, y: number, f: number) => s.doors.find((d) => d.x === x && d.y === y && d.floor === f);
-  const alive = (s: S, type: string) => s.enemies.filter((e) => e.type === type && e.health > 0).length;
+  // Alive on the player's floor (the same creature can stand on another floor too).
+  const alive = (s: S, type: string) => s.enemies.filter((e) => e.type === type && e.health > 0 && Math.abs(e.z - s.z) < 5).length;
 
   /** The best weapon that still has something to shoot, from a list (number keys, R to reload). */
   const arm = async (order: string[]) => {
@@ -229,6 +231,7 @@ test('MISSION 03 played with the real controls, start to all three endings', asy
   await pilot.goTo(24, 45, 'the health vial');
   await run.quickSave('at the foot of the stairs (F2)');
   await run.survive('the underground corridor', async () => {
+    await arm(['shotgun', 'pistol']);
     await pilot.goTo(31, 36, 'through the door into the underground corridor');
     if (pilot.threat(await pilot.state())) await pilot.fight(40);
     await pilot.goTo(42, 35, 'along the corridor');
@@ -291,7 +294,8 @@ test('MISSION 03 played with the real controls, start to all three endings', asy
     await page.waitForTimeout(800);
     const a = await pilot.state();
     await pilot.turnTo(90);
-    for (let i = 0; i < 2; i++) await pilot.trigger();
+    // The minigun spins up before it fires: hold the button for 1.5 s.
+    await pilot.trigger(1500);
     await page.waitForTimeout(400);
     const b = await pilot.state();
     run.mark('Minigun: 5 selects it, it shoots', b.weapon === 'minigun' && b.shots > a.shots, `weapon ${b.weapon}, shots ${a.shots} → ${b.shots}, magazine ${a.ammo} → ${b.ammo}`);

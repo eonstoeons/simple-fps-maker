@@ -100,7 +100,7 @@ export function storyUse(levels: readonly Level[], story: Story): Map<string, Le
     const dialogues = new Set<string>();
     for (const f of l.floors)
       for (const t of f.things) {
-        if (canTalk(t.type) && typeof t.props.dialogue === 'string') dialogues.add(t.props.dialogue);
+        if (canTalk(t) && typeof t.props.dialogue === 'string') dialogues.add(t.props.dialogue);
         add(t.props.doc, l);
         add(t.props.sequence, l);
       }

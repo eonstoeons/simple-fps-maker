@@ -147,6 +147,8 @@ const wrap = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180;
 export class Pilot {
   /** Mouse (standard layout, needs the pointer locked) or Space (alternative layout) to shoot. */
   fireBy: 'mouse' | 'space' = 'mouse';
+  /** Side-step while shooting and back off from enemies at arm's length (a fight() option). */
+  strafe = false;
   /** yaw (degrees) of walking along +x. */
   yaw0 = 0;
   /** +1: the angle grows turning towards +y. */
@@ -250,11 +252,14 @@ export class Pilot {
           await this.page.waitForTimeout(900);
           const pick = this.answers.shift() ?? 0;
           this.say(`answer ${pick + 1}: "${d.choices[pick]}" (key ${pick + 1})`);
-          await this.page.keyboard.press(`Digit${pick + 1}`);
-          await this.page.waitForTimeout(150);
-          // The first press may only finish the typing.
-          const n = await this.state();
-          if (n.story.dialogue?.line.id === d.line.id) await this.page.keyboard.press(`Digit${pick + 1}`);
+          // A number key does nothing until the line has finished typing (DialogueBox: digit && full): press it again
+          // until the answer is taken (the line changes or the talk ends), for up to about 6 seconds.
+          for (let t = 0; t < 40; t++) {
+            await this.page.keyboard.press(`Digit${pick + 1}`);
+            await this.page.waitForTimeout(150);
+            const n = await this.state();
+            if (!n.story.dialogue || n.story.dialogue.line.id !== d.line.id) break;
+          }
         } else if (d.holds) {
           await this.page.waitForTimeout(700);
           await this.page.keyboard.press('Space');
@@ -471,17 +476,20 @@ export class Pilot {
   }
 
   threat(s: S) {
+    if (s.dead) return false;
     return s.enemies.some((e) => this.foe(e) && e.health > 0 && Math.abs(e.z - s.z) < 5 && (e.sees || Math.hypot(e.x - s.x, e.y - s.y) < 2.2) && Math.hypot(e.x - s.x, e.y - s.y) < 14);
   }
 
-  async trigger(): Promise<void> {
+  async trigger(holdMs = 70): Promise<void> {
     if (this.fireBy === 'space') {
       await this.page.keyboard.down('Space');
-      await this.page.waitForTimeout(70);
+      await this.page.waitForTimeout(holdMs);
       await this.page.keyboard.up('Space');
     } else {
+      // Take the mouse first (lock() refuses on a death or end screen, whose buttons sit under the crosshair).
+      if (!(await this.lock())) return;
       await this.page.mouse.down();
-      await this.page.waitForTimeout(70);
+      await this.page.waitForTimeout(holdMs);
       await this.page.mouse.up();
     }
   }
@@ -490,6 +498,9 @@ export class Pilot {
   async lock(): Promise<boolean> {
     if (this.fireBy === 'space') return true;
     if (await this.page.evaluate(() => document.pointerLockElement !== null)) return true;
+    // Never click the middle of a death or end screen: its Restart / Next button sits there (phase B, ACC-13).
+    const blocked = await this.page.evaluate(() => !!document.querySelector('[data-testid="play-dead"], [data-testid="play-done"], [data-testid="episode-done"]') || !!window.sfm.play.state()?.dead);
+    if (blocked) return false;
     const b = (await this.page.getByTestId('play-view').boundingBox())!;
     await this.page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
     await this.page.waitForTimeout(200);
@@ -505,6 +516,9 @@ export class Pilot {
     let turning: string | null = null;
     const fire = async (on: boolean) => {
       if (on === firing) return;
+      // Never press the mouse button once the game has let the mouse go (the death screen frees it, and its Restart
+      // button sits under the crosshair: a press there restarts the map, phase B's ACC-13).
+      if (on && this.fireBy === 'mouse' && !(await this.page.evaluate(() => document.pointerLockElement !== null))) return;
       firing = on;
       if (this.fireBy === 'space') await (on ? kb.down('Space') : kb.up('Space'));
       else await (on ? this.page.mouse.down() : this.page.mouse.up());
@@ -515,10 +529,18 @@ export class Pilot {
       turning = key;
       if (key) await kb.down(key);
     };
+    // Dodging (this.strafe): side-step left and right in turn while shooting, and back off from an enemy at arm's length.
+    const held = new Set<string>();
+    const move = async (keys: string[]) => {
+      for (const k of [...held]) if (!keys.includes(k)) { await kb.up(k); held.delete(k); }
+      for (const k of keys) if (!held.has(k)) { await kb.down(k); held.add(k); }
+    };
     const release = async () => {
       await fire(false);
       await turn(null);
+      await move([]);
     };
+    if ((await this.state()).dead) return;
     await this.lock();
     let tick = 0;
     while (Date.now() - t0 < maxSeconds * 1000) {
@@ -546,10 +568,21 @@ export class Pilot {
       const melee = s.weapon === 'knife' || s.weapon === 'axe';
       if (!melee && s.ammo === 0 && !s.reloading) {
         await release();
-        const spare = Object.values(s.reserve as Record<string, number>).some((n) => n > 0);
-        this.say(spare ? `R: reload the ${s.weapon} (magazine empty)` : `out of ammo for the ${s.weapon}: 1 for the knife`);
-        await kb.press(spare ? 'KeyR' : 'Digit1');
-        await this.page.waitForTimeout(300);
+        // Reload only from the weapon's own ammo; with none left, change to another owned weapon that has some.
+        const AMMO: Record<string, string> = { pistol: 'bullets', rifle: 'bullets', minigun: 'bullets', shotgun: 'shells', rocket: 'rockets' };
+        const KEY: Record<string, string> = { minigun: 'Digit5', rifle: 'Digit4', shotgun: 'Digit3', pistol: 'Digit2', rocket: 'Digit6' };
+        const reserve = s.reserve as Record<string, number>;
+        const own = AMMO[s.weapon] ? (reserve[AMMO[s.weapon]] ?? 0) > 0 : Object.values(reserve).some((n) => n > 0);
+        if (own) {
+          this.say(`R: reload the ${s.weapon} (magazine empty)`);
+          await kb.press('KeyR');
+          await this.page.waitForTimeout(300);
+          continue;
+        }
+        const other = Object.keys(KEY).find((w) => w !== s.weapon && s.owned.includes(w) && (reserve[AMMO[w]] ?? 0) > 0);
+        this.say(other ? `out of ammo for the ${s.weapon}: ${KEY[other].slice(5)} for the ${other}` : `out of ammo for the ${s.weapon}: 1 for the knife`);
+        await kb.press(other ? KEY[other] : 'Digit1');
+        await this.page.waitForTimeout(500);
         continue;
       }
       const err = wrap((Math.atan2(e.y - s.y, e.x - s.x) * 180) / Math.PI - this.heading(s));
@@ -559,6 +592,10 @@ export class Pilot {
         await kb.down('KeyW');
         await this.page.waitForTimeout(Math.min(200, d * 100));
         await kb.up('KeyW');
+      }
+      if (this.strafe && !melee) {
+        const side = Math.floor((Date.now() - t0) / 700) % 2 === 0 ? 'KeyA' : 'KeyD';
+        await move(d < 1.8 ? [side, 'KeyS'] : [side]);
       }
       await fire(Math.abs(err) <= tol && (!melee || d <= 1.3));
       await this.page.waitForTimeout(25);

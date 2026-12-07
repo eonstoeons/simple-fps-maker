@@ -320,3 +320,129 @@ checks only (named in each entry), nothing in `src/` changed.
   Tall and width 2, and drags (Direction left on "Auto").
 - **Result:** **not tested** as a rerun (it would overwrite phase A's backup 02, which 03 and 04 build on). The same
   tool path is used and checked in T-12 (two staircases) and T-15.
+
+### T-12 · 04:26 · Mission 02 · Part 6, three floors, rooms, doors, windows, two staircases, start and exit (`07-m02-floors.spec.ts`) · build B
+- **Action:** import the backup of 04 (Open → Import), Maps → M02 CONTAINMENT, Floors → add a floor below twice, names
+  typed in Properties: **Research labs** (G, top), **Containment** (B1), **Lower maintenance** (B2). Room tool drags with
+  room styles (10 rooms on G, 9 on B1, 7 on B2, the brief's list), Door tool clicks (normal, red, blue, two "opens only
+  with a switch"), two windows, Player start (G elevator arrival), Level Exit tool (B2 deepest elevator, EDT-38).
+  Stairs tool: G↔B1 dragged on B1 (43,38)→(43,43), B1↔B2 dragged on B2 (33,40)→(33,45), 2 wide; shaft walls drawn on
+  the floor above. Read-only checks: `getCell`, `getLevel`, `problems`.
+- **Expected:** three connected floors, both stairs walkable.
+- **Actual:** both staircases rise 0, 2, 4, 6, 8, 10; the floor above gets the opening over the middle three steps
+  (G y40–42, B1 y42–44) and keeps the top step. Problems at this stage, all expected: two switch doors not linked yet,
+  the red-key door has no key yet, the exit cannot be reached. Console errors: none. Run 04:26:36–04:26:59 (second run;
+  the first, 04:23:32, failed on my side: see notes).
+- **Result:** tested manually (UI automation); passed. Backup `.agents/acceptance/signal-below-07-m02-floors.sfm`.
+  Shots: b07-01…07.
+- **Notes (usability):** at the zoom the map opens with, rows 45–47 of a 48-row map sit under the zoom bar, so a drag
+  that ends there lands on the bar (my first run's B1↔B2 stairs came out flat). Clicking "Show the whole map" and
+  then Zoom out fixes it; the spec now does that whenever it opens a map. My first run also left two cells of G
+  unreachable because of where I put a shaft wall; Problems said so clearly ("2 floor cells … cannot be reached").
+
+### T-13 · 04:28 · Mission 02 · Part 6, enemies, the mini-boss, weapons, pickups, keycards, documents, signs (`07-m02-things.spec.ts`) · build B
+- **Action:** Objects / Enemies / Decorations tabs, click on the map; Properties for names, health, Hidden, Boss;
+  Writing tool for documents (on the floor and a wall terminal) and signs. Read-only `things`/`getLevel` checks.
+- **Placed:**
+  - **G:** pistol, shotgun, assault rifle, helmet, bullets and shells, a spare red key, a zombie scientist (library
+    "undead scientist"), a zombie, a zombie patient, a hidden spider in Lab B, three hidden undead in the maintenance
+    corridor. Documents RESEARCH JOURNAL, PATIENT EXAMINATION REPORT, DIRECTOR'S MESSAGE and the console RESEARCH
+    TERMINAL 4: SIGNAL ANALYSIS. Signs BIOLOGICAL RESEARCH, SPECIMEN STORAGE, AUTHORIZED PERSONNEL ONLY, EMERGENCY
+    LOCKDOWN.
+  - **B1:** three hidden skitters, a failed experiment, a zombie, a fire demon in the generator room, the friendly
+    researcher (Creatures → People, named RESEARCHER HALE), the blue key, a medkit, health, armour, ammo, a wall switch.
+    Documents AUDIO TRANSMISSION and the wall terminal CONTAINMENT BREACH REPORT. Signs CONTAINMENT, DECONTAMINATION,
+    DANGER — BIOHAZARD, GENERATOR ROOM, LEVEL 2 ACCESS REQUIRED.
+  - **B2:** the mini-boss **SPECIMEN 09-B** (a brute, Boss on, health 600; the library says 500), a zombie worker, a
+    spider, health, ammo, a battery.
+- **Keycard mapping (Part 6):** **red** = SECURITY KEYCARD — LEVEL 1, **blue** = RESEARCH KEYCARD — LEVEL 2 (the
+  "non-red" Level 2 card), yellow = FINAL ACCESS (Mission 03). Keys are not carried from one map to the next (see T-18),
+  so Mission 02 has its own spare red card in the security station.
+- **Actual:** everything placed where clicked, with the names and health typed. Problems: the two switch doors not
+  linked yet, exit unreachable (the boss and generator events come in T-14). Console errors: none.
+- **Result:** tested manually; passed. Backup `signal-below-07-m02-things.sfm`. Shots: b07-08…11, b-doc-*.png for
+  Mission 02's documents.
+
+### T-14 · 04:34 · Mission 02 · Part 6, the story (`07-m02-story.spec.ts`) · build B
+- **Action:** Story tab (map M02 picked), dialogue editor, the researcher's Properties → "What they say" (STY-44), the
+  full dialogue editor, story sequence, cutscene and event editors, Game settings → HUD → objectives. Read-only
+  `getProject`/`getLevel`/`problems` checks.
+- **Built:**
+  - **Dialogues.** "Containment radio": three lines from the RADIO OPERATOR; line 2 is "Only said if" SIGNAL_DISCOVERED.
+    The preview with every flag off skipped line 2. "Last transmission": one line.
+  - **The researcher, in "What they say".** Two lines and three answers: "What happened?" (reply, gives health), "Where
+    is everyone?", "What is the signal?" (sets asked_about_signal). Play it: three choices. Then "Open in the full
+    editor": a sixth line (his reply) and a 4th answer, "I read your research journal.", **only if the flag
+    read_research_journal is on**, going to that line. Afterwards Properties shows "This conversation branches (made
+    in the full editor)" instead of the simple list.
+  - **Story sequence** THE DESCENT (2 slides, By itself).
+  - **Cutscenes.** Containment arrival; Lab B breach; Signal revelation (lights 0 / 60 / 0 "% dark", two captions);
+    Mission 02 ending (camera, lights, sound, the "Last transmission" line, fade, MISSION 02 COMPLETE, then **"Go to
+    episode: MISSION 03 — THE SOURCE"** with THE DESCENT as the transition).
+  - **11 events.** E0 arrival; E1 corridor (sound, music, objective message); E2 Lab B (cutscene); E3 terminal read
+    (flag signal_discovered + cutscene); E3b journal read (flag read_research_journal + message); E4 maintenance
+    ambush (shows 3 + sound); E5 containment alarm (closes the decontamination door, shows 3 skitters, music,
+    message); E6 the generator switch (sound, "Change the darkness" 15, opens the B2 elevator-control door, picked
+    after switching floors, and a message); E7 generator chamber (music, message); E8 SPECIMEN 09-B killed (opens the
+    deepest elevator, sound, message); E9 the exit reached (message + the ending cutscene).
+  - **Objectives** (chained): flag SIGNAL_DISCOVERED; take the blue key; event E6; kill SPECIMEN 09-B; exit; side:
+    read the journal; side: take the red key.
+- **Actual:** problems none, console errors none. The objective list started empty on M02 (objectives are per map; M01
+  keeps its 7). The objective object list still offers every decoration (ACC-4, 271 choices on M03).
+- **Result:** tested manually; passed. Backup `signal-below-07-m02-story.sfm`. Shots: b07-12…20, b-cut-*.png,
+  b-ev-*.png.
+- **Notes:** "Change the darkness" shows its number as "15% dark", but the game treats it as brightness: higher is
+  lighter (ACC-11, measured in T-18). The objective's flag box keeps "SIGNAL_DISCOVERED" as typed, while every other
+  flag is stored in lower case (ACC-12, T-19).
+
+### T-15 · 04:40 · Mission 03 · Part 7, three floors, rooms, doors, two staircases, start and exit (`08-m03-floors.spec.ts`) · build B
+- **Action:** as T-12 for M03 THE SOURCE: floors **Lower access** (F1, top), **Deep facility** (F2), **The source**
+  (F3); rooms with styles. The source chamber was drawn with the Room tool's **Room height 24**, for a boss 20 steps
+  tall. Doors: blue (RESTRICTED ACCESS), yellow (FINAL ACCESS), two "opens only with a switch". Start on F1, Level
+  Exit in F3's final elevator. Stairs F1↔F2 on F2 (27,40)→(27,45), F2↔F3 on F3 (12,8)→(12,13).
+- **Actual:** the arena's floor is 0 and its ceiling 24; both staircases reach 10, with openings F1 y42–44 and
+  F2 y10–12. Expected problems only. Console errors: none.
+- **Result:** tested manually; passed. Backup `signal-below-08-m03-floors.sfm`. Shots: b08-01…06.
+
+### T-16 · 04:42 · Mission 03 · Part 7, enemies, the final boss, weapons, pickups, keycards, documents, signs (`08-m03-things.spec.ts`) · build B
+- **Placed:**
+  - **F1:** pistol, shotgun, ammo, two zombies, two skitters, a failed experiment, the blue key, RESEARCHER'S NOTE,
+    medkit, armour, health; signs LOWER ACCESS, FACILITY STATUS: UNKNOWN, DO NOT PROCEED.
+  - **F2:** assault rifle, minigun, two spiders, a zombie patient, a possessed scientist, an abomination, a hell
+    knight, the yellow key, SIGNAL RESEARCH RECORD, DIRECTOR'S FINAL JOURNAL, FINAL SECURITY REPORT and the console
+    FINAL TERMINAL MESSAGE; signs WARNING: SIGNAL EXPOSURE, EMERGENCY POWER.
+  - **F3:** the rocket launcher with rockets, medkits, armour, two skitters, a fire demon, a possessed scientist.
+    **THE SOURCE**: the library's Living reactor, named, health 1500 (library 3000), Hidden. Signs FINAL CONTAINMENT,
+    SIGNAL CHAMBER, EVACUATION ROUTE.
+- **Actual:** placed as clicked. The Living reactor is a library boss: its Boss switch shows "Always" and cannot be
+  turned off, which is right (my first run expected an on/off switch and failed on that, not the app). Problems at
+  the end: switch doors not linked yet, exit unreachable, "hidden reactor never shown". Info: "A hell knight on Deep
+  facility is 8.2 steps tall, but its room is only 8 steps high" (fixed in T-17). Console errors: none.
+- **Result:** tested manually; passed. Backup `signal-below-08-m03-things.sfm`. Shots: b08-07…10.
+
+### T-17 · 04:50 · Mission 03 · Part 7, the story and the three endings (`08-m03-story.spec.ts`) · build B
+- **Action:** as T-14 for M03, plus fixes found by the Problems tab, all through the UI:
+  - The hell knight note: Select tool, drag over the security room, Properties → Ceiling height 10. The note went.
+  - "Solid objects stand in the way …" (run 1): the Cave room style had lined the underground corridor with solid
+    rocks, some in front of the doors cut later. I clicked each one and pressed Delete (10 removed). Run 3 said the
+    same about "the deco_specimen_tank at (23, 19), the organic growth at (31, 19) and the deco_specimen_tank at (31,
+    31) and more", all in the corners of the abandoned lab and in nobody's way. The real blocker was a **solid chair
+    the Security room style put right in front of the security room door** (37,17), so the FINAL ACCESS card could not
+    be reached. I found it by reading the backup (read-only), then deleted it with Select + Delete; Problems went
+    clear (ACC-9, ACC-10).
+- **Built:**
+  - **Dialogue "FINAL DECISION"** (new speaker THE SOURCE). Line 1 from THE SOURCE. Line 2 only if signal_discovered.
+    Line 3 (RADIO OPERATOR, "Hale told you the truth…") only if asked_about_signal, the answer given to the researcher
+    in Mission 02. Line 4 with three answers that set ending_destroy, ending_contain or ending_leave. The preview with
+    flags off: 2 lines and the 3 choices.
+  - **The map's ending** AFTERMATH (1 slide, By itself).
+  - **Cutscenes:** Into the deep; Never supposed to find this place (camera, light flicker, sound, caption, **shows
+    the hidden boss**, music); The source falls; Ending A — Destroy; Ending B — Contain; Ending C — Leave.
+  - **11 events.** E0 start; E1 corridor; E2 signal monitoring; E3 the final terminal read (flag + message); E4 the
+    chamber (cutscene); E5 THE SOURCE killed (cutscene, opens the reactor chamber door, message); E6 the control
+    platform (the decision); E7 / E8 flag ending_destroy / ending_contain → cutscene + end the map; E9 flag ending_leave
+    → opens the exit route + message; E10 the final elevator → Ending C's cutscene (then the Level Exit).
+  - **Objectives:** blue key, yellow key, E4, kill THE SOURCE, E6, side: the final terminal.
+- **Actual:** problems none, console errors none (run 4, 04:49:26–04:50:02).
+- **Result:** tested manually; passed. Backup **`signal-below-08-m03-story.sfm`** (both new missions, the one the
+  playtests use). Shots: b08-10b…14, b-cut-*.png, b-ev-*.png.

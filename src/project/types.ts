@@ -178,6 +178,11 @@ export interface Cell {
   water?: Water;
   /** The cell's light flickers, pulses, strobes or burns like fire. */
   lightFx?: LightFx;
+  /**
+   * Which staircase this stair belongs to (floor cells only): the cells one stairs drag built share a
+   * number, so two staircases side by side are told apart. Stairs from before it have none.
+   */
+  stairs?: number;
 }
 
 export type WeaponId =
@@ -310,6 +315,7 @@ export type ThingType =
  *   setting for that enemy) and ambush (waits until it sees the player)
  * - switch, button: exit (true = ends the map instead of working doors)
  * - enemies: boss (shows a health bar with its name), name (the bar's name)
+ * - enemies: friendly (true: never attacks, counts as no enemy, can be talked to: see isFriendly and isFoe)
  * - teleporter: to (id of a teleport_dest thing on any floor of the map)
  * - decoration: art (id of a pixel-art sprite, or of a library prop), size (map units), solid
  * - hidden (boolean): not there until an event shows it (enemies appear with a flash)

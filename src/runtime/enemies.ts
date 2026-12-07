@@ -105,6 +105,12 @@ export interface EnemyDef {
 /** It counts as an enemy: music tension, kill counts, "all killed" events (hostile and defensive creatures do). */
 export const countsAsFoe = (d: EnemyDef): boolean => !d.temper || countsAsEnemy(d.temper);
 
+/**
+ * A placed enemy made friendly in its Properties (isFriendly): it has no attacks and the friendly temper, so it
+ * strolls about, runs when hurt, can be talked to and counts as no enemy, like a friendly library creature.
+ */
+export const friendlyDef = (d: EnemyDef): EnemyDef => ({ ...d, temper: 'friendly', attacks: [] });
+
 export const ENEMY_DEFS: Record<ClassicEnemyId, EnemyDef> = {
   soldier: {
     id: 'soldier',

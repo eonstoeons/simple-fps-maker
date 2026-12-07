@@ -4,7 +4,8 @@
  */
 import { inflateSync } from 'node:zlib';
 
-export function meanLuma(png: Buffer): number {
+/** `box`: only the pixels in [x0, x1) × [y0, y1) count (fractions of the width and height). */
+export function meanLuma(png: Buffer, box: [number, number, number, number] = [0, 0, 1, 1]): number {
   let pos = 8;
   let w = 0;
   let h = 0;
@@ -30,6 +31,8 @@ export function meanLuma(png: Buffer): number {
   const prev = new Uint8Array(stride);
   const cur = new Uint8Array(stride);
   let sum = 0;
+  let count = 0;
+  const [bx0, by0, bx1, by1] = [Math.floor(box[0] * w), Math.floor(box[1] * h), Math.ceil(box[2] * w), Math.ceil(box[3] * h)];
   for (let y = 0; y < h; y++) {
     const f = raw[y * (stride + 1)];
     const row = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
@@ -50,8 +53,12 @@ export function meanLuma(png: Buffer): number {
       }
       cur[i] = v & 255;
     }
-    for (let x = 0; x < w; x++) sum += 0.2126 * cur[x * bpp] + 0.7152 * cur[x * bpp + 1] + 0.0722 * cur[x * bpp + 2];
+    if (y >= by0 && y < by1)
+      for (let x = bx0; x < bx1; x++) {
+        sum += 0.2126 * cur[x * bpp] + 0.7152 * cur[x * bpp + 1] + 0.0722 * cur[x * bpp + 2];
+        count++;
+      }
     prev.set(cur);
   }
-  return sum / (w * h);
+  return sum / Math.max(1, count);
 }

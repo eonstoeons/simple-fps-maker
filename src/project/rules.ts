@@ -778,8 +778,26 @@ export function storyWords(level: Level, story?: Story | null): Set<string> {
   return out;
 }
 
-/** A boss: the Warlord, a library boss, or any enemy marked as one. */
+/**
+ * An enemy or creature made friendly in its Properties ("Friendly"): it does not fight, does not count as an enemy,
+ * and can be talked to. (A friendly creature from the library is friendly by nature: see canTalk.)
+ */
+export const isFriendly = (t: Pick<Thing, 'type' | 'props'>): boolean => t.type.startsWith('enemy_') && t.props.friendly === true;
+
+/**
+ * Counts as an enemy: kill counts, "Every enemy is defeated", the difficulty's enemy count. A classic enemy, or a
+ * hostile or defensive creature from the library, unless made friendly; animals and friends do not. Every check of
+ * this kind goes through here (the running game: countsAsFoe on the creature it made from the object).
+ */
+export function isFoe(t: Pick<Thing, 'type' | 'props'>): boolean {
+  if (!t.type.startsWith('enemy_') || isFriendly(t)) return false;
+  const id = t.type.slice(6);
+  return isClassicEnemy(id) || getCreature(id)?.counts === true;
+}
+
+/** A boss: the Warlord, a library boss, or any enemy marked as one (never one made friendly). */
 export function isBossThing(t: Thing): boolean {
+  if (isFriendly(t)) return false;
   return t.type === 'enemy_boss' || t.props.boss === true || (t.type.startsWith('enemy_') && getCreature(t.type.slice(6))?.boss === true);
 }
 
@@ -788,24 +806,24 @@ export function isBossThing(t: Thing): boolean {
  * never leaves out a boss or an enemy the story names (an event, a cutscene, an
  * objective, a dialogue line), and never every enemy of a map whose story
  * waits for every enemy to be defeated: the first one placed stays.
- * Hidden enemies (an event shows them) are never left out.
+ * Hidden enemies (an event shows them) are never left out, nor anything that is not an enemy (animals and friends,
+ * an enemy made friendly too: see isFoe).
  */
 export function thinnedEnemies(level: Level, story: Story | null | undefined, d: Difficulty, percent: number): Set<string> {
   const out = new Set<string>();
   if (percent >= 100) return out;
   const named = storyWords(level, story);
-  const counts = (t: Thing) => getCreature(t.type.slice(6))?.counts !== false;
   let left = 0;
   let first: Thing | null = null;
   for (const f of level.floors)
     for (const t of f.things) {
-      if (!t.type.startsWith('enemy_') || t.props[d] === false) continue;
+      if (!isFoe(t) || t.props[d] === false) continue;
       if (t.props.hidden === true || keptByCount(t, percent) || isBossThing(t) || named.has(t.id)) {
-        if (counts(t)) left++;
+        left++;
         continue;
       }
       out.add(t.id);
-      if (!first && counts(t)) first = t;
+      if (!first) first = t;
     }
   const ls = level.story;
   const waits = !!ls && (ls.events.some((e) => e.trigger.kind === 'all_killed') || (ls.objectives ?? []).some((o) => o.goal === 'kill_all'));

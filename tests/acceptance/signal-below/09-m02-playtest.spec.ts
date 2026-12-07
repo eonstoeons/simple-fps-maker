@@ -38,14 +38,15 @@ test('MISSION 02 played with the real controls, start to the exit, then on into 
   pilot.shotPrefix = 'b09';
   const run = new Run(page, pilot, '09');
   const door = (s: S, x: number, y: number, f: number) => s.doors.find((d) => d.x === x && d.y === y && d.floor === f);
-  const alive = (s: S, type: string) => s.enemies.filter((e) => e.type === type && e.health > 0).length;
+  // Alive on the player's floor (the same creature can stand on another floor too).
+  const alive = (s: S, type: string) => s.enemies.filter((e) => e.type === type && e.health > 0 && Math.abs(e.z - s.z) < 5).length;
 
   // ---------------------------------------------------------------- start: the arrival cutscene and the radio
   await page.getByTestId('play-button').click();
   await expect(page.getByTestId('play-view')).toBeVisible({ timeout: 30_000 });
   await expect.poll(async () => page.evaluate(() => window.sfm.play.state()?.frames ?? 0), { timeout: 30_000 }).toBeGreaterThan(2);
   let s = await pilot.state();
-  run.out.start = { x: s.x, y: s.y, floor: s.floor, owned: s.owned, weapon: s.weapon, flags: s.story.flags };
+  run.out.start = { x: s.x, y: s.y, floor: s.floor, owned: s.owned, weapon: s.weapon, flags: s.story.flags, darkness: await page.evaluate(() => window.sfm.play.state()?.story.darkness) };
   run.say(`game started: ${JSON.stringify(run.out.start)}`);
   {
     const o = await watchOpening(page, pilot, 'b09');
@@ -133,10 +134,20 @@ test('MISSION 02 played with the real controls, start to the exit, then on into 
     // The revelation: its lights (0 % / 60 % / 0 % "dark" in the editor) and its two captions.
     const lumas: string[] = [];
     const t0 = Date.now();
-    while (Date.now() - t0 < 2500) {
-      const n = await pilot.state();
-      if (!n.story.cutscene) break;
-      lumas.push(`${((Date.now() - t0) / 1000).toFixed(2)}s ${(await run.brightness()).toFixed(1)}`);
+    let last: number | null = null;
+    while (Date.now() - t0 < 6000) {
+      const g = await page.evaluate(() => {
+        const x = window.sfm.play.state();
+        return x ? { cut: x.story.cutscene, dark: x.story.darkness } : null;
+      });
+      if (!g?.cut) break;
+      const cap = await run.text('cutscene-caption');
+      if (cap && !pilot.captions.includes(cap)) pilot.captions.push(cap);
+      if (g.dark !== last) {
+        last = g.dark;
+        lumas.push(`${((Date.now() - t0) / 1000).toFixed(2)}s darkness ${g.dark} brightness ${(await run.brightness(`b09-04b-revelation-dark-${g.dark}`)).toFixed(1)}`);
+      }
+      await page.waitForTimeout(80);
     }
     await pilot.story();
     s = await pilot.state();
@@ -184,7 +195,7 @@ test('MISSION 02 played with the real controls, start to the exit, then on into 
       fired(s).includes('E2 Lab B') && pilot.captions.includes('SPECIMEN TANK 3 — BREACHED') && !!spider && !s.story.hidden.includes(spider),
       `captions ${JSON.stringify(pilot.captions)}, still hidden ${JSON.stringify(s.story.hidden.map((id) => lvl.things[id] ?? id))}`,
     );
-    run.mark('Combat: the spider and the zombie in Lab B', alive(s, 'bug_spiderling') === 0 && alive(s, 'zombie') <= 3 && !s.dead, `spiders left ${alive(s, 'bug_spiderling')}, health ${s.health}, kills ${s.kills}`);
+    run.mark('Combat: the spider and the zombie in Lab B', alive(s, 'bug_spiderling') === 0 && alive(s, 'zombie') === 0 && !s.dead, `spiders left ${alive(s, 'bug_spiderling')}, health ${s.health}, kills ${s.kills}`);
   }
   await pilot.goTo(18, 13, 'back to the corridor');
   await pilot.goTo(29, 10, 'into the medical examination room');
@@ -303,6 +314,12 @@ test('MISSION 02 played with the real controls, start to the exit, then on into 
     run.out.talk2 = said;
     run.mark('Answer A, "What happened?": its reply, and the health pack it gives', said.some((l) => l.includes('woke up all at once')), `${said.slice(-2).join(' | ')}; health ${h0} → ${s.health}, pickups taken ${p0} → ${s.pickups}`);
   }
+  {
+    const said = await run.talk('ppl_researcher', [2]);
+    s = await pilot.state();
+    run.out.talk3 = said;
+    run.mark('Answer C, "What is the signal?": its reply, and it sets asked_about_signal (used by Mission 03)', said.some((l) => l.includes("It isn't coming from outside")) && s.story.flags.includes('asked_about_signal'), `${said.slice(-2).join(' | ')}; flags ${JSON.stringify(s.story.flags)}`);
+  }
   await run.read(21, 15, [21, 14], 'AUDIO TRANSMISSION', 'b09-12-audio');
   await pilot.goTo(10, 9, 'through the side door into the control room');
   await run.read(0, 9, [1, 9], 'CONTAINMENT BREACH REPORT', 'b09-13-breach');
@@ -322,22 +339,32 @@ test('MISSION 02 played with the real controls, start to the exit, then on into 
   s = await pilot.state();
   run.mark('Combat: the fire demon guarding the generator room (the stronger encounter)', alive(s, 'demon') === 0 && !s.dead, `left ${alive(s, 'demon')}, health ${s.health}, armour ${s.armor}`);
   {
-    await pilot.goTo(14, 30, 'in front of the generator switch');
-    await pilot.face(13.5, 30.5, 3);
+    // The switch hangs on the west wall of cell 13,30: stand in that cell (E reaches 1.4 cells) and face the wall.
+    await pilot.goTo(13, 30, 'in front of the generator switch');
+    await pilot.face(12.5, 30.5, 3);
     const dark0 = await page.evaluate(() => window.sfm.play.state()?.story.darkness ?? null);
-    const before = await run.brightness();
-    await shot(page, 'b09-14-switch-before');
+    const before = await run.brightness('b09-14-switch-before');
     await page.keyboard.press('KeyE');
-    const msg = await run.message(2500, /POWER/);
-    await page.waitForTimeout(1500);
-    const after = await run.brightness();
+    // Every message shown in the next 4 seconds, in order.
+    const shown: string[] = [];
+    for (let t0 = Date.now(); Date.now() - t0 < 4000; ) {
+      const m = await run.text('play-message');
+      if (m && shown.at(-1) !== m) shown.push(m);
+      await page.waitForTimeout(50);
+    }
+    const msg = shown.find((m) => /POWER/.test(m)) ?? '';
+    const after = await run.brightness('b09-15-switch-after');
     const dark1 = await page.evaluate(() => window.sfm.play.state()?.story.darkness ?? null);
-    await shot(page, 'b09-15-switch-after');
     s = await pilot.state();
-    run.out.generator = { before, after, darknessSetting: [dark0, dark1], msg, door: door(s, 20, 18, B2), sounds: s.audio.recent.slice(-3) };
-    run.mark('Event 6, the generator: power restored (message, a sound) and the elevator control door on B2 opens', fired(s).includes('E6 Generator restores power') && /POWER RESTORED/.test(msg) && (door(s, 20, 18, B2)?.open ?? 0) >= 0.9, JSON.stringify(run.out.generator));
+    run.out.generator = { before, after, darknessSetting: [dark0, dark1], messagesShown: shown, door: door(s, 20, 18, B2), sounds: s.audio.recent.slice(-3) };
+    run.mark('Event 6, the generator: the lever, and the elevator control door on B2 opens', fired(s).includes('E6 Generator restores power') && (door(s, 20, 18, B2)?.open ?? 0) >= 0.9, JSON.stringify(run.out.generator));
+    run.mark('Event 6: its message "POWER RESTORED. ELEVATOR CONTROL ONLINE ON LEVEL B2." is shown', /POWER RESTORED/.test(msg), `messages shown after E: ${JSON.stringify(shown)}`);
     run.say(`"Change the darkness" to "15% dark": the game's darkness value ${dark0} → ${dark1}; brightness of the same view ${before.toFixed(1)} → ${after.toFixed(1)}`);
-    run.mark('"Change the darkness" action, set to "15% dark" in the editor (the map is 12): the view gets brighter, not darker', after > before, `darkness value ${dark0} → ${dark1}, mean brightness ${before.toFixed(1)} → ${after.toFixed(1)} (a higher number is brighter: the editor's "% dark" reads the other way)`);
+    run.mark(
+      '"Change the darkness" does what the editor says: from "0% dark" (the last step of the revelation) to "15% dark" the room should get darker',
+      dark0 === dark1 ? null : after < before - 3,
+      `the game's darkness value ${dark0} → ${dark1}; mean brightness of the same view ${before.toFixed(1)} → ${after.toFixed(1)} (screenshots b09-14 / b09-15)`,
+    );
   }
 
   // ---------------------------------------------------------------- the blue door, the stairs down to B2
@@ -394,10 +421,13 @@ test('MISSION 02 played with the real controls, start to the exit, then on into 
   await run.quickSave('before SPECIMEN 09-B');
   let bossInfo: Record<string, unknown> = {};
   await run.survive('SPECIMEN 09-B', async () => {
-    await pilot.goTo(10, 26, 'into the generator chamber');
-    await page.waitForTimeout(400);
+    await pilot.goTo(10, 26, 'into the generator chamber (not shooting yet: first its health bar)', { fight: false });
+    let bossBar = '';
+    for (let t = 0; t < 30 && !bossBar; t++) {
+      bossBar = await run.text('play-boss');
+      if (!bossBar) await page.waitForTimeout(100);
+    }
     s = await pilot.state();
-    const bossBar = await run.text('play-boss');
     const b0 = s.enemies.find((e) => e.type === 'mutant_brute');
     bossInfo = { e7: fired(s).includes('E7 Generator chamber'), message: await run.message(1500, /SPECIMEN/), bar: bossBar, health: b0?.health };
     await shot(page, 'b09-18-boss');

@@ -7,14 +7,17 @@
  * (conditions, jumps between lines, answers part way through) is shown there
  * instead.
  *
- * Who can talk: a "Person to talk to", and a friendly creature from the
- * library (a scientist, a villager, a nurse…) once it has something to say.
+ * Who can talk: a "Person to talk to", a friendly creature from the library
+ * (a scientist, a villager, a nurse…), and any enemy or creature made
+ * friendly in its Properties (a zombie that remembers), once it has
+ * something to say.
  */
 import { PLAYER_COLORS } from './multiplayer';
 import { newChoice, newLine, newSpeaker, type Dialogue, type DialogueChoice, type DialogueLine, type Speaker } from './dialogue';
 import type { EventAction } from './story';
-import { creatureOf } from './things';
-import type { Thing, ThingType } from './types';
+import { isFriendly } from './rules';
+import { creatureOf, isThingType, thingInfo } from './things';
+import type { Thing } from './types';
 
 /** One answer the player can pick, as the Properties panel shows it. */
 export interface TalkAnswer {
@@ -37,16 +40,21 @@ export interface SimpleTalk {
 /** What an answer can do besides a reply, in the Properties panel. */
 export const ANSWER_DOES = ['give', 'flag', 'goto'] as const;
 
-/** Can the player talk to this kind of object: a person to talk to, or a friendly creature from the library. */
-export function canTalk(type: ThingType): boolean {
-  return type === 'npc' || creatureOf(type)?.temper === 'friendly';
+/**
+ * Can the player talk to this object: a person to talk to, a friendly creature from the library, or an enemy or
+ * creature made friendly in its Properties. Every check of this kind (the game, the map check, the file check,
+ * the Story tab, objectives) goes through here.
+ */
+export function canTalk(t: Pick<Thing, 'type' | 'props'>): boolean {
+  return t.type === 'npc' || isFriendly(t) || creatureOf(t.type)?.temper === 'friendly';
 }
 
-/** The name the game shows for someone to talk to ("Talk to …"): their own, else the creature's, else "Someone". */
+/** The name the game shows for someone to talk to ("Talk to …"): their own, else the creature's or enemy's, else "Someone". */
 export function talkerName(t: Pick<Thing, 'type' | 'props'>): string {
   const own = typeof t.props.name === 'string' ? t.props.name.trim() : '';
   if (own) return own.slice(0, 40);
-  return creatureOf(t.type)?.name.slice(0, 40) ?? 'Someone';
+  const kind = creatureOf(t.type)?.name ?? (isFriendly(t) && isThingType(t.type) ? thingInfo(t.type).name : null);
+  return kind?.slice(0, 40) ?? 'Someone';
 }
 
 /** A speaker for someone to talk to: their name, the colour of their clothes, their own picture as the portrait. */

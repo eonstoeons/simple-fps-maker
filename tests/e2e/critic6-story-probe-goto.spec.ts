@@ -199,7 +199,8 @@ test('P4: Play on the last map of the last episode: does the Playtest ever show 
   const ids = await saga(page, 'Last ending');
   await page.evaluate((t) => window.sfm.switchMap(t), ids.tower);
   await page.getByTestId('play-button').click();
-  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  // B4 (STY-45): Tower is the first map of Episode Two, so its card and intro come first.
+  await expect.poll(() => page.evaluate(() => window.sfm.shell.screen())).not.toBeNull();
   const first = await through(page);
   await page.evaluate(() => {
     window.sfm.play.holdTime(true);

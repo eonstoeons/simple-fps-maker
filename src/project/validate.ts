@@ -316,6 +316,21 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
     }
   }
 
+  // Weapon library weapons left out of this version's library (a missing picture, a bad base…): the game leaves them out.
+  for (const floor of level.floors)
+    for (const t of floor.things) {
+      const broken = thingInfo(t.type)?.broken;
+      if (!broken) continue;
+      add({
+        id: `weapon-left-out:${t.id}`,
+        floorId: floor.id,
+        severity: 'error',
+        message: `The ${thingInfo(t.type).name.toLowerCase()} here${on(floor)} is left out of the weapon library, so the game leaves it out (${broken}).`,
+        hint: 'Delete it, or put another weapon from the library in its place.',
+        at: { x: Math.floor(t.x), y: Math.floor(t.y) },
+      });
+    }
+
   // The start, the keys and the exits on a floor that hurts (lava, acid, slime) or in deep water.
   level.floors.forEach((floor) => {
     for (const t of floor.things) {
@@ -626,8 +641,9 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
     const lowCeilings: number[] = [];
     const openToVoid: number[] = [];
     const pits: number[] = [];
-    const noteTexture = (id: string, i: number) => {
-      if (id === SKY || id === OPEN || textureExists(id)) return;
+    // 'sky' is a ceiling open to the sky and 'open' a hole in a floor: anywhere else they are no texture.
+    const noteTexture = (id: string, i: number, special: string | null = null) => {
+      if (id === special || (id !== SKY && id !== OPEN && textureExists(id))) return;
       const m = missing.get(id);
       if (!m) missing.set(id, { floor, cells: [i], total: 1 });
       else {
@@ -640,8 +656,8 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
       const p = posOf(floor, i);
       noteTexture(c.wall, i);
       if (c.kind !== 'floor') return;
-      noteTexture(c.floor, i);
-      noteTexture(c.ceiling, i);
+      noteTexture(c.floor, i, OPEN);
+      noteTexture(c.ceiling, i, SKY);
       if (c.floor === OPEN) {
         const sp = spanAt(space, p.x, p.y, floor.elevation + c.floorHeight);
         if (sp >= 0 && space.flags[sp] & SPAN_PIT) pits.push(i);
@@ -711,8 +727,11 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
       id: `missing-texture:${id}`,
       floorId: m.floor.id,
       severity: 'warning',
-      message: `Missing texture "${id}" (used in ${m.total} place${m.total === 1 ? '' : 's'}).`,
-      hint: 'It shows as a checkerboard. Repaint those cells with a texture from the library.',
+      message:
+        id === SKY || id === OPEN
+          ? `"${id}" is used where it is no texture (${id === OPEN ? 'a hole only goes in a floor' : 'sky only goes on a ceiling'}), in ${m.total} place${m.total === 1 ? '' : 's'}.`
+          : `Missing texture "${id}" (used in ${m.total} place${m.total === 1 ? '' : 's'}).`,
+      hint: 'It shows as a checkerboard or a plain wall. Repaint those cells with a texture from the library.',
       at: posOf(m.floor, m.cells[0]),
       cells: m.cells,
     });

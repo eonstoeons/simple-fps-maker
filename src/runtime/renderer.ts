@@ -1063,12 +1063,33 @@ export class Renderer {
     this.uploadOverlays();
   }
 
-  private uploadOverlays(): void {
+  /** Is there a screen picture (a weapon frame) with this id? */
+  hasOverlay = (id: string): boolean => this.overlayTex.has(id);
+
+  /** Add screen pictures (a weapon from the weapon library given during play); those already there stay. */
+  addOverlayImages(images: { id: string; source: TexImageSource }[]): void {
+    const fresh = images.filter((i) => !this.overlayTex.has(i.id) && !this.overlaySources.some((o) => o.id === i.id));
+    if (!fresh.length) return;
+    this.overlaySources = [...this.overlaySources, ...fresh];
+    this.uploadOverlays(fresh);
+  }
+
+  /** Add world pictures (a weapon given during play: its pickup, what it throws). Every world picture is uploaded again. */
+  addTextures(images: LayerImage[]): void {
+    const fresh = images.filter((i) => !this.layers.has(i.id) && !this.texSources.some((t) => t.id === i.id));
+    if (!fresh.length) return;
+    this.setTextures([...this.texSources, ...fresh]);
+  }
+
+  /** `only`: upload just these (added); all of them, afresh, when absent. */
+  private uploadOverlays(only?: { id: string; source: TexImageSource }[]): void {
     const gl = this.gl;
-    for (const t of this.overlayTex.values()) gl.deleteTexture(t);
-    this.overlayTex.clear();
+    if (!only) {
+      for (const t of this.overlayTex.values()) gl.deleteTexture(t);
+      this.overlayTex.clear();
+    }
     if (this.gone) return;
-    for (const img of this.overlaySources) {
+    for (const img of only ?? this.overlaySources) {
       const tex = gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img.source);

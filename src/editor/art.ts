@@ -74,7 +74,11 @@ export function pictureSize(b: Uint8Array): { w: number; h: number } | null {
     }
     return w || h ? { w, h } : null;
   }
-  if (has(26) && b[0] === 0x42 && b[1] === 0x4d) return { w: Math.abs(v.getInt32(18, true)), h: Math.abs(v.getInt32(22, true)) };
+  if (has(26) && b[0] === 0x42 && b[1] === 0x4d) {
+    // BMP: an old OS/2 one (a 12-byte header) gives its size in 16 bits; the others in 32 (the height below 0 when drawn top down).
+    if (v.getUint32(14, true) === 12) return { w: v.getUint16(18, true), h: v.getUint16(20, true) };
+    return { w: Math.abs(v.getInt32(18, true)), h: Math.abs(v.getInt32(22, true)) };
+  }
   if (has(30) && v.getUint32(0) === 0x52494646 && v.getUint32(8) === 0x57454250) {
     const kind = String.fromCharCode(b[12], b[13], b[14], b[15]);
     if (kind === 'VP8X') return { w: 1 + (b[24] | (b[25] << 8) | (b[26] << 16)), h: 1 + (b[27] | (b[28] << 8) | (b[29] << 16)) };

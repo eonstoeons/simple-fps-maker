@@ -209,6 +209,8 @@ export type DialogState =
       key?: string;
       tab?: string;
       base?: number | null;
+      /** Left by this page: another project was opened here before the changes were saved (not a closed page). */
+      here?: boolean;
       next?: DialogState;
     }
   /** `next`: the window shown when this one is closed (e.g. the recovery offer after the repairs). */

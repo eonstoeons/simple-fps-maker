@@ -133,7 +133,13 @@ export const ERROR_CODES: readonly (readonly [string, string])[] = [
   ['not_multiplayer', 'only in a multiplayer match'],
   ['not_dead', 'the player is alive'],
   ['too_soon', 'the player cannot come back yet'],
-  ['busy', 'the owner is drawing on the map with the mouse: every call that changes something does nothing until the button is let go'],
+  ['cannot_save', 'the game cannot be saved now (the player is dead, the map is finished, or a cutscene or conversation is on)'],
+  ['no_quick_save', 'there is no quick save to go back to'],
+  ['nothing_to_skip', 'no story screen, document or artifact view is showing'],
+  [
+    'busy',
+    'the owner is drawing on the map with the mouse (painting, or dragging out a room, corridor, selection or object): every call that changes something does nothing until the button is let go',
+  ],
   ['failed', 'any other refusal; the message says why'],
   ['bad_input', 'wrong input: the call threw'],
   ['error', 'something else went wrong: the call threw'],
@@ -604,10 +610,12 @@ export const HELP: Record<string, HelpEntry> = {
             'string',
             "A genre pack: 'urban', 'industrial', 'military', 'classic', 'horror', 'scifi', 'nature', 'postapoc', 'medieval', 'fantasy', 'ancient', 'hunting', 'prehistoric'.",
           ),
+          opt('match', "'all' | 'any'", "'all': every search word must match; 'any': at least one (those matching more words come first).", "'all'"),
         ],
       }),
     ],
-    returns: '{ id, name, category, surfaces, packs, tags, avg }[]: surfaces are the ones it suits; avg is its average colour',
+    returns:
+      '{ id, name, category, surfaces, packs, tags, avg }[], best matches first (whole words, and the words together in the name, count most): surfaces are the ones it suits; avg is its average colour. An empty list when nothing matches.',
     example: "sfm.textures({ surface: 'floor', search: 'cracked concrete' }).map((t) => t.id)",
     notes:
       "'sky' (a ceiling open to the sky) and 'open' (a floor with a hole) are allowed too, and your own from sfm.art(). Condition words (cracked, damaged, rust, worn, stained, broken, abandoned, clean…) are tags: search for them.",
@@ -665,7 +673,11 @@ export const HELP: Record<string, HelpEntry> = {
       }),
       optsArg('What to change.', [
         opt('surfaces', "('floor' | 'ceiling' | 'walls')[]", 'Which surfaces.', "['floor', 'ceiling', 'walls']"),
-        opt('light', 'boolean', "The style's light level and light effect (flicker…; steady when it has none).", 'true'),
+        opt(
+          'light',
+          'boolean',
+          "The style's light level and light effect (flicker…; steady when it has none). Left out: true when surfaces is left out, false when it is given (so { surfaces: ['floor'] } changes only the floor). A look of your own's light and lightFx are used when you give them.",
+        ),
         opt('furniture', 'boolean', "Add the style's furniture where it fits (corners and walls, wall middles kept clear).", 'false'),
       ]),
     ],
@@ -673,7 +685,7 @@ export const HELP: Record<string, HelpEntry> = {
       '{ style, rooms, cells, walls, furniture }: the style id (null for a look of your own), open floor cells and wall cells changed, objects added; or null when a room is not there (sfm.lastError() says why).',
     example: "sfm.applyRoomStyle({ x: 13, y: 2, w: 3, h: 10 }, 'abandoned_hospital') // a corridor, its walls on the rectangle's edge",
     notes:
-      "A wall between two rooms is one cell: its other side changes too. Doors, windows, holes in the floor, heights, water and objects stay; a style's raised or sunken centre is only made by addRoomPreset.",
+      "A wall between two rooms is one cell: its other side changes too. The faces of steps and raised floors take the walls' texture, as in a room just built. Doors, windows, holes in the floor, heights, water and objects stay; a style's raised or sunken centre is only made by addRoomPreset. Furniture keeps off doorways, lifts, water, hazards, holes and stairs.",
     fails: 'null',
   },
   resetRoomTextures: {
@@ -687,7 +699,7 @@ export const HELP: Record<string, HelpEntry> = {
     returns: '{ rooms, cells, walls }: cells changed; or null when a room is not there (sfm.lastError() says why).',
     example: 'sfm.resetRoomTextures({ x: 6, y: 6 })',
     notes:
-      'Maps and templates have no textures of their own to go back to: the default is the built-in one every new room starts with. Light, doors, objects and holes in the floor stay.',
+      'Maps and templates have no textures of their own to go back to: the default is the built-in one every new room starts with (with walls, the faces of steps go back to wall_concrete too). Light, doors, objects and holes in the floor stay.',
     fails: 'null',
   },
 
@@ -929,6 +941,29 @@ export const HELP: Record<string, HelpEntry> = {
       '{ id, name, group, mount, views, solid, size, light, packs, tags }[]: views is 5 when it looks different from each side; light is { color, radius, flicker } or null',
     example: "sfm.props({ mount: 'wall' }).map((p) => p.id)",
     notes: 'A wall prop hangs on the wall the angle points at (or the nearest one); solid props block the way unless props.solid is false.',
+  },
+  weapons: {
+    group: 'Objects',
+    about:
+      "The weapon library: firearms, bows, melee, thrown, energy and magic weapons from the weapon packs. Place one with placeThing(x, y, 'weapon_' + id), give one in play with play.give(id).",
+    args: [
+      arg('filter', 'string | { … }', 'Words to search for (name, group, tags, packs, notes), or the options below.', {
+        optional: true,
+        fields: [
+          opt('search', 'string', 'Words that must all appear in its name, id, group, tags, packs or notes.'),
+          opt('group', 'string', "Its group's name, e.g. 'Pistols', 'Swords', 'Bows'."),
+          opt('pack', 'string', "A theme, e.g. 'military', 'western', 'horror', 'scifi', 'fantasy', or a pack file, e.g. 'firearms-pistols'."),
+          opt('tags', 'string[]', "Words it must have every one of, e.g. ['scope']."),
+          opt('kind', "'firearm' | 'shotgun' | 'launcher' | 'energy' | 'magic' | 'melee' | 'bow' | 'crossbow' | 'thrown'", 'How it is used.'),
+          opt('base', 'string', "The game's own weapon it works like, e.g. 'sniper'."),
+        ],
+      }),
+    ],
+    returns:
+      "{ id, type, name, kind, base, group, pack, packs, tags, ammo, numbers, scope?, burst?, spinUp?, pellets?, heavyDamage?, notes }[]: type is what placeThing takes; base is the game's own weapon it works like (its number key); numbers are its damage, shots per second, magazine, reload, range and start in this project",
+    example: "sfm.weapons({ group: 'Pistols' }).map((w) => w.id)",
+    notes:
+      'A pack weapon works like its base (a pistol, a bow, the knife…) with its own pictures, numbers and sound. Change its numbers or start with it: setGameSettings({ weapons: { [id]: { damage: 30, start: true } } }). Melee weapons with a heavy attack use it on the aim control (right mouse button). Thrown weapons use their own ammunition (rocks, javelins, stars, darts, blowdarts, harpoons): their pickups give some.',
   },
   setThingProps: {
     group: 'Objects',
@@ -1267,7 +1302,11 @@ export const HELP: Record<string, HelpEntry> = {
         opt('speaker', 'string | null', 'A speaker id or name (null: a narrator).'),
         opt('audio', 'string | null', 'One of your sounds, played instead of the device voice.'),
         opt('voiced', 'boolean', 'false: never read aloud.'),
-        opt('when', '{ … } | null', "A condition: { if: 'flag', flag } | { if: 'no_flag', flag } | { if: 'key', key } | { if: 'killed', thing }."),
+        opt(
+          'when',
+          '{ … } | null',
+          "A condition: { if: 'flag', flag } | { if: 'no_flag', flag } | { if: 'key', key } | { if: 'killed', thing } (thing: the id placeThing gave an enemy on one of the project's maps).",
+        ),
         opt('set', '{ … } | { flag, on }[]', 'Flags to turn on or off, e.g. { met_guard: true }.'),
         opt('actions', '{ … }[]', "Event actions, e.g. [{ do: 'door', floor, x, y, open: true }]."),
         opt('next', 'string', "'next' (default), 'end' or a line id."),
@@ -1648,9 +1687,10 @@ export const HELP: Record<string, HelpEntry> = {
   'play.give': {
     group: 'Play-testing (sfm.play)',
     about: 'Give the player a weapon (a test helper).',
-    args: [arg('weapon', 'string', "A weapon id: a key of gameSettings().weapons, e.g. 'shotgun'.")],
+    args: [arg('weapon', 'string', "A weapon id: one of the game's own, e.g. 'shotgun', or from the weapon library (sfm.weapons()), e.g. 'compact_pistol'.")],
     returns: 'GameState',
     example: "sfm.play.give('shotgun')",
+    notes: 'A weapon library weapon a map never places loads its pictures when given: wait until state().picturesLoading is 0 before checking what is drawn.',
   },
   'play.setCondition': {
     group: 'Play-testing (sfm.play)',
@@ -1669,7 +1709,14 @@ export const HELP: Record<string, HelpEntry> = {
   'play.setReserve': {
     group: 'Play-testing (sfm.play)',
     about: 'Set how much spare ammunition of one kind the player has.',
-    args: [arg('ammo', "'bullets' | 'shells' | 'rockets' | 'heavy' | 'grenades' | 'cells' | 'arrows' | 'bolts'", 'The kind.'), arg('n', 'number', 'How many.')],
+    args: [
+      arg(
+        'ammo',
+        "'bullets' | 'shells' | 'rockets' | 'heavy' | 'grenades' | 'cells' | 'arrows' | 'bolts' | 'rocks' | 'javelins' | 'stars' | 'darts' | 'blowdarts' | 'harpoons'",
+        'The kind (the last six: what thrown weapons from the weapon library use).',
+      ),
+      arg('n', 'number', 'How many.'),
+    ],
     returns: 'GameState',
     example: "sfm.play.setReserve('shells', 20)",
   },
@@ -1710,15 +1757,17 @@ export const HELP: Record<string, HelpEntry> = {
     group: 'Play-testing (sfm.play)',
     about: 'Quick save (like F5).',
     args: [],
-    returns: 'boolean: false when it cannot save now (dead, finished, in a cutscene).',
+    returns: 'boolean: false when it cannot save now (dead, finished, in a cutscene); sfm.lastError() says why.',
     example: 'sfm.play.quickSave()',
+    fails: 'false',
   },
   'play.quickLoad': {
     group: 'Play-testing (sfm.play)',
     about: 'Go back to the last quick save (like F9).',
     args: [],
-    returns: 'GameState | null (null: no quick save)',
+    returns: 'GameState | null (null: no quick save, or it was made on another map; sfm.lastError() says why)',
     example: 'sfm.play.quickLoad()',
+    fails: 'null',
   },
   'play.playCutscene': {
     group: 'Play-testing (sfm.play)',
@@ -1879,8 +1928,9 @@ export const HELP: Record<string, HelpEntry> = {
     group: 'Title screens (sfm.shell)',
     about: 'Close a story screen, document or artifact view (as if the player clicked on).',
     args: [],
-    returns: 'boolean',
+    returns: 'boolean: false when nothing is showing to skip (sfm.lastError() says why)',
     example: 'sfm.shell.skipStory()',
+    fails: 'false',
   },
   'shell.position': {
     group: 'Title screens (sfm.shell)',
@@ -1932,6 +1982,14 @@ export function helpText(name?: string): string {
   if (typeof name !== 'string') bad(`sfm.help(name) takes the name of a call as text, such as 'createRoom', not ${shown(name)}.`);
   // Only the table's own entries: 'constructor' or 'toString' are not calls.
   const key = [name, name.replace(/^sfm\./, '')].find((n) => Object.prototype.hasOwnProperty.call(HELP, n));
+  // A part of the API with calls of its own (sfm.play, sfm.shell, sfm.story): list them.
+  const part = name.replace(/^sfm\./, '').replace(/\.$/, '');
+  const inPart = Object.keys(HELP).filter((n) => n.startsWith(`${part}.`));
+  if (!key && part && inPart.length)
+    return [
+      `sfm.${part}: ${inPart.length} calls. sfm.help('${inPart[0]}') shows one in full.`,
+      ...inPart.map((n) => `  ${signature(n)}  ${HELP[n].about}`),
+    ].join('\n');
   if (!key) bad(`There is no sfm.${name}.${didYouMean(name.replace(/^sfm\./, ''), Object.keys(HELP))} sfm.help() lists every call.`);
   const e = HELP[key];
   const out = [`sfm.${signature(key)}`, `  ${e.about}`];

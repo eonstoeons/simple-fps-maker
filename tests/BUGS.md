@@ -77,8 +77,8 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 |---|---|---|---|---|
 | SAV-1 | CRITICAL | an edit made while a save is being written is thrown away and marked saved | critic approved | saving-safety.test.ts, gauntlet-saving.spec.ts |
 | SAV-2 | CRITICAL | unsaved changes outside the maps (name, settings, story, art, episodes) are never offered after a crash | critic approved | saving-safety.test.ts |
-| SAV-3 | CRITICAL | a failed async AI batch wipes the owner's own edits made during it | fixed again, awaiting a fresh critic | gauntlet-saving.spec.ts |
-| SAV-4 | CRITICAL | two tabs on one project: the last save silently wins and deletes the other's recovery copy and art | fixed again, awaiting a fresh critic | saving-safety.test.ts |
+| SAV-3 | CRITICAL | a failed async AI batch wipes the owner's own edits made during it | REJECTED by critic 4: Recover while an AI request waits, then it fails: Ctrl+Z brings the failed room back (Recover undo step keeps it; dropBatch skips the cleanup) | gauntlet-saving.spec.ts |
+| SAV-4 | CRITICAL | two tabs on one project: the last save silently wins and deletes the other's recovery copy and art | critic approved (critic 4) | saving-safety.test.ts |
 | SAV-5 | CRITICAL | `sfm.newProject`/`openProject`/`importBackup` throw away unsaved changes | critic approved | gauntlet-saving.spec.ts |
 | SAV-6 | CRITICAL | bringing in a map loses its dialogues, silently | critic approved | saving-safety.test.ts |
 | SAV-7 | CRITICAL | F5 during a cutscene or on the score screen reloads the page and loses the run | critic approved | gauntlet-saving.spec.ts |
@@ -94,7 +94,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | SAV-17 | CRITICAL | an AI batch that never finishes leaves the editor with no undo (API hunter A14) | critic approved | gauntlet-saving.spec.ts |
 | SAV-18 | HIGH | a huge or hostile .zip is unpacked whole before any size check (found by the builder; now capped at 256 MB a file, 1 GB in all) | critic approved | saving-safety.test.ts |
 | SAV-19 | CRITICAL | a file with thousands of maps or giant maps is loaded without limit (found by the builder; now 500 maps and a cell budget, with a repair note) | critic approved | saving-safety.test.ts |
-| SAV-20 | MEDIUM | a picture over 8192 pixels is decoded before being refused (found by the builder) | fixed again, awaiting a fresh critic | saving-safety.test.ts |
+| SAV-20 | MEDIUM | a picture over 8192 pixels is decoded before being refused (found by the builder) | critic approved (critic 4) | saving-safety.test.ts |
 | SAV-21 | MEDIUM | saving art, copying assets or importing parts writes into a different project if one is opened during the wait (found by the builder) | critic approved | saving-safety.test.ts |
 | SAV-22 | LOW | `sfm.save()` answers false on a two-tab conflict with no `lastError` | critic approved | gauntlet-api.spec.ts |
 | SAV-23 | CRITICAL | after a two-tab conflict, Recover then Save silently replaces the newer saved work (saving critic held-out 2) | critic approved | saving-safety.test.ts, gauntlet-saving.spec.ts |
@@ -105,7 +105,10 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | SAV-28 | LOW | release/Scripted Example.sfm (pre-aiming) opens with minigun aim on/zoom changed by the new default; aiming stays off so it plays the same | open | critic2 report |
 | SAV-29 | LOW | the studio's sheet-PNG path refuses a too-big picture with "could not be read. Use a PNG" (wrong reason) | critic approved | needs a test |
 | SAV-30 | LOW | AI_GUIDE.md "What to expect" doesn't say the owner can keep working during a request, or that Ctrl+Z ends a waiting one | critic approved | docs |
-| SAV-31 | CRITICAL | "Copy from another project" (and likely Import parts) closes whatever window is open when it finishes: an unsaved pixel-art drawing opened meanwhile is lost (CopyAssetsDialog.tsx:47 closeDialog after await) | fixed, awaiting critic | critic3-ss |
+| SAV-31 | CRITICAL | "Copy from another project" (and likely Import parts) closes whatever window is open when it finishes: an unsaved pixel-art drawing opened meanwhile is lost (CopyAssetsDialog.tsx:47 closeDialog after await) | critic approved (critic 4) | critic3-ss |
+| SAV-32 | MEDIUM | false "saved in another tab or window" with ONE tab: sfm.save/Ctrl+S while the new signing key's save waits (Android export) is refused and offers "Open the other copy (drop mine)" (saveNow reads storedAt before keepSigningKey writes) | open | critic4-ss-heldout 2 |
+| SAV-33 | LOW | an old-style (OS/2, 12-byte header) BMP that is too big is refused with a wrong size ("532481 × 1572865") | open | critic4-ss-probe-sav20 |
+| SAV-34 | LOW | a slow picture Import that finishes after New texture is opened is dropped silently (both windows share React key 'new') | open | critic4-ss probe |
 
 ### MP: multiplayer
 
@@ -181,10 +184,10 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | API-5 | MEDIUM | `placeTeleporter` with pad and destination on one cell answers both ids but keeps one | critic approved | gauntlet-api.spec.ts |
 | API-6 | MEDIUM | half-given triggers are stored as NaN (events that can never fire), silently | critic approved | gauntlet-api.spec.ts |
 | API-7 | MEDIUM | out-of-range game settings and speakers are kept until a reload clamps them | critic approved | gauntlet-api.spec.ts |
-| API-8 | LOW | six play calls answer false with no reason | fixed again, awaiting a fresh critic | gauntlet-api.spec.ts |
+| API-8 | LOW | six play calls answer false with no reason | critic approved (critic 3) | gauntlet-api.spec.ts |
 | API-9 | MEDIUM | lift, secret, hazard, light-effect and water calls replace the owner's selection | critic approved | gauntlet-api.spec.ts |
 | API-10 | LOW | repeating a setting that is already so answers false | critic approved | gauntlet-api.spec.ts |
-| API-12 | HIGH | calls made while the owner holds the mouse answer true but do nothing | fixed again, awaiting a fresh critic | gauntlet-api.spec.ts |
+| API-12 | HIGH | calls made while the owner holds the mouse answer true but do nothing | REJECTED by critic 3: Room, Corridor and Select drags have no busy guard (createRoom, applyRoomStyle, select, switchMap run; switchMap sends the room to the other map) | gauntlet-api.spec.ts |
 | API-13 | MEDIUM | misspelled object settings and event fields are accepted silently | critic approved | gauntlet-api.spec.ts |
 | API-D1 | LOW | three doc examples use textures that do not exist | critic approved | gauntlet-api.spec.ts (every HELP example) |
 | API-D2 | LOW | AI_GUIDE's page-URL check never matches (spaces are %20) | critic approved | docs |
@@ -196,15 +199,15 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | API-M2 | LOW | a null in a list throws a raw TypeError instead of a clear message | critic approved | gauntlet-api.spec.ts |
 | API-M3 | LOW | `buildLevel` silently changes widths; sky, fog and music ids are not checked | critic approved | gauntlet-api.spec.ts |
 | API-M4 | LOW | `play.simulate` with a huge time freezes the tab | critic approved | gauntlet-api.spec.ts |
-| API-14 | CRITICAL | a script's newProject (or openProject/importBackup) during the owner's held stroke loses the drawing; the stroke lands as an undo step in the new project, Ctrl+Z swaps back to the old project, then save reports a false conflict (API critic) | fixed again, awaiting a fresh critic | critic-api-heldout.spec.ts H1 |
-| API-15 | MEDIUM | addArt has no size limit: 2048² blocks 3–5 s, 10000² runs for minutes; sparse arrays accepted as blank art; uneven rows accepted | fixed again, awaiting a fresh critic | critic-api-heldout.spec.ts H6 |
-| API-16 | LOW | script-made dialogue lines, documents, sequences and buildLevel rooms are accepted then cut or changed on reopen (21 flags → 20, 81-letter names → 80, light 500 → 100, floorHeight 1e6 → 128…) | fixed, awaiting critic | critic-api-heldout.spec.ts H5 |
-| API-17 | LOW | water stays in memory on cells covered by paint('wall') or setLift, dropped on reopen | fixed, awaiting critic | critic-api repro-reload |
-| API-18 | LOW | 17 error codes are used but not documented (busy, not_ready, no_such_dialogue…); help('lastError') names nothing_changed, which nothing answers | fixed, awaiting critic | docs |
-| API-19 | LOW | `sfm.help('constructor')` throws a raw TypeError (help.ts reads HELP[name] without an own-property check) | fixed, awaiting critic | needs a test |
-| API-20 | LOW | misspelt buildLevel keys (prest, widht, dor, cuont) are accepted silently | fixed, awaiting critic | critic-api-heldout.spec.ts H4 |
-| API-21 | LOW | events on a thing that doesn't exist are stored though the docs say they throw; the checker later says "deleted" | fixed, awaiting critic | critic-api-heldout.spec.ts H9 |
-| API-22 | LOW | CLI: `npm run sfm -- --help` exits 1; `--out` into a missing folder crashes ENOENT; `sfm help <bad>` prints a stack trace | fixed, awaiting critic | needs a test |
+| API-14 | CRITICAL | a script's newProject (or openProject/importBackup) during the owner's held stroke loses the drawing; the stroke lands as an undo step in the new project, Ctrl+Z swaps back to the old project, then save reports a false conflict (API critic) | REJECTED by critic 3: newProject during a Room-tool drag puts the owner's room into the script's new project | critic-api-heldout.spec.ts H1 |
+| API-15 | MEDIUM | addArt has no size limit: 2048² blocks 3–5 s, 10000² runs for minutes; sparse arrays accepted as blank art; uneven rows accepted | critic approved (critic 3) | critic-api-heldout.spec.ts H6 |
+| API-16 | LOW | script-made dialogue lines, documents, sequences and buildLevel rooms are accepted then cut or changed on reopen (21 flags → 20, 81-letter names → 80, light 500 → 100, floorHeight 1e6 → 128…) | critic approved (critic 3) | critic-api-heldout.spec.ts H5 |
+| API-17 | LOW | water stays in memory on cells covered by paint('wall') or setLift, dropped on reopen | critic approved (critic 3) | critic-api repro-reload |
+| API-18 | LOW | 17 error codes are used but not documented (busy, not_ready, no_such_dialogue…); help('lastError') names nothing_changed, which nothing answers | critic approved (critic 3) | docs |
+| API-19 | LOW | `sfm.help('constructor')` throws a raw TypeError (help.ts reads HELP[name] without an own-property check) | critic approved (critic 3) | needs a test |
+| API-20 | LOW | misspelt buildLevel keys (prest, widht, dor, cuont) are accepted silently | critic approved (critic 3) | critic-api-heldout.spec.ts H4 |
+| API-21 | LOW | events on a thing that doesn't exist are stored though the docs say they throw; the checker later says "deleted" | critic approved (critic 3) | critic-api-heldout.spec.ts H9 |
+| API-22 | LOW | CLI: `npm run sfm -- --help` exits 1; `--out` into a missing folder crashes ENOENT; `sfm help <bad>` prints a stack trace | critic approved (critic 3) | needs a test |
 
 (API hunter's A1, A2, A3, A4, A11 and A14 are SAV-1, SAV-5, SAV-11, SAV-3, SAV-10 and SAV-17.)
 
@@ -288,9 +291,9 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | SH-23 | MEDIUM | one A on the score screen also skips the first slide of the next map's intro (each map's new Gamepads doesn't know A is held) | critic approved | critic2-shell-heldout.spec.ts 2 |
 | SH-24 | MEDIUM | Back/Esc on a story screen that can't be skipped opens the pause menu hidden behind it; the game is paused when the story ends | critic approved | critic2-shell probe2 |
 | SH-25 | LOW | in a skippable cutscene, one A skips the whole cutscene including its conversation; keyboard Enter goes one line | critic approved | needs a test |
-| SH-26 | MEDIUM | Esc or Android Back on a conversation that can't be skipped opens the pause menu under the dialogue box; on a phone the menu's buttons are covered and answers can be tapped while paused (controller Start is ignored there) | fixed, awaiting critic | critic3-ss shots/b1-Back-at-window.png |
-| SH-27 | LOW | key repeat runs through story screens that can't be skipped (SequencePlayer ignores e.repeat): holding Enter from the score screen skips the next map's intro | fixed, awaiting critic | critic3-ss B3 |
-| SH-28 | LOW | while paused, an over-the-action conversation box (one that does not stop the game) shows above the pause menu (menu z-index 3, box 5) | fixed, awaiting critic | shell builder |
+| SH-26 | MEDIUM | Esc or Android Back on a conversation that can't be skipped opens the pause menu under the dialogue box; on a phone the menu's buttons are covered and answers can be tapped while paused (controller Start is ignored there) | REJECTED by critic 4: the on-screen pause button (touch and desktop) still opens pause under an unskippable conversation; answers clickable while paused | critic3-ss shots/b1-Back-at-window.png |
+| SH-27 | LOW | key repeat runs through story screens that can't be skipped (SequencePlayer ignores e.repeat): holding Enter from the score screen skips the next map's intro | critic approved (critic 4) | critic3-ss B3 |
+| SH-28 | LOW | while paused, an over-the-action conversation box (one that does not stop the game) shows above the pause menu (menu z-index 3, box 5) | critic approved (critic 4) | shell builder |
 
 (Shell hunter's SH-4, SH-7, SH-9 and SH-11 are STY-6, STY-13, SAV-7 and STY-12.)
 
@@ -327,8 +330,22 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | EDT-27 | CRITICAL | Animation studio "Open…" replaces an unsaved animation without asking; undo cleared, Esc then closes without asking (old code, StudioDialog.tsx st-open-file) | fixed, awaiting critic | critic2-editor-heldout.spec.ts 7 |
 | EDT-28 | LOW | a focused, closed drop-down still changes on letters that aren't tool keys ("n" sets Weather to None) | fixed, awaiting critic | critic2-editor |
 | EDT-29 | LOW | at 1100x760 the project name is cut with "…" where the old build showed it whole | fixed, awaiting critic | critic2-editor ab/1100 |
-| EDT-30 | MEDIUM | creatures.spec: the editor Creatures tab sci-fi genre filter does not show the test turret card (seen by the enemies builder; cause not confirmed) | with the editor builder | creatures.spec.ts |
-| API-23 | LOW | sfm.story.addDocument still fills a new page with "Write the text here." (the editor now starts empty with a hint) | fixed, awaiting critic | critic2-editor |
+| EDT-30 | MEDIUM | creatures.spec: the editor Creatures tab sci-fi genre filter does not show the test turret card (seen by the enemies builder; cause not confirmed) | fixed, awaiting critic (genre filter shows whole groups; stale brute check corrected) | creatures.spec.ts |
+| API-23 | LOW | sfm.story.addDocument still fills a new page with "Write the text here." (the editor now starts empty with a hint) | critic approved (critic 3) | critic2-editor |
+| API-24 | CRITICAL | `sfm.addArt` with a 100,000-letter name freezes the page for about 78 s right after the call returns | open | critic3-api-heldout (probe) |
+| API-25 | HIGH | no busy guard during Room, Corridor or Select drags: createRoom/applyRoomStyle/select/switchMap/newProject run mid-drag; the room lands on another map or project (same cause as API-12/14) | open | critic3-api-heldout HO5 |
+| API-26 | MEDIUM | applyRoomStyle furniture lands on lift cells and in water; problems() says nothing | open | critic3-api-heldout HO2 |
+| API-27 | MEDIUM | AI_GUIDE recipe picks wrong ceilings (suspended → bare grid; light panel → dark sci-fi); owner words like "illuminated" match nothing and `[0].id` throws a raw TypeError | open | critic3-api-heldout |
+| API-28 | MEDIUM | applyRoomStyle `{surfaces:['floor']}` also changes the light (80 → 40 + flicker), though documented as floor only | open | critic3-api-heldout HO1 |
+| API-29 | LOW | values accepted then cut on reopen: 101st objective, 201st episode, 101st campaign, setLift to:500 → 128, lift raised to its top vanishes, music name 81, HUD credits 6001 cut silently | open | critic3-api-heldout HO9 |
+| API-30 | LOW | applyRoomStyle with 1444 cells in one room takes 1.1–1.2 s (each entry flood-filled again) | open | critic3-api-heldout HO3 |
+| API-31 | LOW | walls and ceilings of 'open' accepted by applyRoomStyle and paint; drawn as plain wall; problems() and repair miss them | open | critic3-api-heldout HO4 |
+| API-32 | LOW | play.quickSave (dead) / play.quickLoad (none) / shell.skipStory fail with no lastError reason | open | critic3-api-heldout HO8 |
+| API-33 | LOW | a dialogue line's `when` may name a thing that doesn't exist; accepted and never shown; checker silent | open | critic3-api-heldout HO10 |
+| API-34 | LOW | CLI `--out` at an existing folder runs the script then prints raw "EISDIR" | open | probe |
+| API-35 | LOW | after a script's project swap, the recovery dialog blames a closed or refreshed page | open | probe |
+| API-36 | LOW | help('play') says "There is no sfm.play" | open | probe |
+| API-37 | LOW | resetRoomTextures doesn't reset step faces | open | probe |
 
 ### GEN: found while building the asset library
 
@@ -345,7 +362,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | GEN-9 | MEDIUM | three "blocked" reasons in docs/catalog/claims/textures.json are false (storeys do stack; doors do close by themselves) | fixed, awaiting critic | claims |
 | GEN-10 | MEDIUM | big solid trees in alpine, mountain and lake styles crowd the east wall middle, where a door goes | fixed, awaiting critic | presets.test.ts |
 | GEN-11 | LOW | textures: two named "Bloodstained Tiles"; floor_desert looks like camouflage; trim_stairs_wood mostly grey; `roomPresets()` lacks group/centre; centre undocumented; size-4 middle props overlap the start | fixed, awaiting critic | presets.test.ts, help.test.ts |
-| GEN-12 | LOW | the library ladybug is left out at every load (sheet.size 0.08 < 0.1); two insects have health 1 so Weak can't be lower (strength.test) | open | strength.test.ts |
+| GEN-12 | LOW | the library ladybug is left out at every load (sheet.size 0.08 < 0.1); two insects have health 1 so Weak can't be lower (strength.test) | fixed, awaiting critic (ladybug size 0.12; lowest insect health 2; vitest 27/27) | strength.test.ts |
 | GEN-13 | LOW | 390×844 window, touch controls off: the keyboard help text overlaps the weapon and ammo panel | open | critic-render ctx/new-phone.png |
 | GEN-14 | HIGH | the standalone maker grew from 34.6 MB to 48.3 MB in one checkpoint (creature art 26 MB, weapon art 17 MB as PNG data URLs); over the 50 MB budget soon. WebP lossless is ~30% of PNG size for creatures, ~70% for weapons (same pixels) | fixed, awaiting critic (standalone 48.7 -> 18.6 MB, lossless WebP, pixel-exact) | needs a test |
 | GEN-15 | LOW | a corner sign can lose both walls when two corridors enter at the same corner (clearDoorways in build.ts should drop wall props left with no wall) | open | props agent |

@@ -28,6 +28,7 @@ import {
   cellAt,
   cellIndex,
   cellsEqual,
+  clampHeight,
   createCorridor,
   createRoom,
   createStairs,
@@ -702,6 +703,8 @@ export const commands = {
         const next: Lift = { ...base, ...lift };
         next.wait = Math.max(0, Math.min(60, next.wait));
         next.speed = Math.max(1, Math.min(64, next.speed));
+        // Kept in the range a map can hold (as when the project is opened again).
+        next.to = clampHeight(Math.round(next.to));
         if (next.to === c.floorHeight) next.to = c.floorHeight + (lift.to !== undefined && lift.to < c.floorHeight ? -1 : 1);
         if (!next.touch) delete next.touch;
         // A lift holds no water (the map would drop it when opened again).

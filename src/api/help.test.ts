@@ -75,6 +75,15 @@ describe('argument checks', () => {
     expect(() => checkArgs('addFloor', ['left'])).toThrow(/'top' or 'bottom'/);
   });
 
+  test("help('play') lists the play calls; a call's own name still shows it in full", () => {
+    const play = helpText('play');
+    expect(play).toMatch(/^sfm\.play: \d+ calls\./);
+    expect(play).toContain('play.quickSave()');
+    expect(helpText('sfm.shell')).toContain('shell.skipStory()');
+    expect(helpText('play.quickSave')).toMatch(/^sfm\.play\.quickSave\(\)/);
+    expect(() => helpText('plai')).toThrow(/There is no sfm\.plai/);
+  });
+
   test('a slightly wrong option name or word names the nearest one', () => {
     expect(() => checkArgs('textures', [{ surface: 'flor' }])).toThrow(/not "flor"\. Did you mean 'floor'\?/);
     expect(() => checkArgs('textures', [{ serch: 'rust' }])).toThrow(/no option "serch"\. Did you mean "search"\?/);

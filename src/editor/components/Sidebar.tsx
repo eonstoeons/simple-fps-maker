@@ -368,6 +368,15 @@ function TexturesPanel({ tab }: { tab: 'walls' | 'floors' | 'ceilings' }) {
   );
 }
 
+/**
+ * A name as a library card shows it: cut short with "…" past 48 letters. The card's label breaks
+ * anywhere to fit 64 pixels, and a very long name (one from an old or edited file) would make
+ * thousands of lines that take the browser seconds or minutes to lay out.
+ */
+function cardName(name: string): string {
+  return name.length > 48 ? `${name.slice(0, 46).trimEnd()}…` : name;
+}
+
 function TextureGrid({
   items,
   slot,
@@ -455,7 +464,7 @@ function TextureGrid({
             }}
           >
             <TextureThumb id={t.id} size={64} />
-            <span className="tex-card-name">{t.name}</span>
+            <span className="tex-card-name">{cardName(t.name)}</span>
             {favs.has(t.id) && (
               <span className="fav-star" aria-label="Favourite" data-testid={`fav-${t.id}`}>
                 <Star size={11} fill="currentColor" />
@@ -904,7 +913,7 @@ function PropsSection({ props, pick, on, searching }: { props: readonly Prop[]; 
                   <span className="tex-thumb deco-thumb">
                     <LibThumb id={p.id} size={64} />
                   </span>
-                  <span className="tex-card-name">{p.name}</span>
+                  <span className="tex-card-name">{cardName(p.name)}</span>
                 </button>
               ))}
             </div>
@@ -1028,7 +1037,7 @@ function DecorationsPanel() {
               <span className="tex-thumb deco-thumb">
                 <SpriteThumb id={d.id} size={64} />
               </span>
-              <span className="tex-card-name">{d.name}</span>
+              <span className="tex-card-name">{cardName(d.name)}</span>
               {favs.has(d.id) && (
                 <span className="fav-star" aria-label="Favourite" data-testid={`fav-${d.id}`}>
                   <Star size={11} fill="currentColor" />
@@ -1064,7 +1073,7 @@ function DecorationsPanel() {
             <span className="tex-thumb deco-thumb">
               <ArtThumb id={a.id} size={64} />
             </span>
-            <span className="tex-card-name">{a.name}</span>
+            <span className="tex-card-name">{cardName(a.name)}</span>
           </button>
         ))}
       </div>

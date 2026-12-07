@@ -1260,3 +1260,140 @@ describe('a JPEG with stray bytes before its frame header', () => {
     expect(await pictureTooBig(jpeg)).toEqual({ w: 8193, h: 16 });
   });
 });
+
+describe('Recover while an AI request waits', () => {
+  /** A tab left a room at (20, 2) unsaved and crashed; this tab opens the project, and a request draws at (2, 2) and waits. */
+  async function recoverWhileWaiting() {
+    const db = await ProjectStore.open('saving-safety', factory);
+    const p = createProjectFromTemplate('Recover while waiting', 'empty');
+    await db.save(p);
+    const { s: crashed } = await storeWithDb(db);
+    await crashed.openProject(p.id);
+    room(crashed, 20);
+    await crashed.flushAutosave(true);
+    const { s } = await storeWithDb(db);
+    await s.openProject(p.id);
+    const d = s.getState().dialog;
+    if (d?.kind !== 'recover') throw new Error('nothing was offered');
+    const h = s.beginBatch('AI: request');
+    s.runBatch(h, () => s.asScript(() => room(s, 2)));
+    s.markBatchAsync(h);
+    s.acceptRecovery(d.recovered);
+    return { s, h, db, p };
+  }
+  const walk = (s: EditorStore) => {
+    const seen = [rooms(s.getState().project!)];
+    for (const step of ['undo', 'redo', 'undo', 'redo'] as const) {
+      s[step]();
+      seen.push(rooms(s.getState().project!));
+    }
+    return seen;
+  };
+
+  test('it fails: undo and redo never bring its room back, and a save keeps the recovered changes', async () => {
+    const { s, h, db, p } = await recoverWhileWaiting();
+    s.endBatch(false, h);
+    expect(walk(s)).toEqual(['empty wall', 'empty empty', 'empty wall', 'empty empty', 'empty wall']);
+    expect(await s.save()).toBe(true);
+    expect(rooms((await db.load(p.id)).project)).toBe('empty wall');
+  });
+
+  test('it succeeds: the recovered changes stay, and its room (made in the version replaced) is not brought back either', async () => {
+    const { s, h } = await recoverWhileWaiting();
+    s.endBatch(true, h);
+    expect(walk(s)).toEqual(['empty wall', 'empty empty', 'empty wall', 'empty empty', 'empty wall']);
+  });
+});
+
+describe('the signing key and a save in one tab', () => {
+  /** Holds back this store's checked writes until open() (a slow disk). */
+  function slowWrites(db: ProjectStore) {
+    const write = db.saveChecked.bind(db);
+    let open!: () => void;
+    const gate = new Promise<void>((r) => (open = r));
+    db.saveChecked = async (...args: Parameters<ProjectStore['saveChecked']>) => {
+      await gate;
+      return write(...args);
+    };
+    return () => open();
+  }
+
+  test('a save asked for while the key is being written is not taken for another tab’s', async () => {
+    const { s, db } = await storeWithDb();
+    const p = createProjectFromTemplate('One tab', 'empty');
+    await db.save(p);
+    await s.openProject(p.id);
+    room(s, 20); // unsaved
+    const open = slowWrites(db);
+    const keeping = s.keepSigningKey(signingKey);
+    const saving = s.save();
+    await new Promise((r) => setTimeout(r, 20));
+    open();
+    await keeping;
+    expect([await saving, s.getState().dialog?.kind ?? null, s.dirty]).toEqual([true, null, false]);
+    const stored = (await db.load(p.id)).project;
+    expect([rooms(stored), stored.settings.export.signingKey?.created]).toEqual(['empty wall', signingKey.created]);
+  });
+
+  test('a save asked for first, then the key: both are saved, with no question', async () => {
+    const { s, db } = await storeWithDb();
+    const p = createProjectFromTemplate('One tab', 'empty');
+    await db.save(p);
+    await s.openProject(p.id);
+    room(s, 20);
+    const open = slowWrites(db);
+    const saving = s.save();
+    const keeping = s.keepSigningKey(signingKey);
+    await new Promise((r) => setTimeout(r, 20));
+    open();
+    expect(await saving).toBe(true);
+    await keeping;
+    const stored = (await db.load(p.id)).project;
+    expect([s.getState().dialog?.kind ?? null, rooms(stored), stored.settings.export.signingKey?.created]).toEqual([null, 'empty wall', signingKey.created]);
+  });
+
+  test('another tab saving while the key is being written is still asked about', async () => {
+    const dbA = await ProjectStore.open('saving-safety', factory);
+    const dbB = await ProjectStore.open('saving-safety', factory);
+    const p = createProjectFromTemplate('Two tabs', 'empty');
+    await dbA.save(p);
+    const { s: a } = await storeWithDb(dbA);
+    const { s: b } = await storeWithDb(dbB);
+    await a.openProject(p.id);
+    await b.openProject(p.id);
+    room(a, 2);
+    const open = slowWrites(dbA);
+    const keeping = a.keepSigningKey(signingKey);
+    const saving = a.save();
+    room(b, 20);
+    expect(await b.save()).toBe(true); // the other tab, meanwhile
+    open();
+    await keeping;
+    expect([await saving, a.getState().dialog?.kind]).toEqual([false, 'confirm']);
+    const stored = (await dbA.load(p.id)).project;
+    expect([rooms(stored), stored.settings.export.signingKey ?? null]).toEqual(['empty wall', null]);
+    expect([rooms(a.getState().project!), a.getState().project!.settings.export.signingKey?.created]).toEqual(['wall empty', signingKey.created]);
+  });
+});
+
+describe('BMP sizes', () => {
+  const bmp = (header: number, w: number, h: number) => {
+    const b = new Uint8Array(14 + header);
+    const v = new DataView(b.buffer);
+    b.set([0x42, 0x4d]);
+    v.setUint32(14, header, true);
+    if (header === 12) {
+      v.setUint16(18, w, true);
+      v.setUint16(20, h, true);
+    } else {
+      v.setInt32(18, w, true);
+      v.setInt32(22, h, true);
+    }
+    return b;
+  };
+  test('an old OS/2 BMP (16-bit sizes) and a Windows one (32-bit, drawn top down) give their real size', async () => {
+    expect(await pictureTooBig(bmp(12, 9000, 10))).toEqual({ w: 9000, h: 10 });
+    expect(await pictureTooBig(bmp(12, 640, 480))).toBeNull();
+    expect(await pictureTooBig(bmp(40, 9000, -10))).toEqual({ w: 9000, h: 10 });
+  });
+});

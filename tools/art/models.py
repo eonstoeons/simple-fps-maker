@@ -7886,11 +7886,13 @@ def fa_rotary(root, s):
 
 def fa_add_rotary(wid, s, flash=0.07):
     s = dict(s)
-    # Sight pictures: the minigun has none; a rotary gun is aimed over its carrying bar.
+    # Sight pictures as the minigun's: braced, the eye over the carrying bar, the barrel cluster centred.
+    n, top = s.get('n', 6), s.get('cluster_r', 0.03) + s.get('barrel_r', 0.0105)
+    aim = dict(AIM['minigun'], rear=(0, -0.06, 0.16), sight=(0, 0.25 - 0.155 + s.get('barrel_len', 0.55) - 0.02, top), special=('spin', 360 / n / 2))
     fa_add(wid, 'heavy', lambda root: fa_rotary(root, s), s.get('view', VIEW['minigun']), VIEW_SCALE['minigun'], [dict(h) for h in HOLDS['minigun']],
-           {'idle': ((0, 0, 0), (0, 0, 0), False, None), 'fire1': ((0, -0.012, 0.004), (1.5, 0, 0), True, ('spin', 360 / s.get('n', 6) / 2)),
-            'fire2': ((0, -0.006, 0.002), (0.8, 0, 0), 'alt', ('spin', 360 / s.get('n', 6)))},
-           RELOADS['minigun'], flash, pickup=((0, 0, 0.05), (0, 90, 30), 14))
+           {'idle': ((0, 0, 0), (0, 0, 0), False, None), 'fire1': ((0, -0.012, 0.004), (1.5, 0, 0), True, ('spin', 360 / n / 2)),
+            'fire2': ((0, -0.006, 0.002), (0.8, 0, 0), 'alt', ('spin', 360 / n))},
+           RELOADS['minigun'], flash, aim=aim, pickup=((0, 0, 0.05), (0, 90, 30), 14))
 
 
 fa_add_rotary('rotary_cannon', dict(n=3, barrel_r=0.017, cluster_r=0.026, barrel_len=0.56, shroud=True, housing_m=FA_GREY, motor_m=FA_GREY, stripe_m=FA_ORANGE,

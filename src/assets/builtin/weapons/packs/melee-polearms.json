@@ -1,0 +1,2461 @@
+{
+ "pack": "melee-polearms",
+ "weapons": {
+  "short_spear": {
+   "name": "Short spear",
+   "base": "axe",
+   "profile": "polearm",
+   "group": "Spears and polearms",
+   "packs": [
+    "ancient",
+    "tribal"
+   ],
+   "tags": [
+    "spear",
+    "short",
+    "leaf blade"
+   ],
+   "stats": {
+    "damage": 36,
+    "heavyDamage": 72,
+    "speed": 1.4,
+    "reach": 1.9,
+    "shotsPerSecond": 1.4,
+    "range": 1.9,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "short_spear_idle.png",
+     "x": 279,
+     "y": 154,
+     "w": 263,
+     "h": 246,
+     "muzzle": [
+      290,
+      155
+     ]
+    },
+    "light1": {
+     "file": "short_spear_light1.png",
+     "x": 299,
+     "y": 141,
+     "w": 341,
+     "h": 259,
+     "muzzle": [
+      300,
+      142
+     ]
+    },
+    "light2": {
+     "file": "short_spear_light2.png",
+     "x": 217,
+     "y": 163,
+     "w": 338,
+     "h": 237,
+     "muzzle": [
+      302,
+      163
+     ]
+    },
+    "light3": {
+     "file": "short_spear_light3.png",
+     "x": 270,
+     "y": 158,
+     "w": 273,
+     "h": 242,
+     "muzzle": [
+      293,
+      158
+     ]
+    },
+    "heavy1": {
+     "file": "short_spear_heavy1.png",
+     "x": 337,
+     "y": 181,
+     "w": 235,
+     "h": 219,
+     "muzzle": [
+      545,
+      182
+     ]
+    },
+    "heavy2": {
+     "file": "short_spear_heavy2.png",
+     "x": 299,
+     "y": 176,
+     "w": 213,
+     "h": 224,
+     "muzzle": [
+      377,
+      177
+     ]
+    },
+    "heavy3": {
+     "file": "short_spear_heavy3.png",
+     "x": 205,
+     "y": 202,
+     "w": 435,
+     "h": 198,
+     "muzzle": [
+      205,
+      202
+     ]
+    },
+    "heavy4": {
+     "file": "short_spear_heavy4.png",
+     "x": 9,
+     "y": 286,
+     "w": 631,
+     "h": 114,
+     "muzzle": [
+      9,
+      287
+     ]
+    },
+    "recover": {
+     "file": "short_spear_recover.png",
+     "x": 259,
+     "y": 165,
+     "w": 299,
+     "h": 235,
+     "muzzle": [
+      260,
+      166
+     ]
+    },
+    "block": {
+     "file": "short_spear_block.png",
+     "x": 0,
+     "y": 171,
+     "w": 640,
+     "h": 229,
+     "muzzle": [
+      -291,
+      146
+     ]
+    },
+    "inspect1": {
+     "file": "short_spear_inspect1.png",
+     "x": 180,
+     "y": 0,
+     "w": 393,
+     "h": 400,
+     "muzzle": [
+      307,
+      -103
+     ]
+    },
+    "inspect2": {
+     "file": "short_spear_inspect2.png",
+     "x": 334,
+     "y": 0,
+     "w": 247,
+     "h": 400,
+     "muzzle": [
+      424,
+      -142
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.103
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.103
+     ],
+     [
+      "recover",
+      0.103
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.189
+     ],
+     [
+      "heavy2",
+      0.077
+     ],
+     [
+      "heavy3",
+      0.06
+     ],
+     [
+      "heavy4",
+      0.12
+     ],
+     [
+      "recover",
+      0.171
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.103
+    ],
+    [
+     "light2",
+     0.06
+    ],
+    [
+     "light3",
+     0.103
+    ],
+    [
+     "recover",
+     0.103
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "short_spear",
+   "sound": {
+    "preset": "spear",
+    "pitch": 1.1
+   },
+   "notes": ""
+  },
+  "boar_spear": {
+   "name": "Hunting spear",
+   "base": "axe",
+   "profile": "polearm",
+   "group": "Spears and polearms",
+   "packs": [
+    "medieval",
+    "hunting"
+   ],
+   "tags": [
+    "spear",
+    "lugs",
+    "wide head",
+    "hunting"
+   ],
+   "stats": {
+    "damage": 42,
+    "heavyDamage": 86,
+    "speed": 1.25,
+    "reach": 2.1,
+    "shotsPerSecond": 1.25,
+    "range": 2.1,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "boar_spear_idle.png",
+     "x": 258,
+     "y": 135,
+     "w": 285,
+     "h": 265,
+     "muzzle": [
+      275,
+      135
+     ]
+    },
+    "light1": {
+     "file": "boar_spear_light1.png",
+     "x": 271,
+     "y": 124,
+     "w": 369,
+     "h": 276,
+     "muzzle": [
+      283,
+      124
+     ]
+    },
+    "light2": {
+     "file": "boar_spear_light2.png",
+     "x": 210,
+     "y": 150,
+     "w": 344,
+     "h": 250,
+     "muzzle": [
+      294,
+      150
+     ]
+    },
+    "light3": {
+     "file": "boar_spear_light3.png",
+     "x": 253,
+     "y": 139,
+     "w": 281,
+     "h": 261,
+     "muzzle": [
+      280,
+      140
+     ]
+    },
+    "heavy1": {
+     "file": "boar_spear_heavy1.png",
+     "x": 338,
+     "y": 161,
+     "w": 245,
+     "h": 239,
+     "muzzle": [
+      557,
+      161
+     ]
+    },
+    "heavy2": {
+     "file": "boar_spear_heavy2.png",
+     "x": 285,
+     "y": 162,
+     "w": 226,
+     "h": 238,
+     "muzzle": [
+      373,
+      162
+     ]
+    },
+    "heavy3": {
+     "file": "boar_spear_heavy3.png",
+     "x": 174,
+     "y": 188,
+     "w": 466,
+     "h": 212,
+     "muzzle": [
+      179,
+      188
+     ]
+    },
+    "heavy4": {
+     "file": "boar_spear_heavy4.png",
+     "x": 0,
+     "y": 275,
+     "w": 640,
+     "h": 125,
+     "muzzle": [
+      -57,
+      271
+     ]
+    },
+    "recover": {
+     "file": "boar_spear_recover.png",
+     "x": 231,
+     "y": 146,
+     "w": 330,
+     "h": 254,
+     "muzzle": [
+      242,
+      146
+     ]
+    },
+    "block": {
+     "file": "boar_spear_block.png",
+     "x": 0,
+     "y": 157,
+     "w": 640,
+     "h": 243,
+     "muzzle": [
+      -462,
+      115
+     ]
+    },
+    "inspect1": {
+     "file": "boar_spear_inspect1.png",
+     "x": 160,
+     "y": 0,
+     "w": 415,
+     "h": 400,
+     "muzzle": [
+      290,
+      -148
+     ]
+    },
+    "inspect2": {
+     "file": "boar_spear_inspect2.png",
+     "x": 315,
+     "y": 0,
+     "w": 264,
+     "h": 400,
+     "muzzle": [
+      418,
+      -193
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.115
+     ],
+     [
+      "light2",
+      0.067
+     ],
+     [
+      "light3",
+      0.115
+     ],
+     [
+      "recover",
+      0.115
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.211
+     ],
+     [
+      "heavy2",
+      0.086
+     ],
+     [
+      "heavy3",
+      0.067
+     ],
+     [
+      "heavy4",
+      0.134
+     ],
+     [
+      "recover",
+      0.192
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.115
+    ],
+    [
+     "light2",
+     0.067
+    ],
+    [
+     "light3",
+     0.115
+    ],
+    [
+     "recover",
+     0.115
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "boar_spear",
+   "sound": {
+    "preset": "spear",
+    "pitch": 1.0
+   },
+   "notes": ""
+  },
+  "war_spear": {
+   "name": "War spear",
+   "base": "axe",
+   "profile": "polearm",
+   "group": "Spears and polearms",
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "tags": [
+    "spear",
+    "long head",
+    "tassel",
+    "butt spike"
+   ],
+   "stats": {
+    "damage": 46,
+    "heavyDamage": 92,
+    "speed": 1.2,
+    "reach": 2.3,
+    "shotsPerSecond": 1.2,
+    "range": 2.3,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "war_spear_idle.png",
+     "x": 259,
+     "y": 121,
+     "w": 283,
+     "h": 279,
+     "muzzle": [
+      265,
+      122
+     ]
+    },
+    "light1": {
+     "file": "war_spear_light1.png",
+     "x": 269,
+     "y": 112,
+     "w": 371,
+     "h": 288,
+     "muzzle": [
+      271,
+      112
+     ]
+    },
+    "light2": {
+     "file": "war_spear_light2.png",
+     "x": 210,
+     "y": 141,
+     "w": 344,
+     "h": 259,
+     "muzzle": [
+      289,
+      141
+     ]
+    },
+    "light3": {
+     "file": "war_spear_light3.png",
+     "x": 253,
+     "y": 127,
+     "w": 286,
+     "h": 273,
+     "muzzle": [
+      272,
+      127
+     ]
+    },
+    "heavy1": {
+     "file": "war_spear_heavy1.png",
+     "x": 337,
+     "y": 147,
+     "w": 240,
+     "h": 253,
+     "muzzle": [
+      566,
+      147
+     ]
+    },
+    "heavy2": {
+     "file": "war_spear_heavy2.png",
+     "x": 285,
+     "y": 151,
+     "w": 226,
+     "h": 249,
+     "muzzle": [
+      370,
+      152
+     ]
+    },
+    "heavy3": {
+     "file": "war_spear_heavy3.png",
+     "x": 160,
+     "y": 178,
+     "w": 480,
+     "h": 222,
+     "muzzle": [
+      160,
+      179
+     ]
+    },
+    "heavy4": {
+     "file": "war_spear_heavy4.png",
+     "x": 0,
+     "y": 276,
+     "w": 640,
+     "h": 124,
+     "muzzle": [
+      -105,
+      260
+     ]
+    },
+    "recover": {
+     "file": "war_spear_recover.png",
+     "x": 227,
+     "y": 133,
+     "w": 333,
+     "h": 267,
+     "muzzle": [
+      229,
+      133
+     ]
+    },
+    "block": {
+     "file": "war_spear_block.png",
+     "x": 0,
+     "y": 158,
+     "w": 640,
+     "h": 242,
+     "muzzle": [
+      -611,
+      89
+     ]
+    },
+    "inspect1": {
+     "file": "war_spear_inspect1.png",
+     "x": 160,
+     "y": 0,
+     "w": 414,
+     "h": 400,
+     "muzzle": [
+      279,
+      -180
+     ]
+    },
+    "inspect2": {
+     "file": "war_spear_inspect2.png",
+     "x": 315,
+     "y": 0,
+     "w": 265,
+     "h": 400,
+     "muzzle": [
+      414,
+      -231
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.12
+     ],
+     [
+      "light2",
+      0.07
+     ],
+     [
+      "light3",
+      0.12
+     ],
+     [
+      "recover",
+      0.12
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.09
+     ],
+     [
+      "heavy3",
+      0.07
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.12
+    ],
+    [
+     "light2",
+     0.07
+    ],
+    [
+     "light3",
+     0.12
+    ],
+    [
+     "recover",
+     0.12
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "war_spear",
+   "sound": {
+    "preset": "spear",
+    "pitch": 0.95
+   },
+   "notes": ""
+  },
+  "pike": {
+   "name": "Pike",
+   "base": "axe",
+   "profile": "polearm",
+   "group": "Spears and polearms",
+   "packs": [
+    "medieval",
+    "historical"
+   ],
+   "tags": [
+    "spear",
+    "very long",
+    "langets"
+   ],
+   "stats": {
+    "damage": 44,
+    "heavyDamage": 90,
+    "speed": 1.0,
+    "reach": 2.7,
+    "shotsPerSecond": 1.0,
+    "range": 2.7,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "pike_idle.png",
+     "x": 252,
+     "y": 105,
+     "w": 289,
+     "h": 295,
+     "muzzle": [
+      253,
+      105
+     ]
+    },
+    "light1": {
+     "file": "pike_light1.png",
+     "x": 256,
+     "y": 97,
+     "w": 384,
+     "h": 303,
+     "muzzle": [
+      257,
+      97
+     ]
+    },
+    "light2": {
+     "file": "pike_light2.png",
+     "x": 210,
+     "y": 130,
+     "w": 345,
+     "h": 270,
+     "muzzle": [
+      282,
+      130
+     ]
+    },
+    "light3": {
+     "file": "pike_light3.png",
+     "x": 253,
+     "y": 111,
+     "w": 288,
+     "h": 289,
+     "muzzle": [
+      261,
+      111
+     ]
+    },
+    "heavy1": {
+     "file": "pike_heavy1.png",
+     "x": 337,
+     "y": 129,
+     "w": 243,
+     "h": 271,
+     "muzzle": [
+      578,
+      129
+     ]
+    },
+    "heavy2": {
+     "file": "pike_heavy2.png",
+     "x": 285,
+     "y": 139,
+     "w": 227,
+     "h": 261,
+     "muzzle": [
+      367,
+      139
+     ]
+    },
+    "heavy3": {
+     "file": "pike_heavy3.png",
+     "x": 136,
+     "y": 166,
+     "w": 504,
+     "h": 234,
+     "muzzle": [
+      137,
+      167
+     ]
+    },
+    "heavy4": {
+     "file": "pike_heavy4.png",
+     "x": 0,
+     "y": 277,
+     "w": 640,
+     "h": 123,
+     "muzzle": [
+      -168,
+      245
+     ]
+    },
+    "recover": {
+     "file": "pike_recover.png",
+     "x": 212,
+     "y": 117,
+     "w": 346,
+     "h": 283,
+     "muzzle": [
+      214,
+      117
+     ]
+    },
+    "block": {
+     "file": "pike_block.png",
+     "x": 0,
+     "y": 158,
+     "w": 640,
+     "h": 242,
+     "muzzle": [
+      -840,
+      48
+     ]
+    },
+    "inspect1": {
+     "file": "pike_inspect1.png",
+     "x": 160,
+     "y": 0,
+     "w": 414,
+     "h": 400,
+     "muzzle": [
+      264,
+      -220
+     ]
+    },
+    "inspect2": {
+     "file": "pike_inspect2.png",
+     "x": 315,
+     "y": 0,
+     "w": 266,
+     "h": 400,
+     "muzzle": [
+      409,
+      -278
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.144
+     ],
+     [
+      "light2",
+      0.084
+     ],
+     [
+      "light3",
+      0.144
+     ],
+     [
+      "recover",
+      0.144
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.264
+     ],
+     [
+      "heavy2",
+      0.108
+     ],
+     [
+      "heavy3",
+      0.084
+     ],
+     [
+      "heavy4",
+      0.168
+     ],
+     [
+      "recover",
+      0.24
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.144
+    ],
+    [
+     "light2",
+     0.084
+    ],
+    [
+     "light3",
+     0.144
+    ],
+    [
+     "recover",
+     0.144
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "pike",
+   "sound": {
+    "preset": "spear",
+    "pitch": 0.9
+   },
+   "notes": ""
+  },
+  "lance": {
+   "name": "Lance",
+   "base": "axe",
+   "profile": "polearm",
+   "group": "Spears and polearms",
+   "packs": [
+    "medieval",
+    "knight"
+   ],
+   "tags": [
+    "lance",
+    "tilting",
+    "vamplate",
+    "striped"
+   ],
+   "stats": {
+    "damage": 48,
+    "heavyDamage": 100,
+    "speed": 0.9,
+    "reach": 2.6,
+    "shotsPerSecond": 0.9,
+    "range": 2.6,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "lance_idle.png",
+     "x": 260,
+     "y": 115,
+     "w": 293,
+     "h": 285,
+     "muzzle": [
+      261,
+      116
+     ]
+    },
+    "light1": {
+     "file": "lance_light1.png",
+     "x": 265,
+     "y": 106,
+     "w": 375,
+     "h": 294,
+     "muzzle": [
+      266,
+      107
+     ]
+    },
+    "light2": {
+     "file": "lance_light2.png",
+     "x": 277,
+     "y": 136,
+     "w": 274,
+     "h": 264,
+     "muzzle": [
+      287,
+      138
+     ]
+    },
+    "light3": {
+     "file": "lance_light3.png",
+     "x": 267,
+     "y": 121,
+     "w": 255,
+     "h": 279,
+     "muzzle": [
+      268,
+      121
+     ]
+    },
+    "heavy1": {
+     "file": "lance_heavy1.png",
+     "x": 308,
+     "y": 140,
+     "w": 265,
+     "h": 260,
+     "muzzle": [
+      570,
+      141
+     ]
+    },
+    "heavy2": {
+     "file": "lance_heavy2.png",
+     "x": 304,
+     "y": 146,
+     "w": 238,
+     "h": 254,
+     "muzzle": [
+      369,
+      147
+     ]
+    },
+    "heavy3": {
+     "file": "lance_heavy3.png",
+     "x": 152,
+     "y": 173,
+     "w": 487,
+     "h": 227,
+     "muzzle": [
+      152,
+      174
+     ]
+    },
+    "heavy4": {
+     "file": "lance_heavy4.png",
+     "x": 0,
+     "y": 259,
+     "w": 626,
+     "h": 141,
+     "muzzle": [
+      -126,
+      255
+     ]
+    },
+    "recover": {
+     "file": "lance_recover.png",
+     "x": 223,
+     "y": 127,
+     "w": 341,
+     "h": 273,
+     "muzzle": [
+      224,
+      127
+     ]
+    },
+    "block": {
+     "file": "lance_block.png",
+     "x": 0,
+     "y": 135,
+     "w": 640,
+     "h": 265,
+     "muzzle": [
+      -683,
+      76
+     ]
+    },
+    "inspect1": {
+     "file": "lance_inspect1.png",
+     "x": 299,
+     "y": 0,
+     "w": 323,
+     "h": 400,
+     "muzzle": [
+      274,
+      -193
+     ]
+    },
+    "inspect2": {
+     "file": "lance_inspect2.png",
+     "x": 323,
+     "y": 0,
+     "w": 317,
+     "h": 400,
+     "muzzle": [
+      412,
+      -247
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.16
+     ],
+     [
+      "light2",
+      0.093
+     ],
+     [
+      "light3",
+      0.16
+     ],
+     [
+      "recover",
+      0.16
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.293
+     ],
+     [
+      "heavy2",
+      0.12
+     ],
+     [
+      "heavy3",
+      0.093
+     ],
+     [
+      "heavy4",
+      0.187
+     ],
+     [
+      "recover",
+      0.267
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.16
+    ],
+    [
+     "light2",
+     0.093
+    ],
+    [
+     "light3",
+     0.16
+    ],
+    [
+     "recover",
+     0.16
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "lance",
+   "sound": {
+    "preset": "spear",
+    "pitch": 0.8
+   },
+   "notes": ""
+  },
+  "glaive": {
+   "name": "Glaive",
+   "base": "axe",
+   "profile": "polearm",
+   "group": "Spears and polearms",
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "tags": [
+    "polearm",
+    "blade",
+    "single edge",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 50,
+    "heavyDamage": 100,
+    "speed": 1.1,
+    "reach": 2.2,
+    "shotsPerSecond": 1.1,
+    "range": 2.2,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "glaive_idle.png",
+     "x": 254,
+     "y": 117,
+     "w": 287,
+     "h": 283,
+     "muzzle": [
+      264,
+      117
+     ]
+    },
+    "light1": {
+     "file": "glaive_light1.png",
+     "x": 259,
+     "y": 108,
+     "w": 381,
+     "h": 292,
+     "muzzle": [
+      269,
+      108
+     ]
+    },
+    "light2": {
+     "file": "glaive_light2.png",
+     "x": 210,
+     "y": 138,
+     "w": 345,
+     "h": 262,
+     "muzzle": [
+      288,
+      138
+     ]
+    },
+    "light3": {
+     "file": "glaive_light3.png",
+     "x": 253,
+     "y": 123,
+     "w": 288,
+     "h": 277,
+     "muzzle": [
+      270,
+      123
+     ]
+    },
+    "heavy1": {
+     "file": "glaive_heavy1.png",
+     "x": 337,
+     "y": 142,
+     "w": 261,
+     "h": 258,
+     "muzzle": [
+      571,
+      142
+     ]
+    },
+    "heavy2": {
+     "file": "glaive_heavy2.png",
+     "x": 285,
+     "y": 148,
+     "w": 227,
+     "h": 252,
+     "muzzle": [
+      370,
+      148
+     ]
+    },
+    "heavy3": {
+     "file": "glaive_heavy3.png",
+     "x": 148,
+     "y": 175,
+     "w": 492,
+     "h": 225,
+     "muzzle": [
+      156,
+      176
+     ]
+    },
+    "heavy4": {
+     "file": "glaive_heavy4.png",
+     "x": 0,
+     "y": 277,
+     "w": 640,
+     "h": 123,
+     "muzzle": [
+      -117,
+      256
+     ]
+    },
+    "recover": {
+     "file": "glaive_recover.png",
+     "x": 217,
+     "y": 129,
+     "w": 341,
+     "h": 271,
+     "muzzle": [
+      226,
+      129
+     ]
+    },
+    "block": {
+     "file": "glaive_block.png",
+     "x": 0,
+     "y": 158,
+     "w": 640,
+     "h": 242,
+     "muzzle": [
+      -665,
+      83
+     ]
+    },
+    "inspect1": {
+     "file": "glaive_inspect1.png",
+     "x": 160,
+     "y": 0,
+     "w": 414,
+     "h": 400,
+     "muzzle": [
+      273,
+      -190
+     ]
+    },
+    "inspect2": {
+     "file": "glaive_inspect2.png",
+     "x": 315,
+     "y": 0,
+     "w": 266,
+     "h": 400,
+     "muzzle": [
+      415,
+      -242
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.131
+     ],
+     [
+      "light2",
+      0.076
+     ],
+     [
+      "light3",
+      0.131
+     ],
+     [
+      "recover",
+      0.131
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.24
+     ],
+     [
+      "heavy2",
+      0.098
+     ],
+     [
+      "heavy3",
+      0.076
+     ],
+     [
+      "heavy4",
+      0.153
+     ],
+     [
+      "recover",
+      0.218
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.131
+    ],
+    [
+     "light2",
+     0.076
+    ],
+    [
+     "light3",
+     0.131
+    ],
+    [
+     "recover",
+     0.131
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "glaive",
+   "sound": {
+    "preset": "swing-polearm",
+    "pitch": 0.9
+   },
+   "notes": ""
+  },
+  "bardiche": {
+   "name": "Bardiche",
+   "base": "axe",
+   "profile": "polearm",
+   "group": "Spears and polearms",
+   "packs": [
+    "medieval",
+    "russian"
+   ],
+   "tags": [
+    "polearm",
+    "axe blade",
+    "long",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 54,
+    "heavyDamage": 108,
+    "speed": 1.0,
+    "reach": 2.2,
+    "shotsPerSecond": 1.0,
+    "range": 2.2,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "bardiche_idle.png",
+     "x": 241,
+     "y": 123,
+     "w": 301,
+     "h": 277,
+     "muzzle": [
+      253,
+      124
+     ]
+    },
+    "light1": {
+     "file": "bardiche_light1.png",
+     "x": 246,
+     "y": 113,
+     "w": 394,
+     "h": 287,
+     "muzzle": [
+      258,
+      114
+     ]
+    },
+    "light2": {
+     "file": "bardiche_light2.png",
+     "x": 210,
+     "y": 142,
+     "w": 344,
+     "h": 258,
+     "muzzle": [
+      277,
+      143
+     ]
+    },
+    "light3": {
+     "file": "bardiche_light3.png",
+     "x": 247,
+     "y": 128,
+     "w": 289,
+     "h": 272,
+     "muzzle": [
+      259,
+      129
+     ]
+    },
+    "heavy1": {
+     "file": "bardiche_heavy1.png",
+     "x": 338,
+     "y": 148,
+     "w": 239,
+     "h": 252,
+     "muzzle": [
+      546,
+      150
+     ]
+    },
+    "heavy2": {
+     "file": "bardiche_heavy2.png",
+     "x": 285,
+     "y": 152,
+     "w": 226,
+     "h": 248,
+     "muzzle": [
+      357,
+      153
+     ]
+    },
+    "heavy3": {
+     "file": "bardiche_heavy3.png",
+     "x": 136,
+     "y": 178,
+     "w": 504,
+     "h": 222,
+     "muzzle": [
+      146,
+      179
+     ]
+    },
+    "heavy4": {
+     "file": "bardiche_heavy4.png",
+     "x": 0,
+     "y": 276,
+     "w": 640,
+     "h": 124,
+     "muzzle": [
+      -136,
+      265
+     ]
+    },
+    "recover": {
+     "file": "bardiche_recover.png",
+     "x": 204,
+     "y": 134,
+     "w": 356,
+     "h": 266,
+     "muzzle": [
+      216,
+      136
+     ]
+    },
+    "block": {
+     "file": "bardiche_block.png",
+     "x": 0,
+     "y": 158,
+     "w": 640,
+     "h": 242,
+     "muzzle": [
+      -575,
+      51
+     ]
+    },
+    "inspect1": {
+     "file": "bardiche_inspect1.png",
+     "x": 160,
+     "y": 0,
+     "w": 415,
+     "h": 400,
+     "muzzle": [
+      301,
+      -173
+     ]
+    },
+    "inspect2": {
+     "file": "bardiche_inspect2.png",
+     "x": 315,
+     "y": 0,
+     "w": 265,
+     "h": 400,
+     "muzzle": [
+      392,
+      -230
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.144
+     ],
+     [
+      "light2",
+      0.084
+     ],
+     [
+      "light3",
+      0.144
+     ],
+     [
+      "recover",
+      0.144
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.264
+     ],
+     [
+      "heavy2",
+      0.108
+     ],
+     [
+      "heavy3",
+      0.084
+     ],
+     [
+      "heavy4",
+      0.168
+     ],
+     [
+      "recover",
+      0.24
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.144
+    ],
+    [
+     "light2",
+     0.084
+    ],
+    [
+     "light3",
+     0.144
+    ],
+    [
+     "recover",
+     0.144
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "bardiche",
+   "sound": {
+    "preset": "swing-polearm",
+    "pitch": 0.85
+   },
+   "notes": ""
+  },
+  "naginata": {
+   "name": "Naginata",
+   "base": "axe",
+   "profile": "polearm",
+   "group": "Spears and polearms",
+   "packs": [
+    "japanese",
+    "historical"
+   ],
+   "tags": [
+    "polearm",
+    "curved blade",
+    "japanese"
+   ],
+   "stats": {
+    "damage": 48,
+    "heavyDamage": 96,
+    "speed": 1.2,
+    "reach": 2.3,
+    "shotsPerSecond": 1.2,
+    "range": 2.3,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "naginata_idle.png",
+     "x": 259,
+     "y": 121,
+     "w": 283,
+     "h": 279,
+     "muzzle": [
+      288,
+      121
+     ]
+    },
+    "light1": {
+     "file": "naginata_light1.png",
+     "x": 279,
+     "y": 112,
+     "w": 361,
+     "h": 288,
+     "muzzle": [
+      295,
+      112
+     ]
+    },
+    "light2": {
+     "file": "naginata_light2.png",
+     "x": 211,
+     "y": 141,
+     "w": 344,
+     "h": 259,
+     "muzzle": [
+      309,
+      142
+     ]
+    },
+    "light3": {
+     "file": "naginata_light3.png",
+     "x": 253,
+     "y": 127,
+     "w": 294,
+     "h": 273,
+     "muzzle": [
+      294,
+      127
+     ]
+    },
+    "heavy1": {
+     "file": "naginata_heavy1.png",
+     "x": 336,
+     "y": 145,
+     "w": 264,
+     "h": 255,
+     "muzzle": [
+      600,
+      145
+     ]
+    },
+    "heavy2": {
+     "file": "naginata_heavy2.png",
+     "x": 285,
+     "y": 152,
+     "w": 228,
+     "h": 248,
+     "muzzle": [
+      392,
+      152
+     ]
+    },
+    "heavy3": {
+     "file": "naginata_heavy3.png",
+     "x": 175,
+     "y": 180,
+     "w": 465,
+     "h": 220,
+     "muzzle": [
+      187,
+      180
+     ]
+    },
+    "heavy4": {
+     "file": "naginata_heavy4.png",
+     "x": 0,
+     "y": 276,
+     "w": 640,
+     "h": 124,
+     "muzzle": [
+      -49,
+      255
+     ]
+    },
+    "recover": {
+     "file": "naginata_recover.png",
+     "x": 238,
+     "y": 132,
+     "w": 322,
+     "h": 268,
+     "muzzle": [
+      253,
+      132
+     ]
+    },
+    "block": {
+     "file": "naginata_block.png",
+     "x": 0,
+     "y": 158,
+     "w": 640,
+     "h": 242,
+     "muzzle": [
+      -627,
+      161
+     ]
+    },
+    "inspect1": {
+     "file": "naginata_inspect1.png",
+     "x": 160,
+     "y": 0,
+     "w": 412,
+     "h": 400,
+     "muzzle": [
+      244,
+      -183
+     ]
+    },
+    "inspect2": {
+     "file": "naginata_inspect2.png",
+     "x": 315,
+     "y": 0,
+     "w": 267,
+     "h": 400,
+     "muzzle": [
+      451,
+      -222
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.12
+     ],
+     [
+      "light2",
+      0.07
+     ],
+     [
+      "light3",
+      0.12
+     ],
+     [
+      "recover",
+      0.12
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.09
+     ],
+     [
+      "heavy3",
+      0.07
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.12
+    ],
+    [
+     "light2",
+     0.07
+    ],
+    [
+     "light3",
+     0.12
+    ],
+    [
+     "recover",
+     0.12
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "naginata",
+   "sound": {
+    "preset": "swing-polearm",
+    "pitch": 1.0
+   },
+   "notes": ""
+  },
+  "poleaxe": {
+   "name": "Poleaxe",
+   "base": "axe",
+   "profile": "polearm",
+   "group": "Spears and polearms",
+   "packs": [
+    "medieval",
+    "knight"
+   ],
+   "tags": [
+    "polearm",
+    "axe",
+    "hammer beak",
+    "spike"
+   ],
+   "stats": {
+    "damage": 52,
+    "heavyDamage": 106,
+    "speed": 1.05,
+    "reach": 2.2,
+    "shotsPerSecond": 1.05,
+    "range": 2.2,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "poleaxe_idle.png",
+     "x": 240,
+     "y": 132,
+     "w": 302,
+     "h": 268,
+     "muzzle": [
+      240,
+      147
+     ]
+    },
+    "light1": {
+     "file": "poleaxe_light1.png",
+     "x": 247,
+     "y": 121,
+     "w": 393,
+     "h": 279,
+     "muzzle": [
+      247,
+      135
+     ]
+    },
+    "light2": {
+     "file": "poleaxe_light2.png",
+     "x": 210,
+     "y": 148,
+     "w": 344,
+     "h": 252,
+     "muzzle": [
+      260,
+      158
+     ]
+    },
+    "light3": {
+     "file": "poleaxe_light3.png",
+     "x": 245,
+     "y": 137,
+     "w": 292,
+     "h": 263,
+     "muzzle": [
+      246,
+      151
+     ]
+    },
+    "heavy1": {
+     "file": "poleaxe_heavy1.png",
+     "x": 338,
+     "y": 158,
+     "w": 239,
+     "h": 242,
+     "muzzle": [
+      498,
+      174
+     ]
+    },
+    "heavy2": {
+     "file": "poleaxe_heavy2.png",
+     "x": 285,
+     "y": 159,
+     "w": 226,
+     "h": 241,
+     "muzzle": [
+      336,
+      170
+     ]
+    },
+    "heavy3": {
+     "file": "poleaxe_heavy3.png",
+     "x": 143,
+     "y": 185,
+     "w": 497,
+     "h": 215,
+     "muzzle": [
+      143,
+      195
+     ]
+    },
+    "heavy4": {
+     "file": "poleaxe_heavy4.png",
+     "x": 0,
+     "y": 262,
+     "w": 640,
+     "h": 138,
+     "muzzle": [
+      -130,
+      295
+     ]
+    },
+    "recover": {
+     "file": "poleaxe_recover.png",
+     "x": 206,
+     "y": 143,
+     "w": 353,
+     "h": 257,
+     "muzzle": [
+      206,
+      160
+     ]
+    },
+    "block": {
+     "file": "poleaxe_block.png",
+     "x": 0,
+     "y": 155,
+     "w": 640,
+     "h": 245,
+     "muzzle": [
+      -335,
+      24
+     ]
+    },
+    "inspect1": {
+     "file": "poleaxe_inspect1.png",
+     "x": 160,
+     "y": 0,
+     "w": 414,
+     "h": 400,
+     "muzzle": [
+      359,
+      -118
+     ]
+    },
+    "inspect2": {
+     "file": "poleaxe_inspect2.png",
+     "x": 315,
+     "y": 0,
+     "w": 265,
+     "h": 400,
+     "muzzle": [
+      355,
+      -178
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.137
+     ],
+     [
+      "light2",
+      0.08
+     ],
+     [
+      "light3",
+      0.137
+     ],
+     [
+      "recover",
+      0.137
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.251
+     ],
+     [
+      "heavy2",
+      0.103
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.16
+     ],
+     [
+      "recover",
+      0.229
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.137
+    ],
+    [
+     "light2",
+     0.08
+    ],
+    [
+     "light3",
+     0.137
+    ],
+    [
+     "recover",
+     0.137
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "poleaxe",
+   "sound": {
+    "preset": "swing-polearm",
+    "pitch": 0.9
+   },
+   "notes": ""
+  },
+  "fantasy_polearm": {
+   "name": "Fantasy polearm",
+   "base": "axe",
+   "profile": "polearm",
+   "group": "Spears and polearms",
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "polearm",
+    "crescent",
+    "gem",
+    "violet"
+   ],
+   "stats": {
+    "damage": 55,
+    "heavyDamage": 110,
+    "speed": 1.05,
+    "reach": 2.3,
+    "shotsPerSecond": 1.05,
+    "range": 2.3,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "fantasy_polearm_idle.png",
+     "x": 216,
+     "y": 122,
+     "w": 326,
+     "h": 278,
+     "muzzle": [
+      266,
+      123
+     ]
+    },
+    "light1": {
+     "file": "fantasy_polearm_light1.png",
+     "x": 220,
+     "y": 113,
+     "w": 420,
+     "h": 287,
+     "muzzle": [
+      272,
+      113
+     ]
+    },
+    "light2": {
+     "file": "fantasy_polearm_light2.png",
+     "x": 210,
+     "y": 142,
+     "w": 344,
+     "h": 258,
+     "muzzle": [
+      289,
+      142
+     ]
+    },
+    "light3": {
+     "file": "fantasy_polearm_light3.png",
+     "x": 223,
+     "y": 128,
+     "w": 313,
+     "h": 272,
+     "muzzle": [
+      273,
+      128
+     ]
+    },
+    "heavy1": {
+     "file": "fantasy_polearm_heavy1.png",
+     "x": 338,
+     "y": 148,
+     "w": 268,
+     "h": 252,
+     "muzzle": [
+      566,
+      148
+     ]
+    },
+    "heavy2": {
+     "file": "fantasy_polearm_heavy2.png",
+     "x": 285,
+     "y": 152,
+     "w": 226,
+     "h": 248,
+     "muzzle": [
+      370,
+      152
+     ]
+    },
+    "heavy3": {
+     "file": "fantasy_polearm_heavy3.png",
+     "x": 106,
+     "y": 179,
+     "w": 534,
+     "h": 221,
+     "muzzle": [
+      162,
+      179
+     ]
+    },
+    "heavy4": {
+     "file": "fantasy_polearm_heavy4.png",
+     "x": 0,
+     "y": 267,
+     "w": 640,
+     "h": 133,
+     "muzzle": [
+      -101,
+      261
+     ]
+    },
+    "recover": {
+     "file": "fantasy_polearm_recover.png",
+     "x": 178,
+     "y": 134,
+     "w": 382,
+     "h": 266,
+     "muzzle": [
+      230,
+      134
+     ]
+    },
+    "block": {
+     "file": "fantasy_polearm_block.png",
+     "x": 0,
+     "y": 158,
+     "w": 640,
+     "h": 242,
+     "muzzle": [
+      -598,
+      91
+     ]
+    },
+    "inspect1": {
+     "file": "fantasy_polearm_inspect1.png",
+     "x": 160,
+     "y": 0,
+     "w": 415,
+     "h": 400,
+     "muzzle": [
+      280,
+      -177
+     ]
+    },
+    "inspect2": {
+     "file": "fantasy_polearm_inspect2.png",
+     "x": 315,
+     "y": 0,
+     "w": 265,
+     "h": 400,
+     "muzzle": [
+      414,
+      -228
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.137
+     ],
+     [
+      "light2",
+      0.08
+     ],
+     [
+      "light3",
+      0.137
+     ],
+     [
+      "recover",
+      0.137
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.251
+     ],
+     [
+      "heavy2",
+      0.103
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.16
+     ],
+     [
+      "recover",
+      0.229
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.137
+    ],
+    [
+     "light2",
+     0.08
+    ],
+    [
+     "light3",
+     0.137
+    ],
+    [
+     "recover",
+     0.137
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "fantasy_polearm",
+   "sound": {
+    "preset": "swing-polearm",
+    "pitch": 1.05
+   },
+   "notes": ""
+  }
+ }
+}

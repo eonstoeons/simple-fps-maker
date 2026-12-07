@@ -207,7 +207,15 @@ export type WeaponId =
 export type ClassicEnemyId = 'soldier' | 'zombie' | 'demon' | 'skitter' | 'boss' | 'alien' | 'gunner' | 'hound' | 'bloater';
 /** Any creature: one of the nine, or a creature from the built-in library (src/assets/library.ts). */
 export type EnemyId = ClassicEnemyId | (string & {});
-export type AmmoType = 'bullets' | 'shells' | 'rockets' | 'heavy' | 'grenades' | 'cells' | 'arrows' | 'bolts';
+/**
+ * A weapon: one of the game's own (WeaponId) or a pack weapon from the weapon library
+ * (src/assets/weaponPacks.ts; its id, such as "compact_pistol"). In the running game a
+ * pack weapon's id is carried as a WeaponId: every weapon table (WEAPONS, WEAPON_AMMO,
+ * WEAPON_FRAMES…) also has the pack weapons.
+ */
+export type WeaponRef = WeaponId | (string & {});
+/** Kinds of ammunition: the game's own eight, then what thrown weapons use up (rocks, javelins…). */
+export type AmmoType = 'bullets' | 'shells' | 'rockets' | 'heavy' | 'grenades' | 'cells' | 'arrows' | 'bolts' | 'rocks' | 'javelins' | 'stars' | 'darts' | 'blowdarts' | 'harpoons';
 
 export type ThingType =
   | 'player_start'
@@ -239,6 +247,8 @@ export type ThingType =
   | 'weapon_huntxbow'
   | 'weapon_fantasyxbow'
   | 'weapon_crudexbow'
+  /** A pack weapon from the weapon library: weapon_<pack weapon id>. */
+  | `weapon_${string}`
   | 'pickup_health'
   | 'pickup_armor'
   | 'pickup_vial'
@@ -254,6 +264,8 @@ export type ThingType =
   | 'ammo_arrows'
   | 'ammo_bolts'
   | 'ammo_all'
+  /** Ammunition from the weapon library (ammo_revolver…), and thrown weapons' own (ammo_rocks…). */
+  | `ammo_${string}`
   | 'key_red'
   | 'key_blue'
   | 'key_yellow'
@@ -564,7 +576,11 @@ export interface GameSettings {
   /** Players can jump (Space or V). The map checker still assumes walking only. */
   allowJump: boolean;
   difficulty: DifficultySettings;
-  weapons: Record<WeaponId, WeaponSettings>;
+  /**
+   * Weapon numbers: always the game's own weapons, plus only the pack weapons whose numbers or
+   * start the creator changed (the others use their pack's numbers: see weaponSettingsOf in rules.ts).
+   */
+  weapons: Record<WeaponId, WeaponSettings> & Partial<Record<string, WeaponSettings>>;
   /**
    * Enemy numbers: always the nine classic enemies, plus only the library creatures whose
    * numbers the creator changed (the others use their pack's numbers: see enemySettingsOf in rules.ts).

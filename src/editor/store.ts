@@ -1240,7 +1240,7 @@ export class EditorStore {
     this.art.set(file, cloneCanvas(o.canvas));
     const meta: AssetMeta = {
       id,
-      name: o.name.trim() || (o.kind === 'texture' ? 'My texture' : 'My sprite'),
+      name: o.name.trim().slice(0, 80) || (o.kind === 'texture' ? 'My texture' : 'My sprite'),
       kind: o.kind,
       mime: 'image/png',
       size: bytes.length,
@@ -1359,6 +1359,7 @@ export class EditorStore {
         key: a.key,
         tab: a.tab,
         base: a.base,
+        here: !!a.tab && a.tab === this.tabId,
         ...(next ? { next } : {}),
       }),
       null,
@@ -1386,10 +1387,17 @@ export class EditorStore {
     const d = this.state.dialog?.kind === 'recover' ? this.state.dialog : null;
     const level = recovered.levels.find((l) => l.id === this.state.levelId) ?? recovered.levels[0];
     const floorId = getFloor(level, this.state.floorId ?? '') ? this.state.floorId : defaultFloorId(level);
-    if (this.batch && this.batch.outer.base?.id === recovered.id) this.dropBatch();
+    const step = { project: current, levelId: this.state.levelId!, floorId: this.state.floorId, label: 'Recover unsaved changes' };
+    const b = this.batch;
+    if (b && b.outer.base?.id === recovered.id) {
+      // A request still waiting: recovering is the owner's own change made meanwhile (see edit), so the
+      // request failing takes its changes out of this undo step too, and undo never brings them back.
+      if (b.async) b.hand.push(step);
+      else this.dropBatch();
+    }
     this.set({
       project: recovered,
-      past: [{ project: current, levelId: this.state.levelId!, floorId: this.state.floorId, label: 'Recover unsaved changes' }],
+      past: [step],
       future: [],
       dialog: null,
       levelId: level.id,
@@ -1507,11 +1515,14 @@ export class EditorStore {
   private async saveNow(opts: { force?: boolean }): Promise<boolean> {
     const { project } = this.state;
     if (!project) return false;
-    // The stored version these changes began from: only that one may be saved over (`force`: any).
-    const expect = opts.force ? null : this.storedAt;
+    // The stored version these changes began from: only that one may be saved over (`force`: any),
+    // or one this tab wrote itself since (a signing key saved meanwhile).
+    const began = this.storedAt;
     this.set({ saving: true });
+    const endTurn = await this.writeTurn();
     try {
       const db = await this.storage();
+      const expect = opts.force ? null : this.knownVersion(project.id, began);
       // Drawn first, so nothing comes between checking what storage has and writing (one transaction):
       // of two tabs saving at the same moment, one saves and the other is asked.
       const thumbnail = this.thumbnailer?.(project);
@@ -1522,6 +1533,7 @@ export class EditorStore {
         else this.log('warning', `"${project.name}" was not saved: it was saved in another tab or window meanwhile.`, true);
         return false;
       }
+      this.wroteHere.add(`${saved.id}@${saved.updatedAt}`);
       this.tell({ kind: 'saved', id: saved.id });
       const swap = () => this.remapHistory((e) => (e.project === project ? { ...e, project: saved } : e));
       if (this.state.project?.id !== project.id) {
@@ -1547,7 +1559,34 @@ export class EditorStore {
       this.set({ saving: false });
       this.log('error', `Could not save: ${(e as Error).message}. Your changes are still open; try again or export a backup.`, true);
       return false;
+    } finally {
+      endTurn();
     }
+  }
+
+  /** This tab's writes of the project (a save, a signing key) take turns: see writeTurn. */
+  private writeQueue: Promise<void> = Promise.resolve();
+  /** Versions this tab wrote itself ("project id@updatedAt"): never taken for another tab's save. */
+  private wroteHere = new Set<string>();
+
+  /**
+   * Wait for this tab's turn to write the project: one write at a time, each starting from what the
+   * one before it wrote, so this tab's own writes never look like another tab's. Returns the
+   * function that ends the turn.
+   */
+  private async writeTurn(): Promise<() => void> {
+    let end!: () => void;
+    const turn = new Promise<void>((r) => (end = r));
+    const before = this.writeQueue;
+    this.writeQueue = before.then(() => turn);
+    await before;
+    return end;
+  }
+
+  /** The stored version a write of project `id` may replace: `began` (when the change began), or a later one this tab wrote itself. */
+  private knownVersion(id: string, began: number | null): number | null {
+    const now = this.storedAt;
+    return this.state.project?.id === id && now !== null && this.wroteHere.has(`${id}@${now}`) ? now : began;
   }
 
   /** The project was saved somewhere else (another tab or window) since this tab opened it: ask which version to keep. */
@@ -1617,7 +1656,7 @@ export class EditorStore {
    * other change until it ends), then check `p` is still the open project.
    */
   private async whenNotDrawing(p: Project, what: string): Promise<boolean> {
-    while (this.strokeBase) await new Promise((r) => setTimeout(r, 30));
+    while (this.inStroke) await new Promise((r) => setTimeout(r, 30));
     return this.stillOpen(p, what);
   }
 
@@ -2341,8 +2380,19 @@ export class EditorStore {
     if (base && base.project !== this.state.project) this.set({ project: base.project });
   }
 
+  /**
+   * The owner is holding the mouse (or a finger) on the map, or dragging something from a list onto
+   * it: a room, corridor or selection drag, a move, a pan. What it does lands when they let go, so the
+   * automation API waits or answers busy meanwhile, as during a paint stroke (see inStroke).
+   */
+  private pointerHeld = false;
+  holdPointer(on: boolean): void {
+    this.pointerHeld = on;
+  }
+
+  /** A paint stroke, or any other gesture of the owner's on the map, is in progress. */
   get inStroke(): boolean {
-    return !!this.strokeBase;
+    return !!this.strokeBase || this.pointerHeld;
   }
 
   undo(): void {
@@ -3064,34 +3114,43 @@ export class EditorStore {
     if (!saved || !this.db) return;
     // Into the saved copy at once, as a save does: never over a save made in another tab or window since.
     const db = this.db;
-    const base = this.storedAt; // the stored version this tab has, as the call began
+    const began = this.storedAt; // the stored version this tab has, as the call began
     const keepUnsaved = (why: string) => {
       if (this.state.savedProject === saved) this.set({ savedProject }); // the key is an unsaved change now
       void this.flushAutosave(true);
       this.log('warning', `The new signing key is not saved yet: ${why} Save the project (Ctrl+S) to keep it.`, true);
     };
+    const endTurn = await this.writeTurn();
     try {
+      // Its turn: a save of this tab's may have finished meanwhile; then the key goes into what that saved.
+      const base = this.knownVersion(saved.id, began);
+      const now = this.state.savedProject;
+      const from = now && now !== saved && base !== began && this.state.project?.id === saved.id ? now : saved;
+      const toWrite = from === saved ? saved : add(from);
       // Checked and written at once, as a save is (see saveNow).
-      const out = await db.saveChecked(saved, base, this.thumbnailer?.(saved), this.tabId);
+      const out = await db.saveChecked(toWrite, base, this.thumbnailer?.(toWrite), this.tabId);
       if (!out) {
         keepUnsaved('this project was saved in another tab or window meanwhile, and saving here asks which version to keep.');
         return;
       }
+      this.wroteHere.add(`${out.id}@${out.updatedAt}`);
       this.tell({ kind: 'saved', id: out.id });
       if (this.state.project?.id === out.id) {
         this.storedAt = out.updatedAt;
-        const swap = (p: Project) => (p === saved ? out : p);
+        const swap = (p: Project) => (p === from || p === toWrite ? out : p);
         for (const h of this.batch?.open ?? []) if (h.base) h.base = swap(h.base);
         if (this.strokeBase) this.strokeBase = { ...this.strokeBase, project: swap(this.strokeBase.project) };
         this.set({
           project: swap(this.state.project),
           savedProject: this.state.savedProject && swap(this.state.savedProject),
-          ...this.remapHistory((e) => (e.project === saved ? { ...e, project: out } : e)),
+          ...this.remapHistory((e) => (e.project === from || e.project === toWrite ? { ...e, project: out } : e)),
         });
       }
     } catch (e) {
       keepUnsaved(`it could not be written (${(e as Error).message}).`);
       return;
+    } finally {
+      endTurn();
     }
     // Saving clears this tab's recovery copy; unsaved changes need a new one.
     await this.flushAutosave();

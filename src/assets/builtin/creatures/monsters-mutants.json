@@ -2350,7 +2350,7 @@
     "file": "mutant_crawler.png",
     "cols": 8,
     "tiles": 1,
-    "size": 1.7,
+    "size": 1.75,
     "height": 0.32,
     "frames": [
      "idle_r0",

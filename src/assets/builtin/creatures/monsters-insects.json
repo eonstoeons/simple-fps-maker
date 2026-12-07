@@ -2640,7 +2640,7 @@
     "file": "bug_centipede.png",
     "cols": 8,
     "tiles": 1,
-    "size": 1.25,
+    "size": 1.85,
     "height": 0.14,
     "frames": [
      "idle_r0",

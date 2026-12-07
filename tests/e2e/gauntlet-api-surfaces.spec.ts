@@ -374,3 +374,189 @@ test('sfm.story.addDocument without text starts with one empty page, as the edit
   expect(r.blank).toEqual([{ text: '', image: null }]);
   expect(r.given).toEqual([{ text: 'Run.', image: null }]);
 });
+
+test('a restyle with surfaces changes only those; furniture keeps off lifts, water, holes and stairs; open and sky stay where they belong', async ({
+  page,
+}) => {
+  await threeRooms(page, 'Only the floor');
+  const r = await page.evaluate(() => {
+    const sfm = window.sfm;
+    const threw = (f: () => unknown) => {
+      try {
+        f();
+        return 'no error';
+      } catch (e) {
+        return (e as Error).message;
+      }
+    };
+    const look = (x: number, y: number) => {
+      const c = sfm.getCell(x, y)!;
+      return { floor: c.floor, ceiling: c.ceiling, light: c.light, lightFx: c.lightFx ?? null };
+    };
+    const before = look(5, 7);
+    sfm.applyRoomStyle({ x: 5, y: 7 }, 'abandoned_hospital', { surfaces: ['floor'] });
+    const floorOnly = look(5, 7);
+    sfm.applyRoomStyle({ x: 5, y: 7 }, 'abandoned_hospital', { surfaces: ['ceiling'], light: true });
+    const withLight = look(5, 7);
+    // Room C gets a lift, water, a hole and a step; the lab's furniture keeps off all of them.
+    sfm.setLift([{ x: 24, y: 4 }], { to: 8 });
+    sfm.setWater({ x: 19, y: 9, w: 2, h: 2 }, { depth: 'shallow' });
+    sfm.paint([{ x: 24, y: 10 }], 'floor', 'open');
+    sfm.select([{ x: 19, y: 4 }]);
+    sfm.setHeights({ floorHeight: 2 });
+    const res = sfm.applyRoomStyle({ x: 21, y: 7 }, 'lab', { furniture: true })!;
+    const bad = sfm
+      .things()
+      .filter((t) => t.type === 'decoration')
+      .map((t) => sfm.getCell(Math.floor(t.x), Math.floor(t.y))!)
+      .filter((c) => c.lift || c.water || c.floor === 'open' || c.floorHeight !== 0);
+    return {
+      before,
+      floorOnly,
+      withLight,
+      furniture: res.furniture,
+      bad: bad.length,
+      openWall: threw(() => sfm.applyRoomStyle({ x: 5, y: 7 }, { wall: 'open' })),
+      openCeiling: threw(() => sfm.paint([{ x: 5, y: 7 }], 'ceiling', 'open')),
+      skyWall: threw(() => sfm.paint([{ x: 2, y: 7 }], 'wall', 'sky')),
+      skyFloor: threw(() => sfm.fill(5, 7, 'floor', 'sky')),
+    };
+  });
+  expect(r.floorOnly).toEqual({ ...r.before, floor: 'floor_tile_cracked' });
+  expect(r.withLight).toEqual({ floor: 'floor_tile_cracked', ceiling: 'ceil_grid_exposed', light: 40, lightFx: 'flicker' });
+  expect(r.furniture).toBeGreaterThan(0);
+  expect(r.bad).toBe(0);
+  expect(r.openWall).toMatch(/'open' \(a hole\) is only for floors/);
+  expect(r.openCeiling).toMatch(/'open' \(a hole\) is only for floors, not ceilings/);
+  expect(r.skyWall).toMatch(/'sky' is only for ceilings, not walls/);
+  expect(r.skyFloor).toMatch(/'sky' is only for ceilings, not floors/);
+});
+
+test('old open walls are found by the checker and repaired; names, lifts and quick saves refuse or explain plainly', async ({ page }) => {
+  test.setTimeout(180_000);
+  await threeRooms(page, 'Old file');
+  // An older file can hold a wall of 'open' (a hole): the checker finds it and replaceTexture(null) mends it.
+  const b64 = await page.evaluate(async () => {
+    window.sfm.paint([{ x: 2, y: 7 }], 'wall', 'wall_brick');
+    window.sfm.paint([{ x: 5, y: 7 }], 'ceiling', 'ceil_metal');
+    return (await window.sfm.backupFile()).base64;
+  });
+  const entries = await readZip(new Uint8Array(Buffer.from(b64, 'base64')));
+  const json = new TextDecoder().decode(entries.get('project.json')!).replaceAll('"wall_brick"', '"open"').replaceAll('"ceil_metal"', '"open"');
+  entries.set('project.json', new TextEncoder().encode(json));
+  const old = Buffer.from(await createZip([...entries].map(([name, data]) => ({ name, data })))).toString('base64');
+  const mended = await page.evaluate(async (b) => {
+    const sfm = window.sfm;
+    await sfm.importBackup(b);
+    const found = sfm.problems().filter((p) => p.id.startsWith('missing-texture'));
+    const r = sfm.replaceTexture(null)!;
+    return {
+      found: found.map((p) => p.message),
+      surfaces: r.surfaces,
+      left: sfm.problems().filter((p) => p.id.startsWith('missing-texture')).length,
+      wall: sfm.getCell(2, 7)!.wall,
+      ceiling: sfm.getCell(5, 7)!.ceiling,
+    };
+  }, old);
+  expect(mended.found).toEqual([expect.stringMatching(/"open" is used where it is no texture \(a hole only goes in a floor\)/)]);
+  expect(mended.surfaces).toMatchObject({ wall: 1, ceiling: 1 });
+  expect([mended.left, mended.wall, mended.ceiling]).toEqual([0, 'wall_concrete', 'ceil_panels']);
+
+  const r = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    const threw = async (f: () => unknown) => {
+      try {
+        await f();
+        return 'no error';
+      } catch (e) {
+        return (e as Error).message;
+      }
+    };
+    const long = 'N'.repeat(100_000);
+    const out = {
+      art: await threw(() => sfm.addArt(long, 'texture', [['#ffffff']])),
+      art80: typeof (await sfm.addArt('A'.repeat(80), 'texture', [['#ffffff']])),
+      project: await threw(() => sfm.newProject(long, 'empty')),
+      map: await threw(() => sfm.addMap('empty', 'M'.repeat(81))),
+      speaker: await threw(() => sfm.addSpeaker('S'.repeat(61))),
+      liftHigh: await threw(() => sfm.setLift([{ x: 5, y: 7 }], { to: 500 })),
+      liftHalf: await threw(() => sfm.setLift([{ x: 5, y: 7 }], { to: 2.5 })),
+      projects: sfm.listProjects().filter((p) => p.name.length > 80).length,
+    };
+    // A line shown once something is killed names a real object (an enemy placed on a map).
+    const boss = sfm.placeThing(4, 4, 'enemy_zombie')!;
+    const talk = sfm.addDialogue('After the fight');
+    const killed = {
+      boss,
+      real: typeof sfm.addLine(talk, 'The boss is down.', { when: { if: 'killed', thing: boss } }),
+      typo: await threw(() => sfm.addLine(talk, 'Gone?', { when: { if: 'killed', thing: `${boss}x` } })),
+      made: await threw(() => sfm.addLine(talk, 'Gone?', { when: { if: 'killed', thing: 'the boss' } })),
+    };
+    const helpPlay = sfm.help('play');
+    // A lift whose floor is raised to its top stops being a lift at once, as it would when the project is opened again.
+    sfm.setLift([{ x: 6, y: 7 }], { to: 8 });
+    sfm.select([{ x: 6, y: 7 }]);
+    sfm.setHeights({ floorHeight: 8 });
+    const lift = sfm.getCell(6, 7)!.lift ?? null;
+    // Quick save and quick load that cannot work say why.
+    await sfm.play.start();
+    sfm.play.holdTime(true);
+    const load = [sfm.play.quickLoad(), sfm.lastError()?.code ?? null];
+    sfm.play.damage(1000);
+    const save = [sfm.play.quickSave(), sfm.lastError()?.code ?? null];
+    sfm.play.stop();
+    const skip = [sfm.shell.skipStory(), sfm.lastError()?.code ?? null];
+    return { ...out, lift, load, save, skip, killed, helpPlay };
+  });
+  expect(r.killed.real).toBe('string');
+  expect(r.killed.typo).toContain(`when.thing: there is no object "${r.killed.boss}x" on this project's maps. Did you mean '${r.killed.boss}'`);
+  expect(r.killed.made).toMatch(/there is no object "the boss".*Give the id placeThing answered/);
+  expect(r.helpPlay).toMatch(/^sfm\.play: \d+ calls\./);
+  expect(r.helpPlay).toContain('play.quickSave()');
+  expect(r.art).toMatch(/addArt: name is 100000 letters long; a name can have up to 80/);
+  expect(r.art80).toBe('string');
+  expect(r.project).toMatch(/newProject: name is 100000 letters long/);
+  expect(r.map).toMatch(/addMap: name is 81 letters long/);
+  expect(r.speaker).toMatch(/addSpeaker: name is 61 letters long; a name can have up to 60/);
+  expect(r.liftHigh).toMatch(/lift\.to must be a whole number of steps from -64 to 128, not 500/);
+  expect(r.liftHalf).toMatch(/not 2\.5/);
+  expect(r.projects).toBe(0);
+  expect(r.lift).toBeNull();
+  expect(r.load).toEqual([null, 'no_quick_save']);
+  expect(r.save).toEqual([false, 'cannot_save']);
+  expect(r.skip).toEqual([false, 'nothing_to_skip']);
+});
+
+test('a picture with a very long name (from an old file) shows cut short and the page does not freeze', async ({ page }) => {
+  test.setTimeout(180_000);
+  await threeRooms(page, 'Long name');
+  const b64 = await page.evaluate(async () => {
+    await window.sfm.addArt('Long', 'texture', [['#ffffff']]);
+    return (await window.sfm.backupFile()).base64;
+  });
+  const entries = await readZip(new Uint8Array(Buffer.from(b64, 'base64')));
+  const json = new TextDecoder().decode(entries.get('project.json')!).replace(/"name":\s*"Long"/, `"name":"${'N'.repeat(100_000)}"`);
+  expect(json).toContain('N'.repeat(1000));
+  entries.set('project.json', new TextEncoder().encode(json));
+  const old = Buffer.from(await createZip([...entries].map(([name, data]) => ({ name, data })))).toString('base64');
+  const r = await page.evaluate(async (b) => {
+    const sfm = window.sfm;
+    await sfm.importBackup(b);
+    // The longest the page stands still over the next two seconds (the Walls list shows the picture's card).
+    let worst = 0;
+    let last = performance.now();
+    const beat = setInterval(() => {
+      const now = performance.now();
+      worst = Math.max(worst, now - last);
+      last = now;
+    }, 10);
+    await new Promise((done) => setTimeout(done, 2000));
+    clearInterval(beat);
+    const card = [...document.querySelectorAll('.tex-card-name')].map((e) => e.textContent ?? '').find((t) => t.startsWith('NNNN'));
+    return { worst: Math.round(worst), card: card?.length ?? -1, kept: sfm.art().find((a) => a.name.startsWith('NNNN'))?.name.length };
+  }, old);
+  console.log(JSON.stringify(r));
+  expect(r.worst).toBeLessThan(1000);
+  expect(r.kept).toBe(100_000);
+  if (r.card >= 0) expect(r.card).toBeLessThanOrEqual(48);
+});

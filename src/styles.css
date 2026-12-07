@@ -6462,9 +6462,13 @@ body.sfm-player {
   pointer-events: none;
   background: rgba(10, 9, 8, 0.72);
 }
-/* Paused: an over-the-action conversation waits out of sight (still there, as it was), so the pause menu is all on top. */
-.play-view.paused .dlg.over {
+/* Paused: a conversation waits out of sight (still there, as it was; its answers can't be pressed), so the pause menu is
+   all on top. (One that stops the game can't be paused at all: no pause button while it is up.) */
+.play-view.paused .dlg {
   visibility: hidden;
+}
+.play-view.talking .play-pause-btn {
+  display: none;
 }
 .dlg.size-small {
   --dlg-size: 15px;

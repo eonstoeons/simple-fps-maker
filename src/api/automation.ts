@@ -123,6 +123,7 @@ import {
   type Floor,
   type EnemySettings,
   type GameSettings,
+  type WeaponSettings,
   type HazardKind,
   type Level,
   type Lift,
@@ -139,7 +140,8 @@ import { HAZARDS, POWERS } from '../project/powers';
 import { GLOVES, HAND_FINISHES, SKINS, SLEEVES, normalizeHands, rgbToHex, type HandSettings } from '../project/hands';
 import { currentAngle, type WaterPatch } from '../project/water';
 import { PLACEABLE, isEnemy, isSwitch, isThingType, isWallThing, thingInfo, type WeaponId } from '../project/things';
-import { DIFFICULTIES, WEAPON_IDS } from '../project/rules';
+import { AMMO_NAMES, DIFFICULTIES, WEAPON_AMMO, WEAPON_IDS, isWeapon, weaponSettingsOf, withWeaponSettings } from '../project/rules';
+import { LEFT_OUT_WEAPONS, PACK_WEAPON_LIST, findPackWeapons, getPackWeapon, type PackWeaponKind } from '../assets/weaponPacks';
 import { AIM_STYLES } from '../project/aiming';
 import { BOSS_BARS, CROSSHAIRS, HUD_LIMITS, HUD_STYLES, hudOf, normalizeHud, type HudSettings } from '../project/hud';
 import { SKIES } from '../project/skies';
@@ -515,8 +517,9 @@ const api = {
     return { problem: p.id, did };
   },
   /** The built-in textures, searchable like sfm.props(): by words (name, tags, packs), category, the surface they suit, or pack. */
-  textures(filter?: string | { search?: string; category?: string; surface?: string; pack?: string }) {
+  textures(filter?: string | { search?: string; category?: string; surface?: string; pack?: string; match?: 'all' | 'any' }) {
     const f = typeof filter === 'string' ? { search: filter } : (filter ?? {});
+    if ('match' in f && f.match !== undefined) oneOfNear(f.match, ['all', 'any'], 'textures: filter.match');
     if (f.category !== undefined) oneOfNear(f.category, TEXTURE_CATEGORIES, 'textures: filter.category');
     if (f.surface !== undefined) oneOfNear(f.surface, SURFACES, 'textures: filter.surface');
     if (f.pack !== undefined) oneOfNear(f.pack, texturePacks(), 'textures: filter.pack');
@@ -628,15 +631,16 @@ const api = {
       );
     const own = p ? null : ownLook(style, 'applyRoomStyle: style');
     if (own && opts.furniture) bad("applyRoomStyle: furniture comes with a room style: give a style id such as 'lab', or add objects with placeThing.");
-    const from: RoomLook = p
-      ? { wall: p.wall, floor: p.floor, ceiling: p.ceiling, ...(opts.light !== false ? { light: p.light, lightFx: p.lightFx ?? null } : {}) }
-      : own!;
+    // A style's light comes with it when the whole look is asked for (no surfaces given), or with light: true;
+    // { surfaces: ['floor'] } changes the floor and nothing else. A look of your own's light is asked for by name.
+    const light = opts.light ?? (own ? true : opts.surfaces === undefined);
+    const from: RoomLook = p ? { wall: p.wall, floor: p.floor, ceiling: p.ceiling, light: p.light, lightFx: p.lightFx ?? null } : own!;
     const look: RoomLook = {
       ...(parts.includes('floor') && from.floor !== undefined ? { floor: from.floor } : {}),
       ...(parts.includes('ceiling') && from.ceiling !== undefined ? { ceiling: from.ceiling } : {}),
       ...(parts.includes('walls') && from.wall !== undefined ? { wall: from.wall } : {}),
-      ...(opts.light !== false && from.light !== undefined ? { light: from.light } : {}),
-      ...(opts.light !== false && from.lightFx !== undefined ? { lightFx: from.lightFx } : {}),
+      ...(light && from.light !== undefined ? { light: from.light } : {}),
+      ...(light && from.lightFx !== undefined ? { lightFx: from.lightFx } : {}),
     };
     const list = roomsOf(rooms, 'applyRoomStyle: rooms');
     if (!list) return null;
@@ -686,6 +690,7 @@ const api = {
 
   // --- projects
   newProject(name: string, template: TemplateId = 'starter-room'): Promise<void> {
+    nameOf(name, 'newProject: name');
     const t = templateOf(template);
     // Unsaved changes of the open project get a recovery copy first: the app offers them back when it is opened again.
     // The owner may start drawing while that copy is written: the new project waits until they let go (see readyToLeave).
@@ -760,6 +765,7 @@ const api = {
     return added.id;
   },
   addMap(template: TemplateId = 'empty', name?: string): string {
+    if (name !== undefined) nameOf(name, 'addMap: name');
     store.addLevel(templateOf(template), name);
     return store.getState().levelId!;
   },
@@ -1052,6 +1058,8 @@ const api = {
       bad(
         `"${type}" is not an object type.${didYouMean(type, [...PLACEABLE.map((t) => t.type), ...CREATURE_LIST.map((c) => `enemy_${c.id}`), 'decoration'])} Use one from sfm.thingTypes(), 'enemy_' + an id from sfm.creatures(), or 'decoration'.`,
       );
+    const broken = thingInfo(type).broken;
+    if (broken) bad(`"${type}" is left out of the weapon library (${broken}).`);
     let props = opts.props ?? {};
     if (!isObject(props)) bad(`placeThing: props must be an object like { ambush: true }, not ${shown(props)}.`);
     for (const [k, v] of Object.entries(props))
@@ -1153,6 +1161,11 @@ const api = {
    * Joined lift cells with the same settings move together.
    */
   setLift(cells: CellPos[], lift: Partial<Lift> | null = {}): boolean {
+    // What a map can hold, so the lift reads the same when the project is opened again.
+    if (lift?.to !== undefined && (!Number.isInteger(lift.to) || lift.to < MIN_HEIGHT || lift.to > MAX_HEIGHT))
+      bad(`setLift: lift.to must be a whole number of steps from ${MIN_HEIGHT} to ${MAX_HEIGHT}, not ${shown(lift.to)}.`);
+    if (lift?.wait !== undefined) num(lift.wait, 'setLift: lift.wait', [0, 60]);
+    if (lift?.speed !== undefined) num(lift.speed, 'setLift: lift.speed', [1, 64]);
     if (!onOpenFloor(cells, 'lift', (c) => !c.door && !c.window)) return false;
     onCells(cells, () => commands.setSelectionLift(lift));
     return true;
@@ -1330,11 +1343,26 @@ const api = {
     if (patch.hands) checkHands(patch.hands as Partial<HandSettings>);
     // Library creatures' numbers start from their pack's; only changed ones are kept.
     const libraryIds = Object.keys(patch.enemies ?? {}).filter((id) => getCreature(id));
-    const out = merge({ ...base, enemies: Object.fromEntries(Object.entries(base.enemies).filter(([id]) => !libraryIds.includes(id))) }, patch);
+    // So do weapon library weapons' (Game settings → Weapons).
+    const packIds = Object.keys(patch.weapons ?? {}).filter((id) => getPackWeapon(id));
+    const out = merge(
+      {
+        ...base,
+        enemies: Object.fromEntries(Object.entries(base.enemies).filter(([id]) => !libraryIds.includes(id))),
+        weapons: Object.fromEntries(Object.entries(base.weapons).filter(([id]) => !packIds.includes(id))),
+      },
+      patch,
+    );
     let enemies = { ...base.enemies, ...out.enemies } as GameSettings['enemies'];
     for (const id of libraryIds)
       enemies = withEnemySettings(enemies, id, { ...enemySettingsOf(base, id), ...(patch.enemies as Record<string, Partial<EnemySettings>>)[id] });
-    const next: GameSettings = { ...out, enemies, hands: normalizeHands(out.hands), hazardEnemies: out.hazardEnemies !== false };
+    let weapons = { ...base.weapons, ...out.weapons } as GameSettings['weapons'];
+    for (const id of packIds) {
+      const was = weaponSettingsOf(base, id);
+      const p = (patch.weapons as Record<string, DeepPartial<WeaponSettings>>)[id];
+      weapons = withWeaponSettings(weapons, id, merge(was, p));
+    }
+    const next: GameSettings = { ...out, enemies, weapons, hands: normalizeHands(out.hands), hazardEnemies: out.hazardEnemies !== false };
     // What is played now is what a saved game plays: the parts changed are kept as the game keeps them when it loads them.
     const kept = checkKept('setGameSettings', patch, next, (v) => normalizeRules(v as Record<string, unknown>)) as Record<string, unknown>;
     const settings = { ...next, ...Object.fromEntries(Object.keys(patch).flatMap((k) => (k in kept ? [[k, kept[k]]] : []))) } as GameSettings;
@@ -1476,6 +1504,7 @@ const api = {
    * studio.exportSheet() gives them. Returns its id.
    */
   async addSheet(name: string, png: string, sheet: SpriteSheet): Promise<string> {
+    nameOf(name, 'addSheet: name');
     const bytes = dataUrlBytes(png);
     // Too big a picture is refused before it is decoded, saying how big it may be.
     const big = (w: number, h: number) =>
@@ -1521,6 +1550,7 @@ const api = {
   },
   /** Make a picture for the project from rows of colours ('#rrggbb', or '' for see-through), as a texture or sprite. Returns its id. */
   async addArt(name: string, kind: 'texture' | 'sprite', rows: string[][], category?: 'wall' | 'floor' | 'ceiling'): Promise<string | null> {
+    nameOf(name, 'addArt: name');
     const n = rows.length;
     if (!n) bad('addArt: rows is empty. Give rows of colours, e.g. 16 rows of 16 "#rrggbb" strings.');
     // As big as a picture the project takes from a file (addSheet), and checked before anything is drawn.
@@ -1561,6 +1591,45 @@ const api = {
   removeThing(id: string): boolean {
     if (!needThing(id)) return fail('no_such_thing', `There is no object "${id}" on the floor being edited.`, whereIs(id).trim());
     return commands.deleteThing(id);
+  },
+  /**
+   * The weapon library: firearms, bows, melee, thrown, energy and magic weapons from the weapon packs.
+   * Place one with placeThing(x, y, 'weapon_' + id), give one in play with play.give(id), or start with
+   * one (Game settings → Weapons). filter: words to search for, or { search, group, pack, tags, kind, base }.
+   */
+  weapons(filter?: string | { search?: string; group?: string; pack?: string; tags?: string[]; kind?: string; base?: string }) {
+    const f = typeof filter === 'string' ? { search: filter } : (filter ?? {});
+    if (!isObject(f)) bad(`weapons: filter must be words or an object like { group: 'Pistols' }, not ${shown(filter)}.`);
+    const kinds: PackWeaponKind[] = ['firearm', 'shotgun', 'launcher', 'energy', 'magic', 'melee', 'bow', 'crossbow', 'thrown'];
+    if (f.kind !== undefined) oneOfOr(f.kind, kinds, 'weapons: filter.kind');
+    if (f.tags !== undefined && !(Array.isArray(f.tags) && f.tags.every((t) => typeof t === 'string')))
+      bad(`weapons: filter.tags must be a list of words, not ${shown(f.tags)}.`);
+    libraryWords(f.search);
+    // Its numbers in the project open (Game settings → Weapons), or as it comes.
+    const settings = store.getState().project?.settings ?? { weapons: {} as GameSettings['weapons'] };
+    return findPackWeapons({ ...f, kind: f.kind as PackWeaponKind | undefined }).map((p) => {
+      const ws = weaponSettingsOf(settings, p.id);
+      const ammo = WEAPON_AMMO[p.id as WeaponId];
+      return {
+        id: p.id,
+        type: `weapon_${p.id}`,
+        name: p.name,
+        kind: p.kind,
+        base: p.base,
+        group: p.group,
+        pack: p.pack,
+        packs: [...p.packs],
+        tags: [...p.tags],
+        ammo: ammo ? AMMO_NAMES[ammo] : null,
+        numbers: { damage: ws.damage, shotsPerSecond: ws.shotsPerSecond, magazine: ws.magazine, reload: ws.reload, range: ws.range, start: ws.start },
+        ...(p.stats.scope ? { scope: p.stats.scope } : {}),
+        ...(p.stats.burst ? { burst: p.stats.burst } : {}),
+        ...(p.stats.spinUp ? { spinUp: p.stats.spinUp } : {}),
+        ...(p.stats.pellets ? { pellets: p.stats.pellets } : {}),
+        ...(p.stats.heavyDamage ? { heavyDamage: p.stats.heavyDamage } : {}),
+        notes: p.notes,
+      };
+    });
   },
   /** Everything the Place Object tool can put down. */
   thingTypes() {
@@ -1646,7 +1715,7 @@ const api = {
   /** Paint cells as wall, floor or ceiling, or erase them. The texture defaults to the built-in one (never the editor's brush). */
   paint(cells: CellPos[], what: 'wall' | 'floor' | 'ceiling' | 'erase', texture?: string): boolean {
     const list = cellList(cells, 'paint: cells');
-    const t = what === 'erase' ? '' : tex(texture ?? DEFAULTS[what], 'texture');
+    const t = what === 'erase' ? '' : onSurface(tex(texture ?? DEFAULTS[what], 'texture'), what, 'paint');
     const floor = needFloor();
     const inside = list.filter((c) => inBounds(floor, c.x, c.y));
     if (!inside.length)
@@ -1670,7 +1739,7 @@ const api = {
   },
   /** Paint-bucket fill from x, y. The texture defaults to the built-in one (never the editor's brush). */
   fill(x: number, y: number, layer: 'floor' | 'wall' | 'ceiling', texture?: string): boolean {
-    const t = tex(texture ?? DEFAULTS[layer], 'texture');
+    const t = onSurface(tex(texture ?? DEFAULTS[layer], 'texture'), layer, 'fill');
     const floor = needFloor();
     const cell = cellAt(floor, x, y);
     if (!cell) return offMap(floor, 'The cell', [{ x, y }]);
@@ -1757,6 +1826,7 @@ const api = {
    */
   addSpeaker(name: string, opts: Partial<Omit<Speaker, 'id' | 'name'>> = {}): string {
     if (!name.trim()) bad('A speaker needs a name, e.g. sfm.addSpeaker("Control", { style: "radio" }).');
+    nameOf(name, 'addSpeaker: name', 60);
     // The same limits the game keeps a speaker to when it loads the project (dialogue.ts).
     if (opts.pitch !== undefined) num(opts.pitch, 'addSpeaker: opts.pitch', [0, 2]);
     if (opts.rate !== undefined) num(opts.rate, 'addSpeaker: opts.rate', [0.5, 2]);
@@ -2068,7 +2138,14 @@ const api = {
       return getShell()?.screen() ?? null;
     },
     skipStory(): boolean {
-      return getShell()?.skipStory() ?? false;
+      const shell = getShell();
+      if (!shell) return fail('not_here', 'No game with its title screens is running.', 'Start one with await sfm.play.startGame().');
+      if (shell.skipStory()) return true;
+      return fail(
+        'nothing_to_skip',
+        'No story screen, document or artifact view is showing, so there is nothing to skip.',
+        'Call it while one shows: sfm.shell.screen() says what is on screen.',
+      );
     },
     position() {
       return getShell()?.position() ?? null;
@@ -2284,8 +2361,15 @@ const api = {
       g.simulate({ ...controls, fire: false }, 1 / 60);
       return g.state();
     },
+    /** Give a weapon: one of the game's own (pistol…) or from the weapon library (an id from sfm.weapons()). */
     give(weapon: WeaponId): GameState {
-      if (!WEAPON_IDS.includes(weapon)) bad(`"${weapon}" is not a weapon.${didYouMean(weapon, WEAPON_IDS)} Weapons: ${WEAPON_IDS.join(', ')}.`);
+      if (!isWeapon(weapon)) {
+        const left = typeof weapon === 'string' ? LEFT_OUT_WEAPONS.get(weapon) : undefined;
+        if (left) bad(`"${weapon}" (${left.name}) is left out of the weapon library: ${left.message}.`);
+        bad(
+          `"${weapon}" is not a weapon.${didYouMean(weapon, [...WEAPON_IDS, ...PACK_WEAPON_LIST.map((p) => p.id)])} Weapons: ${WEAPON_IDS.join(', ')}, or an id from sfm.weapons().`,
+        );
+      }
       const g = needGame();
       g.giveWeapon(weapon);
       g.simulate({}, 0);
@@ -2350,14 +2434,21 @@ const api = {
     quickSave(): boolean {
       const g = needGame();
       const snap = g.snapshot();
-      if (!snap) return false;
+      if (!snap)
+        return fail(
+          'cannot_save',
+          `The game cannot be saved now: ${g.state().health <= 0 ? 'the player is dead' : 'the map is finished, or a cutscene or conversation is on'}.`,
+          'Quick save while the player is alive and walking about, outside cutscenes and conversations.',
+        );
       quickSaved = snap;
       return true;
     },
     /** Go back to the last quick save (like F9). Returns the state, or null without one. */
     quickLoad(): GameState | null {
       const g = needGame();
-      if (!quickSaved || !g.restore(quickSaved)) return null;
+      if (!quickSaved) return failNull('no_quick_save', 'There is no quick save to go back to yet.', 'Make one first with sfm.play.quickSave().');
+      if (!g.restore(quickSaved))
+        return failNull('not_here', 'The quick save was made on another map.', 'Quick load on the map it was made on, or quick save again here.');
       return g.state();
     },
     /** What the automap (Tab) shows: the player's floor, seen cells, doors, lifts, exits, teleporters. */
@@ -2511,6 +2602,7 @@ function roomsOf(spec: unknown, what: string): (RoomCells & { doors: number[] })
   const list = Array.isArray(spec) ? spec : [spec];
   if (!list.length) return fail('nothing_given', `${what} is an empty list.`, 'Give a cell { x, y } in each room.');
   const out: (RoomCells & { doors: number[] })[] = [];
+  const covered = new Set<number>();
   for (const [i, v] of list.entries()) {
     const at = Array.isArray(spec) ? `${what}[${i}]` : what;
     if (!isObject(v)) bad(`${at} must be a cell in the room { x, y }, a rectangle { x, y, w, h } or 'selection', not ${shown(v)}.`);
@@ -2528,6 +2620,8 @@ function roomsOf(spec: unknown, what: string): (RoomCells & { doors: number[] })
       continue;
     }
     if (!inBounds(floor, x, y)) return offMap(floor, `${at}`, [{ x, y }]);
+    // A cell of a room already named (a list of every cell in a room) is that room again.
+    if (covered.has(y * floor.width + x)) continue;
     const r = roomCells(floor, { x, y });
     if (!r)
       return fail(
@@ -2535,6 +2629,7 @@ function roomsOf(spec: unknown, what: string): (RoomCells & { doors: number[] })
         `${at} (${x}, ${y}) is ${whatIs(cellAt(floor, x, y))}, not inside a room.`,
         'Name a cell of open floor in the room (not a wall, door or window).',
       );
+    for (const i of r.area) covered.add(i);
     out.push(withDoors(r));
   }
   return out;
@@ -2547,6 +2642,7 @@ function ownLook(v: unknown, what: string): RoomLook {
   const look: RoomLook = {};
   for (const k of ['wall', 'floor', 'ceiling'] as const) if (v[k] !== undefined) look[k] = tex(v[k], `${what}.${k}`);
   if (look.floor === OPEN) bad(`${what}.floor cannot be 'open': that makes holes. Paint them with sfm.paint(cells, 'floor', 'open').`);
+  if (look.wall === OPEN || look.ceiling === OPEN) bad(`${what}: 'open' (a hole) is only for floors; a wall or ceiling needs a texture from sfm.textures().`);
   if (look.wall === SKY || look.floor === SKY) bad(`${what}: 'sky' is only for the ceiling.`);
   if (v.light !== undefined) look.light = Math.round(num(v.light, `${what}.light`, [0, 100]));
   if (v.lightFx !== undefined) {
@@ -2555,6 +2651,24 @@ function ownLook(v: unknown, what: string): RoomLook {
   }
   if (!Object.keys(look).length) bad(`${what} is empty: give floor, ceiling, wall, light or lightFx.`);
   return look;
+}
+
+/**
+ * A name the owner sees in lists and on library cards: up to 80 letters (60 for a speaker, as the game
+ * keeps them when it loads a project), so nothing is cut when the project is opened again.
+ */
+function nameOf(v: string, what: string, max = 80): string {
+  const n = v.trim().length;
+  if (n > max) bad(`${what} is ${n} letters long; a name can have up to ${max}. Give a shorter one.`);
+  return v;
+}
+
+/** 'open' (a hole) only goes on floors and 'sky' only on ceilings: anywhere else the game would draw a plain wall. */
+function onSurface(t: string, what: string, call: string): string {
+  if (t === OPEN && what !== 'floor')
+    bad(`${call}: 'open' (a hole) is only for floors, not ${what}s. Give a texture from sfm.textures({ surface: '${what}' }).`);
+  if (t === SKY && what !== 'ceiling') bad(`${call}: 'sky' is only for ceilings, not ${what}s. Give a texture from sfm.textures({ surface: '${what}' }).`);
+  return t;
 }
 
 /** Which parts of a room a room call changes: floor, ceiling, walls (all when left out). */
@@ -2730,6 +2844,9 @@ function checkSettings(patch: Record<string, unknown>, base: GameSettings): void
     // A library creature's numbers can be changed before any is placed: they start from its pack's.
     if (path === 'enemies' && isObject(have) && isObject(v))
       have = { ...Object.fromEntries(Object.keys(v).flatMap((k) => (getCreature(k) ? [[k, enemyDefaults(k)]] : []))), ...have };
+    // So can a weapon library weapon's: they start from its pack's.
+    if (path === 'weapons' && isObject(have) && isObject(v))
+      have = { ...Object.fromEntries(Object.keys(v).flatMap((k) => (getPackWeapon(k) ? [[k, weaponSettingsOf(base, k)]] : []))), ...have };
     if (v === undefined || have === undefined || have === null) return;
     if (isObject(have)) {
       if (!isObject(v)) bad(`setGameSettings: ${path} must be an object (see gameSettings().${path}), not ${shown(v)}.`);
@@ -2938,6 +3055,18 @@ function conditionOf(c: Condition | null | undefined): Condition | null {
   const ok = normCondition(c);
   if (!ok)
     bad(`${JSON.stringify(c)} is not a condition. Use { if: 'flag', flag }, { if: 'no_flag', flag }, { if: 'key', key: 'red' } or { if: 'killed', thing }.`);
+  // 'killed' names an object of this project's maps (an enemy's id from placeThing), as it will be when the line plays.
+  if (ok.if === 'killed') {
+    const things = (store.getState().project?.levels ?? []).flatMap((l) => l.floors.flatMap((f) => f.things));
+    if (c.if === 'killed' && c.thing !== ok.thing) bad(`when.thing is ${c.thing.length} letters long; an object id has up to 80.`);
+    if (!things.some((t) => t.id === ok.thing))
+      bad(
+        `when.thing: there is no object "${ok.thing}" on this project's maps.${didYouMean(
+          ok.thing,
+          things.filter((t) => t.type.startsWith('enemy_')).map((t) => t.id),
+        )} Give the id placeThing answered for the enemy, e.g. { if: 'killed', thing: boss }.`,
+      );
+  }
   return ok;
 }
 
@@ -2977,8 +3106,11 @@ function hush(heard: string[]): () => void {
     const ownEdit = Object.prototype.hasOwnProperty.call(store, 'edit');
     const prevEdit = store.edit;
     store.edit = (...a: Parameters<typeof store.edit>) => {
-      if (store.inStroke) refusedWhileDrawing++;
-      return prevEdit.apply(store, a);
+      // Only a change that did not happen counts (a paint stroke refuses every other change).
+      const drawing = store.inStroke;
+      const done = prevEdit.apply(store, a);
+      if (drawing && !done) refusedWhileDrawing++;
+      return done;
     };
     unhush = () => {
       if (own) store.log = prev;
@@ -3043,7 +3175,7 @@ function noted(name: string, e: unknown): unknown {
 function whileDrawing(name: string): unknown {
   const e = {
     code: 'busy',
-    message: `The owner is drawing on the map with the mouse right now, so sfm.${name} changed nothing.`,
+    message: `The owner is drawing on the map with the mouse right now (painting, or dragging out a room, a corridor, a selection or an object), so sfm.${name} changed nothing.`,
     hint: 'Call it again once the mouse button is let go.',
   };
   setError(e);

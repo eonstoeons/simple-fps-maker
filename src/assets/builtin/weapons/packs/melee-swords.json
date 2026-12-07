@@ -1,0 +1,3448 @@
+{
+ "pack": "melee-swords",
+ "weapons": {
+  "claymore": {
+   "name": "Claymore",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Swords",
+   "packs": [
+    "scottish",
+    "historical",
+    "fantasy"
+   ],
+   "tags": [
+    "sword",
+    "two-handed",
+    "quatrefoil",
+    "long"
+   ],
+   "stats": {
+    "damage": 60,
+    "heavyDamage": 125,
+    "speed": 0.95,
+    "reach": 1.85,
+    "shotsPerSecond": 0.95,
+    "range": 1.85,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "claymore_idle.png",
+     "x": 197,
+     "y": 0,
+     "w": 334,
+     "h": 400,
+     "muzzle": [
+      196,
+      -10
+     ]
+    },
+    "light1": {
+     "file": "claymore_light1.png",
+     "x": 435,
+     "y": 4,
+     "w": 205,
+     "h": 396,
+     "muzzle": [
+      678,
+      -72
+     ]
+    },
+    "light2": {
+     "file": "claymore_light2.png",
+     "x": 41,
+     "y": 190,
+     "w": 493,
+     "h": 210,
+     "muzzle": [
+      41,
+      190
+     ]
+    },
+    "light3": {
+     "file": "claymore_light3.png",
+     "x": 0,
+     "y": 240,
+     "w": 452,
+     "h": 160,
+     "muzzle": [
+      -139,
+      181
+     ]
+    },
+    "heavy1": {
+     "file": "claymore_heavy1.png",
+     "x": 369,
+     "y": 0,
+     "w": 271,
+     "h": 400,
+     "muzzle": [
+      628,
+      -480
+     ]
+    },
+    "heavy2": {
+     "file": "claymore_heavy2.png",
+     "x": 442,
+     "y": 0,
+     "w": 198,
+     "h": 400,
+     "muzzle": [
+      -344,
+      1868
+     ]
+    },
+    "heavy3": {
+     "file": "claymore_heavy3.png",
+     "x": 197,
+     "y": 97,
+     "w": 367,
+     "h": 303,
+     "muzzle": [
+      197,
+      97
+     ]
+    },
+    "heavy4": {
+     "file": "claymore_heavy4.png",
+     "x": 160,
+     "y": 228,
+     "w": 298,
+     "h": 172,
+     "muzzle": [
+      160,
+      286
+     ]
+    },
+    "recover": {
+     "file": "claymore_recover.png",
+     "x": 216,
+     "y": 65,
+     "w": 327,
+     "h": 335,
+     "muzzle": [
+      256,
+      65
+     ]
+    },
+    "block": {
+     "file": "claymore_block.png",
+     "x": 169,
+     "y": 0,
+     "w": 471,
+     "h": 400,
+     "muzzle": [
+      -5,
+      -190
+     ]
+    },
+    "inspect1": {
+     "file": "claymore_inspect1.png",
+     "x": 165,
+     "y": 0,
+     "w": 335,
+     "h": 400,
+     "muzzle": [
+      204,
+      -3
+     ]
+    },
+    "inspect2": {
+     "file": "claymore_inspect2.png",
+     "x": 215,
+     "y": 0,
+     "w": 308,
+     "h": 400,
+     "muzzle": [
+      289,
+      -35
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.152
+     ],
+     [
+      "light2",
+      0.076
+     ],
+     [
+      "light3",
+      0.133
+     ],
+     [
+      "recover",
+      0.171
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.284
+     ],
+     [
+      "heavy2",
+      0.227
+     ],
+     [
+      "heavy3",
+      0.076
+     ],
+     [
+      "heavy4",
+      0.171
+     ],
+     [
+      "recover",
+      0.265
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.152
+    ],
+    [
+     "light2",
+     0.076
+    ],
+    [
+     "light3",
+     0.133
+    ],
+    [
+     "recover",
+     0.171
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "claymore",
+   "sound": {
+    "preset": "swing-heavy",
+    "pitch": 0.95
+   },
+   "notes": ""
+  },
+  "wakizashi": {
+   "name": "Wakizashi",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Swords",
+   "packs": [
+    "japanese",
+    "historical"
+   ],
+   "tags": [
+    "sword",
+    "japanese",
+    "short",
+    "curved"
+   ],
+   "stats": {
+    "damage": 34,
+    "heavyDamage": 68,
+    "speed": 1.9,
+    "reach": 1.4,
+    "shotsPerSecond": 1.9,
+    "range": 1.4,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "wakizashi_idle.png",
+     "x": 386,
+     "y": 45,
+     "w": 254,
+     "h": 355,
+     "muzzle": [
+      397,
+      45
+     ]
+    },
+    "light1": {
+     "file": "wakizashi_light1.png",
+     "x": 545,
+     "y": 152,
+     "w": 95,
+     "h": 248,
+     "muzzle": [
+      779,
+      -90
+     ]
+    },
+    "light2": {
+     "file": "wakizashi_light2.png",
+     "x": 158,
+     "y": 205,
+     "w": 419,
+     "h": 195,
+     "muzzle": [
+      163,
+      206
+     ]
+    },
+    "light3": {
+     "file": "wakizashi_light3.png",
+     "x": 0,
+     "y": 327,
+     "w": 431,
+     "h": 73,
+     "muzzle": [
+      -107,
+      389
+     ]
+    },
+    "heavy1": {
+     "file": "wakizashi_heavy1.png",
+     "x": 537,
+     "y": 47,
+     "w": 103,
+     "h": 276,
+     "muzzle": [
+      880,
+      -401
+     ]
+    },
+    "heavy2": {
+     "file": "wakizashi_heavy2.png",
+     "x": 546,
+     "y": 38,
+     "w": 94,
+     "h": 206,
+     "muzzle": [
+      7342,
+      -5342
+     ]
+    },
+    "heavy3": {
+     "file": "wakizashi_heavy3.png",
+     "x": 204,
+     "y": 183,
+     "w": 434,
+     "h": 217,
+     "muzzle": [
+      204,
+      348
+     ]
+    },
+    "heavy4": {
+     "file": "wakizashi_heavy4.png",
+     "x": 227,
+     "y": 286,
+     "w": 191,
+     "h": 114,
+     "muzzle": [
+      2,
+      544
+     ]
+    },
+    "recover": {
+     "file": "wakizashi_recover.png",
+     "x": 271,
+     "y": 180,
+     "w": 369,
+     "h": 220,
+     "muzzle": [
+      276,
+      180
+     ]
+    },
+    "block": {
+     "file": "wakizashi_block.png",
+     "x": 0,
+     "y": 194,
+     "w": 604,
+     "h": 206,
+     "muzzle": [
+      -6,
+      223
+     ]
+    },
+    "inspect1": {
+     "file": "wakizashi_inspect1.png",
+     "x": 296,
+     "y": 0,
+     "w": 220,
+     "h": 400,
+     "muzzle": [
+      254,
+      -100
+     ]
+    },
+    "inspect2": {
+     "file": "wakizashi_inspect2.png",
+     "x": 421,
+     "y": 0,
+     "w": 179,
+     "h": 400,
+     "muzzle": [
+      579,
+      -61
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.072
+     ],
+     [
+      "light2",
+      0.054
+     ],
+     [
+      "light3",
+      0.089
+     ],
+     [
+      "recover",
+      0.089
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.161
+     ],
+     [
+      "heavy2",
+      0.125
+     ],
+     [
+      "heavy3",
+      0.063
+     ],
+     [
+      "heavy4",
+      0.107
+     ],
+     [
+      "recover",
+      0.143
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.072
+    ],
+    [
+     "light2",
+     0.054
+    ],
+    [
+     "light3",
+     0.089
+    ],
+    [
+     "recover",
+     0.089
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "wakizashi",
+   "sound": {
+    "preset": "sword",
+    "pitch": 1.1
+   },
+   "notes": ""
+  },
+  "nodachi": {
+   "name": "Nodachi",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Swords",
+   "packs": [
+    "japanese",
+    "historical"
+   ],
+   "tags": [
+    "sword",
+    "japanese",
+    "very long",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 62,
+    "heavyDamage": 130,
+    "speed": 0.9,
+    "reach": 1.95,
+    "shotsPerSecond": 0.9,
+    "range": 1.95,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "nodachi_idle.png",
+     "x": 216,
+     "y": 0,
+     "w": 315,
+     "h": 400,
+     "muzzle": [
+      221,
+      -11
+     ]
+    },
+    "light1": {
+     "file": "nodachi_light1.png",
+     "x": 465,
+     "y": 49,
+     "w": 175,
+     "h": 351,
+     "muzzle": [
+      745,
+      -113
+     ]
+    },
+    "light2": {
+     "file": "nodachi_light2.png",
+     "x": 57,
+     "y": 189,
+     "w": 499,
+     "h": 211,
+     "muzzle": [
+      66,
+      190
+     ]
+    },
+    "light3": {
+     "file": "nodachi_light3.png",
+     "x": 0,
+     "y": 235,
+     "w": 472,
+     "h": 165,
+     "muzzle": [
+      -96,
+      177
+     ]
+    },
+    "heavy1": {
+     "file": "nodachi_heavy1.png",
+     "x": 509,
+     "y": 0,
+     "w": 131,
+     "h": 400,
+     "muzzle": [
+      701,
+      -516
+     ]
+    },
+    "heavy2": {
+     "file": "nodachi_heavy2.png",
+     "x": 432,
+     "y": 75,
+     "w": 208,
+     "h": 325,
+     "muzzle": [
+      -102,
+      1260
+     ]
+    },
+    "heavy3": {
+     "file": "nodachi_heavy3.png",
+     "x": 203,
+     "y": 65,
+     "w": 361,
+     "h": 335,
+     "muzzle": [
+      207,
+      65
+     ]
+    },
+    "heavy4": {
+     "file": "nodachi_heavy4.png",
+     "x": 161,
+     "y": 256,
+     "w": 289,
+     "h": 144,
+     "muzzle": [
+      163,
+      256
+     ]
+    },
+    "recover": {
+     "file": "nodachi_recover.png",
+     "x": 269,
+     "y": 45,
+     "w": 274,
+     "h": 355,
+     "muzzle": [
+      277,
+      45
+     ]
+    },
+    "block": {
+     "file": "nodachi_block.png",
+     "x": 171,
+     "y": 0,
+     "w": 469,
+     "h": 400,
+     "muzzle": [
+      -96,
+      -294
+     ]
+    },
+    "inspect1": {
+     "file": "nodachi_inspect1.png",
+     "x": 170,
+     "y": 0,
+     "w": 333,
+     "h": 400,
+     "muzzle": [
+      162,
+      -12
+     ]
+    },
+    "inspect2": {
+     "file": "nodachi_inspect2.png",
+     "x": 312,
+     "y": 0,
+     "w": 210,
+     "h": 400,
+     "muzzle": [
+      316,
+      -36
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.16
+     ],
+     [
+      "light2",
+      0.08
+     ],
+     [
+      "light3",
+      0.14
+     ],
+     [
+      "recover",
+      0.18
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.3
+     ],
+     [
+      "heavy2",
+      0.24
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.18
+     ],
+     [
+      "recover",
+      0.28
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.16
+    ],
+    [
+     "light2",
+     0.08
+    ],
+    [
+     "light3",
+     0.14
+    ],
+    [
+     "recover",
+     0.18
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "nodachi",
+   "sound": {
+    "preset": "swing-heavy",
+    "pitch": 1.0
+   },
+   "notes": ""
+  },
+  "rapier": {
+   "name": "Rapier",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Swords",
+   "packs": [
+    "historical",
+    "pirate"
+   ],
+   "tags": [
+    "sword",
+    "thrusting",
+    "swept hilt",
+    "thin"
+   ],
+   "stats": {
+    "damage": 32,
+    "heavyDamage": 66,
+    "speed": 1.95,
+    "reach": 1.65,
+    "shotsPerSecond": 1.95,
+    "range": 1.65,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "rapier_idle.png",
+     "x": 350,
+     "y": 0,
+     "w": 290,
+     "h": 400,
+     "muzzle": [
+      334,
+      -39
+     ]
+    },
+    "light1": {
+     "file": "rapier_light1.png",
+     "x": 470,
+     "y": 173,
+     "w": 170,
+     "h": 227,
+     "muzzle": [
+      768,
+      -197
+     ]
+    },
+    "light2": {
+     "file": "rapier_light2.png",
+     "x": 52,
+     "y": 177,
+     "w": 525,
+     "h": 223,
+     "muzzle": [
+      52,
+      177
+     ]
+    },
+    "light3": {
+     "file": "rapier_light3.png",
+     "x": 0,
+     "y": 308,
+     "w": 445,
+     "h": 92,
+     "muzzle": [
+      -421,
+      437
+     ]
+    },
+    "heavy1": {
+     "file": "rapier_heavy1.png",
+     "x": 466,
+     "y": 68,
+     "w": 174,
+     "h": 277,
+     "muzzle": [
+      912,
+      -664
+     ]
+    },
+    "heavy2": {
+     "file": "rapier_heavy2.png",
+     "x": 523,
+     "y": 0,
+     "w": 117,
+     "h": 257,
+     "muzzle": [
+      -2625,
+      3194
+     ]
+    },
+    "heavy3": {
+     "file": "rapier_heavy3.png",
+     "x": 139,
+     "y": 182,
+     "w": 498,
+     "h": 218,
+     "muzzle": [
+      134,
+      403
+     ]
+    },
+    "heavy4": {
+     "file": "rapier_heavy4.png",
+     "x": 215,
+     "y": 285,
+     "w": 203,
+     "h": 115,
+     "muzzle": [
+      -143,
+      675
+     ]
+    },
+    "recover": {
+     "file": "rapier_recover.png",
+     "x": 206,
+     "y": 143,
+     "w": 434,
+     "h": 257,
+     "muzzle": [
+      205,
+      142
+     ]
+    },
+    "block": {
+     "file": "rapier_block.png",
+     "x": 0,
+     "y": 107,
+     "w": 626,
+     "h": 293,
+     "muzzle": [
+      -233,
+      157
+     ]
+    },
+    "inspect1": {
+     "file": "rapier_inspect1.png",
+     "x": 240,
+     "y": 0,
+     "w": 333,
+     "h": 400,
+     "muzzle": [
+      230,
+      -251
+     ]
+    },
+    "inspect2": {
+     "file": "rapier_inspect2.png",
+     "x": 338,
+     "y": 0,
+     "w": 302,
+     "h": 400,
+     "muzzle": [
+      575,
+      -201
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.07
+     ],
+     [
+      "light2",
+      0.052
+     ],
+     [
+      "light3",
+      0.087
+     ],
+     [
+      "recover",
+      0.087
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.157
+     ],
+     [
+      "heavy2",
+      0.122
+     ],
+     [
+      "heavy3",
+      0.061
+     ],
+     [
+      "heavy4",
+      0.105
+     ],
+     [
+      "recover",
+      0.139
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.07
+    ],
+    [
+     "light2",
+     0.052
+    ],
+    [
+     "light3",
+     0.087
+    ],
+    [
+     "recover",
+     0.087
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "rapier",
+   "sound": {
+    "preset": "swing-sword",
+    "pitch": 1.2
+   },
+   "notes": ""
+  },
+  "scimitar": {
+   "name": "Scimitar",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Swords",
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "tags": [
+    "sword",
+    "curved",
+    "flared",
+    "one-handed"
+   ],
+   "stats": {
+    "damage": 40,
+    "heavyDamage": 80,
+    "speed": 1.7,
+    "reach": 1.5,
+    "shotsPerSecond": 1.7,
+    "range": 1.5,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "scimitar_idle.png",
+     "x": 403,
+     "y": 1,
+     "w": 191,
+     "h": 399,
+     "muzzle": [
+      413,
+      1
+     ]
+    },
+    "light1": {
+     "file": "scimitar_light1.png",
+     "x": 387,
+     "y": 96,
+     "w": 253,
+     "h": 304,
+     "muzzle": [
+      909,
+      -199
+     ]
+    },
+    "light2": {
+     "file": "scimitar_light2.png",
+     "x": 152,
+     "y": 198,
+     "w": 488,
+     "h": 202,
+     "muzzle": [
+      155,
+      198
+     ]
+    },
+    "light3": {
+     "file": "scimitar_light3.png",
+     "x": 0,
+     "y": 326,
+     "w": 640,
+     "h": 74,
+     "muzzle": [
+      -126,
+      371
+     ]
+    },
+    "heavy1": {
+     "file": "scimitar_heavy1.png",
+     "x": 352,
+     "y": 0,
+     "w": 288,
+     "h": 400,
+     "muzzle": [
+      1169,
+      -740
+     ]
+    },
+    "heavy2": {
+     "file": "scimitar_heavy2.png",
+     "x": 144,
+     "y": 12,
+     "w": 496,
+     "h": 388,
+     "muzzle": [
+      -2488,
+      2319
+     ]
+    },
+    "heavy3": {
+     "file": "scimitar_heavy3.png",
+     "x": 186,
+     "y": 197,
+     "w": 454,
+     "h": 203,
+     "muzzle": [
+      187,
+      332
+     ]
+    },
+    "heavy4": {
+     "file": "scimitar_heavy4.png",
+     "x": 227,
+     "y": 296,
+     "w": 413,
+     "h": 104,
+     "muzzle": [
+      -37,
+      517
+     ]
+    },
+    "recover": {
+     "file": "scimitar_recover.png",
+     "x": 271,
+     "y": 137,
+     "w": 354,
+     "h": 263,
+     "muzzle": [
+      274,
+      137
+     ]
+    },
+    "block": {
+     "file": "scimitar_block.png",
+     "x": 0,
+     "y": 146,
+     "w": 640,
+     "h": 254,
+     "muzzle": [
+      -129,
+      271
+     ]
+    },
+    "inspect1": {
+     "file": "scimitar_inspect1.png",
+     "x": 268,
+     "y": 0,
+     "w": 372,
+     "h": 400,
+     "muzzle": [
+      169,
+      -179
+     ]
+    },
+    "inspect2": {
+     "file": "scimitar_inspect2.png",
+     "x": 307,
+     "y": 0,
+     "w": 290,
+     "h": 400,
+     "muzzle": [
+      633,
+      -98
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.08
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.1
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.18
+     ],
+     [
+      "heavy2",
+      0.14
+     ],
+     [
+      "heavy3",
+      0.07
+     ],
+     [
+      "heavy4",
+      0.12
+     ],
+     [
+      "recover",
+      0.16
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.08
+    ],
+    [
+     "light2",
+     0.06
+    ],
+    [
+     "light3",
+     0.1
+    ],
+    [
+     "recover",
+     0.1
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "scimitar",
+   "sound": {
+    "preset": "sword",
+    "pitch": 1.0
+   },
+   "notes": ""
+  },
+  "cutlass": {
+   "name": "Cutlass",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Swords",
+   "packs": [
+    "pirate",
+    "historical"
+   ],
+   "tags": [
+    "sword",
+    "curved",
+    "shell guard",
+    "sailor"
+   ],
+   "stats": {
+    "damage": 38,
+    "heavyDamage": 74,
+    "speed": 1.75,
+    "reach": 1.45,
+    "shotsPerSecond": 1.75,
+    "range": 1.45,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "cutlass_idle.png",
+     "x": 383,
+     "y": 0,
+     "w": 257,
+     "h": 400,
+     "muzzle": [
+      402,
+      25
+     ]
+    },
+    "light1": {
+     "file": "cutlass_light1.png",
+     "x": 504,
+     "y": 123,
+     "w": 136,
+     "h": 266,
+     "muzzle": [
+      826,
+      -132
+     ]
+    },
+    "light2": {
+     "file": "cutlass_light2.png",
+     "x": 111,
+     "y": 185,
+     "w": 466,
+     "h": 215,
+     "muzzle": [
+      158,
+      202
+     ]
+    },
+    "light3": {
+     "file": "cutlass_light3.png",
+     "x": 0,
+     "y": 315,
+     "w": 432,
+     "h": 85,
+     "muzzle": [
+      -120,
+      382
+     ]
+    },
+    "heavy1": {
+     "file": "cutlass_heavy1.png",
+     "x": 494,
+     "y": 17,
+     "w": 146,
+     "h": 284,
+     "muzzle": [
+      975,
+      -516
+     ]
+    },
+    "heavy2": {
+     "file": "cutlass_heavy2.png",
+     "x": 517,
+     "y": 12,
+     "w": 123,
+     "h": 216,
+     "muzzle": [
+      -12916,
+      10511
+     ]
+    },
+    "heavy3": {
+     "file": "cutlass_heavy3.png",
+     "x": 156,
+     "y": 182,
+     "w": 481,
+     "h": 218,
+     "muzzle": [
+      196,
+      342
+     ]
+    },
+    "heavy4": {
+     "file": "cutlass_heavy4.png",
+     "x": 220,
+     "y": 286,
+     "w": 198,
+     "h": 114,
+     "muzzle": [
+      -16,
+      535
+     ]
+    },
+    "recover": {
+     "file": "cutlass_recover.png",
+     "x": 249,
+     "y": 124,
+     "w": 391,
+     "h": 276,
+     "muzzle": [
+      274,
+      162
+     ]
+    },
+    "block": {
+     "file": "cutlass_block.png",
+     "x": 0,
+     "y": 150,
+     "w": 604,
+     "h": 250,
+     "muzzle": [
+      -57,
+      240
+     ]
+    },
+    "inspect1": {
+     "file": "cutlass_inspect1.png",
+     "x": 287,
+     "y": 0,
+     "w": 273,
+     "h": 400,
+     "muzzle": [
+      221,
+      -133
+     ]
+    },
+    "inspect2": {
+     "file": "cutlass_inspect2.png",
+     "x": 386,
+     "y": 0,
+     "w": 215,
+     "h": 400,
+     "muzzle": [
+      601,
+      -79
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.078
+     ],
+     [
+      "light2",
+      0.058
+     ],
+     [
+      "light3",
+      0.097
+     ],
+     [
+      "recover",
+      0.097
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.175
+     ],
+     [
+      "heavy2",
+      0.136
+     ],
+     [
+      "heavy3",
+      0.068
+     ],
+     [
+      "heavy4",
+      0.117
+     ],
+     [
+      "recover",
+      0.155
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.078
+    ],
+    [
+     "light2",
+     0.058
+    ],
+    [
+     "light3",
+     0.097
+    ],
+    [
+     "recover",
+     0.097
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "cutlass",
+   "sound": {
+    "preset": "sword",
+    "pitch": 1.0
+   },
+   "notes": ""
+  },
+  "falchion": {
+   "name": "Falchion",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Swords",
+   "packs": [
+    "medieval",
+    "fantasy"
+   ],
+   "tags": [
+    "sword",
+    "cleaver-like",
+    "wide tip",
+    "one-handed"
+   ],
+   "stats": {
+    "damage": 42,
+    "heavyDamage": 82,
+    "speed": 1.6,
+    "reach": 1.45,
+    "shotsPerSecond": 1.6,
+    "range": 1.45,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "falchion_idle.png",
+     "x": 353,
+     "y": 28,
+     "w": 287,
+     "h": 372,
+     "muzzle": [
+      373,
+      29
+     ]
+    },
+    "light1": {
+     "file": "falchion_light1.png",
+     "x": 522,
+     "y": 104,
+     "w": 118,
+     "h": 296,
+     "muzzle": [
+      750,
+      -102
+     ]
+    },
+    "light2": {
+     "file": "falchion_light2.png",
+     "x": 122,
+     "y": 199,
+     "w": 454,
+     "h": 201,
+     "muzzle": [
+      131,
+      199
+     ]
+    },
+    "light3": {
+     "file": "falchion_light3.png",
+     "x": 0,
+     "y": 325,
+     "w": 431,
+     "h": 75,
+     "muzzle": [
+      -185,
+      407
+     ]
+    },
+    "heavy1": {
+     "file": "falchion_heavy1.png",
+     "x": 516,
+     "y": 1,
+     "w": 124,
+     "h": 320,
+     "muzzle": [
+      840,
+      -416
+     ]
+    },
+    "heavy2": {
+     "file": "falchion_heavy2.png",
+     "x": 547,
+     "y": 17,
+     "w": 93,
+     "h": 226,
+     "muzzle": [
+      8777,
+      -7182
+     ]
+    },
+    "heavy3": {
+     "file": "falchion_heavy3.png",
+     "x": 186,
+     "y": 183,
+     "w": 452,
+     "h": 217,
+     "muzzle": [
+      187,
+      369
+     ]
+    },
+    "heavy4": {
+     "file": "falchion_heavy4.png",
+     "x": 233,
+     "y": 286,
+     "w": 185,
+     "h": 114,
+     "muzzle": [
+      -28,
+      588
+     ]
+    },
+    "recover": {
+     "file": "falchion_recover.png",
+     "x": 245,
+     "y": 179,
+     "w": 395,
+     "h": 221,
+     "muzzle": [
+      253,
+      179
+     ]
+    },
+    "block": {
+     "file": "falchion_block.png",
+     "x": 0,
+     "y": 132,
+     "w": 604,
+     "h": 268,
+     "muzzle": [
+      -42,
+      193
+     ]
+    },
+    "inspect1": {
+     "file": "falchion_inspect1.png",
+     "x": 304,
+     "y": 0,
+     "w": 239,
+     "h": 400,
+     "muzzle": [
+      266,
+      -128
+     ]
+    },
+    "inspect2": {
+     "file": "falchion_inspect2.png",
+     "x": 375,
+     "y": 0,
+     "w": 224,
+     "h": 400,
+     "muzzle": [
+      564,
+      -95
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.085
+     ],
+     [
+      "light2",
+      0.064
+     ],
+     [
+      "light3",
+      0.106
+     ],
+     [
+      "recover",
+      0.106
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.191
+     ],
+     [
+      "heavy2",
+      0.149
+     ],
+     [
+      "heavy3",
+      0.074
+     ],
+     [
+      "heavy4",
+      0.128
+     ],
+     [
+      "recover",
+      0.17
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.085
+    ],
+    [
+     "light2",
+     0.064
+    ],
+    [
+     "light3",
+     0.106
+    ],
+    [
+     "recover",
+     0.106
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "falchion",
+   "sound": {
+    "preset": "sword",
+    "pitch": 0.9
+   },
+   "notes": ""
+  },
+  "gladius": {
+   "name": "Gladius",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Swords",
+   "packs": [
+    "roman",
+    "historical"
+   ],
+   "tags": [
+    "sword",
+    "short",
+    "roman",
+    "stabbing"
+   ],
+   "stats": {
+    "damage": 36,
+    "heavyDamage": 70,
+    "speed": 1.9,
+    "reach": 1.35,
+    "shotsPerSecond": 1.9,
+    "range": 1.35,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "gladius_idle.png",
+     "x": 383,
+     "y": 63,
+     "w": 257,
+     "h": 337,
+     "muzzle": [
+      384,
+      63
+     ]
+    },
+    "light1": {
+     "file": "gladius_light1.png",
+     "x": 540,
+     "y": 113,
+     "w": 100,
+     "h": 287,
+     "muzzle": [
+      724,
+      -51
+     ]
+    },
+    "light2": {
+     "file": "gladius_light2.png",
+     "x": 161,
+     "y": 208,
+     "w": 415,
+     "h": 192,
+     "muzzle": [
+      161,
+      209
+     ]
+    },
+    "light3": {
+     "file": "gladius_light3.png",
+     "x": 0,
+     "y": 317,
+     "w": 436,
+     "h": 83,
+     "muzzle": [
+      -113,
+      403
+     ]
+    },
+    "heavy1": {
+     "file": "gladius_heavy1.png",
+     "x": 528,
+     "y": 7,
+     "w": 112,
+     "h": 329,
+     "muzzle": [
+      785,
+      -302
+     ]
+    },
+    "heavy2": {
+     "file": "gladius_heavy2.png",
+     "x": 537,
+     "y": 31,
+     "w": 103,
+     "h": 220,
+     "muzzle": [
+      2798,
+      -1848
+     ]
+    },
+    "heavy3": {
+     "file": "gladius_heavy3.png",
+     "x": 209,
+     "y": 183,
+     "w": 429,
+     "h": 217,
+     "muzzle": [
+      210,
+      361
+     ]
+    },
+    "heavy4": {
+     "file": "gladius_heavy4.png",
+     "x": 221,
+     "y": 287,
+     "w": 198,
+     "h": 113,
+     "muzzle": [
+      16,
+      567
+     ]
+    },
+    "recover": {
+     "file": "gladius_recover.png",
+     "x": 273,
+     "y": 202,
+     "w": 367,
+     "h": 198,
+     "muzzle": [
+      273,
+      202
+     ]
+    },
+    "block": {
+     "file": "gladius_block.png",
+     "x": 38,
+     "y": 186,
+     "w": 578,
+     "h": 214,
+     "muzzle": [
+      38,
+      196
+     ]
+    },
+    "inspect1": {
+     "file": "gladius_inspect1.png",
+     "x": 297,
+     "y": 0,
+     "w": 221,
+     "h": 400,
+     "muzzle": [
+      294,
+      -71
+     ]
+    },
+    "inspect2": {
+     "file": "gladius_inspect2.png",
+     "x": 421,
+     "y": 0,
+     "w": 177,
+     "h": 400,
+     "muzzle": [
+      550,
+      -51
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.072
+     ],
+     [
+      "light2",
+      0.054
+     ],
+     [
+      "light3",
+      0.089
+     ],
+     [
+      "recover",
+      0.089
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.161
+     ],
+     [
+      "heavy2",
+      0.125
+     ],
+     [
+      "heavy3",
+      0.063
+     ],
+     [
+      "heavy4",
+      0.107
+     ],
+     [
+      "recover",
+      0.143
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.072
+    ],
+    [
+     "light2",
+     0.054
+    ],
+    [
+     "light3",
+     0.089
+    ],
+    [
+     "recover",
+     0.089
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "gladius",
+   "sound": {
+    "preset": "sword",
+    "pitch": 1.05
+   },
+   "notes": ""
+  },
+  "jian": {
+   "name": "Jian",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Swords",
+   "packs": [
+    "chinese",
+    "historical"
+   ],
+   "tags": [
+    "sword",
+    "straight",
+    "double edge",
+    "tassel"
+   ],
+   "stats": {
+    "damage": 34,
+    "heavyDamage": 68,
+    "speed": 1.9,
+    "reach": 1.5,
+    "shotsPerSecond": 1.9,
+    "range": 1.5,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "jian_idle.png",
+     "x": 348,
+     "y": 0,
+     "w": 292,
+     "h": 400,
+     "muzzle": [
+      350,
+      -6
+     ]
+    },
+    "light1": {
+     "file": "jian_light1.png",
+     "x": 545,
+     "y": 145,
+     "w": 95,
+     "h": 255,
+     "muzzle": [
+      753,
+      -148
+     ]
+    },
+    "light2": {
+     "file": "jian_light2.png",
+     "x": 88,
+     "y": 187,
+     "w": 552,
+     "h": 213,
+     "muzzle": [
+      88,
+      188
+     ]
+    },
+    "light3": {
+     "file": "jian_light3.png",
+     "x": 0,
+     "y": 314,
+     "w": 570,
+     "h": 86,
+     "muzzle": [
+      -306,
+      424
+     ]
+    },
+    "heavy1": {
+     "file": "jian_heavy1.png",
+     "x": 519,
+     "y": 40,
+     "w": 121,
+     "h": 360,
+     "muzzle": [
+      865,
+      -528
+     ]
+    },
+    "heavy2": {
+     "file": "jian_heavy2.png",
+     "x": 443,
+     "y": 24,
+     "w": 197,
+     "h": 314,
+     "muzzle": [
+      -8981,
+      9105
+     ]
+    },
+    "heavy3": {
+     "file": "jian_heavy3.png",
+     "x": 159,
+     "y": 115,
+     "w": 481,
+     "h": 285,
+     "muzzle": [
+      159,
+      389
+     ]
+    },
+    "heavy4": {
+     "file": "jian_heavy4.png",
+     "x": 231,
+     "y": 243,
+     "w": 262,
+     "h": 157,
+     "muzzle": [
+      -86,
+      636
+     ]
+    },
+    "recover": {
+     "file": "jian_recover.png",
+     "x": 226,
+     "y": 161,
+     "w": 414,
+     "h": 239,
+     "muzzle": [
+      226,
+      161
+     ]
+    },
+    "block": {
+     "file": "jian_block.png",
+     "x": 0,
+     "y": 179,
+     "w": 640,
+     "h": 221,
+     "muzzle": [
+      -135,
+      171
+     ]
+    },
+    "inspect1": {
+     "file": "jian_inspect1.png",
+     "x": 305,
+     "y": 0,
+     "w": 211,
+     "h": 400,
+     "muzzle": [
+      251,
+      -191
+     ]
+    },
+    "inspect2": {
+     "file": "jian_inspect2.png",
+     "x": 422,
+     "y": 0,
+     "w": 178,
+     "h": 400,
+     "muzzle": [
+      567,
+      -151
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.072
+     ],
+     [
+      "light2",
+      0.054
+     ],
+     [
+      "light3",
+      0.089
+     ],
+     [
+      "recover",
+      0.089
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.161
+     ],
+     [
+      "heavy2",
+      0.125
+     ],
+     [
+      "heavy3",
+      0.063
+     ],
+     [
+      "heavy4",
+      0.107
+     ],
+     [
+      "recover",
+      0.143
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.072
+    ],
+    [
+     "light2",
+     0.054
+    ],
+    [
+     "light3",
+     0.089
+    ],
+    [
+     "recover",
+     0.089
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "jian",
+   "sound": {
+    "preset": "swing-sword",
+    "pitch": 1.1
+   },
+   "notes": ""
+  },
+  "dao": {
+   "name": "Dao",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Swords",
+   "packs": [
+    "chinese",
+    "historical"
+   ],
+   "tags": [
+    "sword",
+    "sabre",
+    "single edge",
+    "disc guard"
+   ],
+   "stats": {
+    "damage": 40,
+    "heavyDamage": 78,
+    "speed": 1.7,
+    "reach": 1.45,
+    "shotsPerSecond": 1.7,
+    "range": 1.45,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "dao_idle.png",
+     "x": 372,
+     "y": 0,
+     "w": 268,
+     "h": 400,
+     "muzzle": [
+      397,
+      6
+     ]
+    },
+    "light1": {
+     "file": "dao_light1.png",
+     "x": 545,
+     "y": 140,
+     "w": 95,
+     "h": 260,
+     "muzzle": [
+      848,
+      -167
+     ]
+    },
+    "light2": {
+     "file": "dao_light2.png",
+     "x": 112,
+     "y": 186,
+     "w": 464,
+     "h": 214,
+     "muzzle": [
+      143,
+      197
+     ]
+    },
+    "light3": {
+     "file": "dao_light3.png",
+     "x": 0,
+     "y": 322,
+     "w": 445,
+     "h": 78,
+     "muzzle": [
+      -155,
+      384
+     ]
+    },
+    "heavy1": {
+     "file": "dao_heavy1.png",
+     "x": 537,
+     "y": 36,
+     "w": 103,
+     "h": 319,
+     "muzzle": [
+      1032,
+      -618
+     ]
+    },
+    "heavy2": {
+     "file": "dao_heavy2.png",
+     "x": 538,
+     "y": 34,
+     "w": 102,
+     "h": 233,
+     "muzzle": [
+      -4085,
+      3734
+     ]
+    },
+    "heavy3": {
+     "file": "dao_heavy3.png",
+     "x": 159,
+     "y": 181,
+     "w": 479,
+     "h": 219,
+     "muzzle": [
+      184,
+      346
+     ]
+    },
+    "heavy4": {
+     "file": "dao_heavy4.png",
+     "x": 227,
+     "y": 286,
+     "w": 191,
+     "h": 114,
+     "muzzle": [
+      -40,
+      544
+     ]
+    },
+    "recover": {
+     "file": "dao_recover.png",
+     "x": 246,
+     "y": 127,
+     "w": 394,
+     "h": 273,
+     "muzzle": [
+      264,
+      149
+     ]
+    },
+    "block": {
+     "file": "dao_block.png",
+     "x": 0,
+     "y": 183,
+     "w": 629,
+     "h": 217,
+     "muzzle": [
+      -109,
+      241
+     ]
+    },
+    "inspect1": {
+     "file": "dao_inspect1.png",
+     "x": 297,
+     "y": 0,
+     "w": 219,
+     "h": 400,
+     "muzzle": [
+      202,
+      -168
+     ]
+    },
+    "inspect2": {
+     "file": "dao_inspect2.png",
+     "x": 418,
+     "y": 0,
+     "w": 181,
+     "h": 400,
+     "muzzle": [
+      610,
+      -104
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.08
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.1
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.18
+     ],
+     [
+      "heavy2",
+      0.14
+     ],
+     [
+      "heavy3",
+      0.07
+     ],
+     [
+      "heavy4",
+      0.12
+     ],
+     [
+      "recover",
+      0.16
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.08
+    ],
+    [
+     "light2",
+     0.06
+    ],
+    [
+     "light3",
+     0.1
+    ],
+    [
+     "recover",
+     0.1
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "dao",
+   "sound": {
+    "preset": "sword",
+    "pitch": 0.95
+   },
+   "notes": ""
+  },
+  "kukri_sword": {
+   "name": "Kukri sword",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Swords",
+   "packs": [
+    "military",
+    "fantasy"
+   ],
+   "tags": [
+    "sword",
+    "kukri",
+    "forward curve",
+    "chopper"
+   ],
+   "stats": {
+    "damage": 44,
+    "heavyDamage": 84,
+    "speed": 1.55,
+    "reach": 1.45,
+    "shotsPerSecond": 1.55,
+    "range": 1.45,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "kukri_sword_idle.png",
+     "x": 278,
+     "y": 23,
+     "w": 362,
+     "h": 377,
+     "muzzle": [
+      278,
+      24
+     ]
+    },
+    "light1": {
+     "file": "kukri_sword_light1.png",
+     "x": 544,
+     "y": 0,
+     "w": 96,
+     "h": 400,
+     "muzzle": [
+      598,
+      -56
+     ]
+    },
+    "light2": {
+     "file": "kukri_sword_light2.png",
+     "x": 9,
+     "y": 182,
+     "w": 602,
+     "h": 218,
+     "muzzle": [
+      9,
+      183
+     ]
+    },
+    "light3": {
+     "file": "kukri_sword_light3.png",
+     "x": 0,
+     "y": 310,
+     "w": 478,
+     "h": 90,
+     "muzzle": [
+      -621,
+      556
+     ]
+    },
+    "heavy1": {
+     "file": "kukri_sword_heavy1.png",
+     "x": 511,
+     "y": 0,
+     "w": 129,
+     "h": 390,
+     "muzzle": [
+      618,
+      -276
+     ]
+    },
+    "heavy2": {
+     "file": "kukri_sword_heavy2.png",
+     "x": 495,
+     "y": 63,
+     "w": 145,
+     "h": 230,
+     "muzzle": [
+      1846,
+      -1666
+     ]
+    },
+    "heavy3": {
+     "file": "kukri_sword_heavy3.png",
+     "x": 198,
+     "y": 159,
+     "w": 440,
+     "h": 241,
+     "muzzle": [
+      143,
+      475
+     ]
+    },
+    "heavy4": {
+     "file": "kukri_sword_heavy4.png",
+     "x": 225,
+     "y": 280,
+     "w": 197,
+     "h": 120,
+     "muzzle": [
+      -106,
+      829
+     ]
+    },
+    "recover": {
+     "file": "kukri_sword_recover.png",
+     "x": 181,
+     "y": 221,
+     "w": 459,
+     "h": 179,
+     "muzzle": [
+      181,
+      222
+     ]
+    },
+    "block": {
+     "file": "kukri_sword_block.png",
+     "x": 0,
+     "y": 56,
+     "w": 640,
+     "h": 344,
+     "muzzle": [
+      -38,
+      58
+     ]
+    },
+    "inspect1": {
+     "file": "kukri_sword_inspect1.png",
+     "x": 335,
+     "y": 0,
+     "w": 183,
+     "h": 400,
+     "muzzle": [
+      374,
+      -140
+     ]
+    },
+    "inspect2": {
+     "file": "kukri_sword_inspect2.png",
+     "x": 420,
+     "y": 0,
+     "w": 178,
+     "h": 400,
+     "muzzle": [
+      460,
+      -167
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.088
+     ],
+     [
+      "light2",
+      0.066
+     ],
+     [
+      "light3",
+      0.11
+     ],
+     [
+      "recover",
+      0.11
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.197
+     ],
+     [
+      "heavy2",
+      0.154
+     ],
+     [
+      "heavy3",
+      0.077
+     ],
+     [
+      "heavy4",
+      0.132
+     ],
+     [
+      "recover",
+      0.175
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.088
+    ],
+    [
+     "light2",
+     0.066
+    ],
+    [
+     "light3",
+     0.11
+    ],
+    [
+     "recover",
+     0.11
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "kukri_sword",
+   "sound": {
+    "preset": "sword",
+    "pitch": 0.85
+   },
+   "notes": ""
+  },
+  "fantasy_sword": {
+   "name": "Fantasy sword",
+   "base": "axe",
+   "profile": "sword",
+   "group": "Swords",
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "sword",
+    "winged guard",
+    "gem",
+    "flared blade"
+   ],
+   "stats": {
+    "damage": 42,
+    "heavyDamage": 84,
+    "speed": 1.7,
+    "reach": 1.55,
+    "shotsPerSecond": 1.7,
+    "range": 1.55,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "fantasy_sword_idle.png",
+     "x": 344,
+     "y": 0,
+     "w": 296,
+     "h": 400,
+     "muzzle": [
+      350,
+      -6
+     ]
+    },
+    "light1": {
+     "file": "fantasy_sword_light1.png",
+     "x": 502,
+     "y": 108,
+     "w": 138,
+     "h": 292,
+     "muzzle": [
+      753,
+      -148
+     ]
+    },
+    "light2": {
+     "file": "fantasy_sword_light2.png",
+     "x": 88,
+     "y": 187,
+     "w": 488,
+     "h": 213,
+     "muzzle": [
+      88,
+      188
+     ]
+    },
+    "light3": {
+     "file": "fantasy_sword_light3.png",
+     "x": 0,
+     "y": 316,
+     "w": 444,
+     "h": 84,
+     "muzzle": [
+      -304,
+      424
+     ]
+    },
+    "heavy1": {
+     "file": "fantasy_sword_heavy1.png",
+     "x": 496,
+     "y": 4,
+     "w": 144,
+     "h": 338,
+     "muzzle": [
+      864,
+      -526
+     ]
+    },
+    "heavy2": {
+     "file": "fantasy_sword_heavy2.png",
+     "x": 536,
+     "y": 0,
+     "w": 104,
+     "h": 255,
+     "muzzle": [
+      -9237,
+      9343
+     ]
+    },
+    "heavy3": {
+     "file": "fantasy_sword_heavy3.png",
+     "x": 159,
+     "y": 183,
+     "w": 479,
+     "h": 217,
+     "muzzle": [
+      159,
+      389
+     ]
+    },
+    "heavy4": {
+     "file": "fantasy_sword_heavy4.png",
+     "x": 199,
+     "y": 286,
+     "w": 219,
+     "h": 114,
+     "muzzle": [
+      -86,
+      636
+     ]
+    },
+    "recover": {
+     "file": "fantasy_sword_recover.png",
+     "x": 226,
+     "y": 161,
+     "w": 414,
+     "h": 239,
+     "muzzle": [
+      226,
+      161
+     ]
+    },
+    "block": {
+     "file": "fantasy_sword_block.png",
+     "x": 0,
+     "y": 117,
+     "w": 623,
+     "h": 283,
+     "muzzle": [
+      -134,
+      171
+     ]
+    },
+    "inspect1": {
+     "file": "fantasy_sword_inspect1.png",
+     "x": 249,
+     "y": 0,
+     "w": 277,
+     "h": 400,
+     "muzzle": [
+      252,
+      -190
+     ]
+    },
+    "inspect2": {
+     "file": "fantasy_sword_inspect2.png",
+     "x": 374,
+     "y": 0,
+     "w": 266,
+     "h": 400,
+     "muzzle": [
+      567,
+      -151
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.08
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.1
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.18
+     ],
+     [
+      "heavy2",
+      0.14
+     ],
+     [
+      "heavy3",
+      0.07
+     ],
+     [
+      "heavy4",
+      0.12
+     ],
+     [
+      "recover",
+      0.16
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.08
+    ],
+    [
+     "light2",
+     0.06
+    ],
+    [
+     "light3",
+     0.1
+    ],
+    [
+     "recover",
+     0.1
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "fantasy_sword",
+   "sound": {
+    "preset": "sword",
+    "pitch": 1.0
+   },
+   "notes": ""
+  },
+  "energy_sword": {
+   "name": "Energy sword",
+   "base": "axe",
+   "profile": "energy",
+   "group": "Swords",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "sword",
+    "energy",
+    "hard light",
+    "spine",
+    "cyan"
+   ],
+   "stats": {
+    "damage": 50,
+    "heavyDamage": 105,
+    "speed": 1.75,
+    "reach": 1.6,
+    "shotsPerSecond": 1.75,
+    "range": 1.6,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "energy_sword_idle.png",
+     "x": 346,
+     "y": 0,
+     "w": 294,
+     "h": 400,
+     "muzzle": [
+      351,
+      2
+     ]
+    },
+    "light1": {
+     "file": "energy_sword_light1.png",
+     "x": 534,
+     "y": 43,
+     "w": 106,
+     "h": 357,
+     "muzzle": [
+      743,
+      -133
+     ]
+    },
+    "light2": {
+     "file": "energy_sword_light2.png",
+     "x": 89,
+     "y": 187,
+     "w": 486,
+     "h": 213,
+     "muzzle": [
+      94,
+      190
+     ]
+    },
+    "light3": {
+     "file": "energy_sword_light3.png",
+     "x": 0,
+     "y": 322,
+     "w": 430,
+     "h": 78,
+     "muzzle": [
+      -287,
+      424
+     ]
+    },
+    "heavy1": {
+     "file": "energy_sword_heavy1.png",
+     "x": 526,
+     "y": 0,
+     "w": 114,
+     "h": 316,
+     "muzzle": [
+      842,
+      -486
+     ]
+    },
+    "heavy2": {
+     "file": "energy_sword_heavy2.png",
+     "x": 542,
+     "y": 5,
+     "w": 98,
+     "h": 239,
+     "muzzle": [
+      -37257,
+      35944
+     ]
+    },
+    "heavy3": {
+     "file": "energy_sword_heavy3.png",
+     "x": 160,
+     "y": 183,
+     "w": 478,
+     "h": 217,
+     "muzzle": [
+      164,
+      389
+     ]
+    },
+    "heavy4": {
+     "file": "energy_sword_heavy4.png",
+     "x": 216,
+     "y": 287,
+     "w": 203,
+     "h": 113,
+     "muzzle": [
+      -74,
+      633
+     ]
+    },
+    "recover": {
+     "file": "energy_sword_recover.png",
+     "x": 225,
+     "y": 162,
+     "w": 415,
+     "h": 238,
+     "muzzle": [
+      230,
+      167
+     ]
+    },
+    "block": {
+     "file": "energy_sword_block.png",
+     "x": 0,
+     "y": 156,
+     "w": 604,
+     "h": 244,
+     "muzzle": [
+      -110,
+      170
+     ]
+    },
+    "inspect1": {
+     "file": "energy_sword_inspect1.png",
+     "x": 296,
+     "y": 0,
+     "w": 222,
+     "h": 400,
+     "muzzle": [
+      261,
+      -175
+     ]
+    },
+    "inspect2": {
+     "file": "energy_sword_inspect2.png",
+     "x": 408,
+     "y": 0,
+     "w": 190,
+     "h": 400,
+     "muzzle": [
+      561,
+      -140
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.078
+     ],
+     [
+      "light2",
+      0.058
+     ],
+     [
+      "light3",
+      0.097
+     ],
+     [
+      "recover",
+      0.097
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.175
+     ],
+     [
+      "heavy2",
+      0.136
+     ],
+     [
+      "heavy3",
+      0.068
+     ],
+     [
+      "heavy4",
+      0.117
+     ],
+     [
+      "recover",
+      0.155
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.078
+    ],
+    [
+     "light2",
+     0.058
+    ],
+    [
+     "light3",
+     0.097
+    ],
+    [
+     "recover",
+     0.097
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "energy_sword",
+   "sound": {
+    "preset": "energy-blade",
+    "pitch": 1.0
+   },
+   "notes": ""
+  },
+  "plasma_blade": {
+   "name": "Plasma blade",
+   "base": "axe",
+   "profile": "energy",
+   "group": "Swords",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "sword",
+    "plasma",
+    "forked emitter",
+    "orange"
+   ],
+   "stats": {
+    "damage": 54,
+    "heavyDamage": 110,
+    "speed": 1.6,
+    "reach": 1.5,
+    "shotsPerSecond": 1.6,
+    "range": 1.5,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "plasma_blade_idle.png",
+     "x": 359,
+     "y": 9,
+     "w": 281,
+     "h": 391,
+     "muzzle": [
+      361,
+      16
+     ]
+    },
+    "light1": {
+     "file": "plasma_blade_light1.png",
+     "x": 543,
+     "y": 39,
+     "w": 97,
+     "h": 361,
+     "muzzle": [
+      744,
+      -116
+     ]
+    },
+    "light2": {
+     "file": "plasma_blade_light2.png",
+     "x": 108,
+     "y": 190,
+     "w": 468,
+     "h": 210,
+     "muzzle": [
+      111,
+      194
+     ]
+    },
+    "light3": {
+     "file": "plasma_blade_light3.png",
+     "x": 0,
+     "y": 321,
+     "w": 432,
+     "h": 79,
+     "muzzle": [
+      -237,
+      417
+     ]
+    },
+    "heavy1": {
+     "file": "plasma_blade_heavy1.png",
+     "x": 530,
+     "y": 0,
+     "w": 110,
+     "h": 336,
+     "muzzle": [
+      836,
+      -447
+     ]
+    },
+    "heavy2": {
+     "file": "plasma_blade_heavy2.png",
+     "x": 530,
+     "y": 31,
+     "w": 110,
+     "h": 226,
+     "muzzle": [
+      19141,
+      -17045
+     ]
+    },
+    "heavy3": {
+     "file": "plasma_blade_heavy3.png",
+     "x": 170,
+     "y": 183,
+     "w": 468,
+     "h": 217,
+     "muzzle": [
+      175,
+      380
+     ]
+    },
+    "heavy4": {
+     "file": "plasma_blade_heavy4.png",
+     "x": 191,
+     "y": 287,
+     "w": 228,
+     "h": 113,
+     "muzzle": [
+      -51,
+      613
+     ]
+    },
+    "recover": {
+     "file": "plasma_blade_recover.png",
+     "x": 237,
+     "y": 170,
+     "w": 403,
+     "h": 230,
+     "muzzle": [
+      241,
+      174
+     ]
+    },
+    "block": {
+     "file": "plasma_blade_block.png",
+     "x": 0,
+     "y": 169,
+     "w": 611,
+     "h": 231,
+     "muzzle": [
+      -75,
+      180
+     ]
+    },
+    "inspect1": {
+     "file": "plasma_blade_inspect1.png",
+     "x": 279,
+     "y": 0,
+     "w": 238,
+     "h": 400,
+     "muzzle": [
+      265,
+      -152
+     ]
+    },
+    "inspect2": {
+     "file": "plasma_blade_inspect2.png",
+     "x": 420,
+     "y": 0,
+     "w": 178,
+     "h": 400,
+     "muzzle": [
+      561,
+      -118
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.085
+     ],
+     [
+      "light2",
+      0.064
+     ],
+     [
+      "light3",
+      0.106
+     ],
+     [
+      "recover",
+      0.106
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.191
+     ],
+     [
+      "heavy2",
+      0.149
+     ],
+     [
+      "heavy3",
+      0.074
+     ],
+     [
+      "heavy4",
+      0.128
+     ],
+     [
+      "recover",
+      0.17
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.085
+    ],
+    [
+     "light2",
+     0.064
+    ],
+    [
+     "light3",
+     0.106
+    ],
+    [
+     "recover",
+     0.106
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "plasma_blade",
+   "sound": {
+    "preset": "plasma",
+    "pitch": 0.9
+   },
+   "notes": ""
+  }
+ }
+}

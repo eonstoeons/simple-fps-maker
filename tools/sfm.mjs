@@ -30,7 +30,7 @@
  * warnings); 1 otherwise.
  */
 import { chromium } from '@playwright/test';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -58,6 +58,11 @@ function fail(message) {
   process.exit(1);
 }
 
+/** A file to read or write must not be a folder (Node would only say EISDIR). */
+function notAFolder(path, what) {
+  if (existsSync(path) && statSync(path).isDirectory()) fail(`${path} is a folder, not ${what}. Give the file itself.`);
+}
+
 const args = parse(process.argv.slice(2));
 const [command, target] = args._;
 if (args.help || !command) {
@@ -70,6 +75,7 @@ if (command === 'run' && !target) fail('Give the script to run, e.g. npm run sfm
 
 const app = resolve(args.app ?? process.env.SFM_APP ?? 'release/Simple FPS Maker.html');
 if (!existsSync(app)) fail(`No app at ${app}. Run "npm run build" first, or give the app's .html file with --app (or SFM_APP).`);
+notAFolder(app, "the app's .html file");
 
 async function launch() {
   try {
@@ -114,14 +120,17 @@ async function main(page) {
 
   const script = resolve(target);
   if (!existsSync(script)) fail(`No script at ${script}.`);
+  notAFolder(script, 'a script (.js)');
   const stem = basename(script, extname(script));
   const label = args.label ?? `AI: ${stem}`;
   const out = resolve(args.out ?? `${stem}.sfm`);
+  notAFolder(out, 'a file to save the map in (.sfm)');
 
   // 1. The project: the one given, or a new one with an empty map.
   if (args.in) {
     const file = resolve(args.in);
     if (!existsSync(file)) fail(`No map at ${file}.`);
+    notAFolder(file, 'a map (.sfm)');
     const opened = await page.evaluate(async (b64) => {
       const id = await window.sfm.importBackup(b64);
       return { id, why: window.sfm.lastError() };

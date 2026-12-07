@@ -3759,7 +3759,7 @@
     "file": "fantasy_serpent.png",
     "cols": 8,
     "tiles": 2,
-    "size": 1.5,
+    "size": 2.65,
     "height": 0.5,
     "frames": [
      "idle_r0",
@@ -3901,7 +3901,7 @@
     "file": "fantasy_basilisk.png",
     "cols": 8,
     "tiles": 2,
-    "size": 1.55,
+    "size": 2.45,
     "height": 0.55,
     "frames": [
      "idle_r0",
@@ -4425,7 +4425,7 @@
     "file": "fantasy_wyvern.png",
     "cols": 8,
     "tiles": 2,
-    "size": 2.6,
+    "size": 3.55,
     "height": 1.0,
     "frames": [
      "idle_r0",

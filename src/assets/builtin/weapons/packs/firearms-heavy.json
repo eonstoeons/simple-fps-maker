@@ -354,6 +354,36 @@
       310,
       215
      ]
+    },
+    "aim": {
+     "file": "rotary_cannon_aim.png",
+     "x": 16,
+     "y": 195,
+     "w": 413,
+     "h": 205,
+     "muzzle": [
+      320,
+      214
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "rotary_cannon_aimfire.png",
+     "x": 14,
+     "y": 178,
+     "w": 415,
+     "h": 222,
+     "muzzle": [
+      320,
+      211
+     ],
+     "aim": [
+      320,
+      200
+     ]
     }
    },
    "anim": [
@@ -401,75 +431,75 @@
    "frames": {
     "idle": {
      "file": "gatling_idle.png",
-     "x": 164,
-     "y": 71,
-     "w": 476,
-     "h": 329,
+     "x": 195,
+     "y": 127,
+     "w": 316,
+     "h": 273,
      "muzzle": [
-      308,
-      236
+      309,
+      242
      ]
     },
     "fire1": {
      "file": "gatling_fire1.png",
-     "x": 161,
-     "y": 62,
-     "w": 479,
-     "h": 338,
+     "x": 194,
+     "y": 122,
+     "w": 351,
+     "h": 278,
      "muzzle": [
-      307,
-      230
+      309,
+      237
      ]
     },
     "fire2": {
      "file": "gatling_fire2.png",
-     "x": 163,
-     "y": 66,
-     "w": 477,
-     "h": 334,
+     "x": 195,
+     "y": 124,
+     "w": 382,
+     "h": 276,
      "muzzle": [
-      308,
-      233
+      309,
+      239
      ]
     },
     "reload1": {
      "file": "gatling_reload1.png",
      "x": 0,
      "y": 0,
-     "w": 640,
+     "w": 523,
      "h": 400,
      "muzzle": [
-      258,
-      214
+      263,
+      222
      ]
     },
     "reload2": {
      "file": "gatling_reload2.png",
      "x": 0,
      "y": 0,
-     "w": 640,
+     "w": 523,
      "h": 400,
      "muzzle": [
-      258,
-      214
+      263,
+      222
      ]
     },
     "reload3": {
      "file": "gatling_reload3.png",
-     "x": 122,
-     "y": 82,
-     "w": 518,
-     "h": 318,
+     "x": 145,
+     "y": 137,
+     "w": 416,
+     "h": 263,
      "muzzle": [
-      279,
-      231
+      282,
+      237
      ]
     },
     "aim": {
      "file": "gatling_aim.png",
      "x": 36,
      "y": 44,
-     "w": 604,
+     "w": 593,
      "h": 356,
      "muzzle": [
       336,
@@ -484,7 +514,7 @@
      "file": "gatling_aimfire.png",
      "x": 35,
      "y": 38,
-     "w": 605,
+     "w": 553,
      "h": 362,
      "muzzle": [
       336,
@@ -512,6 +542,416 @@
     "pitch": 0.6
    },
    "notes": "Turned by the crank in the right hand: slower than the minigun."
+  },
+  "hmg": {
+   "name": "Heavy machine gun",
+   "base": "rifle",
+   "group": "Machine guns",
+   "packs": [
+    "military",
+    "boomer"
+   ],
+   "tags": [
+    "heavy machine gun",
+    "mounted",
+    "spade grips",
+    "belt-fed",
+    "barrel jacket"
+   ],
+   "stats": {
+    "damage": 28,
+    "shotsPerSecond": 8,
+    "magazine": 100,
+    "reload": 4.2,
+    "range": 60
+   },
+   "frames": {
+    "idle": {
+     "file": "hmg_idle.png",
+     "x": 135,
+     "y": 205,
+     "w": 370,
+     "h": 195,
+     "muzzle": [
+      320,
+      224
+     ]
+    },
+    "fire1": {
+     "file": "hmg_fire1.png",
+     "x": 124,
+     "y": 198,
+     "w": 392,
+     "h": 202,
+     "muzzle": [
+      320,
+      217
+     ]
+    },
+    "fire2": {
+     "file": "hmg_fire2.png",
+     "x": 130,
+     "y": 202,
+     "w": 380,
+     "h": 198,
+     "muzzle": [
+      320,
+      221
+     ]
+    },
+    "reload1": {
+     "file": "hmg_reload1.png",
+     "x": 0,
+     "y": 0,
+     "w": 499,
+     "h": 400,
+     "muzzle": [
+      276,
+      198
+     ]
+    },
+    "reload2": {
+     "file": "hmg_reload2.png",
+     "x": 18,
+     "y": 65,
+     "w": 481,
+     "h": 335,
+     "muzzle": [
+      276,
+      198
+     ]
+    },
+    "reload3": {
+     "file": "hmg_reload3.png",
+     "x": 125,
+     "y": 196,
+     "w": 390,
+     "h": 204,
+     "muzzle": [
+      264,
+      211
+     ]
+    },
+    "aim": {
+     "file": "hmg_aim.png",
+     "x": 113,
+     "y": 188,
+     "w": 414,
+     "h": 212,
+     "muzzle": [
+      320,
+      227
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "hmg_aimfire.png",
+     "x": 104,
+     "y": 183,
+     "w": 432,
+     "h": 217,
+     "muzzle": [
+      320,
+      221
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.06
+    ],
+    [
+     "fire2",
+     0.06
+    ]
+   ],
+   "pickup": "hmg",
+   "sound": {
+    "preset": "rifle",
+    "pitch": 0.6
+   },
+   "notes": "Held by its spade grips on a short pintle mount; carried, not placed (a placed gun would need engine support)."
+  },
+  "single_grenade": {
+   "name": "Single-shot grenade launcher",
+   "base": "grenade",
+   "group": "Grenade launchers",
+   "packs": [
+    "military",
+    "boomer",
+    "survival"
+   ],
+   "tags": [
+    "grenade launcher",
+    "break action",
+    "single shot",
+    "leaf sight"
+   ],
+   "stats": {
+    "damage": 80,
+    "shotsPerSecond": 0.8,
+    "magazine": 1,
+    "reload": 1.8,
+    "range": 60
+   },
+   "frames": {
+    "idle": {
+     "file": "single_grenade_idle.png",
+     "x": 281,
+     "y": 212,
+     "w": 324,
+     "h": 188,
+     "muzzle": [
+      297,
+      238
+     ]
+    },
+    "fire1": {
+     "file": "single_grenade_fire1.png",
+     "x": 233,
+     "y": 176,
+     "w": 370,
+     "h": 224,
+     "muzzle": [
+      298,
+      223
+     ]
+    },
+    "fire2": {
+     "file": "single_grenade_fire2.png",
+     "x": 275,
+     "y": 169,
+     "w": 338,
+     "h": 231,
+     "muzzle": [
+      297,
+      197
+     ]
+    },
+    "reload1": {
+     "file": "single_grenade_reload1.png",
+     "x": 74,
+     "y": 114,
+     "w": 486,
+     "h": 286,
+     "muzzle": [
+      259,
+      102
+     ]
+    },
+    "reload2": {
+     "file": "single_grenade_reload2.png",
+     "x": 68,
+     "y": 114,
+     "w": 492,
+     "h": 286,
+     "muzzle": [
+      259,
+      102
+     ]
+    },
+    "reload3": {
+     "file": "single_grenade_reload3.png",
+     "x": 175,
+     "y": 154,
+     "w": 422,
+     "h": 246,
+     "muzzle": [
+      261,
+      181
+     ]
+    },
+    "aim": {
+     "file": "single_grenade_aim.png",
+     "x": 136,
+     "y": 176,
+     "w": 368,
+     "h": 224,
+     "muzzle": [
+      320,
+      242
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "single_grenade_aimfire.png",
+     "x": 85,
+     "y": 139,
+     "w": 470,
+     "h": 261,
+     "muzzle": [
+      320,
+      220
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.1
+    ],
+    [
+     "fire2",
+     0.2
+    ]
+   ],
+   "pickup": "single_grenade",
+   "sound": {
+    "preset": "grenade",
+    "pitch": 1.0
+   },
+   "notes": "Breaks open to load one round at a time."
+  },
+  "auto_grenade": {
+   "name": "Automatic grenade launcher",
+   "base": "grenade",
+   "group": "Grenade launchers",
+   "packs": [
+    "military",
+    "boomer"
+   ],
+   "tags": [
+    "grenade launcher",
+    "automatic",
+    "magazine",
+    "reflex sight"
+   ],
+   "stats": {
+    "damage": 65,
+    "shotsPerSecond": 2.5,
+    "magazine": 6,
+    "reload": 2.4,
+    "range": 60
+   },
+   "frames": {
+    "idle": {
+     "file": "auto_grenade_idle.png",
+     "x": 277,
+     "y": 205,
+     "w": 363,
+     "h": 195,
+     "muzzle": [
+      292,
+      229
+     ]
+    },
+    "fire1": {
+     "file": "auto_grenade_fire1.png",
+     "x": 224,
+     "y": 163,
+     "w": 416,
+     "h": 237,
+     "muzzle": [
+      293,
+      214
+     ]
+    },
+    "fire2": {
+     "file": "auto_grenade_fire2.png",
+     "x": 275,
+     "y": 171,
+     "w": 365,
+     "h": 229,
+     "muzzle": [
+      293,
+      187
+     ]
+    },
+    "reload1": {
+     "file": "auto_grenade_reload1.png",
+     "x": 179,
+     "y": 108,
+     "w": 461,
+     "h": 292,
+     "muzzle": [
+      251,
+      154
+     ]
+    },
+    "reload2": {
+     "file": "auto_grenade_reload2.png",
+     "x": 126,
+     "y": 108,
+     "w": 514,
+     "h": 292,
+     "muzzle": [
+      251,
+      154
+     ]
+    },
+    "reload3": {
+     "file": "auto_grenade_reload3.png",
+     "x": 147,
+     "y": 112,
+     "w": 493,
+     "h": 288,
+     "muzzle": [
+      237,
+      200
+     ]
+    },
+    "aim": {
+     "file": "auto_grenade_aim.png",
+     "x": 183,
+     "y": 146,
+     "w": 274,
+     "h": 254,
+     "muzzle": [
+      320,
+      247
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "auto_grenade_aimfire.png",
+     "x": 172,
+     "y": 117,
+     "w": 296,
+     "h": 283,
+     "muzzle": [
+      320,
+      229
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.06
+    ],
+    [
+     "fire2",
+     0.1
+    ]
+   ],
+   "pickup": "auto_grenade",
+   "sound": {
+    "preset": "grenade",
+    "pitch": 0.9
+   },
+   "notes": "Magazine-fed, fires as fast as the trigger allows."
   },
   "recoilless": {
    "name": "Recoilless launcher",

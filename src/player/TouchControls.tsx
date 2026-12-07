@@ -10,7 +10,7 @@
  */
 import { ArrowUpFromLine, Crosshair, Flashlight, FlashlightOff, Focus, Hand, Map as MapIcon, Pause, RefreshCw, Repeat, RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { WEAPON_IDS } from '../project/things';
+import { ALL_WEAPON_IDS } from '../project/rules';
 import { DEFAULT_TOUCH_POSITIONS, defaultTouchLayout, stickInput, touchPosition, type TouchButton, type TouchLayout } from '../project/touch';
 import type { WeaponId } from '../project/types';
 import type { Game } from '../runtime/game';
@@ -299,7 +299,7 @@ export function TouchControls({
 function WeaponRow({ layout, owned, weapon, onPick }: { layout: TouchLayout; owned: readonly WeaponId[]; weapon: WeaponId; onPick: (w: WeaponId) => void }) {
   const p = touchPosition(layout, 'weapons');
   const s = BASE.weapons * layout.size;
-  const list = WEAPON_IDS.filter((w) => owned.includes(w));
+  const list = ALL_WEAPON_IDS.filter((w) => owned.includes(w));
   return (
     <div className="touch-weapons" style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }} data-testid="touch-weapons">
       {list.map((w) => (

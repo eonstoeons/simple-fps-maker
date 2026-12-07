@@ -2463,6 +2463,991 @@
     "pitch": 1.2
    },
    "notes": ""
+  },
+  "bayonet": {
+   "name": "Military bayonet",
+   "base": "knife",
+   "profile": "knife",
+   "group": "Knives and daggers",
+   "packs": [
+    "military",
+    "ww2"
+   ],
+   "tags": [
+    "knife",
+    "bayonet",
+    "muzzle ring",
+    "army"
+   ],
+   "stats": {
+    "damage": 22,
+    "heavyDamage": 46,
+    "speed": 2.5,
+    "reach": 1.2,
+    "shotsPerSecond": 2.5,
+    "range": 1.2,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "bayonet_idle.png",
+     "x": 388,
+     "y": 161,
+     "w": 252,
+     "h": 239,
+     "muzzle": [
+      388,
+      161
+     ]
+    },
+    "light1": {
+     "file": "bayonet_light1.png",
+     "x": 523,
+     "y": 50,
+     "w": 117,
+     "h": 350,
+     "muzzle": [
+      531,
+      51
+     ]
+    },
+    "light2": {
+     "file": "bayonet_light2.png",
+     "x": 323,
+     "y": 208,
+     "w": 247,
+     "h": 192,
+     "muzzle": [
+      325,
+      208
+     ]
+    },
+    "light3": {
+     "file": "bayonet_light3.png",
+     "x": 357,
+     "y": 188,
+     "w": 257,
+     "h": 212,
+     "muzzle": [
+      357,
+      188
+     ]
+    },
+    "heavy1": {
+     "file": "bayonet_heavy1.png",
+     "x": 557,
+     "y": 80,
+     "w": 83,
+     "h": 320,
+     "muzzle": [
+      679,
+      -6
+     ]
+    },
+    "heavy2": {
+     "file": "bayonet_heavy2.png",
+     "x": 531,
+     "y": 89,
+     "w": 109,
+     "h": 226,
+     "muzzle": [
+      896,
+      -117
+     ]
+    },
+    "heavy3": {
+     "file": "bayonet_heavy3.png",
+     "x": 216,
+     "y": 184,
+     "w": 397,
+     "h": 216,
+     "muzzle": [
+      216,
+      292
+     ]
+    },
+    "heavy4": {
+     "file": "bayonet_heavy4.png",
+     "x": 205,
+     "y": 274,
+     "w": 223,
+     "h": 126,
+     "muzzle": [
+      108,
+      463
+     ]
+    },
+    "recover": {
+     "file": "bayonet_recover.png",
+     "x": 357,
+     "y": 203,
+     "w": 282,
+     "h": 197,
+     "muzzle": [
+      357,
+      203
+     ]
+    },
+    "block": {
+     "file": "bayonet_block.png",
+     "x": 385,
+     "y": 5,
+     "w": 255,
+     "h": 395,
+     "muzzle": [
+      396,
+      5
+     ]
+    },
+    "inspect1": {
+     "file": "bayonet_inspect1.png",
+     "x": 301,
+     "y": 54,
+     "w": 199,
+     "h": 346,
+     "muzzle": [
+      344,
+      55
+     ]
+    },
+    "inspect2": {
+     "file": "bayonet_inspect2.png",
+     "x": 382,
+     "y": 63,
+     "w": 193,
+     "h": 337,
+     "muzzle": [
+      501,
+      64
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.052
+     ],
+     [
+      "light2",
+      0.062
+     ],
+     [
+      "light3",
+      0.083
+     ],
+     [
+      "recover",
+      0.073
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.146
+     ],
+     [
+      "heavy2",
+      0.104
+     ],
+     [
+      "heavy3",
+      0.062
+     ],
+     [
+      "heavy4",
+      0.104
+     ],
+     [
+      "recover",
+      0.104
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.052
+    ],
+    [
+     "light2",
+     0.062
+    ],
+    [
+     "light3",
+     0.083
+    ],
+    [
+     "recover",
+     0.073
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "bayonet",
+   "sound": {
+    "preset": "knife",
+    "pitch": 0.95
+   },
+   "notes": ""
+  },
+  "trench_knife": {
+   "name": "Trench knife",
+   "base": "knife",
+   "profile": "knife",
+   "group": "Knives and daggers",
+   "packs": [
+    "military",
+    "ww2",
+    "horror"
+   ],
+   "tags": [
+    "knife",
+    "knuckle guard",
+    "studs",
+    "trench"
+   ],
+   "stats": {
+    "damage": 24,
+    "heavyDamage": 48,
+    "speed": 2.6,
+    "reach": 1.15,
+    "shotsPerSecond": 2.6,
+    "range": 1.15,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "trench_knife_idle.png",
+     "x": 366,
+     "y": 181,
+     "w": 274,
+     "h": 219,
+     "muzzle": [
+      399,
+      181
+     ]
+    },
+    "light1": {
+     "file": "trench_knife_light1.png",
+     "x": 431,
+     "y": 82,
+     "w": 209,
+     "h": 318,
+     "muzzle": [
+      540,
+      83
+     ]
+    },
+    "light2": {
+     "file": "trench_knife_light2.png",
+     "x": 279,
+     "y": 214,
+     "w": 290,
+     "h": 186,
+     "muzzle": [
+      330,
+      214
+     ]
+    },
+    "light3": {
+     "file": "trench_knife_light3.png",
+     "x": 330,
+     "y": 202,
+     "w": 283,
+     "h": 198,
+     "muzzle": [
+      366,
+      202
+     ]
+    },
+    "heavy1": {
+     "file": "trench_knife_heavy1.png",
+     "x": 487,
+     "y": 148,
+     "w": 153,
+     "h": 252,
+     "muzzle": [
+      675,
+      23
+     ]
+    },
+    "heavy2": {
+     "file": "trench_knife_heavy2.png",
+     "x": 523,
+     "y": 103,
+     "w": 117,
+     "h": 200,
+     "muzzle": [
+      864,
+      -77
+     ]
+    },
+    "heavy3": {
+     "file": "trench_knife_heavy3.png",
+     "x": 231,
+     "y": 184,
+     "w": 382,
+     "h": 216,
+     "muzzle": [
+      231,
+      291
+     ]
+    },
+    "heavy4": {
+     "file": "trench_knife_heavy4.png",
+     "x": 212,
+     "y": 275,
+     "w": 217,
+     "h": 125,
+     "muzzle": [
+      126,
+      454
+     ]
+    },
+    "recover": {
+     "file": "trench_knife_recover.png",
+     "x": 366,
+     "y": 223,
+     "w": 273,
+     "h": 177,
+     "muzzle": [
+      370,
+      222
+     ]
+    },
+    "block": {
+     "file": "trench_knife_block.png",
+     "x": 351,
+     "y": 34,
+     "w": 289,
+     "h": 366,
+     "muzzle": [
+      403,
+      34
+     ]
+    },
+    "inspect1": {
+     "file": "trench_knife_inspect1.png",
+     "x": 300,
+     "y": 84,
+     "w": 285,
+     "h": 316,
+     "muzzle": [
+      352,
+      84
+     ]
+    },
+    "inspect2": {
+     "file": "trench_knife_inspect2.png",
+     "x": 319,
+     "y": 90,
+     "w": 255,
+     "h": 310,
+     "muzzle": [
+      496,
+      90
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.05
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.08
+     ],
+     [
+      "recover",
+      0.07
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.14
+     ],
+     [
+      "heavy2",
+      0.1
+     ],
+     [
+      "heavy3",
+      0.06
+     ],
+     [
+      "heavy4",
+      0.1
+     ],
+     [
+      "recover",
+      0.1
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.05
+    ],
+    [
+     "light2",
+     0.06
+    ],
+    [
+     "light3",
+     0.08
+    ],
+    [
+     "recover",
+     0.07
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "trench_knife",
+   "sound": {
+    "preset": "knife",
+    "pitch": 0.9
+   },
+   "notes": ""
+  },
+  "throwing_knife": {
+   "name": "Throwing knife",
+   "base": "knife",
+   "profile": "knife",
+   "group": "Knives and daggers",
+   "packs": [
+    "military",
+    "fantasy"
+   ],
+   "tags": [
+    "knife",
+    "thin",
+    "balanced",
+    "cord wrap"
+   ],
+   "stats": {
+    "damage": 16,
+    "heavyDamage": 36,
+    "speed": 3.2,
+    "reach": 1.1,
+    "shotsPerSecond": 3.2,
+    "range": 1.1,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "throwing_knife_idle.png",
+     "x": 410,
+     "y": 200,
+     "w": 230,
+     "h": 200,
+     "muzzle": [
+      410,
+      200
+     ]
+    },
+    "light1": {
+     "file": "throwing_knife_light1.png",
+     "x": 542,
+     "y": 111,
+     "w": 98,
+     "h": 289,
+     "muzzle": [
+      547,
+      111
+     ]
+    },
+    "light2": {
+     "file": "throwing_knife_light2.png",
+     "x": 334,
+     "y": 220,
+     "w": 239,
+     "h": 180,
+     "muzzle": [
+      335,
+      220
+     ]
+    },
+    "light3": {
+     "file": "throwing_knife_light3.png",
+     "x": 374,
+     "y": 214,
+     "w": 243,
+     "h": 186,
+     "muzzle": [
+      374,
+      214
+     ]
+    },
+    "heavy1": {
+     "file": "throwing_knife_heavy1.png",
+     "x": 562,
+     "y": 107,
+     "w": 78,
+     "h": 293,
+     "muzzle": [
+      672,
+      48
+     ]
+    },
+    "heavy2": {
+     "file": "throwing_knife_heavy2.png",
+     "x": 551,
+     "y": 96,
+     "w": 89,
+     "h": 205,
+     "muzzle": [
+      837,
+      -43
+     ]
+    },
+    "heavy3": {
+     "file": "throwing_knife_heavy3.png",
+     "x": 245,
+     "y": 183,
+     "w": 368,
+     "h": 217,
+     "muzzle": [
+      245,
+      289
+     ]
+    },
+    "heavy4": {
+     "file": "throwing_knife_heavy4.png",
+     "x": 208,
+     "y": 274,
+     "w": 219,
+     "h": 126,
+     "muzzle": [
+      142,
+      446
+     ]
+    },
+    "recover": {
+     "file": "throwing_knife_recover.png",
+     "x": 381,
+     "y": 240,
+     "w": 242,
+     "h": 160,
+     "muzzle": [
+      381,
+      240
+     ]
+    },
+    "block": {
+     "file": "throwing_knife_block.png",
+     "x": 389,
+     "y": 58,
+     "w": 251,
+     "h": 342,
+     "muzzle": [
+      409,
+      58
+     ]
+    },
+    "inspect1": {
+     "file": "throwing_knife_inspect1.png",
+     "x": 301,
+     "y": 110,
+     "w": 197,
+     "h": 290,
+     "muzzle": [
+      359,
+      110
+     ]
+    },
+    "inspect2": {
+     "file": "throwing_knife_inspect2.png",
+     "x": 387,
+     "y": 113,
+     "w": 190,
+     "h": 287,
+     "muzzle": [
+      493,
+      113
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.041
+     ],
+     [
+      "light2",
+      0.049
+     ],
+     [
+      "light3",
+      0.065
+     ],
+     [
+      "recover",
+      0.057
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.114
+     ],
+     [
+      "heavy2",
+      0.081
+     ],
+     [
+      "heavy3",
+      0.049
+     ],
+     [
+      "heavy4",
+      0.081
+     ],
+     [
+      "recover",
+      0.081
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.041
+    ],
+    [
+     "light2",
+     0.049
+    ],
+    [
+     "light3",
+     0.065
+    ],
+    [
+     "recover",
+     0.057
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "throwing_knife",
+   "sound": {
+    "preset": "swing-knife",
+    "pitch": 1.25
+   },
+   "notes": ""
+  },
+  "serrated_knife": {
+   "name": "Serrated knife",
+   "base": "knife",
+   "profile": "knife",
+   "group": "Knives and daggers",
+   "packs": [
+    "military",
+    "survival",
+    "horror"
+   ],
+   "tags": [
+    "knife",
+    "serrated",
+    "saw edge"
+   ],
+   "stats": {
+    "damage": 24,
+    "heavyDamage": 46,
+    "speed": 2.6,
+    "reach": 1.2,
+    "shotsPerSecond": 2.6,
+    "range": 1.2,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "serrated_knife_idle.png",
+     "x": 395,
+     "y": 174,
+     "w": 245,
+     "h": 226,
+     "muzzle": [
+      395,
+      174
+     ]
+    },
+    "light1": {
+     "file": "serrated_knife_light1.png",
+     "x": 513,
+     "y": 71,
+     "w": 127,
+     "h": 329,
+     "muzzle": [
+      537,
+      72
+     ]
+    },
+    "light2": {
+     "file": "serrated_knife_light2.png",
+     "x": 325,
+     "y": 212,
+     "w": 244,
+     "h": 188,
+     "muzzle": [
+      328,
+      212
+     ]
+    },
+    "light3": {
+     "file": "serrated_knife_light3.png",
+     "x": 362,
+     "y": 197,
+     "w": 251,
+     "h": 203,
+     "muzzle": [
+      363,
+      197
+     ]
+    },
+    "heavy1": {
+     "file": "serrated_knife_heavy1.png",
+     "x": 553,
+     "y": 64,
+     "w": 87,
+     "h": 336,
+     "muzzle": [
+      676,
+      13
+     ]
+    },
+    "heavy2": {
+     "file": "serrated_knife_heavy2.png",
+     "x": 546,
+     "y": 110,
+     "w": 94,
+     "h": 195,
+     "muzzle": [
+      874,
+      -90
+     ]
+    },
+    "heavy3": {
+     "file": "serrated_knife_heavy3.png",
+     "x": 226,
+     "y": 184,
+     "w": 387,
+     "h": 216,
+     "muzzle": [
+      226,
+      291
+     ]
+    },
+    "heavy4": {
+     "file": "serrated_knife_heavy4.png",
+     "x": 203,
+     "y": 275,
+     "w": 226,
+     "h": 125,
+     "muzzle": [
+      120,
+      457
+     ]
+    },
+    "recover": {
+     "file": "serrated_knife_recover.png",
+     "x": 365,
+     "y": 216,
+     "w": 274,
+     "h": 184,
+     "muzzle": [
+      365,
+      216
+     ]
+    },
+    "block": {
+     "file": "serrated_knife_block.png",
+     "x": 392,
+     "y": 24,
+     "w": 248,
+     "h": 376,
+     "muzzle": [
+      400,
+      24
+     ]
+    },
+    "inspect1": {
+     "file": "serrated_knife_inspect1.png",
+     "x": 300,
+     "y": 74,
+     "w": 205,
+     "h": 326,
+     "muzzle": [
+      349,
+      74
+     ]
+    },
+    "inspect2": {
+     "file": "serrated_knife_inspect2.png",
+     "x": 378,
+     "y": 80,
+     "w": 196,
+     "h": 320,
+     "muzzle": [
+      498,
+      81
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.05
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.08
+     ],
+     [
+      "recover",
+      0.07
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.14
+     ],
+     [
+      "heavy2",
+      0.1
+     ],
+     [
+      "heavy3",
+      0.06
+     ],
+     [
+      "heavy4",
+      0.1
+     ],
+     [
+      "recover",
+      0.1
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.05
+    ],
+    [
+     "light2",
+     0.06
+    ],
+    [
+     "light3",
+     0.08
+    ],
+    [
+     "recover",
+     0.07
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "serrated_knife",
+   "sound": {
+    "preset": "knife",
+    "pitch": 0.95
+   },
+   "notes": ""
   }
  }
 }

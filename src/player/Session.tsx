@@ -32,9 +32,8 @@ import {
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { CarryRules } from '../project/campaign';
 import { ammoLow, hudOf, LOW_HEALTH } from '../project/hud';
-import { DIFFICULTIES } from '../project/rules';
+import { ALL_WEAPON_IDS, DIFFICULTIES } from '../project/rules';
 import type { ArtifactInfo } from '../project/story';
-import { WEAPON_IDS } from '../project/things';
 import { defaultTouchLayout, type TouchLayout } from '../project/touch';
 import type { Difficulty, Level } from '../project/types';
 import { Game, type Hud, type LevelStats, type PlayerCarry, type QuickSave } from '../runtime/game';
@@ -305,6 +304,9 @@ export function Session(props: SessionProps) {
 
   const pausedRef = useRef(false);
   const pause = (on: boolean) => {
+    // Never while a story screen, document, cutscene or a conversation that stops the game is up (whatever asks: a key,
+    // a pause button, the controller, the journal or inventory): the menu would open under it.
+    if (on && !pausedRef.current && heldRef.current) return;
     const g = gameRef.current;
     setPaused(on);
     pausedRef.current = on;
@@ -587,7 +589,7 @@ export function Session(props: SessionProps) {
           }
           // Start pauses and resumes (and closes a pause menu opened over a story screen or conversation).
           if (r.pause && !g.dead && !g.finished && (!heldRef.current || pausedRef.current)) pause(!pausedRef.current);
-          if (r.map && !pausedRef.current) {
+          if (r.map && !pausedRef.current && !heldRef.current) {
             if (matchRef.current) setScores((o) => !o);
             else setMapOpen((o) => !o);
           }
@@ -782,17 +784,19 @@ export function Session(props: SessionProps) {
           g.cycleWeapon(1);
           return;
         case 'map':
-          setMapOpen((o) => !o);
+          // Not while a story screen or a conversation that stops the game waits for the player.
+          if (!heldRef.current) setMapOpen((o) => !o);
           return;
         case 'journal':
           if (props.journal.length || objectivesRef.current) {
             pause(true);
-            setPanel('journal');
+            // Only if it paused (not under a conversation that stops the game, say).
+            if (pausedRef.current) setPanel('journal');
           }
           return;
         case 'inventory':
           pause(true);
-          setPanel('inventory');
+          if (pausedRef.current) setPanel('inventory');
           return;
         case 'jump':
           g.jump();
@@ -954,6 +958,7 @@ export function Session(props: SessionProps) {
     touch ? 'touch' : '',
     cutscene ? 'in-cutscene' : '',
     paused ? 'paused' : '',
+    talkHolds ? 'talking' : '',
     `hud-${hudSet.style}`,
     prefsNow.hudColors !== 'normal' ? `hud-cb-${prefsNow.hudColors}` : '',
     prefsNow.contrast ? 'hud-contrast' : '',
@@ -1120,7 +1125,7 @@ export function Session(props: SessionProps) {
           <div className="play-weapon-box">
             <div className="play-slots">
               {SLOTS.map((n) => {
-                const inSlot = WEAPON_IDS.filter((w) => WEAPONS[w].slot === n);
+                const inSlot = ALL_WEAPON_IDS.filter((w) => WEAPONS[w].slot === n);
                 const has = inSlot.filter((w) => hud.owned.includes(w));
                 return (
                   <button
@@ -1185,7 +1190,8 @@ export function Session(props: SessionProps) {
             <Pause size={18} />
           </button>
           {mapOpen && !paused && !done && !held && <Automap game={gameRef} level={level} onClose={() => setMapOpen(false)} />}
-          {touch && !paused && !hud.dead && !done && !held && (
+          {/* Not while a conversation stops the game either: only it takes the player's touches then (no pause menu under it). */}
+          {touch && !paused && !hud.dead && !done && !held && !talkHolds && (
             <TouchControls
               game={gameRef}
               layout={layout}

@@ -253,6 +253,24 @@ export function MapCanvas() {
     });
   }
 
+  // Dragging a texture or an object from a list onto the map lands on the drop: the API waits meanwhile
+  // too. Letting go anywhere, or the map closing, always ends the hold, so it can never stay stuck.
+  useEffect(() => {
+    const on = () => store.holdPointer(true);
+    const off = () => store.holdPointer(!!drag.current);
+    document.addEventListener('dragstart', on);
+    document.addEventListener('dragend', off);
+    document.addEventListener('drop', off);
+    window.addEventListener('pointerup', off);
+    return () => {
+      document.removeEventListener('dragstart', on);
+      document.removeEventListener('dragend', off);
+      document.removeEventListener('drop', off);
+      window.removeEventListener('pointerup', off);
+      store.holdPointer(false);
+    };
+  }, []);
+
   // ------------------------------------------------------------ touch gestures
   const touches = useRef(new Map<number, { x: number; y: number; sx: number; sy: number }>());
   const longPress = useRef<{ timer: ReturnType<typeof setTimeout>; id: number } | null>(null);
@@ -639,6 +657,8 @@ export function MapCanvas() {
   };
 
   const onDrop = (e: React.DragEvent) => {
+    // The drop is the owner's own change: the hold that kept the API off during the drag ends first.
+    store.holdPointer(false);
     const t = dropTarget(e);
     dropGhost.current = null;
     if (!t) return;
@@ -660,10 +680,23 @@ export function MapCanvas() {
           data-testid="map-canvas"
           tabIndex={0}
           style={{ cursor }}
-          onPointerDown={onPointerDown}
+          onPointerDown={(e) => {
+            onPointerDown(e);
+            // Any drag the owner starts here (room, corridor, select, move, pan…) holds the API off until it ends.
+            store.holdPointer(!!drag.current);
+          }}
           onPointerMove={onPointerMove}
-          onPointerUp={(e) => finishDrag(e)}
-          onPointerCancel={() => finishDrag(null)}
+          onPointerUp={(e) => {
+            // Let go first: what the drag makes on release is the owner's own change, not one made while drawing.
+            store.holdPointer(false);
+            finishDrag(e);
+            store.holdPointer(!!drag.current);
+          }}
+          onPointerCancel={() => {
+            store.holdPointer(false);
+            finishDrag(null);
+            store.holdPointer(!!drag.current);
+          }}
           onPointerLeave={() => !drag.current && hoverStore.set(null)}
           onDoubleClick={onDoubleClick}
           onContextMenu={onContextMenu}

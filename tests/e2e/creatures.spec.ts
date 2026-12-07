@@ -152,6 +152,12 @@ test('the Creatures tab: groups, search, genres, pictures on demand, placing, pr
   await expect(page.getByTestId('thing-enemy_fx_brute')).toHaveCount(0);
   await expect(page.getByTestId('thing-grid-enemies').locator('.thing-card')).toHaveCount(0);
   await page.getByTestId('creature-pack-all').click();
+  await expect(page.getByTestId('thing-grid-enemies').locator('.thing-card')).toHaveCount(9);
+  // All genres again: a big group shows its first dozen, so the test brute (listed after the built-in mutants) may need "Show all".
+  if (await page.getByTestId('creature-more-mutants').count()) {
+    expect(await page.getByTestId('creature-group-mutants').locator('.thing-card').count()).toBe(12);
+    await page.getByTestId('creature-more-mutants').click();
+  }
   await expect(page.getByTestId('thing-enemy_fx_brute')).toBeVisible();
 
   // Click a card, then the map: it is placed, and drawn on the map from its sheet.

@@ -785,13 +785,23 @@ export function updateCells(floor: Floor, indices: Iterable<number>, fn: (c: Cel
   return w.result();
 }
 
+/**
+ * A cell whose floor now rests where its lift goes has no trip left: it stops being a lift, as it
+ * does when the project is opened again (normalize), so what is saved reads back the same.
+ */
+function liftStillMoves(c: Cell): Cell {
+  if (!c.lift || c.lift.to !== c.floorHeight) return c;
+  const { lift: _gone, ...rest } = c;
+  return rest;
+}
+
 /** Raise or lower floors by `delta` steps, keeping the player's headroom. */
 export function shiftFloors(floor: Floor, indices: Iterable<number>, delta: number): Floor {
   return updateCells(floor, indices, (c) => {
     if (c.kind !== 'floor') return c;
     const floorHeight = clampHeight(c.floorHeight + delta);
     const ceilingHeight = Math.max(c.ceilingHeight, floorHeight + PLAYER_HEIGHT);
-    return { ...c, floorHeight, ceilingHeight: clampHeight(ceilingHeight) };
+    return liftStillMoves({ ...c, floorHeight, ceilingHeight: clampHeight(ceilingHeight) });
   });
 }
 
@@ -811,7 +821,7 @@ export function setHeights(floor: Floor, indices: Iterable<number>, h: { floorHe
     const floorHeight = clampHeight(h.floorHeight ?? c.floorHeight);
     let ceilingHeight = clampHeight(h.ceilingHeight ?? c.ceilingHeight);
     if (ceilingHeight < floorHeight + PLAYER_HEIGHT) ceilingHeight = clampHeight(floorHeight + PLAYER_HEIGHT);
-    return { ...c, floorHeight, ceilingHeight };
+    return liftStillMoves({ ...c, floorHeight, ceilingHeight });
   });
 }
 

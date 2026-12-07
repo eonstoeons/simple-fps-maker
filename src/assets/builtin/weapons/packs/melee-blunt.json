@@ -1,0 +1,2451 @@
+{
+ "pack": "melee-blunt",
+ "weapons": {
+  "spiked_club": {
+   "name": "Spiked club",
+   "base": "axe",
+   "profile": "blunt",
+   "group": "Hammers and blunt weapons",
+   "packs": [
+    "fantasy",
+    "horror",
+    "prehistoric"
+   ],
+   "tags": [
+    "club",
+    "spikes",
+    "wood",
+    "iron"
+   ],
+   "stats": {
+    "damage": 34,
+    "heavyDamage": 70,
+    "speed": 1.55,
+    "reach": 1.4,
+    "shotsPerSecond": 1.55,
+    "range": 1.4,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "spiked_club_idle.png",
+     "x": 347,
+     "y": 43,
+     "w": 291,
+     "h": 357,
+     "muzzle": [
+      386,
+      72
+     ]
+    },
+    "light1": {
+     "file": "spiked_club_light1.png",
+     "x": 496,
+     "y": 0,
+     "w": 144,
+     "h": 400,
+     "muzzle": [
+      567,
+      -40
+     ]
+    },
+    "light2": {
+     "file": "spiked_club_light2.png",
+     "x": 181,
+     "y": 143,
+     "w": 459,
+     "h": 257,
+     "muzzle": [
+      209,
+      183
+     ]
+    },
+    "light3": {
+     "file": "spiked_club_light3.png",
+     "x": 71,
+     "y": 272,
+     "w": 425,
+     "h": 128,
+     "muzzle": [
+      107,
+      333
+     ]
+    },
+    "heavy1": {
+     "file": "spiked_club_heavy1.png",
+     "x": 553,
+     "y": 149,
+     "w": 87,
+     "h": 203,
+     "muzzle": [
+      1095,
+      -637
+     ]
+    },
+    "heavy2": {
+     "file": "spiked_club_heavy2.png",
+     "x": 486,
+     "y": 0,
+     "w": 154,
+     "h": 275,
+     "muzzle": [
+      6128,
+      -14525
+     ]
+    },
+    "heavy3": {
+     "file": "spiked_club_heavy3.png",
+     "x": 278,
+     "y": 135,
+     "w": 356,
+     "h": 265,
+     "muzzle": [
+      308,
+      288
+     ]
+    },
+    "heavy4": {
+     "file": "spiked_club_heavy4.png",
+     "x": 332,
+     "y": 260,
+     "w": 181,
+     "h": 140,
+     "muzzle": [
+      308,
+      514
+     ]
+    },
+    "recover": {
+     "file": "spiked_club_recover.png",
+     "x": 236,
+     "y": 165,
+     "w": 404,
+     "h": 235,
+     "muzzle": [
+      275,
+      200
+     ]
+    },
+    "block": {
+     "file": "spiked_club_block.png",
+     "x": 0,
+     "y": 107,
+     "w": 626,
+     "h": 293,
+     "muzzle": [
+      33,
+      175
+     ]
+    },
+    "inspect1": {
+     "file": "spiked_club_inspect1.png",
+     "x": 228,
+     "y": 0,
+     "w": 294,
+     "h": 400,
+     "muzzle": [
+      274,
+      -33
+     ]
+    },
+    "inspect2": {
+     "file": "spiked_club_inspect2.png",
+     "x": 393,
+     "y": 0,
+     "w": 154,
+     "h": 400,
+     "muzzle": [
+      464,
+      -3
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.11
+     ],
+     [
+      "light2",
+      0.077
+     ],
+     [
+      "light3",
+      0.11
+     ],
+     [
+      "recover",
+      0.132
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.219
+     ],
+     [
+      "heavy2",
+      0.175
+     ],
+     [
+      "heavy3",
+      0.077
+     ],
+     [
+      "heavy4",
+      0.154
+     ],
+     [
+      "recover",
+      0.197
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.11
+    ],
+    [
+     "light2",
+     0.077
+    ],
+    [
+     "light3",
+     0.11
+    ],
+    [
+     "recover",
+     0.132
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "spiked_club",
+   "sound": {
+    "preset": "blunt",
+    "pitch": 0.85
+   },
+   "notes": ""
+  },
+  "maul": {
+   "name": "Maul",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Hammers and blunt weapons",
+   "packs": [
+    "rural",
+    "horror",
+    "medieval"
+   ],
+   "tags": [
+    "hammer",
+    "splitting maul",
+    "two-handed",
+    "iron"
+   ],
+   "stats": {
+    "damage": 64,
+    "heavyDamage": 135,
+    "speed": 0.8,
+    "reach": 1.7,
+    "shotsPerSecond": 0.8,
+    "range": 1.7,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "maul_idle.png",
+     "x": 202,
+     "y": 99,
+     "w": 329,
+     "h": 301,
+     "muzzle": [
+      212,
+      128
+     ]
+    },
+    "light1": {
+     "file": "maul_light1.png",
+     "x": 502,
+     "y": 55,
+     "w": 138,
+     "h": 345,
+     "muzzle": [
+      526,
+      108
+     ]
+    },
+    "light2": {
+     "file": "maul_light2.png",
+     "x": 75,
+     "y": 230,
+     "w": 565,
+     "h": 170,
+     "muzzle": [
+      88,
+      255
+     ]
+    },
+    "light3": {
+     "file": "maul_light3.png",
+     "x": 0,
+     "y": 248,
+     "w": 582,
+     "h": 152,
+     "muzzle": [
+      -78,
+      294
+     ]
+    },
+    "heavy1": {
+     "file": "maul_heavy1.png",
+     "x": 521,
+     "y": 0,
+     "w": 119,
+     "h": 400,
+     "muzzle": [
+      471,
+      -139
+     ]
+    },
+    "heavy2": {
+     "file": "maul_heavy2.png",
+     "x": 385,
+     "y": 62,
+     "w": 255,
+     "h": 338,
+     "muzzle": [
+      758,
+      -480
+     ]
+    },
+    "heavy3": {
+     "file": "maul_heavy3.png",
+     "x": 207,
+     "y": 86,
+     "w": 357,
+     "h": 314,
+     "muzzle": [
+      224,
+      254
+     ]
+    },
+    "heavy4": {
+     "file": "maul_heavy4.png",
+     "x": 185,
+     "y": 226,
+     "w": 264,
+     "h": 174,
+     "muzzle": [
+      203,
+      415
+     ]
+    },
+    "recover": {
+     "file": "maul_recover.png",
+     "x": 231,
+     "y": 120,
+     "w": 312,
+     "h": 280,
+     "muzzle": [
+      241,
+      209
+     ]
+    },
+    "block": {
+     "file": "maul_block.png",
+     "x": 136,
+     "y": 0,
+     "w": 504,
+     "h": 400,
+     "muzzle": [
+      250,
+      91
+     ]
+    },
+    "inspect1": {
+     "file": "maul_inspect1.png",
+     "x": 142,
+     "y": 99,
+     "w": 359,
+     "h": 301,
+     "muzzle": [
+      363,
+      122
+     ]
+    },
+    "inspect2": {
+     "file": "maul_inspect2.png",
+     "x": 253,
+     "y": 74,
+     "w": 269,
+     "h": 326,
+     "muzzle": [
+      261,
+      102
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.18
+     ],
+     [
+      "light2",
+      0.09
+     ],
+     [
+      "light3",
+      0.158
+     ],
+     [
+      "recover",
+      0.202
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.337
+     ],
+     [
+      "heavy2",
+      0.27
+     ],
+     [
+      "heavy3",
+      0.09
+     ],
+     [
+      "heavy4",
+      0.202
+     ],
+     [
+      "recover",
+      0.315
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.18
+    ],
+    [
+     "light2",
+     0.09
+    ],
+    [
+     "light3",
+     0.158
+    ],
+    [
+     "recover",
+     0.202
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "maul",
+   "sound": {
+    "preset": "swing-heavy",
+    "pitch": 0.8
+   },
+   "notes": ""
+  },
+  "great_hammer": {
+   "name": "Great hammer",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Hammers and blunt weapons",
+   "packs": [
+    "fantasy",
+    "medieval"
+   ],
+   "tags": [
+    "hammer",
+    "studded",
+    "huge",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 74,
+    "heavyDamage": 160,
+    "speed": 0.72,
+    "reach": 1.8,
+    "shotsPerSecond": 0.72,
+    "range": 1.8,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "great_hammer_idle.png",
+     "x": 194,
+     "y": 60,
+     "w": 337,
+     "h": 340,
+     "muzzle": [
+      202,
+      114
+     ]
+    },
+    "light1": {
+     "file": "great_hammer_light1.png",
+     "x": 502,
+     "y": 26,
+     "w": 138,
+     "h": 374,
+     "muzzle": [
+      528,
+      98
+     ]
+    },
+    "light2": {
+     "file": "great_hammer_light2.png",
+     "x": 63,
+     "y": 206,
+     "w": 577,
+     "h": 194,
+     "muzzle": [
+      75,
+      249
+     ]
+    },
+    "light3": {
+     "file": "great_hammer_light3.png",
+     "x": 0,
+     "y": 223,
+     "w": 572,
+     "h": 177,
+     "muzzle": [
+      -98,
+      286
+     ]
+    },
+    "heavy1": {
+     "file": "great_hammer_heavy1.png",
+     "x": 521,
+     "y": 0,
+     "w": 119,
+     "h": 400,
+     "muzzle": [
+      470,
+      -162
+     ]
+    },
+    "heavy2": {
+     "file": "great_hammer_heavy2.png",
+     "x": 385,
+     "y": 61,
+     "w": 255,
+     "h": 339,
+     "muzzle": [
+      786,
+      -564
+     ]
+    },
+    "heavy3": {
+     "file": "great_hammer_heavy3.png",
+     "x": 190,
+     "y": 99,
+     "w": 374,
+     "h": 301,
+     "muzzle": [
+      218,
+      246
+     ]
+    },
+    "heavy4": {
+     "file": "great_hammer_heavy4.png",
+     "x": 163,
+     "y": 255,
+     "w": 287,
+     "h": 145,
+     "muzzle": [
+      197,
+      411
+     ]
+    },
+    "recover": {
+     "file": "great_hammer_recover.png",
+     "x": 228,
+     "y": 100,
+     "w": 315,
+     "h": 300,
+     "muzzle": [
+      237,
+      200
+     ]
+    },
+    "block": {
+     "file": "great_hammer_block.png",
+     "x": 102,
+     "y": 0,
+     "w": 538,
+     "h": 400,
+     "muzzle": [
+      239,
+      81
+     ]
+    },
+    "inspect1": {
+     "file": "great_hammer_inspect1.png",
+     "x": 181,
+     "y": 66,
+     "w": 320,
+     "h": 334,
+     "muzzle": [
+      358,
+      111
+     ]
+    },
+    "inspect2": {
+     "file": "great_hammer_inspect2.png",
+     "x": 251,
+     "y": 35,
+     "w": 271,
+     "h": 365,
+     "muzzle": [
+      255,
+      88
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.2
+     ],
+     [
+      "light2",
+      0.1
+     ],
+     [
+      "light3",
+      0.175
+     ],
+     [
+      "recover",
+      0.225
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.375
+     ],
+     [
+      "heavy2",
+      0.3
+     ],
+     [
+      "heavy3",
+      0.1
+     ],
+     [
+      "heavy4",
+      0.225
+     ],
+     [
+      "recover",
+      0.35
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.2
+    ],
+    [
+     "light2",
+     0.1
+    ],
+    [
+     "light3",
+     0.175
+    ],
+    [
+     "recover",
+     0.225
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "great_hammer",
+   "sound": {
+    "preset": "swing-heavy",
+    "pitch": 0.75
+   },
+   "notes": ""
+  },
+  "metal_bat": {
+   "name": "Metal baseball bat",
+   "base": "axe",
+   "profile": "blunt",
+   "group": "Hammers and blunt weapons",
+   "packs": [
+    "urban",
+    "boomer",
+    "horror"
+   ],
+   "tags": [
+    "bat",
+    "aluminium",
+    "sports",
+    "blue"
+   ],
+   "stats": {
+    "damage": 32,
+    "heavyDamage": 66,
+    "speed": 1.65,
+    "reach": 1.5,
+    "shotsPerSecond": 1.65,
+    "range": 1.5,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "metal_bat_idle.png",
+     "x": 352,
+     "y": 17,
+     "w": 288,
+     "h": 383,
+     "muzzle": [
+      383,
+      66
+     ]
+    },
+    "light1": {
+     "file": "metal_bat_light1.png",
+     "x": 510,
+     "y": 0,
+     "w": 130,
+     "h": 400,
+     "muzzle": [
+      567,
+      -47
+     ]
+    },
+    "light2": {
+     "file": "metal_bat_light2.png",
+     "x": 163,
+     "y": 152,
+     "w": 477,
+     "h": 248,
+     "muzzle": [
+      204,
+      181
+     ]
+    },
+    "light3": {
+     "file": "metal_bat_light3.png",
+     "x": 51,
+     "y": 273,
+     "w": 444,
+     "h": 127,
+     "muzzle": [
+      101,
+      332
+     ]
+    },
+    "heavy1": {
+     "file": "metal_bat_heavy1.png",
+     "x": 541,
+     "y": 146,
+     "w": 99,
+     "h": 218,
+     "muzzle": [
+      1122,
+      -689
+     ]
+    },
+    "heavy2": {
+     "file": "metal_bat_heavy2.png",
+     "x": 476,
+     "y": 0,
+     "w": 164,
+     "h": 281,
+     "muzzle": [
+      55828,
+      -145030
+     ]
+    },
+    "heavy3": {
+     "file": "metal_bat_heavy3.png",
+     "x": 286,
+     "y": 135,
+     "w": 345,
+     "h": 265,
+     "muzzle": [
+      306,
+      289
+     ]
+    },
+    "heavy4": {
+     "file": "metal_bat_heavy4.png",
+     "x": 319,
+     "y": 259,
+     "w": 191,
+     "h": 141,
+     "muzzle": [
+      307,
+      518
+     ]
+    },
+    "recover": {
+     "file": "metal_bat_recover.png",
+     "x": 235,
+     "y": 164,
+     "w": 405,
+     "h": 236,
+     "muzzle": [
+      271,
+      196
+     ]
+    },
+    "block": {
+     "file": "metal_bat_block.png",
+     "x": 0,
+     "y": 141,
+     "w": 626,
+     "h": 259,
+     "muzzle": [
+      18,
+      173
+     ]
+    },
+    "inspect1": {
+     "file": "metal_bat_inspect1.png",
+     "x": 259,
+     "y": 0,
+     "w": 260,
+     "h": 400,
+     "muzzle": [
+      270,
+      -43
+     ]
+    },
+    "inspect2": {
+     "file": "metal_bat_inspect2.png",
+     "x": 399,
+     "y": 0,
+     "w": 151,
+     "h": 400,
+     "muzzle": [
+      464,
+      -11
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.103
+     ],
+     [
+      "light2",
+      0.072
+     ],
+     [
+      "light3",
+      0.103
+     ],
+     [
+      "recover",
+      0.124
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.206
+     ],
+     [
+      "heavy2",
+      0.165
+     ],
+     [
+      "heavy3",
+      0.072
+     ],
+     [
+      "heavy4",
+      0.144
+     ],
+     [
+      "recover",
+      0.185
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.103
+    ],
+    [
+     "light2",
+     0.072
+    ],
+    [
+     "light3",
+     0.103
+    ],
+    [
+     "recover",
+     0.124
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "metal_bat",
+   "sound": {
+    "preset": "blunt",
+    "pitch": 1.15
+   },
+   "notes": ""
+  },
+  "tire_iron": {
+   "name": "Tire iron",
+   "base": "axe",
+   "profile": "blunt",
+   "group": "Hammers and blunt weapons",
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "tags": [
+    "tool",
+    "lug wrench",
+    "iron",
+    "improvised"
+   ],
+   "stats": {
+    "damage": 26,
+    "heavyDamage": 56,
+    "speed": 1.85,
+    "reach": 1.3,
+    "shotsPerSecond": 1.85,
+    "range": 1.3,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "tire_iron_idle.png",
+     "x": 359,
+     "y": 113,
+     "w": 281,
+     "h": 287,
+     "muzzle": [
+      363,
+      127
+     ]
+    },
+    "light1": {
+     "file": "tire_iron_light1.png",
+     "x": 505,
+     "y": 30,
+     "w": 135,
+     "h": 370,
+     "muzzle": [
+      513,
+      51
+     ]
+    },
+    "light2": {
+     "file": "tire_iron_light2.png",
+     "x": 225,
+     "y": 210,
+     "w": 415,
+     "h": 190,
+     "muzzle": [
+      234,
+      245
+     ]
+    },
+    "light3": {
+     "file": "tire_iron_light3.png",
+     "x": 143,
+     "y": 274,
+     "w": 362,
+     "h": 126,
+     "muzzle": [
+      157,
+      387
+     ]
+    },
+    "heavy1": {
+     "file": "tire_iron_heavy1.png",
+     "x": 543,
+     "y": 145,
+     "w": 97,
+     "h": 250,
+     "muzzle": [
+      776,
+      -215
+     ]
+    },
+    "heavy2": {
+     "file": "tire_iron_heavy2.png",
+     "x": 486,
+     "y": 0,
+     "w": 154,
+     "h": 287,
+     "muzzle": [
+      778,
+      -803
+     ]
+    },
+    "heavy3": {
+     "file": "tire_iron_heavy3.png",
+     "x": 311,
+     "y": 135,
+     "w": 318,
+     "h": 265,
+     "muzzle": [
+      319,
+      318
+     ]
+    },
+    "heavy4": {
+     "file": "tire_iron_heavy4.png",
+     "x": 323,
+     "y": 241,
+     "w": 185,
+     "h": 159,
+     "muzzle": [
+      320,
+      548
+     ]
+    },
+    "recover": {
+     "file": "tire_iron_recover.png",
+     "x": 270,
+     "y": 239,
+     "w": 370,
+     "h": 161,
+     "muzzle": [
+      276,
+      260
+     ]
+    },
+    "block": {
+     "file": "tire_iron_block.png",
+     "x": 127,
+     "y": 122,
+     "w": 513,
+     "h": 278,
+     "muzzle": [
+      149,
+      130
+     ]
+    },
+    "inspect1": {
+     "file": "tire_iron_inspect1.png",
+     "x": 309,
+     "y": 17,
+     "w": 207,
+     "h": 383,
+     "muzzle": [
+      360,
+      34
+     ]
+    },
+    "inspect2": {
+     "file": "tire_iron_inspect2.png",
+     "x": 404,
+     "y": 22,
+     "w": 149,
+     "h": 378,
+     "muzzle": [
+      412,
+      36
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.092
+     ],
+     [
+      "light2",
+      0.064
+     ],
+     [
+      "light3",
+      0.092
+     ],
+     [
+      "recover",
+      0.11
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.184
+     ],
+     [
+      "heavy2",
+      0.147
+     ],
+     [
+      "heavy3",
+      0.064
+     ],
+     [
+      "heavy4",
+      0.129
+     ],
+     [
+      "recover",
+      0.165
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.092
+    ],
+    [
+     "light2",
+     0.064
+    ],
+    [
+     "light3",
+     0.092
+    ],
+    [
+     "recover",
+     0.11
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "tire_iron",
+   "sound": {
+    "preset": "blunt",
+    "pitch": 1.2
+   },
+   "notes": ""
+  },
+  "lead_pipe": {
+   "name": "Lead pipe",
+   "base": "axe",
+   "profile": "blunt",
+   "group": "Hammers and blunt weapons",
+   "packs": [
+    "urban",
+    "horror",
+    "boomer"
+   ],
+   "tags": [
+    "pipe",
+    "lead",
+    "heavy",
+    "improvised"
+   ],
+   "stats": {
+    "damage": 30,
+    "heavyDamage": 62,
+    "speed": 1.6,
+    "reach": 1.4,
+    "shotsPerSecond": 1.6,
+    "range": 1.4,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "lead_pipe_idle.png",
+     "x": 393,
+     "y": 99,
+     "w": 244,
+     "h": 301,
+     "muzzle": [
+      408,
+      117
+     ]
+    },
+    "light1": {
+     "file": "lead_pipe_light1.png",
+     "x": 508,
+     "y": 0,
+     "w": 132,
+     "h": 400,
+     "muzzle": [
+      568,
+      13
+     ]
+    },
+    "light2": {
+     "file": "lead_pipe_light2.png",
+     "x": 230,
+     "y": 190,
+     "w": 410,
+     "h": 210,
+     "muzzle": [
+      246,
+      203
+     ]
+    },
+    "light3": {
+     "file": "lead_pipe_light3.png",
+     "x": 130,
+     "y": 271,
+     "w": 367,
+     "h": 129,
+     "muzzle": [
+      149,
+      339
+     ]
+    },
+    "heavy1": {
+     "file": "lead_pipe_heavy1.png",
+     "x": 539,
+     "y": 148,
+     "w": 101,
+     "h": 231,
+     "muzzle": [
+      947,
+      -359
+     ]
+    },
+    "heavy2": {
+     "file": "lead_pipe_heavy2.png",
+     "x": 477,
+     "y": 0,
+     "w": 163,
+     "h": 274,
+     "muzzle": [
+      1202,
+      -1589
+     ]
+    },
+    "heavy3": {
+     "file": "lead_pipe_heavy3.png",
+     "x": 308,
+     "y": 135,
+     "w": 326,
+     "h": 265,
+     "muzzle": [
+      318,
+      280
+     ]
+    },
+    "heavy4": {
+     "file": "lead_pipe_heavy4.png",
+     "x": 334,
+     "y": 254,
+     "w": 179,
+     "h": 146,
+     "muzzle": [
+      319,
+      487
+     ]
+    },
+    "recover": {
+     "file": "lead_pipe_recover.png",
+     "x": 292,
+     "y": 213,
+     "w": 348,
+     "h": 187,
+     "muzzle": [
+      307,
+      227
+     ]
+    },
+    "block": {
+     "file": "lead_pipe_block.png",
+     "x": 95,
+     "y": 172,
+     "w": 531,
+     "h": 228,
+     "muzzle": [
+      124,
+      190
+     ]
+    },
+    "inspect1": {
+     "file": "lead_pipe_inspect1.png",
+     "x": 281,
+     "y": 6,
+     "w": 242,
+     "h": 394,
+     "muzzle": [
+      301,
+      31
+     ]
+    },
+    "inspect2": {
+     "file": "lead_pipe_inspect2.png",
+     "x": 391,
+     "y": 29,
+     "w": 155,
+     "h": 371,
+     "muzzle": [
+      464,
+      52
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.106
+     ],
+     [
+      "light2",
+      0.074
+     ],
+     [
+      "light3",
+      0.106
+     ],
+     [
+      "recover",
+      0.128
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.213
+     ],
+     [
+      "heavy2",
+      0.17
+     ],
+     [
+      "heavy3",
+      0.074
+     ],
+     [
+      "heavy4",
+      0.149
+     ],
+     [
+      "recover",
+      0.191
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.106
+    ],
+    [
+     "light2",
+     0.074
+    ],
+    [
+     "light3",
+     0.106
+    ],
+    [
+     "recover",
+     0.128
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "lead_pipe",
+   "sound": {
+    "preset": "blunt",
+    "pitch": 0.95
+   },
+   "notes": ""
+  },
+  "brass_knuckles": {
+   "name": "Brass knuckles",
+   "base": "knife",
+   "profile": "fist",
+   "group": "Hammers and blunt weapons",
+   "packs": [
+    "urban",
+    "boomer",
+    "horror"
+   ],
+   "tags": [
+    "knuckles",
+    "brass",
+    "fist",
+    "punch"
+   ],
+   "stats": {
+    "damage": 18,
+    "heavyDamage": 38,
+    "speed": 3.0,
+    "reach": 0.95,
+    "shotsPerSecond": 3.0,
+    "range": 0.95,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "brass_knuckles_idle.png",
+     "x": 377,
+     "y": 222,
+     "w": 262,
+     "h": 178,
+     "muzzle": [
+      523,
+      246
+     ]
+    },
+    "light1": {
+     "file": "brass_knuckles_light1.png",
+     "x": 443,
+     "y": 292,
+     "w": 197,
+     "h": 108,
+     "muzzle": [
+      632,
+      323
+     ]
+    },
+    "light2": {
+     "file": "brass_knuckles_light2.png",
+     "x": 293,
+     "y": 159,
+     "w": 241,
+     "h": 241,
+     "muzzle": [
+      354,
+      181
+     ]
+    },
+    "light3": {
+     "file": "brass_knuckles_light3.png",
+     "x": 352,
+     "y": 203,
+     "w": 194,
+     "h": 197,
+     "muzzle": [
+      464,
+      223
+     ]
+    },
+    "heavy1": {
+     "file": "brass_knuckles_heavy1.png",
+     "x": 495,
+     "y": 254,
+     "w": 145,
+     "h": 146,
+     "muzzle": [
+      658,
+      292
+     ]
+    },
+    "heavy2": {
+     "file": "brass_knuckles_heavy2.png",
+     "x": 436,
+     "y": 167,
+     "w": 204,
+     "h": 162,
+     "muzzle": [
+      475,
+      197
+     ]
+    },
+    "heavy3": {
+     "file": "brass_knuckles_heavy3.png",
+     "x": 273,
+     "y": 160,
+     "w": 298,
+     "h": 240,
+     "muzzle": [
+      332,
+      187
+     ]
+    },
+    "heavy4": {
+     "file": "brass_knuckles_heavy4.png",
+     "x": 149,
+     "y": 238,
+     "w": 267,
+     "h": 162,
+     "muzzle": [
+      220,
+      277
+     ]
+    },
+    "recover": {
+     "file": "brass_knuckles_recover.png",
+     "x": 369,
+     "y": 234,
+     "w": 220,
+     "h": 166,
+     "muzzle": [
+      494,
+      256
+     ]
+    },
+    "inspect1": {
+     "file": "brass_knuckles_inspect1.png",
+     "x": 324,
+     "y": 193,
+     "w": 179,
+     "h": 207,
+     "muzzle": [
+      348,
+      267
+     ]
+    },
+    "inspect2": {
+     "file": "brass_knuckles_inspect2.png",
+     "x": 311,
+     "y": 196,
+     "w": 254,
+     "h": 204,
+     "muzzle": [
+      500,
+      295
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.037
+     ],
+     [
+      "light2",
+      0.047
+     ],
+     [
+      "light3",
+      0.065
+     ],
+     [
+      "recover",
+      0.056
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.131
+     ],
+     [
+      "heavy2",
+      0.093
+     ],
+     [
+      "heavy3",
+      0.056
+     ],
+     [
+      "heavy4",
+      0.093
+     ],
+     [
+      "recover",
+      0.112
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.037
+    ],
+    [
+     "light2",
+     0.047
+    ],
+    [
+     "light3",
+     0.065
+    ],
+    [
+     "recover",
+     0.056
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "brass_knuckles",
+   "sound": {
+    "preset": "fist",
+    "pitch": 1.0
+   },
+   "notes": ""
+  },
+  "tonfa": {
+   "name": "Tonfa",
+   "base": "axe",
+   "profile": "blunt",
+   "group": "Hammers and blunt weapons",
+   "packs": [
+    "police",
+    "martial arts"
+   ],
+   "tags": [
+    "baton",
+    "side handle",
+    "polymer"
+   ],
+   "stats": {
+    "damage": 26,
+    "heavyDamage": 54,
+    "speed": 2.0,
+    "reach": 1.3,
+    "shotsPerSecond": 2.0,
+    "range": 1.3,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "tonfa_idle.png",
+     "x": 402,
+     "y": 259,
+     "w": 238,
+     "h": 141,
+     "muzzle": [
+      854,
+      246
+     ]
+    },
+    "light1": {
+     "file": "tonfa_light1.png",
+     "x": 473,
+     "y": 166,
+     "w": 167,
+     "h": 227,
+     "muzzle": [
+      -35015,
+      7602
+     ]
+    },
+    "light2": {
+     "file": "tonfa_light2.png",
+     "x": 346,
+     "y": 0,
+     "w": 294,
+     "h": 400,
+     "muzzle": [
+      527,
+      -64
+     ]
+    },
+    "light3": {
+     "file": "tonfa_light3.png",
+     "x": 243,
+     "y": 0,
+     "w": 251,
+     "h": 400,
+     "muzzle": [
+      262,
+      0
+     ]
+    },
+    "heavy1": {
+     "file": "tonfa_heavy1.png",
+     "x": 558,
+     "y": 110,
+     "w": 82,
+     "h": 232,
+     "muzzle": [
+      -263,
+      144
+     ]
+    },
+    "heavy2": {
+     "file": "tonfa_heavy2.png",
+     "x": 486,
+     "y": 0,
+     "w": 154,
+     "h": 282,
+     "muzzle": [
+      -124,
+      -59
+     ]
+    },
+    "heavy3": {
+     "file": "tonfa_heavy3.png",
+     "x": 335,
+     "y": 0,
+     "w": 296,
+     "h": 400,
+     "muzzle": [
+      353,
+      0
+     ]
+    },
+    "heavy4": {
+     "file": "tonfa_heavy4.png",
+     "x": 322,
+     "y": 179,
+     "w": 188,
+     "h": 221,
+     "muzzle": [
+      341,
+      189
+     ]
+    },
+    "recover": {
+     "file": "tonfa_recover.png",
+     "x": 373,
+     "y": 119,
+     "w": 267,
+     "h": 281,
+     "muzzle": [
+      674,
+      109
+     ]
+    },
+    "block": {
+     "file": "tonfa_block.png",
+     "x": 347,
+     "y": 138,
+     "w": 279,
+     "h": 262,
+     "muzzle": [
+      312,
+      776
+     ]
+    },
+    "inspect1": {
+     "file": "tonfa_inspect1.png",
+     "x": 0,
+     "y": 226,
+     "w": 518,
+     "h": 174,
+     "muzzle": [
+      -322,
+      478
+     ]
+    },
+    "inspect2": {
+     "file": "tonfa_inspect2.png",
+     "x": 358,
+     "y": 219,
+     "w": 282,
+     "h": 181,
+     "muzzle": [
+      833,
+      386
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.085
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.085
+     ],
+     [
+      "recover",
+      0.102
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.17
+     ],
+     [
+      "heavy2",
+      0.136
+     ],
+     [
+      "heavy3",
+      0.06
+     ],
+     [
+      "heavy4",
+      0.119
+     ],
+     [
+      "recover",
+      0.153
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.085
+    ],
+    [
+     "light2",
+     0.06
+    ],
+    [
+     "light3",
+     0.085
+    ],
+    [
+     "recover",
+     0.102
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "tonfa",
+   "sound": {
+    "preset": "blunt",
+    "pitch": 1.2
+   },
+   "notes": ""
+  },
+  "blackjack": {
+   "name": "Blackjack",
+   "base": "axe",
+   "profile": "blunt",
+   "group": "Hammers and blunt weapons",
+   "packs": [
+    "urban",
+    "noir"
+   ],
+   "tags": [
+    "cosh",
+    "leather",
+    "short",
+    "sap"
+   ],
+   "stats": {
+    "damage": 22,
+    "heavyDamage": 48,
+    "speed": 2.3,
+    "reach": 1.05,
+    "shotsPerSecond": 2.3,
+    "range": 1.05,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "blackjack_idle.png",
+     "x": 439,
+     "y": 211,
+     "w": 201,
+     "h": 189,
+     "muzzle": [
+      458,
+      223
+     ]
+    },
+    "light1": {
+     "file": "blackjack_light1.png",
+     "x": 510,
+     "y": 111,
+     "w": 130,
+     "h": 289,
+     "muzzle": [
+      569,
+      127
+     ]
+    },
+    "light2": {
+     "file": "blackjack_light2.png",
+     "x": 317,
+     "y": 232,
+     "w": 323,
+     "h": 168,
+     "muzzle": [
+      329,
+      248
+     ]
+    },
+    "light3": {
+     "file": "blackjack_light3.png",
+     "x": 225,
+     "y": 274,
+     "w": 269,
+     "h": 126,
+     "muzzle": [
+      239,
+      352
+     ]
+    },
+    "heavy1": {
+     "file": "blackjack_heavy1.png",
+     "x": 545,
+     "y": 145,
+     "w": 95,
+     "h": 229,
+     "muzzle": [
+      761,
+      -9
+     ]
+    },
+    "heavy2": {
+     "file": "blackjack_heavy2.png",
+     "x": 480,
+     "y": 0,
+     "w": 160,
+     "h": 285,
+     "muzzle": [
+      677,
+      -211
+     ]
+    },
+    "heavy3": {
+     "file": "blackjack_heavy3.png",
+     "x": 329,
+     "y": 135,
+     "w": 301,
+     "h": 265,
+     "muzzle": [
+      344,
+      260
+     ]
+    },
+    "heavy4": {
+     "file": "blackjack_heavy4.png",
+     "x": 322,
+     "y": 259,
+     "w": 186,
+     "h": 141,
+     "muzzle": [
+      342,
+      428
+     ]
+    },
+    "recover": {
+     "file": "blackjack_recover.png",
+     "x": 371,
+     "y": 279,
+     "w": 269,
+     "h": 121,
+     "muzzle": [
+      385,
+      295
+     ]
+    },
+    "block": {
+     "file": "blackjack_block.png",
+     "x": 279,
+     "y": 196,
+     "w": 349,
+     "h": 204,
+     "muzzle": [
+      293,
+      219
+     ]
+    },
+    "inspect1": {
+     "file": "blackjack_inspect1.png",
+     "x": 337,
+     "y": 158,
+     "w": 180,
+     "h": 242,
+     "muzzle": [
+      359,
+      172
+     ]
+    },
+    "inspect2": {
+     "file": "blackjack_inspect2.png",
+     "x": 401,
+     "y": 164,
+     "w": 151,
+     "h": 236,
+     "muzzle": [
+      464,
+      178
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.074
+     ],
+     [
+      "light2",
+      0.052
+     ],
+     [
+      "light3",
+      0.074
+     ],
+     [
+      "recover",
+      0.089
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.148
+     ],
+     [
+      "heavy2",
+      0.118
+     ],
+     [
+      "heavy3",
+      0.052
+     ],
+     [
+      "heavy4",
+      0.103
+     ],
+     [
+      "recover",
+      0.133
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.074
+    ],
+    [
+     "light2",
+     0.052
+    ],
+    [
+     "light3",
+     0.074
+    ],
+    [
+     "recover",
+     0.089
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "blackjack",
+   "sound": {
+    "preset": "blunt",
+    "pitch": 1.3
+   },
+   "notes": ""
+  },
+  "flail": {
+   "name": "Flail",
+   "base": "axe",
+   "profile": "blunt",
+   "group": "Hammers and blunt weapons",
+   "packs": [
+    "medieval",
+    "fantasy"
+   ],
+   "tags": [
+    "flail",
+    "chain",
+    "spiked ball"
+   ],
+   "stats": {
+    "damage": 38,
+    "heavyDamage": 82,
+    "speed": 1.35,
+    "reach": 1.5,
+    "shotsPerSecond": 1.35,
+    "range": 1.5,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "flail_idle.png",
+     "x": 283,
+     "y": 81,
+     "w": 357,
+     "h": 319,
+     "muzzle": [
+      298,
+      117
+     ]
+    },
+    "light1": {
+     "file": "flail_light1.png",
+     "x": 480,
+     "y": 0,
+     "w": 160,
+     "h": 400,
+     "muzzle": [
+      503,
+      12
+     ]
+    },
+    "light2": {
+     "file": "flail_light2.png",
+     "x": 187,
+     "y": 159,
+     "w": 453,
+     "h": 241,
+     "muzzle": [
+      207,
+      182
+     ]
+    },
+    "light3": {
+     "file": "flail_light3.png",
+     "x": 135,
+     "y": 273,
+     "w": 359,
+     "h": 127,
+     "muzzle": [
+      148,
+      442
+     ]
+    },
+    "heavy1": {
+     "file": "flail_heavy1.png",
+     "x": 559,
+     "y": 147,
+     "w": 81,
+     "h": 201,
+     "muzzle": [
+      784,
+      -311
+     ]
+    },
+    "heavy2": {
+     "file": "flail_heavy2.png",
+     "x": 486,
+     "y": 0,
+     "w": 154,
+     "h": 283,
+     "muzzle": [
+      787,
+      -1086
+     ]
+    },
+    "heavy3": {
+     "file": "flail_heavy3.png",
+     "x": 278,
+     "y": 135,
+     "w": 353,
+     "h": 265,
+     "muzzle": [
+      307,
+      289
+     ]
+    },
+    "heavy4": {
+     "file": "flail_heavy4.png",
+     "x": 321,
+     "y": 260,
+     "w": 188,
+     "h": 140,
+     "muzzle": [
+      315,
+      659
+     ]
+    },
+    "recover": {
+     "file": "flail_recover.png",
+     "x": 214,
+     "y": 243,
+     "w": 426,
+     "h": 157,
+     "muzzle": [
+      222,
+      286
+     ]
+    },
+    "block": {
+     "file": "flail_block.png",
+     "x": 41,
+     "y": 23,
+     "w": 585,
+     "h": 377,
+     "muzzle": [
+      103,
+      65
+     ]
+    },
+    "inspect1": {
+     "file": "flail_inspect1.png",
+     "x": 318,
+     "y": 0,
+     "w": 200,
+     "h": 400,
+     "muzzle": [
+      413,
+      9
+     ]
+    },
+    "inspect2": {
+     "file": "flail_inspect2.png",
+     "x": 314,
+     "y": 0,
+     "w": 237,
+     "h": 400,
+     "muzzle": [
+      347,
+      -10
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.126
+     ],
+     [
+      "light2",
+      0.088
+     ],
+     [
+      "light3",
+      0.126
+     ],
+     [
+      "recover",
+      0.151
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.252
+     ],
+     [
+      "heavy2",
+      0.201
+     ],
+     [
+      "heavy3",
+      0.088
+     ],
+     [
+      "heavy4",
+      0.176
+     ],
+     [
+      "recover",
+      0.227
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.126
+    ],
+    [
+     "light2",
+     0.088
+    ],
+    [
+     "light3",
+     0.126
+    ],
+    [
+     "recover",
+     0.151
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "flail",
+   "sound": {
+    "preset": "blunt",
+    "pitch": 0.85
+   },
+   "notes": ""
+  }
+ }
+}

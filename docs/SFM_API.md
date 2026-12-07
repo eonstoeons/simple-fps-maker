@@ -47,9 +47,11 @@ The codes are fixed words: `off_map`, `too_small`, `empty_space`,
 `no_project`, `saving`, `no_such_objective`, the game's `not_ready`, `cannot_play`,
 `already_playing`, `timeout`, `not_here`, `no_such_cutscene`, `no_such_dialogue`,
 `no_dialogue`, `no_choices`, `no_such_choice`, `not_multiplayer`, `not_dead`, `too_soon`,
-`busy` (the owner is drawing on the map with the mouse: every call that changes
-the project, map, floor, selection or view does nothing until the button is let
-go; calls that only read still work),
+`cannot_save` and `no_quick_save` (quick save and load), `nothing_to_skip`,
+`busy` (the owner is drawing on the map with the mouse, or dragging out a room,
+corridor, selection or object: every call that changes the project, map, floor,
+selection or view does nothing until the button is let go; calls that only read
+still work),
 `failed` (any other refusal; the message says why), and `bad_input` (or
 `error`) after a throw. `sfm.help('lastError')` explains each one.
 A call asked for something that is already so (the same room twice, the same
@@ -415,7 +417,7 @@ Why the last call could not do what it was asked, or null after a success.
 
 Returns: { code, message, hint } | null. code is a fixed word such as 'empty_space', 'off_map', 'not_open_floor' or 'bad_input'; the notes list them all.
 
-Calls that cannot work here answer false or null and set this. Wrong input (an unknown texture, type, colour or option) throws an Error instead, and sets this too. The codes: 'off_map' (the place is not on the map), 'too_small' (a room smaller than the smallest one), 'empty_space' (nothing is built there), 'not_in_wall' (it must go in a wall), 'not_open_floor' (it must go on open floor), 'door_cell' (an enemy in a doorway), 'no_wall_beside' (no wall next to it to go on), 'no_wall_that_side' (no wall on the side asked), 'not_from_a_room' (a corridor between two points of empty space), 'same_point' (from a place to itself), 'exit_in_the_way' (the exit is on that cell), 'no_floor_above' (there is no floor above), 'no_such_floor' (no floor with that id), 'cannot_add_floor' (no more floors fit on this map), 'no_window_here' (a window needs open floor on two opposite sides), 'wrong_cell' (the cell is not the kind the call starts from), 'no_such_thing' (no object with that id on this map), 'not_a_switch' (the object is not a switch), 'not_a_door' (the cell is not a door or lift), 'nothing_selected' (no cells are selected), 'nothing_copied' (nothing was copied to paste), 'nothing_there' (only empty space there), 'nothing_given' (an empty list was given), 'no_such_problem' (no problem with that id), 'no_fix' (that problem has no one-click fix), 'cannot_fix' (the fix could not be made here), 'no_project' (no project is open), 'saving' (a save is still going on), 'import_failed' (the file could not be read), 'no_such_objective' (no objective with that id), 'not_ready' (the game cannot start yet; the message says what to fix), 'cannot_play' (the game cannot start now), 'already_playing' (a game is running already), 'timeout' (the game did not answer in time), 'not_here' (not in this game or mode), 'no_such_cutscene' (no cutscene with that id on this map), 'no_such_dialogue' (no dialogue with that id), 'no_dialogue' (no dialogue is on screen), 'no_choices' (the line on screen has no choices), 'no_such_choice' (no choice with that number), 'not_multiplayer' (only in a multiplayer match), 'not_dead' (the player is alive), 'too_soon' (the player cannot come back yet), 'busy' (the owner is drawing on the map with the mouse: every call that changes something does nothing until the button is let go), 'failed' (any other refusal; the message says why), 'bad_input' (wrong input: the call threw), 'error' (something else went wrong: the call threw).
+Calls that cannot work here answer false or null and set this. Wrong input (an unknown texture, type, colour or option) throws an Error instead, and sets this too. The codes: 'off_map' (the place is not on the map), 'too_small' (a room smaller than the smallest one), 'empty_space' (nothing is built there), 'not_in_wall' (it must go in a wall), 'not_open_floor' (it must go on open floor), 'door_cell' (an enemy in a doorway), 'no_wall_beside' (no wall next to it to go on), 'no_wall_that_side' (no wall on the side asked), 'not_from_a_room' (a corridor between two points of empty space), 'same_point' (from a place to itself), 'exit_in_the_way' (the exit is on that cell), 'no_floor_above' (there is no floor above), 'no_such_floor' (no floor with that id), 'cannot_add_floor' (no more floors fit on this map), 'no_window_here' (a window needs open floor on two opposite sides), 'wrong_cell' (the cell is not the kind the call starts from), 'no_such_thing' (no object with that id on this map), 'not_a_switch' (the object is not a switch), 'not_a_door' (the cell is not a door or lift), 'nothing_selected' (no cells are selected), 'nothing_copied' (nothing was copied to paste), 'nothing_there' (only empty space there), 'nothing_given' (an empty list was given), 'no_such_problem' (no problem with that id), 'no_fix' (that problem has no one-click fix), 'cannot_fix' (the fix could not be made here), 'no_project' (no project is open), 'saving' (a save is still going on), 'import_failed' (the file could not be read), 'no_such_objective' (no objective with that id), 'not_ready' (the game cannot start yet; the message says what to fix), 'cannot_play' (the game cannot start now), 'already_playing' (a game is running already), 'timeout' (the game did not answer in time), 'not_here' (not in this game or mode), 'no_such_cutscene' (no cutscene with that id on this map), 'no_such_dialogue' (no dialogue with that id), 'no_dialogue' (no dialogue is on screen), 'no_choices' (the line on screen has no choices), 'no_such_choice' (no choice with that number), 'not_multiplayer' (only in a multiplayer match), 'not_dead' (the player is alive), 'too_soon' (the player cannot come back yet), 'cannot_save' (the game cannot be saved now (the player is dead, the map is finished, or a cutscene or conversation is on)), 'no_quick_save' (there is no quick save to go back to), 'nothing_to_skip' (no story screen, document or artifact view is showing), 'busy' (the owner is drawing on the map with the mouse (painting, or dragging out a room, corridor, selection or object): every call that changes something does nothing until the button is let go), 'failed' (any other refusal; the message says why), 'bad_input' (wrong input: the call threw), 'error' (something else went wrong: the call threw).
 
 ```js
 if (!sfm.placeDoor(9, 4)) console.log(sfm.lastError().message)
@@ -993,8 +995,9 @@ The built-in textures, searchable: by words (name, tags such as cracked, rust or
 | `filter.category` | `'wall' \| 'floor' \| 'ceiling' \| 'door' \| 'trim'` | optional | Its category. |
 | `filter.surface` | `'wall' \| 'floor' \| 'ceiling' \| 'step' \| 'door'` | optional | A surface it suits (as the editor's lists offer them): walls take wall, trim and door textures; steps (the faces of raised floors) take trim and wall ones. |
 | `filter.pack` | `string` | optional | A genre pack: 'urban', 'industrial', 'military', 'classic', 'horror', 'scifi', 'nature', 'postapoc', 'medieval', 'fantasy', 'ancient', 'hunting', 'prehistoric'. |
+| `filter.match` | `'all' \| 'any'` | `'all'` | 'all': every search word must match; 'any': at least one (those matching more words come first). |
 
-Returns: { id, name, category, surfaces, packs, tags, avg }[]: surfaces are the ones it suits; avg is its average colour
+Returns: { id, name, category, surfaces, packs, tags, avg }[], best matches first (whole words, and the words together in the name, count most): surfaces are the ones it suits; avg is its average colour. An empty list when nothing matches.
 
 'sky' (a ceiling open to the sky) and 'open' (a floor with a hole) are allowed too, and your own from sfm.art(). Condition words (cracked, damaged, rust, worn, stained, broken, abandoned, clean…) are tags: search for them.
 
@@ -1039,12 +1042,12 @@ Give existing rooms a room style's look (sfm.roomPresets()): floor, ceiling, wal
 | `style.lightFx` | `'flicker' \| 'pulse' \| 'strobe' \| 'fire' \| null` | optional | A light effect, or null for steady light. |
 | `opts` | `{ … }` | `{}` | What to change. |
 | `opts.surfaces` | `('floor' \| 'ceiling' \| 'walls')[]` | `['floor', 'ceiling', 'walls']` | Which surfaces. |
-| `opts.light` | `boolean` | `true` | The style's light level and light effect (flicker…; steady when it has none). |
+| `opts.light` | `boolean` | optional | The style's light level and light effect (flicker…; steady when it has none). Left out: true when surfaces is left out, false when it is given (so { surfaces: ['floor'] } changes only the floor). A look of your own's light and lightFx are used when you give them. |
 | `opts.furniture` | `boolean` | `false` | Add the style's furniture where it fits (corners and walls, wall middles kept clear). |
 
 Returns: { style, rooms, cells, walls, furniture }: the style id (null for a look of your own), open floor cells and wall cells changed, objects added; or null when a room is not there (sfm.lastError() says why).
 
-A wall between two rooms is one cell: its other side changes too. Doors, windows, holes in the floor, heights, water and objects stay; a style's raised or sunken centre is only made by addRoomPreset.
+A wall between two rooms is one cell: its other side changes too. The faces of steps and raised floors take the walls' texture, as in a room just built. Doors, windows, holes in the floor, heights, water and objects stay; a style's raised or sunken centre is only made by addRoomPreset. Furniture keeps off doorways, lifts, water, hazards, holes and stairs.
 
 ```js
 sfm.applyRoomStyle({ x: 13, y: 2, w: 3, h: 10 }, 'abandoned_hospital') // a corridor, its walls on the rectangle's edge
@@ -1062,7 +1065,7 @@ Put rooms' floor, ceiling and walls back to the default textures: the ones a new
 
 Returns: { rooms, cells, walls }: cells changed; or null when a room is not there (sfm.lastError() says why).
 
-Maps and templates have no textures of their own to go back to: the default is the built-in one every new room starts with. Light, doors, objects and holes in the floor stay.
+Maps and templates have no textures of their own to go back to: the default is the built-in one every new room starts with (with walls, the faces of steps go back to wall_concrete too). Light, doors, objects and holes in the floor stay.
 
 ```js
 sfm.resetRoomTextures({ x: 6, y: 6 })
@@ -1395,6 +1398,28 @@ A wall prop hangs on the wall the angle points at (or the nearest one); solid pr
 
 ```js
 sfm.props({ mount: 'wall' }).map((p) => p.id)
+```
+
+#### `weapons(filter?)`
+
+The weapon library: firearms, bows, melee, thrown, energy and magic weapons from the weapon packs. Place one with placeThing(x, y, 'weapon_' + id), give one in play with play.give(id).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `filter` | `string \| { … }` | optional | Words to search for (name, group, tags, packs, notes), or the options below. |
+| `filter.search` | `string` | optional | Words that must all appear in its name, id, group, tags, packs or notes. |
+| `filter.group` | `string` | optional | Its group's name, e.g. 'Pistols', 'Swords', 'Bows'. |
+| `filter.pack` | `string` | optional | A theme, e.g. 'military', 'western', 'horror', 'scifi', 'fantasy', or a pack file, e.g. 'firearms-pistols'. |
+| `filter.tags` | `string[]` | optional | Words it must have every one of, e.g. ['scope']. |
+| `filter.kind` | `'firearm' \| 'shotgun' \| 'launcher' \| 'energy' \| 'magic' \| 'melee' \| 'bow' \| 'crossbow' \| 'thrown'` | optional | How it is used. |
+| `filter.base` | `string` | optional | The game's own weapon it works like, e.g. 'sniper'. |
+
+Returns: { id, type, name, kind, base, group, pack, packs, tags, ammo, numbers, scope?, burst?, spinUp?, pellets?, heavyDamage?, notes }[]: type is what placeThing takes; base is the game's own weapon it works like (its number key); numbers are its damage, shots per second, magazine, reload, range and start in this project
+
+A pack weapon works like its base (a pistol, a bow, the knife…) with its own pictures, numbers and sound. Change its numbers or start with it: setGameSettings({ weapons: { [id]: { damage: 30, start: true } } }). Melee weapons with a heavy attack use it on the aim control (right mouse button). Thrown weapons use their own ammunition (rocks, javelins, stars, darts, blowdarts, harpoons): their pickups give some.
+
+```js
+sfm.weapons({ group: 'Pistols' }).map((w) => w.id)
 ```
 
 #### `setThingProps(id, patch)`
@@ -2373,9 +2398,11 @@ Give the player a weapon (a test helper).
 
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |
-| `weapon` | `string` | required | A weapon id: a key of gameSettings().weapons, e.g. 'shotgun'. |
+| `weapon` | `string` | required | A weapon id: one of the game's own, e.g. 'shotgun', or from the weapon library (sfm.weapons()), e.g. 'compact_pistol'. |
 
 Returns: GameState
+
+A weapon library weapon a map never places loads its pictures when given: wait until state().picturesLoading is 0 before checking what is drawn.
 
 ```js
 sfm.play.give('shotgun')
@@ -2416,7 +2443,7 @@ Set how much spare ammunition of one kind the player has.
 
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |
-| `ammo` | `'bullets' \| 'shells' \| 'rockets' \| 'heavy' \| 'grenades' \| 'cells' \| 'arrows' \| 'bolts'` | required | The kind. |
+| `ammo` | `'bullets' \| 'shells' \| 'rockets' \| 'heavy' \| 'grenades' \| 'cells' \| 'arrows' \| 'bolts' \| 'rocks' \| 'javelins' \| 'stars' \| 'darts' \| 'blowdarts' \| 'harpoons'` | required | The kind (the last six: what thrown weapons from the weapon library use). |
 | `n` | `number` | required | How many. |
 
 Returns: GameState
@@ -2482,7 +2509,7 @@ sfm.play.automap().seen.length
 
 Quick save (like F5).
 
-Returns: boolean: false when it cannot save now (dead, finished, in a cutscene).
+Returns: boolean: false when it cannot save now (dead, finished, in a cutscene); sfm.lastError() says why.
 
 ```js
 sfm.play.quickSave()
@@ -2492,7 +2519,7 @@ sfm.play.quickSave()
 
 Go back to the last quick save (like F9).
 
-Returns: GameState | null (null: no quick save)
+Returns: GameState | null (null: no quick save, or it was made on another map; sfm.lastError() says why)
 
 ```js
 sfm.play.quickLoad()
@@ -2751,7 +2778,7 @@ sfm.shell.screen()
 
 Close a story screen, document or artifact view (as if the player clicked on).
 
-Returns: boolean
+Returns: boolean: false when nothing is showing to skip (sfm.lastError() says why)
 
 ```js
 sfm.shell.skipStory()

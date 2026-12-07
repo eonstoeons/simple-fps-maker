@@ -247,8 +247,8 @@ function OneDialog({ d }: { d: DialogState }) {
           }
         >
           <p>
-            "{d.projectName}" has changes from <strong>{new Date(d.savedAt).toLocaleString()}</strong> that were never saved, probably because the page was
-            closed or refreshed.
+            "{d.projectName}" has changes from <strong>{new Date(d.savedAt).toLocaleString()}</strong> that were never saved,{' '}
+            {d.here ? 'because another project was opened here before they were saved.' : 'probably because the page was closed or refreshed.'}
           </p>
           {busy ? (
             <p className="muted">Other unsaved changes are open here already. Keep these as a new project, so nothing is lost, or discard them.</p>

@@ -49,6 +49,37 @@ PACKS_OF = {
 
 # Frames each style makes, and how the firing frames play (picture, seconds). Melee: fire1 is
 # the raise (the wind-up for heavy weapons), then the blow, then a recovery back towards idle.
+# In the pack the melee frames take the shared melee format's names (docs/catalog/claims/
+# melee-profiles.md): slash, stab and thrust weapons have one light attack, heavy weapons one heavy
+# attack (also played as their light attack); no block or inspect frames.
+LIGHT_NAMES = {'fire1': 'light1', 'fire2': 'light2', 'fire3': 'light3', 'fire4': 'recover'}
+HEAVY_NAMES = {'fire1': 'heavy1', 'fire2': 'heavy2', 'fire3': 'heavy3', 'fire4': 'heavy4', 'fire5': 'recover'}
+MELEE_FORMAT = {  # style: (frame names, the frame that lands the blow, attacks)
+    'slash': (LIGHT_NAMES, 'light2', ('light',)),
+    'stab': (LIGHT_NAMES, 'light2', ('light',)),
+    'thrust': (LIGHT_NAMES, 'light3', ('light',)),
+    'heavy': (HEAVY_NAMES, 'heavy3', ('light', 'heavy')),
+}
+
+
+def pack_frame(wid, frame):
+    """The frame's name in the pack (melee frames are renamed to the shared melee names)."""
+    fmt = MELEE_FORMAT.get(ARMS[wid]['style'])
+    return fmt[0].get(frame, frame) if fmt else frame
+
+
+def melee_profile(wid):
+    spec = ARMS[wid]
+    style = spec['style']
+    if style == 'stab':
+        return 'knife'
+    if style == 'thrust':
+        return 'polearm'
+    if style == 'heavy':
+        return 'heavy'
+    return 'sword' if spec['group'] == 'Swords' or wid == 'machete' else 'blunt'
+
+
 STYLES = {
     # bows (drawn by tools/art/bows.py into out/arms/bows, finished here); they play as their base does
     'bow': dict(frames=['idle', 'draw1', 'draw2', 'fire1', 'aim', 'aimfire']),
@@ -255,7 +286,7 @@ W('throwing_harpoon', 'Throwing harpoon', 'longbow', 'throw', TW, 0.5, ['surviva
   (62, 0.8, 1, 0, 36), ('throw-javelin', 0.8), pack=TH, moves='javelin', ammo='harpoons', underwater=True, world=dict(stuck=0.3))
 W('harpoon_gun', 'Harpoon gun', 'crossbow', 'gun', TW, 0.48, ['survival', 'urban'], ['harpoon', 'spear gun', 'air', 'fishing', 'yellow'],
   (85, 0.7, 1, 1.6, 45), ('harpoon', 1.0), pack=TH, rig='rifle', reloads='harpoon', n_reloads=2, ammo='harpoons', underwater=True,
-  world=dict(stuck=0.24))
+  world=dict(stuck=0.24, ammo=0.45))
 # ---- two bows (their frames come from tools/art/bows.py: militarybow, energybow)
 BW = 'arms-bows'
 W('militarybow', 'Military bow', 'recurve', 'bow', 'Bows', 0.5, ['military', 'survival'], ['bow', 'take-down', 'sight', 'stabiliser', 'olive'],
@@ -2360,7 +2391,9 @@ if IN_BLENDER:
         """Two bands from the fork's tips back to a pouch (drawn back as far as this frame wants)."""
         d = SLING_DRAW.get(CUR['frame'], 0.03)
         z = tips[0][2]
-        p = Vector((0.0, d, z - 0.08 * max(d, 0) / 0.15))  # local +Y is towards the eye: drawn back to just below it
+        # local +Y is towards the eye: drawn back and down, under the fork. At rest (d 0.04) it stays
+        # high: lower, the two hands meet on the handle and the hand placement fails.
+        p = Vector((0.0, d, z - (0.08 if d <= 0.05 else 0.17) * max(d, 0) / 0.15))
         pouch = empty('pouch', root, tuple(p))
         box(pouch, (0.034, 0.012, 0.022), (0, -0.004, 0), m=pouch_m(), bev=0.004, name='pouch_leather')
         for s, tip in zip((-1, 1), tips):
@@ -2495,8 +2528,8 @@ if IN_BLENDER:
         'aimfire': ub((0.06, 0.46, -0.02), (-0.3, 0.9, 0.3), (0.3, 0.0, 0.95), (0.28, 0.18, -0.34)),
     }
     FRAME_OPTS['slingshot'] = {
-        'fire1': dict(hide=['thrown'], left=dict(parent=None, at=(0.0, 0.17, 0.03), open=OPEN_HAND)),
-        'aimfire': dict(hide=['thrown'], left=dict(parent=None, at=(0.0, 0.17, 0.03), open=OPEN_HAND)),
+        'fire1': dict(hide=['thrown'], left=dict(parent=None, at=(0.0, 0.17, -0.05), open=OPEN_HAND)),
+        'aimfire': dict(hide=['thrown'], left=dict(parent=None, at=(0.0, 0.17, -0.05), open=OPEN_HAND)),
     }
     FRAME_OPTS['sling'] = {
         'idle': dict(second=dict(side='L', parent='pouch', hug=0, at=(0, 0, -0.02), up=(1, 0, 0), back=(0, 0, -1), thumb='fist', cup=0.35)),
@@ -2717,12 +2750,13 @@ def finish_main(args):
             best = np.where(m, d, best)
         return code
 
-    def body_grey(lum):
+    def body_grey(lum, steps=None):
         g = 30 + np.clip((lum - GREY_LO) / (GREY_HI - GREY_LO), 0, None) ** GREY_GAMMA * 205
         g = np.clip(g, 6, 250)
-        return GREY_STEPS[np.abs(g[..., None] - GREY_STEPS[None, None, :].astype(np.float64)).argmin(-1)]
+        st = GREY_STEPS if steps is None else steps
+        return st[np.abs(g[..., None] - st[None, None, :].astype(np.float64)).argmin(-1)]
 
-    def finish_view(src, id_img, colors, threshold=110):
+    def finish_view(src, id_img, colors, threshold=110, grey_steps=None):
         """sprites.py's finish_view: a render twice the game's size and its body-part map -> the
         game's picture (the weapon in colour at alpha 255, the body as grey with its code as alpha)."""
         rgba = np.asarray(src.convert('RGBA'), dtype=np.float64) / 255
@@ -2765,7 +2799,7 @@ def finish_main(args):
             out[weapon, 3] = 255
         body = np.isin(out_code, BODY_CODES)
         if body.any():
-            g = body_grey(blum[body])
+            g = body_grey(blum[body], grey_steps)
             out[body, 0] = out[body, 1] = out[body, 2] = g
             out[body, 3] = out_code[body]
         return Image.fromarray(out, 'RGBA')
@@ -2877,23 +2911,35 @@ def finish_main(args):
                 info = rmeta['view'][wid].get(frame)
                 if info is None or not os.path.exists(src):
                     raise SystemExit(f'{wid} {frame}: not rendered')
-                fname = f'{wid}_{frame}.png'
-                for colors in (spec.get('colors', 56), 48, 40, 32, 24):
-                    # fewer colours until the picture is well under 15 KB
-                    small = finish_view(Image.open(src), Image.open(src[:-4] + '_id.png'), colors)
+                pname = pack_frame(wid, frame)
+                fname = f'{wid}_{pname}.png'
+                if pname != frame and os.path.exists(os.path.join(folder, f'{wid}_{frame}.png')):
+                    os.remove(os.path.join(folder, f'{wid}_{frame}.png'))  # the old name, before the shared melee names
+                # fewer colours (and, for the biggest, fewer greys in the hands) until well under 15 KB
+                tried = []
+                for colors, greys in ((spec.get('colors', 56), None), (48, None), (40, None), (32, None), (32, 16), (24, 16), (24, 12), (16, 10), (16, 8), (12, 8), (12, 6)):
+                    steps = None if greys is None else GREY_STEPS[np.round(np.linspace(0, 31, greys)).astype(int)]
+                    small = finish_view(Image.open(src), Image.open(src[:-4] + '_id.png'), colors, grey_steps=steps)
                     box = small.getchannel('A').getbbox()
                     if box is None:
                         raise SystemExit(f'{wid} {frame} rendered empty')
                     crop = small.crop(box)
                     sizes[fname] = save_pal(crop, os.path.join(folder, fname))
+                    tried.append((sizes[fname], box, crop))
                     if sizes[fname] <= SIZE_CAP:
                         break
+                else:
+                    # none under the aim: keep the best looking one under 15 KB, or else the smallest
+                    under = [t for t in tried if t[0] <= 15 * 1024]
+                    best = under[0] if under else min(tried, key=lambda t: t[0])
+                    _, box, crop = best
+                    sizes[fname] = save_pal(crop, os.path.join(folder, fname))
                 mx, my = info['muzzle']
-                entry_frames[frame] = {'file': fname, 'x': box[0], 'y': box[1], 'w': crop.width, 'h': crop.height,
+                entry_frames[pname] = {'file': fname, 'x': box[0], 'y': box[1], 'w': crop.width, 'h': crop.height,
                                        'muzzle': [round(mx * BASE_W), round(my * BASE_H)]}
                 if 'aim' in info:
                     ax, ay = info['aim']
-                    entry_frames[frame]['aim'] = [round(ax * BASE_W), round(ay * BASE_H)]
+                    entry_frames[pname]['aim'] = [round(ax * BASE_W), round(ay * BASE_H)]
             pk = os.path.join(rdir, f'pickup_{wid}.png')
             if os.path.exists(pk):
                 sprite = pickup_sprite(Image.open(pk).convert('RGBA'), min(spec['w'], 0.5))
@@ -2938,6 +2984,20 @@ def finish_main(args):
             # Melee weapons, staffs and wands have their own firing animation (guns play as their base does).
             if spec.get('anim', st.get('anim')):
                 doc['weapons'][wid]['anim'] = spec.get('anim', st.get('anim'))
+            fmt = MELEE_FORMAT.get(spec['style'])
+            if fmt:
+                # the shared melee format: profile, anims (by attack), hits, and speed / reach in stats
+                names, hit, attacks = fmt
+                anim = [[names.get(f, f), t] for f, t in doc['weapons'][wid]['anim']]
+                e = doc['weapons'][wid]
+                stats = dict(spec['stats'], speed=spec['stats']['shotsPerSecond'], reach=spec['stats']['range'])
+                if 'heavy' in attacks:
+                    stats['heavyDamage'] = stats['damage']
+                e['stats'] = stats
+                e['profile'] = melee_profile(wid)
+                e['anims'] = {a: anim for a in attacks}
+                e['anim'] = anim
+                e['hits'] = {a: hit for a in attacks}
             doc['weapons'][wid].update(extra)
         if doc['weapons']:
             doc['weapons'] = {k: doc['weapons'][k] for k in ARMS if k in doc['weapons']}
@@ -2953,7 +3013,7 @@ def finish_main(args):
         fr = doc['weapons'][wid]['frames']
         cells = []
         for frame in frames_of(wid):
-            e = fr[frame]
+            e = fr[pack_frame(wid, frame)]
             cell = Image.new('RGBA', (BASE_W, BASE_H), (58, 66, 76, 255))
             cell.alpha_composite(magenta(Image.open(os.path.join(folder, e['file']))), (e['x'], e['y']))
             cells.append(cell.resize((cw, ch), Image.Resampling.BOX))

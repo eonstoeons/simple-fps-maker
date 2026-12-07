@@ -48,9 +48,9 @@
     },
     "fire2": {
      "file": "experimental_rifle_fire2.png",
-     "x": 218,
+     "x": 217,
      "y": 159,
-     "w": 422,
+     "w": 423,
      "h": 241,
      "muzzle": [
       290,
@@ -70,9 +70,9 @@
     },
     "aim": {
      "file": "experimental_rifle_aim.png",
-     "x": 187,
+     "x": 186,
      "y": 165,
-     "w": 416,
+     "w": 417,
      "h": 235,
      "muzzle": [
       320,
@@ -340,9 +340,9 @@
     },
     "reload2": {
      "file": "shock_gun_reload2.png",
-     "x": 119,
+     "x": 118,
      "y": 71,
-     "w": 345,
+     "w": 346,
      "h": 329,
      "muzzle": [
       271,
@@ -657,10 +657,10 @@
     },
     "fire2": {
      "file": "tether_gun_fire2.png",
-     "x": 252,
-     "y": 165,
-     "w": 233,
-     "h": 235,
+     "x": 253,
+     "y": 166,
+     "w": 232,
+     "h": 234,
      "muzzle": [
       307,
       217
@@ -709,9 +709,9 @@
     },
     "reload2": {
      "file": "tether_gun_reload2.png",
-     "x": 116,
+     "x": 115,
      "y": 71,
-     "w": 348,
+     "w": 349,
      "h": 329,
      "muzzle": [
       266,
@@ -775,9 +775,9 @@
     "fire1": {
      "file": "nail_gun_fire1.png",
      "x": 286,
-     "y": 158,
+     "y": 157,
      "w": 202,
-     "h": 242,
+     "h": 243,
      "muzzle": [
       314,
       225
@@ -848,9 +848,9 @@
     },
     "reload3": {
      "file": "nail_gun_reload3.png",
-     "x": 49,
+     "x": 48,
      "y": 79,
-     "w": 445,
+     "w": 446,
      "h": 321,
      "muzzle": [
       260,

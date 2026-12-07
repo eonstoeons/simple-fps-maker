@@ -97,5 +97,8 @@
   {"name": "Heavy explosive launcher", "cat": "Weapons", "covers": ["weapon:recoilless"]},
   {"name": "Light machine gun", "cat": "Weapons", "covers": ["weapon:lmg"]},
   {"name": "General-purpose machine gun", "cat": "Weapons", "covers": ["weapon:gpmg"]},
-  {"name": "Belt-fed machine gun", "cat": "Weapons", "covers": ["weapon:gpmg"]}
+  {"name": "Belt-fed machine gun", "cat": "Weapons", "covers": ["weapon:gpmg"]},
+  {"name": "Gatling gun", "cat": "Weapons", "covers": ["weapon:gatling"], "notes": "Hand-cranked: eight brass-banded barrels, gravity magazine on top, the right hand on the crank."},
+  {"name": "Heavy machine gun", "cat": "Weapons", "covers": ["weapon:hmg"], "notes": "Spade grips, barrel jacket, belt from a box; carried on its pintle mount."},
+  {"name": "Mounted machine gun", "cat": "Weapons", "covers": ["weapon:hmg"], "notes": "The heavy machine gun on its pintle mount, carried by the player (a placed gun would need engine support)."}
 ]

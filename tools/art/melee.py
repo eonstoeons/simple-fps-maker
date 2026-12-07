@@ -254,32 +254,32 @@ W('powered_hammer', 'Powered hammer', 'heavy', PW, 0.5, ['scifi', 'industrial'],
 W('mechanical_claw', 'Mechanical claw', 'fist', PW, 0.32, ['scifi', 'horror'], ['claw', 'gauntlet', 'talons', 'hydraulic'], (28, 60, 2.2, 1.15),
   ('claw', 1.0), keys=GAUNTLET)
 # ---- polearms
-W('short_spear', 'Short spear', 'polearm', PO, 0.5, ['ancient', 'tribal'], ['spear', 'short', 'leaf blade'], (36, 72, 1.4, 1.9), ('spear', 1.1), two=0.3)
+W('short_spear', 'Short spear', 'polearm', PO, 0.5, ['ancient', 'tribal'], ['spear', 'short', 'leaf blade'], (36, 72, 1.4, 1.9), ('spear', 1.1), two=-0.35, slide=0.3)
 W('boar_spear', 'Hunting spear', 'polearm', PO, 0.55, ['medieval', 'hunting'], ['spear', 'lugs', 'wide head', 'hunting'], (42, 86, 1.25, 2.1),
-  ('spear', 1.0), two=0.38)
+  ('spear', 1.0), two=-0.4, slide=0.35)
 W('war_spear', 'War spear', 'polearm', PO, 0.55, ['ancient', 'fantasy'], ['spear', 'long head', 'tassel', 'butt spike'], (46, 92, 1.2, 2.3),
-  ('spear', 0.95), two=0.38)
-W('pike', 'Pike', 'polearm', PO, 0.6, ['medieval', 'historical'], ['spear', 'very long', 'langets'], (44, 90, 1.0, 2.7), ('spear', 0.9), two=0.38)
+  ('spear', 0.95), two=-0.4, slide=0.35)
+W('pike', 'Pike', 'polearm', PO, 0.6, ['medieval', 'historical'], ['spear', 'very long', 'langets'], (44, 90, 1.0, 2.7), ('spear', 0.9), two=-0.4, slide=0.35)
 W('lance', 'Lance', 'polearm', PO, 0.6, ['medieval', 'knight'], ['lance', 'tilting', 'vamplate', 'striped'], (48, 100, 0.9, 2.6), ('spear', 0.8))
 W('glaive', 'Glaive', 'polearm', PO, 0.5, ['fantasy', 'ancient'], ['polearm', 'blade', 'single edge', 'two-handed'], (50, 100, 1.1, 2.2),
-  ('swing-polearm', 0.9), two=0.38)
+  ('swing-polearm', 0.9), two=-0.4, slide=0.35)
 W('bardiche', 'Bardiche', 'polearm', PO, 0.55, ['medieval', 'russian'], ['polearm', 'axe blade', 'long', 'two-handed'], (54, 108, 1.0, 2.2),
-  ('swing-polearm', 0.85), two=0.38)
+  ('swing-polearm', 0.85), two=-0.4, slide=0.35)
 W('naginata', 'Naginata', 'polearm', PO, 0.55, ['japanese', 'historical'], ['polearm', 'curved blade', 'japanese'], (48, 96, 1.2, 2.3),
-  ('swing-polearm', 1.0), two=0.38)
+  ('swing-polearm', 1.0), two=-0.4, slide=0.35)
 W('poleaxe', 'Poleaxe', 'polearm', PO, 0.55, ['medieval', 'knight'], ['polearm', 'axe', 'hammer beak', 'spike'], (52, 106, 1.05, 2.2),
-  ('swing-polearm', 0.9), two=0.38)
+  ('swing-polearm', 0.9), two=-0.4, slide=0.35)
 W('fantasy_polearm', 'Fantasy polearm', 'polearm', PO, 0.55, ['fantasy'], ['polearm', 'crescent', 'gem', 'violet'], (55, 110, 1.05, 2.3),
-  ('swing-polearm', 1.05), two=0.38, glow='violet')
-W('pitchfork', 'Pitchfork', 'polearm', IM, 0.5, ['rural', 'horror'], ['fork', 'farm', 'tines', 'improvised'], (34, 70, 1.3, 2.1), ('spear', 1.1), two=0.38)
-W('wizard_staff', "Wizard's staff", 'polearm', FA, 0.5, ['fantasy'], ['staff', 'magic', 'stone', 'blue'], (32, 70, 1.35, 1.9), ('magic', 1.0), two=0.38,
+  ('swing-polearm', 1.05), two=-0.4, slide=0.35, glow='violet')
+W('pitchfork', 'Pitchfork', 'polearm', IM, 0.5, ['rural', 'horror'], ['fork', 'farm', 'tines', 'improvised'], (34, 70, 1.3, 2.1), ('spear', 1.1), two=-0.4, slide=0.35)
+W('wizard_staff', "Wizard's staff", 'polearm', FA, 0.5, ['fantasy'], ['staff', 'magic', 'stone', 'blue'], (32, 70, 1.35, 1.9), ('magic', 1.0), two=-0.4, slide=0.35,
   glow='blue')
 W('shock_staff', 'Electric staff', 'polearm', SF, 0.5, ['scifi'], ['staff', 'electric', 'prongs', 'cyan'], (36, 76, 1.4, 2.0), ('shock-baton', 0.9),
-  two=0.38, glow='cyan')
+  two=-0.4, slide=0.35, glow='cyan')
 W('tepoztopilli', 'Aztec tepoztopilli', 'polearm', HI, 0.55, ['aztec', 'historical'], ['spear', 'obsidian', 'wooden head', 'aztec'], (46, 92, 1.15, 2.1),
-  ('spear', 0.9), two=0.38)
+  ('spear', 0.9), two=-0.4, slide=0.35)
 W('throwing_spear', 'African throwing spear', 'polearm', HI, 0.55, ['african', 'historical', 'tribal'], ['spear', 'throwing', 'iron head', 'light'],
-  (38, 78, 1.35, 2.0), ('spear', 1.05), two=0.3)
+  (38, 78, 1.35, 2.0), ('spear', 1.05), two=-0.35, slide=0.3)
 # ---- improvised
 W('wooden_plank', 'Wooden plank', 'blunt', IM, 0.5, ['urban', 'horror', 'survival'], ['plank', 'nails', 'wood', 'improvised'], (26, 54, 1.6, 1.45),
   ('blunt', 0.95))
@@ -670,7 +670,12 @@ if IN_BLENDER:
                 out.append(q)
                 continue
             t = ((q[0] - p[0]) * v[1] - (q[1] - p[1]) * v[0]) / den
-            out.append((p[0] + u[0] * t, p[1] + u[1] * t))
+            x = (p[0] + u[0] * t, p[1] + u[1] * t)
+            if math.dist(x, pts[i]) > 6 * max(d[i - 1], d[i]) + 1e-9:
+                # nearly straight on with different insets (or a very sharp point): the lines meet far
+                # off, so take the middle of the two moved ends instead of a long spike
+                x = ((p[0] + u[0] + q[0]) / 2, (p[1] + u[1] + q[1]) / 2)
+            out.append(x)
         return out
 
     def ccw(pts, sharp=None):
@@ -1911,18 +1916,20 @@ if IN_BLENDER:
         return {'muzzle': (0, 0.25, 0.48)}
 
     def build_chair(root, st):
-        """A folding metal chair held by the top rail of its back (along the handle axis), the chair
-        reaching forwards: it comes down seat-first on the strike."""
+        """A folding metal chair swung by the foot of one back leg (the handle): the seat and the back
+        are its head, and it comes down seat-first on the strike."""
         frame = mat_fn('mel_chair_grey', (0.25, 0.27, 0.3), 0.8, 0.4)
-        rail = empty('chair', root, (0, 0, 0), (-90, 0, 0))
-        tube_along(rail, [(0, -0.05, 0.0), (0, 0.05, 0.0)], 0.011, frame, name='top_rail')
-        for s in (-1, 1):
-            tube_along(rail, [(0, s * 0.18, 0.0), (0, s * 0.18, 0.42), (0, s * 0.19, 0.78)], 0.011, frame, name=f'back_leg{s}')
-            tube_along(rail, [(0, s * 0.05, 0.0), (0, s * 0.18, 0.0)], 0.011, frame, name=f'rail_side{s}')
-            tube_along(rail, [(-0.06, s * 0.17, 0.34), (-0.3, s * 0.17, 0.62)], 0.01, frame, name=f'front_leg{s}')
-        box(rail, (0.02, 0.33, 0.14), (0, 0, 0.1), m=frame(), bev=0.006, name='backrest')
-        box(rail, (0.33, 0.36, 0.02), (-0.16, 0, 0.36), (0, 20, 0), mat_fn('mel_seat', (0.15, 0.16, 0.18), 0.3, 0.5)(), bev=0.008, name='seat')
-        return {'muzzle': (0, 0.78, 0.0)}
+        X = -0.36  # the other back leg
+        for k, x in enumerate((0.0, X)):
+            tube_along(root, [(x, 0.0, -0.22), (x, 0.0, 0.62), (x, -0.025, 0.84)], 0.011, frame, name=f'back_leg{k}')
+            tube_along(root, [(x, 0.33, 0.36), (x, 0.4, -0.22)], 0.01, frame, name=f'front_leg{k}')
+            tube_along(root, [(x, 0.0, 0.2), (x, 0.36, 0.2)], 0.008, frame, name=f'side_brace{k}')
+            cyl(root, 0.014, 0.02, (x, 0.4, -0.225), m=RUBBER(), seg=8, name=f'foot{k}', axis='Z')
+        tube_along(root, [(0.0, -0.025, 0.84), (X, -0.025, 0.84)], 0.011, frame, name='top_rail')
+        tube_along(root, [(0.0, 0.0, 0.2), (X, 0.0, 0.2)], 0.008, frame, name='back_brace')
+        box(root, (abs(X) - 0.01, 0.02, 0.2), (X / 2, -0.014, 0.68), m=frame(), bev=0.006, name='backrest')
+        box(root, (abs(X) + 0.02, 0.36, 0.022), (X / 2, 0.17, 0.37), m=mat_fn('mel_seat', (0.15, 0.16, 0.18), 0.3, 0.5)(), bev=0.008, name='seat')
+        return {'muzzle': (X / 2, 0.36, 0.4)}
 
     def build_road_sign(root, st):
         """A stop-style sign torn off on its post (an octagon, plain red with a white rim: no words)."""
@@ -3094,18 +3101,20 @@ if IN_BLENDER:
             'inspect2': ((0.14, 0.36, -0.2), (-0.2, 0.6, 0.77), (-1, -0.2, 0.3), (0.34, 0.1, -0.48), (0.06, 0.1, -0.5)),
         },
         'polearm': {
-            'idle': ((0.15, 0.3, -0.2), (-0.25, 0.9, 0.35), (-1, 0, 0), (0.3, -0.02, -0.42), (-0.1, 0.28, -0.38)),
-            'light1': ((0.19, 0.22, -0.17), (-0.25, 0.9, 0.35), (-1, 0, 0), (0.34, -0.08, -0.38), (-0.06, 0.2, -0.4)),
-            'light2': ((0.08, 0.42, -0.13), (-0.15, 0.95, 0.27), (-1, 0, 0), (0.28, 0.1, -0.38), (-0.14, 0.38, -0.36)),
-            'light3': ((0.13, 0.33, -0.19), (-0.22, 0.9, 0.33), (-1, 0, 0), (0.3, 0.02, -0.42), (-0.1, 0.3, -0.38)),
-            'heavy1': ((0.04, 0.28, -0.2), (0.6, 0.75, 0.25), (-0.75, 0.6, 0), (0.28, -0.04, -0.42), (-0.12, 0.2, -0.42)),
-            'heavy2': ((0.1, 0.32, -0.17), (0.1, 0.95, 0.25), (-0.95, 0.1, 0), (0.3, 0.0, -0.42), (-0.12, 0.26, -0.4)),
-            'heavy3': ((0.2, 0.32, -0.16), (-0.55, 0.8, 0.15), (-0.8, -0.55, 0), (0.34, 0.02, -0.4), (-0.06, 0.28, -0.4)),
-            'heavy4': ((0.24, 0.28, -0.18), (-0.85, 0.45, 0.0), (-0.45, -0.85, 0), (0.36, -0.02, -0.4), (-0.02, 0.24, -0.42)),
-            'recover': ((0.17, 0.28, -0.2), (-0.35, 0.85, 0.3), (-1, 0, 0), (0.32, -0.04, -0.42), (-0.08, 0.26, -0.4)),
-            'block': ((0.18, 0.32, -0.08), (-0.97, 0.15, 0.15), (0, 0.1, 1), (0.34, 0.06, -0.4), (-0.24, 0.12, -0.42)),
-            'inspect1': ((0.12, 0.26, -0.14), (-0.15, 0.55, 0.82), (1, 0.15, 0), (0.3, -0.02, -0.44), (-0.12, 0.18, -0.44)),
-            'inspect2': ((0.12, 0.26, -0.14), (0.1, 0.5, 0.86), (-1, 0, 0.2), (0.3, -0.02, -0.44), (-0.08, 0.18, -0.44)),
+            # The left hand holds the shaft behind the right (behind the eye, out of sight), so the view shows the
+            # right hand and the head, not a long left arm across the screen.
+            'idle': ((0.15, 0.3, -0.2), (-0.25, 0.9, 0.35), (-1, 0, 0), (0.3, -0.02, -0.42), (0.1, -0.35, -0.5)),
+            'light1': ((0.19, 0.22, -0.17), (-0.25, 0.9, 0.35), (-1, 0, 0), (0.34, -0.08, -0.38), (0.1, -0.35, -0.5)),
+            'light2': ((0.08, 0.42, -0.13), (-0.15, 0.95, 0.27), (-1, 0, 0), (0.28, 0.1, -0.38), (0.1, -0.35, -0.5)),
+            'light3': ((0.13, 0.33, -0.19), (-0.22, 0.9, 0.33), (-1, 0, 0), (0.3, 0.02, -0.42), (0.1, -0.35, -0.5)),
+            'heavy1': ((0.04, 0.28, -0.2), (0.6, 0.75, 0.25), (-0.75, 0.6, 0), (0.28, -0.04, -0.42), (0.1, -0.35, -0.5)),
+            'heavy2': ((0.1, 0.32, -0.17), (0.1, 0.95, 0.25), (-0.95, 0.1, 0), (0.3, 0.0, -0.42), (0.1, -0.35, -0.5)),
+            'heavy3': ((0.2, 0.32, -0.16), (-0.55, 0.8, 0.15), (-0.8, -0.55, 0), (0.34, 0.02, -0.4), (0.1, -0.35, -0.5)),
+            'heavy4': ((0.24, 0.28, -0.18), (-0.85, 0.45, 0.0), (-0.45, -0.85, 0), (0.36, -0.02, -0.4), (0.1, -0.35, -0.5)),
+            'recover': ((0.17, 0.28, -0.2), (-0.35, 0.85, 0.3), (-1, 0, 0), (0.32, -0.04, -0.42), (0.1, -0.35, -0.5)),
+            'block': ((0.18, 0.32, -0.08), (-0.97, 0.15, 0.15), (0, 0.1, 1), (0.34, 0.06, -0.4), (0.1, -0.35, -0.5)),
+            'inspect1': ((0.12, 0.26, -0.14), (-0.15, 0.55, 0.82), (1, 0.15, 0), (0.3, -0.02, -0.44), (0.1, -0.35, -0.5)),
+            'inspect2': ((0.12, 0.26, -0.14), (0.1, 0.5, 0.86), (-1, 0, 0.2), (0.3, -0.02, -0.44), (0.1, -0.35, -0.5)),
         },
         'fist': {
             'idle': ((0.1, 0.2, -0.08), (-0.85, 0.1, 0.5), (0.1, 0.5, 0.86), (0.2, 0.15, -0.4)),
@@ -3622,7 +3631,7 @@ def finish_main(args):
             crop = small.crop(bb)
             fname = f'{wid}_{frame}.png'
             sizes[fname] = save_pal(crop, os.path.join(folder, fname))
-            while sizes[fname] > 12000 and colors > 24:  # keep every frame well under 15 KB: fewer colours
+            while sizes[fname] > 12000 and colors > 16:  # keep every frame well under 15 KB: fewer colours
                 colors -= 8
                 small = finish_view(Image.open(src), Image.open(src[:-4] + '_id.png'), colors)
                 bb = small.getchannel('A').getbbox()
@@ -3648,6 +3657,8 @@ def finish_main(args):
             e['anim'] = anims['light']  # the light attack, for code that plays one firing animation
             e['hits'] = DUAL_HITS if spec['profile'] == 'dual' else HITS
         else:
+            e['anim'] = anims['cut']  # the cutting loop, for code that plays one firing animation
+            e['hits'] = {'cut': 'cut0'}  # damage each time cut0 starts: ten times a second
             e['start'] = spec.get('start', 'pull')
         e.update({'pickup': wid, 'sound': sound, 'notes': spec.get('notes', '')})
         docs[pack]['weapons'][wid] = e
@@ -3834,9 +3845,9 @@ def profiles_doc():
          '- `frames`: `{frame: {file, x, y, w, h, muzzle}}` - each frame a palette PNG in the pack folder, cropped, placed at x, y on a 640 x 400 '
          'view (the same canvas as weapons.json\'s frames). `muzzle` is the tip or striking point on that canvas (for hit sparks, trails and '
          'blood). Dual weapons also have `muzzleL` (the left weapon\'s tip). The player\'s hands keep alpha codes 250-254 (as all view sprites).',
-         '- `anims`: `{name: [[frame, seconds], ...]}`, already scaled to the weapon\'s speed. `anim` repeats `anims.light` for code that only plays one.',
+         '- `anims`: `{name: [[frame, seconds], ...]}`, already scaled to the weapon\'s speed. `anim` repeats `anims.light` (chainsaws: `anims.cut`) for code that only plays one.',
          '- `hits`: which frame of each attack lands the blow (`{"light": "light2", "heavy": "heavy3"}`; dual: `{"light": ["light2", "light4"], "heavy": '
-         '"heavy3"}`): deal damage when that frame starts.',
+         '"heavy3"}`; chainsaw: `{"cut": "cut0"}`, ten times a second while cutting): deal damage when that frame starts.',
          '- `pickup` (the floor sprite, `<id>.png` in the pack folder) and `sound`: `{"preset", "pitch"}` (presets of src/runtime/sound.ts; chainsaw '
          'profiles add `start` and `cut`).', '',
          '## Frames of every profile but the chainsaw\'s', '',

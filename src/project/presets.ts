@@ -11,7 +11,7 @@
 import { decorationProps, decorationSize } from '../assets/builtin';
 import { getProp } from '../assets/library';
 import { createRoom, placeThing, updateCells, MIN_ROOM_SIZE, type RoomOptions } from './ops';
-import { MIN_HEIGHT, PLAYER_HEIGHT, SKY, type CellPos, type Floor, type LightFx, type Rect, type Thing, type WaterColor } from './types';
+import { MIN_HEIGHT, OPEN, PLAYER_HEIGHT, SKY, type CellPos, type Floor, type LightFx, type Rect, type Thing, type WaterColor } from './types';
 
 /** The groups the room styles are listed under, in order. */
 export const ROOM_PRESET_GROUPS = [
@@ -2953,12 +2953,15 @@ function ring(x0: number, y0: number, x1: number, y1: number): { pos: CellPos; s
 }
 
 /**
- * Where furniture may stand: an open cell of the room with nothing on it, and not in
- * front of a way in or out (an opening or a door in the wall beside it).
+ * Where furniture may stand: an open cell of the room with nothing on it (the player start
+ * included), on plain ground: not a door, window, lift, water, hazard or hole (rooms restyled
+ * after they were built, by applyRoomStyle, can have all of these). Not in front of a way in or
+ * out either (a door in the wall beside it).
  */
 function canFurnish(f: Floor, p: CellPos): boolean {
   const cell = f.cells[p.y * f.width + p.x];
-  if (!cell || cell.kind !== 'floor' || cell.door) return false;
+  if (!cell || cell.kind !== 'floor' || cell.door || cell.window || cell.lift || cell.water || cell.floor === OPEN) return false;
+  if (cell.hazard && cell.hazard !== 'none') return false;
   if (f.things.some((t) => Math.floor(t.x) === p.x && Math.floor(t.y) === p.y)) return false;
   for (const [dx, dy] of [
     [1, 0],

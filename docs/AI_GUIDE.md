@@ -135,6 +135,14 @@ Backup), and make a Backup again when you are done.
   in plain words what you did.
 - Notes, diaries and computer messages: `sfm.story.addDocument(name, { text })`.
   Left without text it starts as one empty page, as in the editor.
+- More weapons: `sfm.weapons('revolver')` or `sfm.weapons({ group: 'Swords' })` lists
+  the weapon library (firearms, bows, melee, thrown, energy and magic weapons).
+  Put one on the map with `sfm.placeThing(x, y, 'weapon_' + id)`, start the game
+  with it with `sfm.setGameSettings({ weapons: { [id]: { start: true } } })`, and
+  try it with `sfm.play.give(id)`. Each works like one of the game's own weapons
+  (its `base`: its number key, its ammunition) with its own pictures, numbers and
+  sound. Melee weapons with a heavy attack use it on the right mouse button;
+  thrown weapons use their own ammunition (rocks, javelins…), given by their pickups.
 
 ## Floors, ceilings and room looks
 
@@ -144,12 +152,15 @@ Everything comes from the built-in library: search it, never make up an id.
   by words (names and tags: materials, colours, condition words such as cracked,
   rust, damp, worn, abandoned), by the surface they suit (`floor`, `ceiling`,
   `wall`, `step`, `door`), by category or by pack (`horror`, `medieval`, `scifi`…).
+  Best matches come first. Every word must match; `match: 'any'` finds those
+  with some of the words, most first. Nothing found is an empty list.
 - `sfm.applyRoomStyle(rooms, style)` gives existing rooms a look in one undo step:
   a room style from `sfm.roomPresets()` (floor, ceiling, walls and light;
   `{ furniture: true }` adds its furniture), or a look of your own such as
   `{ floor, ceiling, wall, light }`. A room is a cell in it `{ x, y }`, a
   rectangle `{ x, y, w, h }` (good for one corridor), a list, or `'selection'`.
-  `{ surfaces: ['floor'] }` changes only the floor.
+  `{ surfaces: ['floor'] }` changes only the floor (the light too only with
+  `light: true`).
 - `sfm.replaceTexture(from, to, { surface, rooms, map })` swaps a texture
   everywhere it is used, on one surface, in some rooms or on every map
   (`map: 'all'`). `sfm.replaceTexture(null)` repairs every missing texture
@@ -160,21 +171,26 @@ Everything comes from the built-in library: search it, never make up an id.
 The owner's six examples, one call each (after finding the room's cell or rectangle):
 
 ```js
-const find = (surface, words) => sfm.textures({ surface, search: words })[0].id;
+// The best match for the owner's words: one with every word, else the one with the most.
+const find = (surface, words) => {
+  const t = sfm.textures({ surface, search: words })[0] ?? sfm.textures({ surface, search: words, match: 'any' })[0];
+  if (!t) throw new Error(`No ${surface} texture matches "${words}": try other words, or look through sfm.textures({ surface: '${surface}' }).`);
+  return t.id;
+};
 
 // "Make this corridor look like an abandoned hospital."
 sfm.applyRoomStyle({ x: 2, y: 2, w: 16, h: 5 }, 'abandoned_hospital');
 
 // "Give this room cracked concrete floors and a stained suspended ceiling."
-sfm.applyRoomStyle({ x: 5, y: 12 }, { floor: find('floor', 'cracked concrete'), ceiling: find('ceiling', 'suspended') });
+sfm.applyRoomStyle({ x: 5, y: 12 }, { floor: find('floor', 'cracked concrete'), ceiling: find('ceiling', 'stained suspended') });
 
 // "Make the laboratory floor sterile white epoxy and use illuminated modular ceiling panels."
-sfm.applyRoomStyle({ x: 14, y: 10 }, { floor: find('floor', 'white epoxy'), ceiling: find('ceiling', 'light panel') });
+sfm.applyRoomStyle({ x: 14, y: 10 }, { floor: find('floor', 'sterile white epoxy'), ceiling: find('ceiling', 'illuminated modular') });
 
 // "Make the basement dark, damp and abandoned with a damaged concrete floor and exposed concrete ceiling."
 sfm.applyRoomStyle({ x: 27, y: 12 }, {
-  floor: find('floor', 'damp concrete'),
-  ceiling: find('ceiling', 'concrete'),
+  floor: find('floor', 'damaged damp concrete'),
+  ceiling: find('ceiling', 'exposed concrete'),
   wall: find('wall', 'cracked concrete'),
   light: 25,
 });
@@ -183,6 +199,7 @@ sfm.applyRoomStyle({ x: 27, y: 12 }, {
 // The dungeon_cell style is stone flagstones (floor_dungeon) under a vault (ceil_vault), lit by torches.
 sfm.createRoom(2, 18, 10, 8);
 sfm.applyRoomStyle({ x: 4, y: 20 }, 'dungeon_cell', { furniture: true });
+// (or a look of your own: { floor: find('floor', 'stone dungeon'), ceiling: find('ceiling', 'vaulted stone') })
 
 // "Use metal grating floors and industrial steel ceiling panels for this factory."
 sfm.applyRoomStyle({ x: 16, y: 20 }, { floor: find('floor', 'metal grating'), ceiling: find('ceiling', 'industrial steel') });

@@ -1,0 +1,726 @@
+{
+ "pack": "melee-powered",
+ "weapons": {
+  "shock_baton": {
+   "name": "Shock baton",
+   "base": "axe",
+   "profile": "blunt",
+   "group": "Chainsaws and powered weapons",
+   "packs": [
+    "scifi",
+    "police"
+   ],
+   "tags": [
+    "baton",
+    "electric",
+    "stun",
+    "cyan"
+   ],
+   "stats": {
+    "damage": 26,
+    "heavyDamage": 58,
+    "speed": 2.0,
+    "reach": 1.3,
+    "shotsPerSecond": 2.0,
+    "range": 1.3,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "shock_baton_idle.png",
+     "x": 367,
+     "y": 52,
+     "w": 273,
+     "h": 348,
+     "muzzle": [
+      386,
+      72
+     ]
+    },
+    "light1": {
+     "file": "shock_baton_light1.png",
+     "x": 511,
+     "y": 0,
+     "w": 129,
+     "h": 395,
+     "muzzle": [
+      567,
+      -40
+     ]
+    },
+    "light2": {
+     "file": "shock_baton_light2.png",
+     "x": 191,
+     "y": 167,
+     "w": 449,
+     "h": 233,
+     "muzzle": [
+      209,
+      183
+     ]
+    },
+    "light3": {
+     "file": "shock_baton_light3.png",
+     "x": 85,
+     "y": 273,
+     "w": 410,
+     "h": 127,
+     "muzzle": [
+      107,
+      333
+     ]
+    },
+    "heavy1": {
+     "file": "shock_baton_heavy1.png",
+     "x": 561,
+     "y": 149,
+     "w": 79,
+     "h": 193,
+     "muzzle": [
+      1095,
+      -637
+     ]
+    },
+    "heavy2": {
+     "file": "shock_baton_heavy2.png",
+     "x": 487,
+     "y": 0,
+     "w": 153,
+     "h": 280,
+     "muzzle": [
+      6128,
+      -14525
+     ]
+    },
+    "heavy3": {
+     "file": "shock_baton_heavy3.png",
+     "x": 294,
+     "y": 135,
+     "w": 338,
+     "h": 265,
+     "muzzle": [
+      308,
+      288
+     ]
+    },
+    "heavy4": {
+     "file": "shock_baton_heavy4.png",
+     "x": 320,
+     "y": 259,
+     "w": 191,
+     "h": 141,
+     "muzzle": [
+      308,
+      514
+     ]
+    },
+    "recover": {
+     "file": "shock_baton_recover.png",
+     "x": 258,
+     "y": 183,
+     "w": 382,
+     "h": 217,
+     "muzzle": [
+      275,
+      200
+     ]
+    },
+    "block": {
+     "file": "shock_baton_block.png",
+     "x": 0,
+     "y": 148,
+     "w": 626,
+     "h": 252,
+     "muzzle": [
+      33,
+      175
+     ]
+    },
+    "inspect1": {
+     "file": "shock_baton_inspect1.png",
+     "x": 274,
+     "y": 0,
+     "w": 245,
+     "h": 400,
+     "muzzle": [
+      274,
+      -33
+     ]
+    },
+    "inspect2": {
+     "file": "shock_baton_inspect2.png",
+     "x": 398,
+     "y": 0,
+     "w": 151,
+     "h": 400,
+     "muzzle": [
+      464,
+      -3
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.085
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.085
+     ],
+     [
+      "recover",
+      0.102
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.17
+     ],
+     [
+      "heavy2",
+      0.136
+     ],
+     [
+      "heavy3",
+      0.06
+     ],
+     [
+      "heavy4",
+      0.119
+     ],
+     [
+      "recover",
+      0.153
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.085
+    ],
+    [
+     "light2",
+     0.06
+    ],
+    [
+     "light3",
+     0.085
+    ],
+    [
+     "recover",
+     0.102
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "shock_baton",
+   "sound": {
+    "preset": "shock-baton",
+    "pitch": 1.0
+   },
+   "notes": ""
+  },
+  "powered_hammer": {
+   "name": "Powered hammer",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Chainsaws and powered weapons",
+   "packs": [
+    "scifi",
+    "industrial"
+   ],
+   "tags": [
+    "hammer",
+    "piston",
+    "powered",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 70,
+    "heavyDamage": 150,
+    "speed": 0.8,
+    "reach": 1.7,
+    "shotsPerSecond": 0.8,
+    "range": 1.7,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "powered_hammer_idle.png",
+     "x": 172,
+     "y": 68,
+     "w": 353,
+     "h": 332,
+     "muzzle": [
+      182,
+      108
+     ]
+    },
+    "light1": {
+     "file": "powered_hammer_light1.png",
+     "x": 496,
+     "y": 21,
+     "w": 144,
+     "h": 379,
+     "muzzle": [
+      514,
+      98
+     ]
+    },
+    "light2": {
+     "file": "powered_hammer_light2.png",
+     "x": 0,
+     "y": 207,
+     "w": 640,
+     "h": 193,
+     "muzzle": [
+      -1,
+      246
+     ]
+    },
+    "light3": {
+     "file": "powered_hammer_light3.png",
+     "x": 0,
+     "y": 225,
+     "w": 569,
+     "h": 175,
+     "muzzle": [
+      -137,
+      286
+     ]
+    },
+    "heavy1": {
+     "file": "powered_hammer_heavy1.png",
+     "x": 506,
+     "y": 0,
+     "w": 134,
+     "h": 400,
+     "muzzle": [
+      447,
+      -171
+     ]
+    },
+    "heavy2": {
+     "file": "powered_hammer_heavy2.png",
+     "x": 386,
+     "y": 60,
+     "w": 254,
+     "h": 340,
+     "muzzle": [
+      750,
+      -535
+     ]
+    },
+    "heavy3": {
+     "file": "powered_hammer_heavy3.png",
+     "x": 167,
+     "y": 93,
+     "w": 401,
+     "h": 307,
+     "muzzle": [
+      192,
+      278
+     ]
+    },
+    "heavy4": {
+     "file": "powered_hammer_heavy4.png",
+     "x": 172,
+     "y": 247,
+     "w": 283,
+     "h": 153,
+     "muzzle": [
+      193,
+      423
+     ]
+    },
+    "recover": {
+     "file": "powered_hammer_recover.png",
+     "x": 210,
+     "y": 104,
+     "w": 332,
+     "h": 296,
+     "muzzle": [
+      223,
+      202
+     ]
+    },
+    "block": {
+     "file": "powered_hammer_block.png",
+     "x": 111,
+     "y": 0,
+     "w": 529,
+     "h": 400,
+     "muzzle": [
+      242,
+      84
+     ]
+    },
+    "inspect1": {
+     "file": "powered_hammer_inspect1.png",
+     "x": 170,
+     "y": 72,
+     "w": 342,
+     "h": 328,
+     "muzzle": [
+      368,
+      106
+     ]
+    },
+    "inspect2": {
+     "file": "powered_hammer_inspect2.png",
+     "x": 232,
+     "y": 43,
+     "w": 285,
+     "h": 357,
+     "muzzle": [
+      237,
+      81
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.18
+     ],
+     [
+      "light2",
+      0.09
+     ],
+     [
+      "light3",
+      0.158
+     ],
+     [
+      "recover",
+      0.202
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.337
+     ],
+     [
+      "heavy2",
+      0.27
+     ],
+     [
+      "heavy3",
+      0.09
+     ],
+     [
+      "heavy4",
+      0.202
+     ],
+     [
+      "recover",
+      0.315
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.18
+    ],
+    [
+     "light2",
+     0.09
+    ],
+    [
+     "light3",
+     0.158
+    ],
+    [
+     "recover",
+     0.202
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "powered_hammer",
+   "sound": {
+    "preset": "power-hammer",
+    "pitch": 1.0
+   },
+   "notes": ""
+  },
+  "mechanical_claw": {
+   "name": "Mechanical claw",
+   "base": "knife",
+   "profile": "fist",
+   "group": "Chainsaws and powered weapons",
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "tags": [
+    "claw",
+    "gauntlet",
+    "talons",
+    "hydraulic"
+   ],
+   "stats": {
+    "damage": 28,
+    "heavyDamage": 60,
+    "speed": 2.2,
+    "reach": 1.15,
+    "shotsPerSecond": 2.2,
+    "range": 1.15,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "mechanical_claw_idle.png",
+     "x": 354,
+     "y": 136,
+     "w": 286,
+     "h": 264,
+     "muzzle": [
+      382,
+      141
+     ]
+    },
+    "light1": {
+     "file": "mechanical_claw_light1.png",
+     "x": 391,
+     "y": 141,
+     "w": 249,
+     "h": 259,
+     "muzzle": [
+      423,
+      147
+     ]
+    },
+    "light2": {
+     "file": "mechanical_claw_light2.png",
+     "x": 300,
+     "y": 148,
+     "w": 249,
+     "h": 252,
+     "muzzle": [
+      322,
+      171
+     ]
+    },
+    "light3": {
+     "file": "mechanical_claw_light3.png",
+     "x": 327,
+     "y": 119,
+     "w": 283,
+     "h": 281,
+     "muzzle": [
+      365,
+      126
+     ]
+    },
+    "heavy1": {
+     "file": "mechanical_claw_heavy1.png",
+     "x": 483,
+     "y": 98,
+     "w": 157,
+     "h": 302,
+     "muzzle": [
+      510,
+      117
+     ]
+    },
+    "heavy2": {
+     "file": "mechanical_claw_heavy2.png",
+     "x": 386,
+     "y": 46,
+     "w": 254,
+     "h": 334,
+     "muzzle": [
+      417,
+      61
+     ]
+    },
+    "heavy3": {
+     "file": "mechanical_claw_heavy3.png",
+     "x": 272,
+     "y": 115,
+     "w": 251,
+     "h": 285,
+     "muzzle": [
+      292,
+      137
+     ]
+    },
+    "heavy4": {
+     "file": "mechanical_claw_heavy4.png",
+     "x": 243,
+     "y": 128,
+     "w": 226,
+     "h": 272,
+     "muzzle": [
+      265,
+      147
+     ]
+    },
+    "recover": {
+     "file": "mechanical_claw_recover.png",
+     "x": 338,
+     "y": 136,
+     "w": 290,
+     "h": 264,
+     "muzzle": [
+      364,
+      141
+     ]
+    },
+    "inspect1": {
+     "file": "mechanical_claw_inspect1.png",
+     "x": 315,
+     "y": 12,
+     "w": 200,
+     "h": 388,
+     "muzzle": [
+      388,
+      19
+     ]
+    },
+    "inspect2": {
+     "file": "mechanical_claw_inspect2.png",
+     "x": 344,
+     "y": 42,
+     "w": 253,
+     "h": 358,
+     "muzzle": [
+      497,
+      60
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.051
+     ],
+     [
+      "light2",
+      0.064
+     ],
+     [
+      "light3",
+      0.089
+     ],
+     [
+      "recover",
+      0.076
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.178
+     ],
+     [
+      "heavy2",
+      0.127
+     ],
+     [
+      "heavy3",
+      0.076
+     ],
+     [
+      "heavy4",
+      0.127
+     ],
+     [
+      "recover",
+      0.153
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.051
+    ],
+    [
+     "light2",
+     0.064
+    ],
+    [
+     "light3",
+     0.089
+    ],
+    [
+     "recover",
+     0.076
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "mechanical_claw",
+   "sound": {
+    "preset": "claw",
+    "pitch": 1.0
+   },
+   "notes": ""
+  }
+ }
+}

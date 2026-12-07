@@ -162,6 +162,15 @@
   "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
  },
  {
+  "name": "Cassowary",
+  "cat": "Animals and wildlife",
+  "sub": "Birds",
+  "covers": [
+   "creature:cassowary"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
   "name": "Penguin",
   "cat": "Animals and wildlife",
   "sub": "Birds",
@@ -169,6 +178,15 @@
    "creature:penguin"
   ],
   "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Puffin",
+  "cat": "Animals and wildlife",
+  "sub": "Birds",
+  "covers": [
+   "creature:puffin"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
  },
  {
   "name": "Swan",
@@ -234,6 +252,15 @@
   "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
  },
  {
+  "name": "Kingfisher",
+  "cat": "Animals and wildlife",
+  "sub": "Birds",
+  "covers": [
+   "creature:kingfisher"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
   "name": "Woodpecker",
   "cat": "Animals and wildlife",
   "sub": "Birds",
@@ -241,6 +268,15 @@
    "creature:woodpecker"
   ],
   "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Songbird",
+  "cat": "Animals and wildlife",
+  "sub": "Birds",
+  "covers": [
+   "creature:songbird"
+  ],
+  "notes": "A robin. wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
  },
  {
   "name": "Pigeon",
@@ -252,6 +288,24 @@
   "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
+  "name": "Dove",
+  "cat": "Animals and wildlife",
+  "sub": "Birds",
+  "covers": [
+   "creature:dove"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Quail",
+  "cat": "Animals and wildlife",
+  "sub": "Birds",
+  "covers": [
+   "creature:quail"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
   "name": "Pheasant",
   "cat": "Animals and wildlife",
   "sub": "Birds",
@@ -259,6 +313,15 @@
    "creature:pheasant"
   ],
   "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Other birds",
+  "cat": "Animals and wildlife",
+  "sub": "Birds",
+  "covers": [
+   "creature:hummingbird"
+  ],
+  "notes": "Hummingbird. wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
  },
  {
   "name": "Crocodile",
@@ -276,7 +339,7 @@
   "covers": [
    "creature:alligator"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Caiman",
@@ -285,7 +348,7 @@
   "covers": [
    "creature:caiman"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Gharial",
@@ -294,7 +357,43 @@
   "covers": [
    "creature:gharial"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Turtle",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:turtle"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Tortoise",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:tortoise"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Sea turtle",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:sea_turtle"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Snapping turtle",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:snapping_turtle"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Lizard",
@@ -312,7 +411,7 @@
   "covers": [
    "creature:gecko"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Iguana",
@@ -321,7 +420,7 @@
   "covers": [
    "creature:iguana"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Chameleon",
@@ -339,7 +438,7 @@
   "covers": [
    "creature:monitor_lizard"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Komodo dragon",
@@ -348,7 +447,7 @@
   "covers": [
    "creature:komodo_dragon"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Skink",
@@ -357,7 +456,7 @@
   "covers": [
    "creature:skink"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Anole",
@@ -366,7 +465,7 @@
   "covers": [
    "creature:anole"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Cobra",
@@ -374,6 +473,24 @@
   "sub": "Reptiles and amphibians",
   "covers": [
    "creature:cobra"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Python",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:python"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Boa",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:boa"
   ],
   "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
@@ -393,7 +510,7 @@
   "covers": [
    "creature:viper"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Mamba",
@@ -402,7 +519,17 @@
   "covers": [
    "creature:mamba"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Constrictor",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:python",
+   "creature:boa"
+  ],
+  "notes": "Python and boa. wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Sea snake",
@@ -411,7 +538,43 @@
   "covers": [
    "creature:sea_snake"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Frog",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:frog"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Tree frog",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:tree_frog"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Poison dart frog",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:poison_dart_frog"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Toad",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:toad"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Salamander",
@@ -420,7 +583,7 @@
   "covers": [
    "creature:salamander"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Newt",
@@ -429,7 +592,7 @@
   "covers": [
    "creature:newt"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Axolotl",
@@ -447,7 +610,7 @@
   "covers": [
    "creature:caecilian"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Snake",
@@ -459,13 +622,58 @@
   "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
+  "name": "Great white shark",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:great_white_shark"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Hammerhead shark",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:hammerhead_shark"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Tiger shark",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:tiger_shark"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Whale shark",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:whale_shark"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Reef shark",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:reef_shark"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
   "name": "Manta ray",
   "cat": "Animals and wildlife",
   "sub": "Marine life",
   "covers": [
    "creature:manta_ray"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Stingray",
@@ -474,7 +682,7 @@
   "covers": [
    "creature:stingray"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Electric ray",
@@ -482,6 +690,60 @@
   "sub": "Marine life",
   "covers": [
    "creature:electric_ray"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Swordfish",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:swordfish"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Marlin",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:marlin"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Tuna",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:tuna"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Salmon",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:salmon"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Piranha",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:piranha"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Barracuda",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:barracuda"
   ],
   "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
  },
@@ -492,7 +754,7 @@
   "covers": [
    "creature:eel"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Moray eel",
@@ -500,6 +762,24 @@
   "sub": "Marine life",
   "covers": [
    "creature:moray_eel"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Anglerfish",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:anglerfish"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Lanternfish",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:lanternfish"
   ],
   "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
  },
@@ -510,6 +790,42 @@
   "covers": [
    "creature:seahorse"
   ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Clownfish",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:clownfish"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Lionfish",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:lionfish"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Pufferfish",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:pufferfish"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Grouper",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:grouper"
+  ],
   "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
  },
  {
@@ -519,7 +835,16 @@
   "covers": [
    "creature:octopus"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Giant squid",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:giant_squid"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Cuttlefish",
@@ -528,7 +853,7 @@
   "covers": [
    "creature:cuttlefish"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Jellyfish",
@@ -539,7 +864,16 @@
    "creature:box_jellyfish",
    "creature:lions_mane_jellyfish"
   ],
-  "notes": "Also box jellyfish and lion's mane jellyfish. wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "Also box jellyfish and lion's mane jellyfish. wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Sea anemone",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:sea_anemone"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
  },
  {
   "name": "Coral",
@@ -551,13 +885,31 @@
   "notes": "The coral in props-nature (scenery); not made again as a creature, which would take the same id."
  },
  {
+  "name": "Crab",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:crab"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "King crab",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:king_crab"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
   "name": "Lobster",
   "cat": "Animals and wildlife",
   "sub": "Marine life",
   "covers": [
    "creature:lobster"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Shrimp",
@@ -566,7 +918,7 @@
   "covers": [
    "creature:shrimp"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Prawn",
@@ -575,7 +927,7 @@
   "covers": [
    "creature:shrimp"
   ],
-  "notes": "Same creature as \"Shrimp\". wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "Same creature as \"Shrimp\". wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Krill",
@@ -584,7 +936,7 @@
   "covers": [
    "creature:krill_swarm"
   ],
-  "notes": "A krill swarm. wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "A krill swarm. wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Sea star",
@@ -593,7 +945,7 @@
   "covers": [
    "creature:sea_star"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Sea urchin",
@@ -602,7 +954,7 @@
   "covers": [
    "creature:sea_urchin"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Sea cucumber",
@@ -611,7 +963,7 @@
   "covers": [
    "creature:sea_cucumber"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Clam",
@@ -620,7 +972,7 @@
   "covers": [
    "creature:clam"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Oyster",
@@ -629,7 +981,37 @@
   "covers": [
    "creature:oyster"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Mussel",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:mussel"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Nautilus",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:nautilus"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Shark",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:great_white_shark",
+   "creature:reef_shark",
+   "creature:tiger_shark",
+   "creature:hammerhead_shark"
+  ],
+  "notes": "Great white, reef, tiger and hammerhead sharks. wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
  },
  {
   "name": "Ray",
@@ -640,7 +1022,7 @@
    "creature:manta_ray",
    "creature:electric_ray"
   ],
-  "notes": "Stingray, manta and electric ray. wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "Stingray, manta and electric ray. wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Squid",
@@ -649,7 +1031,28 @@
   "covers": [
    "creature:squid"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Fish",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:fish"
+  ],
+  "notes": "A perch-like freshwater fish; see the Fish family for many more. wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Other underwater creatures",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:box_jellyfish",
+   "creature:lions_mane_jellyfish",
+   "creature:lanternfish",
+   "creature:sea_cucumber"
+  ],
+  "notes": "Box jellyfish, lion's mane jellyfish, lanternfish, sea cucumber. wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
  },
  {
   "name": "Butterfly",
@@ -730,7 +1133,7 @@
   "covers": [
    "creature:beetle"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Stag beetle",
@@ -739,7 +1142,7 @@
   "covers": [
    "creature:stag_beetle"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Rhinoceros beetle",
@@ -748,7 +1151,7 @@
   "covers": [
    "creature:rhinoceros_beetle"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Ladybug",
@@ -757,7 +1160,7 @@
   "covers": [
    "creature:ladybug"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Firefly",
@@ -793,7 +1196,7 @@
   "covers": [
    "creature:grasshopper"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Cricket",
@@ -802,7 +1205,7 @@
   "covers": [
    "creature:cricket"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Locust",
@@ -820,7 +1223,7 @@
   "covers": [
    "creature:praying_mantis"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Stick insect",
@@ -829,7 +1232,7 @@
   "covers": [
    "creature:stick_insect"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Leaf insect",
@@ -838,7 +1241,7 @@
   "covers": [
    "creature:leaf_insect"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Cicada",
@@ -874,7 +1277,7 @@
   "covers": [
    "creature:cockroach"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Caterpillar",
@@ -891,6 +1294,15 @@
   "sub": "Invertebrates and insects",
   "covers": [
    "creature:worm"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Snail",
+  "cat": "Animals and wildlife",
+  "sub": "Invertebrates and insects",
+  "covers": [
+   "creature:snail"
   ],
   "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
  },
@@ -946,7 +1358,7 @@
   "covers": [
    "creature:centipede"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Millipede",
@@ -955,7 +1367,7 @@
   "covers": [
    "creature:millipede"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  },
  {
   "name": "Tick",
@@ -982,6 +1394,6 @@
   "covers": [
    "creature:horseshoe_crab"
   ],
-  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
  }
 ]

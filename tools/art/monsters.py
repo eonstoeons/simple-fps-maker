@@ -3280,7 +3280,7 @@ def build_undead_crawler(rig):
 def frames_undead_crawler():
     # Lying face down (root turned 88 degrees), head raised, the stumps trailing; the arms
     # reach ahead and drag (kept above the floor so the body stays on it).
-    prone = {'root': (88, 0, 0), '@root': (0, 0.5, 0), 'neck': (-40, 0, 0), 'head': (-40, 0, 0), 'hipR': (10, 0, -8), 'hipL': (6, 0, 8)}  # centred on its length
+    prone = {'root': (88, 0, 0), '@root': (0, 1.1, 0), 'neck': (-40, 0, 0), 'head': (-40, 0, 0), 'hipR': (10, 0, -8), 'hipL': (6, 0, 8)}  # centred on its length
 
     def arms(r, l):
         return {'shR': (r[0], 0, -10), 'elR': (r[1], 0, 0), 'shL': (l[0], 0, 10), 'elL': (l[1], 0, 0)}
@@ -6838,8 +6838,8 @@ creature('boss_hive_mind', 'bosses', 'Hive mind', 'Alien bosses', build_boss_hiv
 # centipedes get a pair of legs on every segment.
 
 LONG = {
-    'serpent': dict(n=12, L=0.25, r0=0.13, tail=0.14, sz=0.8, neck=3, nl=0.2, nr=0.11, legs=False, wave=17, s=1.0, y0=-0.55),
-    'basilisk': dict(n=11, L=0.25, r0=0.14, tail=0.16, sz=0.8, neck=3, nl=0.21, nr=0.12, legs=False, wave=15, s=1.08, y0=-0.5),
+    'serpent': dict(n=12, L=0.15, r0=0.13, tail=0.14, sz=0.8, neck=3, nl=0.2, nr=0.11, legs=False, wave=17, s=1.0, y0=-0.66),
+    'basilisk': dict(n=11, L=0.16, r0=0.14, tail=0.16, sz=0.8, neck=3, nl=0.21, nr=0.12, legs=False, wave=15, s=1.08, y0=-0.62),
     'centipede': dict(n=12, L=0.12, r0=0.08, tail=0.55, sz=0.5, neck=2, nl=0.11, nr=0.075, legs=True, wave=6, s=0.75, y0=-0.55),
     'crawler': dict(n=11, L=0.15, r0=0.1, tail=0.5, sz=0.55, neck=2, nl=0.14, nr=0.095, legs=True, wave=6, s=0.95, y0=-0.65),
     'worm': dict(n=8, L=0.22, r0=0.16, tail=0.42, sz=0.92, neck=3, nl=0.2, nr=0.16, legs=False, wave=12, s=1.0, y0=-0.55),
@@ -7098,7 +7098,7 @@ def long_frames(kind):
 
 
 b, f = make_long('serpent')
-creature('fantasy_serpent', 'fantasy', 'Giant serpent', 'Serpents', b, f, 0.5, 1.5, tiles=2, tags=['snake', 'serpent', 'giant', 'reptile', 'venom'],
+creature('fantasy_serpent', 'fantasy', 'Giant serpent', 'Serpents', b, f, 0.5, 2.65, tiles=2, tags=['snake', 'serpent', 'giant', 'reptile', 'venom'],
          packs=['fantasy', 'ancient', 'survival'], radius=0.5, hit=5.0, stride=0.3, pain=0.25, keep=4,
          attacks=[melee(0.5, 0.75, [('attack0', 0.45), ('attack1', 0.14, True), ('attack2', 0.3)], 1.0)],
          stats=st(260, 26, 2.4, 70, 18), voice={'preset': 'snake', 'pitch': 0.7}, extra={'pool_at': 'seg3', 'pool_scale': 1.6},
@@ -7106,7 +7106,7 @@ creature('fantasy_serpent', 'fantasy', 'Giant serpent', 'Serpents', b, f, 0.5, 1
                'Flicks its tongue, draws back and strikes with long fangs.')
 
 b, f = make_long('basilisk')
-creature('fantasy_basilisk', 'fantasy', 'Basilisk', 'Serpents', b, f, 0.55, 1.55, tiles=2, tags=['basilisk', 'serpent', 'snake', 'crown', 'gaze', 'reptile'],
+creature('fantasy_basilisk', 'fantasy', 'Basilisk', 'Serpents', b, f, 0.55, 2.45, tiles=2, tags=['basilisk', 'serpent', 'snake', 'crown', 'gaze', 'reptile'],
          packs=['fantasy', 'ancient'], radius=0.5, hit=5.4, stride=0.3, pain=0.2, keep=4,
          attacks=[melee(0.5, 0.75, [('attack0', 0.45), ('attack1', 0.14, True), ('attack2', 0.3)], 1.0),
                   shoot('fireball', [('attack3', 0.5), ('attack4', 0.2, True), ('attack3', 0.3)], lo=2.0, cooldown=3.0, missile='bolt')],
@@ -7115,7 +7115,7 @@ creature('fantasy_basilisk', 'fantasy', 'Basilisk', 'Serpents', b, f, 0.55, 1.55
                'behind its jaws and burning yellow eyes. Bites, or rears up and stares a bolt of light at you.')
 
 b, f = make_long('centipede')
-creature('bug_centipede', 'insects', 'Cave centipede', 'Centipedes', b, f, 0.14, 1.4, pool=ICHOR, blood='ichor',
+creature('bug_centipede', 'insects', 'Cave centipede', 'Centipedes', b, f, 0.14, 1.85, pool=ICHOR, blood='ichor',
          tags=['centipede', 'cave', 'many legs', 'venom', 'insect'], packs=['horror', 'survival', 'ancient'], radius=0.35, hit=1.8, stride=0.3, pain=0.3,
          attacks=[melee(0.35, 0.5, [('attack0', 0.3), ('attack1', 0.12, True), ('attack2', 0.25)], 0.7)],
          stats=st(90, 14, 3.4, 80, 14), voice={'preset': 'insect', 'pitch': 0.8}, extra={'pool_at': 'seg4', 'pool_scale': 1.0},
@@ -7123,7 +7123,7 @@ creature('bug_centipede', 'insects', 'Cave centipede', 'Centipedes', b, f, 0.14,
                'and poison claws under its head. Very fast; rears and bites.')
 
 b, f = make_long('crawler')
-creature('demon_hell_crawler', 'demons', 'Hell crawler', 'Hell crawlers', b, f, 0.2, 1.6, pool=BLOOD,
+creature('demon_hell_crawler', 'demons', 'Hell crawler', 'Hell crawlers', b, f, 0.2, 1.75, pool=BLOOD,
          tags=['demon', 'centipede', 'crawler', 'bone', 'fire', 'hellspawn'], packs=['horror', 'boomer'], radius=0.4, hit=2.4, stride=0.3, pain=0.25, keep=3,
          attacks=[melee(0.4, 0.55, [('attack0', 0.3), ('attack1', 0.12, True), ('attack2', 0.25)], 0.8),
                   shoot('fireball', [('attack3', 0.45), ('attack4', 0.16, True), ('attack3', 0.25)], lo=1.6, cooldown=2.4, missile='fire')],
@@ -7132,7 +7132,7 @@ creature('demon_hell_crawler', 'demons', 'Hell crawler', 'Hell crawlers', b, f, 
                'ember eyes and bone mandibles. Bites, or rears and spits fire.')
 
 b, f = make_long('worm')
-creature('alien_worm', 'aliens', 'Alien worm', 'Alien worms', b, f, 0.45, 1.4, pool=GREEN, blood='ichor',
+creature('alien_worm', 'aliens', 'Alien worm', 'Alien worms', b, f, 0.45, 1.75, pool=GREEN, blood='ichor',
          tags=['alien', 'worm', 'teeth', 'acid', 'glowing'], packs=['scifi', 'horror'], radius=0.45, hit=4.6, stride=0.3, pain=0.3, keep=3,
          attacks=[melee(0.45, 0.6, [('attack0', 0.4), ('attack1', 0.14, True), ('attack2', 0.3)], 1.0),
                   shoot('fireball', [('attack3', 0.5), ('attack4', 0.16, True), ('attack3', 0.3)], lo=1.6, cooldown=2.6, missile='bolt')],
@@ -7762,7 +7762,12 @@ def build_mutant_crawler(rig):
     box(jaw, (0.08, 0.06, 0.03), (0, -0.04, -0.01), m=raw, bev=0.01, name='mouth')
 
 
-creature('mutant_crawler', 'mutants', 'Crawling mutant', 'Mutated humans', build_mutant_crawler, frames_undead_crawler, 0.32, 1.9,
+def frames_mutant_crawler():
+    # the crawler's frames, the body moved back a little more: its overgrown arms reach further ahead
+    return {k: (v if k.startswith('death') else add(v, {'@root': (0, 0.16, 0)})) for k, v in frames_undead_crawler().items()}
+
+
+creature('mutant_crawler', 'mutants', 'Crawling mutant', 'Mutated humans', build_mutant_crawler, frames_mutant_crawler, 0.32, 1.75,
          tags=['mutant', 'crawler', 'legless', 'crawling', 'tumours', 'three arms'], packs=['horror', 'survival', 'scifi'], radius=0.32, hit=2.8, stride=0.32,
          pain=0.35, attacks=[CLAW(0.32, 0.7)], stats=st(60, 14, 1.3, 75, 12), voice={'preset': 'mutant', 'pitch': 1.1}, icon='idle_r1',
          notes='A legless mutant dragging itself along on long, overgrown arms: a swollen back with tumours and bone spurs, glowing green sores, '
@@ -8430,7 +8435,7 @@ def frames_fantasy_wyvern():
                       flap_kw=dict(up=55, down=-35, tip=(20, -20)), extra=lambda k: curl('tail', 7, 0, 6 * [1, 0, -1, 0][k]))
 
 
-creature('fantasy_wyvern', 'fantasy', 'Wyvern', 'Dragons', build_fantasy_wyvern, frames_fantasy_wyvern, 1.0, 2.6, tiles=2, moves='fly', fly={'height': 4},
+creature('fantasy_wyvern', 'fantasy', 'Wyvern', 'Dragons', build_fantasy_wyvern, frames_fantasy_wyvern, 1.0, 3.55, tiles=2, moves='fly', fly={'height': 4},
          tags=['wyvern', 'dragon', 'flying', 'wings', 'stinger', 'venom'], packs=['fantasy', 'ancient'], radius=0.5, hit=8.0, stride=0.5, pain=0.25, keep=3,
          attacks=[melee(0.5, 0.5, [('attack0', 0.35), ('attack1', 0.14, True), ('attack0', 0.2)], 1.0),
                   melee(0.5, 0.9, [('attack2', 0.45), ('attack3', 0.16, True), ('attack2', 0.25)], 2.2),

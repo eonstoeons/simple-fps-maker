@@ -209,11 +209,86 @@ test('desktop: paused during an over-the-action conversation, the pause menu is 
   await pausedOverTalk(page, false);
 });
 
+/**
+ * A conversation that stops the game and can't be skipped, at a question: no way into the pause menu, the inventory or
+ * the map under it (no pause button; not the I, J or M keys; not the controller's Start or Select; not the window
+ * losing focus). Answered, the pause button is back and pauses.
+ */
+async function noPauseInTalk(page: Page, phone: boolean): Promise<void> {
+  const errors = collectErrors(page);
+  if (phone) await page.addInitScript(() => localStorage.setItem('sfm.play.touch', 'on'));
+  else await fakePad(page);
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  const talk = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Talk Holds', 'empty');
+    sfm.createRoom(4, 4, 20, 10, { roomHeight: 32 });
+    sfm.placePlayerStart(6, 8, 0);
+    const t = sfm.addDialogue('Question', { skippable: false });
+    const ask = sfm.addLine(t, 'Which way?', { voiced: false });
+    sfm.addChoice(t, ask, 'Left', { set: { went_left: true } });
+    sfm.addChoice(t, ask, 'Right', { set: { went_right: true } });
+    return t;
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  const pauseButton = page.getByTestId(phone ? 'touch-pause' : 'play-pause');
+  await expect(pauseButton).toBeVisible();
+  expect(await page.evaluate((id) => window.sfm.play.talk(id), talk)).toBe(true);
+  await expect(page.getByTestId('dialogue-text')).toHaveAttribute('data-full', 'yes');
+  const nothingOpen = async (after: string) => {
+    await page.waitForTimeout(250);
+    for (const id of ['play-menu', 'play-inventory', 'journal']) await expect(page.getByTestId(id), `${id} after ${after}`).toHaveCount(0);
+    await expect(page.locator('.automap'), `the map after ${after}`).toHaveCount(0);
+    await expect(page.getByTestId('dialogue'), `the conversation after ${after}`).toBeVisible();
+  };
+
+  await expect(pauseButton, 'the pause button while the conversation waits for an answer').toBeHidden();
+  for (const key of ['KeyI', 'KeyJ', 'KeyM']) {
+    await page.keyboard.press(key);
+    await nothingOpen(key);
+  }
+  if (!phone) {
+    await tap(page, 9);
+    await nothingOpen('the controller’s Start');
+    await tap(page, 8);
+    await nothingOpen('the controller’s Select');
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('blur'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      document.dispatchEvent(new Event('pointerlockchange'));
+    });
+    await nothingOpen('the window losing focus');
+  }
+
+  // Answered: the pause button is back, and the game pauses again (on a computer the answer's click took back
+  // mouse-look, so Esc, which leaves it).
+  if (phone) await page.getByTestId('dialogue-choice-1').tap();
+  else await page.getByTestId('dialogue-choice-1').click();
+  await expect(page.getByTestId('dialogue')).toHaveCount(0);
+  expect((await page.evaluate(() => window.sfm.play.state()!)).story.flags).toContain('went_right');
+  await expect(pauseButton).toBeVisible();
+  if (phone) await pauseButton.tap();
+  else await page.keyboard.press('Escape');
+  await expect(page.getByTestId('play-menu')).toBeVisible();
+  expect(errors).toEqual([]);
+}
+
+test('desktop: a conversation that stops the game and can’t be skipped can’t be paused under (button, keys, controller, focus lost)', async ({ page }) => {
+  await noPauseInTalk(page, false);
+});
+
 test.describe('phone, 844×390', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
   test('paused during an over-the-action conversation, the pause menu is on top; the conversation comes back as it was', async ({ page }) => {
     await pausedOverTalk(page, true);
+  });
+
+  test('a conversation that stops the game and can’t be skipped can’t be paused under (no touch pause button, no I, J or M)', async ({ page }) => {
+    await noPauseInTalk(page, true);
   });
 
   test('a conversation that can’t be skipped: Esc, P and Back (at window, at the focus) open no pause menu under it; the game plays on after', async ({

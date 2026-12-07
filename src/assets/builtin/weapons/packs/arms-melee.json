@@ -20,7 +20,9 @@
     "shotsPerSecond": 2.5,
     "magazine": 0,
     "reload": 0,
-    "range": 1.25
+    "range": 1.25,
+    "speed": 2.5,
+    "reach": 1.25
    },
    "frames": {
     "idle": {
@@ -34,8 +36,8 @@
       180
      ]
     },
-    "fire1": {
-     "file": "hunting_knife_fire1.png",
+    "light1": {
+     "file": "hunting_knife_light1.png",
      "x": 504,
      "y": 70,
      "w": 136,
@@ -45,8 +47,8 @@
       71
      ]
     },
-    "fire2": {
-     "file": "hunting_knife_fire2.png",
+    "light2": {
+     "file": "hunting_knife_light2.png",
      "x": 329,
      "y": 201,
      "w": 265,
@@ -56,8 +58,8 @@
       201
      ]
     },
-    "fire3": {
-     "file": "hunting_knife_fire3.png",
+    "light3": {
+     "file": "hunting_knife_light3.png",
      "x": 289,
      "y": 210,
      "w": 246,
@@ -67,8 +69,8 @@
       210
      ]
     },
-    "fire4": {
-     "file": "hunting_knife_fire4.png",
+    "recover": {
+     "file": "hunting_knife_recover.png",
      "x": 363,
      "y": 215,
      "w": 239,
@@ -87,22 +89,46 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "light1",
      0.07
     ],
     [
-     "fire2",
+     "light2",
      0.06
     ],
     [
-     "fire3",
+     "light3",
      0.08
     ],
     [
-     "fire4",
+     "recover",
      0.1
     ]
-   ]
+   ],
+   "profile": "knife",
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.07
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.08
+     ],
+     [
+      "recover",
+      0.1
+     ]
+    ]
+   },
+   "hits": {
+    "light": "light2"
+   }
   },
   "tactical_knife": {
    "name": "Tactical knife",
@@ -123,7 +149,9 @@
     "shotsPerSecond": 2.7,
     "magazine": 0,
     "reload": 0,
-    "range": 1.2
+    "range": 1.2,
+    "speed": 2.7,
+    "reach": 1.2
    },
    "frames": {
     "idle": {
@@ -137,8 +165,8 @@
       180
      ]
     },
-    "fire1": {
-     "file": "tactical_knife_fire1.png",
+    "light1": {
+     "file": "tactical_knife_light1.png",
      "x": 497,
      "y": 72,
      "w": 143,
@@ -148,8 +176,8 @@
       73
      ]
     },
-    "fire2": {
-     "file": "tactical_knife_fire2.png",
+    "light2": {
+     "file": "tactical_knife_light2.png",
      "x": 332,
      "y": 202,
      "w": 261,
@@ -159,8 +187,8 @@
       202
      ]
     },
-    "fire3": {
-     "file": "tactical_knife_fire3.png",
+    "light3": {
+     "file": "tactical_knife_light3.png",
      "x": 286,
      "y": 211,
      "w": 248,
@@ -170,8 +198,8 @@
       211
      ]
     },
-    "fire4": {
-     "file": "tactical_knife_fire4.png",
+    "recover": {
+     "file": "tactical_knife_recover.png",
      "x": 368,
      "y": 215,
      "w": 233,
@@ -190,22 +218,46 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "light1",
      0.07
     ],
     [
-     "fire2",
+     "light2",
      0.06
     ],
     [
-     "fire3",
+     "light3",
      0.08
     ],
     [
-     "fire4",
+     "recover",
      0.1
     ]
-   ]
+   ],
+   "profile": "knife",
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.07
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.08
+     ],
+     [
+      "recover",
+      0.1
+     ]
+    ]
+   },
+   "hits": {
+    "light": "light2"
+   }
   },
   "dagger": {
    "name": "Dagger",
@@ -227,7 +279,9 @@
     "shotsPerSecond": 2.6,
     "magazine": 0,
     "reload": 0,
-    "range": 1.2
+    "range": 1.2,
+    "speed": 2.6,
+    "reach": 1.2
    },
    "frames": {
     "idle": {
@@ -241,8 +295,8 @@
       154
      ]
     },
-    "fire1": {
-     "file": "dagger_fire1.png",
+    "light1": {
+     "file": "dagger_light1.png",
      "x": 468,
      "y": 29,
      "w": 172,
@@ -252,8 +306,8 @@
       30
      ]
     },
-    "fire2": {
-     "file": "dagger_fire2.png",
+    "light2": {
+     "file": "dagger_light2.png",
      "x": 318,
      "y": 190,
      "w": 274,
@@ -263,8 +317,8 @@
       190
      ]
     },
-    "fire3": {
-     "file": "dagger_fire3.png",
+    "light3": {
+     "file": "dagger_light3.png",
      "x": 268,
      "y": 203,
      "w": 265,
@@ -274,8 +328,8 @@
       203
      ]
     },
-    "fire4": {
-     "file": "dagger_fire4.png",
+    "recover": {
+     "file": "dagger_recover.png",
      "x": 347,
      "y": 192,
      "w": 254,
@@ -294,22 +348,46 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "light1",
      0.07
     ],
     [
-     "fire2",
+     "light2",
      0.06
     ],
     [
-     "fire3",
+     "light3",
      0.08
     ],
     [
-     "fire4",
+     "recover",
      0.1
     ]
-   ]
+   ],
+   "profile": "knife",
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.07
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.08
+     ],
+     [
+      "recover",
+      0.1
+     ]
+    ]
+   },
+   "hits": {
+    "light": "light2"
+   }
   },
   "machete": {
    "name": "Machete",
@@ -331,7 +409,9 @@
     "shotsPerSecond": 1.7,
     "magazine": 0,
     "reload": 0,
-    "range": 1.35
+    "range": 1.35,
+    "speed": 1.7,
+    "reach": 1.35
    },
    "frames": {
     "idle": {
@@ -345,8 +425,8 @@
       68
      ]
     },
-    "fire1": {
-     "file": "machete_fire1.png",
+    "light1": {
+     "file": "machete_light1.png",
      "x": 509,
      "y": 0,
      "w": 131,
@@ -356,8 +436,8 @@
       -18
      ]
     },
-    "fire2": {
-     "file": "machete_fire2.png",
+    "light2": {
+     "file": "machete_light2.png",
      "x": 202,
      "y": 180,
      "w": 438,
@@ -367,8 +447,8 @@
       197
      ]
     },
-    "fire3": {
-     "file": "machete_fire3.png",
+    "light3": {
+     "file": "machete_light3.png",
      "x": 112,
      "y": 265,
      "w": 387,
@@ -378,8 +458,8 @@
       340
      ]
     },
-    "fire4": {
-     "file": "machete_fire4.png",
+    "recover": {
+     "file": "machete_recover.png",
      "x": 266,
      "y": 201,
      "w": 374,
@@ -398,22 +478,46 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "light1",
      0.09
     ],
     [
-     "fire2",
+     "light2",
      0.06
     ],
     [
-     "fire3",
+     "light3",
      0.1
     ],
     [
-     "fire4",
+     "recover",
      0.12
     ]
-   ]
+   ],
+   "profile": "sword",
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.09
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.12
+     ]
+    ]
+   },
+   "hits": {
+    "light": "light2"
+   }
   },
   "short_sword": {
    "name": "Short sword",
@@ -434,7 +538,9 @@
     "shotsPerSecond": 1.7,
     "magazine": 0,
     "reload": 0,
-    "range": 1.4
+    "range": 1.4,
+    "speed": 1.7,
+    "reach": 1.4
    },
    "frames": {
     "idle": {
@@ -448,8 +554,8 @@
       63
      ]
     },
-    "fire1": {
-     "file": "short_sword_fire1.png",
+    "light1": {
+     "file": "short_sword_light1.png",
      "x": 485,
      "y": 0,
      "w": 155,
@@ -459,8 +565,8 @@
       -17
      ]
     },
-    "fire2": {
-     "file": "short_sword_fire2.png",
+    "light2": {
+     "file": "short_sword_light2.png",
      "x": 203,
      "y": 182,
      "w": 437,
@@ -470,22 +576,22 @@
       184
      ]
     },
-    "fire3": {
-     "file": "short_sword_fire3.png",
+    "light3": {
+     "file": "short_sword_light3.png",
      "x": 110,
      "y": 264,
-     "w": 390,
+     "w": 389,
      "h": 136,
      "muzzle": [
       110,
       328
      ]
     },
-    "fire4": {
-     "file": "short_sword_fire4.png",
-     "x": 272,
+    "recover": {
+     "file": "short_sword_recover.png",
+     "x": 273,
      "y": 202,
-     "w": 368,
+     "w": 367,
      "h": 198,
      "muzzle": [
       273,
@@ -501,22 +607,46 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "light1",
      0.09
     ],
     [
-     "fire2",
+     "light2",
      0.06
     ],
     [
-     "fire3",
+     "light3",
      0.1
     ],
     [
-     "fire4",
+     "recover",
      0.12
     ]
-   ]
+   ],
+   "profile": "sword",
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.09
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.12
+     ]
+    ]
+   },
+   "hits": {
+    "light": "light2"
+   }
   },
   "arming_sword": {
    "name": "Sword",
@@ -537,7 +667,9 @@
     "shotsPerSecond": 1.5,
     "magazine": 0,
     "reload": 0,
-    "range": 1.55
+    "range": 1.55,
+    "speed": 1.5,
+    "reach": 1.55
    },
    "frames": {
     "idle": {
@@ -551,8 +683,8 @@
       11
      ]
     },
-    "fire1": {
-     "file": "arming_sword_fire1.png",
+    "light1": {
+     "file": "arming_sword_light1.png",
      "x": 448,
      "y": 0,
      "w": 192,
@@ -562,8 +694,8 @@
       -75
      ]
     },
-    "fire2": {
-     "file": "arming_sword_fire2.png",
+    "light2": {
+     "file": "arming_sword_light2.png",
      "x": 152,
      "y": 159,
      "w": 488,
@@ -573,8 +705,8 @@
       159
      ]
     },
-    "fire3": {
-     "file": "arming_sword_fire3.png",
+    "light3": {
+     "file": "arming_sword_light3.png",
      "x": 59,
      "y": 253,
      "w": 440,
@@ -584,8 +716,8 @@
       321
      ]
     },
-    "fire4": {
-     "file": "arming_sword_fire4.png",
+    "recover": {
+     "file": "arming_sword_recover.png",
      "x": 237,
      "y": 171,
      "w": 403,
@@ -604,22 +736,46 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "light1",
      0.09
     ],
     [
-     "fire2",
+     "light2",
      0.06
     ],
     [
-     "fire3",
+     "light3",
      0.1
     ],
     [
-     "fire4",
+     "recover",
      0.12
     ]
-   ]
+   ],
+   "profile": "sword",
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.09
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.12
+     ]
+    ]
+   },
+   "hits": {
+    "light": "light2"
+   }
   },
   "broadsword": {
    "name": "Broadsword",
@@ -640,7 +796,9 @@
     "shotsPerSecond": 1.35,
     "magazine": 0,
     "reload": 0,
-    "range": 1.55
+    "range": 1.55,
+    "speed": 1.35,
+    "reach": 1.55
    },
    "frames": {
     "idle": {
@@ -654,8 +812,8 @@
       16
      ]
     },
-    "fire1": {
-     "file": "broadsword_fire1.png",
+    "light1": {
+     "file": "broadsword_light1.png",
      "x": 452,
      "y": 0,
      "w": 166,
@@ -665,8 +823,8 @@
       -70
      ]
     },
-    "fire2": {
-     "file": "broadsword_fire2.png",
+    "light2": {
+     "file": "broadsword_light2.png",
      "x": 157,
      "y": 158,
      "w": 483,
@@ -676,8 +834,8 @@
       162
      ]
     },
-    "fire3": {
-     "file": "broadsword_fire3.png",
+    "light3": {
+     "file": "broadsword_light3.png",
      "x": 63,
      "y": 226,
      "w": 488,
@@ -687,8 +845,8 @@
       322
      ]
     },
-    "fire4": {
-     "file": "broadsword_fire4.png",
+    "recover": {
+     "file": "broadsword_recover.png",
      "x": 240,
      "y": 173,
      "w": 355,
@@ -707,22 +865,46 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "light1",
      0.09
     ],
     [
-     "fire2",
+     "light2",
      0.06
     ],
     [
-     "fire3",
+     "light3",
      0.1
     ],
     [
-     "fire4",
+     "recover",
      0.12
     ]
-   ]
+   ],
+   "profile": "sword",
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.09
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.12
+     ]
+    ]
+   },
+   "hits": {
+    "light": "light2"
+   }
   },
   "sabre": {
    "name": "Sabre",
@@ -744,7 +926,9 @@
     "shotsPerSecond": 1.65,
     "magazine": 0,
     "reload": 0,
-    "range": 1.5
+    "range": 1.5,
+    "speed": 1.65,
+    "reach": 1.5
    },
    "frames": {
     "idle": {
@@ -758,8 +942,8 @@
       2
      ]
     },
-    "fire1": {
-     "file": "sabre_fire1.png",
+    "light1": {
+     "file": "sabre_light1.png",
      "x": 424,
      "y": 0,
      "w": 216,
@@ -769,19 +953,19 @@
       -66
      ]
     },
-    "fire2": {
-     "file": "sabre_fire2.png",
-     "x": 160,
+    "light2": {
+     "file": "sabre_light2.png",
+     "x": 161,
      "y": 119,
-     "w": 480,
+     "w": 479,
      "h": 281,
      "muzzle": [
       161,
       119
      ]
     },
-    "fire3": {
-     "file": "sabre_fire3.png",
+    "light3": {
+     "file": "sabre_light3.png",
      "x": 50,
      "y": 265,
      "w": 448,
@@ -791,8 +975,8 @@
       278
      ]
     },
-    "fire4": {
-     "file": "sabre_fire4.png",
+    "recover": {
+     "file": "sabre_recover.png",
      "x": 260,
      "y": 145,
      "w": 380,
@@ -811,22 +995,46 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "light1",
      0.09
     ],
     [
-     "fire2",
+     "light2",
      0.06
     ],
     [
-     "fire3",
+     "light3",
      0.1
     ],
     [
-     "fire4",
+     "recover",
      0.12
     ]
-   ]
+   ],
+   "profile": "sword",
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.09
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.12
+     ]
+    ]
+   },
+   "hits": {
+    "light": "light2"
+   }
   },
   "longsword": {
    "name": "Longsword",
@@ -847,7 +1055,10 @@
     "shotsPerSecond": 1.1,
     "magazine": 0,
     "reload": 0,
-    "range": 1.8
+    "range": 1.8,
+    "speed": 1.1,
+    "reach": 1.8,
+    "heavyDamage": 62
    },
    "frames": {
     "idle": {
@@ -861,8 +1072,8 @@
       -12
      ]
     },
-    "fire1": {
-     "file": "longsword_fire1.png",
+    "heavy1": {
+     "file": "longsword_heavy1.png",
      "x": 469,
      "y": 0,
      "w": 171,
@@ -872,8 +1083,8 @@
       -279
      ]
     },
-    "fire2": {
-     "file": "longsword_fire2.png",
+    "heavy2": {
+     "file": "longsword_heavy2.png",
      "x": 181,
      "y": 92,
      "w": 459,
@@ -883,8 +1094,8 @@
       92
      ]
     },
-    "fire3": {
-     "file": "longsword_fire3.png",
+    "heavy3": {
+     "file": "longsword_heavy3.png",
      "x": 42,
      "y": 191,
      "w": 575,
@@ -894,8 +1105,8 @@
       268
      ]
     },
-    "fire4": {
-     "file": "longsword_fire4.png",
+    "heavy4": {
+     "file": "longsword_heavy4.png",
      "x": 134,
      "y": 224,
      "w": 365,
@@ -905,8 +1116,8 @@
       492
      ]
     },
-    "fire5": {
-     "file": "longsword_fire5.png",
+    "recover": {
+     "file": "longsword_recover.png",
      "x": 201,
      "y": 41,
      "w": 439,
@@ -925,26 +1136,77 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "heavy1",
      0.22
     ],
     [
-     "fire2",
+     "heavy2",
      0.07
     ],
     [
-     "fire3",
+     "heavy3",
      0.08
     ],
     [
-     "fire4",
+     "heavy4",
      0.14
     ],
     [
-     "fire5",
+     "recover",
      0.2
     ]
-   ]
+   ],
+   "profile": "heavy",
+   "anims": {
+    "light": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ]
+   },
+   "hits": {
+    "light": "heavy3",
+    "heavy": "heavy3"
+   }
   },
   "greatsword": {
    "name": "Greatsword",
@@ -965,7 +1227,10 @@
     "shotsPerSecond": 0.8,
     "magazine": 0,
     "reload": 0,
-    "range": 2.0
+    "range": 2.0,
+    "speed": 0.8,
+    "reach": 2.0,
+    "heavyDamage": 82
    },
    "frames": {
     "idle": {
@@ -979,8 +1244,8 @@
       -48
      ]
     },
-    "fire1": {
-     "file": "greatsword_fire1.png",
+    "heavy1": {
+     "file": "greatsword_heavy1.png",
      "x": 389,
      "y": 0,
      "w": 251,
@@ -990,8 +1255,8 @@
       -371
      ]
     },
-    "fire2": {
-     "file": "greatsword_fire2.png",
+    "heavy2": {
+     "file": "greatsword_heavy2.png",
      "x": 144,
      "y": 44,
      "w": 496,
@@ -1001,8 +1266,8 @@
       73
      ]
     },
-    "fire3": {
-     "file": "greatsword_fire3.png",
+    "heavy3": {
+     "file": "greatsword_heavy3.png",
      "x": 0,
      "y": 118,
      "w": 640,
@@ -1012,8 +1277,8 @@
       264
      ]
     },
-    "fire4": {
-     "file": "greatsword_fire4.png",
+    "heavy4": {
+     "file": "greatsword_heavy4.png",
      "x": 119,
      "y": 202,
      "w": 510,
@@ -1023,8 +1288,8 @@
       517
      ]
     },
-    "fire5": {
-     "file": "greatsword_fire5.png",
+    "recover": {
+     "file": "greatsword_recover.png",
      "x": 171,
      "y": 5,
      "w": 469,
@@ -1043,26 +1308,77 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "heavy1",
      0.22
     ],
     [
-     "fire2",
+     "heavy2",
      0.07
     ],
     [
-     "fire3",
+     "heavy3",
      0.08
     ],
     [
-     "fire4",
+     "heavy4",
      0.14
     ],
     [
-     "fire5",
+     "recover",
      0.2
     ]
-   ]
+   ],
+   "profile": "heavy",
+   "anims": {
+    "light": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ]
+   },
+   "hits": {
+    "light": "heavy3",
+    "heavy": "heavy3"
+   }
   },
   "curved_longblade": {
    "name": "Curved longblade",
@@ -1083,22 +1399,25 @@
     "shotsPerSecond": 1.05,
     "magazine": 0,
     "reload": 0,
-    "range": 1.8
+    "range": 1.8,
+    "speed": 1.05,
+    "reach": 1.8,
+    "heavyDamage": 66
    },
    "frames": {
     "idle": {
      "file": "curved_longblade_idle.png",
-     "x": 273,
+     "x": 274,
      "y": 0,
-     "w": 367,
+     "w": 366,
      "h": 400,
      "muzzle": [
       271,
       -30
      ]
     },
-    "fire1": {
-     "file": "curved_longblade_fire1.png",
+    "heavy1": {
+     "file": "curved_longblade_heavy1.png",
      "x": 481,
      "y": 0,
      "w": 159,
@@ -1108,8 +1427,8 @@
       -305
      ]
     },
-    "fire2": {
-     "file": "curved_longblade_fire2.png",
+    "heavy2": {
+     "file": "curved_longblade_heavy2.png",
      "x": 178,
      "y": 61,
      "w": 462,
@@ -1119,8 +1438,8 @@
       61
      ]
     },
-    "fire3": {
-     "file": "curved_longblade_fire3.png",
+    "heavy3": {
+     "file": "curved_longblade_heavy3.png",
      "x": 20,
      "y": 211,
      "w": 600,
@@ -1130,8 +1449,8 @@
       237
      ]
     },
-    "fire4": {
-     "file": "curved_longblade_fire4.png",
+    "heavy4": {
+     "file": "curved_longblade_heavy4.png",
      "x": 145,
      "y": 228,
      "w": 363,
@@ -1141,8 +1460,8 @@
       471
      ]
     },
-    "fire5": {
-     "file": "curved_longblade_fire5.png",
+    "recover": {
+     "file": "curved_longblade_recover.png",
      "x": 209,
      "y": 12,
      "w": 431,
@@ -1161,26 +1480,77 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "heavy1",
      0.22
     ],
     [
-     "fire2",
+     "heavy2",
      0.07
     ],
     [
-     "fire3",
+     "heavy3",
      0.08
     ],
     [
-     "fire4",
+     "heavy4",
      0.14
     ],
     [
-     "fire5",
+     "recover",
      0.2
     ]
-   ]
+   ],
+   "profile": "heavy",
+   "anims": {
+    "light": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ]
+   },
+   "hits": {
+    "light": "heavy3",
+    "heavy": "heavy3"
+   }
   },
   "hatchet": {
    "name": "Hatchet",
@@ -1202,7 +1572,9 @@
     "shotsPerSecond": 1.8,
     "magazine": 0,
     "reload": 0,
-    "range": 1.3
+    "range": 1.3,
+    "speed": 1.8,
+    "reach": 1.3
    },
    "frames": {
     "idle": {
@@ -1216,8 +1588,8 @@
       164
      ]
     },
-    "fire1": {
-     "file": "hatchet_fire1.png",
+    "light1": {
+     "file": "hatchet_light1.png",
      "x": 476,
      "y": 30,
      "w": 164,
@@ -1227,8 +1599,8 @@
       52
      ]
     },
-    "fire2": {
-     "file": "hatchet_fire2.png",
+    "light2": {
+     "file": "hatchet_light2.png",
      "x": 245,
      "y": 194,
      "w": 395,
@@ -1238,19 +1610,19 @@
       294
      ]
     },
-    "fire3": {
-     "file": "hatchet_fire3.png",
-     "x": 169,
+    "light3": {
+     "file": "hatchet_light3.png",
+     "x": 168,
      "y": 265,
-     "w": 329,
+     "w": 330,
      "h": 135,
      "muzzle": [
       202,
       415
      ]
     },
-    "fire4": {
-     "file": "hatchet_fire4.png",
+    "recover": {
+     "file": "hatchet_recover.png",
      "x": 273,
      "y": 229,
      "w": 367,
@@ -1269,22 +1641,46 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "light1",
      0.09
     ],
     [
-     "fire2",
+     "light2",
      0.06
     ],
     [
-     "fire3",
+     "light3",
      0.1
     ],
     [
-     "fire4",
+     "recover",
      0.12
     ]
-   ]
+   ],
+   "profile": "blunt",
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.09
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.12
+     ]
+    ]
+   },
+   "hits": {
+    "light": "light2"
+   }
   },
   "battle_axe": {
    "name": "Battle axe",
@@ -1305,7 +1701,10 @@
     "shotsPerSecond": 0.85,
     "magazine": 0,
     "reload": 0,
-    "range": 1.8
+    "range": 1.8,
+    "speed": 0.85,
+    "reach": 1.8,
+    "heavyDamage": 78
    },
    "frames": {
     "idle": {
@@ -1319,8 +1718,8 @@
       41
      ]
     },
-    "fire1": {
-     "file": "battle_axe_fire1.png",
+    "heavy1": {
+     "file": "battle_axe_heavy1.png",
      "x": 471,
      "y": 0,
      "w": 169,
@@ -1330,8 +1729,8 @@
       -222
      ]
     },
-    "fire2": {
-     "file": "battle_axe_fire2.png",
+    "heavy2": {
+     "file": "battle_axe_heavy2.png",
      "x": 170,
      "y": 65,
      "w": 470,
@@ -1341,8 +1740,8 @@
       187
      ]
     },
-    "fire3": {
-     "file": "battle_axe_fire3.png",
+    "heavy3": {
+     "file": "battle_axe_heavy3.png",
      "x": 68,
      "y": 211,
      "w": 572,
@@ -1352,8 +1751,8 @@
       365
      ]
     },
-    "fire4": {
-     "file": "battle_axe_fire4.png",
+    "heavy4": {
+     "file": "battle_axe_heavy4.png",
      "x": 0,
      "y": 214,
      "w": 543,
@@ -1363,8 +1762,8 @@
       558
      ]
     },
-    "fire5": {
-     "file": "battle_axe_fire5.png",
+    "recover": {
+     "file": "battle_axe_recover.png",
      "x": 152,
      "y": 54,
      "w": 488,
@@ -1383,26 +1782,77 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "heavy1",
      0.22
     ],
     [
-     "fire2",
+     "heavy2",
      0.07
     ],
     [
-     "fire3",
+     "heavy3",
      0.08
     ],
     [
-     "fire4",
+     "heavy4",
      0.14
     ],
     [
-     "fire5",
+     "recover",
      0.2
     ]
-   ]
+   ],
+   "profile": "heavy",
+   "anims": {
+    "light": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ]
+   },
+   "hits": {
+    "light": "heavy3",
+    "heavy": "heavy3"
+   }
   },
   "double_axe": {
    "name": "Double-headed axe",
@@ -1423,22 +1873,25 @@
     "shotsPerSecond": 0.8,
     "magazine": 0,
     "reload": 0,
-    "range": 1.8
+    "range": 1.8,
+    "speed": 0.8,
+    "reach": 1.8,
+    "heavyDamage": 84
    },
    "frames": {
     "idle": {
      "file": "double_axe_idle.png",
-     "x": 193,
+     "x": 194,
      "y": 0,
-     "w": 447,
+     "w": 446,
      "h": 400,
      "muzzle": [
       194,
       35
      ]
     },
-    "fire1": {
-     "file": "double_axe_fire1.png",
+    "heavy1": {
+     "file": "double_axe_heavy1.png",
      "x": 471,
      "y": 0,
      "w": 169,
@@ -1448,8 +1901,8 @@
       -230
      ]
     },
-    "fire2": {
-     "file": "double_axe_fire2.png",
+    "heavy2": {
+     "file": "double_axe_heavy2.png",
      "x": 169,
      "y": 44,
      "w": 471,
@@ -1459,8 +1912,8 @@
       179
      ]
     },
-    "fire3": {
-     "file": "double_axe_fire3.png",
+    "heavy3": {
+     "file": "double_axe_heavy3.png",
      "x": 59,
      "y": 189,
      "w": 581,
@@ -1470,8 +1923,8 @@
       359
      ]
     },
-    "fire4": {
-     "file": "double_axe_fire4.png",
+    "heavy4": {
+     "file": "double_axe_heavy4.png",
      "x": 0,
      "y": 214,
      "w": 543,
@@ -1481,8 +1934,8 @@
       555
      ]
     },
-    "fire5": {
-     "file": "double_axe_fire5.png",
+    "recover": {
+     "file": "double_axe_recover.png",
      "x": 154,
      "y": 27,
      "w": 486,
@@ -1501,26 +1954,77 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "heavy1",
      0.22
     ],
     [
-     "fire2",
+     "heavy2",
      0.07
     ],
     [
-     "fire3",
+     "heavy3",
      0.08
     ],
     [
-     "fire4",
+     "heavy4",
      0.14
     ],
     [
-     "fire5",
+     "recover",
      0.2
     ]
-   ]
+   ],
+   "profile": "heavy",
+   "anims": {
+    "light": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ]
+   },
+   "hits": {
+    "light": "heavy3",
+    "heavy": "heavy3"
+   }
   },
   "claw_hammer": {
    "name": "Hammer",
@@ -1542,7 +2046,9 @@
     "shotsPerSecond": 1.7,
     "magazine": 0,
     "reload": 0,
-    "range": 1.25
+    "range": 1.25,
+    "speed": 1.7,
+    "reach": 1.25
    },
    "frames": {
     "idle": {
@@ -1556,8 +2062,8 @@
       142
      ]
     },
-    "fire1": {
-     "file": "claw_hammer_fire1.png",
+    "light1": {
+     "file": "claw_hammer_light1.png",
      "x": 494,
      "y": 26,
      "w": 146,
@@ -1567,8 +2073,8 @@
       41
      ]
     },
-    "fire2": {
-     "file": "claw_hammer_fire2.png",
+    "light2": {
+     "file": "claw_hammer_light2.png",
      "x": 244,
      "y": 151,
      "w": 396,
@@ -1578,19 +2084,19 @@
       265
      ]
     },
-    "fire3": {
-     "file": "claw_hammer_fire3.png",
-     "x": 160,
+    "light3": {
+     "file": "claw_hammer_light3.png",
+     "x": 161,
      "y": 260,
-     "w": 339,
+     "w": 338,
      "h": 140,
      "muzzle": [
       183,
       390
      ]
     },
-    "fire4": {
-     "file": "claw_hammer_fire4.png",
+    "recover": {
+     "file": "claw_hammer_recover.png",
      "x": 279,
      "y": 202,
      "w": 361,
@@ -1609,22 +2115,46 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "light1",
      0.09
     ],
     [
-     "fire2",
+     "light2",
      0.06
     ],
     [
-     "fire3",
+     "light3",
      0.1
     ],
     [
-     "fire4",
+     "recover",
      0.12
     ]
-   ]
+   ],
+   "profile": "blunt",
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.09
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.12
+     ]
+    ]
+   },
+   "hits": {
+    "light": "light2"
+   }
   },
   "sledgehammer": {
    "name": "Sledgehammer",
@@ -1646,7 +2176,10 @@
     "shotsPerSecond": 0.72,
     "magazine": 0,
     "reload": 0,
-    "range": 1.7
+    "range": 1.7,
+    "speed": 0.72,
+    "reach": 1.7,
+    "heavyDamage": 88
    },
    "frames": {
     "idle": {
@@ -1660,8 +2193,8 @@
       11
      ]
     },
-    "fire1": {
-     "file": "sledgehammer_fire1.png",
+    "heavy1": {
+     "file": "sledgehammer_heavy1.png",
      "x": 466,
      "y": 0,
      "w": 174,
@@ -1671,8 +2204,8 @@
       -256
      ]
     },
-    "fire2": {
-     "file": "sledgehammer_fire2.png",
+    "heavy2": {
+     "file": "sledgehammer_heavy2.png",
      "x": 161,
      "y": 54,
      "w": 479,
@@ -1682,8 +2215,8 @@
       139
      ]
     },
-    "fire3": {
-     "file": "sledgehammer_fire3.png",
+    "heavy3": {
+     "file": "sledgehammer_heavy3.png",
      "x": 36,
      "y": 211,
      "w": 604,
@@ -1693,8 +2226,8 @@
       319
      ]
     },
-    "fire4": {
-     "file": "sledgehammer_fire4.png",
+    "heavy4": {
+     "file": "sledgehammer_heavy4.png",
      "x": 144,
      "y": 208,
      "w": 442,
@@ -1704,8 +2237,8 @@
       529
      ]
     },
-    "fire5": {
-     "file": "sledgehammer_fire5.png",
+    "recover": {
+     "file": "sledgehammer_recover.png",
      "x": 163,
      "y": 18,
      "w": 468,
@@ -1724,26 +2257,77 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "heavy1",
      0.22
     ],
     [
-     "fire2",
+     "heavy2",
      0.07
     ],
     [
-     "fire3",
+     "heavy3",
      0.08
     ],
     [
-     "fire4",
+     "heavy4",
      0.14
     ],
     [
-     "fire5",
+     "recover",
      0.2
     ]
-   ]
+   ],
+   "profile": "heavy",
+   "anims": {
+    "light": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ]
+   },
+   "hits": {
+    "light": "heavy3",
+    "heavy": "heavy3"
+   }
   },
   "warhammer": {
    "name": "Warhammer",
@@ -1764,7 +2348,10 @@
     "shotsPerSecond": 0.85,
     "magazine": 0,
     "reload": 0,
-    "range": 1.75
+    "range": 1.75,
+    "speed": 0.85,
+    "reach": 1.75,
+    "heavyDamage": 76
    },
    "frames": {
     "idle": {
@@ -1778,8 +2365,8 @@
       34
      ]
     },
-    "fire1": {
-     "file": "warhammer_fire1.png",
+    "heavy1": {
+     "file": "warhammer_heavy1.png",
      "x": 471,
      "y": 0,
      "w": 169,
@@ -1789,8 +2376,8 @@
       -210
      ]
     },
-    "fire2": {
-     "file": "warhammer_fire2.png",
+    "heavy2": {
+     "file": "warhammer_heavy2.png",
      "x": 188,
      "y": 33,
      "w": 452,
@@ -1800,8 +2387,8 @@
       156
      ]
     },
-    "fire3": {
-     "file": "warhammer_fire3.png",
+    "heavy3": {
+     "file": "warhammer_heavy3.png",
      "x": 61,
      "y": 181,
      "w": 579,
@@ -1811,19 +2398,19 @@
       327
      ]
     },
-    "fire4": {
-     "file": "warhammer_fire4.png",
-     "x": 148,
+    "heavy4": {
+     "file": "warhammer_heavy4.png",
+     "x": 147,
      "y": 214,
-     "w": 394,
+     "w": 395,
      "h": 186,
      "muzzle": [
       59,
       520
      ]
     },
-    "fire5": {
-     "file": "warhammer_fire5.png",
+    "recover": {
+     "file": "warhammer_recover.png",
      "x": 184,
      "y": 22,
      "w": 456,
@@ -1842,26 +2429,77 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "heavy1",
      0.22
     ],
     [
-     "fire2",
+     "heavy2",
      0.07
     ],
     [
-     "fire3",
+     "heavy3",
      0.08
     ],
     [
-     "fire4",
+     "heavy4",
      0.14
     ],
     [
-     "fire5",
+     "recover",
      0.2
     ]
-   ]
+   ],
+   "profile": "heavy",
+   "anims": {
+    "light": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ]
+   },
+   "hits": {
+    "light": "heavy3",
+    "heavy": "heavy3"
+   }
   },
   "club": {
    "name": "Club",
@@ -1883,7 +2521,9 @@
     "shotsPerSecond": 1.7,
     "magazine": 0,
     "reload": 0,
-    "range": 1.35
+    "range": 1.35,
+    "speed": 1.7,
+    "reach": 1.35
    },
    "frames": {
     "idle": {
@@ -1897,8 +2537,8 @@
       77
      ]
     },
-    "fire1": {
-     "file": "club_fire1.png",
+    "light1": {
+     "file": "club_light1.png",
      "x": 504,
      "y": 0,
      "w": 136,
@@ -1908,8 +2548,8 @@
       -2
      ]
     },
-    "fire2": {
-     "file": "club_fire2.png",
+    "light2": {
+     "file": "club_light2.png",
      "x": 200,
      "y": 166,
      "w": 440,
@@ -1919,8 +2559,8 @@
       191
      ]
     },
-    "fire3": {
-     "file": "club_fire3.png",
+    "light3": {
+     "file": "club_light3.png",
      "x": 102,
      "y": 263,
      "w": 399,
@@ -1930,8 +2570,8 @@
       330
      ]
     },
-    "fire4": {
-     "file": "club_fire4.png",
+    "recover": {
+     "file": "club_recover.png",
      "x": 265,
      "y": 193,
      "w": 375,
@@ -1950,22 +2590,46 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "light1",
      0.09
     ],
     [
-     "fire2",
+     "light2",
      0.06
     ],
     [
-     "fire3",
+     "light3",
      0.1
     ],
     [
-     "fire4",
+     "recover",
      0.12
     ]
-   ]
+   ],
+   "profile": "blunt",
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.09
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.12
+     ]
+    ]
+   },
+   "hits": {
+    "light": "light2"
+   }
   },
   "mace": {
    "name": "Mace",
@@ -1986,7 +2650,9 @@
     "shotsPerSecond": 1.3,
     "magazine": 0,
     "reload": 0,
-    "range": 1.45
+    "range": 1.45,
+    "speed": 1.3,
+    "reach": 1.45
    },
    "frames": {
     "idle": {
@@ -2000,8 +2666,8 @@
       95
      ]
     },
-    "fire1": {
-     "file": "mace_fire1.png",
+    "light1": {
+     "file": "mace_light1.png",
      "x": 508,
      "y": 0,
      "w": 132,
@@ -2011,8 +2677,8 @@
       2
      ]
     },
-    "fire2": {
-     "file": "mace_fire2.png",
+    "light2": {
+     "file": "mace_light2.png",
      "x": 196,
      "y": 166,
      "w": 444,
@@ -2022,8 +2688,8 @@
       227
      ]
     },
-    "fire3": {
-     "file": "mace_fire3.png",
+    "light3": {
+     "file": "mace_light3.png",
      "x": 96,
      "y": 264,
      "w": 404,
@@ -2033,8 +2699,8 @@
       364
      ]
     },
-    "fire4": {
-     "file": "mace_fire4.png",
+    "recover": {
+     "file": "mace_recover.png",
      "x": 261,
      "y": 189,
      "w": 379,
@@ -2053,22 +2719,46 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "light1",
      0.09
     ],
     [
-     "fire2",
+     "light2",
      0.06
     ],
     [
-     "fire3",
+     "light3",
      0.1
     ],
     [
-     "fire4",
+     "recover",
      0.12
     ]
-   ]
+   ],
+   "profile": "blunt",
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.09
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.12
+     ]
+    ]
+   },
+   "hits": {
+    "light": "light2"
+   }
   },
   "morningstar": {
    "name": "Morningstar",
@@ -2090,7 +2780,9 @@
     "shotsPerSecond": 1.15,
     "magazine": 0,
     "reload": 0,
-    "range": 1.5
+    "range": 1.5,
+    "speed": 1.15,
+    "reach": 1.5
    },
    "frames": {
     "idle": {
@@ -2104,8 +2796,8 @@
       93
      ]
     },
-    "fire1": {
-     "file": "morningstar_fire1.png",
+    "light1": {
+     "file": "morningstar_light1.png",
      "x": 488,
      "y": 0,
      "w": 152,
@@ -2115,8 +2807,8 @@
       -9
      ]
     },
-    "fire2": {
-     "file": "morningstar_fire2.png",
+    "light2": {
+     "file": "morningstar_light2.png",
      "x": 176,
      "y": 142,
      "w": 464,
@@ -2126,8 +2818,8 @@
       242
      ]
     },
-    "fire3": {
-     "file": "morningstar_fire3.png",
+    "light3": {
+     "file": "morningstar_light3.png",
      "x": 66,
      "y": 264,
      "w": 434,
@@ -2137,8 +2829,8 @@
       383
      ]
     },
-    "fire4": {
-     "file": "morningstar_fire4.png",
+    "recover": {
+     "file": "morningstar_recover.png",
      "x": 239,
      "y": 169,
      "w": 401,
@@ -2157,22 +2849,46 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "light1",
      0.09
     ],
     [
-     "fire2",
+     "light2",
      0.06
     ],
     [
-     "fire3",
+     "light3",
      0.1
     ],
     [
-     "fire4",
+     "recover",
      0.12
     ]
-   ]
+   ],
+   "profile": "blunt",
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.09
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.12
+     ]
+    ]
+   },
+   "hits": {
+    "light": "light2"
+   }
   },
   "spear": {
    "name": "Spear",
@@ -2194,7 +2910,9 @@
     "shotsPerSecond": 1.2,
     "magazine": 0,
     "reload": 0,
-    "range": 2.2
+    "range": 2.2,
+    "speed": 1.2,
+    "reach": 2.2
    },
    "frames": {
     "idle": {
@@ -2208,8 +2926,8 @@
       144
      ]
     },
-    "fire1": {
-     "file": "spear_fire1.png",
+    "light1": {
+     "file": "spear_light1.png",
      "x": 211,
      "y": 6,
      "w": 429,
@@ -2219,8 +2937,8 @@
       16
      ]
     },
-    "fire2": {
-     "file": "spear_fire2.png",
+    "light2": {
+     "file": "spear_light2.png",
      "x": 226,
      "y": 141,
      "w": 329,
@@ -2230,8 +2948,8 @@
       148
      ]
     },
-    "fire3": {
-     "file": "spear_fire3.png",
+    "light3": {
+     "file": "spear_light3.png",
      "x": 186,
      "y": 169,
      "w": 312,
@@ -2241,8 +2959,8 @@
       176
      ]
     },
-    "fire4": {
-     "file": "spear_fire4.png",
+    "recover": {
+     "file": "spear_recover.png",
      "x": 198,
      "y": 141,
      "w": 357,
@@ -2261,22 +2979,46 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "light1",
      0.14
     ],
     [
-     "fire2",
+     "light2",
      0.06
     ],
     [
-     "fire3",
+     "light3",
      0.1
     ],
     [
-     "fire4",
+     "recover",
      0.16
     ]
-   ]
+   ],
+   "profile": "polearm",
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.14
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.16
+     ]
+    ]
+   },
+   "hits": {
+    "light": "light3"
+   }
   },
   "trident": {
    "name": "Trident",
@@ -2297,7 +3039,9 @@
     "shotsPerSecond": 1.1,
     "magazine": 0,
     "reload": 0,
-    "range": 2.1
+    "range": 2.1,
+    "speed": 1.1,
+    "reach": 2.1
    },
    "frames": {
     "idle": {
@@ -2311,8 +3055,8 @@
       149
      ]
     },
-    "fire1": {
-     "file": "trident_fire1.png",
+    "light1": {
+     "file": "trident_light1.png",
      "x": 217,
      "y": 0,
      "w": 423,
@@ -2322,8 +3066,8 @@
       22
      ]
     },
-    "fire2": {
-     "file": "trident_fire2.png",
+    "light2": {
+     "file": "trident_light2.png",
      "x": 226,
      "y": 133,
      "w": 329,
@@ -2333,8 +3077,8 @@
       151
      ]
     },
-    "fire3": {
-     "file": "trident_fire3.png",
+    "light3": {
+     "file": "trident_light3.png",
      "x": 186,
      "y": 162,
      "w": 312,
@@ -2344,8 +3088,8 @@
       178
      ]
     },
-    "fire4": {
-     "file": "trident_fire4.png",
+    "recover": {
+     "file": "trident_recover.png",
      "x": 202,
      "y": 132,
      "w": 353,
@@ -2364,22 +3108,46 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "light1",
      0.14
     ],
     [
-     "fire2",
+     "light2",
      0.06
     ],
     [
-     "fire3",
+     "light3",
      0.1
     ],
     [
-     "fire4",
+     "recover",
      0.16
     ]
-   ]
+   ],
+   "profile": "polearm",
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.14
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.16
+     ]
+    ]
+   },
+   "hits": {
+    "light": "light3"
+   }
   },
   "halberd": {
    "name": "Halberd",
@@ -2401,7 +3169,10 @@
     "shotsPerSecond": 0.8,
     "magazine": 0,
     "reload": 0,
-    "range": 2.2
+    "range": 2.2,
+    "speed": 0.8,
+    "reach": 2.2,
+    "heavyDamage": 74
    },
    "frames": {
     "idle": {
@@ -2415,8 +3186,8 @@
       99
      ]
     },
-    "fire1": {
-     "file": "halberd_fire1.png",
+    "heavy1": {
+     "file": "halberd_heavy1.png",
      "x": 499,
      "y": 0,
      "w": 141,
@@ -2426,8 +3197,8 @@
       -377
      ]
     },
-    "fire2": {
-     "file": "halberd_fire2.png",
+    "heavy2": {
+     "file": "halberd_heavy2.png",
      "x": 132,
      "y": 41,
      "w": 508,
@@ -2437,8 +3208,8 @@
       72
      ]
     },
-    "fire3": {
-     "file": "halberd_fire3.png",
+    "heavy3": {
+     "file": "halberd_heavy3.png",
      "x": 0,
      "y": 202,
      "w": 640,
@@ -2448,8 +3219,8 @@
       263
      ]
     },
-    "fire4": {
-     "file": "halberd_fire4.png",
+    "heavy4": {
+     "file": "halberd_heavy4.png",
      "x": 147,
      "y": 176,
      "w": 493,
@@ -2459,11 +3230,11 @@
       519
      ]
     },
-    "fire5": {
-     "file": "halberd_fire5.png",
+    "recover": {
+     "file": "halberd_recover.png",
      "x": 128,
      "y": 3,
-     "w": 503,
+     "w": 504,
      "h": 397,
      "muzzle": [
       169,
@@ -2479,26 +3250,77 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "heavy1",
      0.22
     ],
     [
-     "fire2",
+     "heavy2",
      0.07
     ],
     [
-     "fire3",
+     "heavy3",
      0.08
     ],
     [
-     "fire4",
+     "heavy4",
      0.14
     ],
     [
-     "fire5",
+     "recover",
      0.2
     ]
-   ]
+   ],
+   "profile": "heavy",
+   "anims": {
+    "light": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ]
+   },
+   "hits": {
+    "light": "heavy3",
+    "heavy": "heavy3"
+   }
   },
   "quarterstaff": {
    "name": "Fighting staff",
@@ -2520,7 +3342,10 @@
     "shotsPerSecond": 1.8,
     "magazine": 0,
     "reload": 0,
-    "range": 1.9
+    "range": 1.9,
+    "speed": 1.8,
+    "reach": 1.9,
+    "heavyDamage": 30
    },
    "frames": {
     "idle": {
@@ -2534,8 +3359,8 @@
       125
      ]
     },
-    "fire1": {
-     "file": "quarterstaff_fire1.png",
+    "heavy1": {
+     "file": "quarterstaff_heavy1.png",
      "x": 498,
      "y": 0,
      "w": 142,
@@ -2545,8 +3370,8 @@
       -274
      ]
     },
-    "fire2": {
-     "file": "quarterstaff_fire2.png",
+    "heavy2": {
+     "file": "quarterstaff_heavy2.png",
      "x": 175,
      "y": 85,
      "w": 465,
@@ -2556,8 +3381,8 @@
       93
      ]
     },
-    "fire3": {
-     "file": "quarterstaff_fire3.png",
+    "heavy3": {
+     "file": "quarterstaff_heavy3.png",
      "x": 34,
      "y": 211,
      "w": 606,
@@ -2567,8 +3392,8 @@
       269
      ]
     },
-    "fire4": {
-     "file": "quarterstaff_fire4.png",
+    "heavy4": {
+     "file": "quarterstaff_heavy4.png",
      "x": 145,
      "y": 174,
      "w": 495,
@@ -2578,8 +3403,8 @@
       490
      ]
     },
-    "fire5": {
-     "file": "quarterstaff_fire5.png",
+    "recover": {
+     "file": "quarterstaff_recover.png",
      "x": 194,
      "y": 34,
      "w": 436,
@@ -2598,26 +3423,77 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "heavy1",
      0.22
     ],
     [
-     "fire2",
+     "heavy2",
      0.07
     ],
     [
-     "fire3",
+     "heavy3",
      0.08
     ],
     [
-     "fire4",
+     "heavy4",
      0.14
     ],
     [
-     "fire5",
+     "recover",
      0.2
     ]
-   ]
+   ],
+   "profile": "heavy",
+   "anims": {
+    "light": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ]
+   },
+   "hits": {
+    "light": "heavy3",
+    "heavy": "heavy3"
+   }
   },
   "scythe": {
    "name": "War scythe",
@@ -2638,7 +3514,10 @@
     "shotsPerSecond": 0.9,
     "magazine": 0,
     "reload": 0,
-    "range": 2.0
+    "range": 2.0,
+    "speed": 0.9,
+    "reach": 2.0,
+    "heavyDamage": 70
    },
    "frames": {
     "idle": {
@@ -2652,8 +3531,8 @@
       118
      ]
     },
-    "fire1": {
-     "file": "scythe_fire1.png",
+    "heavy1": {
+     "file": "scythe_heavy1.png",
      "x": 502,
      "y": 0,
      "w": 138,
@@ -2663,8 +3542,8 @@
       -353
      ]
     },
-    "fire2": {
-     "file": "scythe_fire2.png",
+    "heavy2": {
+     "file": "scythe_heavy2.png",
      "x": 65,
      "y": 81,
      "w": 575,
@@ -2674,8 +3553,8 @@
       341
      ]
     },
-    "fire3": {
-     "file": "scythe_fire3.png",
+    "heavy3": {
+     "file": "scythe_heavy3.png",
      "x": 25,
      "y": 211,
      "w": 615,
@@ -2685,8 +3564,8 @@
       586
      ]
     },
-    "fire4": {
-     "file": "scythe_fire4.png",
+    "heavy4": {
+     "file": "scythe_heavy4.png",
      "x": 149,
      "y": 175,
      "w": 491,
@@ -2696,8 +3575,8 @@
       804
      ]
     },
-    "fire5": {
-     "file": "scythe_fire5.png",
+    "recover": {
+     "file": "scythe_recover.png",
      "x": 0,
      "y": 26,
      "w": 630,
@@ -2716,26 +3595,77 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "heavy1",
      0.22
     ],
     [
-     "fire2",
+     "heavy2",
      0.07
     ],
     [
-     "fire3",
+     "heavy3",
      0.08
     ],
     [
-     "fire4",
+     "heavy4",
      0.14
     ],
     [
-     "fire5",
+     "recover",
      0.2
     ]
-   ]
+   ],
+   "profile": "heavy",
+   "anims": {
+    "light": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ]
+   },
+   "hits": {
+    "light": "heavy3",
+    "heavy": "heavy3"
+   }
   },
   "metal_pipe": {
    "name": "Metal pipe",
@@ -2757,7 +3687,9 @@
     "shotsPerSecond": 1.7,
     "magazine": 0,
     "reload": 0,
-    "range": 1.4
+    "range": 1.4,
+    "speed": 1.7,
+    "reach": 1.4
    },
    "frames": {
     "idle": {
@@ -2771,8 +3703,8 @@
       73
      ]
     },
-    "fire1": {
-     "file": "metal_pipe_fire1.png",
+    "light1": {
+     "file": "metal_pipe_light1.png",
      "x": 502,
      "y": 0,
      "w": 138,
@@ -2782,8 +3714,8 @@
       -6
      ]
     },
-    "fire2": {
-     "file": "metal_pipe_fire2.png",
+    "light2": {
+     "file": "metal_pipe_light2.png",
      "x": 202,
      "y": 165,
      "w": 438,
@@ -2793,8 +3725,8 @@
       189
      ]
     },
-    "fire3": {
-     "file": "metal_pipe_fire3.png",
+    "light3": {
+     "file": "metal_pipe_light3.png",
      "x": 107,
      "y": 263,
      "w": 394,
@@ -2804,8 +3736,8 @@
       329
      ]
     },
-    "fire4": {
-     "file": "metal_pipe_fire4.png",
+    "recover": {
+     "file": "metal_pipe_recover.png",
      "x": 260,
      "y": 190,
      "w": 380,
@@ -2824,22 +3756,46 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "light1",
      0.09
     ],
     [
-     "fire2",
+     "light2",
      0.06
     ],
     [
-     "fire3",
+     "light3",
      0.1
     ],
     [
-     "fire4",
+     "recover",
      0.12
     ]
-   ]
+   ],
+   "profile": "blunt",
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.09
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.12
+     ]
+    ]
+   },
+   "hits": {
+    "light": "light2"
+   }
   },
   "baseball_bat": {
    "name": "Baseball bat",
@@ -2861,7 +3817,10 @@
     "shotsPerSecond": 1.4,
     "magazine": 0,
     "reload": 0,
-    "range": 1.6
+    "range": 1.6,
+    "speed": 1.4,
+    "reach": 1.6,
+    "heavyDamage": 36
    },
    "frames": {
     "idle": {
@@ -2875,8 +3834,8 @@
       6
      ]
     },
-    "fire1": {
-     "file": "baseball_bat_fire1.png",
+    "heavy1": {
+     "file": "baseball_bat_heavy1.png",
      "x": 491,
      "y": 0,
      "w": 149,
@@ -2886,8 +3845,8 @@
       -234
      ]
     },
-    "fire2": {
-     "file": "baseball_bat_fire2.png",
+    "heavy2": {
+     "file": "baseball_bat_heavy2.png",
      "x": 185,
      "y": 86,
      "w": 455,
@@ -2897,8 +3856,8 @@
       102
      ]
     },
-    "fire3": {
-     "file": "baseball_bat_fire3.png",
+    "heavy3": {
+     "file": "baseball_bat_heavy3.png",
      "x": 47,
      "y": 211,
      "w": 502,
@@ -2908,8 +3867,8 @@
       271
      ]
     },
-    "fire4": {
-     "file": "baseball_bat_fire4.png",
+    "heavy4": {
+     "file": "baseball_bat_heavy4.png",
      "x": 131,
      "y": 248,
      "w": 290,
@@ -2919,8 +3878,8 @@
       479
      ]
     },
-    "fire5": {
-     "file": "baseball_bat_fire5.png",
+    "recover": {
+     "file": "baseball_bat_recover.png",
      "x": 200,
      "y": 42,
      "w": 440,
@@ -2939,26 +3898,77 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "heavy1",
      0.22
     ],
     [
-     "fire2",
+     "heavy2",
      0.07
     ],
     [
-     "fire3",
+     "heavy3",
      0.08
     ],
     [
-     "fire4",
+     "heavy4",
      0.14
     ],
     [
-     "fire5",
+     "recover",
      0.2
     ]
-   ]
+   ],
+   "profile": "heavy",
+   "anims": {
+    "light": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ]
+   },
+   "hits": {
+    "light": "heavy3",
+    "heavy": "heavy3"
+   }
   },
   "nail_bat": {
    "name": "Nail bat",
@@ -2980,7 +3990,10 @@
     "shotsPerSecond": 1.3,
     "magazine": 0,
     "reload": 0,
-    "range": 1.6
+    "range": 1.6,
+    "speed": 1.3,
+    "reach": 1.6,
+    "heavyDamage": 44
    },
    "frames": {
     "idle": {
@@ -2994,8 +4007,8 @@
       6
      ]
     },
-    "fire1": {
-     "file": "nail_bat_fire1.png",
+    "heavy1": {
+     "file": "nail_bat_heavy1.png",
      "x": 491,
      "y": 0,
      "w": 149,
@@ -3005,8 +4018,8 @@
       -234
      ]
     },
-    "fire2": {
-     "file": "nail_bat_fire2.png",
+    "heavy2": {
+     "file": "nail_bat_heavy2.png",
      "x": 185,
      "y": 76,
      "w": 455,
@@ -3016,8 +4029,8 @@
       102
      ]
     },
-    "fire3": {
-     "file": "nail_bat_fire3.png",
+    "heavy3": {
+     "file": "nail_bat_heavy3.png",
      "x": 47,
      "y": 211,
      "w": 502,
@@ -3027,8 +4040,8 @@
       271
      ]
     },
-    "fire4": {
-     "file": "nail_bat_fire4.png",
+    "heavy4": {
+     "file": "nail_bat_heavy4.png",
      "x": 86,
      "y": 248,
      "w": 335,
@@ -3038,11 +4051,11 @@
       479
      ]
     },
-    "fire5": {
-     "file": "nail_bat_fire5.png",
-     "x": 194,
+    "recover": {
+     "file": "nail_bat_recover.png",
+     "x": 195,
      "y": 42,
-     "w": 446,
+     "w": 445,
      "h": 358,
      "muzzle": [
       217,
@@ -3058,26 +4071,77 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "heavy1",
      0.22
     ],
     [
-     "fire2",
+     "heavy2",
      0.07
     ],
     [
-     "fire3",
+     "heavy3",
      0.08
     ],
     [
-     "fire4",
+     "heavy4",
      0.14
     ],
     [
-     "fire5",
+     "recover",
      0.2
     ]
-   ]
+   ],
+   "profile": "heavy",
+   "anims": {
+    "light": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ]
+   },
+   "hits": {
+    "light": "heavy3",
+    "heavy": "heavy3"
+   }
   },
   "wrench": {
    "name": "Pipe wrench",
@@ -3099,22 +4163,24 @@
     "shotsPerSecond": 1.6,
     "magazine": 0,
     "reload": 0,
-    "range": 1.3
+    "range": 1.3,
+    "speed": 1.6,
+    "reach": 1.3
    },
    "frames": {
     "idle": {
      "file": "wrench_idle.png",
-     "x": 369,
+     "x": 368,
      "y": 110,
-     "w": 271,
+     "w": 272,
      "h": 290,
      "muzzle": [
       371,
       131
      ]
     },
-    "fire1": {
-     "file": "wrench_fire1.png",
+    "light1": {
+     "file": "wrench_light1.png",
      "x": 507,
      "y": 19,
      "w": 133,
@@ -3124,19 +4190,19 @@
       35
      ]
     },
-    "fire2": {
-     "file": "wrench_fire2.png",
-     "x": 237,
+    "light2": {
+     "file": "wrench_light2.png",
+     "x": 238,
      "y": 194,
-     "w": 403,
+     "w": 402,
      "h": 206,
      "muzzle": [
       249,
       252
      ]
     },
-    "fire3": {
-     "file": "wrench_fire3.png",
+    "light3": {
+     "file": "wrench_light3.png",
      "x": 153,
      "y": 266,
      "w": 344,
@@ -3146,8 +4212,8 @@
       378
      ]
     },
-    "fire4": {
-     "file": "wrench_fire4.png",
+    "recover": {
+     "file": "wrench_recover.png",
      "x": 279,
      "y": 222,
      "w": 361,
@@ -3166,22 +4232,46 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "light1",
      0.09
     ],
     [
-     "fire2",
+     "light2",
      0.06
     ],
     [
-     "fire3",
+     "light3",
      0.1
     ],
     [
-     "fire4",
+     "recover",
      0.12
     ]
-   ]
+   ],
+   "profile": "blunt",
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.09
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.12
+     ]
+    ]
+   },
+   "hits": {
+    "light": "light2"
+   }
   },
   "crowbar": {
    "name": "Crowbar",
@@ -3204,7 +4294,9 @@
     "shotsPerSecond": 1.7,
     "magazine": 0,
     "reload": 0,
-    "range": 1.4
+    "range": 1.4,
+    "speed": 1.7,
+    "reach": 1.4
    },
    "frames": {
     "idle": {
@@ -3218,8 +4310,8 @@
       130
      ]
     },
-    "fire1": {
-     "file": "crowbar_fire1.png",
+    "light1": {
+     "file": "crowbar_light1.png",
      "x": 474,
      "y": 0,
      "w": 166,
@@ -3229,8 +4321,8 @@
       24
      ]
     },
-    "fire2": {
-     "file": "crowbar_fire2.png",
+    "light2": {
+     "file": "crowbar_light2.png",
      "x": 207,
      "y": 198,
      "w": 433,
@@ -3240,8 +4332,8 @@
       267
      ]
     },
-    "fire3": {
-     "file": "crowbar_fire3.png",
+    "light3": {
+     "file": "crowbar_light3.png",
      "x": 128,
      "y": 266,
      "w": 493,
@@ -3251,8 +4343,8 @@
       398
      ]
     },
-    "fire4": {
-     "file": "crowbar_fire4.png",
+    "recover": {
+     "file": "crowbar_recover.png",
      "x": 245,
      "y": 219,
      "w": 395,
@@ -3271,22 +4363,46 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "light1",
      0.09
     ],
     [
-     "fire2",
+     "light2",
      0.06
     ],
     [
-     "fire3",
+     "light3",
      0.1
     ],
     [
-     "fire4",
+     "recover",
      0.12
     ]
-   ]
+   ],
+   "profile": "blunt",
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.09
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.12
+     ]
+    ]
+   },
+   "hits": {
+    "light": "light2"
+   }
   },
   "shovel": {
    "name": "Shovel",
@@ -3308,7 +4424,10 @@
     "shotsPerSecond": 1.2,
     "magazine": 0,
     "reload": 0,
-    "range": 1.6
+    "range": 1.6,
+    "speed": 1.2,
+    "reach": 1.6,
+    "heavyDamage": 42
    },
    "frames": {
     "idle": {
@@ -3322,8 +4441,8 @@
       117
      ]
     },
-    "fire1": {
-     "file": "shovel_fire1.png",
+    "heavy1": {
+     "file": "shovel_heavy1.png",
      "x": 501,
      "y": 0,
      "w": 139,
@@ -3333,8 +4452,8 @@
       -303
      ]
     },
-    "fire2": {
-     "file": "shovel_fire2.png",
+    "heavy2": {
+     "file": "shovel_heavy2.png",
      "x": 159,
      "y": 77,
      "w": 481,
@@ -3344,8 +4463,8 @@
       87
      ]
     },
-    "fire3": {
-     "file": "shovel_fire3.png",
+    "heavy3": {
+     "file": "shovel_heavy3.png",
      "x": 8,
      "y": 211,
      "w": 632,
@@ -3355,8 +4474,8 @@
       267
      ]
     },
-    "fire4": {
-     "file": "shovel_fire4.png",
+    "heavy4": {
+     "file": "shovel_heavy4.png",
      "x": 148,
      "y": 177,
      "w": 492,
@@ -3366,8 +4485,8 @@
       498
      ]
     },
-    "fire5": {
-     "file": "shovel_fire5.png",
+    "recover": {
+     "file": "shovel_recover.png",
      "x": 186,
      "y": 15,
      "w": 445,
@@ -3386,26 +4505,77 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "heavy1",
      0.22
     ],
     [
-     "fire2",
+     "heavy2",
      0.07
     ],
     [
-     "fire3",
+     "heavy3",
      0.08
     ],
     [
-     "fire4",
+     "heavy4",
      0.14
     ],
     [
-     "fire5",
+     "recover",
      0.2
     ]
-   ]
+   ],
+   "profile": "heavy",
+   "anims": {
+    "light": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.22
+     ],
+     [
+      "heavy2",
+      0.07
+     ],
+     [
+      "heavy3",
+      0.08
+     ],
+     [
+      "heavy4",
+      0.14
+     ],
+     [
+      "recover",
+      0.2
+     ]
+    ]
+   },
+   "hits": {
+    "light": "heavy3",
+    "heavy": "heavy3"
+   }
   },
   "chair_leg": {
    "name": "Chair leg",
@@ -3427,7 +4597,9 @@
     "shotsPerSecond": 2.0,
     "magazine": 0,
     "reload": 0,
-    "range": 1.3
+    "range": 1.3,
+    "speed": 2.0,
+    "reach": 1.3
    },
    "frames": {
     "idle": {
@@ -3441,8 +4613,8 @@
       117
      ]
     },
-    "fire1": {
-     "file": "chair_leg_fire1.png",
+    "light1": {
+     "file": "chair_leg_light1.png",
      "x": 508,
      "y": 19,
      "w": 132,
@@ -3452,8 +4624,8 @@
       40
      ]
     },
-    "fire2": {
-     "file": "chair_leg_fire2.png",
+    "light2": {
+     "file": "chair_leg_light2.png",
      "x": 239,
      "y": 197,
      "w": 401,
@@ -3463,8 +4635,8 @@
       210
      ]
     },
-    "fire3": {
-     "file": "chair_leg_fire3.png",
+    "light3": {
+     "file": "chair_leg_light3.png",
      "x": 146,
      "y": 264,
      "w": 354,
@@ -3474,8 +4646,8 @@
       335
      ]
     },
-    "fire4": {
-     "file": "chair_leg_fire4.png",
+    "recover": {
+     "file": "chair_leg_recover.png",
      "x": 295,
      "y": 220,
      "w": 345,
@@ -3494,22 +4666,46 @@
    "notes": "",
    "anim": [
     [
-     "fire1",
+     "light1",
      0.09
     ],
     [
-     "fire2",
+     "light2",
      0.06
     ],
     [
-     "fire3",
+     "light3",
      0.1
     ],
     [
-     "fire4",
+     "recover",
      0.12
     ]
-   ]
+   ],
+   "profile": "blunt",
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.09
+     ],
+     [
+      "light2",
+      0.06
+     ],
+     [
+      "light3",
+      0.1
+     ],
+     [
+      "recover",
+      0.12
+     ]
+    ]
+   },
+   "hits": {
+    "light": "light2"
+   }
   }
  }
 }

@@ -12,6 +12,8 @@ import { DEFAULT_FLASHLIGHT, normalizeFlashlight } from './flashlight';
 import { DEFAULT_HANDS, normalizeHands } from './hands';
 import { DEFAULT_AIM, defaultWeaponAim, normalizeAim, normalizeWeaponAim } from './aiming';
 import { CREATURE_LIST, getCreature } from '../assets/library';
+import { LEFT_OUT_WEAPONS, PACK_WEAPON_LIST, getPackWeapon, weaponBase, type PackWeapon } from '../assets/weaponPacks';
+import type { WeaponAim } from './aiming';
 import type {
   AmmoType,
   ArcherySettings,
@@ -29,6 +31,7 @@ import type {
   PowerSettings,
   Thing,
   WeaponId,
+  WeaponRef,
   WeaponSettings,
 } from './types';
 import type { Story } from './story';
@@ -68,16 +71,43 @@ export const WEAPON_IDS: readonly WeaponId[] = [
 /** Bows (hold fire to draw, let go to shoot; they use arrows) and crossbows (they use bolts). */
 export const BOWS: readonly WeaponId[] = ['shortbow', 'longbow', 'recurve', 'compound', 'huntbow', 'fantasybow', 'crudebow'];
 export const CROSSBOWS: readonly WeaponId[] = ['crossbow', 'heavyxbow', 'repeater', 'handxbow', 'medievalxbow', 'huntxbow', 'fantasyxbow', 'crudexbow'];
-export const isArchery = (w: WeaponId): boolean => BOWS.includes(w) || CROSSBOWS.includes(w);
+/** A bow or crossbow (a pack weapon: one built on a bow or crossbow, thrown weapons too). */
+export const isArchery = (w: WeaponRef): boolean => BOWS.includes(weaponBase(w) as WeaponId) || CROSSBOWS.includes(weaponBase(w) as WeaponId);
+/** Drawn like a bow: hold fire to draw, let go to shoot (a pack weapon built on a bow too). */
+export const isBow = (w: WeaponRef): boolean => BOWS.includes(weaponBase(w) as WeaponId);
 /** The weapons of the first versions (0.3–0.8), whose number keys were 1 to 6. */
 export const CLASSIC_WEAPONS: readonly WeaponId[] = ['knife', 'pistol', 'shotgun', 'rifle', 'minigun', 'rocket'];
 /** Weapons that hit up close and need no ammunition. */
 export const MELEE_WEAPONS: readonly WeaponId[] = ['knife', 'axe'];
-export const isMelee = (w: WeaponId): boolean => MELEE_WEAPONS.includes(w);
+export const isMelee = (w: WeaponRef): boolean => MELEE_WEAPONS.includes(weaponBase(w) as WeaponId);
+/** Every weapon: the game's own, then the pack weapons of the weapon library (their ids carried as WeaponId). */
+export const ALL_WEAPON_IDS: readonly WeaponId[] = [...WEAPON_IDS, ...PACK_WEAPON_LIST.map((p) => p.id as WeaponId)];
+/** One of the game's own weapons (not a pack weapon). */
+export const isClassicWeapon = (w: string): w is WeaponId => (WEAPON_IDS as readonly string[]).includes(w);
+/** A weapon the game knows: one of its own or a pack weapon. */
+export const isWeapon = (w: unknown): w is WeaponId => typeof w === 'string' && (isClassicWeapon(w) || !!getPackWeapon(w));
 /** The game's own nine enemies. Creatures from the built-in library are in src/assets/library.ts. */
 export const ENEMY_IDS: readonly ClassicEnemyId[] = ['soldier', 'zombie', 'demon', 'skitter', 'boss', 'alien', 'gunner', 'hound', 'bloater'];
 export const isClassicEnemy = (id: string): id is ClassicEnemyId => (ENEMY_IDS as readonly string[]).includes(id);
-export const AMMO_TYPES: readonly AmmoType[] = ['bullets', 'shells', 'rockets', 'heavy', 'grenades', 'cells', 'arrows', 'bolts'];
+/** The game's own ammunition, then what thrown weapons (from the weapon library) use up. */
+export const AMMO_TYPES: readonly AmmoType[] = [
+  'bullets',
+  'shells',
+  'rockets',
+  'heavy',
+  'grenades',
+  'cells',
+  'arrows',
+  'bolts',
+  'rocks',
+  'javelins',
+  'stars',
+  'darts',
+  'blowdarts',
+  'harpoons',
+];
+/** What thrown weapons use up: their own pickups give it (picking up the weapon again, or the blowgun's darts). */
+export const THROWN_AMMO: readonly AmmoType[] = ['rocks', 'javelins', 'stars', 'darts', 'blowdarts', 'harpoons'];
 
 export const AMMO_NAMES: Record<AmmoType, string> = {
   bullets: 'Bullets',
@@ -88,11 +118,47 @@ export const AMMO_NAMES: Record<AmmoType, string> = {
   cells: 'Energy cells',
   arrows: 'Arrows',
   bolts: 'Bolts',
+  rocks: 'Rocks',
+  javelins: 'Javelins',
+  stars: 'Throwing stars',
+  darts: 'Darts',
+  blowdarts: 'Blowgun darts',
+  harpoons: 'Harpoons',
 };
 /** The most spare ammunition the player can carry. */
-export const AMMO_MAX: Record<AmmoType, number> = { bullets: 300, shells: 60, rockets: 30, heavy: 60, grenades: 30, cells: 300, arrows: 60, bolts: 40 };
+export const AMMO_MAX: Record<AmmoType, number> = {
+  bullets: 300,
+  shells: 60,
+  rockets: 30,
+  heavy: 60,
+  grenades: 30,
+  cells: 300,
+  arrows: 60,
+  bolts: 40,
+  rocks: 30,
+  javelins: 8,
+  stars: 30,
+  darts: 30,
+  blowdarts: 30,
+  harpoons: 10,
+};
 /** What one ammo pickup gives on Medium. */
-export const AMMO_PICKUP: Record<AmmoType, number> = { bullets: 30, shells: 8, rockets: 3, heavy: 10, grenades: 4, cells: 40, arrows: 12, bolts: 8 };
+export const AMMO_PICKUP: Record<AmmoType, number> = {
+  bullets: 30,
+  shells: 8,
+  rockets: 3,
+  heavy: 10,
+  grenades: 4,
+  cells: 40,
+  arrows: 12,
+  bolts: 8,
+  rocks: 6,
+  javelins: 2,
+  stars: 6,
+  darts: 6,
+  blowdarts: 8,
+  harpoons: 3,
+};
 /** Which ammunition each weapon uses (melee weapons need none). */
 export const WEAPON_AMMO: Record<WeaponId, AmmoType | null> = {
   knife: null,
@@ -155,6 +221,13 @@ export const WEAPON_PICKUP_AMMO: Record<WeaponId, number> = {
   fantasyxbow: 5,
   crudexbow: 5,
 };
+// Pack weapons use their base's ammunition (thrown weapons their own), and come with as much.
+for (const p of PACK_WEAPON_LIST) {
+  const base = p.base as WeaponId;
+  const thrown = p.ammo && THROWN_AMMO.includes(p.ammo as AmmoType) ? (p.ammo as AmmoType) : null;
+  WEAPON_AMMO[p.id as WeaponId] = thrown ?? WEAPON_AMMO[base];
+  WEAPON_PICKUP_AMMO[p.id as WeaponId] = thrown ? AMMO_PICKUP[thrown] : WEAPON_PICKUP_AMMO[base];
+}
 /** A health pack gives this much on Medium. */
 export const HEALTH_PACK = 25;
 
@@ -377,6 +450,63 @@ export const DEFAULT_WEAPONS: Record<WeaponId, WeaponSettings> = {
 };
 for (const w of Object.keys(DEFAULT_WEAPONS) as WeaponId[]) DEFAULT_WEAPONS[w].aim = defaultWeaponAim(w);
 
+/** A pack weapon's aiming as it comes: through its scope, along its sights (a rifle with iron sights), or as its base aims. */
+function packWeaponAim(p: PackWeapon): WeaponAim {
+  const base = defaultWeaponAim(p.base as WeaponId);
+  if (p.kind === 'melee') return base;
+  const scope = p.stats.scope;
+  if (scope !== undefined && scope > 0) return { on: true, style: 'scope', zoom: Math.max(1.1, Math.min(10, scope)) };
+  // A rifle built on the sniper rifle with its own aim pictures (or scope 0) looks along its sights, not through a scope.
+  if (scope === 0 || (base.style === 'scope' && p.frames.aim)) return { on: true, style: 'iron', zoom: 1.5 };
+  return base;
+}
+
+const packDefaults = new Map<string, WeaponSettings>();
+/**
+ * A pack weapon's Game settings as it comes: its pack's numbers, its base's arrows or bolts (bows,
+ * crossbows and thrown weapons; a thrown weapon with nothing to pick up again cannot be recovered).
+ * Shared: never change the object returned.
+ */
+export function packWeaponSettings(p: PackWeapon): WeaponSettings {
+  const known = packDefaults.get(p.id);
+  if (known) return known;
+  const base = DEFAULT_WEAPONS[p.base as WeaponId];
+  const melee = isMelee(p.base);
+  const s: WeaponSettings = {
+    damage: clampNum(p.stats.damage, LIMITS.weapon.damage, base.damage),
+    shotsPerSecond: clampNum(p.stats.shotsPerSecond, LIMITS.weapon.shotsPerSecond, base.shotsPerSecond),
+    magazine: melee ? 0 : Math.round(clampNum(p.stats.magazine, LIMITS.weapon.magazine, base.magazine)),
+    reload: melee ? 0 : clampNum(p.stats.reload, LIMITS.weapon.reload, base.reload),
+    range: clampNum(p.stats.range, LIMITS.weapon.range, base.range),
+    start: false,
+    aim: packWeaponAim(p),
+  };
+  if (base.archery) s.archery = { ...base.archery, ...(p.projectile && !p.projectile.rest && !p.projectile.stuck ? { recover: 0 } : {}) };
+  packDefaults.set(p.id, s);
+  return s;
+}
+
+/** A weapon's Game settings: the creator's, or (a pack weapon nobody changed) its pack's numbers. Never change the object returned. */
+export function weaponSettingsOf(settings: Pick<GameSettings, 'weapons'>, w: WeaponRef): WeaponSettings {
+  const own = settings.weapons[w];
+  if (own) return own;
+  const p = getPackWeapon(w);
+  return p ? packWeaponSettings(p) : DEFAULT_WEAPONS[isClassicWeapon(w) ? w : 'pistol'];
+}
+
+/** Settings' weapons with one weapon's settings changed (a pack weapon back as it comes is not stored). */
+export function withWeaponSettings(weapons: GameSettings['weapons'], w: WeaponRef, value: WeaponSettings): GameSettings['weapons'] {
+  const out = { ...weapons, [w]: value };
+  const p = isClassicWeapon(w) ? undefined : getPackWeapon(w);
+  if (p && JSON.stringify(value) === JSON.stringify(packWeaponSettings(p))) delete out[w];
+  return out;
+}
+
+/** The weapons a game starts with (Game settings → Weapons → Start with): the game's own and pack weapons. */
+export function startWeapons(settings: Pick<GameSettings, 'weapons'>): WeaponId[] {
+  return ALL_WEAPON_IDS.filter((w) => weaponSettingsOf(settings, w).start);
+}
+
 /** A weapon that holds one round at a time (Magazine 1, or a bow, which always holds one arrow): it reloads after every shot. */
 export const holdsOneRound = (w: WeaponId, ws: WeaponSettings): boolean => !isMelee(w) && ((ws.archery?.draw ?? 0) > 0 || ws.magazine <= 1);
 
@@ -413,7 +543,7 @@ export const DEFAULT_ENEMIES: Readonly<Record<ClassicEnemyId, EnemySettings>> & 
 };
 
 export const DEFAULT_PLAYER: PlayerSettings = {
-  startAmmo: { bullets: 50, shells: 0, rockets: 0, heavy: 0, grenades: 0, cells: 0, arrows: 0, bolts: 0 },
+  startAmmo: { bullets: 50, shells: 0, rockets: 0, heavy: 0, grenades: 0, cells: 0, arrows: 0, bolts: 0, rocks: 0, javelins: 0, stars: 0, darts: 0, blowdarts: 0, harpoons: 0 },
   walkSpeed: 4.4,
   runSpeed: 7.2,
   viewBob: 35,
@@ -507,24 +637,32 @@ export function normalizeRules(raw: Record<string, unknown>): GameRules {
   }
   const weapons = d.weapons;
   const wr = isObj(raw.weapons) ? raw.weapons : {};
-  for (const w of WEAPON_IDS) {
-    const r = isObj(wr[w]) ? wr[w] : {};
-    const base = weapons[w];
-    weapons[w] = {
+  // `base`: what is missing gets (the weapon's own numbers); `like`: the game's own weapon it works like.
+  const readWeapon = (r: Record<string, unknown>, base: WeaponSettings, like: WeaponId): WeaponSettings => {
+    const out: WeaponSettings = {
       damage: clampNum(r.damage, LIMITS.weapon.damage, base.damage),
       shotsPerSecond: clampNum(r.shotsPerSecond, LIMITS.weapon.shotsPerSecond, base.shotsPerSecond),
-      magazine: isMelee(w) ? 0 : Math.round(clampNum(r.magazine, LIMITS.weapon.magazine, base.magazine)),
-      reload: isMelee(w) ? 0 : clampNum(r.reload, LIMITS.weapon.reload, base.reload),
+      magazine: isMelee(like) ? 0 : Math.round(clampNum(r.magazine, LIMITS.weapon.magazine, base.magazine)),
+      reload: isMelee(like) ? 0 : clampNum(r.reload, LIMITS.weapon.reload, base.reload),
       range: clampNum(r.range, LIMITS.weapon.range, base.range),
       start: typeof r.start === 'boolean' ? r.start : base.start,
     };
     if (base.archery) {
       const ar = isObj(r.archery) ? r.archery : {};
-      const out = { ...base.archery };
-      for (const k of Object.keys(out) as (keyof ArcherySettings)[]) out[k] = clampNum(ar[k], LIMITS.archery[k], base.archery[k]);
-      weapons[w].archery = out;
+      const arch = { ...base.archery };
+      for (const k of Object.keys(arch) as (keyof ArcherySettings)[]) arch[k] = clampNum(ar[k], LIMITS.archery[k], base.archery[k]);
+      out.archery = arch;
     }
-    weapons[w].aim = normalizeWeaponAim(r.aim, w);
+    out.aim = normalizeWeaponAim(r.aim, like, base.aim);
+    return out;
+  };
+  for (const w of WEAPON_IDS) weapons[w] = readWeapon(isObj(wr[w]) ? wr[w] : {}, weapons[w], w);
+  // Pack weapons: only those the creator changed are stored (and kept for one left out of this version's library).
+  for (const [id, r] of Object.entries(wr)) {
+    if (isClassicWeapon(id) || !isObj(r)) continue;
+    const p = getPackWeapon(id);
+    if (p) weapons[id] = readWeapon(r, packWeaponSettings(p), p.base as WeaponId);
+    else if (LEFT_OUT_WEAPONS.has(id)) weapons[id] = readWeapon(r, { ...DEFAULT_WEAPONS.pistol, start: false }, 'pistol');
   }
   const enemies = d.enemies;
   const er = isObj(raw.enemies) ? raw.enemies : {};

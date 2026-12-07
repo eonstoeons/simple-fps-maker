@@ -71,9 +71,9 @@
     },
     "reload1": {
      "file": "tactical_shotgun_reload1.png",
-     "x": 98,
+     "x": 203,
      "y": 159,
-     "w": 456,
+     "w": 351,
      "h": 241,
      "muzzle": [
       274,
@@ -82,9 +82,9 @@
     },
     "reload2": {
      "file": "tactical_shotgun_reload2.png",
-     "x": 76,
+     "x": 105,
      "y": 159,
-     "w": 478,
+     "w": 449,
      "h": 241,
      "muzzle": [
       274,
@@ -224,9 +224,9 @@
     },
     "reload1": {
      "file": "long_tactical_shotgun_reload1.png",
-     "x": 135,
+     "x": 141,
      "y": 155,
-     "w": 425,
+     "w": 419,
      "h": 245,
      "muzzle": [
       269,
@@ -377,9 +377,9 @@
     },
     "reload1": {
      "file": "riot_shotgun_reload1.png",
-     "x": 113,
+     "x": 203,
      "y": 173,
-     "w": 404,
+     "w": 314,
      "h": 227,
      "muzzle": [
       278,
@@ -388,9 +388,9 @@
     },
     "reload2": {
      "file": "riot_shotgun_reload2.png",
-     "x": 76,
+     "x": 105,
      "y": 173,
-     "w": 441,
+     "w": 412,
      "h": 227,
      "muzzle": [
       278,
@@ -529,9 +529,9 @@
     },
     "reload1": {
      "file": "combat_shotgun_reload1.png",
-     "x": 113,
+     "x": 203,
      "y": 158,
-     "w": 441,
+     "w": 351,
      "h": 242,
      "muzzle": [
       273,
@@ -540,9 +540,9 @@
     },
     "reload2": {
      "file": "combat_shotgun_reload2.png",
-     "x": 76,
+     "x": 105,
      "y": 158,
-     "w": 478,
+     "w": 449,
      "h": 242,
      "muzzle": [
       273,
@@ -551,13 +551,13 @@
     },
     "reload3": {
      "file": "combat_shotgun_reload3.png",
-     "x": 67,
-     "y": 129,
-     "w": 505,
-     "h": 271,
+     "x": 117,
+     "y": 171,
+     "w": 411,
+     "h": 229,
      "muzzle": [
-      235,
-      200
+      240,
+      210
      ]
     },
     "aim": {
@@ -704,13 +704,13 @@
     },
     "reload3": {
      "file": "semi_shotgun_reload3.png",
-     "x": 67,
-     "y": 129,
-     "w": 573,
-     "h": 271,
+     "x": 117,
+     "y": 173,
+     "w": 411,
+     "h": 227,
      "muzzle": [
-      223,
-      190
+      228,
+      200
      ]
     },
     "aim": {
@@ -1008,13 +1008,13 @@
     },
     "reload3": {
      "file": "drum_shotgun_reload3.png",
-     "x": 67,
-     "y": 129,
-     "w": 499,
-     "h": 271,
+     "x": 117,
+     "y": 173,
+     "w": 415,
+     "h": 227,
      "muzzle": [
-      241,
-      204
+      245,
+      215
      ]
     },
     "aim": {
@@ -1117,9 +1117,9 @@
     "fire2": {
      "file": "slug_shotgun_fire2.png",
      "x": 264,
-     "y": 193,
+     "y": 194,
      "w": 355,
-     "h": 207,
+     "h": 206,
      "muzzle": [
       301,
       212
@@ -1161,9 +1161,9 @@
     "reload3": {
      "file": "slug_shotgun_reload3.png",
      "x": 227,
-     "y": 187,
+     "y": 188,
      "w": 389,
-     "h": 213,
+     "h": 212,
      "muzzle": [
       278,
       205
@@ -1171,13 +1171,13 @@
     },
     "aim": {
      "file": "slug_shotgun_aim.png",
-     "x": 38,
-     "y": 0,
-     "w": 602,
-     "h": 400,
+     "x": 169,
+     "y": 180,
+     "w": 374,
+     "h": 220,
      "muzzle": [
       320,
-      220
+      217
      ],
      "aim": [
       320,
@@ -1186,13 +1186,13 @@
     },
     "aimfire": {
      "file": "slug_shotgun_aimfire.png",
-     "x": 0,
-     "y": 0,
-     "w": 640,
-     "h": 400,
+     "x": 160,
+     "y": 165,
+     "w": 407,
+     "h": 235,
      "muzzle": [
       320,
-      198
+      199
      ],
      "aim": [
       320,
@@ -1290,24 +1290,24 @@
     },
     "reload1": {
      "file": "lever_shotgun_reload1.png",
-     "x": 24,
-     "y": 134,
-     "w": 506,
-     "h": 266,
+     "x": 115,
+     "y": 165,
+     "w": 445,
+     "h": 235,
      "muzzle": [
-      238,
-      167
+      271,
+      172
      ]
     },
     "reload2": {
      "file": "lever_shotgun_reload2.png",
-     "x": 30,
-     "y": 148,
-     "w": 500,
-     "h": 252,
+     "x": 166,
+     "y": 165,
+     "w": 394,
+     "h": 235,
      "muzzle": [
-      238,
-      167
+      271,
+      172
      ]
     },
     "reload3": {
@@ -1371,7 +1371,7 @@
     "preset": "shotgun",
     "pitch": 1.0
    },
-   "notes": "Worked by its lever (fire2, fire3); loaded through the gate on the right."
+   "notes": "Worked by its lever (fire2, fire3); loaded from underneath."
   },
   "sawed_off": {
    "name": "Sawed-off shotgun",

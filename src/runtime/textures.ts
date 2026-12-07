@@ -2,8 +2,9 @@
  * Loads the pictures the game needs: built-in textures, sprites, enemies and weapon pictures.
  * Library creatures and props are only loaded when the map uses them.
  */
-import { BUILTIN_SPRITES, BUILTIN_TEXTURES, WEAPON_FRAMES, enemySheetUrl } from '../assets/builtin';
+import { BUILTIN_SPRITES, BUILTIN_TEXTURES, WEAPON_FRAMES, enemySheetUrl, getSprite, packWeaponSprites } from '../assets/builtin';
 import { getProp } from '../assets/library';
+import { getPackWeapon } from '../assets/weaponPacks';
 import { thingInfo } from '../project/things';
 import type { EnemyId, Level } from '../project/types';
 import { DEFAULT_HANDS, handColors, paintHands, type HandSettings } from '../project/hands';
@@ -201,15 +202,38 @@ export async function loadPropImages(ids: Iterable<string>): Promise<GameImage[]
   return out;
 }
 
-/** First-person weapon pictures, keyed "pistol/fire1", with the hands coloured as `hands` asks. */
-export async function loadWeaponImages(hands: HandSettings = DEFAULT_HANDS): Promise<GameImage[]> {
+/**
+ * First-person weapon pictures, keyed "pistol/fire1", with the hands coloured as `hands` asks: every one
+ * of the game's own weapons (not with `onlyPacks`), and of the weapon library only the weapons in `packIds` (the ones this game can give).
+ */
+export async function loadWeaponImages(hands: HandSettings = DEFAULT_HANDS, packIds: Iterable<string> = [], onlyPacks = false): Promise<GameImage[]> {
   const colors = handColors(hands);
   const jobs: Promise<GameImage | null>[] = [];
+  const packs = new Set(packIds);
   for (const [weapon, frames] of Object.entries(WEAPON_FRAMES))
-    for (const [frame, f] of Object.entries(frames))
-      // Left out of an exported game that never gives this weapon (src/export/builtins.ts).
-      if (!isLeftOut(f.url)) jobs.push(loadImage(f.url).then((img) => (img ? { id: `${weapon}/${frame}`, source: colourHands(img, colors) } : null)));
+    if (getPackWeapon(weapon) ? packs.has(weapon) : !onlyPacks)
+      for (const [frame, f] of Object.entries(frames))
+        // Left out of an exported game that never gives this weapon (src/export/builtins.ts).
+        if (!isLeftOut(f.url)) jobs.push(loadImage(f.url).then((img) => (img ? { id: `${weapon}/${frame}`, source: colourHands(img, colors) } : null)));
   return (await Promise.all(jobs)).filter((x): x is GameImage => x !== null);
+}
+
+const builtinSpriteIds = new Set(BUILTIN_SPRITES.map((s) => s.id));
+/**
+ * The world pictures of weapon library weapons: their pickups, their ammunition, and what thrown ones
+ * throw; and of `sprites` (a map's: see mapSprites) the weapon library's ammunition pickups.
+ */
+export async function loadPackWeaponSprites(packIds: Iterable<string>, sprites: Iterable<string> = []): Promise<GameImage[]> {
+  const placed = [...sprites].filter((id) => /^(weapon_|ammo_|thrown_)/.test(id) && !builtinSpriteIds.has(id) && getSprite(id));
+  const ids = [...new Set([...[...packIds].flatMap(packWeaponSprites), ...placed])];
+  const loaded = await Promise.all(
+    ids.map(async (id) => {
+      const url = getSprite(id)?.url;
+      const img = url && !isLeftOut(url) ? await loadImage(url) : null;
+      return img ? ({ id, source: img } as GameImage) : null;
+    }),
+  );
+  return loaded.filter((x): x is GameImage => x !== null);
 }
 
 /** A weapon picture with its grey, coded hand pixels coloured (see project/hands.ts); the picture itself when it has none. */

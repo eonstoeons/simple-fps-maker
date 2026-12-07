@@ -496,6 +496,78 @@ test('while the owner draws, every call that changes the project, a map, a floor
   expect(after.undo).toMatch(/wall/i);
 });
 
+test('a room, corridor or select drag holds the API off too: no map or project swap, and the owner’s shape lands where they drew it', async ({ page }) => {
+  test.setTimeout(180_000);
+  await open(page, 'Drags');
+  const ids = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    sfm.createRoom(2, 2, 10, 8);
+    sfm.placeThing(5, 5, 'pickup_health');
+    const second = sfm.addMap('empty', 'Second');
+    sfm.switchMap(sfm.getProject()!.levels[0].id);
+    await sfm.save();
+    return { project: sfm.getProject()!.id, first: sfm.getLevel()!.id, second };
+  });
+  /** Hold the mouse down from one cell to another with a tool, try the calls, then let go. */
+  const during = async (tool: string, from: [number, number], to: [number, number]) => {
+    await page.evaluate((t) => window.sfm.setTool(t as never), tool);
+    const a = await cellPoint(page, ...from);
+    const b = await cellPoint(page, ...to);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 5 });
+    const r = await page.evaluate(async (ids) => {
+      const sfm = window.sfm;
+      const out: Record<string, unknown> = {};
+      const code = () => sfm.lastError()?.code ?? null;
+      const tryIt = async (name: string, f: () => unknown) => {
+        try {
+          const v = await f();
+          out[name] = { answer: v ?? null, code: code() };
+        } catch (e) {
+          out[name] = { threw: /drawing on the map/.test((e as Error).message), code: code() };
+        }
+      };
+      await tryIt('switchMap', () => sfm.switchMap(ids.second));
+      await tryIt('newProject', () => sfm.newProject('Script project', 'empty'));
+      await tryIt('openProject', () => sfm.openProject(ids.project));
+      await tryIt('createRoom', () => sfm.createRoom(14, 20, 6, 6));
+      await tryIt('applyRoomStyle', () => sfm.applyRoomStyle({ x: 5, y: 5 }, 'lab'));
+      await tryIt('select', () => sfm.select([{ x: 5, y: 5 }]));
+      return { out, project: sfm.getProject()!.id, map: sfm.getLevel()!.id };
+    }, ids);
+    await page.mouse.up();
+    return r;
+  };
+  for (const [tool, from, to] of [
+    ['room', [24, 4], [32, 10]],
+    ['corridor', [12, 6], [20, 6]],
+    ['select', [3, 3], [8, 8]],
+  ] as const) {
+    const r = await during(tool, [...from], [...to]);
+    expect(r.project, tool).toBe(ids.project);
+    expect(r.map, tool).toBe(ids.first);
+    for (const [name, v] of Object.entries(r.out)) expect(v, `${name} during a ${tool} drag`).toMatchObject({ code: 'busy' });
+  }
+  const after = await page.evaluate((ids) => {
+    const sfm = window.sfm;
+    const out = {
+      project: sfm.getProject()!.id,
+      map: sfm.getLevel()!.id,
+      room: sfm.getCell(24, 4)?.kind,
+      corridor: sfm.getCell(16, 6)?.kind,
+      scriptRoom: sfm.getCell(14, 20)?.kind,
+      projects: sfm.listProjects().filter((p) => p.name === 'Script project').length,
+    };
+    sfm.switchMap(ids.second);
+    return { ...out, second: sfm.getCell(24, 4)?.kind };
+  }, ids);
+  // The owner's room and corridor are on the map they drew them on, and no script change slipped in.
+  expect(after).toMatchObject({ project: ids.project, map: ids.first, room: 'wall', corridor: 'floor', scriptRoom: 'empty', projects: 0, second: 'empty' });
+  // Once the mouse is let go, calls work again.
+  expect(await page.evaluate(() => window.sfm.createRoom(14, 20, 6, 6))).toBe(true);
+});
+
 test('a project swap asked for just before the owner starts drawing waits until they let go', async ({ page }) => {
   await open(page, 'First');
   await page.evaluate(() => window.sfm.setTool('wall'));
@@ -721,6 +793,18 @@ test('the command-line tool: --help is an answer, a bad help name is a plain mes
   expect(bad.status).toBe(1);
   expect(bad.stderr).toMatch(/There is no sfm\.creatRoom\. Did you mean 'createRoom'\?/);
   expect(bad.stderr).not.toMatch(/\n\s+at /);
+  // A folder where a file belongs is a plain message, not EISDIR.
+  for (const args of [
+    ['run', 'tools', '--app', app],
+    ['run', 'tools/examples/two-rooms.js', '--app', 'tools'],
+    ['run', 'tools/examples/two-rooms.js', '--in', 'tools', '--app', app],
+    ['run', 'tools/examples/two-rooms.js', '--out', 'tools', '--app', app],
+  ]) {
+    const r = run(args);
+    expect(r.status, args.join(' ')).toBe(1);
+    expect(r.stderr, args.join(' ')).toMatch(/tools is a folder, not .*Give the file itself\./);
+    expect(r.stderr, args.join(' ')).not.toMatch(/EISDIR|\n\s+at /);
+  }
   const dir = mkdtempSync(join(tmpdir(), 'sfm-out-'));
   const out = join(dir, 'new', 'deeper', 'two-rooms.sfm');
   const made = run(['run', 'tools/examples/two-rooms.js', '--out', out, '--app', app]);
@@ -730,9 +814,9 @@ test('the command-line tool: --help is an answer, a bad help name is a plain mes
 });
 
 /** Examples that answer false or null without that being a failure (nothing to show, not a multiplayer game). */
-const NOT_FAILURES = ['play.match', 'shell.skipStory', 'shell.position'];
-/** Examples that are refused in any single-player scene, with a reason. */
-const REFUSED_HERE = ['play.respawn'];
+const NOT_FAILURES = ['play.match', 'shell.position'];
+/** Examples that are refused in this scene, with a reason (the player is alive; no story screen shows). */
+const REFUSED_HERE = ['play.respawn', 'shell.skipStory'];
 
 test('every example in sfm.help() runs in a scene that fits it', async ({ page }) => {
   test.setTimeout(300_000);

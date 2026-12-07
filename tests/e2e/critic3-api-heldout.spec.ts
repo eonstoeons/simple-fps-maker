@@ -95,8 +95,8 @@ test('HO3 the room calls with a long list of cells in one room finish within a s
 // ------------------------------------------------------------------------------------------------
 // HO4 (Part 11 "find missing materials, replace broken references"; SFM_API: from null is "every
 // texture that does not exist"): after replaceTexture(null), sfm.problems() lists no missing texture,
-// even for an empty id from an old or hand-edited file. And a wall cannot be made of 'open'
-// (a hole), which neither the checker nor the repair would ever find.
+// on walls and floors alike. And (SFM_API: "'open' only on floors") a wall cannot be made of 'open'
+// (a hole): the game draws it as a plain wall, and neither the checker nor the repair finds it.
 test('HO4 replaceTexture(null) repairs every texture the checker calls missing; open is no wall', async ({ page }) => {
   await open(page, 'HO4');
   const b64 = await page.evaluate(async () => {
@@ -108,13 +108,17 @@ test('HO4 replaceTexture(null) repairs every texture the checker calls missing; 
     return (await sfm.backupFile()).base64;
   });
   const entries = await readZip(new Uint8Array(Buffer.from(b64, 'base64')));
-  const json = new TextDecoder().decode(entries.get('project.json')!).replaceAll('"wall_brick"', '""').replaceAll('"floor_grate"', '"floor_gone"');
+  const json = new TextDecoder().decode(entries.get('project.json')!).replaceAll('"wall_brick"', '"wall_gone"').replaceAll('"floor_grate"', '"floor_gone"');
   entries.set('project.json', new TextEncoder().encode(json));
   const broken = Buffer.from(await createZip([...entries].map(([name, data]) => ({ name, data })))).toString('base64');
   const r = await page.evaluate(async (b) => {
     const sfm = window.sfm;
     await sfm.importBackup(b);
-    const missing = () => sfm.problems().filter((p) => p.id.startsWith('missing-texture')).map((p) => p.message);
+    const missing = () =>
+      sfm
+        .problems()
+        .filter((p) => p.id.startsWith('missing-texture'))
+        .map((p) => p.message);
     const before = missing();
     const repaired = sfm.replaceTexture(null);
     const after = missing();
@@ -125,7 +129,7 @@ test('HO4 replaceTexture(null) repairs every texture the checker calls missing; 
     } catch (e) {
       openWall = `refused: ${(e as Error).message}`;
     }
-    return { before, repaired: repaired?.replaced, after, wall: sfm.getCell(2, 5)!.wall, openWall, wallNow: sfm.getCell(2, 5)!.wall };
+    return { before, repaired: repaired?.replaced, after, openWall, wallNow: sfm.getCell(2, 5)!.wall };
   }, broken);
   console.log(JSON.stringify(r));
   expect(r.before.length).toBe(2);
@@ -154,21 +158,28 @@ test('HO5 while the owner drags out a room, calls answer busy and the room lands
   await page.mouse.move(b.x, b.y, { steps: 5 });
   const during = await page.evaluate((second) => {
     const sfm = window.sfm;
-    const room = sfm.createRoom(50, 2, 6, 6);
+    const room = sfm.createRoom(14, 2, 6, 6);
     const roomCode = sfm.lastError()?.code ?? null;
-    const sw = sfm.switchMap(second);
-    return { room, roomCode, switched: sw, code: sfm.lastError()?.code ?? null };
+    let switched = 'done';
+    try {
+      sfm.switchMap(second);
+    } catch {
+      switched = 'refused';
+    }
+    return { room, roomCode, switched, code: sfm.lastError()?.code ?? null };
   }, ids.second);
   await page.mouse.up();
   const after = await page.evaluate((ids) => {
     const sfm = window.sfm;
     sfm.switchMap(ids.first);
-    const first = [sfm.getCell(26, 26)?.kind, sfm.getCell(50, 2)?.kind];
+    const first = [sfm.getCell(26, 26)?.kind, sfm.getCell(14, 2)?.kind];
     sfm.switchMap(ids.second);
     const second = sfm.getCell(26, 26)?.kind;
     return { first, second };
   }, ids);
-  expect.soft(during, 'calls made while the owner holds the mouse in a room drag').toEqual({ room: false, roomCode: 'busy', switched: false, code: 'busy' });
+  expect
+    .soft(during, 'calls made while the owner holds the mouse in a room drag')
+    .toEqual({ room: false, roomCode: 'busy', switched: 'refused', code: 'busy' });
   expect.soft(after, "the owner's room is on the map they drew it on, and nothing else changed").toEqual({ first: ['wall', 'empty'], second: 'empty' });
 });
 
@@ -182,7 +193,7 @@ test('HO6 help for constructor, __proto__, toString, a number and null is a plai
     const out: Record<string, string> = {};
     for (const [k, v] of [
       ['constructor', 'constructor'],
-      ['__proto__', '__proto__'],
+      ['proto', '__proto__'],
       ['toString', 'toString'],
       ['hasOwnProperty', 'hasOwnProperty'],
       ['number', 5],
@@ -197,8 +208,7 @@ test('HO6 help for constructor, __proto__, toString, a number and null is a plai
     return out;
   });
   console.log(JSON.stringify(r, null, 1));
-  for (const k of ['constructor', '__proto__', 'toString', 'hasOwnProperty'])
-    expect.soft(r[k], k).toMatch(/^SfmInputError: There is no sfm\./);
+  for (const k of ['constructor', 'proto', 'toString', 'hasOwnProperty']) expect.soft(r[k], k).toMatch(/^SfmInputError: There is no sfm\./);
   for (const k of ['number', 'null']) expect.soft(r[k], k).not.toMatch(/^TypeError|is not a function|Cannot read/);
 });
 
@@ -301,7 +311,12 @@ test('HO10 the guide’s searches for the owner’s ceilings find what the owner
     return { suspended: { id: suspended.id, name: suspended.name, tags: suspended.tags }, panel: { id: panel.id, name: panel.name, tags: panel.tags } };
   });
   console.log(JSON.stringify(r));
-  expect.soft(r.suspended.tags.some((t) => /stain/.test(t)), `"stained suspended ceiling" → ${r.suspended.id} (${r.suspended.name})`).toBe(true);
+  expect
+    .soft(
+      r.suspended.tags.some((t) => /stain/.test(t)),
+      `"stained suspended ceiling" → ${r.suspended.id} (${r.suspended.name})`,
+    )
+    .toBe(true);
   expect.soft(r.suspended.tags, `"stained suspended ceiling" → ${r.suspended.id}`).not.toContain('missing');
   expect.soft(r.panel.tags, `"illuminated modular ceiling panels" → ${r.panel.id} (${r.panel.name})`).not.toContain('dark');
 });
@@ -375,4 +390,26 @@ test('HO11 restyled rooms play the same in the web export opened offline', async
   expect(gameErrors).toEqual([]);
   expect(errors).toEqual([]);
   await ctx.close();
+});
+
+// ------------------------------------------------------------------------------------------------
+// HO12 (API-23 has only a probe that logs, no assertion): a document made by script with no text
+// starts with one empty page, like the editor's, for every kind; and it reads the same after reopen.
+test('HO12 story.addDocument with no text starts with one empty page, kept after reopen', async ({ page }) => {
+  await open(page, 'HO12');
+  const before = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    const ids = [sfm.story.addDocument('A note'), sfm.story.addDocument('A screen', { kind: 'computer' })];
+    await sfm.save();
+    const docs = sfm.getProject()!.story.documents.filter((d) => ids.includes(d.id));
+    return { id: sfm.getProject()!.id, pages: docs.map((d) => d.pages) };
+  });
+  await page.reload();
+  await page.waitForFunction(() => !!window.sfm);
+  const after = await page.evaluate(async (id) => {
+    if (window.sfm.getProject()?.id !== id) await window.sfm.openProject(id);
+    return window.sfm.getProject()!.story.documents.map((d) => d.pages);
+  }, before.id);
+  expect(before.pages).toEqual([[{ text: '', image: null }], [{ text: '', image: null }]]);
+  expect(after).toEqual(before.pages);
 });

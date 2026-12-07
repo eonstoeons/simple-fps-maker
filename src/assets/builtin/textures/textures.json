@@ -252,7 +252,10 @@
       "ceiling",
       "tile",
       "water",
-      "stain"
+      "stain",
+      "suspended",
+      "stained",
+      "office"
     ]
   },
   {
@@ -268,7 +271,9 @@
     "tags": [
       "concrete",
       "grey",
-      "crack"
+      "crack",
+      "exposed",
+      "bare"
     ]
   },
   {
@@ -1615,7 +1620,11 @@
     "tags": [
       "light",
       "panel",
-      "white"
+      "white",
+      "illuminated",
+      "lit",
+      "modular",
+      "panels"
     ]
   },
   {
@@ -5598,7 +5607,8 @@
       "barrel",
       "arch",
       "courses",
-      "crypt"
+      "crypt",
+      "vaulted"
     ]
   },
   {
@@ -5619,7 +5629,8 @@
       "stars",
       "blue",
       "gothic",
-      "boss"
+      "boss",
+      "vaulted"
     ]
   },
   {
@@ -8800,7 +8811,8 @@
       "magic",
       "enchanted",
       "arcane",
-      "dungeon"
+      "dungeon",
+      "vaulted"
     ]
   },
   {

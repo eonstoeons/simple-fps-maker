@@ -11,6 +11,7 @@ import spriteManifest from './builtin/sprites/sprites.json';
 import weaponManifest from './builtin/weapons/weapons.json';
 import { OPEN, SKY } from '../project/types';
 import { creatureThumbCell, getCreature, getProp } from './library';
+import { PACK_AMMO, PACK_WEAPON_LIST, getPackWeapon } from './weaponPacks';
 
 export type TextureCategory = 'wall' | 'door' | 'floor' | 'ceiling' | 'trim' | 'sky';
 
@@ -183,7 +184,9 @@ export function getSprite(id: string): SpriteInfo | undefined {
     lib = null;
     const c = id.startsWith('enemy_') ? getCreature(id.slice(6)) : undefined;
     const p = c ? undefined : getProp(id);
-    if (c) {
+    const pick = c || p ? undefined : packPickup(id);
+    if (pick) lib = pick;
+    else if (c) {
       const cell = creatureThumbCell(c);
       lib = { id, name: c.name, kind: 'enemy', url: c.url, box: [cell.x, cell.y, cell.size, cell.size], packs: c.packs, tags: c.tags };
     } else if (p) {
@@ -204,6 +207,37 @@ export function getSprite(id: string): SpriteInfo | undefined {
     librarySprites.set(id, lib);
   }
   return lib ?? undefined;
+}
+
+/** A weapon library pickup's picture (weapon_<pack weapon id>, a pack's ammo_… or a thrown weapon's own ammunition). */
+function packPickup(id: string): SpriteInfo | undefined {
+  const w = id.startsWith('weapon_') ? getPackWeapon(id.slice(7)) : undefined;
+  if (w) return { id, name: w.name, kind: 'pickup', url: w.pickupUrl, box: [0, 0, 64, 64], packs: w.packs, tags: w.tags };
+  const a = PACK_AMMO.get(id);
+  if (a) return { id, name: a.name, kind: 'pickup', url: a.url, box: [0, 0, 64, 64], tags: a.tags };
+  // A thrown weapon's own ammunition (ammo_rocks…): its ammunition picture (the blowgun's darts), or the first such weapon's.
+  if (id.startsWith('ammo_')) {
+    const users = PACK_WEAPON_LIST.filter((x) => x.ammo === id.slice(5));
+    const t = users.find((x) => x.ammoPickupUrl) ?? users[0];
+    return t ? { id, name: t.name, kind: 'pickup', url: t.ammoPickupUrl ?? t.pickupUrl, box: [0, 0, 64, 64] } : undefined;
+  }
+  // What a thrown weapon throws: thrown_<id>_0… in flight, thrown_<id>_rest on the floor, thrown_<id>_stuck in a wall.
+  const m = /^thrown_(.+)_(\d+|rest|stuck)$/.exec(id);
+  const pr = m ? getPackWeapon(m[1])?.projectile : undefined;
+  const url = pr && m ? (m[2] === 'rest' ? pr.rest : m[2] === 'stuck' ? pr.stuck : pr.flying[Number(m[2])]) : undefined;
+  return url ? { id, name: id, kind: 'effect', url, box: [0, 0, 64, 64] } : undefined;
+}
+
+/** Every world picture (pickup, what it throws) one pack weapon needs, as sprite ids. */
+export function packWeaponSprites(id: string): string[] {
+  const w = getPackWeapon(id);
+  if (!w) return [];
+  const pr = w.projectile;
+  return [
+    `weapon_${id}`,
+    ...(w.ammo ? [`ammo_${w.ammo}`] : []),
+    ...(pr ? [...pr.flying.map((_, i) => `thrown_${id}_${i}`), ...(pr.rest ? [`thrown_${id}_rest`] : []), ...(pr.stuck ? [`thrown_${id}_stuck`] : [])] : []),
+  ];
 }
 
 /** One picture of a first-person weapon, placed on a 640 × 400 screen. */
@@ -260,6 +294,8 @@ export const WEAPON_FRAMES: Record<string, Record<string, WeaponFrame>> = Object
     ),
   ]),
 );
+// The weapon library's weapons (src/assets/weaponPacks.ts): their pictures are placed the same way, with the same hands.
+for (const w of PACK_WEAPON_LIST) WEAPON_FRAMES[w.id] = w.frames;
 
 /** How tall a decoration stands when its size is not set: a built-in picture's own size, otherwise 1 map cell. */
 export function decorationSize(art: string): number {

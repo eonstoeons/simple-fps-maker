@@ -36,19 +36,40 @@ export interface TextureFilter {
   category?: string;
   surface?: Surface;
   pack?: string;
+  /** 'all' (the default): every word must match; 'any': at least one, those matching more words first. */
+  match?: 'all' | 'any';
 }
 
-/** Built-in textures matching a filter: words in the id, name, category, packs or tags (textures.json), a category, a surface, a pack. */
+/**
+ * Built-in textures matching a filter: words in the id, name, category, packs or tags (textures.json), a
+ * category, a surface, a pack. Best matches first: a word that is a whole tag or name word counts more
+ * than one found inside a longer word, and the words together in the name more still; ties keep the
+ * library's order.
+ */
 export function searchTextures(f: TextureFilter = {}): TextureInfo[] {
   const words = (f.search ?? '').toLowerCase().split(/\s+/).filter(Boolean);
-  const text = (t: TextureInfo) => [t.id, t.name, t.category, ...(t.packs ?? []), ...(t.tags ?? [])].join(' ').toLowerCase();
-  return BUILTIN_TEXTURES.filter(
-    (t) =>
-      (f.category === undefined || t.category === f.category) &&
-      (f.surface === undefined || textureSurfaces(t.id).includes(f.surface)) &&
-      (f.pack === undefined || (t.packs ?? []).includes(f.pack)) &&
-      words.every((w) => text(t).includes(w)),
-  );
+  const phrase = words.join(' ');
+  const scored: { t: TextureInfo; score: number; i: number }[] = [];
+  BUILTIN_TEXTURES.forEach((t, i) => {
+    if (f.category !== undefined && t.category !== f.category) return;
+    if (f.surface !== undefined && !textureSurfaces(t.id).includes(f.surface)) return;
+    if (f.pack !== undefined && !(t.packs ?? []).includes(f.pack)) return;
+    if (!words.length) return void scored.push({ t, score: 0, i });
+    const name = t.name.toLowerCase();
+    const tokens = new Set([...t.id.split(/[_-]/), ...name.split(/[^a-z0-9]+/), t.category, ...(t.packs ?? []), ...(t.tags ?? [])].filter(Boolean));
+    const text = `${t.id} ${name} ${[...tokens].join(' ')}`;
+    let hits = 0;
+    let score = 0;
+    for (const w of words) {
+      const s = tokens.has(w) ? 3 : [...tokens].some((k) => k.startsWith(w)) ? 2 : text.includes(w) ? 1 : 0;
+      if (s) hits++;
+      score += s;
+    }
+    if (f.match === 'any' ? !hits : hits < words.length) return;
+    if (words.length > 1 && (name.includes(phrase) || t.id.replace(/_/g, ' ').includes(phrase))) score += 2;
+    scored.push({ t, score: score + hits * 10, i });
+  });
+  return scored.sort((a, b) => b.score - a.score || a.i - b.i).map((x) => x.t);
 }
 
 /** The packs the built-in textures come in. */
@@ -156,6 +177,8 @@ export function restyleRooms(floor: Floor, rooms: readonly RoomCells[], look: Ro
     // A hole in the floor stays a hole: it is a way down, not a look.
     if (look.floor !== undefined && c.floor !== OPEN) next.floor = look.floor;
     if (look.ceiling !== undefined) next.ceiling = look.ceiling;
+    // The faces of steps and raised floors show the walls' texture, as in a room just built with it.
+    if (look.wall !== undefined) next.wall = look.wall;
     if (look.light !== undefined) next.light = look.light;
     if (look.lightFx === null) delete next.lightFx;
     else if (look.lightFx !== undefined) next.lightFx = look.lightFx;
@@ -174,13 +197,36 @@ export function restyleRooms(floor: Floor, rooms: readonly RoomCells[], look: Ro
       const inside = new Set(r.area);
       const before = new Set(out.things.map((t) => t.id));
       const furnished = furnishRoom(out, r.rect, furnish);
-      // Only what landed in this room (a rectangle round an odd-shaped room holds other cells too).
-      const added = furnished.things.filter((t) => !before.has(t.id) && inside.has(Math.floor(t.y) * out.width + Math.floor(t.x)));
+      // Only what landed in this room (a rectangle round an odd-shaped room holds other cells too), on
+      // its level ground: not on stairs or a dais, nor at the foot of one.
+      const level = groundLevel(out, r.area);
+      const flat = (i: number) => {
+        const c = out.cells[i];
+        if (c.floorHeight !== level) return false;
+        const x = i % out.width;
+        return [x > 0 ? i - 1 : -1, x < out.width - 1 ? i + 1 : -1, i - out.width, i + out.width].every(
+          (j) => !inside.has(j) || out.cells[j].floorHeight === level,
+        );
+      };
+      const added = furnished.things.filter((t) => {
+        const i = Math.floor(t.y) * out.width + Math.floor(t.x);
+        return !before.has(t.id) && inside.has(i) && flat(i);
+      });
       furniture += added.length;
       if (added.length) out = { ...out, things: [...out.things, ...added] };
     }
   }
   return { floor: out, cells, walls: wallCount, furniture };
+}
+
+/** The floor height most of a room stands at. */
+function groundLevel(floor: Floor, area: readonly number[]): number {
+  const count = new Map<number, number>();
+  for (const i of area) count.set(floor.cells[i].floorHeight, (count.get(floor.cells[i].floorHeight) ?? 0) + 1);
+  let best = 0;
+  let most = -1;
+  for (const [h, n] of count) if (n > most) [best, most] = [h, n];
+  return best;
 }
 
 export interface ReplaceOptions {
@@ -205,10 +251,11 @@ export function replaceTextures(
   const counts: Record<Surface, number> = { wall: 0, floor: 0, ceiling: 0, step: 0, door: 0 };
   const want = new Set(o.surfaces ?? SURFACES);
   const target = (s: Surface) => (typeof to === 'string' ? to : to(s));
-  // Missing: an id that names no texture ('sky' and 'open' are not textures but are not missing).
-  const hit = (id: string) => (from === null ? !!id && id !== SKY && id !== OPEN && !exists(id) : id === from);
+  // Missing: an id that names no texture, as the map checker counts them: 'open' (a hole) anywhere but a
+  // floor and 'sky' anywhere but a ceiling are missing too.
+  const hit = (s: Surface, id: string) => (from === null ? !!id && (id === OPEN ? s !== 'floor' : id === SKY ? s !== 'ceiling' : !exists(id)) : id === from);
   const swap = (s: Surface, id: string): string => {
-    if (!want.has(s) || !hit(id)) return id;
+    if (!want.has(s) || !hit(s, id)) return id;
     const next = target(s);
     if (next !== id) counts[s]++;
     return next;

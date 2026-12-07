@@ -2343,6 +2343,482 @@
     "height": 4
    }
   },
+  "songbird": {
+   "name": "Songbird",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "songbird",
+    "robin",
+    "small",
+    "garden"
+   ],
+   "packs": [
+    "survival",
+    "urban"
+   ],
+   "sheet": {
+    "file": "songbird.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.17,
+    "height": 0.12,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.05,
+    "height": 1.0,
+    "stride": 0.043,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.41,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 2,
+    "damage": 1,
+    "speed": 2.2,
+    "aggression": 5,
+    "sight": 12
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "songbird",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "A small brown songbird with an orange-red breast (a robin); hops about and pecks at the ground."
+  },
+  "dove": {
+   "name": "Dove",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "dove",
+    "white",
+    "peace"
+   ],
+   "packs": [
+    "urban",
+    "fantasy",
+    "survival"
+   ],
+   "sheet": {
+    "file": "dove.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.2,
+    "height": 0.124,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.05,
+    "height": 1.0,
+    "stride": 0.054,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.41,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 5,
+    "damage": 1,
+    "speed": 2.0,
+    "aggression": 5,
+    "sight": 12
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "dove",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "A white dove; walks with a bobbing head and pecks at seed."
+  },
+  "quail": {
+   "name": "Quail",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "quail",
+    "game bird",
+    "field",
+    "small"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "quail.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.2,
+    "height": 0.134,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.67,
+     2.63,
+     2.41,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.05,
+    "height": 1.1,
+    "stride": 0.05,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.41,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 4,
+    "damage": 1,
+    "speed": 2.4,
+    "aggression": 0,
+    "sight": 10
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "chicken",
+    "pitch": 1.3
+   },
+   "boss": false,
+   "notes": "A plump little brown quail with a black head plume; scurries through the grass."
+  },
   "pheasant": {
    "name": "Pheasant",
    "group": "animals",
@@ -2500,6 +2976,147 @@
    "boss": false,
    "notes": "A copper-red cock pheasant with a dark green head, red face and a long barred tail."
   },
+  "kingfisher": {
+   "name": "Kingfisher",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "kingfisher",
+    "river",
+    "blue",
+    "small"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "kingfisher.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.24,
+    "height": 0.101,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.3,
+     3.92,
+     3.0,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     7.23,
+     7.63
+    ]
+   },
+   "def": {
+    "radius": 0.05,
+    "height": 0.8,
+    "stride": 0.053,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.41,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 3,
+    "damage": 1,
+    "speed": 4.0,
+    "aggression": 5,
+    "sight": 14
+   },
+   "temper": "skittish",
+   "moves": "fly",
+   "voice": {
+    "preset": "songbird",
+    "pitch": 1.2
+   },
+   "boss": false,
+   "notes": "A tiny electric-blue bird with an orange belly and a long dagger beak; darts along rivers.",
+   "fly": {
+    "height": 3
+   }
+  },
   "woodpecker": {
    "name": "Woodpecker",
    "group": "animals",
@@ -2638,6 +3255,148 @@
    "notes": "A black-and-white woodpecker with a red crown.",
    "fly": {
     "height": 4
+   }
+  },
+  "hummingbird": {
+   "name": "Hummingbird",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "hummingbird",
+    "tiny",
+    "flower",
+    "green"
+   ],
+   "packs": [
+    "survival",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "hummingbird.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.24,
+    "height": 0.116,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     7.02,
+     7.37
+    ]
+   },
+   "def": {
+    "radius": 0.05,
+    "height": 0.9,
+    "stride": 0.042,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.41,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 2,
+    "damage": 0,
+    "speed": 4.5,
+    "aggression": 0,
+    "sight": 10
+   },
+   "temper": "passive",
+   "moves": "fly",
+   "voice": {
+    "preset": "songbird",
+    "pitch": 1.3
+   },
+   "boss": false,
+   "notes": "A tiny shimmering green hummingbird with a ruby throat; hovers on a blur of wings.",
+   "fly": {
+    "height": 2
    }
   },
   "seagull": {
@@ -2921,6 +3680,164 @@
    "fly": {
     "height": 10
    }
+  },
+  "puffin": {
+   "name": "Puffin",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "puffin",
+    "sea",
+    "cliff",
+    "arctic"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "puffin.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.22,
+    "height": 0.184,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.93,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.06,
+    "height": 1.5,
+    "stride": 0.061,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.42,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 5,
+    "damage": 1,
+    "speed": 1.6,
+    "aggression": 5,
+    "sight": 10
+   },
+   "temper": "passive",
+   "moves": "walk",
+   "voice": {
+    "preset": "gull",
+    "pitch": 1.2
+   },
+   "boss": false,
+   "notes": "A little black-and-white seabird with a white face and a striped orange beak; waddles."
   },
   "swan": {
    "name": "Swan",
@@ -4346,6 +5263,166 @@
    },
    "boss": false,
    "notes": "A big shaggy brown emu with a blue-grey neck; runs fast and kicks if cornered."
+  },
+  "cassowary": {
+   "name": "Cassowary",
+   "group": "animals",
+   "family": "Birds",
+   "tags": [
+    "bird",
+    "cassowary",
+    "jungle",
+    "big",
+    "dangerous"
+   ],
+   "packs": [
+    "survival",
+    "horror",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "cassowary.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.83,
+    "height": 0.756,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.64,
+     1.5,
+     1.5,
+     1.5,
+     2.7,
+     1.8,
+     1.5,
+     1.71,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     2.7,
+     2.58,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.64,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.64,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.64,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.24,
+    "height": 6.0,
+    "stride": 0.265,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.71,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 55,
+    "damage": 18,
+    "speed": 4.0,
+    "aggression": 65,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "big-bird",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A big black bird with a bright blue neck, red wattles and a horn-like casque; charges and kicks with dagger claws."
   }
  }
 }

@@ -131,8 +131,8 @@ export function normalizeAim(raw: unknown): AimSettings {
   };
 }
 
-export function normalizeWeaponAim(raw: unknown, w: WeaponId): WeaponAim {
-  const d = defaultWeaponAim(w);
+/** `d`: what is missing gets (a pack weapon's own aiming; the weapon's built-in aiming when absent). */
+export function normalizeWeaponAim(raw: unknown, w: WeaponId, d: WeaponAim = defaultWeaponAim(w)): WeaponAim {
   const r = isObj(raw) ? raw : {};
   return {
     on: typeof r.on === 'boolean' ? r.on : d.on,

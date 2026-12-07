@@ -58,36 +58,36 @@
      "death4"
     ],
     "ground": [
+     2.1,
      1.5,
      1.5,
      1.5,
+     2.28,
+     2.7,
+     1.68,
+     1.5,
+     1.98,
+     2.74,
+     2.74,
+     1.76,
+     1.5,
+     1.59,
+     2.8,
+     2.7,
      1.5,
      1.5,
+     1.61,
+     2.74,
+     2.74,
      1.5,
      1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
+     2.12,
+     2.8,
+     3.14,
+     7.25,
+     2.27,
+     1.57,
+     2.97,
      3.89,
      5.81,
      5.81
@@ -198,36 +198,36 @@
      "death4"
     ],
     "ground": [
+     1.78,
      1.5,
      1.5,
      1.5,
+     1.92,
+     2.26,
      1.5,
      1.5,
      1.5,
+     2.23,
+     2.3,
      1.5,
      1.5,
      1.5,
+     2.21,
+     2.26,
      1.5,
      1.5,
      1.5,
+     2.23,
+     2.3,
      1.5,
      1.5,
+     1.57,
+     2.21,
+     1.93,
+     6.36,
+     1.71,
      1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
+     2.89,
      3.89,
      5.81,
      5.81
@@ -280,6 +280,2507 @@
    },
    "boss": false,
    "notes": "A thick, spotted reef eel with a gaping mouth full of teeth; bites hard if you get close."
+  },
+  "great_white_shark": {
+   "name": "Great white shark",
+   "group": "animals",
+   "family": "Sharks",
+   "tags": [
+    "shark",
+    "great white",
+    "ocean",
+    "predator",
+    "big"
+   ],
+   "packs": [
+    "survival",
+    "horror"
+   ],
+   "sheet": {
+    "file": "great_white_shark.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.8,
+    "height": 0.966,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.53,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.71,
+    "height": 7.7,
+    "stride": 0.4,
+    "painChance": 0.2,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.62,
+      "cooldown": 0.9
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 200,
+    "damage": 35,
+    "speed": 3.5,
+    "aggression": 80,
+    "sight": 20
+   },
+   "temper": "hostile",
+   "moves": "swim",
+   "voice": {
+    "preset": "fish",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "Grey above and white below, a tall dorsal fin and rows of teeth; hunts anything in the water."
+  },
+  "reef_shark": {
+   "name": "Reef shark",
+   "group": "animals",
+   "family": "Sharks",
+   "tags": [
+    "shark",
+    "reef",
+    "blacktip",
+    "ocean"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "reef_shark.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.01,
+    "height": 0.348,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.53,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.26,
+    "height": 2.8,
+    "stride": 0.144,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.74,
+      "cooldown": 0.9
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 60,
+    "damage": 14,
+    "speed": 3.6,
+    "aggression": 55,
+    "sight": 16
+   },
+   "temper": "defensive",
+   "moves": "swim",
+   "voice": {
+    "preset": "fish",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "A sleek grey reef shark with a dark-tipped tail; circles and bites if crowded."
+  },
+  "tiger_shark": {
+   "name": "Tiger shark",
+   "group": "animals",
+   "family": "Sharks",
+   "tags": [
+    "shark",
+    "tiger",
+    "striped",
+    "ocean",
+    "predator"
+   ],
+   "packs": [
+    "survival",
+    "horror"
+   ],
+   "sheet": {
+    "file": "tiger_shark.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.35,
+    "height": 0.811,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.53,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.6,
+    "height": 6.5,
+    "stride": 0.336,
+    "painChance": 0.2,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.4,
+      "cooldown": 0.9
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 170,
+    "damage": 30,
+    "speed": 3.2,
+    "aggression": 75,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "swim",
+   "voice": {
+    "preset": "fish",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "Brown-grey with dark stripes across its back and a blunt snout; eats anything."
+  },
+  "hammerhead_shark": {
+   "name": "Hammerhead shark",
+   "group": "animals",
+   "family": "Sharks",
+   "tags": [
+    "shark",
+    "hammerhead",
+    "ocean"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "hammerhead_shark.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.24,
+    "height": 0.844,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.53,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.57,
+    "height": 6.8,
+    "stride": 0.32,
+    "painChance": 0.25,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.34,
+      "cooldown": 0.9
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 150,
+    "damage": 24,
+    "speed": 3.2,
+    "aggression": 50,
+    "sight": 18
+   },
+   "temper": "defensive",
+   "moves": "swim",
+   "voice": {
+    "preset": "fish",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "A bronze-grey shark with a wide hammer-shaped head and a very tall dorsal fin."
+  },
+  "whale_shark": {
+   "name": "Whale shark",
+   "group": "animals",
+   "family": "Sharks",
+   "tags": [
+    "shark",
+    "whale shark",
+    "giant",
+    "ocean",
+    "spotted"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "whale_shark.png",
+    "cols": 8,
+    "tiles": 3,
+    "size": 6.71,
+    "height": 2.251,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.53,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.9,
+    "height": 18.0,
+    "stride": 0.96,
+    "painChance": 0.05,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.74,
+      "cooldown": 0.9
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 600,
+    "damage": 10,
+    "speed": 1.2,
+    "aggression": 5,
+    "sight": 14
+   },
+   "temper": "passive",
+   "moves": "swim",
+   "voice": {
+    "preset": "fish",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "The biggest fish: a slow, gentle giant, dark blue with white spots and a wide flat head."
+  },
+  "swordfish": {
+   "name": "Swordfish",
+   "group": "animals",
+   "family": "Fish",
+   "tags": [
+    "fish",
+    "swordfish",
+    "ocean",
+    "bill"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "swordfish.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.14,
+    "height": 0.66,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.63,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.43,
+    "height": 5.3,
+    "stride": 0.24,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.07,
+      "cooldown": 0.9
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 60,
+    "damage": 16,
+    "speed": 3.6,
+    "aggression": 40,
+    "sight": 16
+   },
+   "temper": "defensive",
+   "moves": "swim",
+   "voice": {
+    "preset": "fish",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "Dark purple-grey above, silver below, with a long flat sword of a bill and a crescent tail."
+  },
+  "marlin": {
+   "name": "Marlin",
+   "group": "animals",
+   "family": "Fish",
+   "tags": [
+    "fish",
+    "marlin",
+    "ocean",
+    "bill",
+    "sail"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "marlin.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.11,
+    "height": 0.783,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.74,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.5,
+    "height": 6.3,
+    "stride": 0.28,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.21,
+      "cooldown": 0.9
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 70,
+    "damage": 16,
+    "speed": 3.8,
+    "aggression": 35,
+    "sight": 16
+   },
+   "temper": "defensive",
+   "moves": "swim",
+   "voice": {
+    "preset": "fish",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "Deep blue with pale blue bars, a pointed bill and a long sail of a back fin."
+  },
+  "tuna": {
+   "name": "Tuna",
+   "group": "animals",
+   "family": "Fish",
+   "tags": [
+    "fish",
+    "tuna",
+    "ocean",
+    "fast"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "tuna.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.1,
+    "height": 0.412,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.81,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.28,
+    "height": 3.3,
+    "stride": 0.16,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.79,
+      "cooldown": 0.9
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 40,
+    "damage": 6,
+    "speed": 3.8,
+    "aggression": 15,
+    "sight": 14
+   },
+   "temper": "passive",
+   "moves": "swim",
+   "voice": {
+    "preset": "fish",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A big, torpedo-shaped ocean fish, dark blue above and silver below, with yellow fins."
+  },
+  "fish": {
+   "name": "Fish",
+   "group": "animals",
+   "family": "Fish",
+   "tags": [
+    "fish",
+    "perch",
+    "river",
+    "lake",
+    "common"
+   ],
+   "packs": [
+    "survival",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "fish.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.29,
+    "height": 0.116,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.08,
+    "height": 0.9,
+    "stride": 0.043,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.44,
+      "cooldown": 0.9
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 4,
+    "damage": 1,
+    "speed": 2.4,
+    "aggression": 5,
+    "sight": 8
+   },
+   "temper": "skittish",
+   "moves": "swim",
+   "voice": {
+    "preset": "fish",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "An ordinary freshwater fish: olive-gold with dark bars and orange fins (a perch)."
+  },
+  "salmon": {
+   "name": "Salmon",
+   "group": "animals",
+   "family": "Fish",
+   "tags": [
+    "fish",
+    "salmon",
+    "river",
+    "sea"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "salmon.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.52,
+    "height": 0.175,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.14,
+    "height": 1.4,
+    "stride": 0.077,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.51,
+      "cooldown": 0.9
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 10,
+    "damage": 2,
+    "speed": 3.0,
+    "aggression": 10,
+    "sight": 10
+   },
+   "temper": "skittish",
+   "moves": "swim",
+   "voice": {
+    "preset": "fish",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A silver river fish with a blue-grey back and small black spots."
+  },
+  "piranha": {
+   "name": "Piranha",
+   "group": "animals",
+   "family": "Fish",
+   "tags": [
+    "fish",
+    "piranha",
+    "river",
+    "jungle",
+    "teeth"
+   ],
+   "packs": [
+    "survival",
+    "horror"
+   ],
+   "sheet": {
+    "file": "piranha.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.3,
+    "height": 0.119,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.68,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.08,
+    "height": 1.0,
+    "stride": 0.043,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.44,
+      "cooldown": 0.9
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 6,
+    "damage": 6,
+    "speed": 3.2,
+    "aggression": 85,
+    "sight": 10
+   },
+   "temper": "hostile",
+   "moves": "swim",
+   "voice": {
+    "preset": "fish",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A deep-bodied silver fish with a red belly and a mouth of sharp teeth; bites anything in the water."
+  },
+  "barracuda": {
+   "name": "Barracuda",
+   "group": "animals",
+   "family": "Fish",
+   "tags": [
+    "fish",
+    "barracuda",
+    "reef",
+    "ocean",
+    "teeth"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "barracuda.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.78,
+    "height": 0.234,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.21,
+    "height": 1.9,
+    "stride": 0.12,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.65,
+      "cooldown": 0.9
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 30,
+    "damage": 12,
+    "speed": 3.8,
+    "aggression": 50,
+    "sight": 14
+   },
+   "temper": "defensive",
+   "moves": "swim",
+   "voice": {
+    "preset": "fish",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "Long, silver and toothy, with faint dark bars; quick to bite."
+  },
+  "anglerfish": {
+   "name": "Anglerfish",
+   "group": "animals",
+   "family": "Fish",
+   "tags": [
+    "fish",
+    "anglerfish",
+    "deep sea",
+    "lure",
+    "glow"
+   ],
+   "packs": [
+    "survival",
+    "horror"
+   ],
+   "sheet": {
+    "file": "anglerfish.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.51,
+    "height": 0.216,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.78,
+     1.69,
+     1.5,
+     1.5,
+     1.5,
+     1.77,
+     1.57,
+     1.5,
+     1.5,
+     1.5,
+     1.78,
+     1.64,
+     1.5,
+     1.5,
+     1.5,
+     1.77,
+     1.95,
+     1.5,
+     1.5,
+     1.5,
+     1.78,
+     1.87,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.79,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     6.06,
+     6.06
+    ]
+   },
+   "def": {
+    "radius": 0.14,
+    "height": 1.7,
+    "stride": 0.077,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.51,
+      "cooldown": 0.9
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 20,
+    "damage": 10,
+    "speed": 1.0,
+    "aggression": 50,
+    "sight": 8
+   },
+   "temper": "defensive",
+   "moves": "swim",
+   "voice": {
+    "preset": "fish",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A dark, round deep-sea fish with a huge toothy mouth and a glowing lure on a rod."
+  },
+  "lanternfish": {
+   "name": "Lanternfish",
+   "group": "animals",
+   "family": "Fish",
+   "tags": [
+    "fish",
+    "lanternfish",
+    "deep sea",
+    "glow",
+    "small"
+   ],
+   "packs": [
+    "survival",
+    "scifi"
+   ],
+   "sheet": {
+    "file": "lanternfish.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.2,
+    "height": 0.079,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.57,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.05,
+    "height": 0.6,
+    "stride": 0.03,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.41,
+      "cooldown": 0.9
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 3,
+    "damage": 1,
+    "speed": 2.6,
+    "aggression": 5,
+    "sight": 8
+   },
+   "temper": "skittish",
+   "moves": "swim",
+   "voice": {
+    "preset": "fish",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A small dark deep-sea fish with big eyes and rows of glowing dots."
+  },
+  "clownfish": {
+   "name": "Clownfish",
+   "group": "animals",
+   "family": "Fish",
+   "tags": [
+    "fish",
+    "clownfish",
+    "reef",
+    "small",
+    "orange"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "clownfish.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.19,
+    "height": 0.067,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.87,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.05,
+    "height": 0.5,
+    "stride": 0.03,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.41,
+      "cooldown": 0.9
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 3,
+    "damage": 1,
+    "speed": 2.0,
+    "aggression": 5,
+    "sight": 8
+   },
+   "temper": "skittish",
+   "moves": "swim",
+   "voice": {
+    "preset": "fish",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "Small, bright orange, with three white bands."
+  },
+  "lionfish": {
+   "name": "Lionfish",
+   "group": "animals",
+   "family": "Fish",
+   "tags": [
+    "fish",
+    "lionfish",
+    "reef",
+    "venomous",
+    "spines"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "lionfish.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.37,
+    "height": 0.178,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.59,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.1,
+    "height": 1.4,
+    "stride": 0.056,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.46,
+      "cooldown": 0.9
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 8,
+    "damage": 6,
+    "speed": 1.2,
+    "aggression": 40,
+    "sight": 8
+   },
+   "temper": "defensive",
+   "moves": "swim",
+   "voice": {
+    "preset": "fish",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "Red and white striped, with a crown of long venomous spines and fan-like fins."
+  },
+  "pufferfish": {
+   "name": "Pufferfish",
+   "group": "animals",
+   "family": "Fish",
+   "tags": [
+    "fish",
+    "pufferfish",
+    "reef",
+    "poison",
+    "spines"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "pufferfish.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.42,
+    "height": 0.112,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.11,
+    "height": 0.9,
+    "stride": 0.064,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.47,
+      "cooldown": 0.9
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 8,
+    "damage": 4,
+    "speed": 1.0,
+    "aggression": 30,
+    "sight": 8
+   },
+   "temper": "defensive",
+   "moves": "swim",
+   "voice": {
+    "preset": "fish",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A round spotted fish that blows itself up into a spiky ball when threatened."
+  },
+  "grouper": {
+   "name": "Grouper",
+   "group": "animals",
+   "family": "Fish",
+   "tags": [
+    "fish",
+    "grouper",
+    "reef",
+    "big"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "grouper.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.87,
+    "height": 0.264,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.54,
+     1.5,
+     1.5,
+     1.94,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.23,
+    "height": 2.1,
+    "stride": 0.128,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.68,
+      "cooldown": 0.9
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 50,
+    "damage": 8,
+    "speed": 1.4,
+    "aggression": 20,
+    "sight": 10
+   },
+   "temper": "passive",
+   "moves": "swim",
+   "voice": {
+    "preset": "fish",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A big, heavy, mottled brown reef fish with a wide mouth; lazy."
   },
   "manta_ray": {
    "name": "Manta ray",
@@ -357,18 +2858,18 @@
      1.5,
      1.5,
      1.5,
+     1.77,
+     3.12,
+     2.35,
      1.5,
      1.5,
      1.5,
      1.5,
      1.5,
      1.5,
-     1.5,
-     1.5,
-     1.5,
-     3.89,
-     5.81,
-     5.81
+     6.52,
+     13.47,
+     13.47
     ]
    },
    "def": {
@@ -504,10 +3005,10 @@
      1.5,
      1.5,
      1.5,
-     1.5,
-     3.89,
-     5.81,
-     5.81
+     1.6,
+     4.74,
+     7.69,
+     7.62
     ]
    },
    "def": {
@@ -644,10 +3145,10 @@
      1.5,
      1.5,
      1.5,
-     1.5,
-     3.89,
-     5.81,
-     5.81
+     2.02,
+     6.61,
+     9.71,
+     9.6
     ]
    },
    "def": {
@@ -716,8 +3217,8 @@
     "file": "octopus.png",
     "cols": 8,
     "tiles": 1,
-    "size": 0.92,
-    "height": 0.722,
+    "size": 0.66,
+    "height": 0.516,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -783,16 +3284,16 @@
      1.5,
      1.5,
      1.5,
-     1.5,
-     3.89,
-     5.81,
-     5.81
+     4.43,
+     9.5,
+     16.62,
+     16.62
     ]
    },
    "def": {
-    "radius": 0.2,
-    "height": 5.8,
-    "stride": 0.124,
+    "radius": 0.14,
+    "height": 4.1,
+    "stride": 0.089,
     "painChance": 0.4,
     "keepAway": 0,
     "blood": "blood",
@@ -815,7 +3316,7 @@
        }
       ],
       "minRange": 0,
-      "maxRange": 0.63,
+      "maxRange": 0.51,
       "cooldown": 0.9
      }
     ],
@@ -921,7 +3422,7 @@
      1.5,
      1.5,
      1.5,
-     1.5,
+     1.65,
      3.89,
      5.81,
      5.81
@@ -974,6 +3475,147 @@
    },
    "boss": false,
    "notes": "A pale pink squid, arrow-shaped, with two long hunting tentacles."
+  },
+  "giant_squid": {
+   "name": "Giant squid",
+   "group": "animals",
+   "family": "Cephalopods",
+   "tags": [
+    "squid",
+    "giant",
+    "kraken",
+    "deep sea",
+    "tentacles"
+   ],
+   "packs": [
+    "survival",
+    "horror",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "giant_squid.png",
+    "cols": 8,
+    "tiles": 3,
+    "size": 6.31,
+    "height": 1.353,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     2.09,
+     1.91,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.78,
+     3.89,
+     5.93,
+     5.93
+    ]
+   },
+   "def": {
+    "radius": 0.9,
+    "height": 10.8,
+    "stride": 0.433,
+    "painChance": 0.1,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.25,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.54,
+      "cooldown": 1.6
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 350,
+    "damage": 30,
+    "speed": 2.0,
+    "aggression": 70,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "swim",
+   "voice": {
+    "preset": "fish",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "A deep-red giant squid with huge eyes and long tentacles that grab and crush."
   },
   "cuttlefish": {
    "name": "Cuttlefish",
@@ -1112,6 +3754,146 @@
    "boss": false,
    "notes": "A broad, mottled cephalopod with a rippling skirt fin and short arms."
   },
+  "nautilus": {
+   "name": "Nautilus",
+   "group": "animals",
+   "family": "Cephalopods",
+   "tags": [
+    "nautilus",
+    "shell",
+    "cephalopod",
+    "deep sea",
+    "ancient"
+   ],
+   "packs": [
+    "survival",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "nautilus.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.47,
+    "height": 0.341,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.94,
+     3.89,
+     6.21,
+     6.21
+    ]
+   },
+   "def": {
+    "radius": 0.07,
+    "height": 2.7,
+    "stride": 0.044,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.43,
+      "cooldown": 0.9
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 10,
+    "damage": 1,
+    "speed": 0.8,
+    "aggression": 5,
+    "sight": 8
+   },
+   "temper": "passive",
+   "moves": "swim",
+   "voice": {
+    "preset": "fish",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "A striped coiled shell with a ring of little tentacles; drifts slowly."
+  },
   "jellyfish": {
    "name": "Jellyfish",
    "group": "animals",
@@ -1196,11 +3978,11 @@
      1.5,
      1.5,
      1.5,
-     1.5,
-     1.5,
-     3.89,
-     5.81,
-     5.81
+     2.99,
+     3.05,
+     7.0,
+     8.38,
+     7.58
     ]
    },
    "def": {
@@ -1269,7 +4051,7 @@
     "file": "box_jellyfish.png",
     "cols": 8,
     "tiles": 2,
-    "size": 1.67,
+    "size": 1.87,
     "height": 1.031,
     "frames": [
      "idle_r0",
@@ -1335,11 +4117,11 @@
      1.5,
      1.5,
      1.5,
-     1.5,
-     1.5,
-     3.89,
-     5.81,
-     5.81
+     4.17,
+     5.49,
+     8.8,
+     10.99,
+     10.02
     ]
    },
    "def": {
@@ -1408,7 +4190,7 @@
     "file": "lions_mane_jellyfish.png",
     "cols": 8,
     "tiles": 2,
-    "size": 2.68,
+    "size": 2.91,
     "height": 1.367,
     "frames": [
      "idle_r0",
@@ -1461,6 +4243,11 @@
      1.5,
      1.5,
      1.5,
+     1.58,
+     1.58,
+     1.67,
+     1.65,
+     1.68,
      1.5,
      1.5,
      1.5,
@@ -1469,16 +4256,11 @@
      1.5,
      1.5,
      1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     3.89,
-     5.81,
-     5.81
+     3.27,
+     3.59,
+     7.18,
+     8.7,
+     7.86
     ]
    },
    "def": {
@@ -1528,6 +4310,282 @@
    },
    "boss": false,
    "notes": "A big orange-red jelly with a mane of hundreds of long tentacles."
+  },
+  "crab": {
+   "name": "Crab",
+   "group": "animals",
+   "family": "Crustaceans",
+   "tags": [
+    "crab",
+    "crustacean",
+    "beach",
+    "shore",
+    "claws"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "crab.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.36,
+    "height": 0.098,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     2.78,
+     3.18,
+     2.98,
+     1.5,
+     3.29,
+     2.99,
+     1.5,
+     2.62,
+     3.17,
+     3.51,
+     3.5,
+     2.04,
+     2.43,
+     3.56,
+     3.19,
+     3.21,
+     1.89,
+     2.01,
+     3.25,
+     3.61,
+     3.29,
+     1.73,
+     2.81,
+     3.49,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     5.61,
+     10.0,
+     10.0
+    ]
+   },
+   "def": {
+    "radius": 0.05,
+    "height": 0.8,
+    "stride": 0.033,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.41,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 6,
+    "damage": 3,
+    "speed": 1.6,
+    "aggression": 40,
+    "sight": 8
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "crab",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "An orange-red shore crab that scuttles sideways and nips with raised claws."
+  },
+  "king_crab": {
+   "name": "King crab",
+   "group": "animals",
+   "family": "Crustaceans",
+   "tags": [
+    "crab",
+    "king crab",
+    "crustacean",
+    "cold sea",
+    "spiky"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "king_crab.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.49,
+    "height": 0.109,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.53,
+     3.86,
+     4.33,
+     4.08,
+     2.03,
+     4.46,
+     4.13,
+     2.17,
+     3.68,
+     4.4,
+     4.59,
+     4.57,
+     2.98,
+     3.54,
+     4.66,
+     4.35,
+     4.36,
+     2.88,
+     3.11,
+     4.42,
+     4.7,
+     4.35,
+     2.76,
+     3.82,
+     4.64,
+     1.57,
+     1.58,
+     1.5,
+     1.5,
+     1.5,
+     5.07,
+     8.83,
+     8.83
+    ]
+   },
+   "def": {
+    "radius": 0.06,
+    "height": 0.9,
+    "stride": 0.036,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.42,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 20,
+    "damage": 6,
+    "speed": 1.4,
+    "aggression": 40,
+    "sight": 8
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "crab",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "A big spiky dark-red crab on very long legs."
   },
   "lobster": {
    "name": "Lobster",
@@ -1613,10 +4671,10 @@
      1.5,
      1.5,
      1.5,
-     1.5,
-     3.89,
-     5.81,
-     5.81
+     1.82,
+     7.37,
+     13.24,
+     13.24
     ]
    },
    "def": {
@@ -1751,10 +4809,10 @@
      1.5,
      1.5,
      1.5,
-     1.5,
-     3.89,
-     5.81,
-     5.81
+     1.79,
+     5.92,
+     12.94,
+     12.94
     ]
    },
    "def": {
@@ -1891,9 +4949,9 @@
      1.5,
      1.5,
      1.5,
-     3.89,
-     5.81,
-     5.81
+     12.28,
+     21.75,
+     21.75
     ]
    },
    "def": {
@@ -2029,10 +5087,10 @@
      1.5,
      1.5,
      1.5,
-     1.5,
+     3.28,
      3.89,
-     5.81,
-     5.81
+     8.56,
+     8.56
     ]
    },
    "def": {
@@ -2082,6 +5140,144 @@
    },
    "boss": false,
    "notes": "A small golden seahorse, upright, curling its tail and fluttering its back fin."
+  },
+  "sea_anemone": {
+   "name": "Sea anemone",
+   "group": "animals",
+   "family": "Sea floor",
+   "tags": [
+    "anemone",
+    "sea anemone",
+    "reef",
+    "sting"
+   ],
+   "packs": [
+    "survival",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "sea_anemone.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.34,
+    "height": 0.222,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     3.01,
+     4.0,
+     3.01,
+     4.0,
+     3.01,
+     3.01,
+     4.0,
+     3.01,
+     4.0,
+     3.01,
+     3.01,
+     4.0,
+     3.01,
+     4.0,
+     3.01,
+     3.01,
+     4.0,
+     3.01,
+     4.0,
+     3.01,
+     3.01,
+     4.0,
+     3.01,
+     4.0,
+     3.01,
+     3.01,
+     3.01,
+     3.01,
+     3.01,
+     3.01,
+     5.86,
+     10.07,
+     10.07
+    ]
+   },
+   "def": {
+    "radius": 0.07,
+    "height": 1.8,
+    "stride": 0.078,
+    "painChance": 0.1,
+    "keepAway": 0,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.2,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.46,
+      "cooldown": 1.4
+     }
+    ]
+   },
+   "stats": {
+    "health": 6,
+    "damage": 4,
+    "speed": 0.0,
+    "aggression": 50,
+    "sight": 2
+   },
+   "temper": "defensive",
+   "moves": "static",
+   "voice": {
+    "preset": "fish",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A pink anemone on the rocks, waving its tentacles; they sting if you touch them."
   },
   "clam": {
    "name": "Clam",
@@ -2139,39 +5335,39 @@
      "death4"
     ],
     "ground": [
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     3.89,
-     5.81,
-     5.81
+     3.27,
+     4.96,
+     4.09,
+     4.96,
+     3.27,
+     3.27,
+     4.96,
+     4.09,
+     4.96,
+     3.27,
+     3.27,
+     4.96,
+     4.09,
+     4.96,
+     3.27,
+     3.27,
+     4.96,
+     4.09,
+     4.96,
+     3.27,
+     3.27,
+     4.96,
+     4.09,
+     4.96,
+     3.27,
+     3.27,
+     3.27,
+     3.27,
+     3.27,
+     3.27,
+     6.44,
+     11.11,
+     11.11
     ]
    },
    "def": {
@@ -2240,7 +5436,7 @@
     "cols": 8,
     "tiles": 1,
     "size": 0.18,
-    "height": 0.059,
+    "height": 0.053,
     "frames": [
      "idle_r0",
      "idle_r1",
@@ -2277,44 +5473,44 @@
      "death4"
     ],
     "ground": [
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     3.89,
-     5.81,
-     5.81
+     4.16,
+     5.13,
+     3.45,
+     5.13,
+     4.16,
+     4.16,
+     5.13,
+     3.45,
+     5.13,
+     4.16,
+     4.16,
+     5.13,
+     3.45,
+     5.13,
+     4.16,
+     4.16,
+     5.13,
+     3.45,
+     5.13,
+     4.16,
+     4.16,
+     5.13,
+     3.45,
+     5.13,
+     4.16,
+     4.16,
+     4.16,
+     4.16,
+     4.16,
+     4.16,
+     8.38,
+     14.61,
+     14.61
     ]
    },
    "def": {
     "radius": 0.05,
-    "height": 0.5,
+    "height": 0.4,
     "stride": 0.056,
     "painChance": 0.1,
     "keepAway": 0,
@@ -2358,6 +5554,142 @@
    },
    "boss": false,
    "notes": "A rough grey oyster that opens to show a pearl."
+  },
+  "mussel": {
+   "name": "Mussel",
+   "group": "animals",
+   "family": "Shellfish",
+   "tags": [
+    "mussel",
+    "shellfish",
+    "shore"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "mussel.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.12,
+    "height": 0.036,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     4.96,
+     4.86,
+     2.26,
+     4.86,
+     4.96,
+     4.96,
+     4.86,
+     2.26,
+     4.86,
+     4.96,
+     4.96,
+     4.86,
+     2.26,
+     4.86,
+     4.96,
+     4.96,
+     4.86,
+     2.26,
+     4.86,
+     4.96,
+     4.96,
+     4.86,
+     2.26,
+     4.86,
+     4.96,
+     4.96,
+     4.96,
+     4.96,
+     4.96,
+     4.96,
+     10.13,
+     17.76,
+     17.76
+    ]
+   },
+   "def": {
+    "radius": 0.05,
+    "height": 0.4,
+    "stride": 0.043,
+    "painChance": 0.1,
+    "keepAway": 0,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.41,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 3,
+    "damage": 0,
+    "speed": 0.0,
+    "aggression": 0,
+    "sight": 1
+   },
+   "temper": "passive",
+   "moves": "static",
+   "voice": {
+    "preset": "fish",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A blue-black mussel shell, slightly open."
   },
   "sea_star": {
    "name": "Sea star",
@@ -2419,34 +5751,34 @@
      1.5,
      1.5,
      1.5,
+     2.01,
+     4.43,
+     4.65,
+     2.63,
+     1.78,
+     1.5,
+     1.5,
+     2.38,
+     3.97,
+     3.31,
+     1.95,
+     1.5,
+     1.5,
+     1.5,
+     1.95,
+     4.99,
+     3.93,
      1.5,
      1.5,
      1.5,
      1.5,
      1.5,
      1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     3.89,
-     5.81,
-     5.81
+     1.93,
+     2.76,
+     9.23,
+     17.17,
+     17.17
     ]
    },
    "def": {
@@ -2567,6 +5899,7 @@
      1.5,
      1.5,
      1.5,
+     1.51,
      1.5,
      1.5,
      1.5,
@@ -2574,16 +5907,15 @@
      1.5,
      1.5,
      1.5,
+     1.59,
+     2.04,
+     3.24,
      1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     3.89,
-     5.81,
-     5.81
+     2.47,
+     2.15,
+     4.35,
+     8.57,
+     8.57
     ]
    },
    "def": {
@@ -2687,39 +6019,39 @@
      "death4"
     ],
     "ground": [
+     3.33,
+     2.75,
      1.5,
+     2.71,
+     3.49,
+     3.47,
+     2.9,
      1.5,
+     2.71,
+     3.49,
+     3.47,
+     2.9,
      1.5,
+     2.71,
+     3.5,
+     3.47,
+     2.89,
      1.5,
+     2.71,
+     3.49,
+     3.47,
+     2.9,
      1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     1.5,
-     3.89,
-     5.81,
-     5.81
+     2.71,
+     3.5,
+     3.78,
+     5.58,
+     3.6,
+     1.89,
+     2.24,
+     4.23,
+     7.74,
+     7.74
     ]
    },
    "def": {
@@ -2768,6 +6100,146 @@
    },
    "boss": false,
    "notes": "A fat, warty brown sea cucumber lying on the sea floor."
+  },
+  "giant_spider_crab": {
+   "name": "Giant spider crab",
+   "group": "animals",
+   "family": "Crustaceans",
+   "tags": [
+    "crab",
+    "spider crab",
+    "giant",
+    "crustacean",
+    "deep sea",
+    "threat"
+   ],
+   "packs": [
+    "survival",
+    "horror"
+   ],
+   "sheet": {
+    "file": "giant_spider_crab.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 1.91,
+    "height": 0.509,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     3.8,
+     4.49,
+     3.97,
+     1.63,
+     4.54,
+     4.19,
+     2.05,
+     3.42,
+     4.52,
+     4.58,
+     4.49,
+     2.61,
+     3.34,
+     4.64,
+     4.44,
+     4.36,
+     2.56,
+     3.0,
+     4.5,
+     4.68,
+     4.31,
+     2.51,
+     3.49,
+     4.66,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     5.35,
+     9.25,
+     9.25
+    ]
+   },
+   "def": {
+    "radius": 0.14,
+    "height": 4.1,
+    "stride": 0.111,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.2,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.93,
+      "cooldown": 1.4
+     }
+    ]
+   },
+   "stats": {
+    "health": 90,
+    "damage": 16,
+    "speed": 1.6,
+    "aggression": 75,
+    "sight": 10
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "crab",
+    "pitch": 0.6
+   },
+   "boss": false,
+   "notes": "An orange deep-sea crab with a knobbly shell and legs as wide as a room; it stalks divers and pinches hard."
   }
  }
 }

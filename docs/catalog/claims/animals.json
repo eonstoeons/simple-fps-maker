@@ -1293,6 +1293,7 @@
   "covers": [
    "creature:snake",
    "creature:cobra",
+   "creature:python",
    "creature:rattlesnake",
    "creature:viper"
   ],
@@ -1302,7 +1303,12 @@
   "name": "Giant snake",
   "cat": "Enemies and monsters",
   "sub": "Animal threats",
-  "blocked": "Not a mammal: it belongs to the reptiles artists (tools/art/animals.py only builds mammals and farm birds), and no reptiles pack has one yet. Claim it once theirs exists."
+  "covers": [
+   "creature:giant_snake",
+   "creature:python",
+   "creature:boa"
+  ],
+  "notes": "Made by the reptiles pack (wildlife-reptiles)."
  },
  {
   "name": "Crocodile",
@@ -1344,12 +1350,18 @@
   "name": "Shark",
   "cat": "Enemies and monsters",
   "sub": "Animal threats",
-  "blocked": "Not a mammal: it belongs to the marine life artists (tools/art/animals.py only builds mammals and farm birds), and no marine life pack has one yet. Claim it once theirs exists."
+  "covers": [
+   "creature:great_white_shark"
+  ],
+  "notes": "Made by the marine life pack (wildlife-marine)."
  },
  {
   "name": "Giant spider crab",
   "cat": "Enemies and monsters",
   "sub": "Animal threats",
-  "blocked": "Not a mammal: it belongs to the marine life artists (tools/art/animals.py only builds mammals and farm birds), and no marine life pack has one yet. Claim it once theirs exists."
+  "covers": [
+   "creature:giant_spider_crab"
+  ],
+  "notes": "Made by the marine life pack (wildlife-marine)."
  }
 ]

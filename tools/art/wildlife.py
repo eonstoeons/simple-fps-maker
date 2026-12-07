@@ -3452,6 +3452,12 @@ species('boa', 'reptiles', 'snake', 'Boa', 'Reptiles', ['snake', 'boa', 'constri
         dict(segs=24, girth=0.038, pattern='saddles', period=2, head=('oval', 2.6, 1.4, 0.85), wave=(0.55, 40), idle_raise=10,
              col=dict(SNAKE_COL, body='#a39a86', belly='#e2d8bc', mark='#4a1a12', mark2='#8e3422', head='#8a826e', head_mark='#4a1a12')),
         notes='Pale with red-brown saddles; a heavy constrictor.')
+species('giant_snake', 'reptiles', 'snake', 'Giant snake', 'Reptiles', ['snake', 'giant', 'anaconda', 'constrictor', 'swamp', 'jungle', 'threat'],
+        ['survival', 'horror', 'fantasy'],
+        ('model', 9.0), snake_behave('hostile', health=220, damage=26, speed=1.5, aggression=85, sight=14, pitch=0.5),
+        dict(segs=30, girth=0.04, pattern='spots', period=2, head=('oval', 2.9, 1.5, 0.85), wave=(0.55, 40), idle_raise=14,
+             col=dict(SNAKE_COL, body='#4a5a2a', belly='#c8c088', mark='#121408', mark2='#6a6a30', head='#46542a', head_mark='#121408')),
+        notes='A huge olive-green swamp snake with black spots, as long as a bus; it hunts people, strikes and crushes.')
 species('rattlesnake', 'reptiles', 'snake', 'Rattlesnake', 'Reptiles', ['snake', 'rattlesnake', 'venomous', 'desert', 'viper'], ['survival', 'urban'],
         ('model', 1.4), snake_behave('defensive', health=20, damage=15, speed=1.4, aggression=60, sight=10, voice='rattle'),
         dict(segs=22, girth=0.04, pattern='diamonds', period=2, rattle=True, head=('tri', 2.5, 1.55, 0.85),
@@ -3873,6 +3879,13 @@ species('king_crab', 'marine', 'crust', 'King crab', 'Crustaceans', ['crab', 'ki
         dict(shell=(0.45, 0.42, 0.2), legs=(0.55, 0.6, 0.03), claw=(0.25, 0.25, 0.18, 0.06), spikes=40, stand=0.6,
              col=dict(shell='#a8281c', belly='#e6c8a8', leg='#b0301e', claw='#a8281c', spike='#e8a080', eye='#0a0a0a', stalk='#a8281c')),
         notes='A big spiky dark-red crab on very long legs.')
+species('giant_spider_crab', 'marine', 'crust', 'Giant spider crab', 'Crustaceans', ['crab', 'spider crab', 'giant', 'crustacean', 'deep sea', 'threat'],
+        ['survival', 'horror'],
+        ('model', 0.5, 2.0), bug_behave('hostile', health=90, damage=16, speed=1.6, aggression=75, sight=10, voice='insect-click', pitch=0.6, stride_f=0.25,
+                                         attacks=[bite(0.55, cooldown=1.4, wind=0.4, hit=0.2)]),
+        dict(shell=(0.42, 0.48, 0.24), legs=(1.05, 1.15, 0.022), claw=(0.45, 0.42, 0.2, 0.05), spikes=30, stand=0.75, eyes=0.1, rostrum=0.12,
+             col=dict(shell='#d06a3a', belly='#f0dcc0', leg='#d87a46', claw='#d06a3a', spike='#f4e6d0', eye='#0a0a0a', stalk='#d06a3a')),
+        notes='An orange deep-sea crab with a knobbly shell and legs as wide as a room; it stalks divers and pinches hard.')
 species('lobster', 'marine', 'crust', 'Lobster', 'Crustaceans', ['lobster', 'crustacean', 'sea', 'claws'], ['survival'],
         ('len', 0.6, 1.5), bug_behave('defensive', health=12, damage=5, speed=1.2, aggression=35, sight=8, voice='insect-click', pitch=0.9, stride_f=0.15),
         dict(kind='lobster', side_walk=False, shell=(0.17, 0.34, 0.15), legs=(0.22, 0.26, 0.016), claw=(0.24, 0.28, 0.42, 0.13), tail=(6, 0.72, 0.13),
@@ -4182,14 +4195,14 @@ species('sea_cucumber', 'marine', 'snake', 'Sea cucumber', 'Sea floor', ['sea cu
 # 12 samples) and passed. Only checked species go into the packs.
 
 CHECKED = {
-    'crocodile': 2, 'alligator': 1, 'caiman': 1, 'gharial': 1, 'lizard': 2, 'gecko': 1, 'iguana': 1, 'chameleon': 2, 'monitor_lizard': 1, 'komodo_dragon': 1,
-    'skink': 1, 'anole': 1, 'salamander': 1, 'newt': 1, 'axolotl': 2, 'snake': 2, 'cobra': 2, 'rattlesnake': 2, 'viper': 1, 'mamba': 1, 'sea_snake': 1,
-    'caecilian': 1,
-    'eel': 1, 'moray_eel': 1, 'octopus': 1, 'squid': 1, 'cuttlefish': 1, 'jellyfish': 1, 'box_jellyfish': 1, 'lions_mane_jellyfish': 1,
-    'lobster': 1, 'shrimp': 1, 'krill_swarm': 1, 'seahorse': 1, 'clam': 1, 'oyster': 1, 'sea_star': 1, 'sea_urchin': 1, 'sea_cucumber': 1,
-    'stingray': 1, 'electric_ray': 1, 'manta_ray': 1,
-    'worm': 1, 'centipede': 1, 'millipede': 1, 'horseshoe_crab': 1, 'beetle': 1, 'stag_beetle': 1, 'rhinoceros_beetle': 1, 'ladybug': 1, 'cockroach': 1,
-    'praying_mantis': 1, 'stick_insect': 1, 'leaf_insect': 1, 'grasshopper': 1, 'cricket': 1,
+    'crocodile': 2, 'alligator': 2, 'caiman': 2, 'gharial': 2, 'lizard': 2, 'gecko': 2, 'iguana': 2, 'chameleon': 2, 'monitor_lizard': 2, 'komodo_dragon': 2,
+    'skink': 2, 'anole': 2, 'salamander': 2, 'newt': 2, 'axolotl': 2, 'snake': 2, 'cobra': 2, 'rattlesnake': 2, 'viper': 2, 'mamba': 2, 'sea_snake': 2,
+    'caecilian': 2,
+    'eel': 2, 'moray_eel': 2, 'octopus': 2, 'squid': 2, 'cuttlefish': 2, 'jellyfish': 2, 'box_jellyfish': 2, 'lions_mane_jellyfish': 2,
+    'lobster': 2, 'shrimp': 2, 'krill_swarm': 2, 'seahorse': 2, 'clam': 2, 'oyster': 2, 'sea_star': 2, 'sea_urchin': 2, 'sea_cucumber': 2,
+    'stingray': 2, 'electric_ray': 2, 'manta_ray': 2,
+    'worm': 2, 'centipede': 2, 'millipede': 2, 'horseshoe_crab': 2, 'beetle': 2, 'stag_beetle': 2, 'rhinoceros_beetle': 2, 'ladybug': 2, 'cockroach': 2,
+    'praying_mantis': 2, 'stick_insect': 2, 'leaf_insect': 2, 'grasshopper': 2, 'cricket': 2,
     'cicada': 1, 'butterfly': 1, 'moth': 1, 'dragonfly': 1, 'damselfly': 1, 'bumblebee': 1, 'wasp': 1, 'hornet': 1, 'spider': 1, 'tarantula': 1,
     'black_widow': 1, 'scorpion': 1, 'tick': 1, 'mite': 1, 'bee_swarm': 1, 'fly_swarm': 1, 'mosquito_swarm': 1, 'firefly_swarm': 1, 'locust_swarm': 1,
     'ant_swarm': 1, 'termite_swarm': 1, 'slug': 1, 'caterpillar': 1, 'crow': 2, 'raven': 2, 'eagle': 2, 'vulture': 2, 'pigeon': 2, 'penguin': 2, 'hawk':
@@ -4199,6 +4212,11 @@ CHECKED = {
     'puffin': 1, 'cassowary': 1, 'great_white_shark': 1, 'reef_shark': 1, 'tiger_shark': 1, 'hammerhead_shark': 1,
     'whale_shark': 1, 'swordfish': 1, 'marlin': 1, 'tuna': 1, 'fish': 1, 'salmon': 1,
     'piranha': 1, 'barracuda': 1, 'anglerfish': 1, 'lanternfish': 1, 'clownfish': 1, 'lionfish': 1,
+    'pufferfish': 1, 'grouper': 1, 'frog': 2, 'tree_frog': 2, 'poison_dart_frog': 2, 'toad': 2,
+    'tortoise': 2, 'turtle': 2, 'sea_turtle': 2, 'snapping_turtle': 2, 'crab': 2,
+    'king_crab': 2,
+    'sea_anemone': 1, 'mussel': 2, 'nautilus': 2, 'giant_squid': 2, 'python': 2, 'boa': 2,
+    'giant_snake': 1, 'giant_spider_crab': 1,
 }
 for _sid, _p in CHECKED.items():
     SPECIES[_sid]['checked'] = _p
@@ -4538,7 +4556,7 @@ VOICES = {
     'viper': ('rattlesnake', 1.1), 'mamba': ('snake', 0.95), 'sea_snake': ('snake', 1.1), 'caecilian': ('parasite', 0.8), 'tortoise': ('snake', 0.8),
     'turtle': ('snake', 0.9), 'sea_turtle': ('snake', 0.8), 'snapping_turtle': ('snake', 0.7), 'frog': ('frog', 1.0), 'tree_frog': ('frog', 1.6),
     'poison_dart_frog': ('frog', 1.8), 'toad': ('frog', 0.8), 'salamander': ('sludge', 1.6), 'newt': ('sludge', 1.7), 'axolotl': ('fish', 1.2),
-    'crab': ('crab', 1.0), 'king_crab': ('crab', 0.8), 'lobster': ('crab', 0.9), 'shrimp': ('crab', 1.4), 'horseshoe_crab': ('crab', 0.9),
+    'crab': ('crab', 1.0), 'king_crab': ('crab', 0.8), 'giant_spider_crab': ('crab', 0.6), 'giant_snake': ('snake', 0.5), 'lobster': ('crab', 0.9), 'shrimp': ('crab', 1.4), 'horseshoe_crab': ('crab', 0.9),
     'beetle': ('insect', 1.5), 'stag_beetle': ('insect', 1.3), 'rhinoceros_beetle': ('insect', 1.2), 'ladybug': ('insect', 1.8), 'cockroach': ('insect', 1.5),
     'praying_mantis': ('insect', 1.4), 'stick_insect': ('insect', 1.6), 'leaf_insect': ('insect', 1.6), 'grasshopper': ('cricket', 1.0), 'cricket': ('cricket', 1.1),
     'cicada': ('cricket', 0.8), 'butterfly': ('spirit', 1.3), 'moth': ('wasp', 1.1), 'dragonfly': ('wasp', 0.9), 'damselfly': ('wasp', 1.1), 'bumblebee': ('wasp', 1.0),
@@ -4679,4 +4697,8 @@ if BLENDER:
     main_blender()
 elif __name__ == '__main__':
     if '--sheets' in sys.argv:
-        main_sheets(sy
+        main_sheets(sys.argv[1:])
+    elif '--claims' in sys.argv:
+        main_claims()
+    else:
+        print(__doc__)

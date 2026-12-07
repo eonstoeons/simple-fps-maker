@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { textureExists } from '../assets/builtin';
 import { createLevel } from './defaults';
-import { cellAt, cellIndex, createRoom, paintCells, placeDoor } from './ops';
+import { cellAt, cellIndex, createRoom, paintCells, placeDoor, setHeights, updateCells } from './ops';
 import { getRoomPreset } from './presets';
 import { replaceTextures, restyleRooms, roomCells, searchTextures, selectionCells, SURFACE_DEFAULTS, textureSurfaces } from './surfaces';
 import { OPEN, SKY, type Floor } from './types';
@@ -27,6 +27,28 @@ describe('texture search', () => {
     expect(searchTextures({ pack: 'medieval', surface: 'ceiling' }).every((t) => t.packs?.includes('medieval') && t.category === 'ceiling')).toBe(true);
     expect(searchTextures({ search: 'no such words anywhere' })).toEqual([]);
     expect(searchTextures().length).toBeGreaterThan(400);
+  });
+
+  it('puts the best match first, so the guide’s searches find what the owner asked for', () => {
+    const first = (surface: 'floor' | 'ceiling' | 'wall', search: string) => searchTextures({ surface, search })[0]?.id;
+    expect(first('floor', 'cracked concrete')).toBe('floor_concrete_cracked');
+    expect(first('ceiling', 'stained suspended')).toBe('ceil_panels');
+    expect(first('ceiling', 'suspended')).toBe('ceil_panels'); // stained tiles, not the bare grid with tiles missing
+    expect(first('floor', 'sterile white epoxy')).toBe('floor_epoxy_white');
+    expect(first('ceiling', 'illuminated modular')).toBe('ceil_light_panel');
+    expect(first('ceiling', 'light panel')).toBe('ceil_light_panel'); // the words together in its name
+    expect(first('floor', 'damaged damp concrete')).toBe('floor_concrete_damp');
+    expect(first('ceiling', 'exposed concrete')).toBe('ceil_concrete');
+    expect(first('wall', 'cracked concrete')).toBe('wall_concrete_cracked');
+    expect(first('floor', 'stone dungeon')).toBe('floor_dungeon');
+    expect(first('ceiling', 'vaulted stone')).toBe('ceil_vault');
+    expect(first('floor', 'metal grating')).toBe('floor_grate');
+    expect(searchTextures({ surface: 'ceiling', search: 'industrial steel' })[0].tags).toContain('steel');
+    // Every word must match, unless any will do: then the most words first.
+    expect(searchTextures({ surface: 'ceiling', search: 'exposed marble' })).toEqual([]);
+    const any = searchTextures({ surface: 'ceiling', search: 'exposed concrete marble', match: 'any' });
+    expect(any[0].id).toBe('ceil_concrete');
+    expect(any.length).toBeGreaterThan(5);
   });
 
   it('says which surfaces a texture suits, as the editor offers them', () => {
@@ -76,6 +98,7 @@ describe('restyling rooms', () => {
     const at = (x: number, y: number) => cellAt(r.floor, x, y)!;
     expect([at(4, 4).floor, at(4, 4).ceiling, at(4, 4).light, at(4, 4).lightFx]).toEqual([p.floor, p.ceiling, p.light, p.lightFx]);
     expect([at(12, 4).floor, at(2, 2).wall, at(17, 7).wall]).toEqual([p.floor, p.wall, p.wall]);
+    expect(at(4, 4).wall).toBe(p.wall); // the face a step or raised floor would show
     expect(at(5, 5).floor).toBe(OPEN);
     expect(at(10, 4).door?.texture).toBe('door_metal');
     expect(at(4, 14).floor).toBe('floor_concrete'); // the third room is not named
@@ -96,6 +119,21 @@ describe('restyling rooms', () => {
     const inside = new Set(room.area);
     expect(r.floor.things.every((t) => inside.has(Math.floor(t.y) * f.width + Math.floor(t.x)))).toBe(true);
     expect(restyleRooms(f, [room], {}).floor).toBe(f);
+  });
+
+  it('furniture keeps off holes, steps, water, lifts and the player start', () => {
+    let f = rooms();
+    // The third room: inside x 3..6, y 13..16. Its four corners are where furniture goes first.
+    f = paintCells(f, [{ x: 3, y: 13 }], { mode: 'floor', texture: OPEN, ceiling: 'ceil_panels' });
+    f = setHeights(f, [cellIndex(f, 6, 16)], { floorHeight: 2 });
+    f = { ...f, things: [...f.things, { id: 'start', type: 'player_start', x: 6.5, y: 13.5, angle: 0, props: {} }] };
+    f = updateCells(f, [cellIndex(f, 3, 16)], (c) => ({ ...c, water: { depth: 'shallow', color: 'clear' } as never }));
+    f = updateCells(f, [cellIndex(f, 4, 14)], (c) => ({ ...c, lift: { to: 8 } as never }));
+    const room = roomCells(f, { x: 4, y: 15 })!;
+    const r = restyleRooms(f, [room], {}, 'lab');
+    const added = r.floor.things.filter((t) => !f.things.includes(t)).map((t) => `${Math.floor(t.x)},${Math.floor(t.y)}`);
+    expect(added.length).toBe(r.furniture);
+    for (const cell of ['3,13', '6,16', '5,16', '6,15', '6,13', '3,16', '4,14']) expect(added).not.toContain(cell);
   });
 
   it('a reset puts the default textures back', () => {
@@ -141,8 +179,16 @@ describe('replacing textures', () => {
       'door_metal',
     ]);
     expect(replaceTextures(r.floor, null, 'wall_brick', textureExists).counts).toEqual({ wall: 0, floor: 0, ceiling: 0, step: 0, door: 0 });
-    // A sky and a hole in the floor are not missing textures.
+    // A sky and a hole in the floor are not missing textures; a wall of 'open' or 'sky' is.
     const open = paintCells(r.floor, [{ x: 5, y: 5 }], { mode: 'floor', texture: OPEN, ceiling: SKY });
     expect(replaceTextures(open, null, (s) => SURFACE_DEFAULTS[s], textureExists).floor).toBe(open);
+    const holes = paintCells(paintCells(open, [{ x: 2, y: 4 }], { mode: 'wall', texture: OPEN }), [{ x: 2, y: 5 }], { mode: 'wall', texture: SKY });
+    const fixed = replaceTextures(holes, null, (s) => SURFACE_DEFAULTS[s], textureExists);
+    expect(fixed.counts).toEqual({ wall: 2, floor: 0, ceiling: 0, step: 0, door: 0 });
+    expect([cellAt(fixed.floor, 2, 4)!.wall, cellAt(fixed.floor, 2, 5)!.wall, cellAt(fixed.floor, 5, 5)!.floor]).toEqual([
+      'wall_concrete',
+      'wall_concrete',
+      OPEN,
+    ]);
   });
 });

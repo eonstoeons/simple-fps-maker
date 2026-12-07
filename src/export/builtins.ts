@@ -10,7 +10,9 @@
  * What counts as used, across every map, episode and campaign of the project:
  * - every string anywhere in the project (maps, story, dialogues, documents,
  *   campaigns, settings) that names a built-in texture, sprite, prop, creature
- *   (enemy_<id>, creature:<id> or its id) or weapon (weapon_<id> or its id):
+ *   (enemy_<id>, creature:<id> or its id) or weapon (weapon_<id> or its id; the
+ *   weapon library's too: its pictures, pickup and what it throws), or a weapon
+ *   library ammunition pickup:
  *   things placed (enemies, pickups, decorations, signs, documents, artifacts,
  *   people) and their settings, painted cells and doors (room styles applied
  *   are painted cells and placed things), story events that give weapons;
@@ -24,11 +26,13 @@
  * Built-in sounds and music are made in code, so there is nothing to leave out.
  * Pictures this file does not know about (a list added later) are never left out.
  */
-import { BUILTIN_SPRITES, BUILTIN_TEXTURES, WEAPON_FRAMES, enemySheetUrl } from '../assets/builtin';
+import { BUILTIN_SPRITES, BUILTIN_TEXTURES, WEAPON_FRAMES, enemySheetUrl, getSprite, packWeaponSprites } from '../assets/builtin';
 import { CLASSIC_ENEMY_IDS, CREATURE_LIST, PROP_LIST, getCreature, getProp } from '../assets/library';
 import { LEFT_OUT_URL } from '../assets/leftOut';
+import { PACK_AMMO, PACK_PICTURE_URLS, PACK_WEAPON_LIST, getPackWeapon, packWeaponUrls } from '../assets/weaponPacks';
 import { DEFAULT_TEXTURES } from '../project/defaults';
-import { WEAPON_IDS, thingInfo } from '../project/things';
+import { ALL_WEAPON_IDS } from '../project/rules';
+import { thingInfo } from '../project/things';
 import type { Project, ThingType } from '../project/types';
 import { ENEMY_SHEETS } from '../runtime/enemies';
 import { FIGHTER_SHEET_URL } from '../runtime/fighters';
@@ -48,7 +52,9 @@ export interface UsedBuiltins {
 const textureIds = new Set(BUILTIN_TEXTURES.map((t) => t.id));
 const spriteIds = new Set(BUILTIN_SPRITES.map((s) => s.id));
 const classicIds = new Set<string>(CLASSIC_ENEMY_IDS);
-const weaponIds = new Set<string>(WEAPON_IDS);
+const weaponIds = new Set<string>(ALL_WEAPON_IDS);
+/** A weapon library picture shown in the world: a pack ammunition pickup (ammo_revolver, ammo_rocks…). */
+const isPackSprite = (s: string) => /^(ammo_|weapon_|thrown_)/.test(s) && !spriteIds.has(s) && !!getSprite(s);
 const isCreature = (id: string) => classicIds.has(id) || !!getCreature(id);
 
 /** The built-in pictures a project's game can show (see the top of this file). */
@@ -66,7 +72,7 @@ export function usedBuiltins(project: Project): UsedBuiltins {
     if (seen.has(s)) return;
     seen.add(s);
     if (textureIds.has(s)) u.textures.add(s);
-    if (spriteIds.has(s)) u.sprites.add(s);
+    if (spriteIds.has(s) || isPackSprite(s)) u.sprites.add(s);
     if (getProp(s)) u.props.add(s);
     if (isCreature(s)) u.creatures.add(s);
     if (weaponIds.has(s)) u.weapons.add(s);
@@ -90,7 +96,7 @@ export function usedBuiltins(project: Project): UsedBuiltins {
   walk(rest);
   walk(otherSettings);
   // The start weapons (the knife when none is set).
-  const start = WEAPON_IDS.filter((w) => weapons?.[w]?.start);
+  const start = ALL_WEAPON_IDS.filter((w) => weapons?.[w]?.start);
   for (const w of start.length ? start : ['knife']) u.weapons.add(w);
   if (multiplayer?.enabled) {
     walk(multiplayer);
@@ -114,6 +120,10 @@ function knownPictures(): Map<string, string> {
   for (const c of CREATURE_LIST) add(`creature:${c.id}`, c.url);
   for (const p of PROP_LIST) add(`prop:${p.id}`, p.url);
   for (const [w, frames] of Object.entries(WEAPON_FRAMES)) for (const f of Object.values(frames)) add(`weapon:${w}`, f.url);
+  // The weapon library: each weapon's pickup and what it throws, the ammunition pickups, and pictures no weapon uses.
+  for (const w of PACK_WEAPON_LIST) for (const url of packWeaponUrls(w)) add(`weapon:${w.id}`, url);
+  for (const a of PACK_AMMO.values()) add(`sprite:${a.id}`, a.url);
+  for (const url of PACK_PICTURE_URLS) add('weapon-library', url);
   add('fighters', FIGHTER_SHEET_URL);
   return out;
 }
@@ -129,6 +139,12 @@ function keptUrls(u: UsedBuiltins): Set<string> {
   }
   for (const id of u.props) keep.add(getProp(id)?.url ?? '');
   for (const w of u.weapons) for (const f of Object.values(WEAPON_FRAMES[w] ?? {})) keep.add(f.url);
+  // A weapon library weapon: also its pickup, its ammunition and what it throws; and pack ammunition pickups placed.
+  for (const w of u.weapons) {
+    const p = getPackWeapon(w);
+    if (p) for (const url of [...packWeaponUrls(p), ...packWeaponSprites(w).map((id) => getSprite(id)?.url ?? '')]) keep.add(url);
+  }
+  for (const id of u.sprites) if (!spriteIds.has(id)) keep.add(getSprite(id)?.url ?? '');
   if (u.fighters) keep.add(FIGHTER_SHEET_URL);
   keep.delete('');
   return keep;

@@ -1,7 +1,7 @@
 /**
  * Loaded texture images for the 2D map view and texture previews.
  */
-import { BUILTIN_SPRITES, BUILTIN_TEXTURES, getTexture } from '../../assets/builtin';
+import { BUILTIN_SPRITES, BUILTIN_TEXTURES, getSprite, getTexture } from '../../assets/builtin';
 import { SKY } from '../../project/types';
 
 type Source = HTMLImageElement | HTMLCanvasElement;
@@ -77,8 +77,18 @@ export class TextureCache {
     const img = this.images.get(id);
     if (img) return img;
     if (this.pending.has(id)) return null;
+    // A weapon library pickup (weapon_<id>, its ammunition): loaded the first time a map shows one.
+    if (/^(weapon_|ammo_)/.test(id) && !this.tried.has(id)) {
+      this.tried.add(id);
+      const url = getSprite(id)?.url;
+      if (url) {
+        this.load(id, url);
+        return null;
+      }
+    }
     return this.missing;
   }
+  private tried = new Set<string>();
 
   avg(id: string): string {
     return getTexture(id)?.avg ?? this.customAvg.get(id) ?? '#c0208a';

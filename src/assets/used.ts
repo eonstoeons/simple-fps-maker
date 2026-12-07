@@ -5,6 +5,7 @@
 import type { Level } from '../project/types';
 import { isHordeCreature } from '../project/multiplayer';
 import { CLASSIC_ENEMY_IDS, getCreature, getProp } from './library';
+import { getPackWeapon } from './weaponPacks';
 
 export interface UsedPictures {
   /** Enemy ids (the classic nine and library creatures) whose frames are needed. */
@@ -38,4 +39,26 @@ export function usedPictures(level: Level, horde?: { enemies: readonly string[];
     if (horde.bossEvery > 0) creatures.add('boss');
   }
   return { creatures: [...creatures].sort(), props: [...props].sort() };
+}
+
+/**
+ * The weapon library's weapons a game can give, so only their pictures are loaded: every one named in
+ * `data` (a map: placed pickups weapon_<id>, story steps that give one…), those started with
+ * (Game settings → Weapons) and `also` (carried in from the last map).
+ */
+export function usedPackWeapons(data: unknown, weapons: Partial<Record<string, { start?: boolean }>> = {}, also: Iterable<string> = []): string[] {
+  const out = new Set<string>();
+  const name = (s: string) => {
+    const id = s.startsWith('weapon_') ? s.slice(7) : s.startsWith('hand_') ? s.slice(5) : s;
+    if (getPackWeapon(id)) out.add(id);
+  };
+  const walk = (v: unknown): void => {
+    if (typeof v === 'string') name(v);
+    else if (Array.isArray(v)) for (const x of v) walk(x);
+    else if (v && typeof v === 'object') for (const x of Object.values(v)) walk(x);
+  };
+  walk(data);
+  for (const [id, w] of Object.entries(weapons)) if (w?.start && getPackWeapon(id)) out.add(id);
+  for (const id of also) if (getPackWeapon(id)) out.add(id);
+  return [...out].sort();
 }

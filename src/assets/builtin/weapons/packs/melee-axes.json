@@ -1,0 +1,1974 @@
+{
+ "pack": "melee-axes",
+ "weapons": {
+  "war_axe": {
+   "name": "War axe",
+   "base": "axe",
+   "profile": "blunt",
+   "group": "Axes",
+   "packs": [
+    "medieval",
+    "fantasy"
+   ],
+   "tags": [
+    "axe",
+    "one-handed",
+    "back spike",
+    "war"
+   ],
+   "stats": {
+    "damage": 38,
+    "heavyDamage": 76,
+    "speed": 1.6,
+    "reach": 1.35,
+    "shotsPerSecond": 1.6,
+    "range": 1.35,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "war_axe_idle.png",
+     "x": 308,
+     "y": 57,
+     "w": 332,
+     "h": 343,
+     "muzzle": [
+      312,
+      91
+     ]
+    },
+    "light1": {
+     "file": "war_axe_light1.png",
+     "x": 479,
+     "y": 0,
+     "w": 161,
+     "h": 400,
+     "muzzle": [
+      481,
+      32
+     ]
+    },
+    "light2": {
+     "file": "war_axe_light2.png",
+     "x": 174,
+     "y": 136,
+     "w": 466,
+     "h": 264,
+     "muzzle": [
+      193,
+      255
+     ]
+    },
+    "light3": {
+     "file": "war_axe_light3.png",
+     "x": 92,
+     "y": 272,
+     "w": 418,
+     "h": 128,
+     "muzzle": [
+      124,
+      415
+     ]
+    },
+    "heavy1": {
+     "file": "war_axe_heavy1.png",
+     "x": 530,
+     "y": 146,
+     "w": 110,
+     "h": 254,
+     "muzzle": [
+      752,
+      -275
+     ]
+    },
+    "heavy2": {
+     "file": "war_axe_heavy2.png",
+     "x": 474,
+     "y": 0,
+     "w": 166,
+     "h": 286,
+     "muzzle": [
+      786,
+      -1094
+     ]
+    },
+    "heavy3": {
+     "file": "war_axe_heavy3.png",
+     "x": 300,
+     "y": 135,
+     "w": 331,
+     "h": 265,
+     "muzzle": [
+      309,
+      352
+     ]
+    },
+    "heavy4": {
+     "file": "war_axe_heavy4.png",
+     "x": 319,
+     "y": 235,
+     "w": 191,
+     "h": 165,
+     "muzzle": [
+      309,
+      630
+     ]
+    },
+    "recover": {
+     "file": "war_axe_recover.png",
+     "x": 213,
+     "y": 170,
+     "w": 427,
+     "h": 230,
+     "muzzle": [
+      224,
+      255
+     ]
+    },
+    "block": {
+     "file": "war_axe_block.png",
+     "x": 0,
+     "y": 70,
+     "w": 640,
+     "h": 330,
+     "muzzle": [
+      88,
+      72
+     ]
+    },
+    "inspect1": {
+     "file": "war_axe_inspect1.png",
+     "x": 226,
+     "y": 0,
+     "w": 292,
+     "h": 400,
+     "muzzle": [
+      375,
+      -20
+     ]
+    },
+    "inspect2": {
+     "file": "war_axe_inspect2.png",
+     "x": 372,
+     "y": 0,
+     "w": 178,
+     "h": 400,
+     "muzzle": [
+      375,
+      -28
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.106
+     ],
+     [
+      "light2",
+      0.074
+     ],
+     [
+      "light3",
+      0.106
+     ],
+     [
+      "recover",
+      0.128
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.213
+     ],
+     [
+      "heavy2",
+      0.17
+     ],
+     [
+      "heavy3",
+      0.074
+     ],
+     [
+      "heavy4",
+      0.149
+     ],
+     [
+      "recover",
+      0.191
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.106
+    ],
+    [
+     "light2",
+     0.074
+    ],
+    [
+     "light3",
+     0.106
+    ],
+    [
+     "recover",
+     0.128
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "war_axe",
+   "sound": {
+    "preset": "axe",
+    "pitch": 0.95
+   },
+   "notes": ""
+  },
+  "bearded_axe": {
+   "name": "Bearded axe",
+   "base": "axe",
+   "profile": "blunt",
+   "group": "Axes",
+   "packs": [
+    "viking",
+    "medieval"
+   ],
+   "tags": [
+    "axe",
+    "bearded",
+    "one-handed",
+    "hook"
+   ],
+   "stats": {
+    "damage": 36,
+    "heavyDamage": 74,
+    "speed": 1.6,
+    "reach": 1.4,
+    "shotsPerSecond": 1.6,
+    "range": 1.4,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "bearded_axe_idle.png",
+     "x": 305,
+     "y": 44,
+     "w": 335,
+     "h": 356,
+     "muzzle": [
+      312,
+      91
+     ]
+    },
+    "light1": {
+     "file": "bearded_axe_light1.png",
+     "x": 479,
+     "y": 0,
+     "w": 161,
+     "h": 400,
+     "muzzle": [
+      481,
+      32
+     ]
+    },
+    "light2": {
+     "file": "bearded_axe_light2.png",
+     "x": 172,
+     "y": 164,
+     "w": 468,
+     "h": 236,
+     "muzzle": [
+      193,
+      255
+     ]
+    },
+    "light3": {
+     "file": "bearded_axe_light3.png",
+     "x": 79,
+     "y": 273,
+     "w": 427,
+     "h": 127,
+     "muzzle": [
+      124,
+      415
+     ]
+    },
+    "heavy1": {
+     "file": "bearded_axe_heavy1.png",
+     "x": 536,
+     "y": 144,
+     "w": 104,
+     "h": 253,
+     "muzzle": [
+      752,
+      -275
+     ]
+    },
+    "heavy2": {
+     "file": "bearded_axe_heavy2.png",
+     "x": 478,
+     "y": 0,
+     "w": 162,
+     "h": 282,
+     "muzzle": [
+      786,
+      -1094
+     ]
+    },
+    "heavy3": {
+     "file": "bearded_axe_heavy3.png",
+     "x": 297,
+     "y": 135,
+     "w": 334,
+     "h": 265,
+     "muzzle": [
+      309,
+      352
+     ]
+    },
+    "heavy4": {
+     "file": "bearded_axe_heavy4.png",
+     "x": 321,
+     "y": 240,
+     "w": 189,
+     "h": 160,
+     "muzzle": [
+      309,
+      630
+     ]
+    },
+    "recover": {
+     "file": "bearded_axe_recover.png",
+     "x": 210,
+     "y": 179,
+     "w": 430,
+     "h": 221,
+     "muzzle": [
+      224,
+      255
+     ]
+    },
+    "block": {
+     "file": "bearded_axe_block.png",
+     "x": 0,
+     "y": 66,
+     "w": 640,
+     "h": 334,
+     "muzzle": [
+      88,
+      72
+     ]
+    },
+    "inspect1": {
+     "file": "bearded_axe_inspect1.png",
+     "x": 274,
+     "y": 0,
+     "w": 244,
+     "h": 400,
+     "muzzle": [
+      375,
+      -20
+     ]
+    },
+    "inspect2": {
+     "file": "bearded_axe_inspect2.png",
+     "x": 371,
+     "y": 0,
+     "w": 179,
+     "h": 400,
+     "muzzle": [
+      375,
+      -28
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.106
+     ],
+     [
+      "light2",
+      0.074
+     ],
+     [
+      "light3",
+      0.106
+     ],
+     [
+      "recover",
+      0.128
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.213
+     ],
+     [
+      "heavy2",
+      0.17
+     ],
+     [
+      "heavy3",
+      0.074
+     ],
+     [
+      "heavy4",
+      0.149
+     ],
+     [
+      "recover",
+      0.191
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.106
+    ],
+    [
+     "light2",
+     0.074
+    ],
+    [
+     "light3",
+     0.106
+    ],
+    [
+     "recover",
+     0.128
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "bearded_axe",
+   "sound": {
+    "preset": "axe",
+    "pitch": 1.0
+   },
+   "notes": ""
+  },
+  "dane_axe": {
+   "name": "Viking axe",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Axes",
+   "packs": [
+    "viking",
+    "historical"
+   ],
+   "tags": [
+    "axe",
+    "dane axe",
+    "two-handed",
+    "long haft"
+   ],
+   "stats": {
+    "damage": 58,
+    "heavyDamage": 125,
+    "speed": 0.95,
+    "reach": 1.85,
+    "shotsPerSecond": 0.95,
+    "range": 1.85,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "dane_axe_idle.png",
+     "x": 136,
+     "y": 47,
+     "w": 396,
+     "h": 353,
+     "muzzle": [
+      141,
+      79
+     ]
+    },
+    "light1": {
+     "file": "dane_axe_light1.png",
+     "x": 482,
+     "y": 26,
+     "w": 158,
+     "h": 374,
+     "muzzle": [
+      502,
+      85
+     ]
+    },
+    "light2": {
+     "file": "dane_axe_light2.png",
+     "x": 0,
+     "y": 218,
+     "w": 640,
+     "h": 182,
+     "muzzle": [
+      4,
+      235
+     ]
+    },
+    "light3": {
+     "file": "dane_axe_light3.png",
+     "x": 0,
+     "y": 239,
+     "w": 573,
+     "h": 161,
+     "muzzle": [
+      -225,
+      273
+     ]
+    },
+    "heavy1": {
+     "file": "dane_axe_heavy1.png",
+     "x": 523,
+     "y": 0,
+     "w": 117,
+     "h": 400,
+     "muzzle": [
+      417,
+      -215
+     ]
+    },
+    "heavy2": {
+     "file": "dane_axe_heavy2.png",
+     "x": 384,
+     "y": 64,
+     "w": 256,
+     "h": 336,
+     "muzzle": [
+      748,
+      -622
+     ]
+    },
+    "heavy3": {
+     "file": "dane_axe_heavy3.png",
+     "x": 187,
+     "y": 148,
+     "w": 377,
+     "h": 252,
+     "muzzle": [
+      192,
+      251
+     ]
+    },
+    "heavy4": {
+     "file": "dane_axe_heavy4.png",
+     "x": 170,
+     "y": 307,
+     "w": 279,
+     "h": 93,
+     "muzzle": [
+      180,
+      431
+     ]
+    },
+    "recover": {
+     "file": "dane_axe_recover.png",
+     "x": 199,
+     "y": 127,
+     "w": 345,
+     "h": 273,
+     "muzzle": [
+      201,
+      192
+     ]
+    },
+    "block": {
+     "file": "dane_axe_block.png",
+     "x": 156,
+     "y": 0,
+     "w": 484,
+     "h": 400,
+     "muzzle": [
+      230,
+      74
+     ]
+    },
+    "inspect1": {
+     "file": "dane_axe_inspect1.png",
+     "x": 245,
+     "y": 61,
+     "w": 255,
+     "h": 339,
+     "muzzle": [
+      371,
+      85
+     ]
+    },
+    "inspect2": {
+     "file": "dane_axe_inspect2.png",
+     "x": 207,
+     "y": 22,
+     "w": 316,
+     "h": 378,
+     "muzzle": [
+      207,
+      52
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.152
+     ],
+     [
+      "light2",
+      0.076
+     ],
+     [
+      "light3",
+      0.133
+     ],
+     [
+      "recover",
+      0.171
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.284
+     ],
+     [
+      "heavy2",
+      0.227
+     ],
+     [
+      "heavy3",
+      0.076
+     ],
+     [
+      "heavy4",
+      0.171
+     ],
+     [
+      "recover",
+      0.265
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.152
+    ],
+    [
+     "light2",
+     0.076
+    ],
+    [
+     "light3",
+     0.133
+    ],
+    [
+     "recover",
+     0.171
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "dane_axe",
+   "sound": {
+    "preset": "swing-heavy",
+    "pitch": 0.95
+   },
+   "notes": ""
+  },
+  "throwing_axe": {
+   "name": "Throwing axe",
+   "base": "axe",
+   "profile": "blunt",
+   "group": "Axes",
+   "packs": [
+    "viking",
+    "frontier"
+   ],
+   "tags": [
+    "axe",
+    "francisca",
+    "small",
+    "throwing"
+   ],
+   "stats": {
+    "damage": 30,
+    "heavyDamage": 62,
+    "speed": 1.9,
+    "reach": 1.25,
+    "shotsPerSecond": 1.9,
+    "range": 1.25,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "throwing_axe_idle.png",
+     "x": 330,
+     "y": 130,
+     "w": 309,
+     "h": 270,
+     "muzzle": [
+      332,
+      178
+     ]
+    },
+    "light1": {
+     "file": "throwing_axe_light1.png",
+     "x": 467,
+     "y": 7,
+     "w": 173,
+     "h": 393,
+     "muzzle": [
+      468,
+      117
+     ]
+    },
+    "light2": {
+     "file": "throwing_axe_light2.png",
+     "x": 248,
+     "y": 102,
+     "w": 392,
+     "h": 298,
+     "muzzle": [
+      254,
+      306
+     ]
+    },
+    "light3": {
+     "file": "throwing_axe_light3.png",
+     "x": 159,
+     "y": 214,
+     "w": 336,
+     "h": 186,
+     "muzzle": [
+      201,
+      443
+     ]
+    },
+    "heavy1": {
+     "file": "throwing_axe_heavy1.png",
+     "x": 550,
+     "y": 0,
+     "w": 90,
+     "h": 361,
+     "muzzle": [
+      645,
+      -49
+     ]
+    },
+    "heavy2": {
+     "file": "throwing_axe_heavy2.png",
+     "x": 485,
+     "y": 0,
+     "w": 155,
+     "h": 279,
+     "muzzle": [
+      581,
+      -314
+     ]
+    },
+    "heavy3": {
+     "file": "throwing_axe_heavy3.png",
+     "x": 317,
+     "y": 135,
+     "w": 315,
+     "h": 265,
+     "muzzle": [
+      331,
+      356
+     ]
+    },
+    "heavy4": {
+     "file": "throwing_axe_heavy4.png",
+     "x": 321,
+     "y": 260,
+     "w": 190,
+     "h": 140,
+     "muzzle": [
+      332,
+      600
+     ]
+    },
+    "recover": {
+     "file": "throwing_axe_recover.png",
+     "x": 265,
+     "y": 165,
+     "w": 375,
+     "h": 235,
+     "muzzle": [
+      270,
+      325
+     ]
+    },
+    "block": {
+     "file": "throwing_axe_block.png",
+     "x": 126,
+     "y": 84,
+     "w": 500,
+     "h": 316,
+     "muzzle": [
+      237,
+      86
+     ]
+    },
+    "inspect1": {
+     "file": "throwing_axe_inspect1.png",
+     "x": 123,
+     "y": 62,
+     "w": 397,
+     "h": 338,
+     "muzzle": [
+      437,
+      85
+     ]
+    },
+    "inspect2": {
+     "file": "throwing_axe_inspect2.png",
+     "x": 352,
+     "y": 60,
+     "w": 254,
+     "h": 340,
+     "muzzle": [
+      352,
+      69
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.089
+     ],
+     [
+      "light2",
+      0.063
+     ],
+     [
+      "light3",
+      0.089
+     ],
+     [
+      "recover",
+      0.107
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.179
+     ],
+     [
+      "heavy2",
+      0.143
+     ],
+     [
+      "heavy3",
+      0.063
+     ],
+     [
+      "heavy4",
+      0.125
+     ],
+     [
+      "recover",
+      0.161
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.089
+    ],
+    [
+     "light2",
+     0.063
+    ],
+    [
+     "light3",
+     0.089
+    ],
+    [
+     "recover",
+     0.107
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "throwing_axe",
+   "sound": {
+    "preset": "axe",
+    "pitch": 1.15
+   },
+   "notes": ""
+  },
+  "woodcutter_axe": {
+   "name": "Woodcutter's axe",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Axes",
+   "packs": [
+    "survival",
+    "horror",
+    "rural"
+   ],
+   "tags": [
+    "axe",
+    "felling",
+    "red head",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 52,
+    "heavyDamage": 110,
+    "speed": 1.0,
+    "reach": 1.7,
+    "shotsPerSecond": 1.0,
+    "range": 1.7,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "woodcutter_axe_idle.png",
+     "x": 211,
+     "y": 134,
+     "w": 321,
+     "h": 266,
+     "muzzle": [
+      222,
+      172
+     ]
+    },
+    "light1": {
+     "file": "woodcutter_axe_light1.png",
+     "x": 491,
+     "y": 94,
+     "w": 149,
+     "h": 306,
+     "muzzle": [
+      499,
+      144
+     ]
+    },
+    "light2": {
+     "file": "woodcutter_axe_light2.png",
+     "x": 93,
+     "y": 251,
+     "w": 547,
+     "h": 149,
+     "muzzle": [
+      107,
+      275
+     ]
+    },
+    "light3": {
+     "file": "woodcutter_axe_light3.png",
+     "x": 0,
+     "y": 272,
+     "w": 573,
+     "h": 128,
+     "muzzle": [
+      -51,
+      329
+     ]
+    },
+    "heavy1": {
+     "file": "woodcutter_axe_heavy1.png",
+     "x": 464,
+     "y": 0,
+     "w": 176,
+     "h": 400,
+     "muzzle": [
+      445,
+      -69
+     ]
+    },
+    "heavy2": {
+     "file": "woodcutter_axe_heavy2.png",
+     "x": 384,
+     "y": 67,
+     "w": 256,
+     "h": 333,
+     "muzzle": [
+      648,
+      -238
+     ]
+    },
+    "heavy3": {
+     "file": "woodcutter_axe_heavy3.png",
+     "x": 221,
+     "y": 177,
+     "w": 343,
+     "h": 223,
+     "muzzle": [
+      233,
+      296
+     ]
+    },
+    "heavy4": {
+     "file": "woodcutter_axe_heavy4.png",
+     "x": 207,
+     "y": 310,
+     "w": 241,
+     "h": 90,
+     "muzzle": [
+      217,
+      452
+     ]
+    },
+    "recover": {
+     "file": "woodcutter_axe_recover.png",
+     "x": 235,
+     "y": 174,
+     "w": 309,
+     "h": 226,
+     "muzzle": [
+      241,
+      249
+     ]
+    },
+    "block": {
+     "file": "woodcutter_axe_block.png",
+     "x": 204,
+     "y": 27,
+     "w": 436,
+     "h": 373,
+     "muzzle": [
+      289,
+      134
+     ]
+    },
+    "inspect1": {
+     "file": "woodcutter_axe_inspect1.png",
+     "x": 263,
+     "y": 127,
+     "w": 236,
+     "h": 273,
+     "muzzle": [
+      400,
+      154
+     ]
+    },
+    "inspect2": {
+     "file": "woodcutter_axe_inspect2.png",
+     "x": 252,
+     "y": 109,
+     "w": 271,
+     "h": 291,
+     "muzzle": [
+      256,
+      145
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.144
+     ],
+     [
+      "light2",
+      0.072
+     ],
+     [
+      "light3",
+      0.126
+     ],
+     [
+      "recover",
+      0.162
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.27
+     ],
+     [
+      "heavy2",
+      0.216
+     ],
+     [
+      "heavy3",
+      0.072
+     ],
+     [
+      "heavy4",
+      0.162
+     ],
+     [
+      "recover",
+      0.252
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.144
+    ],
+    [
+     "light2",
+     0.072
+    ],
+    [
+     "light3",
+     0.126
+    ],
+    [
+     "recover",
+     0.162
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "woodcutter_axe",
+   "sound": {
+    "preset": "axe",
+    "pitch": 0.85
+   },
+   "notes": ""
+  },
+  "great_axe": {
+   "name": "Great axe",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Axes",
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "tags": [
+    "axe",
+    "crescent",
+    "huge",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 72,
+    "heavyDamage": 155,
+    "speed": 0.75,
+    "reach": 1.9,
+    "shotsPerSecond": 0.75,
+    "range": 1.9,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "great_axe_idle.png",
+     "x": 119,
+     "y": 64,
+     "w": 412,
+     "h": 336,
+     "muzzle": [
+      128,
+      157
+     ]
+    },
+    "light1": {
+     "file": "great_axe_light1.png",
+     "x": 434,
+     "y": 52,
+     "w": 206,
+     "h": 348,
+     "muzzle": [
+      449,
+      143
+     ]
+    },
+    "light2": {
+     "file": "great_axe_light2.png",
+     "x": 0,
+     "y": 225,
+     "w": 640,
+     "h": 175,
+     "muzzle": [
+      8,
+      273
+     ]
+    },
+    "light3": {
+     "file": "great_axe_light3.png",
+     "x": 0,
+     "y": 253,
+     "w": 557,
+     "h": 147,
+     "muzzle": [
+      -235,
+      354
+     ]
+    },
+    "heavy1": {
+     "file": "great_axe_heavy1.png",
+     "x": 356,
+     "y": 0,
+     "w": 284,
+     "h": 400,
+     "muzzle": [
+      353,
+      -96
+     ]
+    },
+    "heavy2": {
+     "file": "great_axe_heavy2.png",
+     "x": 391,
+     "y": 0,
+     "w": 249,
+     "h": 400,
+     "muzzle": [
+      577,
+      -205
+     ]
+    },
+    "heavy3": {
+     "file": "great_axe_heavy3.png",
+     "x": 186,
+     "y": 137,
+     "w": 378,
+     "h": 263,
+     "muzzle": [
+      198,
+      331
+     ]
+    },
+    "heavy4": {
+     "file": "great_axe_heavy4.png",
+     "x": 177,
+     "y": 267,
+     "w": 272,
+     "h": 133,
+     "muzzle": [
+      198,
+      513
+     ]
+    },
+    "recover": {
+     "file": "great_axe_recover.png",
+     "x": 182,
+     "y": 148,
+     "w": 361,
+     "h": 252,
+     "muzzle": [
+      183,
+      266
+     ]
+    },
+    "block": {
+     "file": "great_axe_block.png",
+     "x": 165,
+     "y": 0,
+     "w": 475,
+     "h": 400,
+     "muzzle": [
+      295,
+      146
+     ]
+    },
+    "inspect1": {
+     "file": "great_axe_inspect1.png",
+     "x": 206,
+     "y": 73,
+     "w": 295,
+     "h": 327,
+     "muzzle": [
+      443,
+      134
+     ]
+    },
+    "inspect2": {
+     "file": "great_axe_inspect2.png",
+     "x": 172,
+     "y": 39,
+     "w": 350,
+     "h": 361,
+     "muzzle": [
+      173,
+      123
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.192
+     ],
+     [
+      "light2",
+      0.096
+     ],
+     [
+      "light3",
+      0.168
+     ],
+     [
+      "recover",
+      0.216
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.36
+     ],
+     [
+      "heavy2",
+      0.288
+     ],
+     [
+      "heavy3",
+      0.096
+     ],
+     [
+      "heavy4",
+      0.216
+     ],
+     [
+      "recover",
+      0.336
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.192
+    ],
+    [
+     "light2",
+     0.096
+    ],
+    [
+     "light3",
+     0.168
+    ],
+    [
+     "recover",
+     0.216
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "great_axe",
+   "sound": {
+    "preset": "swing-heavy",
+    "pitch": 0.85
+   },
+   "notes": ""
+  },
+  "executioner_axe": {
+   "name": "Executioner's axe",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Axes",
+   "packs": [
+    "medieval",
+    "horror"
+   ],
+   "tags": [
+    "axe",
+    "broad",
+    "executioner",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 68,
+    "heavyDamage": 145,
+    "speed": 0.8,
+    "reach": 1.85,
+    "shotsPerSecond": 0.8,
+    "range": 1.85,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "executioner_axe_idle.png",
+     "x": 82,
+     "y": 22,
+     "w": 449,
+     "h": 378,
+     "muzzle": [
+      89,
+      92
+     ]
+    },
+    "light1": {
+     "file": "executioner_axe_light1.png",
+     "x": 432,
+     "y": 19,
+     "w": 208,
+     "h": 381,
+     "muzzle": [
+      461,
+      107
+     ]
+    },
+    "light2": {
+     "file": "executioner_axe_light2.png",
+     "x": 0,
+     "y": 213,
+     "w": 640,
+     "h": 187,
+     "muzzle": [
+      -51,
+      243
+     ]
+    },
+    "light3": {
+     "file": "executioner_axe_light3.png",
+     "x": 0,
+     "y": 231,
+     "w": 582,
+     "h": 169,
+     "muzzle": [
+      -347,
+      303
+     ]
+    },
+    "heavy1": {
+     "file": "executioner_axe_heavy1.png",
+     "x": 521,
+     "y": 0,
+     "w": 119,
+     "h": 400,
+     "muzzle": [
+      350,
+      -186
+     ]
+    },
+    "heavy2": {
+     "file": "executioner_axe_heavy2.png",
+     "x": 385,
+     "y": 61,
+     "w": 255,
+     "h": 339,
+     "muzzle": [
+      625,
+      -387
+     ]
+    },
+    "heavy3": {
+     "file": "executioner_axe_heavy3.png",
+     "x": 169,
+     "y": 140,
+     "w": 395,
+     "h": 260,
+     "muzzle": [
+      179,
+      293
+     ]
+    },
+    "heavy4": {
+     "file": "executioner_axe_heavy4.png",
+     "x": 165,
+     "y": 303,
+     "w": 285,
+     "h": 97,
+     "muzzle": [
+      177,
+      483
+     ]
+    },
+    "recover": {
+     "file": "executioner_axe_recover.png",
+     "x": 168,
+     "y": 120,
+     "w": 375,
+     "h": 280,
+     "muzzle": [
+      169,
+      223
+     ]
+    },
+    "block": {
+     "file": "executioner_axe_block.png",
+     "x": 154,
+     "y": 0,
+     "w": 486,
+     "h": 400,
+     "muzzle": [
+      259,
+      108
+     ]
+    },
+    "inspect1": {
+     "file": "executioner_axe_inspect1.png",
+     "x": 239,
+     "y": 47,
+     "w": 262,
+     "h": 353,
+     "muzzle": [
+      414,
+      94
+     ]
+    },
+    "inspect2": {
+     "file": "executioner_axe_inspect2.png",
+     "x": 153,
+     "y": 0,
+     "w": 369,
+     "h": 400,
+     "muzzle": [
+      156,
+      62
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.18
+     ],
+     [
+      "light2",
+      0.09
+     ],
+     [
+      "light3",
+      0.158
+     ],
+     [
+      "recover",
+      0.202
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.337
+     ],
+     [
+      "heavy2",
+      0.27
+     ],
+     [
+      "heavy3",
+      0.09
+     ],
+     [
+      "heavy4",
+      0.202
+     ],
+     [
+      "recover",
+      0.315
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.18
+    ],
+    [
+     "light2",
+     0.09
+    ],
+    [
+     "light3",
+     0.158
+    ],
+    [
+     "recover",
+     0.202
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "executioner_axe",
+   "sound": {
+    "preset": "swing-heavy",
+    "pitch": 0.8
+   },
+   "notes": ""
+  },
+  "fantasy_battle_axe": {
+   "name": "Fantasy battle axe",
+   "base": "axe",
+   "profile": "heavy",
+   "group": "Axes",
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "axe",
+    "double bit",
+    "gold",
+    "gem",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 70,
+    "heavyDamage": 150,
+    "speed": 0.8,
+    "reach": 1.85,
+    "shotsPerSecond": 0.8,
+    "range": 1.85,
+    "magazine": 0,
+    "reload": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "fantasy_battle_axe_idle.png",
+     "x": 115,
+     "y": 32,
+     "w": 417,
+     "h": 368,
+     "muzzle": [
+      115,
+      72
+     ]
+    },
+    "light1": {
+     "file": "fantasy_battle_axe_light1.png",
+     "x": 458,
+     "y": 27,
+     "w": 182,
+     "h": 373,
+     "muzzle": [
+      488,
+      86
+     ]
+    },
+    "light2": {
+     "file": "fantasy_battle_axe_light2.png",
+     "x": 0,
+     "y": 211,
+     "w": 640,
+     "h": 189,
+     "muzzle": [
+      -26,
+      232
+     ]
+    },
+    "light3": {
+     "file": "fantasy_battle_axe_light3.png",
+     "x": 0,
+     "y": 229,
+     "w": 557,
+     "h": 171,
+     "muzzle": [
+      -285,
+      273
+     ]
+    },
+    "heavy1": {
+     "file": "fantasy_battle_axe_heavy1.png",
+     "x": 523,
+     "y": 0,
+     "w": 117,
+     "h": 400,
+     "muzzle": [
+      391,
+      -224
+     ]
+    },
+    "heavy2": {
+     "file": "fantasy_battle_axe_heavy2.png",
+     "x": 391,
+     "y": 65,
+     "w": 249,
+     "h": 335,
+     "muzzle": [
+      711,
+      -580
+     ]
+    },
+    "heavy3": {
+     "file": "fantasy_battle_axe_heavy3.png",
+     "x": 178,
+     "y": 77,
+     "w": 386,
+     "h": 323,
+     "muzzle": [
+      183,
+      260
+     ]
+    },
+    "heavy4": {
+     "file": "fantasy_battle_axe_heavy4.png",
+     "x": 166,
+     "y": 232,
+     "w": 283,
+     "h": 168,
+     "muzzle": [
+      175,
+      445
+     ]
+    },
+    "recover": {
+     "file": "fantasy_battle_axe_recover.png",
+     "x": 186,
+     "y": 92,
+     "w": 358,
+     "h": 308,
+     "muzzle": [
+      186,
+      196
+     ]
+    },
+    "block": {
+     "file": "fantasy_battle_axe_block.png",
+     "x": 150,
+     "y": 0,
+     "w": 490,
+     "h": 400,
+     "muzzle": [
+      234,
+      79
+     ]
+    },
+    "inspect1": {
+     "file": "fantasy_battle_axe_inspect1.png",
+     "x": 145,
+     "y": 48,
+     "w": 355,
+     "h": 352,
+     "muzzle": [
+      382,
+      81
+     ]
+    },
+    "inspect2": {
+     "file": "fantasy_battle_axe_inspect2.png",
+     "x": 185,
+     "y": 8,
+     "w": 338,
+     "h": 392,
+     "muzzle": [
+      186,
+      44
+     ]
+    }
+   },
+   "anims": {
+    "light": [
+     [
+      "light1",
+      0.18
+     ],
+     [
+      "light2",
+      0.09
+     ],
+     [
+      "light3",
+      0.158
+     ],
+     [
+      "recover",
+      0.202
+     ]
+    ],
+    "heavy": [
+     [
+      "heavy1",
+      0.337
+     ],
+     [
+      "heavy2",
+      0.27
+     ],
+     [
+      "heavy3",
+      0.09
+     ],
+     [
+      "heavy4",
+      0.202
+     ],
+     [
+      "recover",
+      0.315
+     ]
+    ],
+    "block": [
+     [
+      "block",
+      0.08
+     ]
+    ],
+    "inspect": [
+     [
+      "inspect1",
+      0.6
+     ],
+     [
+      "inspect2",
+      0.6
+     ]
+    ]
+   },
+   "anim": [
+    [
+     "light1",
+     0.18
+    ],
+    [
+     "light2",
+     0.09
+    ],
+    [
+     "light3",
+     0.158
+    ],
+    [
+     "recover",
+     0.202
+    ]
+   ],
+   "hits": {
+    "light": "light2",
+    "heavy": "heavy3"
+   },
+   "pickup": "fantasy_battle_axe",
+   "sound": {
+    "preset": "swing-heavy",
+    "pitch": 0.9
+   },
+   "notes": ""
+  }
+ }
+}

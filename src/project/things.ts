@@ -5,8 +5,9 @@
  * game all read this one list.
  */
 import { CREATURE_LIST, getCreature, type Creature } from '../assets/library';
+import { LEFT_OUT_WEAPONS, PACK_AMMO, PACK_WEAPON_LIST, type PackWeapon } from '../assets/weaponPacks';
 import { POWERS } from './powers';
-import { ENEMY_IDS, WEAPON_IDS } from './rules';
+import { AMMO_NAMES, ENEMY_IDS, WEAPON_AMMO, WEAPON_IDS } from './rules';
 import type { AmmoType, EnemyId, KeyColor, ThingType, WeaponId } from './types';
 
 export type { EnemyId, WeaponId } from './types';
@@ -31,6 +32,8 @@ export interface ThingInfo {
   wall?: boolean;
   /** Its angle matters (enemies face a direction). */
   facing?: boolean;
+  /** A pack weapon left out of the weapon library (a mistake in its pack): why. The game leaves it out; the map check says so. */
+  broken?: string;
 }
 
 /** Advanced mode: where players start in each multiplayer mode, and where horde enemies come in. Not seen in the game. */
@@ -476,7 +479,52 @@ export const CREATURE_THINGS: readonly ThingInfo[] = CREATURE_LIST.map((c) => ({
   hint: creatureHint(c),
 }));
 
-const byType = new Map([...THINGS, ...CREATURE_THINGS].map((t) => [t.type, t]));
+/** One line about a pack weapon, for its card and tooltip. */
+export const packWeaponHint = (p: PackWeapon): string => {
+  const a = WEAPON_AMMO[p.id as WeaponId];
+  const like = THINGS.find((t) => t.weapon === p.base)?.name.toLowerCase() ?? p.base;
+  return `${p.group}. Works like the ${like}. ${a ? `Uses ${AMMO_NAMES[a].toLowerCase()}.` : 'Never runs out.'}`;
+};
+
+/** Pack weapons from the weapon library (src/assets/weaponPacks.ts), placed as weapon_<id>. */
+export const PACK_WEAPON_THINGS: readonly ThingInfo[] = PACK_WEAPON_LIST.map((p) => ({
+  type: `weapon_${p.id}` as ThingType,
+  name: p.name,
+  tab: 'weapons' as const,
+  sprite: `weapon_${p.id}`,
+  weapon: p.id as WeaponId,
+  hint: packWeaponHint(p),
+}));
+
+/** Ammunition pickups from the weapon library (ammo_revolver…), and thrown weapons' own (the blowgun's darts). */
+export const PACK_AMMO_THINGS: readonly ThingInfo[] = [
+  ...[...PACK_AMMO.values()].map((a) => ({
+    type: a.id as ThingType,
+    name: a.name,
+    tab: 'objects' as const,
+    sprite: a.id,
+    ammo: a.refills as AmmoType,
+    hint: `${AMMO_NAMES[a.refills as AmmoType] ?? a.refills}, for ${a.for.length > 1 ? 'these weapons' : 'this weapon'}.`,
+  })),
+  // Thrown weapons' own ammunition (rocks, javelins…): a pickup of it alone.
+  ...[...new Set(PACK_WEAPON_LIST.flatMap((p) => (p.ammo ? [WEAPON_AMMO[p.id as WeaponId]] : [])))].flatMap((a) => {
+    if (!a) return [];
+    const users = PACK_WEAPON_LIST.filter((p) => WEAPON_AMMO[p.id as WeaponId] === a).map((p) => p.name.toLowerCase());
+    return [{ type: `ammo_${a}` as ThingType, name: AMMO_NAMES[a], tab: 'objects' as const, sprite: `ammo_${a}`, ammo: a, hint: `${AMMO_NAMES[a]}, for the ${users.slice(0, 3).join(', ')}${users.length > 3 ? '…' : ''}.` }];
+  }),
+].filter((t, i, all) => all.findIndex((x) => x.type === t.type) === i && !THINGS.some((x) => x.type === t.type));
+
+/** Pack weapons left out of the library (a mistake in their pack): kept on maps that place them, with a problem in the map check. */
+const BROKEN_THINGS: readonly ThingInfo[] = [...LEFT_OUT_WEAPONS].map(([id, l]) => ({
+  type: `weapon_${id}` as ThingType,
+  name: l.name,
+  tab: null,
+  sprite: '',
+  hint: `Left out of the weapon library: ${l.message}.`,
+  broken: `${l.pack}: ${l.message}`,
+}));
+
+const byType = new Map([...THINGS, ...CREATURE_THINGS, ...PACK_WEAPON_THINGS, ...PACK_AMMO_THINGS, ...BROKEN_THINGS].map((t) => [t.type, t]));
 
 export function thingInfo(type: ThingType): ThingInfo {
   return byType.get(type)!;
@@ -501,7 +549,7 @@ export function isThingType(v: unknown): v is ThingType {
 export const PLACEABLE: readonly ThingInfo[] = THINGS.filter((t) => t.tab !== null && t.type !== 'decoration');
 
 export function weaponThing(weapon: WeaponId): ThingInfo {
-  return THINGS.find((t) => t.weapon === weapon)!;
+  return byType.get(`weapon_${weapon}` as ThingType) ?? THINGS.find((t) => t.weapon === weapon)!;
 }
 
 export function enemyThing(enemy: EnemyId): ThingInfo {

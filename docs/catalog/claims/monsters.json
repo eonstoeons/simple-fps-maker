@@ -33,7 +33,7 @@
   "covers": [
    "creature:undead_crawler"
   ],
-  "notes": "monsters pack; checked on review undead_crawler: pass 8 (final renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review undead_crawler: pass 13 (final renders, 2026-12-06)."
  },
  {
   "name": "Armored zombie",
@@ -372,6 +372,15 @@
   "notes": "monsters pack; checked on review undead_hand_swarm: pass 8 (final renders, 2026-12-06)."
  },
  {
+  "name": "Graveyard guardian",
+  "cat": "Enemies and monsters",
+  "sub": "Undead",
+  "covers": [
+   "creature:undead_warden"
+  ],
+  "notes": "monsters pack; checked on review undead_warden: pass 9 (final renders, 2026-12-06)."
+ },
+ {
   "name": "Lesser demon",
   "cat": "Enemies and monsters",
   "sub": "Demons and hellspawn",
@@ -615,6 +624,42 @@
   "notes": "monsters pack; checked on review demon_sorcerer: pass 8 (final renders, 2026-12-06)."
  },
  {
+  "name": "Demon lord",
+  "cat": "Enemies and monsters",
+  "sub": "Demons and hellspawn",
+  "covers": [
+   "creature:boss_demon_lord"
+  ],
+  "notes": "monsters pack; checked on review boss_demon_lord: pass 9 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Giant demon",
+  "cat": "Enemies and monsters",
+  "sub": "Demons and hellspawn",
+  "covers": [
+   "creature:boss_demon_lord"
+  ],
+  "notes": "monsters pack; checked on review boss_demon_lord: pass 9 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Boss demon",
+  "cat": "Enemies and monsters",
+  "sub": "Demons and hellspawn",
+  "covers": [
+   "creature:boss_demon_lord"
+  ],
+  "notes": "monsters pack; checked on review boss_demon_lord: pass 9 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Demon commander",
+  "cat": "Enemies and monsters",
+  "sub": "Demons and hellspawn",
+  "covers": [
+   "creature:boss_demon_lord"
+  ],
+  "notes": "monsters pack; checked on review boss_demon_lord: pass 9 (final renders, 2026-12-06)."
+ },
+ {
   "name": "Lava beast",
   "cat": "Enemies and monsters",
   "sub": "Demons and hellspawn",
@@ -640,6 +685,51 @@
    "creature:boss_hell_beast"
   ],
   "notes": "monsters pack; checked on review boss_hell_beast: pass 4 (final renders, 2026-12-06). A boss: the hell beast."
+ },
+ {
+  "name": "Hell crawler",
+  "cat": "Enemies and monsters",
+  "sub": "Demons and hellspawn",
+  "covers": [
+   "creature:demon_hell_crawler"
+  ],
+  "notes": "monsters pack; checked on review demon_hell_crawler: pass 14 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Demonic parasite",
+  "cat": "Enemies and monsters",
+  "sub": "Demons and hellspawn",
+  "covers": [
+   "creature:demon_parasite"
+  ],
+  "notes": "monsters pack; checked on review demon_parasite: pass 9 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Crawling horror",
+  "cat": "Enemies and monsters",
+  "sub": "Demons and hellspawn",
+  "covers": [
+   "creature:demon_hell_crawler"
+  ],
+  "notes": "monsters pack; checked on review demon_hell_crawler: pass 14 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Ancient demon",
+  "cat": "Enemies and monsters",
+  "sub": "Demons and hellspawn",
+  "covers": [
+   "creature:boss_demon_lord"
+  ],
+  "notes": "monsters pack; checked on review boss_demon_lord: pass 9 (final renders, 2026-12-06). The demon lord boss serves as the ancient demon."
+ },
+ {
+  "name": "Bone demon",
+  "cat": "Enemies and monsters",
+  "sub": "Demons and hellspawn",
+  "covers": [
+   "creature:demon_bone"
+  ],
+  "notes": "monsters pack; checked on review demon_bone: pass 9 (final renders, 2026-12-06)."
  },
  {
   "name": "Soul eater",
@@ -765,7 +855,7 @@
   "covers": [
    "creature:alien_parasite"
   ],
-  "notes": "monsters pack; checked on review alien_parasite: pass 4 (final renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review alien_parasite: pass 9 (final renders, 2026-12-06)."
  },
  {
   "name": "Spider queen",
@@ -878,6 +968,15 @@
   "notes": "monsters pack; checked on review bug_mutant_roach: pass 4 (final renders, 2026-12-06); bug_giant_beetle: pass 4 (final renders, 2026-12-06); bug_giant_hornet: pass 4 (final renders, 2026-12-06)."
  },
  {
+  "name": "Cave centipede",
+  "cat": "Enemies and monsters",
+  "sub": "Insects and arachnids",
+  "covers": [
+   "creature:bug_centipede"
+  ],
+  "notes": "monsters pack; checked on review bug_centipede: pass 14 (final renders, 2026-12-06)."
+ },
+ {
   "name": "Nest guardian",
   "cat": "Enemies and monsters",
   "sub": "Insects and arachnids",
@@ -887,6 +986,15 @@
   "notes": "monsters pack; checked on review bug_nest_guardian: pass 8 (final renders, 2026-12-06)."
  },
  {
+  "name": "Mutated mantis",
+  "cat": "Enemies and monsters",
+  "sub": "Insects and arachnids",
+  "covers": [
+   "creature:bug_mantis"
+  ],
+  "notes": "monsters pack; checked on review bug_mantis: pass 9 (final renders, 2026-12-06)."
+ },
+ {
   "name": "Insectoid hunter",
   "cat": "Enemies and monsters",
   "sub": "Insects and arachnids",
@@ -894,6 +1002,15 @@
    "creature:bug_insectoid"
   ],
   "notes": "monsters pack; checked on review bug_insectoid: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Giant insect boss",
+  "cat": "Enemies and monsters",
+  "sub": "Insects and arachnids",
+  "covers": [
+   "creature:boss_titan_beetle"
+  ],
+  "notes": "monsters pack; checked on review boss_titan_beetle: pass 9 (final renders, 2026-12-06)."
  },
  {
   "name": "Alien warrior",
@@ -1001,7 +1118,7 @@
   "covers": [
    "creature:alien_parasite"
   ],
-  "notes": "monsters pack; checked on review alien_parasite: pass 4 (final renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review alien_parasite: pass 9 (final renders, 2026-12-06)."
  },
  {
   "name": "Face-hugging creature",
@@ -1010,7 +1127,7 @@
   "covers": [
    "creature:alien_parasite"
   ],
-  "notes": "monsters pack; checked on review alien_parasite: pass 4 (final renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review alien_parasite: pass 9 (final renders, 2026-12-06)."
  },
  {
   "name": "Alien sniper",
@@ -1067,6 +1184,24 @@
   "notes": "monsters pack; checked on review alien_spitter: pass 4 (final renders, 2026-12-06)."
  },
  {
+  "name": "Alien flyer",
+  "cat": "Enemies and monsters",
+  "sub": "Alien creatures",
+  "covers": [
+   "creature:alien_flyer"
+  ],
+  "notes": "monsters pack; checked on review alien_flyer: pass 9 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Flying alien",
+  "cat": "Enemies and monsters",
+  "sub": "Alien creatures",
+  "covers": [
+   "creature:alien_flyer"
+  ],
+  "notes": "monsters pack; checked on review alien_flyer: pass 9 (final renders, 2026-12-06)."
+ },
+ {
   "name": "Alien swarm",
   "cat": "Enemies and monsters",
   "sub": "Alien creatures",
@@ -1074,6 +1209,15 @@
    "creature:alien_swarm"
   ],
   "notes": "monsters pack; checked on review alien_swarm: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Alien worm",
+  "cat": "Enemies and monsters",
+  "sub": "Alien creatures",
+  "covers": [
+   "creature:alien_worm"
+  ],
+  "notes": "monsters pack; checked on review alien_worm: pass 14 (final renders, 2026-12-06)."
  },
  {
   "name": "Mimic",
@@ -1191,6 +1335,15 @@
    "creature:alien_biomech"
   ],
   "notes": "monsters pack; checked on review alien_biomech: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Colossal alien",
+  "cat": "Enemies and monsters",
+  "sub": "Alien creatures",
+  "covers": [
+   "creature:alien_colossus"
+  ],
+  "notes": "monsters pack; checked on review alien_colossus: pass 9 (final renders, 2026-12-06)."
  },
  {
   "name": "Failed experiment",
@@ -1434,6 +1587,24 @@
    "creature:mutant_bioweapon"
   ],
   "notes": "monsters pack; checked on review mutant_bioweapon: pass 8 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Crawling mutant",
+  "cat": "Enemies and monsters",
+  "sub": "Mutants and experiments",
+  "covers": [
+   "creature:mutant_crawler"
+  ],
+  "notes": "monsters pack; checked on review mutant_crawler: pass 13 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Crawling mutation",
+  "cat": "Enemies and monsters",
+  "sub": "Mutants and experiments",
+  "covers": [
+   "creature:mutant_crawler"
+  ],
+  "notes": "monsters pack; checked on review mutant_crawler: pass 13 (final renders, 2026-12-06)."
  },
  {
   "name": "Giant laboratory specimen",
@@ -2122,6 +2293,24 @@
   "notes": "monsters pack; checked on review fantasy_giant: pass 8 (final renders, 2026-12-06)."
  },
  {
+  "name": "Giant serpent",
+  "cat": "Enemies and monsters",
+  "sub": "Fantasy creatures",
+  "covers": [
+   "creature:fantasy_serpent"
+  ],
+  "notes": "monsters pack; checked on review fantasy_serpent: pass 14 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Basilisk",
+  "cat": "Enemies and monsters",
+  "sub": "Fantasy creatures",
+  "covers": [
+   "creature:fantasy_basilisk"
+  ],
+  "notes": "monsters pack; checked on review fantasy_basilisk: pass 14 (final renders, 2026-12-06)."
+ },
+ {
   "name": "Ancient beast",
   "cat": "Enemies and monsters",
   "sub": "Fantasy creatures",
@@ -2146,7 +2335,7 @@
   "covers": [
    "creature:fantasy_wyvern"
   ],
-  "notes": "monsters pack; checked on review fantasy_wyvern: pass 8 (final renders, 2026-12-06)."
+  "notes": "monsters pack; checked on review fantasy_wyvern: pass 14 (final renders, 2026-12-06)."
  },
  {
   "name": "Mutant brute",
@@ -2246,6 +2435,42 @@
    "creature:boss_reactor"
   ],
   "notes": "monsters pack; checked on review boss_reactor: pass 8 (final renders, 2026-12-06). The living reactor (a walking machine with flesh grown over its metal) serves as the biomechanical horror."
+ },
+ {
+  "name": "Giant tentacle creature",
+  "cat": "Enemies and monsters",
+  "sub": "Bosses",
+  "covers": [
+   "creature:boss_tentacle"
+  ],
+  "notes": "monsters pack; checked on review boss_tentacle: pass 9 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Ancient entity",
+  "cat": "Enemies and monsters",
+  "sub": "Bosses",
+  "covers": [
+   "creature:boss_tentacle"
+  ],
+  "notes": "monsters pack; checked on review boss_tentacle: pass 9 (final renders, 2026-12-06). The giant tentacle creature (a vast rooted thing from a black pool) serves as the ancient entity."
+ },
+ {
+  "name": "Corrupted guardian",
+  "cat": "Enemies and monsters",
+  "sub": "Bosses",
+  "covers": [
+   "creature:boss_corrupted_guardian"
+  ],
+  "notes": "monsters pack; checked on review boss_corrupted_guardian: pass 9 (final renders, 2026-12-06)."
+ },
+ {
+  "name": "Giant insect",
+  "cat": "Enemies and monsters",
+  "sub": "Bosses",
+  "covers": [
+   "creature:boss_titan_beetle"
+  ],
+  "notes": "monsters pack; checked on review boss_titan_beetle: pass 9 (final renders, 2026-12-06)."
  },
  {
   "name": "Experimental super-organism",

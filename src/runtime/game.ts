@@ -19,10 +19,14 @@ import {
   AMMO_TYPES,
   DIFFICULTIES,
   HEALTH_PACK,
+  ALL_WEAPON_IDS,
+  THROWN_AMMO,
   WEAPON_AMMO,
   WEAPON_PICKUP_AMMO,
   appearsOn,
   isMelee,
+  startWeapons,
+  weaponSettingsOf,
   enemyStats,
   keptByCount,
   thinnedEnemies,
@@ -101,7 +105,7 @@ import { GUEST_EVENTS, HOST_EVENTS, r2, r3, type NetEnemy, type NetEvent, type N
 import { Renderer, TEX_SIZE, skyLook, type FrameInput, type OverlayItem, type Preset } from './renderer';
 import { LightReach } from './lightReach';
 import { hexToRgb } from './gl';
-import { Sounds, isSoundPreset, type SoundId } from './sound';
+import { Sounds, isSoundPreset, isWeaponSound, type SoundId } from './sound';
 import { renderLayer, renderSting, toBuffer } from './tunes';
 import type { MusicRecipe, StingerId } from '../music';
 import { frameAt, frameId, pickAnimation, pickViewAnimation, type SpriteSheet } from '../project/media';
@@ -121,8 +125,9 @@ import { StoryRunner, type Cam, type CutsceneView, type StoryHost } from './stor
 import { drawSign, loadSignFonts, signTiles } from './signs';
 
 const IDLE = ['idle'] as const;
-import { fitSquare, loadEnemyImages, loadGameImages, loadPropImages, loadWeaponImages, mapSprites, type GameImage } from './textures';
-import { usedPictures } from '../assets/used';
+import { fitSquare, loadEnemyImages, loadGameImages, loadPackWeaponSprites, loadPropImages, loadWeaponImages, mapSprites, type GameImage } from './textures';
+import { usedPackWeapons, usedPictures } from '../assets/used';
+import { getPackWeapon } from '../assets/weaponPacks';
 import { SWITCH_TIME, WEAPONS, type WeaponDef } from './weapons';
 
 const TICK = 1 / 60;
@@ -167,6 +172,10 @@ const GLOWS = new Map(
 const BREATH_TIME = 3;
 /** How fast arrows and bolts fall at a drop of 100%, and grenades, in height steps per second per second. */
 const ARROW_GRAVITY = 24;
+/** Seconds between one burst and the next, holding fire (weapon library weapons that fire bursts). */
+const BURST_PAUSE = 0.25;
+/** No ammunition of any kind (for carries and saved games from before a kind existed). */
+const noAmmo = (): Record<AmmoType, number> => Object.fromEntries(AMMO_TYPES.map((a) => [a, 0])) as Record<AmmoType, number>;
 const GRENADE_GRAVITY = 70;
 /** Grenades go off this many seconds after leaving the launcher, and keep this much speed when they bounce. */
 const GRENADE_FUSE = 2;
@@ -803,6 +812,8 @@ export interface GameState {
     played: number;
     /** The last 16 sounds, oldest first. */
     recent: SoundId[];
+    /** The last few weapon sound presets played for shots of weapon library weapons, oldest first. */
+    shots: string[];
     music: 'none' | 'loading' | 'playing';
     musicOn: boolean;
     /** Music made in the app: which layer is playing (0 calm, 1 tension, 2 fight; -1 not a made tune) and the stings played. */
@@ -812,6 +823,10 @@ export interface GameState {
   };
   /** The weapon picture drawn last frame, e.g. "pistol/fire1" (null when none). */
   viewFrame: string | null;
+  /** That picture is loaded and drawn (false while a weapon given during play is still loading). */
+  viewFrameLoaded: boolean | null;
+  /** Weapon library pictures still loading (a weapon given during play). */
+  picturesLoading: number;
   lifts: { floor: number; x: number; y: number; pos: number; low: number; high: number; moving: boolean }[];
   barrels: { id: string; x: number; y: number; gone: boolean; health: number }[];
   teleporters: { id: string; x: number; y: number; to: string | null }[];
@@ -829,7 +844,8 @@ export interface GameState {
   /** Aiming down the sights: how far raised (0 to 1) and how many times closer the view is. */
   aim: { t: number; zoom: number };
   /** Shots flying now: rockets, grenades, plasma, arrows and crossbow bolts. */
-  shotsFlying: { kind: string; x: number; y: number; z: number }[];
+  /** `weapon`: the weapon that fired it (when not the rocket launcher); `picture`: a thrown weapon's picture drawn for it. */
+  shotsFlying: { kind: string; x: number; y: number; z: number; weapon?: WeaponId; picture?: string }[];
   /** The last arrow or bolt of the player's that hit the head ('head') or critically ('crit'). */
   lastShotNote: 'head' | 'crit' | null;
   /** Recharge and health stations: health left in each health station. */
@@ -863,11 +879,11 @@ function seeded(seed: number): () => number {
   };
 }
 
-/** The six weapons with the creator's numbers. */
+/** Every weapon (the game's own and the weapon library's) with the creator's numbers. */
 function weaponDefs(settings: GameSettings): Record<WeaponId, WeaponDef> {
   const out = {} as Record<WeaponId, WeaponDef>;
-  for (const w of WEAPON_IDS) {
-    const s = settings.weapons[w];
+  for (const w of ALL_WEAPON_IDS) {
+    const s = weaponSettingsOf(settings, w);
     out[w] = {
       ...WEAPONS[w],
       damage: s.damage,
@@ -876,6 +892,9 @@ function weaponDefs(settings: GameSettings): Record<WeaponId, WeaponDef> {
       reload: isMelee(w) ? 0 : s.reload,
       range: s.range,
     };
+    // A melee weapon's heavy attack grows with its damage as the creator set it.
+    const hv = WEAPONS[w].heavy;
+    if (hv) out[w].heavy = { ...hv, damage: Math.round((hv.damage * s.damage) / Math.max(1, WEAPONS[w].damage)) };
     const ar = s.archery;
     const base = WEAPONS[w].projectile;
     if (ar && base) {
@@ -969,6 +988,15 @@ export class Game {
   /** 0 = weapon up, 1 = fully lowered (while switching). */
   private lowered = 0;
   private anim: { frames: readonly [string, number][]; i: number; t: number } | null = null;
+  /** Shots left in the burst being fired (weapon library weapons that fire bursts). */
+  private burstLeft = 0;
+  /** A melee swing on its way (weapon library weapons): seconds until it lands. */
+  private swing: { left: number; def: WeaponDef } | null = null;
+  /** The last few weapon sound presets played for shots (for tests). */
+  private shotSounds: string[] = [];
+  /** Weapon library weapons whose pictures are loaded (or loading), and how many loads are under way. */
+  private packLoaded = new Set<string>();
+  private picturesLoading = 0;
   private spin = 0;
   private flash = 0;
   private bob = { phase: 0, amount: 0 };
@@ -1229,8 +1257,10 @@ export class Game {
     renderer: Renderer,
     options: GameOptions,
     private signPrefix: ReadonlyMap<string, string> = new Map(),
+    packIds: readonly string[] = [],
   ) {
     this.renderer = renderer;
+    for (const id of packIds) this.packLoaded.add(id);
     this.settings = options.settings ?? defaultSettings('', level.id);
     this.difficulty = options.difficulty && DIFFICULTIES.includes(options.difficulty) ? options.difficulty : this.settings.difficulty.default;
     this.rules = this.settings.difficulty.levels[this.difficulty];
@@ -1344,13 +1374,17 @@ export class Game {
     const colors = setup ? setup.roster.map((r) => (r.team === 0 ? 1 : r.team === 1 ? 0 : r.color)) : [];
     // People to talk to wear one of the same colours.
     for (const f of level.floors) for (const t of f.things) if (t.type === 'npc' && !(typeof t.props.art === 'string' && t.props.art)) colors.push(npcColor(t));
-    const [images, enemies, weapons, fighters, props] = await Promise.all([
+    // Weapon library weapons: only those this map places, the game starts with, or the player carries in.
+    const packIds = usedPackWeapons(level, options.settings?.weapons, options.carry?.owned ?? []);
+    const placedSprites = mapSprites(level, Object.values(options.settings?.looks ?? {}));
+    const [images, enemies, weapons, fighters, props, packSprites] = await Promise.all([
       // Built-in sprites: every kind the game shows by itself (pickups, effects…), and the decorations and documents this map places.
-      loadGameImages(used, mapSprites(level, Object.values(options.settings?.looks ?? {}))),
+      loadGameImages(used, placedSprites),
       loadEnemyImages(enemyIds),
-      loadWeaponImages(options.settings?.hands),
+      loadWeaponImages(options.settings?.hands, packIds),
       colors.length ? loadFighterImages(colors) : Promise.resolve([]),
       loadPropImages(propIds),
+      loadPackWeaponSprites(packIds, placedSprites),
     ]);
     const own = options.images ?? [];
     // Signs: each different look is drawn once and cut into 64 × 64 tiles.
@@ -1375,7 +1409,7 @@ export class Game {
     // The creator's own pictures and signs come before the enemy frames, so a very full map never loses them.
     const wet = new Set<WaterColor>();
     for (const f of level.floors) for (const c of f.cells) if (c.kind === 'floor' && c.water) wet.add(c.water.color);
-    const others = [...images, ...waterImages(wet), ...own.map(fitSquare), ...signImages, ...props, ...fighters];
+    const others = [...images, ...packSprites, ...waterImages(wet), ...own.map(fitSquare), ...signImages, ...props, ...fighters];
     // Big library creatures take 4 or 9 picture layers a frame. If the map's pictures would not all fit
     // on this graphics card, the biggest are cut as one smaller picture a frame instead (less sharp, never missing).
     // (The renderer spills into further texture arrays when one is full, and shrinks big props before creatures: this is what is left for them.)
@@ -1397,7 +1431,7 @@ export class Game {
     const hands = new Set(Object.entries(options.settings?.looks ?? {}).flatMap(([k, v]) => (k.startsWith('hand_') && v ? [v] : [])));
     const handImages = own.filter((i) => hands.has(i.id.split('#')[0])).map((i) => ({ id: `own/${i.id}`, source: i.source }));
     renderer.setOverlayImages([...weapons, ...handImages]);
-    const game = new Game(canvas, level, renderer, options, signPrefix);
+    const game = new Game(canvas, level, renderer, options, signPrefix, packIds);
     for (const id of whole) game.wholeSheets.set(id, { ...enemySheet(id)!, tiles: 1 });
     for (const i of own) {
       const s = i.source as { width: number; height: number };
@@ -1564,6 +1598,8 @@ export class Game {
     const z = standHeight(this.space, f, t.x, t.y);
     const light = this.lightAt(t.x, t.y, z);
     const info = thingInfo(t.type);
+    // A weapon library weapon left out of this version's library (the map check says why): not in the game.
+    if (!info || info.broken) return;
     if (info.enemy) {
       // The difficulty's enemy count (never a boss, an enemy the story names, or every enemy a story waits for).
       if (!shown && this.thinned.has(t.id)) return;
@@ -1828,10 +1864,10 @@ export class Game {
 
   /** What a player starts a game with: from the game settings and difficulty. */
   private freshKit(): PlayerCarry {
-    const owned = WEAPON_IDS.filter((w) => this.settings.weapons[w].start);
+    const owned = startWeapons(this.settings);
     if (!owned.length) owned.push('knife');
     const mags = {} as Record<WeaponId, number>;
-    for (const w of WEAPON_IDS) mags[w] = this.defs[w].magazine;
+    for (const w of ALL_WEAPON_IDS) mags[w] = this.defs[w].magazine;
     const reserve = {} as Record<AmmoType, number>;
     for (const a of AMMO_TYPES) reserve[a] = Math.min(AMMO_MAX[a], Math.round((this.settings.player.startAmmo[a] * this.rules.startAmmo) / 100));
     const weapon = owned.includes('pistol') ? 'pistol' : (owned.find((w) => !isMelee(w)) ?? owned[0]);
@@ -1843,7 +1879,7 @@ export class Game {
     return {
       health: Math.max(1, this.health),
       armor: this.armor,
-      owned: WEAPON_IDS.filter((w) => this.owned.has(w)),
+      owned: ALL_WEAPON_IDS.filter((w) => this.owned.has(w)),
       mags: { ...this.mags },
       reserve: { ...this.reserve },
       weapon: this.switchTo ?? this.weapon,
@@ -1933,10 +1969,11 @@ export class Game {
     this.health = kit.health;
     this.armor = kit.armor;
     this.dead = false;
-    this.owned = new Set(kit.owned);
+    this.owned = new Set(kit.owned.filter((w) => this.defs[w]));
     this.mags = { ...kit.mags };
-    this.reserve = { ...kit.reserve };
-    this.weapon = kit.weapon;
+    this.reserve = { ...noAmmo(), ...kit.reserve };
+    this.weapon = this.defs[kit.weapon] ? kit.weapon : (this.owned.values().next().value ?? 'knife');
+    this.needWeapons(this.owned);
     this.keys = new Set();
     this.cooldown = 0;
     this.restUntil.clear();
@@ -2066,6 +2103,8 @@ export class Game {
     this.anim = null;
     this.drawing = false;
     this.drawn = 0;
+    this.burstLeft = 0;
+    this.swing = null;
     return true;
   }
 
@@ -2074,7 +2113,7 @@ export class Game {
    * (pistol and magnum, all the bows...): pressing it again goes to the next one.
    */
   selectSlot(slot: number): boolean {
-    const inSlot = WEAPON_IDS.filter((w) => this.owned.has(w) && this.defs[w].slot === slot);
+    const inSlot = ALL_WEAPON_IDS.filter((w) => this.owned.has(w) && this.defs[w].slot === slot);
     if (!inSlot.length) return false;
     const cur = inSlot.indexOf(this.switchTo ?? this.weapon);
     return this.selectWeapon(inSlot[(cur + 1) % inSlot.length]);
@@ -2082,13 +2121,14 @@ export class Game {
 
   /** Next (1) or previous (−1) weapon the player has, in slot order. */
   cycleWeapon(dir: 1 | -1): void {
-    const owned = WEAPON_IDS.filter((w) => this.owned.has(w));
+    const owned = ALL_WEAPON_IDS.filter((w) => this.owned.has(w));
     const cur = owned.indexOf(this.switchTo ?? this.weapon);
     this.selectWeapon(owned[(cur + dir + owned.length) % owned.length]);
   }
 
   /** Give a weapon with a full magazine and some spare ammunition (tests and the debug panel). */
   giveWeapon(w: WeaponId): void {
+    this.needWeapons([w]);
     this.owned.add(w);
     this.mags[w] = this.defs[w].magazine;
     const a = WEAPON_AMMO[w];
@@ -3932,7 +3972,7 @@ export class Game {
       magazine: def.magazine,
       reserve: ammoType ? this.reserve[ammoType] : null,
       reloading: this.reloadLeft > 0,
-      owned: WEAPON_IDS.filter((w) => this.owned.has(w)),
+      owned: ALL_WEAPON_IDS.filter((w) => this.owned.has(w)),
       keys: (['red', 'blue', 'yellow'] as KeyColor[]).filter((k) => this.keys.has(k)),
       dead: this.dead,
       powers: this.powerList(),
@@ -3970,6 +4010,15 @@ export class Game {
     // While fire is held the wait may run below 0, so the part of a tick past the moment the weapon was ready
     // counts towards the next shot (automatic weapons keep their full shots per second). Let go, it stops at 0.
     this.cooldown = c.fire ? this.cooldown - dt : Math.max(0, this.cooldown - dt);
+    // A melee swing lands part way through (pack weapons): on the weapon still in hand.
+    if (this.swing) {
+      this.swing.left -= dt;
+      if (this.swing.left <= 1e-9) {
+        const d = this.swing.def;
+        this.swing = null;
+        if (d.id === this.weapon && !this.switchTo && !this.dead) this.strike(d);
+      }
+    }
     if (this.anim) {
       this.anim.t += dt;
       while (this.anim && this.anim.t >= this.anim.frames[this.anim.i][1]) {
@@ -4023,6 +4072,7 @@ export class Game {
       if (this.reloadLeft > 0) return;
     }
     if (!c.fire) this.dryFired = false;
+    if (def.magazine && this.mags[w] === 0) this.burstLeft = 0;
     if (def.magazine && this.mags[w] === 0 && this.cooldown <= 1e-9) {
       // An empty magazine reloads by itself once the last shot is done.
       if (ammoType && this.reserve[ammoType] > 0) {
@@ -4050,7 +4100,7 @@ export class Game {
         if (!this.drawing) {
           this.drawing = true;
           this.drawn = 0;
-          this.play('bow_draw');
+          if (!def.thrown) this.play('bow_draw');
         }
         this.drawn = Math.min(1, this.drawn + dt / ar.draw);
       } else if (this.drawing) {
@@ -4060,12 +4110,19 @@ export class Game {
       }
       return;
     }
+    // A melee weapon's heavy attack (weapon library): the aim control (right mouse button).
+    const hv = def.heavy;
+    if (hv && c.aim && this.cooldown <= 1e-9 && !this.swing) {
+      this.fire({ ...def, frames: hv.frames, damage: hv.damage, rate: hv.rate, hitAt: hv.hitAt });
+      return;
+    }
     if (def.spinUp) {
       if (c.fire && this.spin === 0) this.play('spin');
       this.spin = c.fire ? Math.min(1, this.spin + dt / def.spinUp) : Math.max(0, this.spin - dt / (def.spinUp * 2));
       if (this.spin < 1) return;
     }
-    if (c.fire && this.cooldown <= 1e-9) {
+    // A burst goes on by itself once started (weapon library weapons that fire bursts).
+    if ((c.fire || this.burstLeft > 0) && this.cooldown <= 1e-9) {
       // Carry over only the part of this tick past the moment it was ready (not a longer wait, such as a reload).
       const over = this.cooldown > -dt ? Math.min(0, this.cooldown) : 0;
       this.fire(def);
@@ -4077,7 +4134,12 @@ export class Game {
   private bestWeapon(): WeaponId | null {
     const order: WeaponId[] = ['rifle', 'smg', 'shotgun', 'double', 'plasma', 'magnum', 'minigun', 'pistol', 'sniper'];
     for (const w of WEAPON_IDS) if (this.defs[w].archery && !order.includes(w)) order.push(w);
-    for (const w of [...order, 'axe', 'knife'] as WeaponId[]) {
+    // Weapon library weapons after the game's own (never one that works like the rocket or grenade launcher).
+    for (const w of ALL_WEAPON_IDS) {
+      const base = this.defs[w].base;
+      if (base && !isMelee(w) && base !== 'rocket' && base !== 'grenade') order.push(w);
+    }
+    for (const w of [...order, ...ALL_WEAPON_IDS.filter((x) => isMelee(x) && x !== 'knife'), 'knife'] as WeaponId[]) {
       if (!this.owned.has(w)) continue;
       const a = WEAPON_AMMO[w];
       if (!a || this.mags[w] > 0 || this.reserve[a] > 0) return w;
@@ -4091,8 +4153,8 @@ export class Game {
     if (!def.magazine || !a || this.mags[this.weapon] >= def.magazine || this.reserve[a] <= 0) return;
     this.reloadLeft = Math.max(TICK, def.reload);
     this.anim = null;
-    // A bow just nocks the next arrow, quietly; a crossbow winds and loads.
-    if (def.archery?.draw) return;
+    // A bow just nocks the next arrow, quietly; a crossbow winds and loads; a thrown weapon takes the next one in hand.
+    if (def.archery?.draw || (def.thrown && def.reload < 0.3)) return;
     this.play(def.archery ? 'crossbow_reload' : 'reload');
   }
 
@@ -4100,11 +4162,21 @@ export class Game {
   private fire(def: WeaponDef, drawn = 1): void {
     if (def.magazine) this.mags[def.id]--;
     this.cooldown = def.rate;
+    if (def.burst) {
+      this.burstLeft = this.burstLeft > 0 ? this.burstLeft - 1 : def.burst - 1;
+      // After the last shot of a burst, a short pause before the next.
+      if (this.burstLeft === 0) this.cooldown += BURST_PAUSE;
+    }
     this.anim = { frames: def.frames, i: 0, t: 0 };
     this.flash = Math.max(this.flash, def.flash);
     this.shots++;
-    this.play(def.id);
-    if (!isMelee(def.id)) this.noise = true;
+    this.playShot(def.id);
+    if (!isMelee(def.id) && !def.quiet) this.noise = true;
+    // A pack melee weapon's swing lands on its hit picture, a moment later.
+    if (def.hitAt && isMelee(def.id)) {
+      this.swing = { left: def.hitAt, def };
+      return;
+    }
     const p = this.player;
     const eye = { x: p.x, y: p.y, z: p.eyeZ };
     if (def.projectile) {
@@ -4141,9 +4213,74 @@ export class Game {
     }
     // A spent case flies out of the gun; some shots show a tracer to where they went.
     if (!isMelee(def.id)) {
-      this.fx.fired(def.id, WEAPON_AMMO[def.id], !!this.settings.hands?.left);
-      this.fx.tracer(def.id, this.lastHit !== before ? this.lastHit : null);
+      this.fx.fired(def.fx ?? def.id, WEAPON_AMMO[def.id], !!this.settings.hands?.left);
+      this.fx.tracer(def.fx ?? def.id, this.lastHit !== before ? this.lastHit : null);
     }
+  }
+
+  /** A melee swing lands now (see fire): what is in reach in front of the player is hit. */
+  private strike(def: WeaponDef): void {
+    const p = this.player;
+    const eye = { x: p.x, y: p.y, z: p.eyeZ };
+    const sway = this.sway();
+    for (let i = 0; i < def.pellets; i++) {
+      const yaw = p.yaw + sway.yaw + (this.rand() * 2 - 1) * def.spread;
+      const pitch = p.pitch + sway.pitch + (this.rand() * 2 - 1) * def.spread * 0.6;
+      this.resolveShot(this.me, def, eye, this.aim(yaw, pitch));
+    }
+  }
+
+  /**
+   * A weapon's shot sound: a weapon library weapon's sound preset at its pitch (its base's sound when the
+   * preset is not one the game has), else the weapon's own. `at`: from there (another player's shot).
+   */
+  private playShot(w: WeaponId, at?: { x: number; y: number }): void {
+    const def = this.defs[w];
+    const s = def?.sound;
+    if (!s || !isWeaponSound(s.preset)) {
+      const own = (s && isSoundPreset(s.preset) ? s.preset : (def?.base ?? w)) as SoundId;
+      if (at) this.playAt(own, at.x, at.y, false);
+      else this.play(own);
+      return;
+    }
+    this.shotSounds.push(s.preset);
+    if (this.shotSounds.length > 8) this.shotSounds.shift();
+    const a = this.audio;
+    if (!a || !this.sounds || a.ctx.state === 'closed') return;
+    let place: { vol: number; pan: number } | undefined;
+    if (at) {
+      const p = this.player;
+      const dx = at.x - p.x;
+      const dy = at.y - p.y;
+      const dist = Math.hypot(dx, dy);
+      const vol = Math.pow(Math.max(0, 1 - dist / 24), 1.6);
+      if (vol < 0.02) return;
+      place = { vol, pan: (dist > 0.01 ? (dx * -Math.sin(p.yaw) + dy * Math.cos(p.yaw)) / dist : 0) * 0.8 };
+    }
+    if (a.ctx.state === 'suspended') void a.ctx.resume();
+    this.sounds.weapon(s.preset, { pitch: s.pitch, place });
+  }
+
+  /** The picture a thrown weapon's shot shows now (it turns through them), when it has one loaded. */
+  private thrownPicture(r: Rocket): string | null {
+    const th = r.weapon ? this.defs[r.weapon]?.thrown : undefined;
+    const tex = th ? th.flying[Math.floor(this.time * 12) % th.flying.length] : '';
+    return tex && this.renderer.hasLayer(tex) ? tex : null;
+  }
+
+  /** Load a weapon library weapon's pictures (given during play, carried in, or in a saved game) if this game has not yet. */
+  private needWeapons(ids: Iterable<WeaponId>): void {
+    const fresh = [...ids].filter((w) => getPackWeapon(w) && !this.packLoaded.has(w));
+    if (!fresh.length) return;
+    for (const w of fresh) this.packLoaded.add(w);
+    this.picturesLoading++;
+    void Promise.all([loadWeaponImages(this.settings.hands, fresh, true), loadPackWeaponSprites(fresh)])
+      .then(([overlay, world]) => {
+        this.renderer.addOverlayImages(overlay);
+        this.renderer.addTextures(world);
+      })
+      .catch(() => undefined)
+      .finally(() => this.picturesLoading--);
   }
 
   /** Where one shot (one pellet) goes and what it hurts: the nearest player, barrel, enemy or wall in its way. */
@@ -4377,7 +4514,10 @@ export class Game {
       owner,
     };
     if (boost !== 1) shot.boost = boost;
-    if (kind === 'rocket') return shot;
+    if (kind === 'rocket') {
+      if (def.base) shot.weapon = def.id;
+      return shot;
+    }
     shot.kind = kind;
     shot.weapon = def.id;
     if (kind === 'grenade') shot.gravity = GRENADE_GRAVITY;
@@ -4578,8 +4718,12 @@ export class Game {
     const s = spanAt(this.space, Math.floor(x), Math.floor(y), r.z);
     if (s < 0) return;
     const quarrel = r.kind === 'quarrel';
-    const type: ThingType = quarrel ? 'ammo_bolts' : 'ammo_arrows';
-    const stuck = quarrel ? 'fx_quarrel_stuck' : 'fx_arrow_stuck';
+    // A thrown weapon (weapon library) leaves what it threw: a javelin stuck, a rock on the floor; picking it up gives one back.
+    const th = def.thrown;
+    const thrownAmmo = th ? WEAPON_AMMO[def.id] : null;
+    if (th && (!thrownAmmo || !(th.stuck ?? th.rest))) return;
+    const type: ThingType = thrownAmmo ? `ammo_${thrownAmmo}` : quarrel ? 'ammo_bolts' : 'ammo_arrows';
+    const stuck = th ? (th.stuck ?? th.rest)! : quarrel ? 'fx_quarrel_stuck' : 'fx_arrow_stuck';
     const sprite = this.renderer.hasLayer(stuck) ? stuck : thingInfo(type).sprite;
     // It falls to the floor below it: on a lift, where the lift is now (and rides it from then on).
     const z = this.floorBelow(x, y, r.z);
@@ -4833,10 +4977,12 @@ export class Game {
       } else if (pk.type === 'ammo_all') {
         // Every kind of ammunition to the most the player can carry, and every weapon they carry reloaded.
         const owned = [...this.owned].filter((w) => this.defs[w].magazine > 0 && WEAPON_AMMO[w]);
-        const short = AMMO_TYPES.some((t) => this.reserve[t] < this.maxAmmo(t)) || owned.some((w) => this.mags[w] < this.defs[w].magazine);
+        // Rocks, javelins… only for the thrown weapons the player has.
+        const kinds = AMMO_TYPES.filter((t) => !THROWN_AMMO.includes(t) || owned.some((w) => WEAPON_AMMO[w] === t));
+        const short = kinds.some((t) => this.reserve[t] < this.maxAmmo(t)) || owned.some((w) => this.mags[w] < this.defs[w].magazine);
         if (!short) return false; // all full: leave it for later
         if (dry) return true;
-        for (const t of AMMO_TYPES) this.reserve[t] = Math.max(this.reserve[t], this.maxAmmo(t));
+        for (const t of kinds) this.reserve[t] = Math.max(this.reserve[t], this.maxAmmo(t));
         for (const w of owned) this.mags[w] = this.defs[w].magazine;
         this.onMessage('Max ammo: every weapon is full.');
         this.play('ammo');
@@ -5544,6 +5690,14 @@ export class Game {
     }
     for (const r of this.rockets) {
       const look = SHOT_LOOKS[r.kind ?? 'rocket'];
+      // What a thrown weapon (weapon library) throws: a shaft (javelins, darts) or turning as it flies (rocks, stars).
+      const th = r.weapon ? this.defs[r.weapon]?.thrown : undefined;
+      const thTex = this.thrownPicture(r);
+      if (th && thTex) {
+        if (th.shaft) this.shaft(r, th.size, thTex, look.light);
+        else this.billboard(r.x, r.y, r.z * UNIT - th.size / 2, th.size, thTex, look.light);
+        continue;
+      }
       const frame = look.frames > 1 ? `${look.tex}${Math.floor(this.time * 12) % look.frames}` : look.tex;
       const tex = this.renderer.hasLayer(frame) ? frame : 'fx_rocket';
       // Arrows and bolts are a shaft pointing the way they fly (seen from behind, the fletching).
@@ -5655,7 +5809,7 @@ export class Game {
   /** The weapon in hand's aiming, when the game has aiming on and this weapon can aim. */
   private weaponAim() {
     if (this.settings.aim.mode === 'off') return null;
-    const wa = this.settings.weapons[this.weapon].aim;
+    const wa = weaponSettingsOf(this.settings, this.weapon).aim;
     return wa?.on ? wa : null;
   }
 
@@ -6346,7 +6500,7 @@ export class Game {
     if (this.anim) name = this.anim.frames[this.anim.i][0];
     else if (this.drawing) name = this.drawn < 0.55 ? 'draw1' : 'draw2';
     else if (reloadT >= 0 && reloadFrames) name = `reload${Math.min(reloadCount, Math.floor(reloadT * reloadCount) + 1)}`;
-    else if (this.weapon === 'minigun' && this.spin > 0 && this.spin < 1) name = Math.floor(this.time * 24) % 2 ? 'fire2' : 'idle';
+    else if (def.spinUp && this.spin > 0 && this.spin < 1) name = Math.floor(this.time * 24) % 2 ? 'fire2' : 'idle';
     // Aiming: the weapon's aim picture, or the weapon moved towards the middle.
     const aimE = this.aimEase();
     const aimPic = aimE >= 0.5 && !!frames.aim && !this.drawing;
@@ -6730,7 +6884,8 @@ export class Game {
     f.respawnIn = 0;
     const b = this.bots.get(f.slot);
     if (b) {
-      b.owned = new Set(WEAPON_IDS.filter((w) => this.settings.weapons[w].start));
+      // Bots fight with the game's own weapons: a weapon library weapon as the one it works like.
+      b.owned = new Set(startWeapons(this.settings).map((w) => this.defs[w].base ?? w));
       if (!b.owned.size) b.owned.add('pistol');
       b.foe = null;
       b.goal = null;
@@ -6802,8 +6957,8 @@ export class Game {
     const def = this.defs[w];
     f.shotAge = 0;
     f.shots++;
-    this.playAt(def.id, f.p.x, f.p.y, false);
-    if (!isMelee(def.id)) this.noise = true;
+    this.playShot(def.id, f.p);
+    if (!isMelee(def.id) && !def.quiet) this.noise = true;
     const eye = { x: f.p.x, y: f.p.y, z: f.p.eyeZ };
     if (def.projectile) {
       this.rockets.push(this.makeShot(def, f.slot, eye, this.aim(yaw, pitch), 1, 1));
@@ -7199,7 +7354,7 @@ export class Game {
     if (!(a > 0)) return 0;
     const t = this.trustOf(f);
     // The weapon it names, if it has it; else the strongest it has that reaches stands in (never more than that one does).
-    const named = WEAPON_IDS.includes(w as WeaponId) ? this.defs[w as WeaponId] : null;
+    const named = ALL_WEAPON_IDS.includes(w as WeaponId) ? this.defs[w as WeaponId] : null;
     const shotOf = (d: WeaponDef) => this.guestHitMost(t, d) * d.pellets;
     const far = Math.hypot(x - t.x, y - t.y) - 3;
     const def =
@@ -7422,8 +7577,9 @@ export class Game {
       if (pk.z < p.z - MAX_STEP_UP - 0.01 || pk.z > p.z + PLAYER_HEIGHT) continue;
       const info = thingInfo(pk.type);
       if (info.weapon) {
-        if (b?.owned.has(info.weapon)) continue;
-        b?.owned.add(info.weapon);
+        const bw = this.defs[info.weapon]?.base ?? info.weapon;
+        if (b?.owned.has(bw)) continue;
+        b?.owned.add(bw);
       } else if (pk.type === 'pickup_health') {
         if (f.health >= MAX_HEALTH) continue;
         f.health = Math.min(MAX_HEALTH, f.health + HEALTH_PACK);
@@ -7492,7 +7648,7 @@ export class Game {
       z: r2(p.z),
       yaw: r3(p.yaw),
       pitch: r2(p.pitch),
-      w: WEAPON_IDS.indexOf(mine ? this.weapon : f.weapon),
+      w: ALL_WEAPON_IDS.indexOf(mine ? this.weapon : f.weapon),
       hp: Math.max(0, Math.round(mine ? this.health : f.health)),
       ar: Math.round(mine ? this.armor : f.armor),
       d: f.dead ? 1 : 0,
@@ -7542,7 +7698,15 @@ export class Game {
       t: r2(this.time),
       f: this.fighters.filter((f) => !f.left).map((f) => this.ownState(f)),
       e,
-      r: this.rockets.map((r) => [r2(r.x), r2(r.y), r2(r.z), SHOT_KINDS.indexOf(r.kind ?? 'rocket'), r2(r.vx), r2(r.vy)]),
+      r: this.rockets.map((r) => [
+        r2(r.x),
+        r2(r.y),
+        r2(r.z),
+        SHOT_KINDS.indexOf(r.kind ?? 'rocket'),
+        r2(r.vx),
+        r2(r.vy),
+        ...(r.weapon && this.defs[r.weapon]?.thrown ? [ALL_WEAPON_IDS.indexOf(r.weapon)] : []),
+      ]),
       b: this.fireballs.map((b) => [r2(b.x), r2(b.y), r2(b.z), b.rocket ? 1 : b.bolt ? 2 : 0]),
       fx,
       snd: this.netSounds.splice(0, 40),
@@ -7587,7 +7751,7 @@ export class Game {
     const first = !this.netSeen.has(f);
     this.netSeen.add(f);
     const goal = { x: st.x, y: st.y, z: st.z, yaw: st.yaw, pitch: st.pitch };
-    f.weapon = WEAPON_IDS[st.w] ?? 'pistol';
+    f.weapon = ALL_WEAPON_IDS[st.w] ?? 'pistol';
     f.health = st.hp;
     f.armor = st.ar;
     f.moving = st.m === 1;
@@ -7606,8 +7770,8 @@ export class Game {
     if (st.n !== f.shots) {
       if (!first) {
         f.shotAge = 0;
-        this.playAt(f.weapon, f.p.x, f.p.y, false);
-        if (!isMelee(f.weapon) && this.runsWorld) this.noise = true;
+        this.playShot(f.weapon, f.p);
+        if (!isMelee(f.weapon) && !this.defs[f.weapon]?.quiet && this.runsWorld) this.noise = true;
       }
       f.shots = st.n;
     }
@@ -7661,7 +7825,7 @@ export class Game {
       });
       this.carryRiders(before);
     }
-    this.rockets = snap.r.map(([x, y, z, k, vx, vy]) => ({
+    this.rockets = snap.r.map(([x, y, z, k, vx, vy, w]) => ({
       x,
       y,
       z,
@@ -7672,6 +7836,7 @@ export class Game {
       flown: 0,
       owner: -1,
       kind: SHOT_KINDS[k ?? 0] ?? 'rocket',
+      ...(w !== undefined && ALL_WEAPON_IDS[w] ? { weapon: ALL_WEAPON_IDS[w] } : {}),
     }));
     this.fireballs = snap.b.map(([x, y, z, style]) => ({
       x,
@@ -7729,7 +7894,7 @@ export class Game {
         {
           // A guest's shot: the host flies it, with the host's own numbers for that weapon (only one whose shots fly).
           // A weapon it has (none named, or an unknown one: no shot), no faster than it fires, not too many in the air.
-          const def = ev.w && WEAPON_IDS.includes(ev.w) ? this.defs[ev.w] : null;
+          const def = ev.w && ALL_WEAPON_IDS.includes(ev.w) ? this.defs[ev.w] : null;
           if (!def?.projectile) return;
           let mine = 0;
           for (const r of this.rockets) if (r.owner === f.slot) mine++;
@@ -8121,10 +8286,11 @@ export class Game {
     this.playTime = save.playTime;
     this.health = save.health;
     this.armor = save.armor;
-    this.owned = new Set(save.owned);
+    this.owned = new Set(save.owned.filter((w) => this.defs[w]));
     this.mags = { ...save.mags };
-    this.reserve = { ...save.reserve };
-    this.weapon = save.weapon;
+    this.reserve = { ...noAmmo(), ...save.reserve };
+    this.weapon = this.defs[save.weapon] ? save.weapon : (this.owned.values().next().value ?? 'knife');
+    this.needWeapons(this.owned);
     this.keys = new Set(save.keys);
     this.backpack = save.backpack;
     this.powers = new Map(save.powers.map(([id, left]) => [id, left < 0 ? Infinity : left]));
@@ -8255,7 +8421,7 @@ export class Game {
       armor: this.armor,
       dead: this.dead,
       weapon: this.weapon,
-      owned: WEAPON_IDS.filter((w) => this.owned.has(w)),
+      owned: ALL_WEAPON_IDS.filter((w) => this.owned.has(w)),
       ammo: this.defs[this.weapon].magazine ? this.mags[this.weapon] : null,
       reserve: { ...this.reserve },
       reloading: this.reloadLeft > 0,
@@ -8315,6 +8481,7 @@ export class Game {
         last: this.sounds?.last ?? null,
         played: this.sounds?.played ?? 0,
         recent: this.sounds ? [...this.sounds.recent] : [],
+        shots: [...this.shotSounds],
         music: this.musicState,
         musicOn: this.musicOn,
         musicLayer: this.music?.tune ? this.musicLevel : -1,
@@ -8322,6 +8489,8 @@ export class Game {
         stings: [...this.stingsPlayed],
       },
       viewFrame: this.viewFrame,
+      viewFrameLoaded: this.viewFrame ? this.viewFrame === 'scope' || this.renderer.hasOverlay(this.viewFrame) : null,
+      picturesLoading: this.picturesLoading,
       lifts: this.lifts.map((l) => ({ floor: l.floor, x: l.cells[0].x, y: l.cells[0].y, pos: l.pos, low: l.low, high: l.high, moving: l.pos !== l.target })),
       barrels: this.barrels.map((b) => ({ id: b.id, x: b.x, y: b.y, gone: b.gone, health: b.health })),
       teleporters: this.teleporters.map((t) => ({ id: t.id, x: t.x, y: t.y, to: t.to })),
@@ -8342,7 +8511,14 @@ export class Game {
       torch: this.settings.flashlight.enabled ? { on: this.torch.on, battery: this.torch.battery, charging: this.charging !== null } : null,
       draw: this.drawing ? this.drawn : 0,
       aim: { t: this.aimT, zoom: this.zoomNow() },
-      shotsFlying: this.rockets.map((r) => ({ kind: r.kind ?? 'rocket', x: r.x, y: r.y, z: r.z })),
+      shotsFlying: this.rockets.map((r) => ({
+        kind: r.kind ?? 'rocket',
+        x: r.x,
+        y: r.y,
+        z: r.z,
+        ...(r.weapon ? { weapon: r.weapon } : {}),
+        ...(this.thrownPicture(r) ? { picture: this.thrownPicture(r)! } : {}),
+      })),
       lastShotNote: this.lastShotNote,
       stations: this.wallItems
         .filter((w) => w.kind === 'charger' || w.kind === 'medic')

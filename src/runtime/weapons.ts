@@ -6,6 +6,7 @@
  */
 import type { WeaponId } from '../project/things';
 import type { ArcherySettings } from '../project/types';
+import { PACK_WEAPON_LIST, type PackWeapon } from '../assets/weaponPacks';
 
 export interface WeaponDef {
   id: WeaponId;
@@ -46,6 +47,23 @@ export interface WeaponDef {
   flash: number;
   /** Size of the weapon picture on screen (1 = as drawn). */
   viewScale?: number;
+  // ---- Pack weapons from the weapon library (src/assets/weaponPacks.ts) only:
+  /** The game's own weapon it works like. */
+  base?: WeaponId;
+  /** Its shot: a weapon sound preset (src/runtime/sound.ts WEAPON_SOUNDS) at a pitch. */
+  sound?: { preset: string; pitch: number };
+  /** The game's own weapon whose spent cases and tracers it shows (none for energy and magic weapons). */
+  fx?: string;
+  /** Shots in each burst: a tap fires the whole burst; holding fire fires burst after burst. */
+  burst?: number;
+  /** Melee weapons: seconds from the start of the swing to when it lands (at once when absent). */
+  hitAt?: number;
+  /** Melee weapons: a heavy attack on the aim control (right mouse button). */
+  heavy?: { frames: readonly [string, number][]; damage: number; hitAt: number; rate: number };
+  /** Thrown weapons: what flies, lies on the floor or sticks in a wall (sprite ids; see packSpriteUrl). */
+  thrown?: { flying: string[]; rest?: string; stuck?: string; size: number; shaft: boolean };
+  /** Makes no noise that wakes enemies (a blowgun). */
+  quiet?: boolean;
 }
 
 export const WEAPONS: Record<WeaponId, WeaponDef> = {
@@ -166,3 +184,77 @@ for (const w of ['pistol', 'shotgun', 'rifle'] as const) WEAPONS[w].aims = true;
 
 /** Seconds to lower one weapon and raise the next. */
 export const SWITCH_TIME = 0.16;
+
+/** Seconds a pack weapon's animation takes until the picture `name` shows (half way through when it never does). */
+const timeTo = (frames: readonly [string, number][], name: string | undefined): number => {
+  let t = 0;
+  for (const [n, d] of frames) {
+    if (n === name) return t;
+    t += d;
+  }
+  return name ? t / 2 : 0;
+};
+/** Metres in a map unit (a cell): the player, 6 height steps (0.75 of a unit), is about 1.8 m tall. */
+const METRES_PER_UNIT = 2.4;
+
+/**
+ * A pack weapon's WeaponDef: how its base works, with the pack's numbers, pictures, firing
+ * animation and sound. (Its Game settings numbers are put over these by game.ts, as for every weapon.)
+ */
+export function packWeaponDef(p: PackWeapon, base: WeaponDef): WeaponDef {
+  const st = p.stats;
+  const has = (n: string) => !!p.frames[n];
+  // Its firing animation: its own, or its base's with only the pictures it has.
+  const own = p.anim ?? p.anims?.light ?? p.anims?.heavy;
+  const frames = own ?? base.frames.filter(([n]) => has(n));
+  const scope = st.scope !== undefined ? (st.scope > 0 ? st.scope : undefined) : base.scope;
+  const pellets = st.pellets !== undefined ? Math.max(1, Math.round(st.pellets)) : base.pellets;
+  const def: WeaponDef = {
+    ...base,
+    id: p.id as WeaponId,
+    name: p.name,
+    rate: 1 / st.shotsPerSecond,
+    magazine: st.magazine,
+    reload: st.reload,
+    range: st.range,
+    damage: st.damage,
+    // One slug flies true; several pellets spread as the base's do.
+    pellets,
+    spread: pellets === 1 && base.pellets > 1 ? base.spread * 0.2 : base.spread,
+    scope,
+    aims: has('aim') || !!scope || (!!base.aims && !base.scope),
+    spinUp: st.spinUp ?? base.spinUp,
+    frames: frames.length ? frames : [['idle', 0.1]],
+    base: p.base as WeaponId,
+    sound: p.sound,
+    fx: p.kind === 'energy' || p.kind === 'magic' ? 'plasma' : p.base,
+  };
+  if (!scope) delete def.scope;
+  if (!def.spinUp) delete def.spinUp;
+  if (st.burst && st.burst > 1) def.burst = Math.round(st.burst);
+  if (p.hits?.light) def.hitAt = timeTo(def.frames, p.hits.light);
+  const heavy = p.anims?.heavy;
+  if (heavy) {
+    const rate = heavy.reduce((t, [, d]) => t + d, 0);
+    def.heavy = { frames: heavy, damage: st.heavyDamage ?? Math.round(st.damage * 2), hitAt: timeTo(heavy, p.hits?.heavy ?? p.hits?.light), rate: Math.max(rate, def.rate) };
+  }
+  if (p.projectile) {
+    def.thrown = {
+      flying: p.projectile.flying.map((_, i) => `thrown_${p.id}_${i}`),
+      size: p.projectile.size / METRES_PER_UNIT,
+      // Javelins and darts fly as a shaft pointing the way they go; rocks and stars turn as they fly.
+      shaft: !!p.projectile.stuck && p.projectile.flying.length === 1,
+      ...(p.projectile.rest ? { rest: `thrown_${p.id}_rest` } : {}),
+      ...(p.projectile.stuck ? { stuck: `thrown_${p.id}_stuck` } : {}),
+    };
+    def.flash = 0;
+  }
+  if (p.quiet) {
+    def.quiet = true;
+    def.flash = 0;
+  }
+  return def;
+}
+
+// Every pack weapon of the weapon library, made from its base (their ids are carried as WeaponId).
+for (const p of PACK_WEAPON_LIST) WEAPONS[p.id as WeaponId] = packWeaponDef(p, WEAPONS[p.base as WeaponId]);

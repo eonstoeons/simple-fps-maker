@@ -46,6 +46,23 @@ export const openMaker = (o: {
   name?: string;
 }) => store.openDialog({ kind: 'pixel-art', ...o });
 
+/**
+ * A picture read to import opens in the pixel art maker, unless a drawing window was opened while it
+ * was being read: that drawing is never replaced. The owner is told instead.
+ */
+function openImported(o: Parameters<typeof openMaker>[0]): void {
+  const { dialog, dialogBehind } = store.getState();
+  if ([dialog, dialogBehind].some((d) => d?.kind === 'pixel-art' || d?.kind === 'studio')) {
+    store.openDialog({
+      kind: 'notice',
+      title: 'The picture was not opened',
+      message: `"${o.name}" was not opened, so that the drawing you started meanwhile stays as it is. Save or close that drawing, then import the picture again.`,
+    });
+    return;
+  }
+  openMaker(o);
+}
+
 const baseName = (f: { name: string }) => f.name.replace(/\.[^.]+$/, '').slice(0, 40);
 
 /** Check a picture file and decode it; shows the reason and returns null if it cannot be used. */
@@ -81,7 +98,7 @@ export function importPicture(art: 'texture' | 'sprite', category?: 'wall' | 'fl
   pickFiles('image/png,image/jpeg,image/webp,image/gif', false, async ([f]) => {
     if (!f) return;
     const img = await readPicture(f);
-    if (img) openMaker({ art, category, source: img, name: baseName(f) });
+    if (img) openImported({ art, category, source: img, name: baseName(f) });
   });
 }
 
@@ -132,7 +149,7 @@ export async function importDropped(files: File[]): Promise<void> {
     if (audioMime(f, f.name)) await store.importSound(f, f.name);
     else {
       const img = await readPicture(f);
-      if (img) openMaker({ art: 'sprite', source: img, name: baseName(f) });
+      if (img) openImported({ art: 'sprite', source: img, name: baseName(f) });
       break; // one picture at a time: the maker is a window
     }
   }

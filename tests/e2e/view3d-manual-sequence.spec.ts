@@ -12,7 +12,7 @@ import { cellPoint, collectErrors } from './helpers';
 type Cam = { x: number; y: number; z: number; yaw: number; pitch: number };
 const WALLS = [6, 8, 10, 12, 14]; // x of the five walls, on row y 8
 // From the south of the room, above it, looking north at row 8.
-const VIEW: Cam = { x: 10.5, y: 14.5, z: 3.5, yaw: 270, pitch: -32 };
+const VIEW: Cam = { x: 10.5, y: 14.5, z: 2, yaw: 270, pitch: -22 };
 
 const pickTool = (page: Page, id: string) => page.locator(`.tool-btn[data-tool="${id}"]`).click();
 const cells = (page: Page) => page.evaluate(() => window.sfm.getLevel()!.floors[0].cells.map((c) => c.kind));

@@ -92,6 +92,7 @@ function report(r: GenResult) {
 }
 
 const ctx = () => contextOf(store.getState().project);
+const now = () => performance.now();
 
 function apply(label: string, fn: (p: Project) => { project: Project; first: string }): string | null {
   const p = store.getState().project;
@@ -142,13 +143,13 @@ export const generatorApi = {
   },
   /** The map these options make, checked and scored, without adding it. */
   preview(opts?: Partial<GenOptions>) {
-    return report(generate(options(opts, 'sfm.generator.preview'), ctx()));
+    return report(generate(options(opts, 'sfm.generator.preview'), ctx(), now));
   },
   /** Several maps (codes one after another from opts.code), best score first, none added. */
   candidates(opts?: Partial<GenOptions>, count = 4) {
     const o = normalizeOptions(options(opts, 'sfm.generator.candidates'));
     const n = Math.max(1, Math.min(12, Math.round(count)));
-    const out = Array.from({ length: n }, (_, k) => generate({ ...o, code: nextCode(o.code, k) }, ctx()));
+    const out = Array.from({ length: n }, (_, k) => generate({ ...o, code: nextCode(o.code, k) }, ctx(), now));
     return out
       .map((r) => ({ code: r.options.code, ok: r.ok, score: r.score.total, line: r.summary.line, notes: diagnose(r.score, r.options.mode) }))
       .sort((a, b) => Number(b.ok) - Number(a.ok) || b.score - a.score);
@@ -164,7 +165,7 @@ export const generatorApi = {
 export const generatorCalls = {
   /** Generate a map and add it (one undo step), then open it. */
   generateMap(opts?: Partial<GenOptions>) {
-    return addOne(generate(options(opts, 'sfm.generateMap'), ctx()), 'Generate map');
+    return addOne(generate(options(opts, 'sfm.generateMap'), ctx(), now), 'Generate map');
   },
   /** Generate a run of maps as a new episode, harder as it goes. */
   generateRun(opts?: Partial<GenOptions> & { count?: number; varyThemes?: boolean; sameMusic?: boolean; name?: string }) {
@@ -195,6 +196,6 @@ export const generatorCalls = {
     const base = { ...locks, ...(o.mode ? { mode: o.mode } : {}), ...(o.music !== undefined ? { music: o.music } : {}), ...(o.code ? { code: o.code } : {}) };
     if (!o.code) base.code = codeFrom(crypto.getRandomValues(new Uint32Array(1))[0]);
     const r = randomOptions(base, keys, o.chaos ?? 30);
-    return addOne(generate(r, ctx()), 'Random map');
+    return addOne(generate(r, ctx(), now), 'Random map');
   },
 };

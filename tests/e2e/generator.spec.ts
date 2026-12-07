@@ -11,6 +11,8 @@ const SHOTS = process.env.SFM_SHOTS ?? 'test-results/generator-shots';
 interface Walk {
   cells: number;
   stuck: number;
+  /** Stuck with a live enemy in the way (the bot does not fight well). */
+  byFoes: number;
   doors: number;
   keys: string[];
   finished: boolean;
@@ -27,20 +29,17 @@ async function walkBot(page: Page, mode: 'exit' | 'starts'): Promise<Walk> {
     const f = sfm.getLevel()!.floors[0];
     const W = f.width;
     const at = (x: number, y: number) => f.cells[y * W + x];
-    const out = { cells: 0, stuck: 0, doors: 0, keys: [] as string[], finished: false, visited: 0, targets: 0, notes: [] as string[] };
+    const out = { cells: 0, stuck: 0, byFoes: 0, doors: 0, keys: [] as string[], finished: false, visited: 0, targets: 0, notes: [] as string[] };
     const keys = new Set<string>();
     // Cells a solid prop stands in (a player walks round them; the bot's paths do too, when there is a way round).
     const solid = new Set<number>();
     for (const t of f.things)
       if ((t.type === 'decoration' && t.props.solid === true) || t.type === 'barrel' || t.type === 'computer') {
-        const size = typeof t.props.size === 'number' ? t.props.size : 1.5;
-        const r = t.type === 'decoration' ? Math.max(0.45, size * 0.4) + 0.25 : 0.6;
-        for (let y = Math.floor(t.y - r); y <= Math.floor(t.y + r); y++)
-          for (let x = Math.floor(t.x - r); x <= Math.floor(t.x + r); x++) {
-            const dx = Math.max(x - t.x, 0, t.x - (x + 1));
-            const dy = Math.max(y - t.y, 0, t.y - (y + 1));
-            if (Math.hypot(dx, dy) < r) solid.add(y * W + x);
-          }
+        // As the game's bodies (game.ts): built-in decorations at most 0.45 across the middle, library props by size.
+        const size = typeof t.props.size === 'number' ? t.props.size : 1;
+        const r = t.type === 'decoration' ? Math.min(Math.max(0.45, size * 0.4), Math.max(0.3, size * 0.3)) : 0.35;
+        for (let y = Math.floor(t.y - 2); y <= Math.floor(t.y + 2); y++)
+          for (let x = Math.floor(t.x - 2); x <= Math.floor(t.x + 2); x++) if (Math.hypot(x + 0.5 - t.x, y + 0.5 - t.y) < r + 0.3) solid.add(y * W + x);
       }
     let avoid = true;
     const ok = (ax: number, ay: number, bx: number, by: number) => {
@@ -123,12 +122,15 @@ async function walkBot(page: Page, mode: 'exit' | 'starts'): Promise<Walk> {
         }
         if (!reached) {
           out.stuck++;
+          const s0 = p.state()!;
+          const foes = s0.enemies.filter((e) => e.health > 0 && Math.hypot(e.x - s0.x, e.y - s0.y) < 2.2);
+          if (foes.length) out.byFoes++;
           if (out.notes.length < 8) {
             const s = p.state()!;
             const from = at(Math.floor(s.x), Math.floor(s.y));
             const near = f.things.filter((t) => Math.hypot(t.x - s.x, t.y - s.y) < 1.6).map((t) => t.type);
             out.notes.push(
-              `stuck before ${c.x},${c.y} (h ${cell.floorHeight}/${cell.ceilingHeight}${cell.stairs ? ' stairs' : ''}${cell.water ? ' water' : ''}) at ${s.x.toFixed(1)},${s.y.toFixed(1)} h ${from?.floorHeight} near [${near}]`,
+              `${foes.length ? `[${foes.map((e) => e.type)}] ` : ''}stuck before ${c.x},${c.y} (h ${cell.floorHeight}/${cell.ceilingHeight}${cell.stairs ? ' stairs' : ''}${cell.water ? ' water' : ''}) at ${s.x.toFixed(1)},${s.y.toFixed(1)} h ${from?.floorHeight} near [${near}]`,
             );
           }
           p.teleport(c.x + 0.5, c.y + 0.5);
@@ -303,7 +305,8 @@ for (const k of KINDS) {
     } else {
       expect(w.visited, JSON.stringify(w)).toBe(w.targets);
     }
-    expect(w.stuck, JSON.stringify(w.notes)).toBeLessThanOrEqual(Math.max(3, Math.round(w.cells * 0.03)));
+    // Stuck on the map itself (no enemy in the way): hardly ever.
+    expect(w.stuck - w.byFoes, JSON.stringify(w.notes)).toBeLessThanOrEqual(Math.max(2, Math.round(w.cells * 0.02)));
     expect(errors).toEqual([]);
   });
 }

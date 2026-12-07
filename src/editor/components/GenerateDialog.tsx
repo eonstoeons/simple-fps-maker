@@ -38,7 +38,7 @@ import { textureCache } from '../map/textureCache';
 import { store, useEditor } from '../store';
 import { ArtThumb } from './ArtThumb';
 import { Modal } from './Dialogs';
-import { Field, Segmented, Slider, Toggle } from './controls';
+import { Field, Segmented, Slider, Stepper, Toggle } from './controls';
 import { PlainSelect } from './storyControls';
 
 interface Saved {
@@ -266,8 +266,18 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
               testId="gen-size"
             />
           </Field>
-          <Field label="Complexity" hint={`${complexity}: ${RULES.complexity[complexity - 1].name}. ${RULES.complexity[complexity - 1].hint}`}>
-            <Slider value={complexity} min={1} max={5} onChange={(complexity) => set({ complexity })} testId="gen-complexity" />
+          <Field label="Complexity">
+            <span className="gen-stack">
+              <Segmented
+                value={complexity}
+                options={RULES.complexity.map((c, i) => ({ value: i + 1, label: `${i + 1} ${c.name}`, tip: c.hint }))}
+                onChange={(complexity) => set({ complexity })}
+                testId="gen-complexity"
+              />
+              <span className="muted gen-hint" data-testid="gen-complexity-hint">
+                {RULES.complexity[complexity - 1].hint}
+              </span>
+            </span>
           </Field>
           <Field label="Difficulty">
             <Segmented
@@ -395,8 +405,8 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
             <div className="gen-run" data-testid="gen-run-panel">
               <h4 className="gen-head">Generate a run</h4>
               <p className="muted">A new episode of maps in order, harder as it goes, ready to play as a campaign.</p>
-              <Field label="Maps" hint={`${saved.run.count} maps`}>
-                <Slider
+              <Field label="Maps" hint="2 to 20 maps.">
+                <Stepper
                   value={saved.run.count}
                   min={2}
                   max={20}
@@ -519,7 +529,7 @@ function Preview({ result, busy, onChangeMusic }: { result: GenResult | null; bu
         {s.line}
       </p>
       <p className="muted gen-facts">
-        Code <b data-testid="gen-result-code">{s.code}</b> · {s.minutes} · {s.enemies} enemies · {s.secrets} secrets · made in {Math.round(result.ms)} ms
+        Code <b data-testid="gen-result-code">{s.code}</b> · {s.minutes} · {s.enemies} enemies · {s.secrets} {s.secrets === 1 ? "secret" : "secrets"} · made in {Math.round(result.ms)} ms
       </p>
       {!result.ok && (
         <p className="gen-bad" data-testid="gen-failed">

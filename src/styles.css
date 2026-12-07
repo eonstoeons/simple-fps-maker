@@ -10615,6 +10615,14 @@ p.music-style-note {
   font-size: 14px;
   margin-top: 4px;
 }
+.gen-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.gen-hint {
+  font-size: 11.5px;
+}
 .gen-spacer {
   flex: 1;
 }
@@ -10634,7 +10642,7 @@ p.music-style-note {
 }
 .gen-top {
   width: 100%;
-  aspect-ratio: 1;
+  height: 250px;
   object-fit: contain;
   image-rendering: pixelated;
   background: #000;

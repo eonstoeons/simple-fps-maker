@@ -58,7 +58,7 @@ describe('flying', () => {
   });
 
   test('the keys: W A S D move, E and Space go up, Q goes down, R resets', () => {
-    expect(FLY_KEYS).toEqual({ w: 'forward', s: 'back', a: 'left', d: 'right', e: 'up', ' ': 'up', q: 'down' });
+    expect(FLY_KEYS).toMatchObject({ w: 'forward', s: 'back', a: 'left', d: 'right', e: 'up', ' ': 'up', q: 'down' });
     expect(RESET_KEY).toBe('r');
     expect(flyStep(at(), { up: true }, 1).z).toBeGreaterThan(5);
     expect(flyStep(at({ z: 50 }), { down: true }, 1).z).toBeLessThan(50);
@@ -86,6 +86,21 @@ describe('looking', () => {
     expect(lookBy(at(), 0, 100000).pitch).toBe(-PITCH_LIMIT);
     // Turning left past east comes round to just under a full turn.
     expect(lookBy(at(), -10, 0).yaw).toBeGreaterThan(Math.PI);
+  });
+
+  test('the arrow keys turn 90° a second (Shift twice that), look up and down, and do not move the camera', () => {
+    expect(FLY_KEYS.arrowright).toBe('turnRight');
+    expect(FLY_KEYS.arrowleft).toBe('turnLeft');
+    expect(FLY_KEYS.arrowup).toBe('lookUp');
+    expect(FLY_KEYS.arrowdown).toBe('lookDown');
+    near(flyStep(at(), { turnRight: true }, 1).yaw, Math.PI / 2);
+    near(flyStep(at(), { turnLeft: true }, 0.5).yaw, 2 * Math.PI - Math.PI / 4);
+    near(flyStep(at(), { turnRight: true, fast: true }, 0.5).yaw, Math.PI / 2);
+    near(flyStep(at(), { lookUp: true }, 0.5).pitch, Math.PI / 4);
+    near(flyStep(at(), { lookDown: true }, 0.5).pitch, -Math.PI / 4);
+    expect(flyStep(at(), { lookUp: true }, 10).pitch).toBe(PITCH_LIMIT);
+    const c = flyStep(at(), { turnRight: true, lookUp: true }, 0.3);
+    expect([c.x, c.y, c.z]).toEqual([10, 10, 5]);
   });
 });
 

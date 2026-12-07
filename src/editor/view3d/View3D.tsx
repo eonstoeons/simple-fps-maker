@@ -244,8 +244,8 @@ export function View3D() {
       )}
       <div className="view3d-help" data-testid="view3d-help">
         {b.on
-          ? 'Click floor: put down · Click object: pick up, click to put down · [ ] or wheel: turn · Del delete · C copy · Esc put back · G grid/free · P play from here · B stop building · WASD E/Q fly'
-          : 'Drag to look · WASD move · E/Space up · Q down · Shift fast · R reset · B build · P play from here'}
+          ? 'Click floor: put down · Click object: pick up, click to put down · [ ] or wheel: turn · Del delete · C copy · Esc put back · G grid/free · P play from here · B stop building · WASD E/Q fly · arrows look'
+          : 'Drag or arrows to look · WASD move · E/Space up · Q down · Shift fast · R reset · B build · P play from here'}
         {mode === '3d' && !b.on ? ' · Press B or Build to place objects here.' : ''}
       </div>
     </div>
@@ -579,12 +579,15 @@ function Live3D() {
     // has focus (never while typing or with a window open).
     const held = new Set<string>();
     const fromHeld = () => {
-      for (const k of ['forward', 'back', 'left', 'right', 'up', 'down'] as const) keys[k] = false;
+      for (const k of Object.values(FLY_KEYS)) keys[k] = false;
       for (const key of held) keys[FLY_KEYS[key]] = true;
     };
     const keyDown = (e: KeyboardEvent) => {
       if (e.key === 'Shift') keys.fast = true;
       if (!view3dOwnsKey(e) || isTextEntry(e.target) || store.getState().dialog || store.getState().play) return;
+      // A slider or a drop-down with focus keeps its own arrow keys.
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (e.key.startsWith('Arrow') && (tag === 'INPUT' || tag === 'SELECT')) return;
       e.preventDefault();
       const key = e.key.toLowerCase();
       const once = !e.repeat;

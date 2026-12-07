@@ -199,7 +199,7 @@ test('Jump to map spot, flying with the keys over the 3D view, dragging to look,
     expect(ok(a, b), `${key}: ${JSON.stringify(a)} → ${JSON.stringify(b)}`).toBe(true);
   }
   await expect(page.locator('.tool-btn[data-tool="select"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('view3d-help')).toContainText('Drag to look · WASD move · E/Space up · Q down · Shift fast · R reset');
+  await expect(page.getByTestId('view3d-help')).toContainText('Drag or arrows to look · WASD move · E/Space up · Q down · Shift fast · R reset');
 
   // ---- the wheel moves forward and back
   const beforeWheel = await camera(page);
@@ -245,6 +245,73 @@ test('Jump to map spot, flying with the keys over the 3D view, dragging to look,
   expect(px[0]).toBeLessThan(120);
   expect(px[1]).toBeGreaterThan(150);
   expect(px[2]).toBeGreaterThan(150);
+  expect(errors).toEqual([]);
+});
+
+test('the arrow keys turn the 3D camera in Map + 3D and in 3D; not while typing; over the map they still move the map', async ({ page }) => {
+  const errors = collectErrors(page);
+  await newCourtyardHouse(page);
+  /** How far it turned, in degrees: the way it looks round (right +), or up and down (up +). */
+  const turned = (a: Cam, b: Cam, way: 'yaw' | 'pitch') => (way === 'yaw' ? ((b.yaw - a.yaw + 540) % 360) - 180 : b.pitch - a.pitch);
+  for (const m of ['split', '3d'] as const) {
+    await page.getByTestId(`view-mode-${m}`).click();
+    await ready(page);
+    await page.getByTestId('view3d-canvas').hover();
+    const turns: [string, 'yaw' | 'pitch', number][] = [
+      ['ArrowRight', 'yaw', 1],
+      ['ArrowLeft', 'yaw', -1],
+      ['ArrowUp', 'pitch', 1],
+      ['ArrowDown', 'pitch', -1],
+    ];
+    for (const [key, way, sign] of turns) {
+      await page.evaluate(() => window.sfm.view.setCamera({ x: 14, y: 19.5, z: 6, yaw: 0, pitch: 0 }));
+      const a = await camera(page);
+      await hold(page, key, 400);
+      const b = await camera(page);
+      const d = turned(a, b, way) * sign;
+      // About 90° a second: some 36° in 0.4 s (the picture comes in frames).
+      expect(d, `${m} ${key}: ${JSON.stringify(a)} → ${JSON.stringify(b)}`).toBeGreaterThan(12);
+      expect(d).toBeLessThan(70);
+      expect(Math.abs(turned(a, b, way === 'yaw' ? 'pitch' : 'yaw'))).toBeLessThan(0.01);
+      expect([b.x, b.y, b.z]).toEqual([a.x, a.y, a.z]);
+    }
+    // Shift: faster.
+    await page.evaluate(() => window.sfm.view.setCamera({ x: 14, y: 19.5, z: 6, yaw: 0, pitch: 0 }));
+    await hold(page, 'ArrowRight', 400);
+    const slow = (await camera(page)).yaw;
+    await page.evaluate(() => window.sfm.view.setCamera({ x: 14, y: 19.5, z: 6, yaw: 0, pitch: 0 }));
+    await page.keyboard.down('Shift');
+    await hold(page, 'ArrowRight', 400);
+    await page.keyboard.up('Shift');
+    expect((await camera(page)).yaw).toBeGreaterThan(slow * 1.3);
+  }
+
+  // ---- typing in a text box: the arrows only move the text cursor
+  await page.evaluate(() => window.sfm.view.setCamera({ x: 14, y: 19.5, z: 6, yaw: 0, pitch: 0 }));
+  const search = page.getByPlaceholder('Search by name or kind');
+  await search.fill('abc');
+  await page.getByTestId('view3d-canvas').hover();
+  const still = await camera(page);
+  for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) await hold(page, key, 150);
+  expect(await camera(page)).toEqual(still);
+  await expect(search).toHaveValue('abc');
+  await expect(search).toBeFocused();
+  await search.fill('');
+
+  // ---- over the map (Map + 3D), the arrows move the map as before, and the 3D camera stays
+  await page.getByTestId('view-mode-split').click();
+  await ready(page);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.getByTestId('map-canvas').hover({ position: { x: 40, y: 200 } });
+  const v0 = await page.evaluate(() => window.sfm.getView());
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowUp');
+  const v1 = await page.evaluate(() => window.sfm.getView());
+  expect([v1.x - v0.x, v1.y - v0.y]).toEqual([60, 60]);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  expect(await page.evaluate(() => window.sfm.getView())).toEqual(v0);
+  expect(await camera(page)).toEqual(still);
   expect(errors).toEqual([]);
 });
 

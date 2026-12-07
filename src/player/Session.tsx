@@ -300,6 +300,9 @@ export function Session(props: SessionProps) {
   const layout = useTouchLayout(bundle, test);
   const [hint, setHint] = useState(true);
   const [done, setDone] = useState<LevelStats | null>(null);
+  /** Words an event said as the map ended ("reaches the exit" → a message): the score screen shows them (it hides messages). */
+  const [lastWords, setLastWords] = useState<string | null>(null);
+  const said = useRef<{ text: string; at: number } | null>(null);
   const [overlay, setOverlay] = useState<Overlay | null>(() => {
     const intro = level.story.intro;
     return intro && story.sequences.some((q) => q.id === intro) ? { kind: 'intro', id: intro } : null;
@@ -568,6 +571,8 @@ export function Session(props: SessionProps) {
         }
         g.onFinish = (stats) => {
           finishedStats.current = stats;
+          const w = said.current;
+          setLastWords(w && performance.now() - w.at < 500 ? w.text : null);
           if (matchRef.current) {
             if (document.pointerLockElement) document.exitPointerLock();
             setMatchSt(g.matchStatus());
@@ -585,6 +590,7 @@ export function Session(props: SessionProps) {
         let pickupAt = -1;
         g.onMessage = (text) => {
           const at = performance.now();
+          said.current = text && pickupAt < at - 8 ? { text, at } : null;
           queueMicrotask(() => {
             setMessage(text ? { text, pickup: pickupAt >= at - 8 } : null);
             clearTimeout(timer);
@@ -1351,6 +1357,11 @@ export function Session(props: SessionProps) {
                 <Flag size={26} className="play-done-flag" />
                 <h2>{next ? 'Map complete' : 'You finished the game!'}</h2>
                 <p className="play-done-map">{level.name}</p>
+                {lastWords && (
+                  <p className="play-done-words" data-testid="play-done-words">
+                    {lastWords}
+                  </p>
+                )}
                 <dl className="play-stats">
                   <div>
                     <dt>Enemies</dt>

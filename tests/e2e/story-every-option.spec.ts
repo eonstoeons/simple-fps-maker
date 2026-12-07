@@ -67,8 +67,8 @@ async function done(page: Page): Promise<void> {
   await expect(dlg(page)).toBeHidden();
 }
 
-/** Playtest this map (the toolbar's "Play this map only"), the clock held: sfm.play.simulate moves it on. */
-async function playtest(page: Page, button = 'play-map-only'): Promise<void> {
+/** Playtest from this map (the toolbar's Play), the clock held: sfm.play.simulate moves it on. */
+async function playtest(page: Page, button = 'play-button'): Promise<void> {
   await page.getByTestId(button).click();
   await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0), { timeout: 60_000 }).toBeGreaterThan(2);
   await page.evaluate(() => window.sfm.play.holdTime(true));
@@ -238,7 +238,7 @@ test('every "When…": its event shows its message in Playtest', async ({ page }
   await at(page, 39.2, 21.5, 0);
   await page.evaluate(() => void window.sfm.play.simulate({ forward: 1 }, 0.6));
   await expect(page.getByTestId('play-done')).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByTestId('play-done')).toContainText('The exit event.');
+  await expect(page.getByTestId('play-done-words')).toHaveText('The exit event.');
   expect(errors).toEqual([]);
 });
 
@@ -290,7 +290,7 @@ test('the words the player reads are typed in the event window: a dialogue, a do
   await done(page);
   // An event with nothing to do is flagged in the list and by the map check.
   await newEvent(page, 'Forgotten', 'start');
-  await expect(dlg(page).getByTestId('event-summary')).toHaveText('Does nothing yet: choose what happens below and fill it in.');
+  await expect(dlg(page).getByTestId('event-summary')).toHaveText('When the map starts → does nothing yet: choose what happens below and fill it in.');
   await done(page);
   await expect(page.getByTestId('story-events')).toContainText('Does nothing yet: add what happens');
   expect(await page.evaluate(() => window.sfm.problems().map((p) => p.id.split(':')[0]))).toContain('event-empty');
@@ -376,6 +376,8 @@ test('every thing an event does to the map: doors, show and hide, darkness, soun
   await done(page);
 
   await playtest(page);
+  // (A message shows for a few seconds of real time: looked at first.)
+  await expect(message(page)).toHaveText('Lit.');
   const door = async () => (await state(page)).doors.find((d) => d.x === 28 && d.y === 21)!.open;
   await run(page, 1);
   expect(await door()).toBeGreaterThan(0.9);
@@ -385,7 +387,6 @@ test('every thing an event does to the map: doors, show and hide, darkness, soun
   expect(s.audio.recent).toContain('switch');
   expect(s.owned).toContain('rifle');
   expect(s.story.flags).toContain('lit');
-  await expect(message(page)).toHaveText('Lit.');
   // Darkness: the picture gets darker.
   await at(page, 12.5, 21.5, 0);
   await run(page, 0.1);
@@ -441,9 +442,12 @@ test('"Go to" the next map and "End the map", and an objective an event complete
   await expect(dlg(page).getByTestId('event-summary')).toHaveText('1 second after the map starts → go to the map "Second" (saved)');
   await done(page);
 
-  await playtest(page, 'play-button');
+  await playtest(page);
   await expect(page.locator('.play-map')).toHaveText('Map 1');
   await run(page, 1.3);
+  // The map ends as at an exit: the score screen's button leads on to where the event goes.
+  await expect(page.getByTestId('play-next')).toHaveText('Next map: Second', { timeout: 10_000 });
+  await page.getByTestId('play-next').click();
   await expect(page.locator('.play-map')).toHaveText('Second', { timeout: 30_000 });
   await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0), { timeout: 60_000 }).toBeGreaterThan(2);
   await page.evaluate(() => window.sfm.play.holdTime(true));

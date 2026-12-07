@@ -123,7 +123,7 @@ test('an action card changes kind: "Every enemy is defeated → End the map" is 
   await page.getByTestId('story-events-new').click();
   const dlg = page.getByTestId('story-event-dialog');
   await expect(dlg.getByTestId('event-where')).toContainText('On map: Map 1');
-  await expect(dlg.getByTestId('event-summary')).toContainText('Does nothing yet');
+  await expect(dlg.getByTestId('event-summary')).toContainText('does nothing yet');
   await expect(dlg.getByTestId('event-add-label')).toHaveText('Add what happens:');
   await dlg.getByTestId('event-draft-text').fill('Hello');
   await dlg.getByTestId('event-draft-text').press('Enter');

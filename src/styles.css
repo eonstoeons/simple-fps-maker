@@ -3557,6 +3557,13 @@ kbd {
   color: var(--text-2);
   font: 600 15px var(--ui);
 }
+/* What an event said as the map ended (a "reaches the exit" message). */
+.play-done-words {
+  margin: 0 0 10px;
+  color: var(--text);
+  font: 500 15px var(--ui);
+  white-space: pre-wrap;
+}
 .play-stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

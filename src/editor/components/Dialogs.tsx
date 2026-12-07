@@ -585,6 +585,7 @@ const SHORTCUTS: [string, string][] = [
   ['Shift+G / Shift+H / Shift+C', 'Grid / heights / ceiling view'],
   ['3', 'Switch the view: Map, Map + 3D, 3D'],
   ['W A S D, E or Space, Q, Shift (pointer over the 3D view)', 'Move the 3D camera: forward, left, back, right, up, down, faster. Drag to look; the wheel moves forward and back'],
+  ['← → ↑ ↓ (pointer over the 3D view)', 'Turn the 3D camera left and right, look up and down (Shift: faster). Over the map they move the view'],
   ['R (pointer over the 3D view)', 'Reset view: back high over the middle of the map'],
   ['B (pointer over the 3D view)', 'Build mode on or off: place, pick up and move objects in the 3D view'],
   ['G, C, Del, [ ], Esc (Build mode, pointer over the 3D view)', 'Snap to the grid or free; copy; delete; turn; put back what you hold'],

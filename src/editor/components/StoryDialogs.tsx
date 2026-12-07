@@ -619,7 +619,7 @@ function EventSummary({ ev, project, level }: { ev: GameEvent; project: Project;
   if (w.empty)
     return (
       <p className="event-summary empty" data-testid="event-summary">
-        Does nothing yet: choose what happens below and fill it in.
+        {w.when} → does nothing yet: choose what happens below and fill it in.
       </p>
     );
   return (

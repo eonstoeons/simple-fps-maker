@@ -134,7 +134,7 @@ Three buttons at the top right of the map choose what you see:
 
 The **3** key switches between them (not while you type in a text box). Your choice is kept on this computer for next time; it is not part of the project.
 
-The first time you open it, the 3D view looks down on the whole map from high up. **Drag** to look round. With the pointer over the 3D view, **W A S D** move forward, left, back and right, **E** or **Space** goes up, **Q** goes down, **Shift** goes faster, and the **mouse wheel** moves forward and back. (With the pointer over the map, those keys pick tools as usual.) The camera can't get lost: it stays over the map and never goes under the floor. **Reset view** (or **R** over the 3D view) puts it back high over the middle of the map. Click a spot on the map, then press **Jump to map spot** to stand there at eye height. On a phone, drag with one finger to look; flying round with a finger is not there yet.
+The first time you open it, the 3D view looks down on the whole map from high up. **Drag** to look round, or use the **arrow keys**: **←** and **→** turn left and right, **↑** and **↓** look up and down (**Shift** turns faster). With the pointer over the 3D view, **W A S D** move forward, left, back and right, **E** or **Space** goes up, **Q** goes down, **Shift** goes faster, and the **mouse wheel** moves forward and back. (With the pointer over the map, those keys pick tools and the arrows move the map, as usual.) The camera can't get lost: it stays over the map and never goes under the floor. **Reset view** (or **R** over the 3D view) puts it back high over the middle of the map. Click a spot on the map, then press **Jump to map spot** to stand there at eye height. On a phone, drag with one finger to look; flying round with a finger is not there yet.
 
 The 3D view shows every floor of the map with its textures, sky, fog and light, doors closed and lifts at rest. Enemies, objects and pickups show as their pictures; the player start is a green disc with a green pin, the level exit its exit pad with a yellow pin. While you Playtest, the 3D view rests and comes back when you stop.
 
@@ -705,6 +705,7 @@ Good to know:
 | [ and ] | Smaller / bigger brush |
 | 3 | Switch the view: Map, Map + 3D, 3D |
 | W A S D, E or Space, Q, Shift (pointer over the 3D view) | Move the 3D camera: forward, left, back, right, up, down, faster. Drag to look; the wheel moves forward and back |
+| ← → ↑ ↓ (pointer over the 3D view) | Turn the 3D camera left and right, look up and down (Shift: faster). Over the map they move the view |
 | R (pointer over the 3D view) | Reset view: back high over the middle of the map |
 | B (pointer over the 3D view) | Build mode on or off: place, pick up and move objects in the 3D view |
 | G, C, Del, [ ], Esc (Build mode, pointer over the 3D view) | Snap to the grid or free; copy; delete; turn; put back what you hold |

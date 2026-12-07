@@ -36,6 +36,9 @@ export const FLY_SPEED = 5;
 export const FAST = 3;
 /** Radians a pixel of drag turns the view. */
 export const LOOK_SPEED = 0.005;
+/** Turning with the arrow keys, radians a second (90°); Shift is twice as fast. */
+export const TURN_SPEED = Math.PI / 2;
+export const TURN_FAST = 2;
 
 const TAU = Math.PI * 2;
 const wrap = (a: number) => ((a % TAU) + TAU) % TAU;
@@ -49,15 +52,33 @@ export interface FlyInput {
   right?: boolean;
   up?: boolean;
   down?: boolean;
+  /** The arrow keys: turn left and right, look up and down. */
+  turnLeft?: boolean;
+  turnRight?: boolean;
+  lookUp?: boolean;
+  lookDown?: boolean;
   fast?: boolean;
 }
 
-/** The keys that fly the camera (while the pointer is over the 3D view, or it has focus): W A S D, E or Space up, Q down. */
-export const FLY_KEYS: Readonly<Record<string, keyof FlyInput>> = { w: 'forward', s: 'back', a: 'left', d: 'right', e: 'up', ' ': 'up', q: 'down' };
+/** The keys that fly the camera (while the pointer is over the 3D view, or it has focus): W A S D, E or Space up, Q down; the arrows turn it. */
+export const FLY_KEYS: Readonly<Record<string, Exclude<keyof FlyInput, 'fast'>>> = {
+  w: 'forward',
+  s: 'back',
+  a: 'left',
+  d: 'right',
+  e: 'up',
+  ' ': 'up',
+  q: 'down',
+  arrowleft: 'turnLeft',
+  arrowright: 'turnRight',
+  arrowup: 'lookUp',
+  arrowdown: 'lookDown',
+};
 /** The key for Reset view (over the 3D view). */
 export const RESET_KEY = 'r';
 
-export const anyHeld = (k: FlyInput): boolean => !!(k.forward || k.back || k.left || k.right || k.up || k.down);
+export const anyHeld = (k: FlyInput): boolean =>
+  !!(k.forward || k.back || k.left || k.right || k.up || k.down || k.turnLeft || k.turnRight || k.lookUp || k.lookDown);
 
 /** Cells the camera may go past the map's edge. */
 export const EDGE = 4;
@@ -145,8 +166,12 @@ export function overviewCamera(level: Level): ViewCamera {
   return clampCamera({ x: cx, y: cy + back, z: groundAt(level, cx, cy) + (dist * Math.sin(-pitch)) / UNIT, yaw: (3 * Math.PI) / 2, pitch }, level);
 }
 
-/** Move the camera for `dt` seconds of held keys: forward and back the way it looks, sideways level, Q and E straight down and up. */
+/** Move the camera for `dt` seconds of held keys: forward and back the way it looks, sideways level, Q and E straight down and up; the arrows turn it. */
 export function flyStep(c: ViewCamera, k: FlyInput, dt: number): ViewCamera {
+  const turn = TURN_SPEED * (k.fast ? TURN_FAST : 1) * dt;
+  const yaw = (k.turnRight ? 1 : 0) - (k.turnLeft ? 1 : 0);
+  const look = (k.lookUp ? 1 : 0) - (k.lookDown ? 1 : 0);
+  if (yaw || look) c = { ...c, yaw: wrap(c.yaw + yaw * turn), pitch: clamp(c.pitch + look * turn, -PITCH_LIMIT, PITCH_LIMIT) };
   const speed = FLY_SPEED * (k.fast ? FAST : 1) * dt;
   const f = (k.forward ? 1 : 0) - (k.back ? 1 : 0);
   const s = (k.right ? 1 : 0) - (k.left ? 1 : 0);

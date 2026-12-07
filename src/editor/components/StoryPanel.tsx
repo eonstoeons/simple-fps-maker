@@ -7,8 +7,9 @@ import { BookOpen, Clapperboard, Copy, Ellipsis, Film, MapPin, MessagesSquare, P
 import { newDialogue, newLine, newSpeaker } from '../../project/dialogue';
 import { useMemo, useState, type ReactNode } from 'react';
 import { makeId } from '../../project/ids';
-import { TRIGGERS, newCutscene, newDocument, newEvent, newSequence, type GameEvent } from '../../project/story';
+import { newCutscene, newDocument, newEvent, newSequence, type GameEvent } from '../../project/story';
 import { eventForMap, storyUse } from '../../project/story-maps';
+import { eventWords } from '../../project/story-words';
 import type { Episode } from '../../project/campaign';
 import type { Level, Project } from '../../project/types';
 import { store, useEditor } from '../store';
@@ -98,7 +99,8 @@ function StoryList({
 }: {
   title: string;
   icon: ReactNode;
-  items: { id: string; name: string; note?: string; used?: string }[];
+  /** `warn`: an amber line under the item (an event that does nothing yet). */
+  items: { id: string; name: string; note?: string; used?: string; warn?: string }[];
   empty: string;
   testId: string;
   onOpen: (id: string) => void;
@@ -125,6 +127,11 @@ function StoryList({
               {it.used && (
                 <small className="story-used" data-testid={`${testId}-used-${it.id}`}>
                   {it.used}
+                </small>
+              )}
+              {it.warn && (
+                <small className="story-warn" data-testid={`${testId}-warn-${it.id}`}>
+                  {it.warn}
                 </small>
               )}
             </button>
@@ -158,9 +165,17 @@ function StoryList({
   );
 }
 
+/** An event in the Story tab's list: when it happens and what it does, in words; amber when it does nothing yet. */
+function eventItem(e: GameEvent, project: Project | null, level?: Level) {
+  if (!project) return { id: e.id, name: e.name };
+  const w = eventWords(e, project, level);
+  return { id: e.id, name: e.name, note: w.empty ? w.when : w.text, warn: w.empty ? 'Does nothing yet: add what happens' : undefined };
+}
+
 /** The Story tab: events and dialogues first, then `objects` (the story objects to place), then the rest. */
 /** An episode's own events: they run on each map of the episode, as the map's own do. */
 function EpisodeEvents({ episode }: { episode: Episode }) {
+  const project = useEditor((s) => s.project);
   const events = episode.story?.events ?? [];
   const set = (label: string, fn: (list: GameEvent[]) => GameEvent[]) =>
     store.editEpisodes(label, (list) => list.map((x) => (x.id === episode.id ? { ...x, story: { ...x.story, events: fn(x.story?.events ?? []) } } : x)));
@@ -170,11 +185,7 @@ function EpisodeEvents({ episode }: { episode: Episode }) {
       icon={<Zap size={14} />}
       testId="story-episode-events"
       empty="An episode's events run on each of its maps: a message when any of them starts, a radio call after a while, a flag that carries the story on…"
-      items={events.map((e) => ({
-        id: e.id,
-        name: e.name,
-        note: `${TRIGGERS.find((t) => t.id === e.trigger.kind)?.name ?? ''} · ${e.actions.length} thing${e.actions.length === 1 ? '' : 's'} to do`,
-      }))}
+      items={events.map((e) => eventItem(e, project))}
       newLabel="New episode event"
       onOpen={(id) => store.openDialog({ kind: 'story-event', id, episode: episode.id })}
       onNew={() => {
@@ -280,11 +291,7 @@ export function StoryPanel({ objects }: { objects?: ReactNode }) {
         icon={<Zap size={14} />}
         testId="story-events"
         empty="Events make things happen: when the player walks somewhere, picks something up or kills an enemy, show a message, open a door, play a cutscene…"
-        items={ls.events.map((e) => ({
-          id: e.id,
-          name: e.name,
-          note: `${TRIGGERS.find((t) => t.id === e.trigger.kind)?.name ?? ''} · ${e.actions.length} thing${e.actions.length === 1 ? '' : 's'} to do`,
-        }))}
+        items={ls.events.map((e) => eventItem(e, project, level))}
         newLabel="New event"
         more={(id) => {
           const ev = ls.events.find((e) => e.id === id);

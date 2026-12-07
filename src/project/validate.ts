@@ -5,6 +5,7 @@
  * as the game.
  */
 import { allPlayerStarts } from './maps';
+import { storedOrder } from './checkpoints';
 import { creatureOf, isEnemy, isSwitch, isWallThing, thingInfo } from './things';
 import { getProp } from '../assets/library';
 import { isDeep } from './water';
@@ -15,7 +16,7 @@ import { cellAt, doorAxis, inBounds, wallSides } from './ops';
 import { SPAN_PIT, buildSpace, cellSpan, reachableSpans, spanAt, type Space } from './space';
 import { deadEndStairs } from './stairs';
 import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT, SKY, type Cell, type CellPos, type Floor, type KeyColor, type Level, type Thing } from './types';
-import { storyActions, type CutsceneStep, type EventAction, type Story } from './story';
+import { storyActions, type CutsceneStep, type EventAction, type GameEvent, type Story } from './story';
 import { mapsInTwoEpisodes, parseTarget, storyHolders } from './campaign';
 import { canTalk } from './conversation';
 import { flagName } from './dialogue';
@@ -353,6 +354,17 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
         at: { x: Math.floor(atStart.x), y: Math.floor(atStart.y) },
       });
     }
+    // A checkpoint on the start is reached the moment the map begins: going back to it is the same as restarting.
+    for (const cp of floor.things)
+      if (cp.type === 'checkpoint' && Math.floor(cp.x) === sx && Math.floor(cp.y) === sy)
+        add({
+          id: `checkpoint-at-start:${cp.id}`,
+          floorId: floor.id,
+          severity: 'warning',
+          message: `Checkpoint ${storedOrder(cp)} is right where the player starts, so it is reached the moment the map begins.`,
+          hint: 'Move it further into the map, to a place the player should come back to after dying.',
+          at: { x: sx, y: sy },
+        });
     if (starts.length > 1) {
       add({
         id: 'many-starts',
@@ -452,6 +464,25 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
             : `Connect it with a corridor, a door or stairs. The player can climb ${MAX_STEP_UP} height steps at a time.`,
           at: posOf(floor, comp[0]),
           cells: comp,
+        });
+      }
+    });
+    // Checkpoints the player cannot walk to.
+    level.floors.forEach((floor, f) => {
+      for (const t of floor.things) {
+        if (t.type !== 'checkpoint') continue;
+        const x = Math.floor(t.x);
+        const y = Math.floor(t.y);
+        const i = y * floor.width + x;
+        if (!inBounds(floor, x, y) || reach[f][i]) continue;
+        add({
+          id: `checkpoint-unreachable:${t.id}`,
+          floorId: floor.id,
+          severity: 'warning',
+          message: `Checkpoint ${storedOrder(t)}${on(floor)} cannot be reached from the player start, so players never get to it.`,
+          hint: 'Move it to where the player can walk, or connect its room with a corridor, a door or stairs.',
+          at: { x, y },
+          cells: [i],
         });
       }
     });
@@ -1003,6 +1034,26 @@ const SHOWS_DOCUMENT = new Set(['document', 'terminal', 'computer']);
  * Loading a project drops references to deleted story (normalize.ts); these
  * warnings tell the creator while they edit, before anything is dropped.
  */
+/** An event with no actions (it does nothing), or one whose message has no words (the player sees nothing). */
+function eventSaysNothing(e: GameEvent, add: (p: Omit<Problem, 'levelId'>) => void, episode?: string) {
+  const name = episode ? `The event "${e.name}" of the episode "${episode}"` : `The event "${e.name}"`;
+  const where = episode ? 'Story tab, "Events on every map of"' : 'Story tab';
+  if (!e.actions.length)
+    add({
+      id: `event-empty:${e.id}`,
+      severity: 'warning',
+      message: `${name} does nothing yet: it has no actions.`,
+      hint: `Open it (${where}) and choose what happens under "…do this": show a message, open a door, start a dialogue… Or delete it.`,
+    });
+  else if (e.actions.some((a) => a.do === 'message' && !a.text.trim()))
+    add({
+      id: `event-blank:${e.id}`,
+      severity: 'warning',
+      message: `${name} shows a message with no words: the player sees nothing.`,
+      hint: `Open it (${where}) and type the message, or take that action out.`,
+    });
+}
+
 export function validateStory(level: Level, story?: Story): Problem[] {
   const out: Problem[] = [];
   const add = (p: Omit<Problem, 'levelId'>) => out.push({ ...p, levelId: level.id });
@@ -1088,6 +1139,7 @@ export function validateStory(level: Level, story?: Story): Problem[] {
     const triggerGone = gone.size > 0;
     for (const a of e.actions) if (check(a, gone)) blank = true;
     report('event', e.id, e.name, gone, blank, triggerGone);
+    eventSaysNothing(e, add);
   }
 
   // A line or choice that waits for an enemy no longer on this map (removed, or on another map) never shows here.
@@ -1420,6 +1472,14 @@ export function validateGame(
           ? 'Nothing to do if that is the plan. Played on its own (this map only), the flag is off and the event waits.'
           : 'Turn the flag on somewhere (an event, a line or an answer), or check its name.',
       });
+    }
+  }
+  // An episode's event that does nothing, or shows a message with no words (said on the episode's first map).
+  {
+    const known = new Set(project.levels.map((l) => l.id));
+    for (const ep of project.episodes) {
+      if (ep.levels.find((id) => known.has(id)) !== level.id) continue;
+      for (const e of ep.story?.events ?? []) eventSaysNothing(e, (p) => out.push({ ...p, id: `episode-${p.id}`, levelId: level.id }), ep.name);
     }
   }
   // An episode no campaign has and no "go to" leads into: players of the campaign never get there (said on its first map).

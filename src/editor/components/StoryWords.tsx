@@ -73,7 +73,10 @@ export function DialogueWords({ id, onLink, testPrefix }: { id: string; onLink: 
     const spk = who && !known ? newSpeaker(who) : null;
     const speakerId = known?.id ?? spk?.id ?? null;
     const dlg = newDialogue(
-      fresh(who || 'Dialogue', now.dialogues.map((x) => x.name)),
+      fresh(
+        who || 'Dialogue',
+        now.dialogues.map((x) => x.name),
+      ),
       { lines: rows.map((t) => newLine({ text: t.slice(0, 2000), speaker: speakerId })) },
     );
     store.runApart('New dialogue', () => {
@@ -136,7 +139,11 @@ export function DocumentWords({
   const picker = pick && !!(doc || docs.length) && (
     <span className="pick-row wrap">
       {doc && (
-        <button className="btn btn-small" data-testid={`${testPrefix}-edit`} onClick={() => store.openDialog({ kind: 'story-doc', id: doc.id, back: backHere() })}>
+        <button
+          className="btn btn-small"
+          data-testid={`${testPrefix}-edit`}
+          onClick={() => store.openDialog({ kind: 'story-doc', id: doc.id, back: backHere() })}
+        >
           <Pencil size={13} /> Edit the document
         </button>
       )}
@@ -151,7 +158,12 @@ export function DocumentWords({
       <div className="inline-words">
         <label className="mini-field wide">
           Title
-          <CommitText value={doc.title} maxLength={120} testId={`${testPrefix}-title`} onCommit={(v) => edit('Change document title', (d) => ({ ...d, title: v }))} />
+          <CommitText
+            value={doc.title}
+            maxLength={120}
+            testId={`${testPrefix}-title`}
+            onCommit={(v) => edit('Change document title', (d) => ({ ...d, title: v }))}
+          />
         </label>
         <CommitText
           multiline
@@ -160,7 +172,10 @@ export function DocumentWords({
           placeholder="What the player reads"
           testId={`${testPrefix}-words`}
           onCommit={(v) =>
-            edit('Change document text', (d) => ({ ...d, pages: d.pages.length ? [{ ...d.pages[0], text: v }, ...d.pages.slice(1)] : [{ text: v, image: null }] }))
+            edit('Change document text', (d) => ({
+              ...d,
+              pages: d.pages.length ? [{ ...d.pages[0], text: v }, ...d.pages.slice(1)] : [{ text: v, image: null }],
+            }))
           }
         />
         {doc.pages.length > 1 && (
@@ -176,7 +191,17 @@ export function DocumentWords({
     const now = store.getState().project?.story;
     if (!text.trim() || !now) return;
     const t = title.trim().slice(0, 120);
-    const d = { ...newDocument(fresh(t || (kind === 'computer' ? 'Computer message' : 'Note'), now.documents.map((x) => x.name)), kind, text), title: t };
+    const d = {
+      ...newDocument(
+        fresh(
+          t || (kind === 'computer' ? 'Computer message' : 'Note'),
+          now.documents.map((x) => x.name),
+        ),
+        kind,
+        text,
+      ),
+      title: t,
+    };
     store.runApart('New document', () => {
       store.editStory('New document', (s) => ({ ...s, documents: [...s.documents, d] }));
       onLink(d.id, 'New document');
@@ -209,7 +234,11 @@ export function SequenceWords({ id, onLink, testPrefix }: { id: string; onLink: 
   const picker = !!(q || seqs.length) && (
     <span className="pick-row wrap">
       {q && (
-        <button className="btn btn-small" data-testid={`${testPrefix}-edit`} onClick={() => store.openDialog({ kind: 'story-seq', id: q.id, back: backHere() })}>
+        <button
+          className="btn btn-small"
+          data-testid={`${testPrefix}-edit`}
+          onClick={() => store.openDialog({ kind: 'story-seq', id: q.id, back: backHere() })}
+        >
           <Pencil size={13} /> Edit the cards
         </button>
       )}
@@ -246,7 +275,12 @@ export function SequenceWords({ id, onLink, testPrefix }: { id: string; onLink: 
     const now = store.getState().project?.story;
     if (!text.trim() || !now) return;
     const t = title.trim().slice(0, 120);
-    const base = newSequence(fresh(t || 'Story', now.sequences.map((x) => x.name)));
+    const base = newSequence(
+      fresh(
+        t || 'Story',
+        now.sequences.map((x) => x.name),
+      ),
+    );
     const seq = { ...base, slides: [newSlide({ title: t, text })] };
     store.runApart('New story sequence', () => {
       store.editStory('New story sequence', (s) => ({ ...s, sequences: [...s.sequences, seq] }));
@@ -314,7 +348,15 @@ export function CutsceneWords({ id, onLink, testPrefix }: { id: string; onLink: 
   }
   const make = (text: string) => {
     if (!text.trim() || !level) return;
-    const cut = { ...newCutscene(fresh('Cutscene', cuts.map((x) => x.name))), steps: [{ do: 'text' as const, text: text.trim().slice(0, 300), seconds: 4 }] };
+    const cut = {
+      ...newCutscene(
+        fresh(
+          'Cutscene',
+          cuts.map((x) => x.name),
+        ),
+      ),
+      steps: [{ do: 'text' as const, text: text.trim().slice(0, 300), seconds: 4 }],
+    };
     store.runApart('New cutscene', () => {
       store.editLevelStory('New cutscene', (ls) => ({ ...ls, cutscenes: [...ls.cutscenes, cut] }));
       onLink(cut.id, 'New cutscene');

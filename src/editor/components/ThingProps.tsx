@@ -18,6 +18,8 @@ import { store, useEditor } from '../store';
 import { Field, Segmented, Stepper, Toggle, escPutsBack, useBoxText } from './controls';
 import { ArtThumb } from './ArtThumb';
 import { SpriteThumb } from './SpriteThumb';
+import { CheckpointPic } from './CheckpointPic';
+import { checkpointsOf, storedOrder } from '../../project/checkpoints';
 
 const DIRS = [
   { a: 270, label: 'N' },
@@ -36,6 +38,7 @@ export function ThingBody({ thing }: { thing: Thing }) {
   if (isStoryThing(thing.type)) return <StoryThingProps thing={thing} />;
   if (isWallThing(thing.type)) return <SwitchProps thing={thing} />;
   if (thing.type === 'exit') return <ExitProps thing={thing} />;
+  if (thing.type === 'checkpoint') return <CheckpointProps thing={thing} />;
   if (thing.type === 'decoration') return <DecorationProps thing={thing} />;
   if (thing.type === 'teleporter') return <TeleporterProps thing={thing} />;
   if (thing.type === 'teleport_dest') return <DestProps thing={thing} />;
@@ -710,6 +713,41 @@ function SwitchProps({ thing }: { thing: Thing }) {
           />
         </Field>
         <p className="panel-note">Tip: tick "Opens only with a switch" on a door (select its cell) so the player cannot open it by hand.</p>
+      </section>
+      <DeleteButton thing={thing} />
+    </div>
+  );
+}
+
+function CheckpointProps({ thing }: { thing: Thing }) {
+  const project = useEditor((s) => s.project);
+  const levelId = useEditor((s) => s.levelId);
+  const map = project?.levels.find((l) => l.id === levelId);
+  const total = map ? checkpointsOf(map).length : 1;
+  const n = storedOrder(thing) || total;
+  return (
+    <div className="prop-sections">
+      <section className="prop-section">
+        <div className="pickup-head">
+          <span className="thing-card-pic">
+            <CheckpointPic size={64} n={n} />
+          </span>
+          <p className="prop-summary">
+            <strong data-testid="prop-checkpoint-name">Checkpoint {n}</strong>. Walking onto it saves the game there. After dying, the player can go back
+            to the highest-numbered checkpoint they reached; going back past a lower one changes nothing.
+          </p>
+        </div>
+        <Field label="Number" hint={`Checkpoint ${n} of ${total} on this map (all floors). Give it another number and the others move up or down to make room.`}>
+          <Stepper
+            value={n}
+            min={1}
+            max={Math.max(1, total)}
+            testId="prop-checkpoint-order"
+            onChange={(v) => commands.setThingProps(thing.id, { order: v }, `Make it checkpoint ${v}`)}
+          />
+        </Field>
+        <Position thing={thing} />
+        <Compass thing={thing} hint="Which way the player faces on coming back here." />
       </section>
       <DeleteButton thing={thing} />
     </div>

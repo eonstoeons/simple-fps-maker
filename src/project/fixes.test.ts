@@ -12,7 +12,11 @@ import { validateAll, validateStory } from './validate';
 const tex = { wall: 'wall_concrete', floor: 'floor_concrete', ceiling: 'ceil_panels' };
 const on = (l: Level, f: number, fn: (fl: Floor) => Floor) => editFloor(l, l.floors[f].id, fn);
 const ids = (l: Level, story?: Story) => validateAll(l, () => true, story).map((p) => p.id.split(':')[0]);
-const storyIds = (l: Level, story?: Story) => validateStory(l, story).map((p) => p.id.split(':')[0]);
+// The events here are about what they point at: one with no actions yet ("does nothing yet") is not the point.
+const storyIds = (l: Level, story?: Story) =>
+  validateStory(l, story)
+    .map((p) => p.id.split(':')[0])
+    .filter((id) => id !== 'event-empty');
 
 /** Two rooms joined by a corridor with a door at (10, 4); the start, if asked, in the left room. */
 function twoRooms(door: { key?: 'red' | null } = {}, withStart = true): Level {

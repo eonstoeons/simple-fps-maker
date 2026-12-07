@@ -71,7 +71,7 @@ test('the Map, Map + 3D and 3D buttons and the 3 key switch the view; 3 does not
   expect(await mode(page)).toBe('3d');
   await expect(page.getByTestId('map-canvas')).toHaveCount(0);
   await ready(page);
-  await expect(page.getByTestId('view3d-help')).toContainText('Editing in 3D is coming');
+  await expect(page.getByTestId('view3d-help')).toContainText('Press B or Build to place objects here');
   await page.screenshot({ path: `${SHOTS}/mode-3d.png` });
 
   await page.getByTestId('view-mode-map').click();

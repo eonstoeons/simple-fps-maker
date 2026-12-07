@@ -574,6 +574,7 @@ const SHORTCUTS: [string, string][] = [
   ['Ctrl+A', 'Select the whole map'],
   ['Page Up / Page Down', 'Raise / lower the selected floors'],
   ['Shift + Page Up / Page Down', 'Go to the floor above / below'],
+  ['K', 'Place checkpoints (numbered 1, 2, 3… as placed)'],
   ['[ and ]', 'Smaller / bigger brush'],
   ['Mouse wheel', 'Zoom'],
   ['Space + drag, or middle mouse', 'Move the view'],

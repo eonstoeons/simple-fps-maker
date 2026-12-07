@@ -36,7 +36,7 @@ import { ALL_WEAPON_IDS, DIFFICULTIES } from '../project/rules';
 import type { ArtifactInfo, GotoTarget, Story } from '../project/story';
 import { defaultTouchLayout, type TouchLayout } from '../project/touch';
 import type { Difficulty, Level } from '../project/types';
-import { Game, type Hud, type LevelStats, type PlayerCarry, type QuickSave } from '../runtime/game';
+import { Game, type ActiveCheckpoint, type Hud, type LevelStats, type PlayerCarry, type QuickSave } from '../runtime/game';
 import type { MatchSetup, MatchStatus } from '../runtime/match';
 import { KillFeed, MatchOver, MatchStrip, RespawnNote, Scoreboard } from './MatchHud';
 import { BossBar, Crosshair, HudLayer, HudNumber, Meter, Warnings } from './HudParts';
@@ -188,6 +188,25 @@ function takeKeptSave(levelId: string): QuickSave | null {
   }
 }
 
+/** A checkpoint reached, as text (kept with the game's progress for Continue). The map seen so far is left out: it is big. */
+export function checkpointToText(cp: ActiveCheckpoint): string | null {
+  if (!cp.save) return null;
+  return saveToText({ ...cp.save, seen: [], checkpoint: { n: cp.n, id: cp.id, save: null } });
+}
+/** A checkpoint kept as text, or null when it does not look right (or is for another map). */
+function checkpointFromText(text: string | null | undefined, levelId: string): ActiveCheckpoint | null {
+  if (!text) return null;
+  try {
+    const save = saveFromText(text);
+    const cp = save?.checkpoint;
+    if (!save || save.level !== levelId || !cp || typeof cp.n !== 'number' || typeof cp.id !== 'string' || !Array.isArray(save.seen)) return null;
+    delete save.checkpoint;
+    return { n: cp.n, id: cp.id, save };
+  } catch {
+    return null;
+  }
+}
+
 export interface SessionProps {
   bundle: GameBundle;
   level: Level;
@@ -219,6 +238,10 @@ export interface SessionProps {
   onExit: () => void;
   /** A multiplayer game (with bots, or online). */
   match?: MatchPlay;
+  /** Continue: the checkpoint reached on this map before (checkpointToText), to start there. */
+  checkpoint?: string | null;
+  /** The checkpoint reached changed (null: none, as after restarting the map), as text to keep for Continue. */
+  onCheckpoint?: (text: string | null) => void;
 }
 
 export interface MatchPlay {
@@ -441,8 +464,22 @@ export function Session(props: SessionProps) {
   const away = match && leaving && match.goto ? match.goto(leaving) : null;
   const doneRef = useRef({ goNext: doneMain, restart, shown: false });
   doneRef.current = { goNext: doneMain, restart, shown: done !== null };
-  /** The death screen's main button, which Enter (and a controller's A) presses too: the save if there is one, else Restart. */
-  const deathMain = () => (quick.current ? quickLoad() : restart());
+  /** Back to the checkpoint reached (the death screen's first button). */
+  const toCheckpoint = () => {
+    const g = gameRef.current;
+    if (!g?.backToCheckpoint()) return;
+    setDone(null);
+    finishedStats.current = null;
+    queue.current = [];
+    setOverlayNow(null);
+    pause(false);
+    say.current(`Back to checkpoint ${g.state().checkpoint}.`);
+  };
+  /**
+   * The death screen's main button, which Enter (and a controller's A) presses too: back to the checkpoint
+   * reached if there is one, else the save if there is one, else Restart.
+   */
+  const deathMain = () => (hud.checkpoint ? toCheckpoint() : quick.current ? quickLoad() : restart());
   const deathMainRef = useRef(deathMain);
   deathMainRef.current = deathMain;
 
@@ -646,6 +683,10 @@ export function Session(props: SessionProps) {
             }
           }
         };
+        g.onCheckpoint = (cp) => props.onCheckpoint?.(cp ? checkpointToText(cp) : null);
+        // Continue: back at the checkpoint reached before, with the game as it was then.
+        const resumeAt = checkpointFromText(props.checkpoint, level.id);
+        if (resumeAt) g.backToCheckpoint(resumeAt);
         g.refreshHud();
         g.enableAudio();
         g.start();
@@ -1405,23 +1446,33 @@ export function Session(props: SessionProps) {
               <h2>You died</h2>
               {/* Well below the crosshair, the safe choice first: a late shot or click there does not throw the run away. */}
               <div className="play-dead-actions">
+                {!!hud.checkpoint && (
+                  <button className="btn btn-primary" data-testid="play-dead-checkpoint" disabled={!deathReady} onClick={() => fromDeath(toCheckpoint)}>
+                    <Flag size={15} /> Back to Checkpoint {hud.checkpoint}
+                  </button>
+                )}
                 {hasQuick && (
-                  <button className="btn btn-primary" data-testid="play-dead-load" disabled={!deathReady} onClick={() => fromDeath(quickLoad)}>
+                  <button
+                    className={hud.checkpoint ? 'btn' : 'btn btn-primary'}
+                    data-testid="play-dead-load"
+                    disabled={!deathReady}
+                    onClick={() => fromDeath(quickLoad)}
+                  >
                     <FolderOpen size={15} /> Load your save{touch ? '' : ' (F9)'}
                   </button>
                 )}
                 <button
-                  className={hasQuick ? 'btn' : 'btn btn-primary'}
+                  className={hasQuick || hud.checkpoint ? 'btn' : 'btn btn-primary'}
                   data-testid="play-dead-restart"
                   disabled={!deathReady}
                   onClick={() => fromDeath(restart)}
                 >
-                  <RotateCcw size={15} /> Restart{hasQuick ? ' the map' : ''}
+                  <RotateCcw size={15} /> Restart{hasQuick || hud.checkpoint ? ' the map' : ''}
                 </button>
               </div>
               {!touch && (
                 <p>
-                  or press <kbd>Enter</kbd> {hasQuick ? 'to load your save' : 'to restart'}
+                  or press <kbd>Enter</kbd> {hud.checkpoint ? `to go back to checkpoint ${hud.checkpoint}` : hasQuick ? 'to load your save' : 'to restart'}
                 </p>
               )}
             </div>

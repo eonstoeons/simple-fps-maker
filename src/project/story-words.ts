@@ -2,6 +2,7 @@
  * An event (or a cutscene step) in plain words, for the editor: "When the Zombie at 16, 8 is defeated → show "The
  * first one is down."". The Story tab lists events this way, and the event window sums up what it has saved.
  */
+import { storedOrder } from './checkpoints';
 import { GAME_SOUNDS } from './media';
 import { ACTIONS, GIVE_ITEMS, STEPS, type CutsceneStep, type EventAction, type GameEvent, type Trigger } from './story';
 import { thingInfo } from './things';
@@ -17,6 +18,7 @@ function thingWords(level: Level | undefined, id: string | undefined): string | 
   if (!id || !level) return null;
   for (const f of level.floors) {
     const t = f.things.find((x) => x.id === id);
+    if (t?.type === 'checkpoint') return `checkpoint ${storedOrder(t)}`;
     if (t) return `the ${thingInfo(t.type).name} at ${Math.floor(t.x)}, ${Math.floor(t.y)}`;
   }
   return null;
@@ -53,6 +55,8 @@ export function triggerWords(t: Trigger, level?: Level): string {
       return 'When the player reaches the exit';
     case 'flag':
       return t.flag ? `When the flag "${t.flag}" turns on` : 'When a flag turns on (none named yet)';
+    case 'checkpoint':
+      return `When the player reaches ${thing ?? gone ?? 'any checkpoint'}`;
   }
 }
 

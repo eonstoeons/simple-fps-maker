@@ -78,7 +78,11 @@ function openStory(p: Problem): (() => void) | null {
     if (p.levelId !== store.getState().levelId) store.switchLevel(p.levelId);
     then();
   };
-  if (kind === 'event-missing') return go(() => store.openDialog({ kind: 'story-event', id }));
+  if (kind === 'event-missing' || kind === 'event-empty' || kind === 'event-blank') return go(() => store.openDialog({ kind: 'story-event', id }));
+  if (kind === 'episode-event-empty' || kind === 'episode-event-blank') {
+    const ep = store.getState().project?.episodes.find((e) => e.story?.events.some((x) => x.id === id));
+    return ep ? go(() => store.openDialog({ kind: 'story-event', id, episode: ep.id })) : null;
+  }
   if (kind === 'cutscene-missing') return go(() => store.openDialog({ kind: 'story-cutscene', id }));
   if (kind === 'map-story-missing') return go(() => store.setSidebarTab('story'));
   return null;

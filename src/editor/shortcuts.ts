@@ -196,6 +196,12 @@ export function installShortcuts(): () => void {
       store.setTool(tool);
       return;
     }
+    // K: place checkpoints (the Place Object tool with Checkpoint chosen).
+    if (key === 'k') {
+      store.setBrush({ thing: 'checkpoint' });
+      store.setTool('thing');
+      return;
+    }
     switch (e.key) {
       case 'Delete':
       case 'Backspace':

@@ -32,6 +32,7 @@ import { normalizeTouchSettings } from './touch';
 import { normalizeHud } from './hud';
 import { readRecipe } from './music';
 import { isThingType, npcCreature } from './things';
+import { numberCheckpoints } from './checkpoints';
 import { canTalk } from './conversation';
 import {
   FLOOR_SPACING,
@@ -383,7 +384,8 @@ function normLevel(raw: unknown, index: number, usedIds: Set<string>, repairs: s
   const level: Level = { id, name, width, height, floors: sorted, environment: normEnvironment(raw.environment), story: normalizeLevelStory(raw.story, asset) };
   const modes = normalizeMapModes(raw.modes);
   if (modes) level.modes = modes;
-  return level;
+  // Checkpoints numbered 1..N with no gaps (an edited file may have lost or repeated a number).
+  return numberCheckpoints(level);
 }
 
 function normAsset(raw: unknown, usedIds: Set<string>): AssetMeta | null {

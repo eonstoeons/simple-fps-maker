@@ -42,6 +42,7 @@ import { ContextMenu, type MenuItem } from './ContextMenu';
 import { CeilingIcon, FloorIcon } from './icons';
 import { TextureThumb, useProjectTextures, type TextureItem } from './TexturePicker';
 import { SpriteThumb } from './SpriteThumb';
+import { CheckpointPic } from './CheckpointPic';
 import { MARKER_COLORS, PLACEABLE, creatureHint, isMarker, npcCreature } from '../../project/things';
 import type { ThingType } from '../../project/types';
 import { SIGN_TEMPLATES } from '../../project/story';
@@ -586,6 +587,8 @@ function ThingGrid({
           <SpriteThumb id={t.sprite} size={64} />
         ) : isMarker(t.type) ? (
           <MarkerPic type={t.type} />
+        ) : t.type === 'checkpoint' ? (
+          <CheckpointPic size={64} />
         ) : (
           <SignPreview style={SIGN_TEMPLATES[0].style} post={t.type === 'sign_post'} image={null} width={64} />
         )}

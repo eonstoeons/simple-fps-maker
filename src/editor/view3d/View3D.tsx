@@ -269,7 +269,7 @@ function Live3D() {
       let ghost: Ghost | null = null;
       const hand = view3d.build.on ? inHand() : null;
       if (target && hand && target.kind !== 'object' && target.kind !== 'none')
-        ghost = preview.ghost({ type: hand.type, props: hand.props, x: target.x, y: target.y, angle: hand.angle ?? 0 }, Math.max(0, target.floor), target.z);
+        ghost = preview.ghost({ type: hand.type, props: hand.props, x: target.x, y: target.y, angle: target.angle }, Math.max(0, target.floor), target.z);
       preview.render(c, ghost);
       drawOverlay(c, ghost);
       wrap.dataset.aim = target?.kind ?? '';
@@ -470,7 +470,10 @@ function Live3D() {
     };
     const move = (e: PointerEvent) => {
       pointer = at(e);
-      if (!drag || drag.id !== e.pointerId) return request();
+      if (!drag || drag.id !== e.pointerId) {
+        if (view3d.build.on) request();
+        return;
+      }
       if (drag.click && !drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return request();
       drag.moved = true;
       const dx = e.clientX - drag.x;

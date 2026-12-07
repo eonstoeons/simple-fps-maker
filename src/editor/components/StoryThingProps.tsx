@@ -24,6 +24,7 @@ import { commands } from '../commands';
 import { store, useEditor } from '../store';
 import { Field, Segmented, Toggle } from './controls';
 import { SpriteThumb } from './SpriteThumb';
+import { DocumentWords } from './StoryWords';
 import { CommitText, DocumentPick, PicturePick, SequencePick, SignPreview, SoundPick } from './storyControls';
 import { AppearsOn, AppearsInModes, Compass, DeleteButton, HiddenToggle, Position } from './ThingProps';
 
@@ -190,6 +191,14 @@ function DocProps({ thing }: { thing: Thing }) {
       >
         <DocumentPick value={id} testId="prop-doc" none="Nothing yet" onChange={(v) => set(thing, { doc: v ?? undefined }, 'Choose document')} />
       </Field>
+      <DocumentWords
+        key={doc?.id ?? 'none'}
+        id={doc?.id ?? ''}
+        kind={computer ? 'computer' : 'note'}
+        pick={false}
+        testPrefix="prop-doc"
+        onLink={(v) => set(thing, { doc: v || undefined }, 'Choose document')}
+      />
       <div className="btn-row">
         {doc && (
           <button className="btn btn-small" data-testid="prop-doc-edit" onClick={() => store.openDialog({ kind: 'story-doc', id: doc.id })}>
@@ -200,7 +209,7 @@ function DocProps({ thing }: { thing: Thing }) {
           <FilePlus2 size={13} /> Write a new one
         </button>
       </div>
-      {!doc && <p className="panel-note warn">Choose a document or write a new one, or the player finds it empty.</p>}
+      {!doc && <p className="panel-note warn">Type what it says above (or choose a document), or the player finds it empty.</p>}
     </section>
   );
 }

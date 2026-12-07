@@ -10,6 +10,7 @@ import { PLACEABLE, thingInfo } from '../../project/things';
 import { getRoomPreset, ROOM_PRESET_GROUPS, ROOM_PRESETS } from '../../project/presets';
 import { ArtThumb } from './ArtThumb';
 import { SpriteThumb } from './SpriteThumb';
+import { CheckpointPic } from './CheckpointPic';
 
 function Opt({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -323,7 +324,7 @@ export function ToolOptionsBar() {
                   data-testid={`pick-${t.type}`}
                   onClick={() => setB({ thing: t.type as typeof brush.thing })}
                 >
-                  <SpriteThumb id={t.sprite} size={24} />
+                  {t.type === 'checkpoint' ? <CheckpointPic size={24} /> : <SpriteThumb id={t.sprite} size={24} />}
                 </button>
               ))}
             </div>

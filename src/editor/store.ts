@@ -52,6 +52,7 @@ import {
   setFloorElevation,
   setMapPlayerStart,
 } from '../project/maps';
+import { numberCheckpoints } from '../project/checkpoints';
 import { normalizeProject, projectFingerprint, projectTooBig, serializeProject } from '../project/normalize';
 import { alike, layOver, putIn, takeOut } from './merge';
 import { levelProblems } from './problems';
@@ -3351,7 +3352,8 @@ export function replaceLevel(p: Project, id: string, fn: (l: Level) => Level): P
   let changed = false;
   const levels = p.levels.map((l) => {
     if (l.id !== id) return l;
-    const n = fn(l);
+    // Checkpoints stay numbered 1..N in the same undo step (a new one goes last, a deleted one leaves no gap).
+    const n = numberCheckpoints(fn(l), l);
     if (n !== l) changed = true;
     return n;
   });

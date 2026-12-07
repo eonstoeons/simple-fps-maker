@@ -250,13 +250,26 @@ export interface Area {
   h: number;
 }
 
-export type TriggerKind = 'start' | 'enter' | 'use' | 'door' | 'kill' | 'all_killed' | 'pickup' | 'read' | 'artifact' | 'time' | 'finish' | 'flag';
+export type TriggerKind =
+  | 'start'
+  | 'enter'
+  | 'use'
+  | 'door'
+  | 'kill'
+  | 'all_killed'
+  | 'pickup'
+  | 'read'
+  | 'artifact'
+  | 'time'
+  | 'finish'
+  | 'flag'
+  | 'checkpoint';
 
 export interface Trigger {
   kind: TriggerKind;
   /** enter: where. */
   area?: Area;
-  /** use, kill, pickup, read, artifact: which placed object (absent = any). */
+  /** use, kill, pickup, read, artifact, checkpoint: which placed object (absent = any). */
   thing?: string;
   /** door: which door cell. */
   door?: { floor: string; x: number; y: number };
@@ -684,6 +697,7 @@ export const TRIGGERS: readonly { id: TriggerKind; name: string; needs?: 'area' 
   { id: 'time', name: 'Some seconds after the map starts', needs: 'seconds' },
   { id: 'finish', name: 'The player reaches the exit (before the map ends)' },
   { id: 'flag', name: 'A flag is turned on (by a dialogue or an event)', needs: 'flag' },
+  { id: 'checkpoint', name: 'A checkpoint is reached', needs: 'thing' },
 ];
 
 export const ACTIONS: readonly { id: ActionKind; name: string }[] = [
@@ -872,7 +886,7 @@ function normTrigger(raw: unknown): Trigger {
     const a = normArea(r.area);
     if (a) t.area = a;
   }
-  if ((kind === 'use' || kind === 'kill' || kind === 'pickup' || kind === 'read' || kind === 'artifact') && typeof r.thing === 'string' && r.thing)
+  if ((kind === 'use' || kind === 'kill' || kind === 'pickup' || kind === 'read' || kind === 'artifact' || kind === 'checkpoint') && typeof r.thing === 'string' && r.thing)
     t.thing = r.thing;
   if (kind === 'door' && isObj(r.door) && typeof r.door.floor === 'string')
     t.door = { floor: r.door.floor, x: Math.round(num(r.door.x, 0, MAX_MAP_SIZE - 1, 0)), y: Math.round(num(r.door.y, 0, MAX_MAP_SIZE - 1, 0)) };

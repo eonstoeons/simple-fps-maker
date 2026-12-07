@@ -5,15 +5,17 @@
  * it happens on, so Ctrl+Z / Ctrl+Y and the map work as they do for changes made on the map.
  */
 import { decorationProps } from '../../assets/builtin';
-import { editFloor } from '../../project/maps';
+import { makeId } from '../../project/ids';
+import { editFloor, findPlayerStart } from '../../project/maps';
 import { normAngle, removeThings, updateThing, wallSides } from '../../project/ops';
 import { SPAN_ROOF, spanAt, type Space } from '../../project/space';
-import { isWallThing, thingInfo } from '../../project/things';
+import { isEnemy, isWallThing, thingInfo } from '../../project/things';
 import type { Level, Thing, ThingType } from '../../project/types';
 import { commands, placeRefusal } from '../commands';
 import { store } from '../store';
+import { UNIT } from '../../runtime/mesh';
 import type { ViewCamera } from './camera';
-import { pickPillar, pickSurface, snapSpot, turnStep, wheelTurn, type Pillar, type Ray } from './pick';
+import { at, pickPillar, pickSurface, snapSpot, turnStep, wheelTurn, type Pillar, type Ray } from './pick';
 import { view3d, type Held } from './state';
 
 /** What the pointer is on, and whether the object in hand could go there. */
@@ -27,6 +29,8 @@ export interface Target {
   floor: number;
   /** The object pointed at. */
   id: string | null;
+  /** Which way what is in hand would face there (degrees: 0 east, 90 south): a switch against its wall, an enemy toward the player start. */
+  angle: number;
   ok: boolean;
   /** Why not, in plain words. */
   why: string | null;
@@ -54,7 +58,7 @@ function findThing(level: Level, id: string): { f: number; thing: Thing } | null
 export function aim(level: Level, space: Space, ray: Ray, pillars: readonly { id: string; floor: number; pillar: Pillar }[]): Target {
   const b = view3d.build;
   const surface = pickSurface(space, ray);
-  const none: Target = { kind: 'none', x: 0, y: 0, z: 0, floor: -1, id: null, ok: false, why: 'Point at a floor inside the map.' };
+  const none: Target = { kind: 'none', x: 0, y: 0, z: 0, floor: -1, id: null, angle: 0, ok: false, why: 'Point at a floor inside the map.' };
   if (!b.held) {
     const p = pickPillar(
       ray,
@@ -62,12 +66,30 @@ export function aim(level: Level, space: Space, ray: Ray, pillars: readonly { id
     );
     if (p && (!surface || p.t <= surface.t + 0.05)) {
       const q = pillars[p.index];
-      return { kind: 'object', x: q.pillar.x, y: q.pillar.y, z: q.pillar.y0 * 8, floor: q.floor, id: q.id, ok: true, why: null };
+      return { kind: 'object', x: q.pillar.x, y: q.pillar.y, z: q.pillar.y0 * 8, floor: q.floor, id: q.id, angle: 0, ok: true, why: null };
     }
   }
   if (!surface) return none;
-  const spot = snapSpot(surface.x, surface.y, b.snap);
-  const base = { x: spot.x, y: spot.y, z: surface.z, floor: -1, id: null };
+  const hand = inHand();
+  if (surface.kind === 'wall' && hand && isWallThing(hand.type)) {
+    // A switch or a sign pointed at a wall: on the floor in front of it, against it (as clicking a wall on the map does).
+    const [px, py, pz] = at(ray, Math.max(0, surface.t - 0.02));
+    const [wx, , wz] = at(ray, surface.t + 0.02);
+    const cx = Math.floor(px);
+    const cy = Math.floor(pz);
+    const s = spanAt(space, cx, cy, py / UNIT);
+    const f = s >= 0 ? space.floorOf[s] : -1;
+    const dx = Math.floor(wx) - cx;
+    const dy = Math.floor(wz) - cy;
+    const face = dx > 0 ? 0 : dx < 0 ? 180 : dy > 0 ? 90 : 270;
+    if (f >= 0 && (dx === 0) !== (dy === 0) && (space.flags[s] & SPAN_ROOF) === 0) {
+      const why = whyNot(level, f, cx, cy, hand.type, hand.props);
+      return { kind: 'floor', x: cx + 0.5, y: cy + 0.5, z: space.bottom[s], floor: f, id: null, angle: wallFacing(level, f, cx, cy, face), ok: !why, why };
+    }
+  }
+  // A switch or a sign stays in the middle of its cell, against its wall, even when placing freely.
+  const spot = snapSpot(surface.x, surface.y, b.snap || (!!hand && isWallThing(hand.type)));
+  const base = { x: spot.x, y: spot.y, z: surface.z, floor: -1, id: null, angle: normAngle(hand?.angle ?? 0) };
   if (surface.kind === 'wall') return { ...base, x: surface.x, y: surface.y, kind: 'wall', ok: false, why: 'Objects cannot go inside a wall. Point at open floor inside a room.' };
   if (surface.kind === 'ceiling') return { ...base, x: surface.x, y: surface.y, kind: 'ceiling', ok: false, why: 'That is a ceiling. Point at a floor.' };
   if (surface.roof || (space.flags[surface.span] & SPAN_ROOF) !== 0)
@@ -77,9 +99,17 @@ export function aim(level: Level, space: Space, ray: Ray, pillars: readonly { id
   const cx = Math.floor(spot.x);
   const cy = Math.floor(spot.y);
   const cell = floor?.cells[cy * floor.width + cx] ?? null;
-  const hand = inHand();
   const why = whyNot(level, f, cx, cy, hand?.type ?? null, hand?.props ?? {}) ?? (cell ? placeRefusal(cell, hand?.type) : placeRefusal(null));
-  return { ...base, kind: 'floor', floor: f, ok: !why, why };
+  let angle = hand?.angle ?? null;
+  if (hand && floor && isWallThing(hand.type)) {
+    // Against the wall the camera looks toward (or the one nearest the way it was turned).
+    angle = wallFacing(level, f, cx, cy, angle ?? (Math.atan2(ray.d[2], ray.d[0]) * 180) / Math.PI);
+  } else if (hand && angle === null && isEnemy(hand.type)) {
+    // As on the map: a new enemy faces the player start.
+    const start = findPlayerStart(level)?.thing;
+    if (start) angle = Math.round(Math.atan2(start.y - spot.y, start.x - spot.x) / (Math.PI / 4)) * 45;
+  }
+  return { ...base, kind: 'floor', floor: f, angle: normAngle(angle ?? 0), ok: !why, why };
 }
 
 /** The editor's own refusals for this object in this cell, beyond the cell itself (placeRefusal). */
@@ -100,6 +130,9 @@ function whyNot(level: Level, f: number, cx: number, cy: number, type: ThingType
 // ---------------------------------------------------------------- changes (each one undo step)
 
 const nameOf = (type: ThingType) => thingInfo(type).name.toLowerCase();
+
+/** Objects that get their own writing when placed (a new document, or a sign's words): always through the map's tool. */
+const WRITING = new Set<ThingType>(['document', 'terminal', 'computer', 'sign', 'sign_post']);
 
 /** The way a switch or sign faces: the wall beside its cell nearest the way it was turned. */
 function wallFacing(level: Level, f: number, cx: number, cy: number, angle: number): number {
@@ -149,9 +182,7 @@ function drop(t: Target): void {
   const found = findThing(level, held.id);
   if (!found) return cancel();
   const to = level.floors[t.floor];
-  const cx = Math.floor(t.x);
-  const cy = Math.floor(t.y);
-  const angle = isWallThing(held.type) ? wallFacing(level, t.floor, cx, cy, held.angle) : normAngle(held.angle);
+  const angle = t.angle;
   const thing = found.thing;
   const same = found.f === t.floor && thing.x === t.x && thing.y === t.y;
   const label = `${same ? 'Turn' : 'Move'} ${nameOf(held.type)}`;
@@ -181,10 +212,22 @@ function putDown(t: Target): void {
   const offGrid = t.x !== cell.x + 0.5 || t.y !== cell.y + 0.5;
   const copy = view3d.build.held?.kind === 'copy';
   store.switchFloor(floor.id);
+  const shared = offGrid && floor.things.some((x) => x.type !== 'player_start' && Math.floor(x.x) === cell.x && Math.floor(x.y) === cell.y);
+  if (shared && !WRITING.has(type)) {
+    // Placing freely where another object already is: both stay (the map's tool keeps one object to a cell, and swaps it).
+    const thing: Thing = { id: makeId('thg'), type, x: t.x, y: t.y, angle: t.angle, props: { ...hand.props } };
+    const ok = store.editFloor(`Place ${nameOf(type)}`, (f) => ({ ...f, things: [...f.things, thing] }));
+    if (ok) {
+      store.setSelection({ things: [thing.id] });
+      if (copy) view3d.build.held = null;
+    }
+    view3d.changed();
+    return;
+  }
   const batch = offGrid ? store.beginBatch(`Place ${nameOf(type)}`) : null;
   let ok = false;
   try {
-    ok = commands.placeThing(cell, type, { toward: hand.angle ?? undefined, props: { ...hand.props }, hand: !copy });
+    ok = commands.placeThing(cell, type, { toward: t.angle, props: { ...hand.props }, hand: !copy });
     if (ok && offGrid) {
       const placed = store.floor?.things.find((x) => x.type === type && Math.floor(x.x) === cell.x && Math.floor(x.y) === cell.y);
       if (placed) store.editFloor(`Place ${nameOf(type)}`, (f) => updateThing(f, placed.id, { x: t.x, y: t.y }));

@@ -6,6 +6,7 @@
  */
 import { doorAxis } from '../../project/ops';
 import { angleDir, isMarker, MARKER_COLORS, thingInfo } from '../../project/things';
+import { storedOrder } from '../../project/checkpoints';
 import { getSprite } from '../../assets/builtin';
 import { OPEN, SKY, type Cell, type CellPos, type Floor, type Level, type Rect, type Thing, type ThingType } from '../../project/types';
 import type { Hover } from '../hover';
@@ -684,6 +685,7 @@ function drawCellSet(ctx: CanvasRenderingContext2D, p: DrawParams, cells: number
 
 const ENEMY_RING = '#e5483b';
 const TELE = '#b078ff';
+const CHECKPOINT = '#35d6c1';
 const LINK = '#5fd3ff';
 
 /** Where a switch or button is drawn: against the wall it hangs on. */
@@ -787,6 +789,37 @@ function drawExitMark(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: 
   ctx.lineJoin = 'miter';
 }
 
+/** A checkpoint: a teal disc with its number on it, and a notch showing which way the player faces on coming back there. */
+export function drawCheckpointMark(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, angle: number, n: number): void {
+  const a = (angle * Math.PI) / 180;
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.beginPath();
+  ctx.arc(cx + 1, cy + 2, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = CHECKPOINT;
+  ctx.beginPath();
+  ctx.moveTo(cx + Math.cos(a) * (r + Math.max(3, r * 0.45)), cy + Math.sin(a) * (r + Math.max(3, r * 0.45)));
+  ctx.lineTo(cx + Math.cos(a + 0.55) * r, cy + Math.sin(a + 0.55) * r);
+  ctx.lineTo(cx + Math.cos(a - 0.55) * r, cy + Math.sin(a - 0.55) * r);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#06302b';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  if (n <= 0) return;
+  const label = String(n);
+  ctx.fillStyle = '#04201c';
+  ctx.font = `bold ${Math.max(7, Math.round(r * (label.length > 1 ? 1.05 : 1.35)))}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, cx, cy + 0.5);
+  ctx.textAlign = 'start';
+  ctx.textBaseline = 'alphabetic';
+}
+
 function drawThing(ctx: CanvasRenderingContext2D, p: DrawParams, t: Thing, selected: boolean): void {
   const z = p.view.zoom;
   let cx = p.view.x + t.x * z;
@@ -807,6 +840,8 @@ function drawThing(ctx: CanvasRenderingContext2D, p: DrawParams, t: Thing, selec
     const img = sprite ? p.textures.get(sprite.id) : null;
     if (img && sprite) drawPicture(ctx, img, sprite.box, cx, cy, Math.max(10, z * 0.95));
     if (t.type === 'exit') drawExitMark(ctx, cx, cy, r);
+  } else if (t.type === 'checkpoint') {
+    drawCheckpointMark(ctx, cx, cy, r, t.angle, storedOrder(t));
   } else if (t.type === 'teleport_dest') {
     // A violet ring with a notch showing which way the player will face.
     const a = (t.angle * Math.PI) / 180;

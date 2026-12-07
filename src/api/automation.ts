@@ -335,6 +335,7 @@ const TYPE_PROPS: Partial<Record<ThingType, readonly string[]>> = {
   button: ['exit'],
   teleporter: ['to'],
   teleport_dest: ['name'],
+  checkpoint: ['order'],
   decoration: ['art', 'size', 'solid'],
   sign: SIGN_PROPS,
   sign_post: SIGN_PROPS,
@@ -1141,9 +1142,17 @@ const api = {
           );
       }
     }
+    // A checkpoint gets the next number by itself; props.order then moves it to that number (the others make room).
+    const order = type === 'checkpoint' ? props.order : undefined;
+    if (order !== undefined) {
+      if (typeof order !== 'number' || !Number.isInteger(order) || order < 1) bad(`placeThing: props.order must be a whole number from 1, not ${shown(order)}.`);
+      props = { ...props };
+      delete props.order;
+    }
     const changed = commands.placeThing({ x, y }, type, { toward: angle, props });
     const placed = needFloor().things.find((t) => t.type === type && Math.floor(t.x) === x && Math.floor(t.y) === y);
     if (!placed) return failNull('failed', `The ${name} could not be placed at (${x}, ${y}).`, "See sfm.help('placeThing').");
+    if (order !== undefined && placed.props.order !== order) commands.setThingProps(placed.id, { order }, `Make it checkpoint ${order}`);
     // The same object was already there: it stays, turned as asked.
     if (!changed && angle !== undefined && placed.angle !== normAngle(angle)) commands.setThingAngle(placed.id, angle);
     return placed.id;

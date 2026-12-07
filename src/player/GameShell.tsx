@@ -77,6 +77,8 @@ interface Run {
   carry: PlayerCarry | null;
   keep: CarryRules | null;
   n: number;
+  /** The checkpoint reached on this map (Session's checkpointToText), kept for Continue; none on a new map. */
+  checkpoint?: string | null;
 }
 
 /** What a map starts with: what the player brought (weapons, health, story flags) and the rules for what is kept. */
@@ -87,6 +89,8 @@ interface Resume {
   journal?: string[];
   /** Episodes and maps outside what is played that a story "go to" led to (see gotoPlace). */
   side?: SideKey[];
+  /** The checkpoint reached on the map (Continue starts there). */
+  checkpoint?: string | null;
 }
 
 interface Saved extends Partial<Resume> {
@@ -130,7 +134,8 @@ function readSave(projectId: string, target: string): Saved | null {
     // Older saves have no carry: Continue then starts the map with a fresh kit (and no journal, older still).
     const journal = Array.isArray(raw.journal) ? raw.journal.filter((d): d is string => typeof d === 'string').slice(0, 2000) : [];
     // A weapon that was given a new id keeps going under it (src/assets/renamed.ts).
-    return { ...raw, carry: savedCarry(renameCarry(raw.carry)), keep: savedKeep(raw.keep), journal };
+    const checkpoint = typeof raw.checkpoint === 'string' ? raw.checkpoint : null;
+    return { ...raw, carry: savedCarry(renameCarry(raw.carry)), keep: savedKeep(raw.keep), journal, checkpoint };
   } catch {
     return null;
   }
@@ -141,7 +146,8 @@ function writeSave(projectId: string, s: Saved | null): void {
     if (s) localStorage.setItem(saveKey(projectId), JSON.stringify(s));
     else localStorage.removeItem(saveKey(projectId));
   } catch {
-    /* storage blocked: no Continue next time */
+    // Storage full: the progress is kept without the checkpoint (Continue starts the map); blocked: no Continue next time.
+    if (s?.checkpoint) writeSave(projectId, { ...s, checkpoint: null });
   }
 }
 
@@ -240,7 +246,7 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
     setEpisodeTotals(ZERO);
     setGameTotals(ZERO);
     setJournal(resume?.journal ?? []);
-    setRun((r) => ({ pos, carry: resume?.carry ?? null, keep: resume?.keep ?? null, n: r.n + 1 }));
+    setRun((r) => ({ pos, carry: resume?.carry ?? null, keep: resume?.keep ?? null, n: r.n + 1, checkpoint: resume?.checkpoint ?? null }));
     setSteps(out);
     if (!inEditor && project.settings.export.fullscreen && touchWanted(bundle, false) && document.fullscreenElement === null)
       void document.documentElement.requestFullscreen?.().catch(() => {});
@@ -250,8 +256,17 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
   useEffect(() => {
     if (inEditor || step.kind !== 'play') return;
     const side = sideKeys(plan);
-    writeSave(project.id, { target: targetKey(target), pos: run.pos, difficulty, carry: run.carry, keep: run.keep, journal, ...(side.length ? { side } : {}) });
-  }, [inEditor, step.kind, run.pos, run.carry, run.keep, difficulty, project.id, target, journal, plan]);
+    writeSave(project.id, {
+      target: targetKey(target),
+      pos: run.pos,
+      difficulty,
+      carry: run.carry,
+      keep: run.keep,
+      journal,
+      ...(side.length ? { side } : {}),
+      ...(run.checkpoint ? { checkpoint: run.checkpoint } : {}),
+    });
+  }, [inEditor, step.kind, run.pos, run.carry, run.keep, run.checkpoint, difficulty, project.id, target, journal, plan]);
 
   /** The map at run.pos is finished; `to`: where a story "go to" action sends the player (absent: on, in order). */
   const mapDone = (carry: PlayerCarry, stats: LevelStats, to: GotoTarget | null = null) => {
@@ -315,7 +330,7 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
   useEffect(() => {
     setDifficultyHook((d) => {
       setDifficulty(d);
-      setRun((r) => ({ ...r, n: r.n + 1 }));
+      setRun((r) => ({ ...r, n: r.n + 1, checkpoint: null }));
     });
     return () => setDifficultyHook(null);
   }, []);
@@ -470,8 +485,10 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
       }}
       onDifficulty={(d) => {
         setDifficulty(d);
-        setRun((r) => ({ ...r, n: r.n + 1 }));
+        setRun((r) => ({ ...r, n: r.n + 1, checkpoint: null }));
       }}
+      checkpoint={run.checkpoint}
+      onCheckpoint={inEditor ? undefined : (text) => setRun((r) => (r.checkpoint === text ? r : { ...r, checkpoint: text }))}
       onExit={exit}
     />
   );
@@ -654,6 +671,7 @@ function TitleScreen({
                       keep: saved.keep ?? null,
                       journal: saved.journal ?? [],
                       side: saved.side,
+                      checkpoint: saved.checkpoint ?? null,
                     });
                   }}
                 >

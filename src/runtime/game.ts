@@ -133,6 +133,8 @@ import { drawSign, loadSignFonts, signTiles } from './signs';
 
 const IDLE = ['idle'] as const;
 import { fitSquare, loadEnemyImages, loadGameImages, loadPackWeaponSprites, loadPropImages, loadWeaponImages, mapSprites, type GameImage } from './textures';
+import { beaconTexture, checkpointImages, padTexture } from './checkpointArt';
+import { checkpointWins, checkpointsOf } from '../project/checkpoints';
 import { usedPackWeapons, usedPictures } from '../assets/used';
 import { getPackWeapon } from '../assets/weaponPacks';
 import { SWITCH_TIME, WEAPONS, type WeaponDef } from './weapons';
@@ -162,6 +164,8 @@ const PICKUP_REACH = 0.55;
 const USE_REACH = 1.4;
 /** Stepping this close to a level exit finishes the map. */
 const EXIT_REACH = 0.42;
+/** How close to a checkpoint's middle the player walks to reach it (a little wider than its pad, so running past counts). */
+const CHECKPOINT_REACH = 0.6;
 const PUFF_TIME = 0.3;
 const BOOM_TIME = 0.6;
 const BLOOD_TIME = 0.36;
@@ -297,6 +301,8 @@ export interface Hud {
   draw: number | null;
   /** Breath left underwater, 0 to 1 in twentieths (null: breathing freely, full). */
   breath: number | null;
+  /** Alone: the checkpoint the player can go back to after dying (0: none reached yet). */
+  checkpoint?: number;
 }
 
 interface DoorState {
@@ -593,6 +599,26 @@ interface ExitPad {
   lift?: LiftState;
 }
 
+/** A checkpoint in the world: its number (1..N on the map), and where the player comes back facing. */
+interface CheckpointPad extends ExitPad {
+  id: string;
+  n: number;
+  floor: number;
+  /** Degrees: 0 east, 90 south. */
+  angle: number;
+}
+
+/**
+ * The checkpoint reached with the highest number. Alone: `save` is the game as it was then (the player
+ * standing on it, facing its way), what "Back to Checkpoint N" loads. Co-op: no save; players who die come
+ * back there.
+ */
+export interface ActiveCheckpoint {
+  n: number;
+  id: string;
+  save: QuickSave | null;
+}
+
 /** Where a shot or a rocket stopped. */
 export interface Hit {
   x: number;
@@ -666,6 +692,8 @@ export interface QuickSave {
   story: ReturnType<StoryRunner['save']>;
   /** The music an event changed to (null: none); missing: the map's own. */
   music?: string | null;
+  /** The checkpoint reached then (older saves and none reached: missing). */
+  checkpoint?: ActiveCheckpoint;
 }
 
 /** What the automap (Tab) draws for the floor the player is on. */
@@ -842,6 +870,10 @@ export interface GameState {
   lifts: { floor: number; x: number; y: number; pos: number; low: number; high: number; moving: boolean }[];
   barrels: { id: string; x: number; y: number; gone: boolean; health: number }[];
   teleporters: { id: string; x: number; y: number; to: string | null }[];
+  /** The checkpoint reached with the highest number (0: none yet). */
+  checkpoint: number;
+  /** The map's checkpoints in this mode (none in deathmatch and horde), and whether each is lit (reached, or passed by a higher one). */
+  checkpoints: { id: string; n: number; x: number; y: number; floor: number; lit: boolean }[];
   powers: { id: PowerId; left: number | null }[];
   secrets: { found: number; total: number };
   hazard: HazardKind | null;
@@ -958,6 +990,11 @@ export class Game {
   private enemies: Enemy[] = [];
   private switches: SwitchState[] = [];
   private exits: ExitPad[] = [];
+  private checkpoints: CheckpointPad[] = [];
+  /** The checkpoint reached with the highest number (null: none yet). */
+  private checkpoint: ActiveCheckpoint | null = null;
+  /** Each checkpoint's number on this map (by thing id). */
+  private checkpointNumbers: Map<string, number> | null = null;
   private effects: Effect[] = [];
   /** Placed effects, casings, tracers and the fear effect (effects.ts); the map's weather (weather.ts). */
   private fx: Effects;
@@ -1123,6 +1160,8 @@ export class Game {
   onFlash: (kind: 'pickup' | 'hurt') => void = () => {};
   /** Called once when the player reaches the level exit. */
   onFinish: (stats: LevelStats) => void = () => {};
+  /** Called when the checkpoint to go back to changes (null: none, as at the start of the map). */
+  onCheckpoint: (cp: ActiveCheckpoint | null) => void = () => {};
   /** The player opened a document (a note on the floor, a computer, or an event). `screen`: shown on a computer. */
   onRead: (docId: string, thingId: string | null, screen: boolean) => void = () => {};
   /** The player looks at an artifact up close; the shell calls takeArtifact() if they take it. */
@@ -1452,7 +1491,16 @@ export class Game {
     // The creator's own pictures and signs come before the enemy frames, so a very full map never loses them.
     const wet = new Set<WaterColor>();
     for (const f of level.floors) for (const c of f.cells) if (c.kind === 'floor' && c.water) wet.add(c.water.color);
-    const others = [...images, ...packSprites, ...waterImages(wet), ...own.map(fitSquare), ...signImages, ...props, ...fighters];
+    const others = [
+      ...images,
+      ...packSprites,
+      ...waterImages(wet),
+      ...own.map(fitSquare),
+      ...signImages,
+      ...checkpointImages(checkpointsOf(level).map((c) => c.n)),
+      ...props,
+      ...fighters,
+    ];
     // Big library creatures take 4 or 9 picture layers a frame. If the map's pictures would not all fit
     // on this graphics card, the biggest are cut as one smaller picture a frame instead (less sharp, never missing).
     // (The renderer spills into further texture arrays when one is full, and shrinks big props before creatures: this is what is left for them.)
@@ -1581,6 +1629,7 @@ export class Game {
     this.enemies = [];
     this.switches = [];
     this.exits = [];
+    this.checkpoints = [];
     this.decorations = [];
     this.wallItems = [];
     this.posts = [];
@@ -1665,6 +1714,14 @@ export class Game {
       this.switches.push(this.makeSwitch(t, f, z, light));
     } else if (t.type === 'exit') {
       this.exits.push({ x: t.x, y: t.y, z, light, lift: liftAt(this.lifts, f, Math.floor(t.x), Math.floor(t.y)) ?? undefined });
+    } else if (t.type === 'checkpoint') {
+      // Alone and in co-op only (deathmatch and horde have no way through a map).
+      if (this.mode !== 'single' && this.mode !== 'coop') return;
+      this.checkpointNumbers ??= new Map(checkpointsOf(this.level).map((c) => [c.thing.id, c.n]));
+      const n = this.checkpointNumbers.get(t.id);
+      if (!n) return;
+      const lift = liftAt(this.lifts, f, Math.floor(t.x), Math.floor(t.y)) ?? undefined;
+      this.checkpoints.push({ id: t.id, n, x: t.x, y: t.y, z, floor: f, angle: t.angle, light, lift });
     } else if (t.type === 'barrel') {
       const health = this.settings.barrels.health;
       const lift = liftAt(this.lifts, f, Math.floor(t.x), Math.floor(t.y)) ?? undefined;
@@ -2014,6 +2071,8 @@ export class Game {
     this.ambient = null;
     this.storyStarted = false;
     this.storyRunner?.reset();
+    // From the start of the map: no checkpoint reached.
+    this.setCheckpoint(null);
     // The music calms down (not hurt, no sting, no boss seen yet), and the map's own music comes back if an event changed it.
     this.hurtAt = -99;
     this.duckUntil = 0;
@@ -2452,6 +2511,7 @@ export class Game {
     if (!this.dead && !scene) this.checkFloor(dt);
     this.markSeen(dt);
     if (!this.dead && !scene) this.checkExit();
+    if (!scene) this.checkCheckpoints();
     // In a multiplayer game the map's events go on while this player waits to come back (the others play on).
     if ((!this.dead || this.match) && !scene && !this.finished) this.storyRunner.tick(dt);
     if (this.match) this.tickMatch(dt);
@@ -4121,6 +4181,7 @@ export class Game {
       canAim: this.canAim(),
       draw: this.drawing ? Math.round(this.drawn * 10) / 10 : null,
       breath: this.underNow || this.air < AIR_TIME ? Math.round((this.air / AIR_TIME) * 20) / 20 : null,
+      checkpoint: this.checkpoint?.save ? this.checkpoint.n : 0,
     };
     const key = JSON.stringify(hud);
     if (key !== this.hudKey) {
@@ -5757,6 +5818,7 @@ export class Game {
     for (const l of this.lifts) this.drawLift(l);
     for (const x of this.exits) this.exitPad(x);
     for (const t of this.teleporters) this.teleportPad(t);
+    for (const c of this.checkpoints) this.checkpointPad(c);
     for (const b of this.barrels) if (!b.gone) this.billboard(b.x, b.y, b.z * UNIT, 1, this.lookOf('barrel') ?? 'barrel', Math.max(b.light, 0.35));
     for (const s of this.switches) this.switchPlate(s);
     for (const w of this.wallItems) this.wallItem(w);
@@ -6986,6 +7048,9 @@ export class Game {
 
   /** Where a fighter comes in: its team's starts, away from its foes. */
   private pickStart(f: Fighter): { x: number; y: number; z: number; floor: number; angle: number } {
+    // Co-op: back at the furthest checkpoint the team reached.
+    const cp = this.mode === 'coop' && this.checkpoint ? this.checkpoints.find((c) => c.id === this.checkpoint!.id) : undefined;
+    if (cp) return { x: cp.x, y: cp.y, z: cp.lift ? cp.lift.pos : cp.z, floor: cp.floor, angle: cp.angle };
     let list = this.starts.filter((s) => this.mode !== 'team' || s.team === -1 || s.team === f.team);
     if (!list.length) list = this.starts;
     if (!list.length) {
@@ -8572,6 +8637,7 @@ export class Game {
       flags: [...this.flags],
       story: this.storyRunner.save(),
       ...(this.musicNow !== undefined ? { music: this.musicNow } : {}),
+      ...(this.checkpoint ? { checkpoint: this.checkpoint } : {}),
     };
   }
 
@@ -8641,6 +8707,7 @@ export class Game {
       }
     for (const x of this.exits) if (x.lift) x.z = x.lift.pos;
     for (const t of this.teleporters) if (t.lift) t.z = t.lift.pos;
+    for (const c of this.checkpoints) if (c.lift) c.z = c.lift.pos;
     // The flashlight, the breath held under water, and what each health station has left (older saves: as at the start).
     if (save.torch) {
       this.torch.on = save.torch.on && this.settings.flashlight.enabled;
@@ -8679,8 +8746,88 @@ export class Game {
     this.syncPlayerBody();
     this.nav.source = -2;
     this.navTimer = 0;
+    // The checkpoint reached when the game was saved (none in older saves).
+    this.setCheckpoint(save.checkpoint ?? null);
     this.refreshHud();
     return true;
+  }
+
+  // ------------------------------------------------------------ checkpoints
+
+  private setCheckpoint(cp: ActiveCheckpoint | null): void {
+    if (cp === this.checkpoint) return;
+    this.checkpoint = cp;
+    this.onCheckpoint(cp);
+  }
+
+  /**
+   * Walking onto (or through) a checkpoint with a higher number than the one reached so far makes it the
+   * one to come back to: alone, with the game as it is now (the player on it, facing its way); in co-op,
+   * where anyone in the team who dies comes back. Going back past a lower one changes nothing.
+   */
+  private checkCheckpoints(): void {
+    if (!this.checkpoints.length || this.finished) return;
+    const p = this.player;
+    for (const c of this.checkpoints) {
+      if (!checkpointWins(c.n, this.checkpoint?.n ?? 0)) continue;
+      const z = c.lift ? c.lift.pos : c.z;
+      const near = (x: number, y: number, at: number, r: number) => Math.hypot(c.x - x, c.y - y) < r && Math.abs(z - at) <= 1.5;
+      const mine = !this.dead && near(p.x, p.y, p.z, CHECKPOINT_REACH);
+      if (this.mode === 'single') {
+        if (!mine) continue;
+        // Not during a conversation (it waits while the player stands on it).
+        const save = this.snapshot();
+        if (!save) return;
+        const yaw = (c.angle * Math.PI) / 180;
+        save.player = { ...save.player, x: c.x, y: c.y, z, vz: 0, yaw, pitch: 0, onGround: true, eyeZ: z + EYE_HEIGHT };
+        delete save.checkpoint;
+        this.setCheckpoint({ n: c.n, id: c.id, save });
+      } else {
+        // The others' places come from the network (a step behind): a little more room.
+        if (!mine && !this.fighters.some((f) => f !== this.me && !f.dead && !f.left && near(f.p.x, f.p.y, f.p.z, CHECKPOINT_REACH + 0.4))) continue;
+        this.setCheckpoint({ n: c.n, id: c.id, save: null });
+      }
+      this.onMessage(`Checkpoint ${c.n}`);
+      this.play('button');
+      if (!this.isGuest) this.storyRunner.notify('checkpoint', { thing: c.id });
+    }
+  }
+
+  /**
+   * Alone, after dying: back to the checkpoint reached, with the game as it was then (health, weapons,
+   * ammo, keys, enemies, doors…), standing on it facing its way. False when none was reached. `cp`: one kept
+   * from before (Continue on the title screen).
+   */
+  backToCheckpoint(cp: ActiveCheckpoint | null = this.checkpoint): boolean {
+    if (!cp?.save || !this.restore(cp.save)) return false;
+    this.setCheckpoint(cp);
+    // Its events run again, as the moment it was reached comes back.
+    this.storyRunner.notify('checkpoint', { thing: cp.id });
+    this.refreshHud();
+    return true;
+  }
+
+  /** A checkpoint: a ring on the floor pointing the way the player faces there, and a beacon with its number (lit once reached). */
+  private checkpointPad(c: CheckpointPad): void {
+    const lit = c.n <= (this.checkpoint?.n ?? 0);
+    const z = c.lift ? c.lift.pos : c.z;
+    const h = z * UNIT + 0.013;
+    const r = 0.46;
+    const a = ((c.angle + 90) * Math.PI) / 180;
+    const ca = Math.cos(a) * r;
+    const sa = Math.sin(a) * r;
+    const glow = lit ? 1.5 + Math.sin(this.time * 3 + c.n) * 0.2 : Math.max(c.light, 0.55);
+    this.dynamic.quad(
+      [
+        [c.x - ca + sa, h, c.y - sa - ca, 0, 0],
+        [c.x + ca + sa, h, c.y + sa - ca, 1, 0],
+        [c.x + ca - sa, h, c.y + sa + ca, 1, 1],
+        [c.x - ca - sa, h, c.y - sa + ca, 0, 1],
+      ],
+      this.renderer.layerOf(padTexture(lit)),
+      glow,
+    );
+    this.billboard(c.x, c.y, z * UNIT, 0.8, beaconTexture(c.n, lit), lit ? glow : Math.max(c.light, 0.5));
   }
 
   /** What the automap shows now. */
@@ -8803,6 +8950,8 @@ export class Game {
       lifts: this.lifts.map((l) => ({ floor: l.floor, x: l.cells[0].x, y: l.cells[0].y, pos: l.pos, low: l.low, high: l.high, moving: l.pos !== l.target })),
       barrels: this.barrels.map((b) => ({ id: b.id, x: b.x, y: b.y, gone: b.gone, health: b.health })),
       teleporters: this.teleporters.map((t) => ({ id: t.id, x: t.x, y: t.y, to: t.to })),
+      checkpoint: this.checkpoint?.n ?? 0,
+      checkpoints: this.checkpoints.map((c) => ({ id: c.id, n: c.n, x: c.x, y: c.y, floor: c.floor, lit: c.n <= (this.checkpoint?.n ?? 0) })),
       powers: [...this.powers].map(([id, left]) => ({ id, left: left === Infinity ? null : Math.round(left * 10) / 10 })),
       secrets: { found: this.secretsFound.size, total: this.secretCount },
       hazard: this.hazardNow,

@@ -44,18 +44,7 @@ import { store, useEditor, type PickResult } from '../store';
 import type { DialogState } from '../types';
 import { Field, Segmented, Toggle } from './controls';
 import { Modal } from './Dialogs';
-import {
-  CommitNumber,
-  CommitText,
-  PickButton,
-  PicturePick,
-  PlainSelect,
-  ScopeField,
-  SequencePick,
-  SoundPick,
-  thingLabel,
-  withScope,
-} from './storyControls';
+import { CommitNumber, CommitText, PickButton, PicturePick, PlainSelect, ScopeField, SequencePick, SoundPick, thingLabel, withScope } from './storyControls';
 import { flagName } from '../../project/dialogue';
 import { CutsceneWords, DialogueWords, DocumentWords, SequenceWords } from './StoryWords';
 
@@ -937,121 +926,96 @@ function StepFields({ s, onChange: change, testPrefix }: { s: CutsceneStep; onCh
   const onChange = (label: string, next: CutsceneStep) => change(next, label);
   return (
     <>
-    {s.do === 'camera' && (
-      <div className="pick-row wrap">
-        <span className="pick-value">{s.floor ? `At ${s.x.toFixed(1)}, ${s.y.toFixed(1)}${floorName(s.floor)}` : 'No place picked'}</span>
-        <PickButton
-          kind="cell"
-          prompt="Click where the camera stands."
-          label="Pick the place"
-          testId={`${testPrefix}-place`}
-          onPick={(p) => onChange('Pick camera place', { ...s, floor: p.floorId, x: Math.round(p.fx * 4) / 4, y: Math.round(p.fy * 4) / 4 })}
-        />
-        <label className="mini-field">
-          Looks
-          <select
-            className="select"
-            value={Math.round(s.angle / 45) * 45}
-            onChange={(e) => onChange('Turn camera', { ...s, angle: Number(e.target.value) })}
-          >
-            {[
-              [0, 'East'],
-              [45, 'South-east'],
-              [90, 'South'],
-              [135, 'South-west'],
-              [180, 'West'],
-              [225, 'North-west'],
-              [270, 'North'],
-              [315, 'North-east'],
-            ].map(([a, n]) => (
-              <option key={a} value={a}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="mini-field">
-          Up/down
-          <CommitNumber value={s.pitch} min={-60} max={60} step={5} suffix="°" onCommit={(v) => onChange('Tilt camera', { ...s, pitch: v })} />
-        </label>
-        <label className="mini-field">
-          Over
-          <CommitNumber
-            value={s.seconds}
-            min={0}
-            max={60}
-            step={0.5}
-            suffix="s"
-            onCommit={(v) => onChange('Change camera time', { ...s, seconds: v })}
+      {s.do === 'camera' && (
+        <div className="pick-row wrap">
+          <span className="pick-value">{s.floor ? `At ${s.x.toFixed(1)}, ${s.y.toFixed(1)}${floorName(s.floor)}` : 'No place picked'}</span>
+          <PickButton
+            kind="cell"
+            prompt="Click where the camera stands."
+            label="Pick the place"
+            testId={`${testPrefix}-place`}
+            onPick={(p) => onChange('Pick camera place', { ...s, floor: p.floorId, x: Math.round(p.fx * 4) / 4, y: Math.round(p.fy * 4) / 4 })}
           />
-        </label>
-      </div>
-    )}
-    {s.do === 'wait' && (
-      <CommitNumber value={s.seconds} min={0} max={60} step={0.5} suffix="seconds" onCommit={(v) => onChange('Change wait', { ...s, seconds: v })} />
-    )}
-    {s.do === 'fade' && (
-      <div className="pick-row">
-        <Segmented<string>
-          value={s.out ? 'out' : 'in'}
-          options={[
-            { value: 'out', label: 'To black' },
-            { value: 'in', label: 'Back from black' },
-          ]}
-          onChange={(v) => onChange('Change fade', { ...s, out: v === 'out' })}
-        />
-        <CommitNumber
-          value={s.seconds}
-          min={0}
-          max={20}
-          step={0.25}
-          suffix="s"
-          onCommit={(v) => onChange('Change fade time', { ...s, seconds: v })}
-        />
-      </div>
-    )}
-    {s.do === 'text' && (
-      <div className="pick-row wrap">
-        <CommitText
-          value={s.text}
-          maxLength={300}
-          placeholder="Caption across the bottom"
-          testId={`${testPrefix}-text`}
-          onCommit={(v) => onChange('Change caption', { ...s, text: v })}
-        />
-        <CommitNumber
-          value={s.seconds}
-          min={0.5}
-          max={60}
-          step={0.5}
-          suffix="s"
-          onCommit={(v) => onChange('Change caption time', { ...s, seconds: v })}
-        />
-      </div>
-    )}
-    {s.do === 'walk' && (
-      <div className="pick-row wrap">
-        <span className="pick-value">{s.thing ? thingName(s.thing) : 'No enemy picked'}</span>
-        <PickButton
-          kind="thing"
-          prompt="Click the enemy that walks."
-          label="Pick the enemy"
-          onPick={(p) => p.thing && onChange('Pick enemy', { ...s, thing: p.thing.id })}
-        />
-        <span className="pick-value">
-          <MapPin size={12} /> to {s.x.toFixed(1)}, {s.y.toFixed(1)}
-        </span>
-        <PickButton
-          kind="cell"
-          prompt="Click where the enemy walks to."
-          label="Pick where"
-          onPick={(p) => onChange('Pick walk target', { ...s, x: p.x + 0.5, y: p.y + 0.5 })}
-        />
-      </div>
-    )}
-    {s.do !== 'camera' && s.do !== 'wait' && s.do !== 'fade' && s.do !== 'text' && s.do !== 'walk' && (
-      <ActionFields a={s} testPrefix={testPrefix} onChange={(next, label) => onChange(label, next as CutsceneStep)} />
-    )}
+          <label className="mini-field">
+            Looks
+            <select className="select" value={Math.round(s.angle / 45) * 45} onChange={(e) => onChange('Turn camera', { ...s, angle: Number(e.target.value) })}>
+              {[
+                [0, 'East'],
+                [45, 'South-east'],
+                [90, 'South'],
+                [135, 'South-west'],
+                [180, 'West'],
+                [225, 'North-west'],
+                [270, 'North'],
+                [315, 'North-east'],
+              ].map(([a, n]) => (
+                <option key={a} value={a}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="mini-field">
+            Up/down
+            <CommitNumber value={s.pitch} min={-60} max={60} step={5} suffix="°" onCommit={(v) => onChange('Tilt camera', { ...s, pitch: v })} />
+          </label>
+          <label className="mini-field">
+            Over
+            <CommitNumber value={s.seconds} min={0} max={60} step={0.5} suffix="s" onCommit={(v) => onChange('Change camera time', { ...s, seconds: v })} />
+          </label>
+        </div>
+      )}
+      {s.do === 'wait' && (
+        <CommitNumber value={s.seconds} min={0} max={60} step={0.5} suffix="seconds" onCommit={(v) => onChange('Change wait', { ...s, seconds: v })} />
+      )}
+      {s.do === 'fade' && (
+        <div className="pick-row">
+          <Segmented<string>
+            value={s.out ? 'out' : 'in'}
+            options={[
+              { value: 'out', label: 'To black' },
+              { value: 'in', label: 'Back from black' },
+            ]}
+            onChange={(v) => onChange('Change fade', { ...s, out: v === 'out' })}
+          />
+          <CommitNumber value={s.seconds} min={0} max={20} step={0.25} suffix="s" onCommit={(v) => onChange('Change fade time', { ...s, seconds: v })} />
+        </div>
+      )}
+      {s.do === 'text' && (
+        <div className="pick-row wrap">
+          <CommitText
+            value={s.text}
+            maxLength={300}
+            placeholder="Caption across the bottom"
+            testId={`${testPrefix}-text`}
+            onCommit={(v) => onChange('Change caption', { ...s, text: v })}
+          />
+          <CommitNumber value={s.seconds} min={0.5} max={60} step={0.5} suffix="s" onCommit={(v) => onChange('Change caption time', { ...s, seconds: v })} />
+        </div>
+      )}
+      {s.do === 'walk' && (
+        <div className="pick-row wrap">
+          <span className="pick-value">{s.thing ? thingName(s.thing) : 'No enemy picked'}</span>
+          <PickButton
+            kind="thing"
+            prompt="Click the enemy that walks."
+            label="Pick the enemy"
+            onPick={(p) => p.thing && onChange('Pick enemy', { ...s, thing: p.thing.id })}
+          />
+          <span className="pick-value">
+            <MapPin size={12} /> to {s.x.toFixed(1)}, {s.y.toFixed(1)}
+          </span>
+          <PickButton
+            kind="cell"
+            prompt="Click where the enemy walks to."
+            label="Pick where"
+            onPick={(p) => onChange('Pick walk target', { ...s, x: p.x + 0.5, y: p.y + 0.5 })}
+          />
+        </div>
+      )}
+      {s.do !== 'camera' && s.do !== 'wait' && s.do !== 'fade' && s.do !== 'text' && s.do !== 'walk' && (
+        <ActionFields a={s} testPrefix={testPrefix} onChange={(next, label) => onChange(label, next as CutsceneStep)} />
+      )}
     </>
   );
 }

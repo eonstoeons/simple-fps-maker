@@ -392,6 +392,14 @@ export const THINGS: readonly ThingInfo[] = [
   },
   { type: 'exit', name: 'Level exit', tab: 'objects', sprite: 'floor_exit', hint: 'Walking onto it finishes the map.' },
   {
+    type: 'checkpoint',
+    name: 'Checkpoint',
+    tab: 'objects',
+    sprite: '',
+    facing: true,
+    hint: 'Numbered 1, 2, 3… as you place them. Walking past it saves the game there; after dying the player comes back to the furthest one reached.',
+  },
+  {
     type: 'barrel',
     name: 'Exploding barrel',
     tab: 'objects',

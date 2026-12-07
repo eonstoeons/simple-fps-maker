@@ -294,6 +294,7 @@ export type ThingType =
   | 'switch'
   | 'button'
   | 'exit'
+  | 'checkpoint'
   | 'decoration'
   | 'sign'
   | 'sign_post'
@@ -317,6 +318,7 @@ export type ThingType =
  * - enemies: boss (shows a health bar with its name), name (the bar's name)
  * - enemies: friendly (true: never attacks, counts as no enemy, can be talked to: see isFriendly and isFoe)
  * - teleporter: to (id of a teleport_dest thing on any floor of the map)
+ * - checkpoint: order (its number on the map, 1, 2, 3…: kept in placement order across all floors; see checkpoints.ts)
  * - decoration: art (id of a pixel-art sprite, or of a library prop), size (map units), solid
  * - hidden (boolean): not there until an event shows it (enemies appear with a flash)
  * - sign, sign_post: template, text, fg, bg, border, font, icon, size, image (see story.ts signStyle)

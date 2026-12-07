@@ -110,6 +110,9 @@ const HORDE_MIX: Record<Exclude<EnemyId, 'boss'>, { from: number; weight: number
   gunner: { from: 4, weight: 1.5 },
   alien: { from: 4, weight: 1.5 },
 };
+/** QPL-2: "1 kill", "3 kills" (plain English in results and on the HUD). */
+export const killsText = (n: number): string => `${n} ${n === 1 ? 'kill' : 'kills'}`;
+
 /** Most horde enemies alive at once (the rest come in as these fall). */
 const HORDE_AT_ONCE = 18;
 
@@ -345,7 +348,7 @@ export class Match {
     if (this.mode === 'deathmatch') {
       const lim = this.settings.deathmatch.fragLimit;
       const top = this.host.fighters().find((f) => lim > 0 && f.frags >= lim);
-      if (top) this.end(`${top.name} wins with ${top.frags} kills!`);
+      if (top) this.end(`${top.name} wins with ${killsText(top.frags)}!`);
     } else if (this.mode === 'team') {
       const lim = this.settings.team.fragLimit;
       const t = this.teamScores.findIndex((s) => lim > 0 && s >= lim);
@@ -361,8 +364,8 @@ export class Match {
     }
     const list = [...this.host.fighters()].filter((f) => !f.left).sort((a, b) => b.frags - a.frags);
     if (!list.length) return `${lead}Game over.`;
-    if (list.length > 1 && list[0].frags === list[1].frags) return `${lead}A draw at ${list[0].frags} kills.`;
-    return `${lead}${list[0].name} wins with ${list[0].frags} kills!`;
+    if (list.length > 1 && list[0].frags === list[1].frags) return `${lead}A draw at ${killsText(list[0].frags)}.`;
+    return `${lead}${list[0].name} wins with ${killsText(list[0].frags)}!`;
   }
 
   end(result: string): void {

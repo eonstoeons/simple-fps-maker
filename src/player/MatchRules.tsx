@@ -3,6 +3,7 @@
  * "Play to score: 20 or No limit", "Time limit", "Waves: 10 or Endless", and a few extras. The same fields are in
  * Game settings → Multiplayer (the game's defaults) and on the match setup screen (the host's choice for one match).
  */
+import { useState } from 'react';
 import {
   MP_LIMITS,
   type DeathmatchSettings,
@@ -16,6 +17,44 @@ import {
 export const matchRulesOf = (mp: MultiplayerSettings): MatchRules => structuredClone({ deathmatch: mp.deathmatch, team: mp.team, horde: mp.horde });
 
 const clamp = (v: number, [lo, hi]: readonly [number, number]) => Math.round(Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : lo)));
+
+/**
+ * QPL-1: a number box that keeps what is being typed. Emptied with Backspace it stays empty (it used to jump to the
+ * lowest number, so typing 5 then gave 15); each number typed counts at once, kept within its limits; leaving the box
+ * shows the number in use.
+ */
+function NumberBox({
+  value,
+  lim,
+  testId,
+  disabled,
+  onChange,
+}: {
+  value: number;
+  lim: readonly [number, number];
+  testId: string;
+  disabled?: boolean;
+  onChange: (v: number) => void;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <input
+      type="number"
+      min={lim[0]}
+      max={lim[1]}
+      value={text ?? value}
+      disabled={disabled}
+      data-testid={testId}
+      onChange={(e) => {
+        const t = e.target.value;
+        setText(t);
+        if (t.trim() !== '' && Number.isFinite(Number(t))) onChange(clamp(Number(t), lim));
+      }}
+      onBlur={() => setText(null)}
+      onKeyDown={(e) => e.stopPropagation()}
+    />
+  );
+}
 
 /** A number, or "No limit" (stored as 0). */
 function Limit({
@@ -44,18 +83,7 @@ function Limit({
   return (
     <div className="mpx-rule">
       <span className="mpx-rule-label">{label}</span>
-      {!off && (
-        <input
-          type="number"
-          min={Math.max(1, lim[0])}
-          max={lim[1]}
-          value={value}
-          disabled={disabled}
-          data-testid={testId}
-          onChange={(e) => onChange(clamp(Number(e.target.value), [Math.max(1, lim[0]), lim[1]]))}
-          onKeyDown={(e) => e.stopPropagation()}
-        />
-      )}
+      {!off && <NumberBox value={value} lim={[Math.max(1, lim[0]), lim[1]]} testId={testId} disabled={disabled} onChange={onChange} />}
       {!off && unit && <span className="mpx-rule-unit">{unit}</span>}
       <label className="mpx-rule-none">
         <input type="checkbox" checked={off} disabled={disabled} data-testid={`${testId}-none`} onChange={(e) => onChange(e.target.checked ? 0 : fallback)} />
@@ -85,16 +113,7 @@ function Num({
   return (
     <label className="mpx-rule">
       <span className="mpx-rule-label">{label}</span>
-      <input
-        type="number"
-        min={lim[0]}
-        max={lim[1]}
-        value={value}
-        disabled={disabled}
-        data-testid={testId}
-        onChange={(e) => onChange(clamp(Number(e.target.value), lim))}
-        onKeyDown={(e) => e.stopPropagation()}
-      />
+      <NumberBox value={value} lim={lim} testId={testId} disabled={disabled} onChange={onChange} />
       {unit && <span className="mpx-rule-unit">{unit}</span>}
     </label>
   );

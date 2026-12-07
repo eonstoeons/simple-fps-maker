@@ -12,7 +12,7 @@ import { collectErrors } from './helpers';
 const OUT = process.env.SFM_SHOTS ?? 'test-results/endless';
 
 test('Endless mode: set in Game settings, played in an exported game offline', async ({ page, browser }) => {
-  test.setTimeout(540_000);
+  test.setTimeout(360_000);
   const errors = collectErrors(page);
   await page.goto('/');
   await page.evaluate(async () => window.sfm.newProject('Endless Test', 'starter-room'));
@@ -24,13 +24,10 @@ test('Endless mode: set in Game settings, played in an exported game offline', a
   await page.getByTestId('gs-endless-size').getByText('Small').click();
   await page.screenshot({ path: `${OUT}/endless-settings.png` });
   await page.keyboard.press('Escape');
-  // Kept after a save, a reload and opening the project again.
-  const id = await page.evaluate(async () => {
-    await window.sfm.save();
-    return window.sfm.getProject()!.id;
-  });
+  // Kept after a save and a reload (the project opens again by itself).
+  expect(await page.evaluate(() => window.sfm.save())).toBe(true);
   await page.reload();
-  await page.evaluate(async (pid) => window.sfm.openProject(pid), id);
+  await expect(page.getByTestId('editor')).toBeVisible({ timeout: 60_000 });
   const kept = await page.evaluate(() => window.sfm.gameSettings().endless);
   expect(kept).toMatchObject({ on: true, randomMap: true, themes: ['zombie'], size: 'small' });
   // The same through the automation API: only what is given changes, and a wrong value is refused.
@@ -53,6 +50,8 @@ test('Endless mode: set in Game settings, played in an exported game offline', a
   await expect(game.getByTestId('endless-map')).toContainText('Map 1:', { timeout: 20_000 });
   await expect(game.getByTestId('endless-map')).toContainText(/zombie/i);
   await game.screenshot({ path: `${OUT}/endless-card-1.png` });
+  const runCode = (await game.getByTestId('endless-code').textContent())!;
+  expect(runCode).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
   await game.getByTestId('endless-play').click();
   await expect(game.getByTestId('play-view')).toBeVisible({ timeout: 20_000 });
   await game.waitForTimeout(1500);
@@ -62,8 +61,9 @@ test('Endless mode: set in Game settings, played in an exported game offline', a
     const p = window.sfm.play;
     const exit = p.automap().exits[0];
     p.setCondition(200, 200);
-    p.teleport(exit.x + 0.5, exit.y + 0.5);
-    return p.simulate({}, 0.3).finished;
+    p.teleport(Math.floor(exit.x) + 0.5, Math.floor(exit.y) + 0.5);
+    p.simulate({}, 0.3);
+    return p.state()!.finished;
   });
   expect(done).toBe(true);
   // The map's end screen, then on to the next.
@@ -73,6 +73,8 @@ test('Endless mode: set in Game settings, played in an exported game offline', a
   await next.click();
   await expect(game.getByTestId('endless-map')).toContainText('Map 2:', { timeout: 20_000 });
   await expect(game.getByTestId('endless-stats')).toContainText('Maps cleared 1');
+  // The same run: its code stays.
+  await expect(game.getByTestId('endless-code')).toHaveText(runCode);
   await game.screenshot({ path: `${OUT}/endless-card-2.png` });
   await game.getByTestId('endless-quit').click();
   await expect(game.getByTestId('endless-over')).toBeVisible();

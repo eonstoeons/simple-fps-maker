@@ -5,7 +5,7 @@
 import { ArrowRight, RotateCcw, Skull, Swords, Timer, Trophy, Undo2, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { MODE_NAMES, PLAYER_COLORS, TEAM_COLOR, TEAM_NAMES } from '../project/multiplayer';
-import type { MatchStatus, ScoreLine } from '../runtime/match';
+import { killsText, type MatchStatus, type ScoreLine } from '../runtime/match';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const colorOf = (l: ScoreLine, st: MatchStatus) => PLAYER_COLORS[st.mode === 'team' && l.team >= 0 ? TEAM_COLOR[l.team] : l.color] ?? PLAYER_COLORS[0];
@@ -26,6 +26,12 @@ export function MatchStrip({ st, slot }: { st: MatchStatus; slot: number }) {
           <Timer size={13} /> {clock(st.timeLeft)}
         </span>
       )}
+      {/* QPL-4: time ran out on a tie: say so while it lasts (the clock is gone). */}
+      {st.sudden && st.phase !== 'over' && (
+        <span className="match-clock" data-testid="match-clock">
+          <Timer size={13} /> Sudden death: the next kill wins
+        </span>
+      )}
       {st.mode === 'team' && (
         <span className="match-teams" data-testid="match-teams">
           <b style={{ color: PLAYER_COLORS[TEAM_COLOR[0]] }}>
@@ -38,7 +44,7 @@ export function MatchStrip({ st, slot }: { st: MatchStatus; slot: number }) {
       )}
       {versus && me && (
         <span className="match-me" data-testid="match-frags">
-          {me.frags} kills · {place}
+          {killsText(me.frags)} · {place}
           {place === 1 ? 'st' : place === 2 ? 'nd' : place === 3 ? 'rd' : 'th'} of {ranked.length}
         </span>
       )}
@@ -56,7 +62,13 @@ export function MatchStrip({ st, slot }: { st: MatchStatus; slot: number }) {
           )}
         </span>
       )}
-      {st.mode === 'coop' && me && <span className="match-me">{me.kills} kills</span>}
+      {/* QPL-3: the team's shared lives left (horde with Team lives set). */}
+      {st.mode === 'horde' && st.livesLeft != null && (
+        <span className="match-me" data-testid="match-lives">
+          {st.livesLeft} team {st.livesLeft === 1 ? 'life' : 'lives'} left
+        </span>
+      )}
+      {st.mode === 'coop' && me && <span className="match-me">{killsText(me.kills)}</span>}
     </div>
   );
 }

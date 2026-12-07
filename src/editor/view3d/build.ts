@@ -309,6 +309,20 @@ let moving: { z: number; from: CellPos; by: CellPos } | null = null;
 /** A drag with a drawing tool under way (or selected stairs being moved). */
 export const drawing = (): boolean => tools3d.active || !!moving;
 
+/**
+ * The selection last made in the 3D view (the store makes a new one on every change). In Map + 3D, Delete
+ * with the pointer off the 3D half still deletes it the 3D view's way (Q3D-1: it took the map's rule, so a
+ * wall selected in 3D became empty space, which 3D draws as the edge of the level: "another wall").
+ */
+let madeIn3d: object | null = null;
+const noteSelection = () => {
+  if (store.getState().tool === 'select') madeIn3d = store.getState().selection;
+};
+export function selectedIn3d(): boolean {
+  const s = store.getState().selection;
+  return s === madeIn3d && s.cells.length + s.things.length > 0;
+}
+
 /** The ghost of the stairs moved by `by`: where they would go, green, or red with why not. */
 function stairsGhost(by: CellPos): MapGhost {
   const r = stairsPreview({ move: by });
@@ -350,6 +364,7 @@ export function startDrawing(t: Target, keys: ToolKeys): void {
   picked =
     store.getState().tool === 'select' && t.kind !== 'object' ? { floorId: floor.id, i: t.cell.y * floor.width + t.cell.x, ceiling: isCeiling(t) } : null;
   tools3d.press({ floorId: floor.id, mx: t.hx, my: t.hy, cell: t.cell, thing: t.kind === 'object' ? (t.id ?? undefined) : undefined }, 0, keys);
+  noteSelection();
   view3d.changed();
 }
 
@@ -397,6 +412,7 @@ export function endDrawing(done: boolean): void {
   }
   if (!tools3d.active) return;
   tools3d.release(done);
+  noteSelection();
   drawn.level = null;
   drawn.ghost = null;
   view3d.refresh?.();
@@ -441,6 +457,7 @@ export function pickUp(id: string): void {
   const floorId = level.floors[f].id;
   store.switchFloor(floorId);
   store.setSelection({ things: [id] });
+  madeIn3d = store.getState().selection;
   view3d.build.held = { kind: 'move', id, floorId, type: thing.type, props: thing.props, angle: thing.angle };
   view3d.changed();
 }
@@ -475,6 +492,7 @@ function drop(t: Target): void {
   if (ok) {
     store.switchFloor(to.id);
     store.setSelection({ things: [thing.id] });
+    madeIn3d = store.getState().selection;
   }
   view3d.changed();
 }

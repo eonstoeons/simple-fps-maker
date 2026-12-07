@@ -156,7 +156,7 @@ export function EndlessRun({ bundle, once = false, onExit }: { bundle: GameBundl
               {map.r.summary.line}
             </p>
             <p className="muted">
-              Run code {start} · {map.r.summary.minutes}
+              Run code <span data-testid="endless-code">{start}</span> · {map.r.summary.minutes}
               {map.r.music ? ` · ${map.r.music.name}` : ''}
             </p>
             {!once && stats(totals)}

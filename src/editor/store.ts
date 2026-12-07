@@ -66,7 +66,7 @@ import { buildTemplateLevel, createProjectFromTemplate, type TemplateId } from '
 import type { AssetMeta, Floor, GameSettings, Level, Project, Thing } from '../project/types';
 import { MAX_MAP_SIZE, MIN_MAP_SIZE } from '../project/types';
 import { MATCH_MODES, type MapModes, type MatchMode } from '../project/multiplayer';
-import { setMapTypes, titleModes, type MapTypes, type NewMapKind } from '../project/mapTypes';
+import { setMapTypes, titleModes, type MapTypes, type NewMapKind } from '../project/mapTypes';
 import { prepareNewMap } from '../project/starters';
 import { makePlan, parseTarget, playTargetFor, type Campaign, type Episode, type PlayTarget } from '../project/campaign';
 import type { AndroidSigningKey } from '../project/exporting';
@@ -1155,10 +1155,9 @@ export class EditorStore {
     if (id && !name) return false;
     this.updateGameSettings(name ? `Title music: ${name}` : 'No title music', (s) => {
       if ((s.titleMusic ?? null) === id) return s;
-      const next = { ...s };
-      if (id) next.titleMusic = id;
-      else delete next.titleMusic;
-      return next;
+      // QSV-1: right after the title, where reading a file puts it (a saved project reads back byte for byte).
+      const { title, titleMusic: _old, ...rest } = s;
+      return id ? { title, titleMusic: id, ...rest } : { title, ...rest };
     });
     return true;
   }
@@ -1285,10 +1284,11 @@ export class EditorStore {
       width: o.canvas.width,
       height: o.canvas.height,
       file,
-      pixelArt: true,
     };
     const old = this.state.project!.assets.find((a) => a.id === id);
     if (o.kind === 'texture') meta.category = o.category ?? 'wall';
+    meta.pixelArt = true; // QSV-1: after the category, as reading a file orders them
+
     if (o.kind === 'texture' && old?.scale) meta.scale = old.scale;
     if (o.extra) {
       for (const [k, v] of Object.entries(o.extra) as [keyof AssetMeta, never][]) {

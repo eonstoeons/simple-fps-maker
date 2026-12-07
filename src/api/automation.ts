@@ -3425,6 +3425,8 @@ function guarded(name: string, fn: (...args: unknown[]) => unknown) {
     // The owner is asked whether to recover unsaved changes: nothing changes the version that may be replaced.
     if (changes && name !== 'batch' && store.getState().dialog?.kind === 'recover')
       return waits ? Promise.resolve().then(() => whileAsked(name)) : whileAsked(name);
+    // Undo and redo change the project without an edit (which refuses itself): not while a batch whose project was replaced runs.
+    if ((name === 'undo' || name === 'redo') && store.replacedBatch !== null) return whenReplaced(name, store.replacedBatch);
     const heard: string[] = [];
     const refused = refusedWhileDrawing;
     const replaced = refusedReplaced;

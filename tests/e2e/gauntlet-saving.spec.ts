@@ -605,6 +605,113 @@ test('a picture still being read when the owner starts a new drawing does not re
   await expect(canvas).toBeVisible(); // the drawing is still there
 });
 
+test('a picture still being read when the owner opens a story document and types: the words stay, and the owner is told over it', async ({ page }) => {
+  await home(page);
+  await page.evaluate(async () => {
+    await window.sfm.newProject('Slow picture, story', 'empty');
+    const was = window.createImageBitmap.bind(window);
+    window.createImageBitmap = ((...args: Parameters<typeof createImageBitmap>) =>
+      new Promise((res) => setTimeout(() => res(was(...args)), 3000))) as typeof createImageBitmap;
+  });
+  await openTab(page, 'library');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('lib-import').click();
+  await (await chooser).setFiles([{ name: 'Slow.png', mimeType: 'image/png', buffer: pngOf(16, 16) }]);
+  await openTab(page, 'story');
+  await page.getByTestId('story-docs-new').click();
+  await page.getByTestId('doc-page-text-0').click();
+  await page.keyboard.type('Day 3. The generator failed again.');
+  await expect(page.getByTestId('notice-dialog')).toContainText('"Slow" was not opened', { timeout: 15_000 });
+  await page.getByTestId('notice-dialog').getByRole('button', { name: 'OK' }).click();
+  await expect(page.getByTestId('story-doc-dialog')).toBeVisible();
+  await expect(page.getByTestId('doc-page-text-0')).toHaveValue('Day 3. The generator failed again.');
+});
+
+test('the owner draws a room (Room tool) over a waiting AI room; the request fails: the owner’s room is whole, through Ctrl+Z, Ctrl+Y and Ctrl+S', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await home(page);
+  const grid = () =>
+    page.evaluate(() => {
+      const rows: string[] = [];
+      for (let y = 3; y <= 10; y++) {
+        let row = '';
+        for (let x = 1; x <= 15; x++) row += (window.sfm.getCell(x, y)?.kind ?? '?')[0];
+        rows.push(row);
+      }
+      return rows;
+    });
+  await page.evaluate(async () => {
+    await window.sfm.newProject('Alone', 'empty');
+    window.sfm.setTool('room');
+  });
+  await dragCells(page, [6, 4], [13, 9]);
+  const alone = await grid();
+  await page.evaluate(async () => {
+    await window.sfm.newProject('Over the AI room', 'empty');
+    window.sfm.setTool('room');
+    const w = window as unknown as { finish: (ok: boolean) => void; done: Promise<string> };
+    w.done = window.sfm
+      .batch('AI: request', async () => {
+        window.sfm.createRoom(2, 3, 8, 6);
+        if (!(await new Promise<boolean>((r) => (w.finish = r)))) throw new Error('no');
+        return 'ok';
+      })
+      .catch((e: Error) => e.message);
+  });
+  await dragCells(page, [6, 4], [13, 9]);
+  await finishRequest(page, false);
+  await page.waitForTimeout(300);
+  const seen = [await grid()];
+  await page.keyboard.press('Control+z');
+  seen.push(await grid());
+  await page.keyboard.press('Control+y');
+  seen.push(await grid());
+  await page.keyboard.press('Control+s');
+  await expect.poll(() => page.evaluate(() => window.sfm.isDirty())).toBe(false);
+  const empty = alone.map((r) => 'e'.repeat(r.length));
+  expect(seen).toEqual([alone, empty, alone]);
+  expect(errors).toEqual([]);
+});
+
+test('another project opened while an AI request waits: its later calls are refused with project_changed, and nothing of it lands there', async ({ page }) => {
+  const errors = collectErrors(page);
+  await home(page);
+  const b = await page.evaluate(async () => {
+    await window.sfm.newProject('Project B', 'empty');
+    await window.sfm.save();
+    const b = window.sfm.getProject()!.id;
+    await window.sfm.newProject('Project A', 'empty');
+    return b;
+  });
+  await page.evaluate(() => {
+    const w = window as unknown as { finish: (ok: boolean) => void; done: Promise<unknown> };
+    w.done = window.sfm.batch('AI: request', async () => {
+      window.sfm.createRoom(2, 2, 6, 6);
+      await new Promise<boolean>((r) => (w.finish = r));
+      return { drew: window.sfm.createRoom(2, 20, 6, 6), code: window.sfm.lastError()?.code };
+    });
+  });
+  await page.locator('[data-tip="Open another project"]').click();
+  await page.getByRole('button', { name: "Don't Save" }).click();
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.evaluate((b) => window.sfm.openProject(b), b);
+  await expect(page.getByTestId('editor')).toBeVisible();
+  await finishRequest(page, true);
+  const said = await page.evaluate(() => (window as unknown as { done: Promise<unknown> }).done);
+  const inB = await page.evaluate(() => ({
+    name: window.sfm.getProject()!.name,
+    a: window.sfm.getCell(2, 2)?.kind,
+    b: window.sfm.getCell(2, 20)?.kind,
+    dirty: window.sfm.isDirty(),
+  }));
+  expect({ said, inB }).toEqual({ said: { drew: false, code: 'project_changed' }, inB: { name: 'Project B', a: 'empty', b: 'empty', dirty: false } });
+  // It has ended: scripts change the project again.
+  expect(await page.evaluate(() => window.sfm.createRoom(30, 2, 6, 6))).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test('two tabs saving at the same moment: one is saved, the other is asked, and nothing is lost (20 times)', async ({ page, context }) => {
   test.setTimeout(300_000);
   await home(page);

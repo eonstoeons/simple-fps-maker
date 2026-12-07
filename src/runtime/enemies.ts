@@ -520,7 +520,7 @@ export interface Enemy {
   cornered: number;
   /** It sees the player and could walk straight at them (no wall in the way at knee height); looked at with its sight. */
   straight: boolean;
-  /** The side it steps round others to (1 or -1; 0: its own, see sideOf): the way it last slid along something. */
+  /** The side it steps round others to while held up (1 or -1; 0: not yet chosen, see sideOf): the way it first slid along something. */
   side: number;
   /** Seconds left of walking straight at the player (or along the map after being stuck). */
   detour: number;
@@ -1326,9 +1326,10 @@ export class EnemyBrain {
     const squeeze = e.jam > JAM_SQUEEZE;
     h.moveEnemy(e, mx, my, dt, squeeze);
     const moved = Math.hypot(e.x - x0, e.y - y0);
-    // Sliding sideways along something: it steps round others the same way, never back against the slide.
+    // Sliding sideways along something: it steps round others the same way, never back against the slide. Chosen once
+    // while held up (with the way ahead dead ahead, which way it slides flips back and forth).
     const slid = mx * (e.y - y0) - my * (e.x - x0);
-    if (Math.abs(slid) > stepLen * stepLen * 0.1) e.side = slid > 0 ? 1 : -1;
+    if (!e.side && Math.abs(slid) > stepLen * stepLen * 0.1) e.side = slid > 0 ? 1 : -1;
     if (moved < stepLen * 0.25 && h.crowded?.(e, mx, my)) {
       // Held up by the one in front (or a prop): step round it, to its own side (two meeting do not mirror each other).
       // Only for a moment, and not when the map is in the way too (queued at a gap): stepping aside cannot help
@@ -1348,7 +1349,10 @@ export class EnemyBrain {
       }
       e.jam += dt;
       // Only walking freely again ends the jam (not a little sliding along in a queue).
-    } else if (moved >= stepLen * 0.75) e.jam = Math.max(0, e.jam - dt * 2);
+    } else if (moved >= stepLen * 0.75) {
+      e.jam = Math.max(0, e.jam - dt * 2);
+      if (e.jam === 0) e.side = 0;
+    }
     e.walk += Math.hypot(e.x - x0, e.y - y0) / e.def.stride;
     if (moved < stepLen * 0.25) {
       e.stuck += dt;

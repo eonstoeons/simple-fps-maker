@@ -1,6 +1,6 @@
 # Melee animation profiles
 
-Written by tools/art/melee.py (`python tools/art/melee.py docs`) from its own tables, for whoever makes the game play the melee packs (src/assets/builtin/weapons/packs/melee-*.json). The packs are not loaded by the game yet.
+Written by tools/art/melee.py (`python tools/art/melee.py docs`) from its own tables, for whoever makes the game play the melee packs (src/assets/builtin/weapons/packs/melee-*.json). src/assets/weaponPacks.ts loads them; src/runtime/weapons.ts plays `anim` and `anims.heavy` with `hits` (block, inspect and the chainsaw's start, idle, rev and stop are here for when the game plays them).
 
 ## The pack files
 
@@ -12,7 +12,7 @@ Each `melee-<group>.json` is `{"pack": id, "weapons": {id: entry}}`. An entry ha
 - `stats`: `damage` (light hit), `heavyDamage`, `speed` (light attacks per second), `reach` (map units), and the same numbers as `shotsPerSecond` / `range` with `magazine: 0`, `reload: 0` for code that reads weapons.json-style fields. Chainsaw-profile weapons have `dps` (damage per second while cutting) and `reach`, plus `damage` = dps/10 at `speed`/`shotsPerSecond` 10 (ten ticks a second).
 - `frames`: `{frame: {file, x, y, w, h, muzzle}}` - each frame a palette PNG in the pack folder, cropped, placed at x, y on a 640 x 400 view (the same canvas as weapons.json's frames). `muzzle` is the tip or striking point on that canvas (for hit sparks, trails and blood). Dual weapons also have `muzzleL` (the left weapon's tip). The player's hands keep alpha codes 250-254 (as all view sprites).
 - `anims`: `{name: [[frame, seconds], ...]}`, already scaled to the weapon's speed. `anim` repeats `anims.light` (chainsaws: `anims.cut`) for code that only plays one.
-- `hits`: which frame of each attack lands the blow (`{"light": "light2", "heavy": "heavy3"}`; dual: `{"light": ["light2", "light4"], "heavy": "heavy3"}`; chainsaw: `{"cut": "cut0"}`, ten times a second while cutting): deal damage when that frame starts.
+- `hits`: which frame of each attack lands the blow (`{"light": "light2", "heavy": "heavy3"}`; chainsaw: `{"light": "cut0", "cut": "cut0"}`, ten times a second while cutting): deal damage when that frame starts. Dual weapons strike twice in one light attack: `hits.light` is the right hand's blow `light2` and the left hand's `light4` as a list, `["light2", "light4"]`, each dealing `damage`.
 - `pickup` (the floor sprite, `<id>.png` in the pack folder) and `sound`: `{"preset", "pitch"}` (presets of src/runtime/sound.ts; chainsaw profiles add `start` and `cut`).
 
 ## Frames of every profile but the chainsaw's

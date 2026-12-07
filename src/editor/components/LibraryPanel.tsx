@@ -47,20 +47,24 @@ export const openMaker = (o: {
 }) => store.openDialog({ kind: 'pixel-art', ...o });
 
 /**
- * A picture read to import opens in the pixel art maker, unless a drawing window was opened while it
- * was being read: that drawing is never replaced. The owner is told instead.
+ * A window for a picture that was read to import opens only when no window is open: a window
+ * opened while it was being read (any window: a drawing, a story document, the sprite sheet
+ * window, Adjust texture…) is never replaced or closed. The owner is told instead, over that
+ * window (see store.noticeOver). Returns whether it may open.
  */
-function openImported(o: Parameters<typeof openMaker>[0]): void {
+function mayOpenImported(name: string | undefined): boolean {
   const { dialog, dialogBehind } = store.getState();
-  if ([dialog, dialogBehind].some((d) => d?.kind === 'pixel-art' || d?.kind === 'studio')) {
-    store.openDialog({
-      kind: 'notice',
-      title: 'The picture was not opened',
-      message: `"${o.name}" was not opened, so that the drawing you started meanwhile stays as it is. Save or close that drawing, then import the picture again.`,
-    });
-    return;
-  }
-  openMaker(o);
+  if (!dialog && !dialogBehind) return true;
+  store.noticeOver(
+    'The picture was not opened',
+    `"${name ?? 'The picture'}" was not opened, so that the window you opened meanwhile stays as it is, with what you did in it. Close that window, then import the picture again.`,
+  );
+  return false;
+}
+
+/** A picture read to import opens in the pixel art maker (see mayOpenImported). */
+function openImported(o: Parameters<typeof openMaker>[0]): void {
+  if (mayOpenImported(o.name)) openMaker(o);
 }
 
 const baseName = (f: { name: string }) => f.name.replace(/\.[^.]+$/, '').slice(0, 40);
@@ -68,7 +72,8 @@ const baseName = (f: { name: string }) => f.name.replace(/\.[^.]+$/, '').slice(0
 /** Check a picture file and decode it; shows the reason and returns null if it cannot be used. */
 export async function readPicture(f: File): Promise<HTMLCanvasElement | null> {
   const refuse = (message: string) => {
-    store.openDialog({ kind: 'notice', title: 'This picture cannot be used', message });
+    // Over any window opened while it was being read, never in its place.
+    store.noticeOver('This picture cannot be used', message);
     return null;
   };
   if (f.type && !IMAGE_TYPES.includes(f.type)) return refuse(`"${f.name}" is not a PNG, JPEG, WebP or GIF picture.`);
@@ -126,7 +131,7 @@ export function importSheet(): void {
       }
       if (!sheet) store.log('error', `"${json.name}" is not a sheet description this picture can use, so it was left out.`, true);
     }
-    store.openDialog({ kind: 'sprite-sheet', source: img, name: baseName(f), sheet });
+    if (mayOpenImported(baseName(f))) store.openDialog({ kind: 'sprite-sheet', source: img, name: baseName(f), sheet });
   });
 }
 

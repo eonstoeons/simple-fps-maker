@@ -150,7 +150,8 @@ function layOverList(before: unknown[], after: unknown[], now: unknown[], clash:
   for (const n of now) {
     const id = idOf(n)!;
     if (!inAfter.has(id)) {
-      if (inBefore.has(id)) changed = true; // the change took it out
+      // The change took it out, or never had it.
+      if (inBefore.has(id)) changed = true;
       else out.push(n);
       continue;
     }

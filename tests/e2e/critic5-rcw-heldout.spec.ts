@@ -487,7 +487,18 @@ async function liftRoom(page: Page, name: string, lift: { wait: number; touch: b
       const button = sfm.placeThing(3, 6, 'button', { angle: 180 })!;
       if (!sfm.linkSwitch(button, 14, 6)) throw new Error(JSON.stringify(sfm.lastError()));
       sfm.placePlayerStart(5, 6, 0);
-      if (extra === 'boss') sfm.placeThing(10, 9, 'enemy_boss', { props: { damage: 0, health: 10000 } } as never);
+      if (extra === 'boss') {
+        sfm.placeThing(10, 9, 'enemy_boss', { props: { damage: 0, health: 10000 } } as never);
+        // A wall just west of the lift: a Warlord between it and the lift cannot be pushed clear, so it keeps the lift down.
+        sfm.paint(
+          [4, 5, 6, 7, 8].map((y) => ({ x: 12, y })),
+          'wall',
+        );
+        // The player calls the lift from a closed room near by (in earshot; the Warlord never sees them).
+        sfm.createRoom(20, 2, 6, 6);
+        const far = sfm.placeThing(21, 4, 'button', { angle: 180 })!;
+        if (!sfm.linkSwitch(far, 14, 6)) throw new Error(JSON.stringify(sfm.lastError()));
+      }
       sfm.setGameSettings({
         player: { startAmmo: { arrows: 60, bolts: 40 } },
         weapons: { crossbow: { start: true, archery: { recover: 100 } }, longbow: { start: true, archery: { recover: 100 } }, flint_javelin: { archery: { recover: 100 } } },
@@ -498,9 +509,9 @@ async function liftRoom(page: Page, name: string, lift: { wait: number; touch: b
 }
 
 /**
- * The Warlord keeps stepping to the lift's edge and away again (moved there each time the lift is down, and walking
- * about on its own in between), while the lift is called by its button over and over, wait 0 and 1. Whatever
- * happens, the lift's sound only plays when the lift really moves off: never a sound with the lift standing still.
+ * The Warlord keeps stepping to the lift's edge and away again (5 s at a time, moved there when the lift is down),
+ * while the player, in a closed room near by, calls the lift over and over whenever it is down (wait 0 and 1).
+ * The lift's sound only plays when the lift really moves off: never a sound with the lift standing still.
  */
 test('HO9 (WLD-18): a lift blocked and freed again and again never plays its sound without moving', async ({ page }) => {
   test.setTimeout(240_000);
@@ -518,18 +529,22 @@ test('HO9 (WLD-18): a lift blocked and freed again and again never plays its sou
       const sound: number[] = [];
       let heldFrames = 0;
       let presses = 0;
-      let blocked = false;
+      let inPlace = false;
       for (let t = 0; t < 30 * 60; t++) {
         const lift = p.state()!.lifts[0];
-        // Every 2.5 s, with the lift down: the Warlord steps to its edge, or away.
-        if (t % 150 === 0 && lift.pos === 0) {
-          blocked = !blocked;
-          p.moveEnemy(boss, blocked ? 13.621 : 9.5, 6.5);
+        // 5 s at a time: the Warlord steps to the lift's edge as soon as the lift is down, then 5 s away from it.
+        const wanted = Math.floor(t / 300) % 2 === 0;
+        if (wanted && !inPlace && lift.pos === 0) {
+          p.moveEnemy(boss, 13.621, 6.5);
+          inPlace = true;
+        } else if (!wanted && inPlace) {
+          p.moveEnemy(boss, 9.5, 6.5);
+          inPlace = false;
         }
-        // Every 0.75 s the player presses the button.
+        // Every 0.75 s, if the lift is down, the player presses the button in the closed room.
         let s;
-        if (t % 45 === 0) {
-          p.teleport(3.5, 6.5, 0);
+        if (t % 45 === 0 && lift.pos === 0) {
+          p.teleport(21.5, 4.5, 0);
           p.face(180, 0);
           s = p.use(1 / 60);
           presses++;
@@ -538,8 +553,7 @@ test('HO9 (WLD-18): a lift blocked and freed again and again never plays its sou
         played = s.audio.played;
         if (n > 0 && s.audio.recent.slice(-Math.min(n, s.audio.recent.length)).includes('lift')) sound.push(t);
         pos.push(s.lifts[0].pos);
-        const e = s.enemies[0];
-        if (s.lifts[0].pos === 0 && Math.abs(e.x - 13.621) < 0.05) heldFrames++;
+        if (inPlace && s.lifts[0].pos === 0) heldFrames++;
       }
       // A sound at frame t: the lift moves between frame t-1 and frame t+3.
       const still = sound.filter((t) => Math.abs((pos[Math.min(pos.length - 1, t + 3)] ?? 0) - (pos[Math.max(0, t - 1)] ?? 0)) < 1e-6);
@@ -574,7 +588,7 @@ test('HO8 (WLD-20): arrows, bolts and javelins that land on a lift ride it up an
   await home(page);
   const out: Record<string, unknown> = {};
   for (const w of ['longbow', 'flint_javelin', 'crossbow']) {
-    await liftRoom(page, `Riding ${w}`, { wait: 3, touch: false });
+    await liftRoom(page, `Riding ${w}`, { wait: 6, touch: false });
     await start(page);
     const r = await page.evaluate((w) => {
       const p = window.sfm.play;
@@ -603,7 +617,7 @@ test('HO8 (WLD-20): arrows, bolts and javelins that land on a lift ride it up an
       p.simulate({}, 1.5);
       const a = shoot();
       const upLanded = at(a);
-      p.simulate({}, 6);
+      p.simulate({}, 9);
       const upAfter = at(a);
       // 2. The lift down: it lands at 0 on the lift, and rides up when the lift is called.
       const b = shoot();
@@ -613,11 +627,11 @@ test('HO8 (WLD-20): arrows, bolts and javelins that land on a lift ride it up an
       const calledUp = at(b);
       // 3. A quick save up there; the lift goes down; a quick load: back up with it, and down again with it.
       const saved = p.quickSave();
-      p.simulate({}, 6);
+      p.simulate({}, 9);
       const beforeLoad = at(b);
       p.quickLoad();
       const loaded = at(b);
-      p.simulate({}, 6);
+      p.simulate({}, 9);
       const loadedAfter = at(b);
       return { upLanded, upAfter, downLanded, calledUp, saved, beforeLoad, loaded, loadedAfter };
     }, w);

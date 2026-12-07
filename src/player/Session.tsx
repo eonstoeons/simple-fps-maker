@@ -898,6 +898,8 @@ export function Session(props: SessionProps) {
       }
       // Leaving mouse-look with Esc pauses the game, like most PC games (not when a story screen took the mouse).
       const g = gameRef.current;
+      // The mouse was taken just as the map ended (the browser answers a request later): give it back for the score screen.
+      if (locked() && g?.finished) document.exitPointerLock();
       if (!document.pointerLockElement && g && !pausedRef.current && !g.dead && !g.finished && !touch && !heldRef.current) pause(true);
     };
     window.addEventListener('keydown', down);
@@ -938,7 +940,8 @@ export function Session(props: SessionProps) {
     const said = g?.talk.view();
     if (overlayRef.current || g?.storyRunner.cutscene || (said && (said.holds || said.choices.length > 0))) return;
     const c = canvasRef.current;
-    if (c && !pausedRef.current && !gameRef.current?.finished && document.pointerLockElement !== c)
+    // Not when the map is ending (a "go to" or "end the map" answer): the score screen comes next and its buttons want the mouse.
+    if (c && !pausedRef.current && !gameRef.current?.ending && document.pointerLockElement !== c)
       // The browser may want a click first (Esc is not one): then show "Click to look around".
       void Promise.resolve(c.requestPointerLock()).catch(() => setHint(true));
   };

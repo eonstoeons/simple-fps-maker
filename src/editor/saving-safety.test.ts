@@ -18,7 +18,7 @@ import { pictureTooBig } from './art';
 import { buildPackage } from '../project/package';
 import { createLevel } from '../project/defaults';
 import { newCampaign, newEpisode } from '../project/campaign';
-import { takeOut, putIn } from './merge';
+import { alike, layOver, takeOut, putIn } from './merge';
 import { ProjectLoadError, ProjectStore } from '../project/storage';
 import { createRoom } from '../project/ops';
 import { createProjectFromTemplate, TEMPLATES } from '../project/templates';
@@ -1245,6 +1245,41 @@ describe('a window that finishes its work after an await', () => {
     expect(await importing).not.toBeNull();
     expect(s.getState().dialog).toBe(drawing);
   });
+
+  test('a notice for work that finished late waits over any window, which comes back with what was done in it', async () => {
+    const { s } = await storeWithDb();
+    put(s, createProjectFromTemplate('Windows', 'empty'));
+    s.openDialog({ kind: 'story-doc', id: 'doc_1' }); // a story document being typed
+    const doc = s.getState().dialog;
+    s.noticeOver('The picture was not opened', 'Close that window, then import the picture again.');
+    expect([s.getState().dialog?.kind, s.getState().dialogBehind]).toEqual(['notice', doc]);
+    s.closeDialog();
+    expect(s.getState().dialog).toBe(doc);
+    // A question over a drawing: neither is replaced; it is only said.
+    s.openDialog({ kind: 'pixel-art', art: 'texture' });
+    s.openDialog({ kind: 'notice', title: 'Unsaved changes', message: '…' });
+    const [question, drawing] = [s.getState().dialog, s.getState().dialogBehind];
+    s.noticeOver('Late', 'The picture was not opened.');
+    expect([s.getState().dialog, s.getState().dialogBehind]).toEqual([question, drawing]);
+    expect(s.getState().log.at(-1)?.message).toBe('Late: The picture was not opened.');
+  });
+
+  test('a file read to bring in parts opens only where it was chosen: a window opened meanwhile stays', async () => {
+    const { s } = await storeWithDb();
+    put(s, createProjectFromTemplate('Windows', 'empty'));
+    const bytes = await buildPackage(createProjectFromTemplate('Brought', 'empty'), new Map());
+    const reading = s.importPartsFile(new Blob([bytes as BlobPart]), 'brought.sfm');
+    s.openDialog({ kind: 'sprite-sheet', source: {} as HTMLCanvasElement, name: 'My walking man' } as Parameters<EditorStore['openDialog']>[0]);
+    const sheet = s.getState().dialog;
+    await reading;
+    expect([s.getState().dialog?.kind, s.getState().dialogBehind]).toEqual(['notice', sheet]);
+    s.closeDialog();
+    expect(s.getState().dialog).toBe(sheet);
+    // Chosen with no window open, nothing opened meanwhile: it opens.
+    s.closeDialog();
+    await s.importPartsFile(new Blob([bytes as BlobPart]), 'brought.sfm');
+    expect(s.getState().dialog?.kind).toBe('import-parts');
+  });
 });
 
 describe('a JPEG with stray bytes before its frame header', () => {
@@ -1262,7 +1297,7 @@ describe('a JPEG with stray bytes before its frame header', () => {
 });
 
 describe('Recover while an AI request waits', () => {
-  /** A tab left a room at (20, 2) unsaved and crashed; this tab opens the project, and a request draws at (2, 2) and waits. */
+  /** A tab left a room at (20, 2) unsaved and crashed; this tab opens the project, and a request tries to draw at (2, 2) while asked, and waits. */
   async function recoverWhileWaiting() {
     const db = await ProjectStore.open('saving-safety', factory);
     const p = createProjectFromTemplate('Recover while waiting', 'empty');
@@ -1276,10 +1311,10 @@ describe('Recover while an AI request waits', () => {
     const d = s.getState().dialog;
     if (d?.kind !== 'recover') throw new Error('nothing was offered');
     const h = s.beginBatch('AI: request');
-    s.runBatch(h, () => s.asScript(() => room(s, 2)));
+    const drew = s.runBatch(h, () => s.asScript(() => room(s, 2)));
     s.markBatchAsync(h);
     s.acceptRecovery(d.recovered);
-    return { s, h, db, p };
+    return { s, h, db, p, drew };
   }
   const walk = (s: EditorStore) => {
     const seen = [rooms(s.getState().project!)];
@@ -1291,17 +1326,23 @@ describe('Recover while an AI request waits', () => {
   };
 
   test('it fails: undo and redo never bring its room back, and a save keeps the recovered changes', async () => {
-    const { s, h, db, p } = await recoverWhileWaiting();
+    const { s, h, db, p, drew } = await recoverWhileWaiting();
+    expect(drew, 'nothing changes the version that may be replaced while the owner is asked').toBe(false);
+    // Recovering replaced the version it began on: what it does next is refused until it ends.
+    expect([s.replacedBatch, s.asScript(() => room(s, 2))]).toEqual(['AI: request', false]);
     s.endBatch(false, h);
+    expect(s.replacedBatch).toBe(null);
     expect(walk(s)).toEqual(['empty wall', 'empty empty', 'empty wall', 'empty empty', 'empty wall']);
     expect(await s.save()).toBe(true);
     expect(rooms((await db.load(p.id)).project)).toBe('empty wall');
   });
 
-  test('it succeeds: the recovered changes stay, and its room (made in the version replaced) is not brought back either', async () => {
+  test('it succeeds: the recovered changes stay, and it has no undo step in the recovered version', async () => {
     const { s, h } = await recoverWhileWaiting();
+    expect(s.asScript(() => room(s, 2))).toBe(false);
     s.endBatch(true, h);
     expect(walk(s)).toEqual(['empty wall', 'empty empty', 'empty wall', 'empty empty', 'empty wall']);
+    expect(s.getState().past.map((e) => e.label)).toEqual(['Recover unsaved changes']);
   });
 });
 
@@ -1350,6 +1391,7 @@ describe('the signing key and a save in one tab', () => {
     await keeping;
     const stored = (await db.load(p.id)).project;
     expect([s.getState().dialog?.kind ?? null, rooms(stored), stored.settings.export.signingKey?.created]).toEqual([null, 'empty wall', signingKey.created]);
+    expect(s.dirty, 'both are saved: nothing is left unsaved').toBe(false);
   });
 
   test('another tab saving while the key is being written is still asked about', async () => {
@@ -1395,5 +1437,163 @@ describe('BMP sizes', () => {
     expect(await pictureTooBig(bmp(12, 9000, 10))).toEqual({ w: 9000, h: 10 });
     expect(await pictureTooBig(bmp(12, 640, 480))).toBeNull();
     expect(await pictureTooBig(bmp(40, 9000, -10))).toEqual({ w: 9000, h: 10 });
+  });
+});
+
+describe('a batch is bound to the project it began on', () => {
+  /** Projects A and B; A is open, and a request draws a room at (2, 2) in it and waits. */
+  async function waitingInA() {
+    const { s, db } = await storeWithDb();
+    const a = createProjectFromTemplate('A', 'empty');
+    const b = createProjectFromTemplate('B', 'empty');
+    await db.save(a);
+    await db.save(b);
+    await s.openProject(a.id);
+    const h = s.beginBatch('AI: request');
+    s.runBatch(h, () => s.asScript(() => room(s, 2)));
+    s.markBatchAsync(h);
+    return { s, db, a, b, h };
+  }
+
+  for (const ok of [false, true])
+    test(`another project opened while it waits: nothing more it does goes into it, and it ${ok ? 'succeeding' : 'failing'} changes nothing there`, async () => {
+      const { s, b, h } = await waitingInA();
+      await s.openProject(b.id);
+      expect(s.replacedBatch).toBe('AI: request');
+      expect(
+        s.asScript(() => room(s, 2)),
+        'refused: its project was replaced',
+      ).toBe(false);
+      expect(room(s, 20), 'the owner works on').toBe(true);
+      s.endBatch(ok, h);
+      const p = s.getState().project!;
+      expect([p.name, rooms(p), s.getState().past.map((e) => e.label)]).toEqual(['B', 'empty wall', ['Draw room']]);
+      s.undo();
+      expect(rooms(s.getState().project!)).toBe('empty empty');
+      // Once it has ended, scripts change the project again.
+      expect([s.replacedBatch, s.asScript(() => room(s, 2))]).toEqual([null, true]);
+    });
+
+  test('the project opened again from storage, or closed: it ends there too', async () => {
+    const { s, a, h } = await waitingInA();
+    await s.save(); // its room is saved with the project
+    s.closeProject();
+    expect([s.getState().project, s.replacedBatch]).toEqual([null, 'AI: request']);
+    await s.openProject(a.id);
+    expect(s.asScript(() => room(s, 20))).toBe(false);
+    s.endBatch(false, h);
+    expect([rooms(s.getState().project!), s.dirty]).toEqual(['wall empty', false]);
+  });
+});
+
+describe('a waiting batch that fails is taken out by what was done, not by what the cells hold', () => {
+  const aiRoom = { x: 2, y: 3, w: 8, h: 6 };
+  const ownerRoom = { x: 6, y: 4, w: 8, h: 6 };
+  const grid = (p: Project) => {
+    const f = p.levels[0].floors[0];
+    const out: string[] = [];
+    for (let y = 2; y <= 10; y++) {
+      let row = '';
+      for (let x = 1; x <= 15; x++) {
+        const k = f.cells[y * f.width + x].kind;
+        row += k === 'empty' ? '.' : k[0];
+      }
+      out.push(row);
+    }
+    return out;
+  };
+  /** The AI's room waits; the owner draws a room over part of it (its walls go only where the map was empty). */
+  async function overlapping(owner: (s: EditorStore) => void) {
+    const p = createProjectFromTemplate('Overlap', 'empty');
+    const { s: t } = await storeWithDb();
+    put(t, p);
+    owner(t);
+    const alone = grid(t.getState().project!);
+    const { s } = await storeWithDb();
+    put(s, p);
+    const h = s.beginBatch('AI: request');
+    s.runBatch(h, () => s.asScript(() => s.editFloor('Draw room', (f) => createRoom(f, aiRoom, look))));
+    s.markBatchAsync(h);
+    owner(s);
+    return { s, h, alone, empty: grid(p) };
+  }
+  const drawRoom = (s: EditorStore) => s.editFloor('Draw room', (f) => createRoom(f, ownerRoom, look));
+  const strokeRoom = (s: EditorStore) => {
+    s.beginStroke('Paint');
+    s.strokeFloor((f) => createRoom(f, ownerRoom, look));
+    s.endStroke();
+  };
+
+  for (const [how, owner] of [
+    ['a room', drawRoom],
+    ['a stroke', strokeRoom],
+  ] as const)
+    test(`the owner's ${how} over the AI's room is whole after the AI fails, through undo and redo`, async () => {
+      const { s, h, alone, empty } = await overlapping(owner);
+      expect(grid(s.getState().project!), 'drawn over the AI room, it is not the room alone').not.toEqual(alone);
+      s.endBatch(false, h);
+      const seen = [grid(s.getState().project!)];
+      s.undo();
+      seen.push(grid(s.getState().project!));
+      s.redo();
+      seen.push(grid(s.getState().project!));
+      expect(seen).toEqual([alone, empty, alone]);
+      expect(s.getState().log.at(-1)?.message).toBe('"AI: request" did not finish, so its changes were taken back. Your own changes made meanwhile are kept.');
+    });
+
+  test("the AI succeeds: Ctrl+Z takes out only the AI's room, the owner's stays whole", async () => {
+    const { s, h, alone, empty } = await overlapping(drawRoom);
+    const both = grid(s.getState().project!);
+    s.endBatch(true, h);
+    const seen = [grid(s.getState().project!)];
+    for (const step of ['undo', 'undo', 'redo', 'redo'] as const) {
+      s[step]();
+      seen.push(grid(s.getState().project!));
+    }
+    expect(seen).toEqual([both, alone, empty, alone, both]);
+  });
+
+  test('a step that would not do the same again (it reads the brush) has what it changed laid over, and the owner is told what of the AI stays', async () => {
+    let tex = 'floor_concrete';
+    const i = (f: { width: number }, x: number, y: number) => y * f.width + x;
+    const paint = (s: EditorStore) =>
+      s.editFloor('Paint floor', (f) => ({
+        ...f,
+        cells: f.cells.map((c, n) => (n === i(f, 5, 5) || n === i(f, 12, 6) ? { ...c, kind: 'floor' as const, floor: tex } : c)),
+      }));
+    const { s, h } = await overlapping(paint);
+    tex = 'floor_wood'; // the brush changed since
+    s.endBatch(false, h);
+    const p = s.getState().project!;
+    const f = p.levels[0].floors[0];
+    expect([kindAt(p, 3, 4), f.cells[i(f, 5, 5)].floor, f.cells[i(f, 12, 6)].floor]).toEqual(['empty', 'floor_concrete', 'floor_concrete']);
+    expect(s.getState().log.at(-1)?.message).toContain('so those parts of its changes were kept with them');
+  });
+
+  test('layOver makes a change again whatever is there, and says where something else had changed it first', () => {
+    const before = { cells: [{ k: 'a' }, { k: 'b' }], things: [{ id: 't1', x: 1 }], name: 'x' };
+    const after = {
+      cells: [before.cells[0], { k: 'B' }],
+      things: [
+        { id: 't1', x: 2 },
+        { id: 't2', x: 5 },
+      ],
+      name: 'x',
+    };
+    let clashes = 0;
+    const now = { cells: [{ k: 'z' }, { k: 'y' }], things: [{ id: 't0', x: 0 }], name: 'n' };
+    const out = layOver(before, after, now, () => clashes++);
+    // Cell 1 and t1 were changed by the step; t1 is not in `now` (something else took it out first): it comes back, and that is said.
+    expect(out).toEqual({
+      cells: [{ k: 'z' }, { k: 'B' }],
+      things: [
+        { id: 't1', x: 2 },
+        { id: 't2', x: 5 },
+        { id: 't0', x: 0 },
+      ],
+      name: 'n',
+    });
+    expect(clashes).toBe(2);
+    expect([alike(out, structuredClone(out)), alike(out, { ...out, name: 'm' })]).toEqual([true, false]);
   });
 });

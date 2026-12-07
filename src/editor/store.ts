@@ -477,6 +477,21 @@ export class EditorStore {
     else if (this.state.dialogBehind === d) this.set({ dialogBehind: null });
   }
 
+  /**
+   * Tell the owner something (work that finished late, such as a picture read to import) without
+   * closing what they are working in: the window open now, whatever it is (a story document being
+   * typed, the sprite sheet window, a drawing), waits under the notice, what was done in it and all,
+   * and comes back when the notice is closed. When a window waits under another already (a
+   * question over a drawing), it is only said, so neither is replaced.
+   */
+  noticeOver(title: string, message: string): void {
+    const { dialog, dialogBehind } = this.state;
+    if (!dialog) this.openDialog({ kind: 'notice', title, message });
+    else if (dialogBehind) this.log('warning', `${title}: ${message}`, true);
+    // The keyboard stays in that window: what the owner is typing goes on there, and no key presses the notice's OK.
+    else this.set({ dialog: { kind: 'notice', title, message, late: true }, dialogBehind: dialog });
+  }
+
   /** Run `then` once unsaved changes are saved or knowingly discarded. */
   guardUnsaved(then: () => void, action = 'continue'): void {
     if (!this.dirty) {
@@ -829,12 +844,20 @@ export class EditorStore {
 
   /** Read another project (a backup or an exported game) and offer its maps, episodes and story to copy in. */
   async importPartsFile(file: Blob, fileName: string): Promise<void> {
+    // It opens only in place of the window it was chosen in (or none): a window the owner opened
+    // while the file was read is never replaced or closed (see noticeOver).
+    const from = this.state.dialog;
     try {
       const source = await readAnyProject(new Uint8Array(await file.arrayBuffer()));
-      this.openDialog({ kind: 'import-parts', source, fileName });
+      if (this.state.dialog === from) this.openDialog({ kind: 'import-parts', source, fileName });
+      else
+        this.noticeOver(
+          'The file was not opened',
+          `"${fileName}" was not opened, so that the window you opened meanwhile stays as it is, with what you did in it. Close that window, then choose the file again.`,
+        );
     } catch (e) {
       const msg = e instanceof ProjectError ? e.message : `Could not read "${fileName}".`;
-      this.openDialog({ kind: 'notice', title: 'Could not read that file', message: msg });
+      this.noticeOver('Could not read that file', msg);
     }
   }
 
@@ -1977,8 +2000,9 @@ export class EditorStore {
   edit(label: string, fn: (p: Project) => Project, levelId = this.state.levelId ?? ''): boolean {
     const { project } = this.state;
     if (!project || this.strokeBase) return false;
-    // A request whose project was replaced while it waited changes nothing in the one open now (see dropBatch).
-    if (this.scriptCalls > 0 && this.dropped.size) return false;
+    // A request whose project was replaced while it waited changes nothing in the one open now (see dropBatch);
+    // nor does a script while the owner is asked whether to recover unsaved changes (this version may be replaced).
+    if (this.scriptCalls > 0 && (this.dropped.size || this.state.dialog?.kind === 'recover')) return false;
     const next = fn(project);
     if (next === project) return false;
     // No change may take the project past what it can hold (every way to add maps or cells comes here).

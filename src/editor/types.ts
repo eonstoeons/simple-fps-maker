@@ -214,7 +214,8 @@ export type DialogState =
       next?: DialogState;
     }
   /** `next`: the window shown when this one is closed (e.g. the recovery offer after the repairs). */
-  | { kind: 'notice'; title: string; message: string; items?: string[]; next?: DialogState }
+  /** late: shown over a window the owner works in (store.noticeOver): it leaves the keyboard where it is. */
+  | { kind: 'notice'; title: string; message: string; items?: string[]; next?: DialogState; late?: boolean }
   | { kind: 'load-error'; projectId: string; message: string; hasBackup: boolean }
   | {
       kind: 'import-conflict';

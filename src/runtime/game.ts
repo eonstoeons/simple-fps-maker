@@ -1054,6 +1054,10 @@ export class Game {
   finished = false;
   /** Where a story "go to" action sends the player when the map ends (null: on, as at the exit). The game shell goes there. */
   leaveTo: GotoTarget | null = null;
+  /** The map is over, or ends as soon as the conversation or cutscene playing now is done: the mouse stays free for the score screen. */
+  get ending(): boolean {
+    return this.finished || this.finishWaiting;
+  }
   private raf = 0;
   private last = 0;
   /** Real time not yet turned into game steps. */

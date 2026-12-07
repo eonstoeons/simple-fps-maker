@@ -125,7 +125,18 @@ async function answer(page: Page, choice: 'Go to the docks' | 'Go to the lab'): 
 async function nextMap(page: Page, name: string): Promise<void> {
   await expect(page.getByTestId('play-done')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId('play-next')).toHaveText(`Next map: ${name}`);
-  await page.getByTestId('play-next').click();
+  const ok = await page.getByTestId('play-next').click({ timeout: 5000 }).then(() => true, () => false); // TEMP-PROBE
+  if (!ok) { // TEMP-PROBE
+    console.log('DUMP', JSON.stringify(await page.evaluate(() => { // TEMP-PROBE
+      const btn = document.querySelector('[data-testid="play-next"]') as HTMLElement; // TEMP-PROBE
+      const r = btn.getBoundingClientRect(); // TEMP-PROBE
+      const stack = document.elementsFromPoint(r.x + r.width / 2, r.y + r.height / 2).slice(0, 6).map((e) => `${e.tagName}.${(e as HTMLElement).className}|${getComputedStyle(e).pointerEvents}|${getComputedStyle(e).visibility}`); // TEMP-PROBE
+      const chain: string[] = []; // TEMP-PROBE
+      for (let e: HTMLElement | null = btn; e; e = e.parentElement) chain.push(`${e.tagName}.${e.className}|pe=${getComputedStyle(e).pointerEvents}|op=${getComputedStyle(e).opacity}|tf=${getComputedStyle(e).transform}|inert=${e.inert}|sc=${e.scrollTop}`); // TEMP-PROBE
+      return { rect: [r.x, r.y, r.width, r.height], win: [innerWidth, innerHeight], stack, chain, active: document.activeElement?.outerHTML.slice(0, 120), lock: !!document.pointerLockElement, dialogs: [...document.querySelectorAll('dialog[open]')].length, top: [...document.querySelectorAll(':modal, :popover-open')].map((e) => e.tagName) }; // TEMP-PROBE
+    }))); // TEMP-PROBE
+    throw new Error('blocked'); // TEMP-PROBE
+  } // TEMP-PROBE
 }
 
 /** Is the player standing at (x, y) (the destination map's start)? */

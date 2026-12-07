@@ -38,6 +38,7 @@ test('a 512 × 512 map: made in the editor, painted at its far corner, played th
 }) => {
   test.setTimeout(300_000);
   const errors = collectErrors(page);
+  await page.goto('/');
   await newProject(page, 'Big Map', 'starter-room');
   await page.evaluate(() => localStorage.setItem('sfm.play.touch', 'off'));
 
@@ -168,7 +169,8 @@ test('a 512 × 512 map: made in the editor, painted at its far corner, played th
 const match = (page: Page) => page.evaluate(() => window.sfm.play.match());
 
 async function openMultiplayer(page: Page, name: string) {
-  expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
+  const started = await page.evaluate(async () => (await window.sfm.play.startGame('maps', 60_000)) || window.sfm.lastError()?.message);
+  expect(started).toBe(true);
   await page.getByTestId('title-multiplayer').click();
   await expect(page.getByTestId('mp-screen')).toBeVisible();
   await page.getByTestId('mp-name').fill(name);
@@ -202,30 +204,44 @@ test('online co-op on a 512 × 512 map: the guest gets the whole map, and the fa
   const hostErrors = collectErrors(page);
   await page.goto('/');
   await expect(page.getByTestId('home')).toBeVisible();
-  // Rooms at the four corners and the middle, joined by long corridors; a zombie and the exit at the far corner.
+  // Rooms at the four corners and the middle, joined by long corridors. The game starts at the far corner,
+  // with a zombie and the exit there. (A guest cannot jump across the map: the host only believes it walking.)
   const built = await page.evaluate(async (big) => {
     const sfm = window.sfm;
     await sfm.newProject('Big co-op', 'empty');
     const r = (id: string, x: number, y: number, preset?: string) => ({ id, x, y, w: 14, h: 12, preset });
-    const res = sfm.buildLevel({
-      width: big,
-      height: big,
-      rooms: [r('home', 4, 4), r('east', big - 20, 4, 'office'), r('mid', 250, 250, 'warehouse'), r('west', 4, big - 20, 'lab'), r('far', big - 20, big - 20)],
-      links: [
-        { from: 'home', to: 'east' },
-        { from: 'home', to: 'mid' },
-        { from: 'mid', to: 'west' },
-        { from: 'mid', to: 'far', door: true },
-      ],
-      start: 'home',
-      exit: 'far',
-    });
-    sfm.placeThing(big - 13, big - 10, 'enemy_zombie', { angle: 180 });
+    const res = sfm.buildLevel(
+      {
+        width: big,
+        height: big,
+        rooms: [
+          r('home', 4, 4),
+          r('east', big - 20, 4, 'office'),
+          r('mid', 250, 250, 'warehouse'),
+          r('west', 4, big - 20, 'lab'),
+          r('far', big - 20, big - 20),
+        ],
+        links: [
+          { from: 'home', to: 'east' },
+          { from: 'home', to: 'mid' },
+          { from: 'mid', to: 'west' },
+          { from: 'mid', to: 'far', door: true },
+        ],
+        start: 'far',
+        exit: 'far',
+      },
+      { replace: true },
+    );
+    // The far room's inside: x and y from big - 19 to big - 8 (x) and big - 10 (y).
+    sfm.placePlayerStart(big - 18, big - 15, 0);
+    sfm.placeThing(big - 11, big - 15, 'enemy_zombie', { angle: 180 });
     sfm.setGameSettings({ multiplayer: { enabled: true, internet: false } });
     const l = sfm.getLevel()!;
-    return { notes: res.notes, w: l.width, h: l.height, errors: sfm.problems().filter((p) => p.severity === 'error') };
+    const exit = l.floors[0].things.find((t) => t.type === 'exit')!;
+    return { notes: res.notes, w: l.width, h: l.height, exit: { x: exit.x, y: exit.y }, errors: sfm.problems().filter((p) => p.severity === 'error') };
   }, BIG);
   expect(built).toMatchObject({ notes: [], w: BIG, h: BIG, errors: [] });
+  expect(Math.min(built.exit.x, built.exit.y)).toBeGreaterThan(BIG - 20);
 
   await openMultiplayer(page, 'Hosty');
   await page.getByTestId('mp-host-menu').click();
@@ -238,23 +254,25 @@ test('online co-op on a 512 × 512 map: the guest gets the whole map, and the fa
     await page.getByTestId('mp-start-online').click();
     await expect(guest.getByTestId('play-view')).toBeVisible({ timeout: 60_000 });
     await expect.poll(async () => (await match(guest))?.online, { timeout: 30_000 }).toBe('guest');
-    // Both start at the near corner, in the host's map (the guest's own project has no such room).
-    const h0 = (await match(page))!;
-    expect(h0.fighters).toHaveLength(2);
-    for (const f of h0.fighters) expect(Math.max(f.x, f.y)).toBeLessThan(20);
+    // Both start at the far corner, on both computers: the guest plays the host's big map (its own project is 48 × 48).
+    for (const p of [page, guest]) {
+      const m = (await match(p))!;
+      expect(m.fighters).toHaveLength(2);
+      for (const f of m.fighters) expect(Math.min(f.x, f.y)).toBeGreaterThan(BIG - 22);
+    }
     await expect.poll(async () => (await match(guest))!.enemies, { timeout: 10_000 }).toBe(1);
 
-    // The guest goes to the far corner: there is floor there in its copy of the map, and the host sees it there.
+    // The guest steps up beside the start, facing the zombie: the host sees it there.
     const there = await guest.evaluate((big) => {
       const p = window.sfm.play;
       p.give('shotgun');
-      p.teleport(big - 17.5, big - 9.5);
+      p.teleport(big - 16.5, big - 14.5);
       p.face(0);
       const s = p.simulate({}, 0.2);
       return { x: s.x, y: s.y };
     }, BIG);
-    expect(there.x).toBeCloseTo(BIG - 17.5, 0);
-    expect(there.y).toBeCloseTo(BIG - 9.5, 0);
+    expect(there.x).toBeCloseTo(BIG - 16.5, 0);
+    expect(there.y).toBeCloseTo(BIG - 14.5, 0);
     await expect
       .poll(async () => {
         const g = (await match(page))!.fighters.find((f) => f.name === 'Guesty')!;
@@ -262,7 +280,7 @@ test('online co-op on a 512 × 512 map: the guest gets the whole map, and the fa
       })
       .toBeLessThan(1);
 
-    // The guest shoots the zombie at the far corner: the host's game counts it dead.
+    // The guest shoots the zombie: the host's game counts it dead, and the kill is the guest's.
     for (let i = 0; i < 12 && (await match(page))!.enemies > 0; i++) {
       await guest.evaluate(() => {
         window.sfm.play.setCondition(100, 100);
@@ -272,18 +290,14 @@ test('online co-op on a 512 × 512 map: the guest gets the whole map, and the fa
       await page.waitForTimeout(300);
     }
     expect((await match(page))!.enemies).toBe(0);
+    await expect.poll(async () => (await match(page))!.status!.scores.find((l) => l.name === 'Guesty')!.kills).toBe(1);
     await expect.poll(async () => (await match(guest))!.enemies, { timeout: 10_000 }).toBe(0);
 
     // The guest reaches the exit at the far corner: the map is over for both.
-    const exit = await page.evaluate(() => {
-      const t = window.sfm.getLevel()!.floors[0].things.find((t) => t.type === 'exit')!;
-      return { x: t.x, y: t.y };
-    });
-    expect(Math.min(exit.x, exit.y)).toBeGreaterThan(BIG - 20);
     await guest.evaluate(({ x, y }) => {
       window.sfm.play.teleport(x, y);
       window.sfm.play.simulate({}, 0.1);
-    }, exit);
+    }, built.exit);
     await expect(page.getByTestId('match-over')).toBeVisible({ timeout: 15_000 });
     await expect(guest.getByTestId('match-over')).toBeVisible({ timeout: 15_000 });
     expect(hostErrors).toEqual([]);

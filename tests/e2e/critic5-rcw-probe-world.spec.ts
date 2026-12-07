@@ -125,3 +125,48 @@ test('WLD-20 probe: an arrow, a bolt and a javelin hitting the wall over a lift 
   }
   console.log('WLD20', JSON.stringify(res));
 });
+
+test('WLD-18 probe 2: button pressed every 0.75 s, wait 1, the Warlord about: what is a sound with the lift still?', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(() => localStorage.setItem('sfm.play.touch', 'off'));
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  for (const boss of [true, false]) {
+    await page.evaluate(async (boss) => {
+      const sfm = window.sfm;
+      await sfm.newProject('Lift probe 2', 'empty');
+      sfm.createRoom(2, 2, 14, 10, { roomHeight: 24 });
+      sfm.setLift([{ x: 14, y: 6 }], { to: 8, wait: 1, touch: false });
+      const button = sfm.placeThing(3, 6, 'button', { angle: 180 })!;
+      if (!sfm.linkSwitch(button, 14, 6)) throw new Error(JSON.stringify(sfm.lastError()));
+      sfm.placePlayerStart(5, 6, 0);
+      if (boss) sfm.placeThing(10, 9, 'enemy_boss', { props: { damage: 0, health: 10000 } } as never);
+    }, boss);
+    expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+    await expect(page.getByTestId('play-view')).toBeVisible();
+    const r = await page.evaluate(() => {
+      const p = window.sfm.play;
+      p.holdTime(true);
+      p.setCondition(200, 100);
+      let played = p.state()!.audio.played;
+      const rows: { t: number; press: boolean; pos: number; target: number; snd: string[] }[] = [];
+      for (let t = 0; t < 12 * 60; t++) {
+        let s;
+        const press = t % 45 === 0;
+        if (press) {
+          p.teleport(3.5, 6.5, 0);
+          p.face(180, 0);
+          s = p.use(1 / 60);
+        } else s = p.simulate({}, 1 / 60);
+        const n = s.audio.played - played;
+        played = s.audio.played;
+        const l = s.lifts[0] as unknown as { pos: number; target: number };
+        rows.push({ t, press, pos: +l.pos.toFixed(3), target: l.target, snd: n > 0 ? s.audio.recent.slice(-Math.min(n, s.audio.recent.length)) : [] });
+      }
+      const still = rows.filter((r) => r.snd.includes('lift') && Math.abs((rows[Math.min(rows.length - 1, r.t + 3)]?.pos ?? 0) - (rows[Math.max(0, r.t - 1)]?.pos ?? 0)) < 1e-6);
+      return { keys: Object.keys(p.state()!.lifts[0]), still: still.map((r) => rows.slice(Math.max(0, r.t - 3), r.t + 5)) };
+    });
+    console.log('WLD18b boss', boss, JSON.stringify(r).slice(0, 4000));
+    await page.evaluate(() => window.sfm.play.stop());
+  }
+});

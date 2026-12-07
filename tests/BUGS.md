@@ -192,7 +192,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | API-8 | LOW | six play calls answer false with no reason | critic approved (critic 3) | gauntlet-api.spec.ts |
 | API-9 | MEDIUM | lift, secret, hazard, light-effect and water calls replace the owner's selection | critic approved | gauntlet-api.spec.ts |
 | API-10 | LOW | repeating a setting that is already so answers false | critic approved | gauntlet-api.spec.ts |
-| API-12 | HIGH | calls made while the owner holds the mouse answer true but do nothing | REJECTED by critic 4: hold sticks when the release is never reported (Alt+Tab): scripts stay busy and hovering paints walls; Properties Light slider drag not covered | gauntlet-api.spec.ts |
+| API-12 | HIGH | calls made while the owner holds the mouse answer true but do nothing | fixed round 5, awaiting critic | gauntlet-api.spec.ts |
 | API-13 | MEDIUM | misspelled object settings and event fields are accepted silently | critic approved | gauntlet-api.spec.ts |
 | API-D1 | LOW | three doc examples use textures that do not exist | critic approved | gauntlet-api.spec.ts (every HELP example) |
 | API-D2 | LOW | AI_GUIDE's page-URL check never matches (spaces are %20) | critic approved | docs |
@@ -301,7 +301,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | SH-26 | MEDIUM | Esc or Android Back on a conversation that can't be skipped opens the pause menu under the dialogue box; on a phone the menu's buttons are covered and answers can be tapped while paused (controller Start is ignored there) | critic approved (critic 5) | critic3-ss shots/b1-Back-at-window.png |
 | SH-27 | LOW | key repeat runs through story screens that can't be skipped (SequencePlayer ignores e.repeat): holding Enter from the score screen skips the next map's intro | critic approved (critic 4) | critic3-ss B3 |
 | SH-28 | LOW | while paused, an over-the-action conversation box (one that does not stop the game) shows above the pause menu (menu z-index 3, box 5) | critic approved (critic 4) | shell builder |
-| SH-29 | LOW | the map stays open (dimmed) behind a conversation that holds the game; M/Tab can't close it until answered | open | critic5-ss probe S2 |
+| SH-29 | LOW | the map stays open (dimmed) behind a conversation that holds the game; M/Tab can't close it until answered | fixed, awaiting critic | critic5-ss probe S2 |
 
 (Shell hunter's SH-4, SH-7, SH-9 and SH-11 are STY-6, STY-13, SAV-7 and STY-12.)
 
@@ -344,28 +344,30 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | EDT-33 | MEDIUM | floor/ceiling filter buttons show other materials (ambiguous words: ground, diamond, resin, holes, straw, ribs, water); e.g. Liquids shows 6 non-liquids; builder's filter tests are circular | fixed, awaiting critic | critic3-editor-heldout HO2 |
 | EDT-34 | LOW | 29 filter pills crowd the Floors and Ceilings tabs: no texture visible at 1100×760 without scrolling; labels easy to miss | fixed, awaiting critic | screenshot p1-floors-tab-1100.png |
 | EDT-35 | LOW | texture hover "descriptions" are raw tag lists, not short descriptions (Part 10) | fixed, awaiting critic | screenshot p1-hover-card.png |
+| EDT-36 | HIGH | owner: right-clicking a stair to remove it removes the floor there too (erase makes stair cells empty space, not plain floor); there is no "Remove stairs" | open | — |
+| EDT-37 | MEDIUM | owner (usability): building stairs, especially to the floor above, takes too many choices; make it Doom/Easy-FPS-Editor simple (drag from here to there, auto-fit, plain preview), docs/catalog/requests/stairs-simple-2026-12-07.md | open | — |
 | API-23 | LOW | sfm.story.addDocument still fills a new page with "Write the text here." (the editor now starts empty with a hint) | critic approved (critic 3) | critic2-editor |
 | API-24 | CRITICAL | `sfm.addArt` with a 100,000-letter name freezes the page for about 78 s right after the call returns | critic approved (critic 4) | critic3-api-heldout (probe) |
 | API-25 | HIGH | no busy guard during Room, Corridor or Select drags: createRoom/applyRoomStyle/select/switchMap/newProject run mid-drag; the room lands on another map or project (same cause as API-12/14) | critic approved (critic 4) | critic3-api-heldout HO5 |
 | API-26 | MEDIUM | applyRoomStyle furniture lands on lift cells and in water; problems() says nothing | critic approved (critic 4) | critic3-api-heldout HO2 |
 | API-27 | MEDIUM | AI_GUIDE recipe picks wrong ceilings (suspended → bare grid; light panel → dark sci-fi); owner words like "illuminated" match nothing and `[0].id` throws a raw TypeError | critic approved (critic 4) | critic3-api-heldout |
 | API-28 | MEDIUM | applyRoomStyle `{surfaces:['floor']}` also changes the light (80 → 40 + flicker), though documented as floor only | critic approved (critic 4) | critic3-api-heldout HO1 |
-| API-29 | LOW | values accepted then cut on reopen: 101st objective, 201st episode, 101st campaign, setLift to:500 → 128, lift raised to its top vanishes, music name 81, HUD credits 6001 cut silently | REJECTED by critic 4: 101st objective, 201st episode, 101st campaign, music name 81, HUD credits 6001, episode/campaign names >80 and descriptions >2000 still accepted then cut | critic3-api-heldout HO9 |
+| API-29 | LOW | values accepted then cut on reopen: 101st objective, 201st episode, 101st campaign, setLift to:500 → 128, lift raised to its top vanishes, music name 81, HUD credits 6001 cut silently | fixed round 5, awaiting critic | critic3-api-heldout HO9 |
 | API-30 | LOW | applyRoomStyle with 1444 cells in one room takes 1.1–1.2 s (each entry flood-filled again) | critic approved (critic 4) | critic3-api-heldout HO3 |
-| API-31 | LOW | walls and ceilings of 'open' accepted by applyRoomStyle and paint; drawn as plain wall; problems() and repair miss them | REJECTED by critic 4: setTexture(wall|ceiling,"open"), setTexture(floor,"sky"), createRoom({wall:"open"}|{floor:"sky"}) and buildLevel still store them | critic3-api-heldout HO4 |
+| API-31 | LOW | walls and ceilings of 'open' accepted by applyRoomStyle and paint; drawn as plain wall; problems() and repair miss them | fixed round 5, awaiting critic | critic3-api-heldout HO4 |
 | API-32 | LOW | play.quickSave (dead) / play.quickLoad (none) / shell.skipStory fail with no lastError reason | critic approved (critic 4) | critic3-api-heldout HO8 |
-| API-33 | LOW | a dialogue line's `when` may name a thing that doesn't exist; accepted and never shown; checker silent | REJECTED by critic 4: removing the thing a line waits for leaves problems() silent | critic3-api-heldout HO10 |
+| API-33 | LOW | a dialogue line's `when` may name a thing that doesn't exist; accepted and never shown; checker silent | fixed round 5, awaiting critic | critic3-api-heldout HO10 |
 | API-34 | LOW | CLI `--out` at an existing folder runs the script then prints raw "EISDIR" | critic approved (critic 4) | probe |
 | API-35 | LOW | after a script's project swap, the recovery dialog blames a closed or refreshed page | critic approved (critic 4) | probe |
 | API-36 | LOW | help('play') says "There is no sfm.play" | critic approved (critic 4) | probe |
 | API-37 | LOW | resetRoomTextures doesn't reset step faces | critic approved (critic 4) | probe |
-| API-38 | CRITICAL | softlock: applyRoomStyle/Restyle with furniture puts the style's middle piece in the middle of the room's bounding box, which can be a 1-cell corridor (76 of 204 styles); exit unreachable, checker silent | open | critic4-api-heldout C4-5 |
-| API-39 | HIGH | invisible lava: restyle, reset or replaceTexture on a lava floor changes the picture but keeps hazard:'lava'; checker silent | open | critic4-api-heldout C4-6 |
-| API-40 | HIGH | the API hold sticks after a release the browser never reports (Alt+Tab): every script call answers busy for ever and hovering the map keeps painting | open | critic4-api-heldout C4-2 |
-| API-41 | MEDIUM | right-click menu and Properties sliders act on the live selection: a script that changes the selection meanwhile redirects the owner's action (erase 80 cells of room B instead of 4; light goes to room B) | open | critic4-api-heldout C4-3, C4-4 |
-| API-42 | MEDIUM | design: "a room" is every area joined without a door, so rooms linked by connect() corridors restyle and select as one (106 cells); AI_GUIDE doesn't warn | open | probe |
-| API-43 | LOW | textures({search: 50,000 words, match:'any'}) freezes 2.6–2.9 s | open | critic4-api-heldout C4-8 |
-| API-44 | LOW | boss name of 100k letters accepted; 80 emoji refused as "160 letters"; restyle/reset replace sky ceilings (undocumented); replaceTexture({surface:'step'}) counts every floor cell | open | probes |
+| API-38 | CRITICAL | softlock: applyRoomStyle/Restyle with furniture puts the style's middle piece in the middle of the room's bounding box, which can be a 1-cell corridor (76 of 204 styles); exit unreachable, checker silent | fixed round 5, awaiting critic | critic4-api-heldout C4-5 |
+| API-39 | HIGH | invisible lava: restyle, reset or replaceTexture on a lava floor changes the picture but keeps hazard:'lava'; checker silent | fixed round 5, awaiting critic | critic4-api-heldout C4-6 |
+| API-40 | HIGH | the API hold sticks after a release the browser never reports (Alt+Tab): every script call answers busy for ever and hovering the map keeps painting | fixed round 5, awaiting critic | critic4-api-heldout C4-2 |
+| API-41 | MEDIUM | right-click menu and Properties sliders act on the live selection: a script that changes the selection meanwhile redirects the owner's action (erase 80 cells of room B instead of 4; light goes to room B) | fixed round 5, awaiting critic | critic4-api-heldout C4-3, C4-4 |
+| API-42 | MEDIUM | design: "a room" is every area joined without a door, so rooms linked by connect() corridors restyle and select as one (106 cells); AI_GUIDE doesn't warn | fixed round 5, awaiting critic | probe |
+| API-43 | LOW | textures({search: 50,000 words, match:'any'}) freezes 2.6–2.9 s | fixed round 5, awaiting critic | critic4-api-heldout C4-8 |
+| API-44 | LOW | boss name of 100k letters accepted; 80 emoji refused as "160 letters"; restyle/reset replace sky ceilings (undocumented); replaceTexture({surface:'step'}) counts every floor cell | fixed round 5, awaiting critic | probes |
 
 ### GEN: found while building the asset library
 
@@ -417,6 +419,21 @@ Found by the story audit (docs/qa/STORY_AUDIT.md). Each test fails now, for the 
 | STY-37 | MEDIUM | Continue loses the journal: documents read before quitting are gone (the save keeps no journal) | fixed, awaiting critic | hunt-story-export.spec.ts STY-37, story-goto.spec.ts (export Continue) |
 | STY-38 | MEDIUM | nothing warns when one map is in two episodes of a campaign (the first new episode takes every map); the map is played twice and its story is shared | fixed, awaiting critic | hunt-story-audit.test.ts STY-38, story-goto.test.ts |
 | STY-39 | MEDIUM | nothing warns about a cutscene that no event, cutscene or dialogue starts; it is saved but never plays | fixed, awaiting critic | hunt-story-audit.test.ts STY-39 |
-| STY-40 | MEDIUM | the on-screen Skip button at a cutscene question relocks the mouse (relock() in Session.tsx ~1457), so clicking an answer does nothing; keys still work | open | critic4-es-heldout "STY-25, by mouse" |
+| STY-40 | MEDIUM | the on-screen Skip button at a cutscene question relocks the mouse (relock() in Session.tsx ~1457), so clicking an answer does nothing; keys still work | fixed, awaiting critic | critic4-es-heldout "STY-25, by mouse" |
 | STY-41 | LOW | the map check ignores keys given by story "give" actions (dialogue gives a key → still warns locked-no-key and exit-unreachable) | open | critic4-es probe |
-| STY-42 | LOW | at 640x360 with large text, the over-the-action question box covers the cutscene Skip button | open | c3copy-phone-caption-question.png |
+| STY-42 | LOW | at 640x360 with large text, the over-the-action question box covers the cutscene Skip button | fixed, awaiting critic | c3copy-phone-caption-question.png |
+
+### Acceptance test: THE SIGNAL BELOW (2026-12-07)
+
+Phase A of the acceptance test in docs/catalog/requests/acceptance-signal-below-2026-12-07.md: the campaign and all of
+MISSION 01 built through the visible editor (Playwright clicks and keys), then played with the real controls.
+Entries with repro steps: docs/qa/acceptance/TEST_LOG.md. Specs: tests/acceptance/signal-below/ (run with
+playwright.acceptance.config.ts). The brief's USABILITY counts as LOW here unless it blocks a beginner.
+
+| id | sev | bug | status | test |
+| --- | --- | --- | --- | --- |
+| ACC-1 | MEDIUM | the first "New episode" silently takes every map in the project (here all three missions), so Mission 01's episode would also play Missions 02 and 03 unless each is taken out by hand | open | 01-campaign.spec.ts (logs the maps it lists) |
+| ACC-2 | MEDIUM | the Stairs tool builds its steps with the current floor brush even when that is "Opening (hole)" (left over from cutting the stairwell above), so every step is a hole; Problems only says "openings have nothing underneath" | open | 02-m01-floors.spec.ts without its two brush lines before the Stairs tool |
+| ACC-3 | LOW | a key has no "Hidden" switch, so an event cannot reveal a keycard (enemies, weapons and pickups can be hidden); nothing tells the maker why | open | 03-m01-things.spec.ts (prop-hidden absent for the Red key) |
+| ACC-4 | LOW | Game settings → HUD → an objective's object list shows every thing on the map (220 here, 181 of them room-style furniture) and names documents only "Document · Floor 2 · 24,14", not by title | open | 04-m01-story.spec.ts (logs the list) |
+| ACC-5 | LOW | a new wall sign keeps the EXIT template's green board and running-man picture whatever words are typed, so "STORAGE" or "SECURITY OFFICE" looks like an emergency exit; long words shrink until unreadable a few cells away | open | 03-m01-things.spec.ts, shots acc5-*.png |

@@ -33,6 +33,7 @@ export function Modal({
   onClose,
   wide,
   testId,
+  keepFocus,
 }: {
   title: string;
   children: ReactNode;
@@ -40,12 +41,15 @@ export function Modal({
   onClose?: () => void;
   wide?: boolean;
   testId?: string;
+  /** Leave the keyboard where it is (a notice over a window the owner may be typing in: keys never press its OK). */
+  keepFocus?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   // Focus the first box once, when the window opens (not after every change in it).
   useEffect(() => {
+    if (keepFocus) return;
     const el = ref.current;
     const first = el?.querySelector<HTMLElement>('input, [data-autofocus]');
     (first ?? el)?.focus();
@@ -200,6 +204,7 @@ function OneDialog({ d }: { d: DialogState }) {
           title={d.title}
           onClose={done}
           testId="notice-dialog"
+          keepFocus={d.late}
           footer={
             <button className="btn btn-primary" data-autofocus onClick={done}>
               OK

@@ -3850,7 +3850,41 @@ def docs_main(args=()):
             seen.add(key)
             claims.append({'name': e['name'], 'cat': 'Weapons', 'sub': e.get('sub', ''), 'kind': e.get('kind', 'combat'), 'covers': cov,
                            'notes': 'The melee pack (tools/art/melee.py) and arms.py cover this entry; see the "Melee: ..." claims.'})
-    with open(os.path.join(ROOT, 'docs', 'catalog', 'claims', 'melee.json'), 'w', encoding='utf-8') as fh:
+    # The catalog tool matches claims by name (the sub only picks between entries of the same name), so: leave out
+    # claims that only repeat another maker's claim of the same name (the arms.py weapons are claimed in arms.json),
+    # and fold several claims of a name the catalog has once into one claim of that entry.
+    claims_dir = os.path.join(ROOT, 'docs', 'catalog', 'claims')
+    others = {}
+    for fn in os.listdir(claims_dir):
+        if fn.endswith('.json') and fn != 'melee.json':
+            try:
+                items = json.load(open(os.path.join(claims_dir, fn), encoding='utf-8'))
+            except ValueError:
+                continue
+            for it in items if isinstance(items, list) else items.get('claims', []):
+                if isinstance(it, dict) and it.get('cat', 'Weapons') == 'Weapons':
+                    others.setdefault(it.get('name'), set()).update(it.get('covers') or [])
+    entry_subs = {}
+    for e in cat['entries']:
+        if e.get('cat') == 'Weapons':
+            entry_subs.setdefault(e['name'], []).append(e.get('sub', ''))
+    kept, folded, repeated = [], {}, []
+    for c in claims:
+        if set(c['covers']) <= others.get(c['name'], set()):
+            repeated.append(c['name'])
+            continue
+        if len(entry_subs.get(c['name'], [])) == 1:
+            if c['name'] in folded:
+                f = folded[c['name']]
+                f['covers'] = f['covers'] + [x for x in c['covers'] if x not in f['covers']]
+                continue
+            c = dict(c)
+            folded[c['name']] = c
+        kept.append(c)
+    claims = kept
+    if repeated:
+        print('claims left to their other makers:', sorted(set(repeated)))
+    with open(os.path.join(claims_dir, 'melee.json'), 'w', encoding='utf-8') as fh:
         fh.write('[\n' + ',\n'.join('  ' + json.dumps(c, ensure_ascii=False) for c in claims) + '\n]\n')
     # licences
     lines = ['# Melee weapons (tools/art/melee.py)', '',

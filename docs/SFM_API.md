@@ -259,6 +259,15 @@ Its props are:
 - `color`: the built-in person's clothes, 0 to 7;
 - `art`: one of your own sprites, used instead of the built-in person.
 
+A **friendly creature** talks the same way: a person from the creature library
+(such as `enemy_ppl_scientist`), or any creature made friendly with
+`friendly: true`. Its props `name` and `dialogue` work as a person's:
+
+```js
+sfm.placeThing(14, 8, 'enemy_ppl_scientist', { props: { name: 'Dr. Vance', dialogue: d } });
+sfm.placeThing(16, 9, 'enemy_soldier', { props: { friendly: true, name: 'Sergeant Cole', dialogue: d } });
+```
+
 ### Playing and testing
 
 | Call | Does |

@@ -68,7 +68,8 @@ function compute(level: Level): Entry {
   const base = checked.problems;
   const p = store.getState().project;
   const project = p && p.levels.includes(level) ? p : null;
-  const game = project ? [project.episodes, project.campaigns, mapIds(project.levels)] : [];
+  // The game's checks read every map's and the story's "go to" actions too (an episode no "go to" leads into).
+  const game = project ? [project.episodes, project.campaigns, mapIds(project.levels), project.levels, project.story, project.settings.export.play] : [];
   const hit = full.get(level);
   if (hit && hit.base === base && hit.story === story && hit.game.length === game.length && hit.game.every((x, i) => x === game[i])) return hit.entry;
   const problems = [...base, ...validateStory(level, story), ...(project ? validateGame(level, project) : [])].sort(

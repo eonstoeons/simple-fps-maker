@@ -619,6 +619,8 @@ export interface PlayerCarry {
   backpack?: number;
   /** Flags turned on by dialogues and events (they last for the whole game). */
   flags?: string[];
+  /** Keys a story "give" handed over as the map ended (an answer that gives a key and goes to another map): they come along. */
+  keys?: KeyColor[];
   /** Online co-op host: what each guest (by slot) had to shoot with at the end of the map, as the host counted it. */
   guests?: Record<number, { owned: WeaponId[]; ammo: Record<AmmoType, number>; backpack?: number }>;
 }
@@ -1178,6 +1180,8 @@ export class Game {
   private decoded = new Map<string, Promise<AudioBuffer | null>>();
   private volumes = { music: 1, sfx: 1 };
   private giveCount = 0;
+  /** Keys a story "give" handed over as the map ended: they go on to the next map (see PlayerCarry.keys). */
+  private handedKeys = new Set<KeyColor>();
   /** On-screen control helpers (set by the touch controls). */
   assist = { autoFire: false, aim: false };
   private assistFire = false;
@@ -1929,6 +1933,7 @@ export class Game {
       weapon: this.switchTo ?? this.weapon,
       ...(this.backpack > 1 ? { backpack: this.backpack } : {}),
       ...(this.flags.size ? { flags: [...this.flags] } : {}),
+      ...(this.handedKeys.size ? { keys: [...this.handedKeys] } : {}),
       ...(this.net?.role === 'host' && this.netTrust.size
         ? {
             guests: Object.fromEntries(
@@ -2035,7 +2040,9 @@ export class Game {
     this.reserve = { ...noAmmo(), ...kit.reserve };
     this.weapon = this.defs[kit.weapon] ? kit.weapon : (this.owned.values().next().value ?? 'knife');
     this.needWeapons(this.owned);
-    this.keys = new Set();
+    // Keys handed over by the story as the last map ended come along; no others.
+    this.keys = new Set((this.carry?.keys ?? []).filter((k) => k === 'red' || k === 'blue' || k === 'yellow'));
+    this.handedKeys.clear();
     this.cooldown = 0;
     this.restUntil.clear();
     this.reloadLeft = 0;
@@ -2287,6 +2294,11 @@ export class Game {
     if (!this.storyStarted) {
       this.storyStarted = true;
       this.storyRunner.start();
+      // Flags already on as the map starts (carried from an earlier map or episode): their "A flag is turned on" events
+      // run now, once, as if turned on here. Turning one on again later is no change: they do not run again for it.
+      const carried = [...this.carriedFlags].filter((f) => this.flags.has(f));
+      this.carriedFlags.clear();
+      for (const f of carried) this.storyRunner.notify('flag', { flag: f });
     }
     // Multiplayer games never stop for a cutscene.
     if (this.match && this.storyRunner.cutscene) this.skipCutscene();
@@ -2673,6 +2685,21 @@ export class Game {
         this.leaveTo = { episode: a.episode, level: a.level, transition: a.transition };
         this.finish();
         return;
+    }
+  }
+
+  /**
+   * The map is ending: what a story "give" just put at the player's feet (an answer that gives something and goes to
+   * another map, an event that gives and ends the map) is theirs first, so it goes on with them; keys too.
+   */
+  private takeGiven(): void {
+    if (this.isGuest) return;
+    for (const pk of this.pickups) {
+      if (pk.taken || !pk.dropped || !pk.id.startsWith('give-') || !this.takePickup(pk, false)) continue;
+      if (this.match) this.pickupGone(pk);
+      else pk.taken = true;
+      const key = thingInfo(pk.type).key;
+      if (key) this.handedKeys.add(key);
     }
   }
 
@@ -3987,6 +4014,7 @@ export class Game {
       this.finishWaiting = true;
       return;
     }
+    this.takeGiven();
     this.finished = true;
     this.controls.fire = false;
     if (this.net?.role === 'host' && this.mode === 'coop') this.net.event({ k: 'finish' });
@@ -8639,7 +8667,8 @@ export class Game {
     for (const id of save.collected) this.collected.add(id);
     this.flags.clear();
     for (const f of save.flags ?? this.startFlags) if (flagName(f)) this.flags.add(flagName(f));
-    this.carriedFlags = new Set(this.startFlags.filter((f) => this.flags.has(f)));
+    // A save is made after the map started: carried flags have had their events run already.
+    this.carriedFlags = new Set();
     this.storyRunner.load(save.story);
     this.storyStarted = true;
     // The music an event had changed to when the game was saved.

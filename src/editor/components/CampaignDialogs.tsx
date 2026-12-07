@@ -211,7 +211,7 @@ export function CampaignsPanel() {
                   store.openDialog({
                     kind: 'confirm',
                     title: `Delete ${e.name}?`,
-                    message: `It is used by ${users.join(', ')}. Deleting it takes it out of them, and story that goes to it goes on to the next map instead. Its maps stay.`,
+                    message: `It is used by ${users.join(', ')}. Deleting it takes it out of them; story that goes to it then goes to the map it names, if any (Problems lists each one). Its maps stay.`,
                     confirmLabel: 'Delete episode',
                     danger: true,
                     onConfirm: () => {
@@ -235,7 +235,24 @@ export function CampaignsPanel() {
               // The map being edited, when it is in no episode yet (add more in the window that opens).
               levelId && levels.some((l) => l.id === levelId) && !episodes.some((x) => x.levels.includes(levelId)) ? [levelId] : [],
             );
-            if (store.editEpisodes('New episode', (list) => [...list, ep])) store.openDialog({ kind: 'episode', id: ep.id });
+            // With one campaign, a new episode goes into it (last), so the campaign plays it and a "go to" it follows the
+            // campaign's order on; with more, a note says it is in none yet.
+            const only = campaigns.length === 1 ? campaigns[0] : null;
+            const ok = store.edit('New episode', (p) => ({
+              ...p,
+              episodes: [...p.episodes, ep],
+              campaigns: only ? p.campaigns.map((c) => (c.id === only.id ? { ...c, episodes: [...c.episodes, ep.id] } : c)) : p.campaigns,
+            }));
+            if (!ok) return;
+            if (only)
+              store.log(
+                'info',
+                `${ep.name} is in the campaign "${only.name}" too, after its other episodes. Take it out in the campaign's window if players should get there only by a "go to".`,
+                true,
+              );
+            else if (campaigns.length > 1)
+              store.log('info', `${ep.name} is in no campaign yet: add it in a campaign's window. Until then players get there only by a "go to".`, true);
+            store.openDialog({ kind: 'episode', id: ep.id });
           }}
         >
           <Plus size={13} /> New episode

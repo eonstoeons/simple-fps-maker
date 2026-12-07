@@ -10,7 +10,21 @@
 import { useMusicUrl } from './musicUrl';
 import { ArrowRight, Flag, Gauge, Play, RotateCcw, Settings2, Swords, Undo2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { episodeAt, gotoPos, makePlan, nextPos, KEEP_ALL, type CarryRules, type GamePlan, type PlanPos, type PlayTarget, targetKey } from '../project/campaign';
+import {
+  episodeAt,
+  gotoPlace,
+  makePlan,
+  nextPos,
+  sideKeys,
+  withSides,
+  KEEP_ALL,
+  type CarryRules,
+  type GamePlan,
+  type PlanPos,
+  type PlayTarget,
+  type SideKey,
+  targetKey,
+} from '../project/campaign';
 import { scopedStory, type GotoTarget } from '../project/story';
 import { DIFFICULTIES } from '../project/rules';
 import { renameCarry } from '../assets/renamed';
@@ -71,6 +85,8 @@ interface Resume {
   keep: CarryRules | null;
   /** The documents read so far (the journal), in the order read. */
   journal?: string[];
+  /** Episodes and maps outside what is played that a story "go to" led to (see gotoPlace). */
+  side?: SideKey[];
 }
 
 interface Saved extends Partial<Resume> {
@@ -146,7 +162,11 @@ export interface ShellProps {
 
 export function GameShell({ bundle, target, startLevel = null, intros = true, onExit, notReady, getPackage }: ShellProps) {
   const project = bundle.project;
-  const plan = useMemo(() => makePlan(project, target), [project, target]);
+  const basePlan = useMemo(() => makePlan(project, target), [project, target]);
+  // With what a story "go to" added to it (an episode in no campaign, a map in no episode), for the game being played.
+  const [sides, setSides] = useState<{ base: GamePlan; plan: GamePlan } | null>(null);
+  const plan = sides && sides.base === basePlan ? sides.plan : basePlan;
+  const usePlan = (next: GamePlan) => setSides(next === basePlan ? null : { base: basePlan, plan: next });
   const test = !!startLevel;
   const inEditor = !!onExit;
   const startPos = useMemo<PlanPos>(() => {
@@ -185,8 +205,8 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
   const stepsRef = useRef(steps);
   stepsRef.current = steps;
 
-  const levelOf = (pos: PlanPos): Level | null => {
-    const id = plan.episodes[pos.episode]?.levels[pos.level];
+  const levelOf = (pos: PlanPos, p: GamePlan = plan): Level | null => {
+    const id = p.episodes[pos.episode]?.levels[pos.level];
     return project.levels.find((l) => l.id === id) ?? null;
   };
   const seq = (id: string | null | undefined) => (id && project.story.sequences.some((q) => q.id === id) ? id : null);
@@ -197,8 +217,8 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
   const advance = () => setSteps((s) => (s.length > 1 ? s.slice(1) : [{ kind: 'title' }]));
 
   /** What happens before an episode's first map. */
-  const episodeIntro = (e: number): Step[] => {
-    const ep = plan.episodes[e]?.episode;
+  const episodeIntro = (e: number, p: GamePlan = plan): Step[] => {
+    const ep = p.episodes[e]?.episode;
     const out: Step[] = [];
     if (ep && plan.titleCards) out.push({ kind: 'card', episode: e });
     const intro = seq(ep?.intro);
@@ -209,10 +229,13 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
   /** Start a new game at an episode (from the title screen); Continue gives the map's place and what the player brought into it. */
   const newGame = (episode = 0, from: PlanPos | null = null, resume: Resume | null = null) => {
     const pos = from ?? { episode, level: 0 };
+    // Continue where a "go to" had led (an episode outside the campaign): that place again.
+    const p = withSides(project, basePlan, resume?.side);
+    usePlan(p);
     const out: Step[] = [];
     const intro = seq(plan.campaign?.intro);
     if (intro && !from && episode === 0) out.push({ kind: 'sequence', id: intro });
-    if (pos.level === 0) out.push(...episodeIntro(pos.episode));
+    if (pos.level === 0) out.push(...episodeIntro(pos.episode, p));
     out.push({ kind: 'play' });
     setEpisodeTotals(ZERO);
     setGameTotals(ZERO);
@@ -226,8 +249,9 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
   // Remember where the player got to, what they brought into that map and the documents read (exported games: Continue on the title screen).
   useEffect(() => {
     if (inEditor || step.kind !== 'play') return;
-    writeSave(project.id, { target: targetKey(target), pos: run.pos, difficulty, carry: run.carry, keep: run.keep, journal });
-  }, [inEditor, step.kind, run.pos, run.carry, run.keep, difficulty, project.id, target, journal]);
+    const side = sideKeys(plan);
+    writeSave(project.id, { target: targetKey(target), pos: run.pos, difficulty, carry: run.carry, keep: run.keep, journal, ...(side.length ? { side } : {}) });
+  }, [inEditor, step.kind, run.pos, run.carry, run.keep, difficulty, project.id, target, journal, plan]);
 
   /** The map at run.pos is finished; `to`: where a story "go to" action sends the player (absent: on, in order). */
   const mapDone = (carry: PlayerCarry, stats: LevelStats, to: GotoTarget | null = null) => {
@@ -235,10 +259,12 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
     setEpisodeTotals((t) => add(t, stats));
     setGameTotals((t) => add(t, stats));
     // A "go to" (the map's own ending events have run): the episode's ending when the episode changes, the progress
-    // saved, the carry rules, then the place it leads to (it must be in this game) and that episode's intro. One that
-    // leads nowhere goes on in order, as the exit does.
-    const dest = to ? gotoPos(project, plan, run.pos, to) : null;
-    if (to && dest && levelOf(dest)) {
+    // saved, the carry rules, then the place it leads to and that episode's intro. Anywhere in the project: an episode in
+    // no campaign (or a map in no episode) is played as a side episode, after whose last map the game ends. One that
+    // leads nowhere (nothing picked, deleted) goes on in order, as the exit does; the checker says so.
+    const place = to ? gotoPlace(project, plan, run.pos, to) : null;
+    const dest = place?.pos ?? null;
+    if (to && place && dest && levelOf(dest, place.plan)) {
       const other = dest.episode !== run.pos.episode;
       const out: Step[] = [];
       const epEnd = other ? seq(ep?.episode?.ending) : null;
@@ -246,10 +272,12 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
       if (other && ep?.episode && (plan.stats || plan.preview)) out.push({ kind: 'episode-done', episode: run.pos.episode, next: dest.episode });
       const between = seq(to.transition);
       if (between) out.push({ kind: 'sequence', id: between });
-      if (other) out.push(...episodeIntro(dest.episode));
+      if (other) out.push(...episodeIntro(dest.episode, place.plan));
       out.push({ kind: 'play' });
       const keep = other ? plan.carryEpisodes : plan.carryMaps;
-      if (!inEditor) writeSave(project.id, { target: targetKey(target), pos: dest, difficulty, carry, keep, journal });
+      const side = sideKeys(place.plan);
+      if (!inEditor) writeSave(project.id, { target: targetKey(target), pos: dest, difficulty, carry, keep, journal, ...(side.length ? { side } : {}) });
+      usePlan(place.plan);
       setRun((r) => ({ pos: dest, carry, keep, n: r.n + 1 }));
       setSteps(out);
       return;
@@ -330,8 +358,8 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
   );
   /** The map a story "go to" leads to, for the end-of-map screen (null: nowhere in this game, so on in order). */
   const gotoInfo = (to: GotoTarget) => {
-    const dest = gotoPos(project, plan, run.pos, to);
-    const l = dest ? levelOf(dest) : null;
+    const place = gotoPlace(project, plan, run.pos, to);
+    const l = place ? levelOf(place.pos, place.plan) : null;
     return l ? { name: l.name, problem: notReady ? notReady(l) : null } : null;
   };
   const nextInfo = (() => {
@@ -346,7 +374,7 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
     return (
       <TitleScreen
         bundle={bundle}
-        plan={plan}
+        plan={basePlan}
         difficulty={difficulty}
         setDifficulty={setDifficulty}
         inEditor={inEditor}
@@ -379,6 +407,7 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
         canChoose={plan.difficulty.choose && plan.difficulty.changeBetweenEpisodes && step.episode > 0}
         setDifficulty={setDifficulty}
         onGo={advance}
+        onBack={inEditor ? exit : undefined}
       />
     );
   if (step.kind === 'episode-done')
@@ -427,6 +456,7 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
       runKey={`${run.n}-${difficulty}`}
       test={test}
       next={nextInfo}
+      endings={!nextInfo && !!(seq(plan.episodes[run.pos.episode]?.episode?.ending) || seq(plan.campaign?.ending))}
       nextFor={gotoInfo}
       showStats={plan.stats}
       exitLabel={inEditor ? 'Back to the editor' : 'Quit to the title screen'}
@@ -555,7 +585,7 @@ function TitleScreen({
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [episode, setEpisode] = useState(0);
   const saved = inEditor ? null : readSave(project.id, saveTarget);
-  const savedLevel = saved ? plan.episodes[saved.pos.episode]?.levels[saved.pos.level] : null;
+  const savedLevel = saved ? withSides(project, plan, saved.side).episodes[saved.pos.episode]?.levels[saved.pos.level] : null;
   const savedName = savedLevel ? project.levels.find((l) => l.id === savedLevel)?.name : null;
   const many = plan.episodes.length > 1 && plan.episodes.every((e) => e.episode);
   const touchAllowed = project.settings.touch.mode !== 'off' && project.settings.touch.playerCanChange;
@@ -619,7 +649,12 @@ function TitleScreen({
                   data-testid="title-continue"
                   onClick={() => {
                     setDifficulty(saved.difficulty);
-                    onStart(saved.pos.episode, saved.pos, { carry: saved.carry ?? null, keep: saved.keep ?? null, journal: saved.journal ?? [] });
+                    onStart(saved.pos.episode, saved.pos, {
+                      carry: saved.carry ?? null,
+                      keep: saved.keep ?? null,
+                      journal: saved.journal ?? [],
+                      side: saved.side,
+                    });
                   }}
                 >
                   <Play size={15} /> Continue: {savedName}
@@ -680,6 +715,7 @@ function EpisodeCard({
   canChoose,
   setDifficulty,
   onGo,
+  onBack,
 }: {
   bundle: GameBundle;
   plan: GamePlan;
@@ -688,13 +724,22 @@ function EpisodeCard({
   canChoose: boolean;
   setDifficulty: (d: Difficulty) => void;
   onGo: () => void;
+  /** A playtest: back to the editor (a button, and Esc). */
+  onBack?: () => void;
 }) {
   const e = plan.episodes[episode];
   useMenuMusic(bundle, plan.campaign?.transitionMusic);
   const go = useRef(onGo);
   go.current = onGo;
+  const back = useRef(onBack);
+  back.current = onBack;
   useEffect(() => {
     const key = (ev: KeyboardEvent) => {
+      if (ev.code === 'Escape' && back.current && !ev.defaultPrevented) {
+        ev.preventDefault();
+        back.current();
+        return;
+      }
       if (onControl(ev)) return;
       // Not for a held Enter (repeating) from the map before.
       if ((ev.code === 'Enter' || ev.code === 'Space') && !ev.repeat) {
@@ -718,6 +763,11 @@ function EpisodeCard({
         <button className="btn btn-primary" data-testid="episode-card-go" onClick={onGo}>
           <Play size={15} /> Begin
         </button>
+        {onBack && (
+          <button className="btn" data-testid="episode-card-back" onClick={onBack}>
+            <Undo2 size={15} /> Back to the editor
+          </button>
+        )}
       </div>
     </div>
   );

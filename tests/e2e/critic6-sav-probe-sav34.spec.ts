@@ -311,6 +311,15 @@ test('S5. Animation studio: a slow picture chosen with "Picture…" finishes aft
   const after = await shot();
   await page.screenshot({ path: `${SHOTS}/s5-studio-slow-picture.png` });
   console.log(JSON.stringify({ changed: after !== mine, undoBefore, name: await page.getByTestId('st-name').inputValue().catch(() => null) }));
+  let undoneOnce = false;
+  if (after !== mine && (await page.getByTestId('st-undo').isEnabled())) {
+    await page.getByTestId('st-undo').click();
+    await page.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.2);
+    await page.waitForTimeout(200);
+    undoneOnce = (await shot()) === mine;
+    await page.screenshot({ path: `${SHOTS}/s5-studio-after-one-undo.png` });
+  }
+  console.log(JSON.stringify({ undoneOnce, status: await page.getByTestId('st-status').textContent() }));
   expect(after === mine, 'the new drawing is as the owner left it').toBe(true);
   expect(errors).toEqual([]);
 });

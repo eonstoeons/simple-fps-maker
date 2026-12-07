@@ -129,6 +129,11 @@ export interface PlanEpisode {
   episode: Episode | null;
   name: string;
   levels: string[];
+  /**
+   * Not in what was picked to play (an episode in no campaign, a map in no episode): a story "go to" led here. Its maps
+   * play in order; after its last map the game ends.
+   */
+  side?: boolean;
 }
 
 export interface GamePlan {
@@ -141,6 +146,8 @@ export interface GamePlan {
   titleCards: boolean;
   stats: boolean;
   preview: boolean;
+  /** "Play this map only": a "go to" elsewhere ends the game there, as the map's exit does. */
+  only?: boolean;
 }
 
 /** The maps in play order when there are no episodes: the start map first, then the rest as listed. */
@@ -197,7 +204,7 @@ export function makePlan(project: Project, target: PlayTarget): GamePlan {
   }
   if (target.kind === 'map' && known.has(target.id)) {
     const l = project.levels.find((x) => x.id === target.id)!;
-    return { ...base, title: l.name, episodes: [{ episode: null, name: l.name, levels: [l.id] }] };
+    return { ...base, title: l.name, episodes: [{ episode: null, name: l.name, levels: [l.id] }], only: true };
   }
   return { ...base, title: s.title || project.name, episodes: [{ episode: null, name: s.title || project.name, levels: mapsInOrder(project) }] };
 }
@@ -213,7 +220,9 @@ export function nextPos(plan: GamePlan, pos: PlanPos): { pos: PlanPos; newEpisod
   const ep = plan.episodes[pos.episode];
   if (!ep) return null;
   if (pos.level + 1 < ep.levels.length) return { pos: { episode: pos.episode, level: pos.level + 1 }, newEpisode: false };
-  if (pos.episode + 1 < plan.episodes.length) return { pos: { episode: pos.episode + 1, level: 0 }, newEpisode: true };
+  // A "go to" may have added episodes after the plan's own (side ones): the plan's last episode, and each of those, ends the game.
+  if (!ep.side && pos.episode + 1 < plan.episodes.length && !plan.episodes[pos.episode + 1].side)
+    return { pos: { episode: pos.episode + 1, level: 0 }, newEpisode: true };
   return null;
 }
 
@@ -240,6 +249,71 @@ export function gotoPos(project: Project, plan: GamePlan, pos: PlanPos, to: { ep
   if (here >= 0) return { episode: pos.episode, level: here };
   const e = eps.findIndex((x) => x.levels.includes(level));
   return e >= 0 ? { episode: e, level: eps[e].levels.indexOf(level) } : null;
+}
+
+/** A side episode as a save keeps it: the episode's id (null: one map in no episode) and its maps. */
+export interface SideKey {
+  episode: string | null;
+  levels: string[];
+}
+
+/** The side episodes (see PlanEpisode.side) of a plan, for a save. */
+export function sideKeys(plan: GamePlan): SideKey[] {
+  return plan.episodes.filter((e) => e.side).map((e) => ({ episode: e.episode?.id ?? null, levels: e.levels }));
+}
+
+/** The plan with the side episodes a save kept, as far as the project still has them (in their places, or none). */
+export function withSides(project: Project, plan: GamePlan, sides: unknown): GamePlan {
+  if (!Array.isArray(sides) || !sides.length) return plan;
+  const known = new Set(project.levels.map((l) => l.id));
+  const extra: PlanEpisode[] = [];
+  for (const k of sides.slice(0, 50) as Partial<SideKey>[]) {
+    const ep = typeof k?.episode === 'string' ? project.episodes.find((e) => e.id === k.episode) : null;
+    const levels = Array.isArray(k?.levels) ? k.levels.filter((id): id is string => typeof id === 'string' && known.has(id)) : [];
+    if (!levels.length || (k?.episode && !ep)) return plan;
+    extra.push({ episode: ep ?? null, name: ep?.name ?? project.levels.find((l) => l.id === levels[0])!.name, levels, side: true });
+  }
+  return { ...plan, episodes: [...plan.episodes, ...extra] };
+}
+
+/**
+ * Where a story "go to" leads, anywhere in the project: as gotoPos inside the plan; an episode the plan leaves out (one in
+ * no campaign, or another than the one being played), or a map in none of its episodes, is added to the plan as a side
+ * episode (an episode's maps from the one named, or the map alone when it is in no episode), whose maps then play in
+ * order, after whose last map the game ends. Null: it leads nowhere (nothing picked, deleted, an episode with no maps).
+ */
+export function gotoPlace(
+  project: Project,
+  plan: GamePlan,
+  pos: PlanPos,
+  to: { episode: string | null; level: string | null },
+): { plan: GamePlan; pos: PlanPos } | null {
+  const known = new Set(project.levels.map((l) => l.id));
+  const ep = to.episode ? project.episodes.find((e) => e.id === to.episode) : undefined;
+  const mapsOf = (e: Episode) => e.levels.filter((id) => known.has(id));
+  // A plan of episodes plays a named episode as itself (its intro, story and ending), not one of its maps elsewhere.
+  const byEpisode = plan.episodes.some((e) => e.episode);
+  const leftOut = !!ep && mapsOf(ep).length > 0 && byEpisode && !plan.episodes.some((x) => x.episode?.id === ep.id);
+  if (!leftOut || plan.only) {
+    const at = gotoPos(project, plan, pos, to);
+    if (at || plan.only) return at ? { plan, pos: at } : null;
+  }
+  let side: PlanEpisode | null = null;
+  let level = 0;
+  if (ep && mapsOf(ep).length) {
+    const maps = mapsOf(ep);
+    side = { episode: ep, name: ep.name, levels: maps, side: true };
+    level = Math.max(0, to.level ? maps.indexOf(to.level) : 0);
+  } else if (!to.episode && to.level && known.has(to.level)) {
+    const home = project.episodes.find((e) => e.levels.includes(to.level!));
+    const maps = home ? mapsOf(home) : [to.level];
+    side = { episode: home ?? null, name: home?.name ?? project.levels.find((l) => l.id === to.level)!.name, levels: maps, side: true };
+    level = Math.max(0, maps.indexOf(to.level));
+  }
+  if (!side) return null;
+  const same = plan.episodes.findIndex((x) => x.side && (x.episode?.id ?? null) === (side.episode?.id ?? null) && x.levels.join() === side.levels.join());
+  if (same >= 0) return { plan, pos: { episode: same, level } };
+  return { plan: { ...plan, episodes: [...plan.episodes, side] }, pos: { episode: plan.episodes.length, level } };
 }
 
 /**

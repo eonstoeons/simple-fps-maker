@@ -213,6 +213,8 @@ export interface SessionProps {
   /** Go on: `to` is where the map's story sent the player (a "go to" action), or null for the next map. */
   onNext: (carry: PlayerCarry, stats: LevelStats, to: GotoTarget | null) => void;
   onFromStart: () => void;
+  /** The last map: an episode or campaign ending plays after it (a playtest shows it too, before "The end"). */
+  endings?: boolean;
   onDifficulty: (d: Difficulty) => void;
   onExit: () => void;
   /** A multiplayer game (with bots, or online). */
@@ -430,8 +432,11 @@ export function Session(props: SessionProps) {
   };
   const goNextRef = useRef(goNext);
   goNextRef.current = goNext;
-  /** The score screen's main button, which Enter presses too: the next map; after the last one Continue (a playtest: play from the start). */
-  const doneMain = !next && test ? props.onFromStart : goNext;
+  /**
+   * The score screen's main button, which Enter presses too: the next map; after the last one Continue (a playtest:
+   * the endings, as players see them, when there are any; else play from the start).
+   */
+  const doneMain = !next && test && !props.endings ? props.onFromStart : goNext;
   /** Co-op: the host's "go to" takes every player to that map (deathmatch never has one: its story does not run). */
   const away = match && leaving && match.goto ? match.goto(leaving) : null;
   const doneRef = useRef({ goNext: doneMain, restart, shown: false });
@@ -591,12 +596,20 @@ export function Session(props: SessionProps) {
             relockRef.current();
           }
         };
+        let cutFreed = false;
         g.onCutscene = (v) => {
           setCutscene(v);
           if (v) {
             // Mark the game as held before letting go of the mouse, so losing mouse-look is not taken for Esc (a pause).
             heldRef.current = true;
-            if (document.pointerLockElement) document.exitPointerLock();
+            if (document.pointerLockElement) {
+              cutFreed = true;
+              document.exitPointerLock();
+            }
+          } else if (cutFreed) {
+            // Over by itself: back to mouse-look (or, when the browser wants a click first, "Click to look around").
+            cutFreed = false;
+            relockRef.current();
           }
         };
         // A controller works as soon as one is connected (read once a frame, even while paused, for Start).
@@ -962,6 +975,8 @@ export function Session(props: SessionProps) {
     const c = canvasRef.current;
     if (c && document.pointerLockElement !== c) void Promise.resolve(c.requestPointerLock()).catch(() => {});
   };
+  /** Mouse-look asked for and not answered yet: asking again then makes the browser let go in between (a pause). */
+  const lockAsked = useRef(false);
   /** After closing a story screen with a click, go back to mouse-look. */
   const relock = () => {
     if (touch) return;
@@ -974,9 +989,13 @@ export function Session(props: SessionProps) {
     if (g?.dead && !matchRef.current) return;
     const c = canvasRef.current;
     // Not when the map is ending (a "go to" or "end the map" answer): the score screen comes next and its buttons want the mouse.
-    if (c && !pausedRef.current && !gameRef.current?.ending && document.pointerLockElement !== c)
+    if (c && !pausedRef.current && !gameRef.current?.ending && document.pointerLockElement !== c && !lockAsked.current) {
+      lockAsked.current = true;
       // The browser may want a click first (Esc is not one): then show "Click to look around".
-      void Promise.resolve(c.requestPointerLock()).catch(() => setHint(true));
+      void Promise.resolve(c.requestPointerLock())
+        .catch(() => setHint(true))
+        .finally(() => (lockAsked.current = false));
+    }
   };
   // Browsers whose requestPointerLock gives no promise say it failed with an event.
   useEffect(() => {
@@ -1338,7 +1357,8 @@ export function Session(props: SessionProps) {
                 )}
                 {!next && (
                   <button className="btn btn-primary" data-testid="play-from-start" onClick={doneMain}>
-                    {test ? <RotateCcw size={15} /> : <ArrowRight size={15} />} {test ? 'Play from the start' : 'Continue'}
+                    {test && !props.endings ? <RotateCcw size={15} /> : <ArrowRight size={15} />}{' '}
+                    {test && !props.endings ? 'Play from the start' : test ? 'Continue to the ending' : 'Continue'}
                   </button>
                 )}
                 <button className="btn" data-testid="play-again" onClick={restart}>

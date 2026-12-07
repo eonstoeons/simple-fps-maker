@@ -720,3 +720,23 @@ test('16. SAV-3: a request waits; the owner opens project B and draws a room the
   expect(said, 'the request’s undo and redo are refused').toMatchObject({ undo: { ran: false, code: 'project_changed' }, redo: { ran: false, code: 'project_changed' } });
   expect(errors).toEqual([]);
 });
+
+test('17. SAV-3: a request starts and waits before changing anything; the owner presses Ctrl+S; the request then draws and fails: the project is as saved and not marked unsaved', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await home(page);
+  await page.evaluate(async () => {
+    await window.sfm.newProject('Saved first', 'empty');
+    window.sfm.createRoom(30, 2, 6, 6);
+  });
+  await request(page, '', 'sfm.createRoom(2, 2, 6, 6);');
+  await page.keyboard.press('Control+s');
+  await expect.poll(() => page.evaluate(() => window.sfm.isDirty())).toBe(false);
+  expect(await finish(page, false)).toBe('error: the AI got something wrong');
+  await page.waitForTimeout(300);
+  const after = await page.evaluate(() => ({ ai: window.sfm.getCell(2, 2)?.kind, mine: window.sfm.getCell(30, 2)?.kind, dirty: window.sfm.isDirty() }));
+  await page.screenshot({ path: `${SHOTS}/h17-save-before-first-change.png` });
+  expect(after).toEqual({ ai: 'empty', mine: 'wall', dirty: false });
+  expect(errors).toEqual([]);
+});

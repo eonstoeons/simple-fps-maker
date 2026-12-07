@@ -106,18 +106,22 @@ export function installShortcuts(): () => void {
       else if (!s.dialog) store.openDialog({ kind: 'commands' });
       return;
     }
+    // F5 plays, from a text box too (what was typed is kept): never the browser's reload, which would leave the editor.
+    if (e.key === 'F5' && !s.play) {
+      e.preventDefault();
+      if (s.dialog || !s.project) return;
+      // The box keeps what was typed (as on leaving it).
+      if (typing(e)) commitTyping();
+      // Shift+F5: this map only (F5 goes on through its episode and campaign).
+      store.startPlay(e.shiftKey && s.levelId ? { kind: 'map', id: s.levelId } : undefined);
+      return;
+    }
     if (typing(e) || s.dialog || s.play) return;
     // Letters on a closed drop-down are editor keys: they never also change it ("n" set Weather to None).
     if ((e.target as HTMLElement | null)?.tagName === 'SELECT' && e.key.length === 1 && !ctrl && !e.altKey) e.preventDefault();
     if (e.key === '?' && s.project) {
       e.preventDefault();
       store.openDialog({ kind: 'settings', tab: 'keys' });
-      return;
-    }
-    if (e.key === 'F5') {
-      e.preventDefault();
-      // Shift+F5: this map only (F5 goes on through its episode and campaign).
-      if (s.project) store.startPlay(e.shiftKey && s.levelId ? { kind: 'map', id: s.levelId } : undefined);
       return;
     }
 

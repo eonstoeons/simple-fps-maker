@@ -171,6 +171,31 @@ test('C5-4 a floor that hurts never looks harmless without a warning, whatever r
   expect(lies).toEqual([]);
 });
 
+// C5-4b (SFM_API replaceTexture: "Replacing floor_lava, floor_acid or floor_slime on a floor made to
+// hurt with it (setHazard) takes the hurt with it: the floor then hurts only if its new picture does").
+test('C5-4b replacing the picture of a lava, acid or slime floor takes the hurt with it', async ({ page }) => {
+  await open(page, 'C5-4b');
+  const r = await page.evaluate(() => {
+    const sfm = window.sfm;
+    sfm.createRoom(2, 2, 12, 10);
+    const out: Record<string, unknown> = {};
+    for (const kind of ['lava', 'acid', 'slime'] as const) {
+      const steps = sfm.history().undo.length;
+      sfm.setHazard([{ x: 5, y: 5 }], kind);
+      sfm.replaceTexture(`floor_${kind}`, 'floor_tile', { surface: 'floor' });
+      const c = sfm.getCell(5, 5)!;
+      out[kind] = { floor: c.floor, hazard: c.hazard ?? null };
+      while (sfm.history().undo.length > steps) sfm.undo();
+    }
+    return out;
+  });
+  expect(r).toEqual({
+    lava: { floor: 'floor_tile', hazard: null },
+    acid: { floor: 'floor_tile', hazard: null },
+    slime: { floor: 'floor_tile', hazard: null },
+  });
+});
+
 // ------------------------------------------------------------------------------------------------
 // C5-5 (API-39, the classic game template's lava hall): restyle and reset keep the lava looking like
 // lava, and in play it still burns; water that burns (acid sewer) keeps its water and its burn.
@@ -316,6 +341,8 @@ test('C5-7 every map drag whose release is lost (window blur, tab hidden, or the
           document.dispatchEvent(new Event('visibilitychange'));
           delete (document as unknown as Record<string, unknown>).hidden;
         });
+      // Blur or hidden alone ends the hold, before the mouse comes back over the map.
+      const freed = ending === 'no button' ? null : await busyNow(page);
       for (const y of [32, 34]) {
         const p = await cellPoint(page, 22, y);
         await mouse(cdp, 'mouseMoved', p.x, p.y, 0);
@@ -323,8 +350,8 @@ test('C5-7 every map drag whose release is lost (window blur, tab hidden, or the
       const painted = await page.evaluate(() => [32, 34].filter((y) => window.sfm.getCell(22, y)!.kind !== 'empty').length);
       const after = await busyNow(page);
       const made = await swapped(page);
-      const got = JSON.stringify({ during, waited, painted, after, made });
-      if (got !== JSON.stringify({ during: 'busy', waited: true, painted: 0, after: null, made: 'done' })) bad.push(`${tool} / ${ending}: ${got}`);
+      const got = JSON.stringify({ during, waited, freed, painted, after, made });
+      if (got !== JSON.stringify({ during: 'busy', waited: true, freed: null, painted: 0, after: null, made: 'done' })) bad.push(`${tool} / ${ending}: ${got}`);
       await page.evaluate(() => {
         window.sfm.createRoom(2, 2, 14, 12);
         window.sfm.createRoom(30, 2, 10, 8);
@@ -509,6 +536,11 @@ test('C5-12 one meaning of a room: selectRoom, applyRoomStyle, resetRoomTextures
       await page.mouse.click(p.x, p.y, { button: 'right' });
       await page.getByRole('menuitem', { name: /Select this room/ }).click();
       const menu = await lit();
+      // AI_GUIDE: "two rooms joined by sfm.connect stay two rooms, and the corridor is an area of its own".
+      if (name === 'connected') {
+        const want = x === 15 ? 10 : 48;
+        if (styled.split(',').length !== want) diffs.push(`connected at ${x},${y}: applyRoomStyle changes ${styled.split(',').length} cells, not the ${want} of ${x === 15 ? 'the corridor' : 'one room'}`);
+      }
       for (const [way, cells] of [
         ['selectRoom', picked],
         ['double-click', dbl],
@@ -549,6 +581,38 @@ test('C5-13 a 201st episode by copyEpisode is refused, or kept after reopen', as
     return (window.sfm.getProject() as unknown as { episodes: unknown[] }).episodes.length;
   }, made.id);
   expect(after, `copyEpisode ${made.said}; ${made.episodes} episodes before reopen`).toBe(made.episodes);
+});
+
+// C5-13b (API-29 row and SFM_API limits): one past each limit is refused at once.
+test('C5-13b the 101st objective, 201st episode, 101st campaign, a lift past 128, music name 81 and credits 6001 are refused', async ({ page }) => {
+  await open(page, 'C5-13b');
+  const r = await page.evaluate(() => {
+    const sfm = window.sfm;
+    const story = (sfm as unknown as { story: Record<string, (...a: unknown[]) => unknown> }).story;
+    sfm.createRoom(2, 2, 12, 10);
+    const map = sfm.getProject()!.levels[0].id;
+    const said = (f: () => unknown) => {
+      try {
+        const v = f();
+        return v === null || v === false ? 'refused' : 'taken';
+      } catch {
+        return 'threw';
+      }
+    };
+    for (let i = 0; i < 100; i++) story.addObjective(`Objective ${i}`);
+    const eps: string[] = [];
+    for (let i = 0; i < 200; i++) eps.push(story.addEpisode(`Episode ${i}`, [map]) as string);
+    for (let i = 0; i < 100; i++) story.addCampaign(`Campaign ${i}`, [eps[i]]);
+    return {
+      objective: said(() => story.addObjective('One too many')),
+      episode: said(() => story.addEpisode('One too many', [map])),
+      campaign: said(() => story.addCampaign('One too many', [eps[0]])),
+      lift: said(() => sfm.setLift([{ x: 4, y: 4 }], { to: 129 })),
+      music: said(() => sfm.makeMusic({ name: 'm'.repeat(81) } as never)),
+      credits: said(() => sfm.setHud({ credits: 'c'.repeat(6001) })),
+    };
+  });
+  expect(r).toEqual({ objective: 'threw', episode: 'threw', campaign: 'threw', lift: 'threw', music: 'threw', credits: 'threw' });
 });
 
 // API-33 (row: "a dialogue line's when may name a thing that doesn't exist; accepted and never

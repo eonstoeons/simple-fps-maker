@@ -15,9 +15,10 @@ import { cellAt, doorAxis, inBounds, wallSides } from './ops';
 import { SPAN_PIT, buildSpace, cellSpan, reachableSpans, spanAt, type Space } from './space';
 import { deadEndStairs } from './stairs';
 import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT, SKY, type Cell, type CellPos, type Floor, type KeyColor, type Level, type Thing } from './types';
-import type { CutsceneStep, EventAction, Story } from './story';
-import { mapsInTwoEpisodes } from './campaign';
+import { storyActions, type CutsceneStep, type EventAction, type Story } from './story';
+import { mapsInTwoEpisodes, parseTarget, storyHolders } from './campaign';
 import { canTalk } from './conversation';
+import { flagName } from './dialogue';
 import { storyUse } from './story-maps';
 import type { Project } from './types';
 
@@ -1100,6 +1101,17 @@ export function validateStory(level: Level, story?: Story): Problem[] {
         message: `The dialogue "${d.name}" has ${gone === 1 ? 'a line that waits' : `${gone} lines or choices that wait`} for an enemy that is not on this map, so ${gone === 1 ? 'it never shows' : 'they never show'}.`,
         hint: 'Open it (Story tab) and pick an enemy on this map under "Only if", or take that condition off.',
       });
+    // An answer with no words shows as its number alone.
+    const blank = d.lines.find((l) => l.choices.some((c) => !c.text.trim()));
+    if (blank) {
+      const q = blank.text.trim();
+      add({
+        id: `dialogue-answer-blank:${d.id}`,
+        severity: 'warning',
+        message: `The dialogue "${d.name}" has an answer with no words${q ? ` (after "${q.length > 40 ? `${q.slice(0, 40)}…` : q}")` : ''}: the player sees only its number.`,
+        hint: "Open it (Story tab, or the person's Properties) and type what the answer says, or delete the answer.",
+      });
+    }
   }
 
   // "Every time" flag events that turn each other's flags off and on again: they go round and round.
@@ -1262,7 +1274,10 @@ export function validateStory(level: Level, story?: Story): Problem[] {
  * they share its story), and "go to" actions (its events and cutscenes, and the dialogues it starts) that lead
  * nowhere, to an episode or map that was deleted, or to a map not in the episode they name.
  */
-export function validateGame(level: Level, project: Pick<Project, 'episodes' | 'campaigns' | 'levels' | 'story'>): Problem[] {
+export function validateGame(
+  level: Level,
+  project: Pick<Project, 'episodes' | 'campaigns' | 'levels' | 'story'> & { settings?: Pick<Project['settings'], 'export'> },
+): Problem[] {
   const out: Problem[] = [];
   for (const c of project.campaigns) {
     const twice = mapsInTwoEpisodes(project as Project, c).find((x) => x.level === level.id);
@@ -1276,6 +1291,8 @@ export function validateGame(level: Level, project: Pick<Project, 'episodes' | '
       });
   }
   const ls = level.story ?? { events: [], cutscenes: [] };
+  // The campaigns that play this map (in one of their episodes).
+  const playedIn = project.campaigns.filter((c) => project.episodes.some((e) => c.episodes.includes(e.id) && e.levels.includes(level.id)));
   const gotos: { who: string; a: Extract<CutsceneStep, { do: 'goto' }> }[] = [];
   const note = (who: string) => (a: CutsceneStep) => {
     if (a.do === 'goto') gotos.push({ who, a });
@@ -1298,16 +1315,135 @@ export function validateGame(level: Level, project: Pick<Project, 'episodes' | '
               : ep && a.level && !ep.levels.includes(a.level)
                 ? `a map that is not in the episode "${ep.name}" (it starts at the episode's first map instead)`
                 : null;
-    if (!why || said.has(`${who}>${why}`)) return;
-    said.add(`${who}>${why}`);
+    if (why) {
+      if (said.has(`${who}>${why}`)) return;
+      said.add(`${who}>${why}`);
+      out.push({
+        id: `goto-nowhere:${i}`,
+        levelId: level.id,
+        severity: 'warning',
+        message: `${who} goes to ${why}.`,
+        hint: 'Open it (Story tab) and pick where its "Go to another episode or map" leads.',
+      });
+      return;
+    }
+    // It leads somewhere: outside the campaign that plays this map, it is played all the same, and the game ends after it.
+    const map = !a.episode && a.level ? project.levels.find((l) => l.id === a.level) : undefined;
+    const homes = ep ? [ep] : map ? project.episodes.filter((e) => e.levels.includes(map.id)) : [];
+    if (map && !homes.length && project.episodes.length) {
+      if (said.has(`${who}>alone:${map.id}`)) return;
+      said.add(`${who}>alone:${map.id}`);
+      out.push({
+        id: `goto-map-alone:${i}`,
+        levelId: level.id,
+        severity: 'warning',
+        message: `${who} goes to the map "${map.name}", which is in no episode: it plays that map alone, and then the game ends.`,
+        hint: 'Put the map in an episode (Campaigns tab), or pick the episode it belongs to as well (an episode that was deleted leaves just its map).',
+      });
+      return;
+    }
+    const outside = playedIn.filter((c) => !homes.some((e) => c.episodes.includes(e.id)));
+    if (!homes.length || !outside.length || said.has(`${who}>outside:${homes[0].id}`)) return;
+    said.add(`${who}>outside:${homes[0].id}`);
     out.push({
-      id: `goto-nowhere:${i}`,
+      id: `goto-outside-campaign:${i}`,
       levelId: level.id,
-      severity: 'warning',
-      message: `${who} goes to ${why}.`,
-      hint: 'Open it (Story tab) and pick where its "Go to another episode or map" leads.',
+      severity: 'info',
+      message: `${who} goes to the episode "${homes[0].name}", which is not in the campaign ${andList(outside.map((c) => `"${c.name}"`))}: it is played there all the same, and the game ends after its last map.`,
+      hint: 'To go on in the campaign afterwards, add the episode to the campaign (open it in the Campaigns tab).',
     });
   });
+  // "Go to"s that run as each map starts, leading round and round: the player never gets to play.
+  {
+    const startGoto = (l: Level | undefined): string | null => {
+      for (const e of l?.story?.events ?? []) {
+        if (e.trigger.kind !== 'start') continue;
+        for (const a of e.actions) {
+          if (a.do !== 'goto') continue;
+          const ep = a.episode ? project.episodes.find((x) => x.id === a.episode) : undefined;
+          const to = a.level && (!ep || ep.levels.includes(a.level)) ? a.level : (ep?.levels[0] ?? null);
+          if (to && project.levels.some((x) => x.id === to)) return to;
+        }
+      }
+      return null;
+    };
+    const path = [level.id];
+    let at = startGoto(level);
+    while (at && !path.includes(at)) {
+      path.push(at);
+      at = startGoto(project.levels.find((l) => l.id === at));
+    }
+    if (at === level.id) {
+      const names = path.map((id) => `"${project.levels.find((l) => l.id === id)?.name ?? '?'}"`);
+      out.push({
+        id: `goto-loop:${level.id}`,
+        levelId: level.id,
+        severity: 'warning',
+        message:
+          path.length === 1
+            ? `"${level.name}" goes to itself as it starts (a "go to" in an event that runs when the map starts): it starts over and over, and the player never gets to play.`
+            : `${[...names, names[0]].join(' → ')}: each goes on to the next as it starts (a "go to" in an event that runs when the map starts), round and round, and the player never gets to play.`,
+        hint: 'Start the "go to" some other way (when the player walks into an area, uses something, or turns a flag on), or take it out of one of these maps.',
+      });
+    }
+  }
+  // Events waiting for a flag nothing on this map turns on: if an earlier map did (the flag carried in), they run as this
+  // map starts; if nothing anywhere does, they never run.
+  {
+    const ons = (list: readonly (EventAction | CutsceneStep)[]) => list.flatMap((a) => (a.do === 'flag' && a.on && a.flag ? [flagName(a.flag)] : []));
+    const lineOns = (d: (typeof project.story.dialogues)[number]) =>
+      d.lines.flatMap((l) => [...l.set, ...l.choices.flatMap((c) => c.set)].filter((s) => s.on).map((s) => flagName(s.flag)));
+    const epEvents = project.episodes.filter((e) => e.levels.includes(level.id)).flatMap((e) => e.story?.events ?? []);
+    const events = [...ls.events, ...epEvents];
+    const here = new Set<string>([
+      ...events.flatMap((e) => ons(e.actions)),
+      ...ls.cutscenes.flatMap((c) => ons(c.steps)),
+      ...startedDialogues(level, project.story).flatMap((d) => [...ons(talkActions(d)), ...lineOns(d)]),
+    ]);
+    let anywhere: Set<string> | null = null;
+    for (const e of events) {
+      if (e.trigger.kind !== 'flag' || !e.trigger.flag) continue;
+      const f = flagName(e.trigger.flag);
+      if (!f || here.has(f)) continue;
+      if (!anywhere) {
+        anywhere = new Set<string>(project.story.dialogues.flatMap(lineOns));
+        for (const a of storyActions(storyHolders(project), project.story)) if (a.do === 'flag' && a.on && a.flag) anywhere.add(flagName(a.flag));
+      }
+      out.push({
+        id: `flag-event-carried:${e.id}`,
+        levelId: level.id,
+        severity: 'info',
+        message: anywhere.has(f)
+          ? `The event "${e.name}" waits for the flag "${f}", which only other maps turn on: when it is already on as this map starts (carried from an earlier map), the event runs then, once.`
+          : `The event "${e.name}" waits for the flag "${f}", which nothing turns on (no event, cutscene, line or answer): it never runs.`,
+        hint: anywhere.has(f)
+          ? 'Nothing to do if that is the plan. Played on its own (this map only), the flag is off and the event waits.'
+          : 'Turn the flag on somewhere (an event, a line or an answer), or check its name.',
+      });
+    }
+  }
+  // An episode no campaign has and no "go to" leads into: players of the campaign never get there (said on its first map).
+  const exported = project.settings ? parseTarget(project.settings.export.play) : null;
+  if (project.campaigns.length && (!exported || exported.kind === 'campaign')) {
+    const known = new Set(project.levels.map((l) => l.id));
+    for (const e of project.episodes) {
+      if (e.levels.find((id) => known.has(id)) !== level.id || project.campaigns.some((c) => c.episodes.includes(e.id))) continue;
+      let led = false;
+      for (const a of storyActions(storyHolders(project), project.story))
+        if (a.do === 'goto' && (a.episode === e.id || (!a.episode && a.level && e.levels.includes(a.level)))) {
+          led = true;
+          break;
+        }
+      if (led) continue;
+      out.push({
+        id: `episode-unreached:${e.id}`,
+        levelId: level.id,
+        severity: 'warning',
+        message: `The episode "${e.name}" is in no campaign, and no "go to" leads there: players of ${andList(project.campaigns.map((c) => `"${c.name}"`))} never get to it.`,
+        hint: 'Add it to a campaign (open the campaign in the Campaigns tab), or make a "go to" lead there.',
+      });
+    }
+  }
   // Dialogues, documents and story sequences this map uses that play in one other episode only: here they do not start.
   const here = project.episodes.filter((e) => e.levels.includes(level.id));
   const st = project.story;

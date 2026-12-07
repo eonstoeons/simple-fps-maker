@@ -90,6 +90,11 @@ export function DialogueBox({
     const p = textRef.current;
     if (p && p.scrollHeight > p.clientHeight + 1) p.scrollTop = p.scrollHeight;
   }, [typed]);
+  // A question in full, with its answers taking the room below: it is read from its first line.
+  useEffect(() => {
+    const p = textRef.current;
+    if (p && full && view.choices.length) p.scrollTop = 0;
+  }, [full, view.n, view.choices.length]);
   // The choice picked with the keys stays in sight.
   useEffect(() => {
     const list = choicesRef.current;
@@ -266,7 +271,7 @@ export function DialogueBox({
                     onChoose(i);
                   }}
                 >
-                  <kbd>{i + 1}</kbd> {c}
+                  <kbd>{i + 1}</kbd> {c.trim() || '…'}
                 </button>
               </li>
             ))}

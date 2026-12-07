@@ -27,8 +27,29 @@ function mapPlace(project: Project, id: string): string {
   return places.length ? places.join('; ') : 'in no episode yet';
 }
 
-/** "Used on: Reception, Lab" (or nowhere yet) under a dialogue, document, speaker or story sequence. */
-const usedOn = (maps: readonly Level[] | undefined) => (maps?.length ? `Used on: ${maps.map((l) => l.name).join(', ')}` : 'Not used on a map yet');
+/**
+ * "Used on: Reception, Lab" (or nowhere yet) under a dialogue, document, speaker or story sequence; a story sequence
+ * also by the campaigns and episodes that open or end with it.
+ */
+const usedOn = (maps: readonly Level[] | undefined, also: readonly string[] = []) => {
+  const on = maps?.length ? `Used on: ${maps.map((l) => l.name).join(', ')}` : '';
+  const as = also.length ? `${on ? '; ' : 'Used as: '}${also.join(', ')}` : '';
+  return on || as ? on + as : 'Not used on a map yet';
+};
+
+/** The campaigns and episodes that open or end with a story sequence: 'the campaign "The Game" introduction'. */
+function sequenceRoles(project: Project, id: string): string[] {
+  const out: string[] = [];
+  for (const c of project.campaigns) {
+    if (c.intro === id) out.push(`the campaign "${c.name}" introduction`);
+    if (c.ending === id) out.push(`the campaign "${c.name}" ending`);
+  }
+  for (const e of project.episodes) {
+    if (e.intro === id) out.push(`the episode "${e.name}" introduction`);
+    if (e.ending === id) out.push(`the episode "${e.name}" ending`);
+  }
+  return out;
+}
 
 /** Move or copy an event to another map; when it refers to things that map does not have, say so first. */
 function sendEvent(from: Level, ev: GameEvent, to: Level, copy: boolean): void {
@@ -506,7 +527,12 @@ export function StoryPanel({ objects }: { objects?: ReactNode }) {
         icon={<Film size={14} />}
         testId="story-seqs"
         empty="Slides with pictures, text, music and narration: for the opening, between maps, the ending, or from an event."
-        items={withUse(story.sequences.map((q) => ({ id: q.id, name: q.name, note: `${q.slides.length} slide${q.slides.length === 1 ? '' : 's'}` })))}
+        items={withUse(story.sequences.map((q) => ({ id: q.id, name: q.name, note: `${q.slides.length} slide${q.slides.length === 1 ? '' : 's'}` }))).map(
+          (q) => ({
+            ...q,
+            used: usedOn(use.get(q.id), sequenceRoles(project, q.id)),
+          }),
+        )}
         newLabel="New story sequence"
         onOpen={(id) => store.openDialog({ kind: 'story-seq', id })}
         onNew={() => {

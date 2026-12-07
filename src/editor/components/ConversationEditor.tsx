@@ -7,7 +7,7 @@
  */
 import { MessageSquarePlus, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { ANSWER_DOES, readSimple, speakerFor, talkerName, writeSimple, type SimpleTalk, type TalkAnswer } from '../../project/conversation';
-import { newChoice, newDialogue, newLine, type Dialogue } from '../../project/dialogue';
+import { newChoice, newDialogue, newLine, newSpeaker, type Dialogue } from '../../project/dialogue';
 import { blankStep, type EventAction } from '../../project/story';
 import type { Thing } from '../../project/types';
 import { commands } from '../commands';
@@ -30,7 +30,11 @@ const focusSoon = (testId: string) => requestAnimationFrame(() => document.query
 /** The speaker their lines use: the first line's. */
 const speakerOf = (d: Dialogue | null) => d?.lines.find((l) => l.speaker)?.speaker ?? null;
 
-/** Rename someone; the speaker made for them (the one with their old name) is renamed too. */
+/**
+ * Rename someone; the speaker made for them (the one with their old name) is renamed too. A speaker other dialogues use
+ * as well (two guards both called "Guard") is not: this one gets a speaker of their own with the new name, the others
+ * keep theirs.
+ */
 export function renameTalker(thing: Thing, name: string): void {
   const before = talkerName(thing);
   const id = typeof thing.props.dialogue === 'string' ? thing.props.dialogue : null;
@@ -38,8 +42,22 @@ export function renameTalker(thing: Thing, name: string): void {
   const after = talkerName({ type: thing.type, props: { ...thing.props, name: name.trim() } });
   const story = store.getState().project?.story;
   const spk = speakerOf(story?.dialogues.find((d) => d.id === id) ?? null);
-  if (spk && after !== before && story?.speakers.find((s) => s.id === spk)?.name === before)
+  const was = story?.speakers.find((s) => s.id === spk);
+  if (!spk || !was || after === before || was.name !== before) return;
+  const shared = story!.dialogues.some((d) => d.id !== id && d.lines.some((l) => l.speaker === spk));
+  if (!shared) {
     store.editStory('Rename speaker', (s) => ({ ...s, speakers: s.speakers.map((x) => (x.id === spk ? { ...x, name: after } : x)) }));
+    return;
+  }
+  // Their look and voice as before, under a new id and the new name.
+  const { id: _old, ...look } = was;
+  void _old;
+  const own = newSpeaker(after, { ...look, name: after });
+  store.editStory('Rename speaker', (s) => ({
+    ...s,
+    speakers: [...s.speakers, own],
+    dialogues: s.dialogues.map((d) => (d.id === id ? { ...d, lines: d.lines.map((l) => (l.speaker === spk ? { ...l, speaker: own.id } : l)) } : d)),
+  }));
 }
 
 /** Their name: shown as "Talk to …" and over what they say. */
@@ -127,6 +145,13 @@ export function ConversationEditor({ thing }: { thing: Thing }) {
                   className="icon-btn danger"
                   aria-label={`Delete line ${i + 1}`}
                   data-testid={`talk-line-${i}-delete`}
+                  // The answers come after the last line: the only line goes only once they are gone (they would go with it).
+                  disabled={simple.lines.length === 1 && simple.answers.length > 0}
+                  data-tip={
+                    simple.lines.length === 1 && simple.answers.length > 0
+                      ? 'The answers come after this line: delete them first, or change its words'
+                      : undefined
+                  }
                   onClick={() => save('Delete line', { ...simple, lines: simple.lines.filter((_, k) => k !== i) })}
                 >
                   <Trash2 size={13} />

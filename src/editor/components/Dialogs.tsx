@@ -564,6 +564,8 @@ function ResizeDialog() {
 }
 
 const SHORTCUTS: [string, string][] = [
+  ['F5', 'Play: from this map on through its episode and campaign'],
+  ['Shift+F5', 'Play this map only'],
   ['Ctrl+S', 'Save'],
   ['Ctrl+Z', 'Undo'],
   ['Ctrl+Y or Ctrl+Shift+Z', 'Redo'],

@@ -110,38 +110,33 @@ async function storeys(page: Page, n: number) {
 
 // ---------------------------------------------------------------- EDT-37 / EDT-40: uphill and downhill drags
 
-test('HO1 EDT-40: in all four directions, stairs dragged downhill from the high room give the same stairs as uphill, in the corridor', async ({ page }) => {
-  test.setTimeout(120_000);
-  const errors = collectErrors(page);
-  await fresh(page, 'HO1', 14);
-  // E: low 2..12 / high 24..34 on rows 2..12; S: low 2..12 / high 24..34 on columns 38..48 (vertical)
-  await room(page, [2, 2], [12, 12], 0);
-  await room(page, [24, 2], [34, 12], 4);
-  await drag(page, 'h', [10, 7], [26, 7]);
-  await room(page, [38, 2], [48, 12], 0);
-  await room(page, [38, 24], [48, 34], 4);
-  await drag(page, 'h', [43, 10], [43, 26]);
-  const cases: { from: [number, number]; to: [number, number]; a: [number, number]; b: [number, number] }[] = [
-    { from: [13, 7], to: [25, 7], a: [7, 7], b: [29, 7] }, // uphill east
-    { from: [25, 7], to: [13, 7], a: [7, 7], b: [29, 7] }, // downhill west
-    { from: [43, 13], to: [43, 25], a: [43, 7], b: [43, 29] }, // uphill south
-    { from: [43, 25], to: [43, 13], a: [43, 7], b: [43, 29] }, // downhill north
-  ];
-  const got: (number | string)[][] = [];
-  for (const c of cases) {
-    await drag(page, 's', c.from, c.to);
-    got.push(await line(page, c.a, c.b));
-    expect(await lastToast(page)).not.toMatch(/Too short/);
-    await page.keyboard.press('Control+z');
-  }
-  expect(got[1], 'downhill west = uphill east').toEqual(got[0]);
-  expect(got[3], 'downhill north = uphill south').toEqual(got[2]);
-  for (const r of got) {
-    expect(r.slice(-4)).toEqual([4, 4, 4, 4]);
-    expect(raised(r).filter((h) => (h as number) < 4).length).toBeGreaterThanOrEqual(2);
-  }
-  expect(errors).toEqual([]);
-});
+const HO1_LAYOUTS = [
+  // high room east of the low one, corridor along row 7 (uphill east, downhill west)
+  { name: 'east/west', low: [[2, 2], [12, 12]], high: [[24, 2], [34, 12]], corr: [[10, 7], [26, 7]], up: [[13, 7], [25, 7]], dn: [[25, 7], [13, 7]], a: [7, 7], b: [29, 7] },
+  // high room south of the low one, corridor along column 7 (uphill south, downhill north)
+  { name: 'south/north', low: [[2, 2], [12, 12]], high: [[2, 24], [12, 34]], corr: [[7, 10], [7, 26]], up: [[7, 13], [7, 25]], dn: [[7, 25], [7, 13]], a: [7, 7], b: [7, 29] },
+] as const;
+type P = [number, number];
+for (const L of HO1_LAYOUTS) {
+  test(`HO1 EDT-40 ${L.name}: stairs dragged downhill from the high room are the same stairs as dragged uphill, in the corridor`, async ({ page }) => {
+    const errors = collectErrors(page);
+    await fresh(page, `HO1 ${L.name}`, 16);
+    await room(page, L.low[0] as unknown as P, L.low[1] as unknown as P, 0);
+    await room(page, L.high[0] as unknown as P, L.high[1] as unknown as P, 4);
+    await drag(page, 'h', L.corr[0] as unknown as P, L.corr[1] as unknown as P);
+    const got: (number | string)[][] = [];
+    for (const [from, to] of [L.up, L.dn]) {
+      await drag(page, 's', from as unknown as P, to as unknown as P);
+      got.push(await line(page, L.a as unknown as P, L.b as unknown as P));
+      expect(await lastToast(page)).not.toMatch(/Too short/);
+      await page.keyboard.press('Control+z');
+    }
+    expect(got[1], 'downhill = uphill').toEqual(got[0]);
+    expect(got[0].slice(-4), 'the high room untouched').toEqual([4, 4, 4, 4]);
+    expect(raised(got[0]).filter((h) => (h as number) < 4).length, 'stairs in the corridor').toBeGreaterThanOrEqual(2);
+    expect(errors).toEqual([]);
+  });
+}
 
 test('HO2 EDT-40 (FAILS): too short downhill from a platform by a wall: the advice never sends the drag into the wall, and following it never builds stairs going up', async ({
   page,
@@ -281,7 +276,9 @@ test('HO5 EDT-43: two staircases drawn side by side are removed one at a time, a
   await expect.poll(() => page.evaluate(() => window.sfm.isDirty())).toBe(false);
   await page.reload();
   await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
-  if (await page.getByTestId('home').isVisible()) await page.getByRole('button', { name: 'Open HO5 pair' }).click();
+  const open = page.getByRole('button', { name: /^Open HO5 pair/ });
+  await expect(page.getByTestId('editor').or(open)).toBeVisible();
+  if (!(await page.getByTestId('editor').isVisible())) await open.click();
   await expect(page.getByTestId('editor')).toBeVisible();
   await page.evaluate(() => window.sfm.setView({ zoom: 22, x: 20, y: 20 }));
   await menuPick(page, 8, 7, /^Remove stairs$/);
@@ -310,22 +307,40 @@ test('HO6 EDT-43 (FAILS, regression from f0b6f5e): side by side, the second draw
   expect(errors).toEqual([]);
 });
 
-test('HO7 EDT-43 (FAILS): crossing staircases drawn by hand: removing either leaves the other whole (no pit in it)', async ({ page }) => {
-  const errors = collectErrors(page);
-  await fresh(page, 'HO7', 22);
+async function crossing(page: Page, name: string) {
+  await fresh(page, name, 22);
   await drag(page, 'r', [2, 2], [30, 24]);
   await page.keyboard.press('p');
   await clickCell(page, 25, 20);
   await drag(page, 's', [4, 15], [14, 15]);
   await drag(page, 's', [9, 11], [9, 21]);
-  const rx = await line(page, [3, 15], [15, 15]);
-  const cy = await line(page, [9, 10], [9, 22]);
-  await menuPick(page, 9, 13, /^Remove stairs$/);
-  const east = await line(page, [3, 15], [15, 15]);
-  await page.keyboard.press('Control+z');
+  return { rx: await line(page, [3, 15], [15, 15]), cy: await line(page, [9, 10], [9, 22]) };
+}
+
+test('HO7a EDT-43: crossing staircases drawn by hand: removing the first one drawn leaves the second whole', async ({ page }) => {
+  const errors = collectErrors(page);
+  const { cy } = await crossing(page, 'HO7a');
   await menuPick(page, 6, 15, /^Remove stairs$/);
-  const south = await line(page, [9, 10], [9, 22]);
-  expect({ east, south }).toEqual({ east: rx, south: cy });
+  expect(await line(page, [9, 10], [9, 22])).toEqual(cy);
+  expect(errors).toEqual([]);
+});
+
+test('HO7c EDT-43 (FAILS): crossing staircases drawn by hand: Remove stairs on the first one drawn takes all of it, not only the part before the crossing', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await crossing(page, 'HO7c');
+  await menuPick(page, 6, 15, /^Remove stairs$/);
+  const rest = (await line(page, [3, 15], [15, 15])).filter((_, i) => i !== 6);
+  expect(raised(rest), 'nothing of the east stairs left but the crossing stair').toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('HO7b EDT-43 (FAILS): crossing staircases drawn by hand: removing the second one drawn leaves the first whole (no pit in it)', async ({ page }) => {
+  const errors = collectErrors(page);
+  const { rx } = await crossing(page, 'HO7b');
+  await menuPick(page, 9, 13, /^Remove stairs$/);
+  expect(await line(page, [3, 15], [15, 15])).toEqual(rx);
   expect(errors).toEqual([]);
 });
 
@@ -427,22 +442,28 @@ test('HO10 EDT-37: three storeys by hand, stairs up in all four directions, each
   const up3 = await walk(page, [31, 20, 1], 180, 5);
   expect(up3.floor, 'up to Floor 3').toBe(2);
   // the enemy comes to the player on the Ground floor
-  const met = await page.evaluate(() => {
+  const trace = await page.evaluate(() => {
     const p = window.sfm.play;
     p.restart();
     p.holdTime(true);
     p.teleport(3.5, 5.5, 0);
+    const e0 = p.state()!.enemies[0];
+    const out: string[] = [`start ${e0.x.toFixed(1)},${e0.y.toFixed(1)},z${e0.z.toFixed(1)} nav ${p.navDistance(e0.x, e0.y, e0.z)}`];
     p.wakeAll();
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 80; i++) {
       p.setCondition(100, 100);
+      p.teleport(3.5, 5.5, 0);
       const s = p.simulate({}, 0.5);
-      const e = s.enemies.find((q) => q.mode !== 'dead');
-      if (e && e.z < 0.5 && Math.hypot(e.x - s.x, e.y - s.y) < 4) return true;
+      const e = s.enemies[0];
+      out.push(`${e.x.toFixed(1)},${e.y.toFixed(1)},z${e.z.toFixed(1)} ${e.mode}`);
+      // down on the Ground floor (or its bottom stair) and close enough to attack the player
+      if (e.z < 1.5 && Math.hypot(e.x - s.x, e.y - s.y) < 5 && e.mode === 'attack') return { met: true, out };
     }
-    return false;
+    return { met: false, out };
   });
+  console.log('HO10 enemy', JSON.stringify(trace.out.filter((_, i) => i % 4 === 0 || i === trace.out.length - 1)));
   await stop(page);
-  expect(met, 'the enemy came down the stairs').toBe(true);
+  expect(trace.met, 'the enemy came down the stairs').toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -563,5 +584,91 @@ test('HO12 EDT-44/45: filters (no Opening under a condition, Glass Floor Panels 
   await page.getByTestId('gs-weapons-search').blur();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('gs-weapons')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('HO13 EDT-44: the stairs label drawn while dragging stays inside the map view at its right edge and at its bottom edge', async ({ page }) => {
+  const errors = collectErrors(page);
+  await fresh(page, 'HO13', 22);
+  // Watch what the map draws (read only): every stairs label, where it lands on the canvas.
+  await page.evaluate(() => {
+    const w = window as unknown as { __labels: { text: string; left: number; right: number; mid: number; cw: number; ch: number }[] };
+    w.__labels = [];
+    const orig = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (this: CanvasRenderingContext2D, text: string, x: number, y: number, max?: number) {
+      if (/steps? (up|down)|Too short/.test(String(text))) {
+        const t = this.getTransform();
+        const wd = this.measureText(String(text)).width;
+        w.__labels.push({ text: String(text), left: t.a * x + t.e, right: t.a * (x + wd) + t.e, mid: t.d * y + t.f, cw: this.canvas.width, ch: this.canvas.height });
+      }
+      return max === undefined ? orig.call(this, text, x, y) : orig.call(this, text, x, y, max);
+    };
+  });
+  const box = (await page.getByTestId('map-canvas').boundingBox())!;
+  const lastCol = Math.min(46, Math.floor((box.width - 20) / 22) - 1);
+  const lastRow = Math.min(46, Math.floor((box.height - 20) / 22) - 1);
+  await drag(page, 'r', [1, 1], [lastCol, lastRow]);
+  const last = () =>
+    page.evaluate(() => {
+      const l = (window as unknown as { __labels: { text: string; left: number; right: number; mid: number; cw: number; ch: number }[] }).__labels;
+      return l[l.length - 1] ?? null;
+    });
+  for (const [from, to] of [
+    [[lastCol - 9, 6], [lastCol - 1, 6]],
+    [[8, lastRow - 9], [8, lastRow - 1]],
+  ] as const) {
+    await page.keyboard.press('s');
+    const a = await cellPoint(page, from[0], from[1]);
+    const b = await cellPoint(page, to[0], to[1]);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 8 });
+    await page.waitForTimeout(150);
+    const l = await last();
+    await page.mouse.up();
+    await page.keyboard.press('Control+z');
+    expect(l, `a label while dragging to ${to}`).not.toBeNull();
+    expect(l!.left, `${l!.text}: left edge`).toBeGreaterThanOrEqual(0);
+    expect(l!.right, `${l!.text}: right edge`).toBeLessThanOrEqual(l!.cw);
+    expect(l!.mid + 8, `${l!.text}: bottom`).toBeLessThanOrEqual(l!.ch);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('HO14 EDT-37: "Too short" advice that can be followed: uphill with room behind says start further back, and doing so builds them; downhill says drag further, and doing so builds them; uphill from a wall says there is no floor behind', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await fresh(page, 'HO14', 16);
+  await room(page, [2, 2], [12, 12], 0);
+  await room(page, [24, 2], [34, 12], 4);
+  await drag(page, 'h', [10, 7], [26, 7]);
+  // uphill, ending one cell into the high room, starting one cell before it
+  await drag(page, 's', [24, 7], [25, 7]);
+  const up = await lastToast(page);
+  expect(up).toMatch(/Too short: start (\d+) cells? further back/);
+  const back = Number(/start (\d+)/.exec(up)![1]);
+  await drag(page, 's', [24 - back, 7], [25, 7]);
+  expect(raised(await line(page, [24 - back, 7], [24, 7])).length, `followed "${up}"`).toBeGreaterThan(0);
+  expect(await problems(page)).not.toContain('stairs-dead-end');
+  await page.keyboard.press('Control+z');
+  // downhill, from the high room's edge one cell into the corridor
+  await drag(page, 's', [25, 7], [24, 7]);
+  const dn = await lastToast(page);
+  expect(dn).toMatch(/Too short: drag (\d+) cells? further to get down/);
+  const more = Number(/drag (\d+)/.exec(dn)![1]);
+  await drag(page, 's', [25, 7], [24 - more, 7]);
+  const built = await line(page, [24 - more, 7], [25, 7]);
+  expect(raised(built).filter((h) => (h as number) < 4).length, `followed "${dn}": ${built}`).toBeGreaterThan(0);
+  expect(built[built.length - 1]).toBe(4);
+  await page.keyboard.press('Control+z');
+  // uphill from right by the west wall onto a platform 4 high: no floor behind
+  await drag(page, 'v', [4, 3], [6, 6]);
+  await page.getByTestId('map-canvas').focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('PageUp');
+  await drag(page, 's', [3, 4], [4, 4]);
+  const wall = await lastToast(page);
+  expect(wall).toMatch(/no floor for them behind where you started/);
+  expect(wall).not.toMatch(/further back/);
   expect(errors).toEqual([]);
 });

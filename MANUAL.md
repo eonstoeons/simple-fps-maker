@@ -528,7 +528,7 @@ Players can skip a cutscene (unless you turn that off); skipping still does its 
 
 ![The Episodes & campaigns tab](docs/manual/images/campaigns-tab.jpg)
 
-- An **episode** is some of your maps in order, with a name, description, cover picture, title card picture, and an opening and ending story. A map can be in more than one episode. **New episode** starts with the map you are editing (unless it is in an episode already); add the others in its window.
+- An **episode** is some of your maps in order, with a name, description, cover picture, title card picture, and an opening and ending story. A map can be in more than one episode. **New episode** starts with the map you are editing (unless it is in an episode already); add the others in its window. When the project has one campaign, a new episode joins it at the end (a message says so; Ctrl+Z takes it back). With two or more, it joins none until you add it.
 - A **campaign** is episodes in order, played as one game with a title screen.
 
 Without any, the game plays every map in order, starting with the start map.
@@ -544,17 +544,21 @@ A campaign sets:
 - **Screens:** each episode's title card, the score after each map, and what comes next;
 - **Pictures and music:** the title screen picture and music, music between maps, and the opening and ending stories.
 
-The ▶ button beside an episode or campaign plays it from its title screen. **Play** in the toolbar starts on the map you are editing and goes on as players get it: through the campaign the map is in (or else its episode), with the episode's ending, the next title card and intro. On the first map of an episode, the episode's title card and intro come first (and on the campaign's first map, the campaign's intro), so you see what players see; **Begin** or **Skip** goes past them. Further into an episode, Play starts straight on the map. The small button beside it (or **Shift+F5**) plays that map only: no title card or intro, and the game ends at its exit. Export plays your first campaign, unless you choose otherwise.
+The ▶ button beside an episode or campaign plays it from its title screen. **Play** in the toolbar starts on the map you are editing and goes on as players get it: through the campaign the map is in (or else its episode), with the episode's ending, the next title card and intro. On the first map of an episode, the episode's title card and intro come first (and on the campaign's first map, the campaign's intro), so you see what players see; **Begin** or **Skip** goes past them, and **Back to the editor** (or Esc) on the title card stops. On the last map, **Continue to the ending** on the score screen plays the episode's ending and the campaign's ending. Further into an episode, Play starts straight on the map. The small button beside it (or **Shift+F5**) plays that map only: no title card or intro, and the game ends at its exit. Export plays your first campaign, unless you choose otherwise.
 
 A map in two episodes of one campaign is played twice, and both episodes share its story: the map checker points it out. To give the second episode its own story, copy the map.
 
-**Copy** beside an episode makes copies of its maps too, so changing the copy never changes the original. **Delete** asks first when a campaign or a "go to" uses the episode; its maps stay, and a "go to" that led there goes on to the next map instead (the map checker points it out).
+**Copy** beside an episode makes copies of its maps too, so changing the copy never changes the original. **Delete** asks first when a campaign or a "go to" uses the episode; its maps stay, and a "go to" that led there goes to the map it names, if any, which is then played alone (the map checker points each one out).
 
 A dialogue, document or story sequence plays in every episode unless you choose otherwise: **Plays in** (in its window, once there are episodes) can make it **Only in** one episode. In the others it does not start (a person with that conversation has nothing to say), and the map checker says where it is still used. A co-op game goes by the episode its map is in, as a game alone does.
 
 ### Going to another episode or map
 
 The action **Go to another episode or map** leaves the map for another episode (it starts at its first map) or another map, for example to branch the story: "Go to the docks" goes on to episode 3, "Go to the lab" to episode 2. Use it in an event, a cutscene step, a dialogue line, or on a dialogue choice: there **goes to** offers **Go to episode…** and **Go to map…** beside the lines.
+
+It goes to any episode or map of the project, even one the campaign being played leaves out: that episode is played through its own maps, and then the game ends (a map in no episode is played alone). The map checker notes each such "go to", and warns about an episode in no campaign that nothing leads to. A "go to" in an event that runs as the map starts, leading round and round between maps, is a warning too: the player would never get to play.
+
+What the story gave the player (with **Give the player something**) goes with them, keys too, even when the same answer also goes to another map.
 
 The map ends as at its exit (its "reaches the exit" events run first). When the episode changes, its ending plays, then the score and what comes next, then the **story in between** (if you pick one), then the new episode's title card and opening; the progress is saved before that, so Continue starts there. What the player keeps follows the campaign's rules. In co-op every player goes there together; deathmatch games ignore it.
 
@@ -651,7 +655,8 @@ Good to know:
 | Ctrl+C / Ctrl+X / Ctrl+V | Copy / cut / paste part of the map |
 | Delete | Clear what is selected |
 | Esc | Clear the selection; cancel picking on the map or pasting |
-| F5 | Play |
+| F5 | Play (from a text box too: what you typed is kept) |
+| Shift+F5 | Play this map only |
 | Space + drag, middle mouse drag, arrow keys | Move around the map (or use the scroll bars or the Grab tool) |
 | Mouse wheel | Zoom |
 | + / − / 0 | Zoom in / zoom out / fit what's drawn (press 0 again for the whole map) |
@@ -816,7 +821,7 @@ Lines and choices can depend on a condition. A line whose condition isn't met is
 - the player has a key;
 - an enemy is dead (pick it on the map).
 
-An event can start when a flag turns on: for example, answering "Open it" turns on `door_open`, and an event **When a flag is turned on** opens the door.
+An event can start when a flag turns on: for example, answering "Open it" turns on `door_open`, and an event **When a flag is turned on** opens the door. A flag turned on on an earlier map and carried in (already on as the map starts) runs that map's **When a flag is turned on** events once, as it starts; the map checker notes which events wait for a flag only other maps turn on.
 
 ### Starting a dialogue
 

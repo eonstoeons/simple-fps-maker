@@ -26,6 +26,9 @@
  * Built-in sounds and music are made in code, so there is nothing to leave out.
  * Pictures this file does not know about (a list added later) are never left out.
  */
+import { endlessOf } from '../project/endlessSettings';
+import { allThemes, themeKit } from '../project/generator/catalog';
+import { generateMap } from '../project/generator';
 import { BUILTIN_SPRITES, BUILTIN_TEXTURES, WEAPON_FRAMES, enemySheetUrl, getSprite, packWeaponSprites } from '../assets/builtin';
 import { CLASSIC_ENEMY_IDS, CREATURE_LIST, PROP_LIST, getCreature, getProp } from '../assets/library';
 import { LEFT_OUT_URL } from '../assets/leftOut';
@@ -109,7 +112,17 @@ export function usedBuiltins(project: Project): UsedBuiltins {
     u.creatures.add('zombie');
     if ((multiplayer.horde?.bossEvery ?? 0) > 0) u.creatures.add('boss');
   }
+  // Endless mode and Random map make maps in the game: everything their themes can use is kept.
+  if (endlessOf(settings).on) for (const v of endlessPictures(project)) walk(v);
   return u;
+}
+
+/** What Endless maps can show: each allowed theme's kit (looks, rooms, creatures, weapons, props) and a sample map of it. */
+function endlessPictures(project: Project): unknown[] {
+  const e = endlessOf(project.settings);
+  const all = allThemes();
+  const themes = e.themes.length ? all.filter((t) => e.themes.includes(t.id)) : all;
+  return themes.flatMap((t) => [themeKit(t), generateMap({ theme: t.id, size: 'small', complexity: 3, music: false, code: 'KEEP-0001' }).level]);
 }
 
 /** Every built-in picture this file can leave out, with what it is ("texture:wall_concrete"). */

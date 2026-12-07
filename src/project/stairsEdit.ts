@@ -78,8 +78,7 @@ const dirOf = (s: StairsShape) => (s.axis === 'x' ? { x: s.climb, y: 0 } : { x: 
 export const climbsToward = (s: StairsShape): string => COMPASS[`${dirOf(s).x},${dirOf(s).y}`];
 
 export type StairsResult =
-  | { ok: true; level: Level; shape: StairsShape; cells: CellPos[]; text: string }
-  | { ok: false; why: string; shape: StairsShape | null; cells: CellPos[] };
+  { ok: true; level: Level; shape: StairsShape; cells: CellPos[]; text: string } | { ok: false; why: string; shape: StairsShape | null; cells: CellPos[] };
 
 /**
  * The staircase `run` on floor f changed as asked. `wall`: the texture for any wall built beside the new
@@ -87,7 +86,13 @@ export type StairsResult =
  */
 export function changeStairs(level: Level, f: number, run: StairRun, change: StairsChange, wall: string): StairsResult {
   const was = stairsShape(level, f, run);
-  if (!was) return { ok: false, why: 'These stairs are not one straight staircase (they cross other stairs, or their lanes differ): remove them and draw them again to change them.', shape: null, cells: [] };
+  if (!was)
+    return {
+      ok: false,
+      why: 'These stairs are not one straight staircase (they cross other stairs, or their lanes differ): remove them and draw them again to change them.',
+      shape: null,
+      cells: [],
+    };
   const floor = level.floors[f];
   const above = level.floors[f + 1];
   const rise = above ? above.elevation - floor.elevation : null;
@@ -158,8 +163,10 @@ export function changeStairs(level: Level, f: number, run: StairRun, change: Sta
   const end = cells[(s.length - 1) * s.width - firstLane(s.width)];
   const built = buildStairs(cleared, f, s.foot, end, opts);
   const plan = built.plan;
-  if (plan.startHeight !== was.base) return refuse(`The floor behind the bottom stair is at height ${plan.startHeight}: the stairs would start from there.`, s, cells);
-  if (plan.endHeight !== s.top) return refuse(`Past the top stair the floor is at height ${plan.endHeight}: stairs there have to end at that height.`, s, cells);
+  if (plan.startHeight !== was.base)
+    return refuse(`The floor behind the bottom stair is at height ${plan.startHeight}: the stairs would start from there.`, s, cells);
+  if (plan.endHeight !== s.top)
+    return refuse(`Past the top stair the floor is at height ${plan.endHeight}: stairs there have to end at that height.`, s, cells);
   if (plan.needs || plan.cells.length !== cells.length) return refuse('The stairs would not fit there.', s, cells);
   let next = built.level;
   // The floor above is opened only for stairs that climb up into it (as a drag up to it does).
@@ -170,7 +177,10 @@ export function changeStairs(level: Level, f: number, run: StairRun, change: Sta
   const mark = cellAt(made, s.foot.x, s.foot.y)?.stairs ?? 0;
   if (number && mark && mark !== number) {
     const own = made.cells.flatMap((c, i) => (c.stairs === mark ? [i] : []));
-    next = replaceFloor(next, updateCells(made, own, (c) => ({ ...c, stairs: number })));
+    next = replaceFloor(
+      next,
+      updateCells(made, own, (c) => ({ ...c, stairs: number })),
+    );
   }
   return { ok: true, level: next, shape: s, cells, text };
 

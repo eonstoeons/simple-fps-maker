@@ -9,7 +9,15 @@ import { changeStairs, shapeCells, stairsShape, type StairsChange } from './stai
 import { OPEN, type Floor, type Level } from './types';
 
 const tex = { wall: 'wall_concrete', floor: 'floor_concrete', ceiling: 'ceil_panels' };
-const opts: StairsOptions = { width: 1, stepHeight: 1, direction: 'up', floor: 'floor_concrete', ceiling: 'ceil_panels', wall: 'wall_concrete', step: 'trim_step' };
+const opts: StairsOptions = {
+  width: 1,
+  stepHeight: 1,
+  direction: 'up',
+  floor: 'floor_concrete',
+  ceiling: 'ceil_panels',
+  wall: 'wall_concrete',
+  step: 'trim_step',
+};
 const on = (l: Level, f: number, fn: (fl: Floor) => Floor) => editFloor(l, l.floors[f].id, fn);
 
 /** The same room (inside x 1..20, y 1..12) on the ground and on Floor 2 (10 up), stairs from (3, 11) north to Floor 2. */

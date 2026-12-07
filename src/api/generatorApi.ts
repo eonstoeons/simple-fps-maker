@@ -26,7 +26,8 @@ import { describePlan, validatePlan } from '../project/generator/graph';
 import { addGenerated, addRun, contextOf, generateRun as makeRun } from '../project/generator/project';
 import { LOCK_KEYS, randomOptions, type LockKey } from '../project/generator/randomize';
 import { SCORE_NAMES, diagnose } from '../project/generator/score';
-import type { Project } from '../project/types';
+import type { EndlessSettings, Project } from '../project/types';
+import { SIZES, endlessOf, normalizeEndless } from '../project/endlessSettings';
 import { bad, didYouMean, failNull, shown } from './errors';
 
 /** What each option means, in plain words (sfm.generator.options().explain). */
@@ -197,5 +198,26 @@ export const generatorCalls = {
     if (!o.code) base.code = codeFrom(crypto.getRandomValues(new Uint32Array(1))[0]);
     const r = randomOptions(base, keys, o.chaos ?? 30);
     return addOne(generate(r, ctx(), now), 'Random map');
+  },
+  /** Endless mode and Random map on the title screen (Game settings → Endless). Only what is given changes; returns the settings now. */
+  setEndless(patch: Partial<EndlessSettings>): EndlessSettings | null {
+    const p = store.getState().project;
+    if (!p) return failNull('no_project', 'No project is open.', 'Open or make one first: await sfm.newProject("My game", "empty").');
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) bad(`sfm.setEndless needs an object like { on: true }, not ${shown(patch)}.`);
+    for (const k of ['on', 'randomMap', 'keepWeapons', 'music'] as const)
+      if (patch[k] !== undefined && typeof patch[k] !== 'boolean') bad(`sfm.setEndless: ${k} must be true or false, not ${shown(patch[k])}.`);
+    if (patch.size !== undefined && !SIZES.includes(patch.size)) bad(`sfm.setEndless: size must be one of ${SIZES.join(', ')}, not ${shown(patch.size)}.`);
+    if (patch.complexity !== undefined && !(Number.isInteger(patch.complexity) && patch.complexity >= 1 && patch.complexity <= 5))
+      bad(`sfm.setEndless: complexity must be a whole number from 1 to 5, not ${shown(patch.complexity)}.`);
+    if (patch.climb !== undefined && ![0, 1, 2].includes(patch.climb))
+      bad(`sfm.setEndless: climb must be 0 (slowly), 1 or 2 (fast), not ${shown(patch.climb)}.`);
+    if (patch.themes !== undefined) {
+      if (!Array.isArray(patch.themes)) bad(`sfm.setEndless: themes must be a list of theme ids, not ${shown(patch.themes)}.`);
+      const ids = allThemes().map((t) => t.id);
+      for (const t of patch.themes)
+        if (!ids.includes(t)) bad(`sfm.setEndless: there is no theme ${shown(t)}.${didYouMean(String(t), ids)} Themes: ${ids.join(', ')}.`);
+    }
+    store.updateGameSettings('Endless settings', (s) => ({ ...s, endless: normalizeEndless({ ...endlessOf(s), ...patch }) }));
+    return endlessOf(store.getState().project!.settings);
   },
 };

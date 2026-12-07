@@ -16,6 +16,8 @@ import { commands, placeRefusal } from '../commands';
 import type { Ghost as MapGhost } from '../map/render';
 import { brushProps, exitAt, inMap, placeExactly, START_ON_EXIT, ToolInput, towardFrom, type ToolKeys, type ToolPoint } from '../map/toolInput';
 import { EDGE_TEXT, peelCeiling, peelCell } from '../map/peel';
+import { climbsToward } from '../../project/stairsEdit';
+import { editStairs, selectedStairs, stairsPreview } from '../stairsEdit';
 import { store } from '../store';
 import { toolInfo } from '../tools';
 import type { ToolId } from '../types';
@@ -298,8 +300,31 @@ const tools3d = new ToolInput((level, ghost) => {
   drawn.ghost = ghost;
 });
 
-/** A drag with a drawing tool under way. */
-export const drawing = (): boolean => tools3d.active;
+/**
+ * Selected stairs being dragged with the Select tool (the owner's spec 7, §13): where the press was, on
+ * the plane of the stair pressed, and how far they are moved now.
+ */
+let moving: { z: number; from: CellPos; by: CellPos } | null = null;
+
+/** A drag with a drawing tool under way (or selected stairs being moved). */
+export const drawing = (): boolean => tools3d.active || !!moving;
+
+/** The ghost of the stairs moved by `by`: where they would go, green, or red with why not. */
+function stairsGhost(by: CellPos): MapGhost {
+  const r = stairsPreview({ move: by });
+  const n = Math.abs(by.x) + Math.abs(by.y);
+  const way = [by.y < 0 ? `${-by.y} north` : by.y > 0 ? `${by.y} south` : '', by.x > 0 ? `${by.x} east` : by.x < 0 ? `${-by.x} west` : '']
+    .filter(Boolean)
+    .join(', ');
+  const label = !r
+    ? ''
+    : !n
+      ? 'Drag to move the stairs'
+      : !r.ok
+        ? `Can't move them there: ${r.why}`
+        : `Move stairs ${way} (still climbing ${climbsToward(r.shape)})`;
+  return { cells: r?.cells ?? [], label, labelAt: r?.cells.at(-1), tone: r && !r.ok && n ? 'invalid' : 'normal' };
+}
 
 /** A press with a drawing tool (or Select): the tool starts there, as a press on the map. */
 export function startDrawing(t: Target, keys: ToolKeys): void {
@@ -312,7 +337,18 @@ export function startDrawing(t: Target, keys: ToolKeys): void {
   }
   drawn.floor = t.floor;
   drawn.z = t.kind === 'wall' && t.face ? t.face.bottom : t.z;
-  picked = store.getState().tool === 'select' && t.kind !== 'object' ? { floorId: floor.id, i: t.cell.y * floor.width + t.cell.x, ceiling: isCeiling(t) } : null;
+  // A press on stairs already selected, with Select: a drag moves them (a click leaves them as they are).
+  const sel = store.getState().tool === 'select' && t.kind !== 'object' && !isCeiling(t) ? selectedStairs() : null;
+  if (sel && sel.f === t.floor && sel.run.cells.includes(t.cell.y * floor.width + t.cell.x)) {
+    moving = { z: t.z, from: t.cell, by: { x: 0, y: 0 } };
+    drawn.z = sel.run.base;
+    drawn.level = null;
+    drawn.ghost = stairsGhost(moving.by);
+    view3d.changed();
+    return;
+  }
+  picked =
+    store.getState().tool === 'select' && t.kind !== 'object' ? { floorId: floor.id, i: t.cell.y * floor.width + t.cell.x, ceiling: isCeiling(t) } : null;
   tools3d.press({ floorId: floor.id, mx: t.hx, my: t.hy, cell: t.cell, thing: t.kind === 'object' ? (t.id ?? undefined) : undefined }, 0, keys);
   view3d.changed();
 }
@@ -320,6 +356,17 @@ export function startDrawing(t: Target, keys: ToolKeys): void {
 /** The pointer moved with the press held: painting follows the surfaces of that storey; a shape, its floor's plane. */
 export function drawTo(level: Level, space: Space, ray: Ray, keys: ToolKeys): void {
   const floor = level.floors[drawn.floor];
+  if (moving && floor) {
+    // On the plane of the stair pressed, so the stairs stay under the pointer as it goes.
+    const t = (moving.z * UNIT - ray.o[1]) / ray.d[1];
+    if (!(t > 0) || !Number.isFinite(t)) return;
+    const by = { x: Math.floor(ray.o[0] + ray.d[0] * t) - moving.from.x, y: Math.floor(ray.o[2] + ray.d[2] * t) - moving.from.y };
+    if (by.x === moving.by.x && by.y === moving.by.y) return;
+    moving.by = by;
+    drawn.ghost = stairsGhost(by);
+    view3d.changed();
+    return;
+  }
   if (!tools3d.active || !floor) return;
   const hit = PAINT_TOOLS.has(store.getState().tool) ? pickFace(level, space, ray) : null;
   let x: number;
@@ -337,6 +384,17 @@ export function drawTo(level: Level, space: Space, ray: Ray, keys: ToolKeys): vo
 
 /** Let go (`done` false: the drag was dropped; what was painted stays, a room not let go is not built). */
 export function endDrawing(done: boolean): void {
+  if (moving) {
+    const by = moving.by;
+    moving = null;
+    drawn.level = null;
+    drawn.ghost = null;
+    // Let go where they fit: moved, one undo step (where they do not, editStairs says why and nothing changes).
+    if (done && (by.x || by.y)) editStairs({ move: by });
+    view3d.refresh?.();
+    view3d.changed();
+    return;
+  }
   if (!tools3d.active) return;
   tools3d.release(done);
   drawn.level = null;

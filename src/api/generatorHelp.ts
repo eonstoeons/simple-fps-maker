@@ -138,4 +138,29 @@ export const GENERATOR_HELP: Record<string, HelpEntry> = {
     example: "sfm.randomMap({ mode: 'horde', locks: { theme: 'zombie' }, chaos: 60 })",
     fails: 'null',
   },
+  setEndless: {
+    group: 'Game settings',
+    about:
+      'Endless mode (Game settings → Endless): an Endless button on the title screen that plays generated maps one after another, harder as the run goes on, and an optional Random map button. Only what is given changes. One undo step.',
+    args: [
+      {
+        name: 'patch',
+        type: '{ … }',
+        about: 'What to change.',
+        fields: [
+          opt('on', 'boolean', 'The Endless button on the title screen.'),
+          opt('randomMap', 'boolean', 'Also a Random map button: one random map, then back.'),
+          opt('themes', 'string[]', 'The themes maps are made in (sfm.generator.themes()); empty: any.'),
+          opt('size', "'small' | 'medium' | 'large' | 'huge'", 'The size of the first maps; it grows every 3 steps.'),
+          opt('complexity', 'integer', 'The complexity of the first maps, 1 to 5.'),
+          opt('climb', '0 | 1 | 2', 'How fast it gets harder: 0 every 5 maps, 1 every 3, 2 every 2.'),
+          opt('keepWeapons', 'boolean', 'Keep weapons, ammunition and health between maps.'),
+          opt('music', 'boolean', 'Music that fits each map.'),
+        ],
+      },
+    ],
+    returns: '{ on, randomMap, themes, size, complexity, climb, keepWeapons, music }',
+    example: "sfm.setEndless({ on: true, themes: ['zombie', 'hell'], climb: 2 })",
+    fails: 'null',
+  },
 };

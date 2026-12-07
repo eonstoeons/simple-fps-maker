@@ -643,6 +643,8 @@ export interface GameSettings {
 export interface EndlessSettings {
   /** The title screen has an Endless button. */
   on: boolean;
+  /** The title screen also has a Random map button: one random map (randomizer), then back. */
+  randomMap: boolean;
   /** The themes its maps may have (generator theme ids); empty: any. */
   themes: string[];
   /** The size of the first maps (they grow as the run goes on). */

@@ -21,6 +21,8 @@ import { textureCache } from '../map/textureCache';
 import { rightErases } from '../map/toolInput';
 import { EDGE_TEXT } from '../map/peel';
 import { contextItems } from '../map/MapCanvas';
+import { findStairs } from '../../project/stairs';
+import { stairsMenuItems } from '../stairsEdit';
 import { ContextMenu, type MenuItem } from '../components/ContextMenu';
 import {
   aim,
@@ -292,8 +294,15 @@ function menuItems(floor: Floor, m: { floor: number; cell: CellPos; mx: number; 
   if (m.mx < 0) return [{ label: EDGE_TEXT, disabled: true }];
   const level = store.level;
   const erase = level && !m.edge ? menuDelete(level, m.floor, m.cell, !!m.ceiling) : { label: EDGE_TEXT, run: null };
+  const items = contextItems(floor, m.cell, m.mx, m.my, erase);
+  // Stairs: turned, wider or narrower, or sent up, from here too (the owner's spec 7, §13).
+  const run = level && !m.edge ? findStairs(floor, m.cell) : null;
+  if (level && run) {
+    const last = items.reduce((k, it, i) => (!it.separator && /stairs/i.test(it.label) ? i : k), -1);
+    items.splice(last + 1, 0, ...stairsMenuItems(level, m.floor, run));
+  }
   // What a menu item changes shows at once (a second click then meets what is there now).
-  return contextItems(floor, m.cell, m.mx, m.my, erase).map((it) =>
+  return items.map((it) =>
     !it.separator && it.action
       ? {
           ...it,
@@ -406,6 +415,7 @@ function Live3D() {
       wrap.dataset.edge = target?.edge ? '1' : '';
       // What a drag with a drawing tool would make, in words ("10 steps up to Floor 2 …"), as drawn by the pointer.
       wrap.dataset.preview = drawing() ? (drawn.ghost?.label ?? '') : '';
+      wrap.dataset.previewOk = drawing() && drawn.ghost?.tone === 'invalid' ? '0' : '1';
     };
     const request = () => {
       if (!raf && !disposed) raf = requestAnimationFrame(frame);

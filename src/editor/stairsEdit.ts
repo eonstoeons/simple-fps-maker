@@ -3,7 +3,8 @@
  * would make (for the buttons and the 3D preview), and the change itself as one undo step that keeps the
  * stairs selected.
  */
-import { changeStairs, type StairsChange, type StairsResult } from '../project/stairsEdit';
+import { changeStairs, stairsShape, type StairsChange, type StairsResult } from '../project/stairsEdit';
+import type { MenuItem } from './components/ContextMenu';
 import { findStairs, floorStairs, type StairRun } from '../project/stairs';
 import type { Level } from '../project/types';
 import { stairsOptions } from './commands';
@@ -40,4 +41,28 @@ export function editStairs(change: StairsChange): boolean {
   const run = ok && floor ? findStairs(floor, r.shape.foot) : null;
   if (run) store.setSelection({ cells: run.cells });
   return ok;
+}
+
+/** The 3D view's right-click menu on stairs: turn them, make them wider or narrower, send them up (greyed out where they would not fit). */
+export function stairsMenuItems(level: Level, f: number, run: StairRun): MenuItem[] {
+  const shape = stairsShape(level, f, run);
+  if (!shape) return [];
+  const wall = stairsOptions().wall;
+  const item = (label: string, c: StairsChange): MenuItem => ({
+    label,
+    disabled: !changeStairs(level, f, run, c, wall).ok,
+    action: () => {
+      store.setSelection({ cells: run.cells });
+      editStairs(c);
+    },
+  });
+  const above = level.floors[f + 1];
+  const up = above ? changeStairs(level, f, run, { top: 'above' }, wall) : null;
+  return [
+    item('Turn stairs 90° left', { turn: -1 }),
+    item('Turn stairs 90° right', { turn: 1 }),
+    item('Make stairs wider', { width: shape.width + 1 }),
+    item('Make stairs narrower', { width: shape.width - 1 }),
+    ...(above && !(up?.ok && up.shape.top === shape.top) ? [item(`Stairs up to ${above.name}`, { top: 'above' })] : []),
+  ];
 }

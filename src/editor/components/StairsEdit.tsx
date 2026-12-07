@@ -26,14 +26,7 @@ export function StairsEdit({ map, floor, run }: { map: Level; floor: Floor; run:
   const btn = (id: string, c: StairsChange, does: string, icon: ReactNode, text?: string) => {
     const r = try_(c);
     return (
-      <button
-        className="btn"
-        data-testid={`stairs-${id}`}
-        disabled={!r.ok}
-        data-tip={r.ok ? does : r.why}
-        aria-label={does}
-        onClick={() => editStairs(c)}
-      >
+      <button className="btn" data-testid={`stairs-${id}`} disabled={!r.ok} data-tip={r.ok ? does : r.why} aria-label={does} onClick={() => editStairs(c)}>
         {icon}
         {text}
       </button>

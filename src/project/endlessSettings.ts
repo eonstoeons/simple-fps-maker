@@ -1,7 +1,16 @@
 /** Endless mode's settings (Game settings → Endless): defaults and tidying, with nothing else imported (normalize.ts uses it). */
 import type { EndlessSettings, GameSettings } from './types';
 
-export const ENDLESS_DEFAULTS: EndlessSettings = { on: false, themes: [], size: 'small', complexity: 2, climb: 1, keepWeapons: true, music: true };
+export const ENDLESS_DEFAULTS: EndlessSettings = {
+  on: false,
+  randomMap: false,
+  themes: [],
+  size: 'small',
+  complexity: 2,
+  climb: 1,
+  keepWeapons: true,
+  music: true,
+};
 
 export const SIZES: EndlessSettings['size'][] = ['small', 'medium', 'large', 'huge'];
 
@@ -18,6 +27,7 @@ export function normalizeEndless(raw: unknown): EndlessSettings {
     typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : def;
   return {
     on: r.on === true,
+    randomMap: r.randomMap === true,
     themes: Array.isArray(r.themes)
       ? [...new Set(r.themes.filter((t): t is string => typeof t === 'string' && t.length > 0 && t.length < 40))].slice(0, 30)
       : [],

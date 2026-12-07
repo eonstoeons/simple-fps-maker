@@ -8,7 +8,7 @@
  * the editor, starts at the title screen.
  */
 import { useMusicUrl } from './musicUrl';
-import { ArrowRight, Flag, Gauge, Link2, Play, RotateCcw, Settings2, Skull, Swords, Undo2, Users, X } from 'lucide-react';
+import { ArrowRight, Dices, Flag, Gauge, Link2, Play, Repeat, RotateCcw, Settings2, Skull, Swords, Undo2, Users, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   episodeAt,
@@ -39,6 +39,8 @@ import { SequencePlayer } from './SequencePlayer';
 import { Session, formatTime, touchWanted, useTouchLayout } from './Session';
 import { TouchLayoutEditor } from './TouchControls';
 import { MultiplayerShell, hasMultiplayer } from './Multiplayer';
+import { EndlessRun } from './EndlessRun';
+import { endlessOf } from '../project/endlessSettings';
 import { titleModes, type MapType, type MpMenu } from '../project/mapTypes';
 import type { MatchMode } from '../project/multiplayer';
 
@@ -53,7 +55,9 @@ type Step =
   /** The multiplayer menus: the title screen's Co-op, Horde, Multiplayer or Join a Game (absent: every mode). */
   | { kind: 'multiplayer'; menu?: MpMenu }
   /** Campaign Select (spec 1 §6.2): a game with several campaigns, a card for each. */
-  | { kind: 'campaigns' };
+  | { kind: 'campaigns' }
+  /** Endless mode, or one Random map (src/player/EndlessRun.tsx). */
+  | { kind: 'endless'; once?: boolean };
 
 interface Totals {
   kills: number;
@@ -450,9 +454,11 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
         offered={titleModes(project, basePlan.episodes.reduce((n, e) => n + e.levels.length, 0))}
         onMultiplayer={hasMultiplayer(project) ? (menu: MpMenu) => setSteps([{ kind: 'multiplayer', menu }]) : undefined}
         saveTarget={savedKey && savedIn ? savedKey : targetKey(active)}
+        onEndless={endlessOf(project.settings).on ? (once) => setSteps([{ kind: 'endless', once }]) : undefined}
       />
     );
   }
+  if (step.kind === 'endless') return <EndlessRun bundle={bundle} once={step.once} onExit={() => setSteps([{ kind: 'title' }])} />;
   if (step.kind === 'campaigns')
     return (
       <CampaignSelect
@@ -660,6 +666,7 @@ function TitleScreen({
   saveTarget,
   onCampaigns,
   savePlan,
+  onEndless,
 }: {
   bundle: GameBundle;
   plan: GamePlan;
@@ -677,6 +684,8 @@ function TitleScreen({
   onMultiplayer?: (menu: MpMenu) => void;
   /** What the game plays, as its save is kept (targetKey): the save is read back under the same key it was written. */
   saveTarget: string;
+  /** Endless mode is on (Game settings → Endless): its button, and Random map's (once). */
+  onEndless?: (once: boolean) => void;
 }) {
   const project = bundle.project;
   const c = plan.campaign;
@@ -793,6 +802,16 @@ function TitleScreen({
               {onMultiplayer && multi && (
                 <button className="btn" data-testid="title-join" onClick={() => onMultiplayer('join')}>
                   <Link2 size={15} /> Join a Game
+                </button>
+              )}
+              {onEndless && (
+                <button className="btn" data-testid="title-endless" onClick={() => onEndless(false)}>
+                  <Repeat size={15} /> Endless
+                </button>
+              )}
+              {onEndless && endlessOf(project.settings).randomMap && (
+                <button className="btn" data-testid="title-random-map" onClick={() => onEndless(true)}>
+                  <Dices size={15} /> Random map
                 </button>
               )}
               <button className="btn" data-testid="title-options" onClick={() => setOptions(true)}>

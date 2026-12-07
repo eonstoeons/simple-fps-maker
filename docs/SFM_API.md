@@ -1921,6 +1921,28 @@ Returns: HandSettings: the hands now.
 sfm.setHands({ skin: 'skin7', gloves: 'tactical', sleeve: 'black' })
 ```
 
+#### `setEndless(patch)`
+
+Endless mode (Game settings → Endless): an Endless button on the title screen that plays generated maps one after another, harder as the run goes on, and an optional Random map button. Only what is given changes. One undo step.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `patch` | `{ … }` | required | What to change. |
+| `patch.on` | `boolean` | optional | The Endless button on the title screen. |
+| `patch.randomMap` | `boolean` | optional | Also a Random map button: one random map, then back. |
+| `patch.themes` | `string[]` | optional | The themes maps are made in (sfm.generator.themes()); empty: any. |
+| `patch.size` | `'small' \| 'medium' \| 'large' \| 'huge'` | optional | The size of the first maps; it grows every 3 steps. |
+| `patch.complexity` | `integer` | optional | The complexity of the first maps, 1 to 5. |
+| `patch.climb` | `0 \| 1 \| 2` | optional | How fast it gets harder: 0 every 5 maps, 1 every 3, 2 every 2. |
+| `patch.keepWeapons` | `boolean` | optional | Keep weapons, ammunition and health between maps. |
+| `patch.music` | `boolean` | optional | Music that fits each map. |
+
+Returns: { on, randomMap, themes, size, complexity, climb, keepWeapons, music }
+
+```js
+sfm.setEndless({ on: true, themes: ['zombie', 'hell'], climb: 2 })
+```
+
 ### Pictures
 
 #### `art()`

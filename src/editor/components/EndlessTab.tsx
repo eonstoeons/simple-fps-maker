@@ -13,12 +13,23 @@ export function EndlessTab({ settings }: { settings: GameSettings }) {
   return (
     <div className="gs-body" data-testid="gs-endless">
       <p className="muted">
-        Endless mode adds an Endless button to the title screen. Players get one generated map after another, each made when the one before ends, harder as
-        the run goes on. A run starts from a code, so it can be played again or shared. It works offline and in every exported game.
+        Endless mode adds an Endless button to the title screen. Players get one generated map after another, each made when the one before ends, harder as the
+        run goes on. A run starts from a code, so it can be played again or shared. It works offline and in every exported game.
       </p>
-      <Toggle checked={e.on} onChange={(on) => update(on ? 'Endless mode on' : 'Endless mode off', { on })} label="Add Endless mode to the title screen" testId="gs-endless-on" />
+      <Toggle
+        checked={e.on}
+        onChange={(on) => update(on ? 'Endless mode on' : 'Endless mode off', { on })}
+        label="Add Endless mode to the title screen"
+        testId="gs-endless-on"
+      />
       {e.on && (
         <>
+          <Toggle
+            checked={e.randomMap}
+            onChange={(randomMap) => update(randomMap ? 'Random map button on' : 'Random map button off', { randomMap })}
+            label="Also a Random map button (one random map, then back)"
+            testId="gs-endless-random"
+          />
           <h4 className="gs-sub">Themes</h4>
           <p className="muted tiny">None ticked: any theme.</p>
           <div className="gen-locks" data-testid="gs-endless-themes">
